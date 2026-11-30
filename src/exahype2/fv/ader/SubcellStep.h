@@ -3,7 +3,7 @@
 #pragma once
 
 #include "exahype2/dg/limiting/SubcellScheme.h"
-#include "exahype2/fv/ader/FallbackLimiter.h"
+#include "exahype2/fv/ader/Detector.h"
 #include "exahype2/fv/ader/FallbackScheme.h"
 #include "exahype2/fv/ader/PatchPredictor.h"
 #include "exahype2/fv/ader/Scheme.h"
@@ -34,7 +34,7 @@ namespace exahype2::fv::ader {
  * The predicted face halves cover every face of the cell connectivity.
  *
  * With a fallback reconstruction in Derived, every recomputing cell judges its corrected subgrid
- * with exahype2::fv::ader::FallbackLimiter and repeats a troubled step with
+ * with exahype2::fv::ader::Detector and repeats a troubled step with
  * exahype2::fv::ader::FallbackScheme. It shares the fallback flux on the faces to recomputing cells
  * of the same level, which then take it, and keeps the applied or the ADER-WENO flux on every other
  * face.
@@ -50,7 +50,7 @@ public:
 
   /**
    * The subgrid solver of Generated with the fallback reconstruction, the fallback granularity and
-   * the discrete maximum principle of Generated, which the fallback limiter reads. The defaulted
+   * the discrete maximum principle of Generated, which the detector reads. The defaulted
    * parameter defers the lookup in Derived to the use, where Derived is complete.
    */
   template <typename Generated = Derived>

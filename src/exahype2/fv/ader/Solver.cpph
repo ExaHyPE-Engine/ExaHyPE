@@ -47,18 +47,18 @@ exahype2::fv::ader::Solver<Derived, StoragePrecision, ComputePrecision>::allocat
 }
 
 /**
- * Reserves the statuses of the patches, every one Regular without a diverged prediction, the
- * statuses of the volumes, every one Accepted, and with a fallback per volume the updates through
- * the faces inside the patches.
+ * Reserves the statuses of the patches, every one Regular without a diverged prediction, and with a
+ * fallback per volume the statuses of the volumes, every one Regular, and the updates through the
+ * faces inside the patches.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::ader::Solver<Derived, StoragePrecision, ComputePrecision>::reserveStatuses(const int numberOfSlots) {
   _statuses.reserve(numberOfSlots);
-  exahype2::fv::ader::fillEveryChunk(_statuses, static_cast<int>(exahype2::fv::ader::LimiterStatus::Regular));
-  _volumeStatuses.reserve(numberOfSlots);
-  exahype2::fv::ader::fillEveryChunk(_volumeStatuses, static_cast<int>(exahype2::fv::ader::VolumeStatus::Accepted));
+  exahype2::fv::ader::fillEveryChunk(_statuses, static_cast<int>(exahype2::dg::limiting::LimiterStatus::Regular));
   if constexpr (exahype2::fv::ader::fallsBackPerVolume<Derived>()) {
+    _volumeStatuses.reserve(numberOfSlots);
+    exahype2::fv::ader::fillEveryChunk(_volumeStatuses, static_cast<int>(exahype2::dg::limiting::LimiterStatus::Regular));
     _interiorUpdates.reserve(numberOfSlots);
   }
 }
@@ -194,7 +194,7 @@ exahype2::fv::ader::Solver<Derived, StoragePrecision, ComputePrecision>::release
   _statusExchange.release();
   _volumeStatuses.release();
   _interiorUpdates.release();
-  _volumeStatusesOnHost.release();
+  _statusesOnHost.release();
   _unconvergedPredictions = 0;
   _localTroubledCells     = 0;
   _globalTroubledCells    = 0;
@@ -267,13 +267,13 @@ exahype2::fv::ader::Solver<Derived, StoragePrecision, ComputePrecision>::getAllo
     + _restrictedFluxExchange.getAllocatedBytes() + _predictor.getAllocatedBytes()
     + _previousSolution.getAllocatedBytes() + _statuses.getAllocatedBytes() + _faceStatuses.getAllocatedBytes()
     + _statusExchange.getAllocatedBytes() + _volumeStatuses.getAllocatedBytes() + _interiorUpdates.getAllocatedBytes()
-    + _volumeStatusesOnHost.getAllocatedBytes();
+    + _statusesOnHost.getAllocatedBytes();
 }
 
 /**
  * Writes one snapshot of the reconstruction: the limited polynomial of every volume at
  * max(NodesPerAxis, 2) equidistant points per axis from face to face, with a fallback the
- * status of every volume after its last step as LimiterStatus.
+ * exahype2::dg::limiting::LimiterStatus of every patch after its last step.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
@@ -329,8 +329,8 @@ exahype2::fv::ader::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
       outputDirectory,
       evaluatePatch,
       parameters,
-      &std::as_const(_volumeStatuses).download(_volumeStatusesOnHost),
-      exahype2::fv::ader::VolumeStatusFieldName
+      &std::as_const(_statuses).download(_statusesOnHost),
+      exahype2::dg::limiting::LimiterStatusFieldName
     );
   } else {
     this->template plotReconstruction<PointsPerAxis>(

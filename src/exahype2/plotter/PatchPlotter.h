@@ -57,9 +57,7 @@ public:
     const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
     double                                                  timeStamp,
     tarch::plotter::Format                                  format,
-    const std::string&                                      outputDirectory,
-    const tarch::accelerator::ChunkedMemoryPool<int>*       volumeStatuses = nullptr,
-    const char*                                             statusName     = nullptr
+    const std::string&                                      outputDirectory
   );
 
   template <int NodesPerAxis, int ValuesPerNode, typename Precision>

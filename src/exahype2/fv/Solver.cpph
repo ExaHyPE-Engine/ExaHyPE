@@ -301,7 +301,9 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::evaluateVolum
  * Writes one snapshot in which every volume owns PointsPerAxis equidistant points per
  * axis from face to face. The call evaluatePatch(cell, patch, faces, values) writes the
  * reconstruction at these points from the patch and the halos on its faces into values, ordered
- * by volume, then by point. A fresh halo precedes the plot. Every rank calls this at the same time.
+ * by volume, then by point. With statuses, every plot cell stores the first entry of the status
+ * chunk of its cell in the cell field statusName. A fresh halo precedes the plot. Every rank calls
+ * this at the same time.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <int PointsPerAxis, typename EvaluatePatch, typename RuntimeParameters>
@@ -312,7 +314,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotReconstru
   const std::string&                                      outputDirectory,
   const EvaluatePatch&                                    evaluatePatch,
   const RuntimeParameters&                                parameters,
-  const tarch::accelerator::ChunkedMemoryPool<int>* const volumeStatuses,
+  const tarch::accelerator::ChunkedMemoryPool<int>* const statuses,
   const char* const                                       statusName
 ) {
   fillHalo(cellConnectivity, parameters);
@@ -329,7 +331,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotReconstru
       }
       evaluatePatch(cell, solution.getChunk(cell), faces, values);
     },
-    volumeStatuses,
+    statuses,
     statusName
   );
 }
@@ -353,8 +355,8 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::fillHalo(
 
 /**
  * Writes one snapshot with ElementsPerAxis elements and PointsPerAxis points per axis
- * that evaluate fills, at pointPositions where given, with the status of every element from
- * volumeStatuses in the cell field statusName where given.
+ * that evaluate fills, at pointPositions where given, with the first entry of the status chunk of
+ * every cell from statuses in the cell field statusName where given.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <int ElementsPerAxis, int PointsPerAxis, typename Evaluate>
@@ -364,13 +366,13 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotPatch(
   const tarch::plotter::Format                            format,
   const std::string&                                      outputDirectory,
   const Evaluate&                                         evaluate,
-  const tarch::accelerator::ChunkedMemoryPool<int>* const volumeStatuses,
+  const tarch::accelerator::ChunkedMemoryPool<int>* const statuses,
   const char* const                                       statusName,
   const double* const                                     pointPositions
 ) {
   constexpr int NumberOfData = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
-  ASSERTION(volumeStatuses == nullptr or volumeStatuses->isHostAccessible());
-  if (volumeStatuses == nullptr) {
+  ASSERTION(statuses == nullptr or statuses->isHostAccessible());
+  if (statuses == nullptr) {
     _plotter.template plotPatch<ElementsPerAxis, PointsPerAxis, NumberOfData>(
       cellConnectivity,
       cellConnectivity.getCells(),
@@ -390,7 +392,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotPatch(
       _timeStepping.getTimeStamp(),
       format,
       outputDirectory,
-      [&](const int cell, const int volume) { return volumeStatuses->getChunk(cell)[volume]; },
+      [&](const int cell, int) { return statuses->getChunk(cell)[0]; },
       statusName,
       pointPositions
     );

@@ -9,7 +9,7 @@ TARGET_DECLARE
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::isPhysicallyAdmissible(
+exahype2::fv::ader::Detector<Derived, ComputePrecision>::isPhysicallyAdmissible(
   const StoragePrecision* NOALIAS const        candidate,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -29,7 +29,7 @@ exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::isPhysicallyAdmi
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::isPhysicallyAdmissibleVolume(
+exahype2::fv::ader::Detector<Derived, ComputePrecision>::isPhysicallyAdmissibleVolume(
   const int                                    volume,
   const StoragePrecision* NOALIAS const        candidate,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
@@ -56,7 +56,7 @@ exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::isPhysicallyAdmi
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::isAdmissible(
+exahype2::fv::ader::Detector<Derived, ComputePrecision>::isAdmissible(
   const int                                  volume,
   const StoragePrecision* NOALIAS const      candidate,
   const StoragePrecision* NOALIAS const      previous,
@@ -82,7 +82,7 @@ exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::isAdmissible(
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD int
-exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::getStatusOnFace(const int volume, const int face) {
+exahype2::fv::ader::Detector<Derived, ComputePrecision>::getStatusOnFace(const int volume, const int face) {
   if constexpr (not PerVolume) {
     return 0;
   } else {
@@ -106,7 +106,7 @@ exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::getStatusOnFace(
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD const StoragePrecision*
-exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::getPreviousState(
+exahype2::fv::ader::Detector<Derived, ComputePrecision>::getPreviousState(
   const tarch::la::Vector<DIMENSIONS, int>& index,
   const StoragePrecision* NOALIAS const     previous,
   const StoragePrecision* const             halo[peano4::FacesPerCell]
@@ -144,7 +144,7 @@ exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::getPreviousState
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-exahype2::fv::ader::FallbackLimiter<Derived, ComputePrecision>::satisfiesMaximumPrinciple(
+exahype2::fv::ader::Detector<Derived, ComputePrecision>::satisfiesMaximumPrinciple(
   const int                                  volume,
   const StoragePrecision* NOALIAS const      candidate,
   const StoragePrecision* NOALIAS const      previous,

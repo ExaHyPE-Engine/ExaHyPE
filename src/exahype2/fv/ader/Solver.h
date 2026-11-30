@@ -3,7 +3,7 @@
 #pragma once
 
 #include "exahype2/fv/Solver.h"
-#include "exahype2/fv/ader/FallbackLimiter.h"
+#include "exahype2/fv/ader/Detector.h"
 #include "exahype2/fv/ader/FallbackScheme.h"
 #include "exahype2/fv/ader/PatchPredictor.h"
 #include "exahype2/fv/ader/Scheme.h"
@@ -29,7 +29,7 @@ namespace exahype2::fv::ader {
  * global master warns about the volumes whose Picard iteration stopped at its sweep limit.
  *
  * With a fallback reconstruction in Derived, every patch keeps its previous solution, judges its
- * corrected volumes with exahype2::fv::ader::FallbackLimiter and repeats a troubled step with
+ * corrected volumes with exahype2::fv::ader::Detector and repeats a troubled step with
  * exahype2::fv::ader::FallbackScheme (see CorrectPatches). The ranks exchange the statuses on the faces while the
  * local patches beside a repeating patch take its fallback flux (see FixUpPatches), and then the
  * remote ones do. A diverged prediction then leaves NaN in its patch, which repeats its step.
@@ -141,7 +141,7 @@ private:
   peano4::HaloExchange<int> _statusExchange{_faceStatuses};
   StatusPool                _volumeStatuses{Scheme::VolumesPerPatch};
   StatePool                 _interiorUpdates{Scheme::InteriorUpdateValues};
-  StatusPool                _volumeStatusesOnHost{Scheme::VolumesPerPatch, tarch::MemoryLocation::Heap};
+  StatusPool                _statusesOnHost{exahype2::fv::ader::NumberOfStatusEntries, tarch::MemoryLocation::Heap};
 
   /**
    * The troubled patches or volumes of this rank that repeated their step with the fallback scheme

@@ -5,7 +5,7 @@
 #include "exahype2/dg/Basis.h"
 #include "exahype2/dg/ader/Predictor.h"
 #include "exahype2/fv/Patch.h"
-#include "exahype2/fv/ader/FallbackLimiter.h"
+#include "exahype2/fv/ader/Detector.h"
 #include "exahype2/fv/ader/FallbackScheme.h"
 #include "exahype2/fv/ader/Scheme.h"
 #include "peano4/CellConnectivity.h"
@@ -146,15 +146,17 @@ struct exahype2::fv::ader::SolveRiemannProblems final {
  * on a device and with one thread on the host.
  *
  * With a limiter in Derived, every patch then judges its corrected volumes with
- * exahype2::fv::ader::FallbackLimiter. A troubled patch, which includes a patch whose predictor
+ * exahype2::fv::ader::Detector. A troubled patch, which includes a patch whose predictor
  * diverged, repeats its step from previousSolution and the halo with
  * exahype2::fv::ader::FallbackScheme, keeping the ADER-WENO flux on the faces where
  * it does not share the fallback flux with its neighbour: the faces of a level jump and, with
  * limiterFaceStatuses, the faces to a cell off the subcell scheme. Every patch writes its
- * LimiterStatus into statuses and into its own half of faceStatuses, and the VolumeStatus of each
- * volume into volumeStatuses. With a fallback per volume, only the troubled volumes repeat their step, a kept
- * volume takes the fallback flux on its faces to them inside the patch from its update in
- * interiorUpdates, and every volume on a patch face writes its own status into its half of the face.
+ * exahype2::dg::limiting::LimiterStatus into statuses and into its own half of faceStatuses. With a
+ * fallback per volume, every volume writes its LimiterStatus into volumeStatuses: Troubled when it
+ * fails the tests, Limited beside a troubled volume with FallbackGranularity::VolumesAndNeighbours,
+ * and Regular otherwise. Only the troubled and limited volumes repeat their step, a regular volume
+ * takes the fallback flux on its faces to them inside the patch from its update in interiorUpdates,
+ * and every volume on a patch face writes its own status into its half of the face.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::ader::CorrectPatches final {
@@ -194,9 +196,9 @@ struct exahype2::fv::ader::CorrectPatches final {
 /**
  * Swaps, in every listed patch that keeps its corrected step, the ADER-WENO flux for the fallback
  * flux on every face whose other side repeats its step with the fallback scheme and shares that
- * flux, marks such a patch as LimiterStatus::Halo, and reduces the largest wave speed of the patches
- * it changes. One team fixes one cell. With a fallback per volume, this holds for each kept volume
- * on a face and the volume behind it.
+ * flux, marks such a patch as exahype2::dg::limiting::LimiterStatus::Halo, and reduces the largest
+ * wave speed of the patches it changes. One team fixes one cell. With a fallback per volume, this
+ * holds for each kept volume on a face and the volume behind it.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::ader::FixUpPatches final {

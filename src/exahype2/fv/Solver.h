@@ -150,8 +150,8 @@ protected:
     const std::string&                                outputDirectory,
     const EvaluatePatch&                              evaluatePatch,
     const RuntimeParameters&                          parameters,
-    const tarch::accelerator::ChunkedMemoryPool<int>* volumeStatuses = nullptr,
-    const char*                                       statusName     = nullptr
+    const tarch::accelerator::ChunkedMemoryPool<int>* statuses   = nullptr,
+    const char*                                       statusName = nullptr
   );
 
   Patches _solution{Patch::ValuesPerPatch};
@@ -190,7 +190,7 @@ private:
     tarch::plotter::Format                            format,
     const std::string&                                outputDirectory,
     const Evaluate&                                   evaluate,
-    const tarch::accelerator::ChunkedMemoryPool<int>* volumeStatuses,
+    const tarch::accelerator::ChunkedMemoryPool<int>* statuses,
     const char*                                       statusName,
     const double*                                     pointPositions = nullptr
   );

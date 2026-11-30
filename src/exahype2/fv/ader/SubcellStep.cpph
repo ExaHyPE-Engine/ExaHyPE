@@ -30,11 +30,11 @@ exahype2::fv::ader::SubcellStep<Derived, StoragePrecision, ComputePrecision>::re
   if constexpr (exahype2::fv::ader::hasLimiter<Derived>()) {
     _previousSubcells.reserve(cellConnectivity.getNumberOfSlots());
     _statuses.reserve(cellConnectivity.getNumberOfSlots());
-    exahype2::fv::ader::fillEveryChunk(_statuses, static_cast<int>(exahype2::fv::ader::LimiterStatus::Regular));
+    exahype2::fv::ader::fillEveryChunk(_statuses, static_cast<int>(exahype2::dg::limiting::LimiterStatus::Regular));
     _faceStatuses.reserve(cellConnectivity.getNumberOfFaces());
     _statusExchange.rebuild(cellConnectivity);
-    _volumeStatuses.reserve(cellConnectivity.getNumberOfSlots());
     if constexpr (exahype2::fv::ader::fallsBackPerVolume<Derived>()) {
+      _volumeStatuses.reserve(cellConnectivity.getNumberOfSlots());
       _interiorUpdates.reserve(cellConnectivity.getNumberOfSlots());
     }
   }

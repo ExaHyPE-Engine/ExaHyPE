@@ -15,7 +15,7 @@
 
 namespace exahype2::fv::ader {
   template <typename Derived, typename ComputePrecision>
-  class FallbackLimiter;
+  class Detector;
 
   /**
    * Returns whether Derived falls back volume by volume. Only a solver with a limiter names a
@@ -38,9 +38,9 @@ namespace exahype2::fv::ader {
 
 TARGET_DECLARE
 /**
- * The a-posteriori fallback limiter of the ADER-WENO scheme on the patch of one cell of Derived
- * after the MOOD paradigm. A patch is troubled when its candidate states together fail the physical
- * admissibility term of Derived, as the nodes of a cell of the limited ADER-DG solver do, or when
+ * The detector of the a-posteriori fallback of the ADER-WENO scheme on the patch of one cell of
+ * Derived after the MOOD paradigm. A patch is troubled when its candidate states together fail the
+ * physical admissibility term of Derived, as the nodes of a cell of the limited ADER-DG solver do, or when
  * one of its volumes leaves the finite states or the extrema of the observables of Derived over its
  * previous state and the previous states around it, widened by the larger of
  * Derived::DmpRelaxationParameter and Derived::DmpDifferencesScaling times their range. A troubled
@@ -50,7 +50,7 @@ TARGET_DECLARE
  * kept volume beside one takes the fallback flux on the face between them.
  */
 template <typename Derived, typename ComputePrecision>
-class exahype2::fv::ader::FallbackLimiter final {
+class exahype2::fv::ader::Detector final {
 public:
   using Patch = exahype2::fv::Patch<Derived, ComputePrecision>;
 
@@ -118,4 +118,4 @@ private:
 };
 TARGET_DECLARE_END
 
-#include "exahype2/fv/ader/FallbackLimiter.cpph"
+#include "exahype2/fv/ader/Detector.cpph"
