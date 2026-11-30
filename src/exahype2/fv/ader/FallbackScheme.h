@@ -7,12 +7,10 @@
 #include "exahype2/fv/reconstruction/Constant.h"
 #include "exahype2/fv/ader/Scheme.h"
 #include "exahype2/fv/singlestep/PatchUpdate.h"
-#include "exahype2/terms/DiffusiveSourceTerm.h"
 #include "exahype2/terms/Flux.h"
-#include "exahype2/terms/MaxEigenvalue.h"
+#include "exahype2/terms/Forward.h"
 #include "exahype2/terms/NonconservativeProduct.h"
 #include "exahype2/terms/RiemannSolver.h"
-#include "exahype2/terms/SourceTerm.h"
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/CompileTarget.h"
@@ -143,7 +141,12 @@ public:
  */
 template <typename Derived, typename ComputePrecision>
 template <typename Reconstruct>
-struct exahype2::fv::ader::FallbackScheme<Derived, ComputePrecision>::FallbackSolver final {
+struct exahype2::fv::ader::FallbackScheme<Derived, ComputePrecision>::FallbackSolver final
+  : private exahype2::terms::Forward<Derived> {
+private:
+  using ForwardTerms = exahype2::terms::Forward<Derived>;
+
+public:
   static constexpr int PatchSize                  = Derived::PatchSize;
   static constexpr int NumberOfUnknowns           = Derived::NumberOfUnknowns;
   static constexpr int NumberOfAuxiliaryVariables = Derived::NumberOfAuxiliaryVariables;
@@ -153,104 +156,12 @@ struct exahype2::fv::ader::FallbackScheme<Derived, ComputePrecision>::FallbackSo
   using Reconstruction    = Reconstruct;
   using RuntimeParameters = typename Derived::RuntimeParameters;
 
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    Precision*                                   F,
-    const typename Derived::RuntimeParameters&   parameters
-  )
-    requires exahype2::terms::HasFlux<Derived, Precision>
-  {
-    Derived::flux(Q, x, h, t, dt, normal, F, parameters);
-  }
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const Precision*                             Q,
-    const Precision*                             deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    Precision*                                   BTimesDeltaQ,
-    const typename Derived::RuntimeParameters&   parameters
-  )
-    requires exahype2::terms::HasNonconservativeProduct<Derived, Precision>
-  {
-    Derived::nonconservativeProduct(Q, deltaQ, x, h, t, dt, normal, BTimesDeltaQ, parameters);
-  }
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void sourceTerm(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    Precision*                                   S,
-    const typename Derived::RuntimeParameters&   parameters
-  )
-    requires exahype2::terms::HasSourceTerm<Derived, Precision>
-  {
-    Derived::sourceTerm(Q, x, h, t, dt, S, parameters);
-  }
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const Precision*                             Q,
-    const Precision*                             deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    Precision*                                   S,
-    const typename Derived::RuntimeParameters&   parameters
-  )
-    requires exahype2::terms::HasDiffusiveSourceTerm<Derived, Precision>
-  {
-    Derived::diffusiveSourceTerm(Q, deltaQ, x, h, t, dt, S, parameters);
-  }
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const typename Derived::RuntimeParameters&   parameters
-  )
-    requires exahype2::terms::HasMaxEigenvalue<Derived, Precision>
-  {
-    return Derived::maxEigenvalue(Q, x, h, t, dt, normal, parameters);
-  }
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblem(
-    const Precision*                             QL,
-    const Precision*                             QR,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const bool                                   isBoundaryFace,
-    const int                                    faceIndex,
-    Precision*                                   FL,
-    Precision*                                   FR,
-    const typename Derived::RuntimeParameters&   parameters
-  )
-    requires exahype2::terms::HasRiemannSolver<Derived, Precision>
-  {
-    return Derived::solveRiemannProblem(QL, QR, x, h, t, dt, normal, isBoundaryFace, faceIndex, FL, FR, parameters);
-  }
+  using ForwardTerms::diffusiveSourceTerm;
+  using ForwardTerms::flux;
+  using ForwardTerms::maxEigenvalue;
+  using ForwardTerms::nonconservativeProduct;
+  using ForwardTerms::solveRiemannProblem;
+  using ForwardTerms::sourceTerm;
 };
 TARGET_DECLARE_END
 

@@ -7,8 +7,7 @@
 #include "exahype2/fv/ader/FallbackScheme.h"
 #include "exahype2/fv/ader/PatchPredictor.h"
 #include "exahype2/fv/ader/Scheme.h"
-#include "exahype2/terms/DmpObservables.h"
-#include "exahype2/terms/DmpRelaxationParameter.h"
+#include "exahype2/terms/Forward.h"
 #include "peano4/CellConnectivity.h"
 #include "peano4/HaloExchange.h"
 #include "tarch/CompilerSpecificSettings.h"
@@ -58,6 +57,10 @@ public:
   struct Subgrid final : exahype2::dg::limiting::SubcellScheme<Generated, ComputePrecision>::template SubgridSolver<
                            typename Generated::Reconstruction
                          > {
+  private:
+    using ForwardTerms = exahype2::terms::Forward<Generated>;
+
+  public:
     using FallbackReconstruction = typename exahype2::fv::ader::FallbackReconstructionOf<Generated>::Type;
 
     static constexpr exahype2::fv::ader::FallbackGranularity FallbackGranularity =
@@ -67,27 +70,8 @@ public:
     static constexpr double DmpRelaxationParameter = Generated::DmpRelaxationParameter;
     static constexpr double DmpDifferencesScaling  = Generated::DmpDifferencesScaling;
 
-    template <typename Precision>
-    static INLINE_METHOD GPU_CALLABLE_METHOD void mapDmpObservables(
-      Precision* const NOALIAS                     observables,
-      const Precision* const NOALIAS               Q,
-      const typename Generated::RuntimeParameters& parameters
-    )
-      requires exahype2::terms::HasDmpObservables<Generated, Precision>
-    {
-      Generated::mapDmpObservables(observables, Q, parameters);
-    }
-
-    template <typename Precision>
-    [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD Precision dmpRelaxationParameter(
-      const int                                    observable,
-      const Precision                              specifiedRelaxationParameter,
-      const typename Generated::RuntimeParameters& parameters
-    )
-      requires exahype2::terms::HasDmpRelaxationParameter<Generated, Precision>
-    {
-      return Generated::dmpRelaxationParameter(observable, specifiedRelaxationParameter, parameters);
-    }
+    using ForwardTerms::dmpRelaxationParameter;
+    using ForwardTerms::mapDmpObservables;
   };
   template <typename Generated = Derived>
   using Scheme = exahype2::fv::ader::Scheme<Subgrid<Generated>, ComputePrecision>;

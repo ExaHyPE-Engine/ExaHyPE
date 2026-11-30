@@ -7,15 +7,7 @@
 #include "exahype2/dg/Kernels.h"
 #include "exahype2/fv/Patch.h"
 #include "exahype2/fv/Kernels.h"
-#include "exahype2/terms/BoundaryConditions.h"
-#include "exahype2/terms/DiffusiveSourceTerm.h"
-#include "exahype2/terms/Flux.h"
-#include "exahype2/terms/MaxEigenvalue.h"
-#include "exahype2/terms/NonconservativeProduct.h"
-#include "exahype2/terms/PhysicalAdmissibility.h"
-#include "exahype2/terms/ReconstructionSupport.h"
-#include "exahype2/terms/ReconstructionWeights.h"
-#include "exahype2/terms/SourceTerm.h"
+#include "exahype2/terms/Forward.h"
 #include "exahype2/terms/SubcellRiemannSolver.h"
 #include "peano4/CellConnectivity.h"
 #include "peano4/Constants.h"
@@ -293,7 +285,12 @@ public:
  */
 template <typename Derived, typename ComputePrecision>
 template <typename Reconstruct>
-struct exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::SubgridSolver {
+struct exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::SubgridSolver
+  : protected exahype2::terms::Forward<Derived> {
+protected:
+  using ForwardTerms = exahype2::terms::Forward<Derived>;
+
+public:
   static constexpr int PatchSize                  = Derived::PatchSize;
   static constexpr int NumberOfUnknowns           = Derived::NumberOfUnknowns;
   static constexpr int NumberOfAuxiliaryVariables = Derived::NumberOfAuxiliaryVariables;
@@ -303,81 +300,15 @@ struct exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::Subgrid
   using Reconstruction    = Reconstruct;
   using RuntimeParameters = typename Derived::RuntimeParameters;
 
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void boundaryConditions(
-    const Precision*                             inside,
-    Precision*                                   outside,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    int                                          normal,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasBoundaryConditions<Derived, Precision>;
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    Precision*                                   F,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasFlux<Derived, Precision>;
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const Precision*                             Q,
-    const Precision*                             deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    Precision*                                   BTimesDeltaQ,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasNonconservativeProduct<Derived, Precision>;
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void sourceTerm(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    Precision*                                   S,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasSourceTerm<Derived, Precision>;
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const Precision*                             Q,
-    const Precision*                             deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    Precision*                                   S,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasDiffusiveSourceTerm<Derived, Precision>;
-
-  template <typename Precision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasMaxEigenvalue<Derived, Precision>;
+  using ForwardTerms::boundaryConditions;
+  using ForwardTerms::diffusiveSourceTerm;
+  using ForwardTerms::flux;
+  using ForwardTerms::isPhysicallyAdmissible;
+  using ForwardTerms::maxEigenvalue;
+  using ForwardTerms::nonconservativeProduct;
+  using ForwardTerms::reconstructionWeightsOf;
+  using ForwardTerms::sourceTerm;
+  using ForwardTerms::supportsHighOrderReconstruction;
 
   template <typename Precision>
   static INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblem(
@@ -395,28 +326,6 @@ struct exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::Subgrid
     const RuntimeParameters&                     parameters
   )
     requires exahype2::terms::HasSubcellRiemannSolver<Derived, Precision>;
-
-  template <typename Precision>
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD bool isPhysicallyAdmissible(
-    const Precision*                             Q,
-    int                                          numberOfStates,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasPhysicalAdmissibility<Derived, Precision>;
-
-  template <typename Precision>
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD bool supportsHighOrderReconstruction(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const RuntimeParameters&                     parameters
-  )
-    requires exahype2::terms::HasReconstructionSupport<Derived, Precision>;
-
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int reconstructionWeightsOf(int entry)
-    requires exahype2::terms::HasReconstructionWeights<Derived>;
 };
 
 /**
