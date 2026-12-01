@@ -2,9 +2,15 @@
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 
+#include "exahype2/TimeStepping.h"
 #include "exahype2/fv/Patch.h"
 #include "exahype2/fv/reconstruction/ReconstructionScheme.h"
 #include "exahype2/fv/limiter/SlopeLimiter.h"
+#include "exahype2/terms/DiffusiveSourceTerm.h"
+#include "exahype2/terms/Flux.h"
+#include "exahype2/terms/NonconservativeProduct.h"
+#include "exahype2/terms/RiemannSolver.h"
+#include "exahype2/terms/SourceTerm.h"
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/CompileTarget.h"
@@ -41,23 +47,23 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
     ComputePrecision maxWaveSpeed{0};
   };
 
-  template <
-    typename SolverType,
-    int  NumberOfVolumesPerAxis,
-    int  NumberOfUnknowns,
-    int  NumberOfAuxiliaryVariables,
-    bool EvaluateFlux,
-    bool EvaluateNonconservativeProduct,
-    bool EvaluateSource,
-    bool EvaluateCustomRiemann,
-    typename StoragePrecision,
-    typename ComputePrecision
-  >
+  template <typename SolverType, typename StoragePrecision, typename ComputePrecision, bool Evolve = true>
   struct StateTerms final {
-    using Face = FaceTerms<NumberOfUnknowns, EvaluateNonconservativeProduct, EvaluateCustomRiemann, ComputePrecision>;
+    static constexpr int  NumberOfData = SolverType::NumberOfUnknowns + SolverType::NumberOfAuxiliaryVariables;
+    static constexpr bool EvaluateFlux = Evolve and exahype2::terms::HasFlux<SolverType, ComputePrecision>;
+    static constexpr bool EvaluateNonconservativeProduct =
+      Evolve and exahype2::terms::HasNonconservativeProduct<SolverType, ComputePrecision>;
+    static constexpr bool EvaluateSource        = Evolve and exahype2::terms::HasSourceTerm<SolverType, ComputePrecision>;
+    static constexpr bool EvaluateCustomRiemann = Evolve and exahype2::terms::HasRiemannSolver<SolverType, ComputePrecision>;
 
-    ComputePrecision minus[DIMENSIONS][NumberOfUnknowns + NumberOfAuxiliaryVariables]{};
-    ComputePrecision plus[DIMENSIONS][NumberOfUnknowns + NumberOfAuxiliaryVariables]{};
+    using Face = FaceTerms<
+      SolverType::NumberOfUnknowns,
+      EvaluateNonconservativeProduct,
+      EvaluateCustomRiemann,
+      ComputePrecision>;
+
+    ComputePrecision minus[DIMENSIONS][NumberOfData]{};
+    ComputePrecision plus[DIMENSIONS][NumberOfData]{};
     Face             upperFace[DIMENSIONS]{};
 
     INLINE_METHOD void evaluate(
@@ -75,67 +81,16 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
     );
   };
 
-  template <
-    typename SolverType,
-    int  NumberOfVolumesPerAxis,
-    int  NumberOfUnknowns,
-    int  NumberOfAuxiliaryVariables,
-    bool EvaluateFlux,
-    bool EvaluateNonconservativeProduct,
-    bool EvaluateSource,
-    bool EvaluateDiffusiveSource,
-    bool EvaluateCustomRiemann,
-    bool EvaluateMaxEigenvalue,
-    typename StoragePrecision,
-    typename ComputePrecision
-  >
+  template <typename SolverType, typename StoragePrecision, typename ComputePrecision>
   using SweepTerms = exahype2::fv::TermRing<
-    StateTerms<
-      SolverType,
-      NumberOfVolumesPerAxis,
-      NumberOfUnknowns,
-      NumberOfAuxiliaryVariables,
-      EvaluateFlux,
-      EvaluateNonconservativeProduct,
-      EvaluateSource,
-      EvaluateCustomRiemann,
-      StoragePrecision,
-      ComputePrecision
-    >,
-    peano4::power(NumberOfVolumesPerAxis, DIMENSIONS - 1)
+    StateTerms<SolverType, StoragePrecision, ComputePrecision>,
+    peano4::power(SolverType::PatchSize, DIMENSIONS - 1)
   >;
 
-  template <
-    typename SolverType,
-    int  NumberOfVolumesPerAxis,
-    int  NumberOfUnknowns,
-    int  NumberOfAuxiliaryVariables,
-    bool EvaluateFlux,
-    bool EvaluateNonconservativeProduct,
-    bool EvaluateSource,
-    bool EvaluateDiffusiveSource,
-    bool EvaluateCustomRiemann,
-    bool EvaluateMaxEigenvalue,
-    typename StoragePrecision,
-    typename ComputePrecision
-  >
+  template <typename SolverType, typename StoragePrecision, typename ComputePrecision>
   using TeamTerms = exahype2::fv::NoTermRing;
 
-  template <
-    typename SolverType,
-    int  NumberOfVolumesPerAxis,
-    int  NumberOfUnknowns,
-    int  NumberOfAuxiliaryVariables,
-    bool EvaluateFlux,
-    bool EvaluateNonconservativeProduct,
-    bool EvaluateSource,
-    bool EvaluateDiffusiveSource,
-    bool EvaluateCustomRiemann,
-    bool EvaluateMaxEigenvalue,
-    typename StoragePrecision,
-    typename ComputePrecision,
-    typename Terms
-  >
+  template <typename SolverType, typename StoragePrecision, typename ComputePrecision, typename Terms>
   INLINE_METHOD GPU_CALLABLE_METHOD static void accumulateFluxDivergence(
     const StoragePrecision* NOALIAS               inputPatch,
     const StoragePrecision* NOALIAS const         faceInputPatches[peano4::FacesPerCell],
@@ -155,18 +110,7 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
     const typename SolverType::RuntimeParameters& parameters
   );
 
-  template <
-    typename SolverType,
-    int  NumberOfVolumesPerAxis,
-    int  NumberOfUnknowns,
-    int  NumberOfAuxiliaryVariables,
-    bool EvaluateFlux,
-    bool EvaluateNonconservativeProduct,
-    bool EvaluateSource,
-    bool EvaluateCustomRiemann,
-    typename StoragePrecision,
-    typename ComputePrecision
-  >
+  template <typename SolverType, typename StoragePrecision, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static void patchFaceFlux(
     const StoragePrecision* NOALIAS               inputPatch,
     const StoragePrecision* NOALIAS const         faceInputPatches[peano4::FacesPerCell],

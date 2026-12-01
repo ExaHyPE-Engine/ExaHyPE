@@ -19,6 +19,32 @@ namespace exahype2::fv::ader {
 
   template <typename Derived, typename ComputePrecision>
   class Scheme;
+
+  /**
+   * Reconstructs one nodal polynomial per volume using caller-provided scratch.
+   * The predictor reads the resulting nodal states in Reconstruction::Basis.
+   */
+  template <typename Reconstruction, typename Derived, typename StoragePrecision, typename ComputePrecision>
+  concept PolynomialReconstruction = exahype2::fv::HaloStencil<Reconstruction> and requires(
+    const StoragePrecision*                      patch,
+    const StoragePrecision* NOALIAS const*       halo,
+    const StoragePrecision* const*               cornerHalos,
+    const tarch::la::Vector<DIMENSIONS, double>& geometry,
+    ComputePrecision*                            buffer,
+    const exahype2::dg::ader::TeamWorkers&       workers,
+    const typename Derived::RuntimeParameters&   parameters
+  ) {
+    typename Reconstruction::Basis;
+    { Reconstruction::Basis::NumberOfNodes } -> std::convertible_to<int>;
+    {
+      Reconstruction::template PatchScratchSize<
+        Derived::PatchSize,
+        Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables>
+    } -> std::convertible_to<int>;
+    Reconstruction::template reconstructPatch<Derived>(
+      patch, halo, geometry, geometry, buffer, buffer, workers, parameters, cornerHalos
+    );
+  };
 } // namespace exahype2::fv::ader
 
 TARGET_DECLARE

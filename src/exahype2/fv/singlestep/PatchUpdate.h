@@ -4,11 +4,6 @@
 
 #include "exahype2/fv/Patch.h"
 #include "exahype2/fv/reconstruction/ReconstructionScheme.h"
-#include "exahype2/terms/DiffusiveSourceTerm.h"
-#include "exahype2/terms/Flux.h"
-#include "exahype2/terms/NonconservativeProduct.h"
-#include "exahype2/terms/RiemannSolver.h"
-#include "exahype2/terms/SourceTerm.h"
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/CompileTarget.h"
@@ -18,6 +13,44 @@
 namespace exahype2::fv::singlestep {
   template <typename Derived, typename ComputePrecision>
   class PatchUpdate;
+
+  /**
+   * A volume reconstruction of exahype2::fv::singlestep::PatchUpdate for SolverType is a halo
+   * stencil with SweepTerms and TeamTerms that adds the flux divergence of one volume with no
+   * terms or either term type and yields the flux through a volume face on a patch face.
+   */
+  template <typename Reconstruction, typename SolverType, typename StoragePrecision, typename ComputePrecision>
+  concept VolumeReconstruction = exahype2::fv::HaloStencil<Reconstruction> and requires(
+    const StoragePrecision*                                                                       patch,
+    const StoragePrecision* NOALIAS const*                                                        faces,
+    const tarch::la::Vector<DIMENSIONS, int>&                                                     volumeIndex,
+    int                                                                                           offsetOrFace,
+    const tarch::la::Vector<DIMENSIONS, double>&                                                  position,
+    double                                                                                        time,
+    StoragePrecision*                                                                             outputState,
+    double&                                                                                       maxEigenvalue,
+    ComputePrecision*                                                                             flux,
+    exahype2::fv::NoTermRing&                                                                     noTerms,
+    typename Reconstruction::template SweepTerms<SolverType, StoragePrecision, ComputePrecision>& sweepTerms,
+    typename Reconstruction::template TeamTerms<SolverType, StoragePrecision, ComputePrecision>&  teamTerms,
+    const typename SolverType::RuntimeParameters&                                                 parameters
+  ) {
+    Reconstruction::template accumulateFluxDivergence<SolverType, StoragePrecision, ComputePrecision>(
+      patch, faces, volumeIndex, offsetOrFace, patch, position, position, position, position,
+      time, time, offsetOrFace, outputState, maxEigenvalue, noTerms, parameters
+    );
+    Reconstruction::template accumulateFluxDivergence<SolverType, StoragePrecision, ComputePrecision>(
+      patch, faces, volumeIndex, offsetOrFace, patch, position, position, position, position,
+      time, time, offsetOrFace, outputState, maxEigenvalue, sweepTerms, parameters
+    );
+    Reconstruction::template accumulateFluxDivergence<SolverType, StoragePrecision, ComputePrecision>(
+      patch, faces, volumeIndex, offsetOrFace, patch, position, position, position, position,
+      time, time, offsetOrFace, outputState, maxEigenvalue, teamTerms, parameters
+    );
+    Reconstruction::template patchFaceFlux<SolverType, StoragePrecision, ComputePrecision>(
+      patch, faces, volumeIndex, offsetOrFace, position, position, time, time, offsetOrFace, flux, parameters
+    );
+  };
 
   TARGET_DECLARE
   // SweepStackBytes bounds the ring and scratch of a sweep that stay on the stack of the host
@@ -158,20 +191,16 @@ private:
    */
   template <typename StoragePrecision>
   struct SweepStorage final {
-    using Terms = typename Derived::Reconstruction::template SweepTerms<
-      Derived,
-      PatchSize,
-      NumberOfUnknowns,
-      NumberOfAuxiliaryVariables,
-      exahype2::terms::HasFlux<Derived, ComputePrecision>,
-      exahype2::terms::HasNonconservativeProduct<Derived, ComputePrecision>,
-      exahype2::terms::HasSourceTerm<Derived, ComputePrecision>,
-      exahype2::terms::HasDiffusiveSourceTerm<Derived, ComputePrecision>,
-      exahype2::terms::HasRiemannSolver<Derived, ComputePrecision>,
-      ReportEigenvalues,
-      StoragePrecision,
-      ComputePrecision
-    >;
+    static_assert(
+      exahype2::fv::singlestep::VolumeReconstruction<
+        typename Derived::Reconstruction,
+        Derived,
+        StoragePrecision,
+        ComputePrecision>,
+      "The single-step update needs a volume reconstruction."
+    );
+    using Terms =
+      typename Derived::Reconstruction::template SweepTerms<Derived, StoragePrecision, ComputePrecision>;
   };
 
   // A team copies its patch into the team scratch when the patch fits into it. The team writes the
@@ -180,20 +209,16 @@ private:
   // evaluation. A compiler may round a wave speed that it inlines at two places differently.
   template <typename StoragePrecision>
   struct TeamStorage final {
-    using WaveSpeedTerms = typename Derived::Reconstruction::template TeamTerms<
-      Derived,
-      PatchSize,
-      NumberOfUnknowns,
-      NumberOfAuxiliaryVariables,
-      exahype2::terms::HasFlux<Derived, ComputePrecision>,
-      exahype2::terms::HasNonconservativeProduct<Derived, ComputePrecision>,
-      exahype2::terms::HasSourceTerm<Derived, ComputePrecision>,
-      exahype2::terms::HasDiffusiveSourceTerm<Derived, ComputePrecision>,
-      exahype2::terms::HasRiemannSolver<Derived, ComputePrecision>,
-      ReportEigenvalues,
-      StoragePrecision,
-      ComputePrecision
-    >;
+    static_assert(
+      exahype2::fv::singlestep::VolumeReconstruction<
+        typename Derived::Reconstruction,
+        Derived,
+        StoragePrecision,
+        ComputePrecision>,
+      "The single-step update needs a volume reconstruction."
+    );
+    using WaveSpeedTerms =
+      typename Derived::Reconstruction::template TeamTerms<Derived, StoragePrecision, ComputePrecision>;
     static constexpr int  PatchBytes       = ValuesPerPatch * static_cast<int>(sizeof(StoragePrecision));
     static constexpr int  WaveSpeedBytes   = static_cast<int>(sizeof(ComputePrecision));
     static constexpr int  WaveSpeedsOffset = (PatchBytes + WaveSpeedBytes - 1) / WaveSpeedBytes * WaveSpeedBytes;

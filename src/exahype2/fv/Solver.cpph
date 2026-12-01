@@ -1,7 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-#include "exahype2/fv/reconstruction/ReconstructionScheme.h"
 #include "exahype2/LevelJumps.h"
 #include "exahype2/fv/Kernels.h"
 #include "exahype2/terms/MaxEigenvalue.h"
@@ -26,7 +25,7 @@ INLINE_METHOD exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>:
 ) :
   _timeStepping{Derived::TimeSteppingRule, timeStepFactor, exahype2::TimeStepping::Stability::PhysicalEigenvalue},
   _plotter(std::move(name), std::move(plottedFields)) {
-  static_assert(exahype2::fv::ReconstructionScheme<typename Derived::Reconstruction>);
+  static_assert(exahype2::fv::HaloStencil<typename Derived::Reconstruction>);
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>

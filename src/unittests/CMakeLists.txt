@@ -111,6 +111,7 @@ set(EXAHYPE2_TEST_SOURCES
   exahype2/fv/HaloProfileTestData.cpp
   exahype2/fv/KernelsTest.cpp
   exahype2/fv/PatchSchemeTest.cpp
+  exahype2/fv/ReconstructionTest.cpp
   exahype2/fv/SolverTest.cpp
   exahype2/fv/TracingTest.cpp
   exahype2/fv/WENOTest.cpp

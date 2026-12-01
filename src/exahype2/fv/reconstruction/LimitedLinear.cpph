@@ -321,31 +321,9 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::rusanovFaceFlux(
  * Evolves the face states of one state along every axis from the state and its two neighbours.
  */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
-template <
-  typename SolverType,
-  int  NumberOfVolumesPerAxis,
-  int  NumberOfUnknowns,
-  int  NumberOfAuxiliaryVariables,
-  bool EvaluateFlux,
-  bool EvaluateNonconservativeProduct,
-  bool EvaluateSource,
-  bool EvaluateCustomRiemann,
-  typename StoragePrecision,
-  typename ComputePrecision
->
+template <typename SolverType, typename StoragePrecision, typename ComputePrecision, bool Evolve>
 INLINE_METHOD void
-exahype2::fv::reconstruction::LimitedLinear<Limiter>::StateTerms<
-  SolverType,
-  NumberOfVolumesPerAxis,
-  NumberOfUnknowns,
-  NumberOfAuxiliaryVariables,
-  EvaluateFlux,
-  EvaluateNonconservativeProduct,
-  EvaluateSource,
-  EvaluateCustomRiemann,
-  StoragePrecision,
-  ComputePrecision
->::
+exahype2::fv::reconstruction::LimitedLinear<Limiter>::StateTerms<SolverType, StoragePrecision, ComputePrecision, Evolve>::
   evaluate(
     const StoragePrecision* NOALIAS const                         patch,
     const StoragePrecision* NOALIAS const                         faces[peano4::FacesPerCell],
@@ -359,8 +337,9 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::StateTerms<
     const double                                                  timeStepSize,
     const typename SolverType::RuntimeParameters&                 parameters
   ) {
-  constexpr int NumberOfData      = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  int           strideAlongNormal = NumberOfData;
+  constexpr int NumberOfVolumesPerAxis = SolverType::PatchSize;
+  constexpr int NumberOfUnknowns       = SolverType::NumberOfUnknowns;
+  int           strideAlongNormal      = NumberOfData;
   for (int normal = 0; normal < DIMENSIONS; normal++) {
     const StoragePrecision* NOALIAS const lowerState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
       patch,
@@ -492,21 +471,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evaluateFaceTerms(
  * of the upper face go into the ring for the neighbour above.
  */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
-template <
-  typename SolverType,
-  int  NumberOfVolumesPerAxis,
-  int  NumberOfUnknowns,
-  int  NumberOfAuxiliaryVariables,
-  bool EvaluateFlux,
-  bool EvaluateNonconservativeProduct,
-  bool EvaluateSource,
-  bool EvaluateDiffusiveSource,
-  bool EvaluateCustomRiemann,
-  bool EvaluateMaxEigenvalue,
-  typename StoragePrecision,
-  typename ComputePrecision,
-  typename Terms
->
+template <typename SolverType, typename StoragePrecision, typename ComputePrecision, typename Terms>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
   const StoragePrecision* NOALIAS const         inputPatch,
@@ -526,10 +491,18 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
   [[maybe_unused]] Terms&                       terms,
   const typename SolverType::RuntimeParameters& parameters
 ) {
+  constexpr int  NumberOfVolumesPerAxis         = SolverType::PatchSize;
+  constexpr int  NumberOfUnknowns               = SolverType::NumberOfUnknowns;
+  constexpr int  NumberOfData                   = NumberOfUnknowns + SolverType::NumberOfAuxiliaryVariables;
+  constexpr bool EvaluateFlux                   = exahype2::terms::HasFlux<SolverType, ComputePrecision>;
+  constexpr bool EvaluateNonconservativeProduct = exahype2::terms::HasNonconservativeProduct<SolverType, ComputePrecision>;
+  constexpr bool EvaluateSource                 = exahype2::terms::HasSourceTerm<SolverType, ComputePrecision>;
+  constexpr bool EvaluateDiffusiveSource        = exahype2::terms::HasDiffusiveSourceTerm<SolverType, ComputePrecision>;
+  constexpr bool EvaluateCustomRiemann          = exahype2::terms::HasRiemannSolver<SolverType, ComputePrecision>;
+  constexpr bool EvaluateMaxEigenvalue          = SolverType::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive;
   static_assert(not EvaluateDiffusiveSource, "The limited linear reconstruction cannot add a diffusive source term.");
 
-  constexpr int  NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  constexpr bool StoresTerms  = Terms::Lookahead > 0;
+  constexpr bool StoresTerms = Terms::Lookahead > 0;
   using Face = FaceTerms<NumberOfUnknowns, EvaluateNonconservativeProduct, EvaluateCustomRiemann, ComputePrecision>;
   using GeometryPrecision    = decltype(ComputePrecision{} * double{});
   using StateUpdatePrecision = decltype(StoragePrecision{} + ComputePrecision{});
@@ -868,18 +841,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
  * states evolved by half a time step that meet at the face.
  */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
-template <
-  typename SolverType,
-  int  NumberOfVolumesPerAxis,
-  int  NumberOfUnknowns,
-  int  NumberOfAuxiliaryVariables,
-  bool EvaluateFlux,
-  bool EvaluateNonconservativeProduct,
-  bool EvaluateSource,
-  bool EvaluateCustomRiemann,
-  typename StoragePrecision,
-  typename ComputePrecision
->
+template <typename SolverType, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::LimitedLinear<Limiter>::patchFaceFlux(
   const StoragePrecision* NOALIAS const         inputPatch,
@@ -894,7 +856,13 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::patchFaceFlux(
   ComputePrecision* NOALIAS const               flux,
   const typename SolverType::RuntimeParameters& parameters
 ) {
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
+  constexpr int  NumberOfVolumesPerAxis         = SolverType::PatchSize;
+  constexpr int  NumberOfUnknowns               = SolverType::NumberOfUnknowns;
+  constexpr int  NumberOfData                   = NumberOfUnknowns + SolverType::NumberOfAuxiliaryVariables;
+  constexpr bool EvaluateFlux                   = exahype2::terms::HasFlux<SolverType, ComputePrecision>;
+  constexpr bool EvaluateNonconservativeProduct = exahype2::terms::HasNonconservativeProduct<SolverType, ComputePrecision>;
+  constexpr bool EvaluateSource                 = exahype2::terms::HasSourceTerm<SolverType, ComputePrecision>;
+  constexpr bool EvaluateCustomRiemann          = exahype2::terms::HasRiemannSolver<SolverType, ComputePrecision>;
   using Face = FaceTerms<NumberOfUnknowns, EvaluateNonconservativeProduct, EvaluateCustomRiemann, ComputePrecision>;
   const int  normal          = patchFace % DIMENSIONS;
   const int  side            = patchFace / DIMENSIONS;

@@ -1,11 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-#include "exahype2/TimeStepping.h"
-#include "exahype2/terms/DiffusiveSourceTerm.h"
-#include "exahype2/terms/Flux.h"
-#include "exahype2/terms/NonconservativeProduct.h"
-#include "exahype2/terms/RiemannSolver.h"
 #include "exahype2/terms/PostprocessUpdatedPatch.h"
 #include "exahype2/terms/SourceTerm.h"
 #include "peano4/Loop.h"
@@ -574,6 +569,14 @@ exahype2::fv::singlestep::PatchUpdate<Derived, ComputePrecision>::computeVolumeU
   StoragePrecision* NOALIAS const              updatedState,
   const RuntimeParameters&                     parameters
 ) {
+  static_assert(
+    exahype2::fv::singlestep::VolumeReconstruction<
+      typename Derived::Reconstruction,
+      Derived,
+      StoragePrecision,
+      ComputePrecision>,
+    "The single-step update needs a volume reconstruction."
+  );
   ASSERTION(volume >= 0 and volume < VolumesPerPatch, volume, VolumesPerPatch);
   ASSERTION(patch != nullptr);
   ASSERTION(updatedState != nullptr);
@@ -628,20 +631,8 @@ exahype2::fv::singlestep::PatchUpdate<Derived, ComputePrecision>::computeVolumeU
     }
   }
 
-  Derived::Reconstruction::template accumulateFluxDivergence<
-    Derived,
-    PatchSize,
-    NumberOfUnknowns,
-    NumberOfAuxiliaryVariables,
-    exahype2::terms::HasFlux<Derived, ComputePrecision>,
-    exahype2::terms::HasNonconservativeProduct<Derived, ComputePrecision>,
-    exahype2::terms::HasSourceTerm<Derived, ComputePrecision>,
-    exahype2::terms::HasDiffusiveSourceTerm<Derived, ComputePrecision>,
-    exahype2::terms::HasRiemannSolver<Derived, ComputePrecision>,
-    ReportEigenvalues,
-    StoragePrecision,
-    ComputePrecision
-  >(patch,
+  Derived::Reconstruction::template accumulateFluxDivergence<Derived, StoragePrecision, ComputePrecision>(
+    patch,
     faces,
     volumeIndex,
     centreOffset,
@@ -656,7 +647,8 @@ exahype2::fv::singlestep::PatchUpdate<Derived, ComputePrecision>::computeVolumeU
     outputState,
     maxEigenvalueAfterTimeStep,
     terms,
-    parameters);
+    parameters
+  );
 
   return maxEigenvalueAfterTimeStep;
 }
@@ -681,20 +673,18 @@ exahype2::fv::singlestep::PatchUpdate<Derived, ComputePrecision>::computePatchFa
   ComputePrecision* NOALIAS const              flux,
   const RuntimeParameters&                     parameters
 ) {
+  static_assert(
+    exahype2::fv::singlestep::VolumeReconstruction<
+      typename Derived::Reconstruction,
+      Derived,
+      StoragePrecision,
+      ComputePrecision>,
+    "The single-step update needs a volume reconstruction."
+  );
   ASSERTION(volume >= 0 and volume < VolumesPerPatch, volume, VolumesPerPatch);
   ASSERTION(patchFace >= 0 and patchFace < peano4::FacesPerCell, patchFace);
-  Derived::Reconstruction::template patchFaceFlux<
-    Derived,
-    PatchSize,
-    NumberOfUnknowns,
-    NumberOfAuxiliaryVariables,
-    exahype2::terms::HasFlux<Derived, ComputePrecision>,
-    exahype2::terms::HasNonconservativeProduct<Derived, ComputePrecision>,
-    exahype2::terms::HasSourceTerm<Derived, ComputePrecision>,
-    exahype2::terms::HasRiemannSolver<Derived, ComputePrecision>,
-    StoragePrecision,
-    ComputePrecision
-  >(patch,
+  Derived::Reconstruction::template patchFaceFlux<Derived, StoragePrecision, ComputePrecision>(
+    patch,
     faces,
     peano4::dDelinearised(volume, PatchSize),
     patchFace,
@@ -704,6 +694,7 @@ exahype2::fv::singlestep::PatchUpdate<Derived, ComputePrecision>::computePatchFa
     timeStepSize,
     boundaryFaces,
     flux,
-    parameters);
+    parameters
+  );
 }
 TARGET_DECLARE_END

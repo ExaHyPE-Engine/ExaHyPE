@@ -18,12 +18,7 @@ INLINE_METHOD exahype2::fv::ader::Solver<Derived, StoragePrecision, ComputePreci
   std::string                               name,
   std::vector<exahype2::plotter::DataField> plottedFields
 ) :
-  Base(timeStepFactor, std::move(name), std::move(plottedFields)) {
-  static_assert(
-    Derived::PatchSize >= 2 * (Scheme::NodesPerAxis - 1),
-    "ADER-WENO needs at least 2 * order volumes per patch axis."
-  );
-}
+  Base(timeStepFactor, std::move(name), std::move(plottedFields)) {}
 
 /**
  * Reserves the pools of the base and of the predicted face halves, builds their exchanges and

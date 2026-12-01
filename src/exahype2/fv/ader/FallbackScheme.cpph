@@ -140,16 +140,8 @@ exahype2::fv::ader::FallbackScheme<Derived, ComputePrecision>::swapInteriorFlux(
     outside[value] = static_cast<ComputePrecision>(outsideState[value]);
   }
   ComputePrecision fallbackFlux[NumberOfUnknowns];
-  Reconstruction::template volumeFaceFlux<
-    Solver,
-    PatchSize,
-    NumberOfUnknowns,
-    Patch::NumberOfAuxiliaryVariables,
-    exahype2::terms::HasFlux<Solver, ComputePrecision>,
-    exahype2::terms::HasNonconservativeProduct<Solver, ComputePrecision>,
-    exahype2::terms::HasRiemannSolver<Solver, ComputePrecision>,
-    ComputePrecision
-  >(centre,
+  Reconstruction::template volumeFaceFlux<Solver, ComputePrecision>(
+    centre,
     outside,
     peano4::dDelinearised(volume, PatchSize),
     face,
@@ -159,7 +151,8 @@ exahype2::fv::ader::FallbackScheme<Derived, ComputePrecision>::swapInteriorFlux(
     timeStepSize,
     boundaryFaces,
     fallbackFlux,
-    parameters);
+    parameters
+  );
 
   const int                     normal = face % DIMENSIONS;
   const double                  scale  = (face < DIMENSIONS ? 1.0 : -1.0) * timeStepSize

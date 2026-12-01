@@ -3,6 +3,7 @@
 
 #include "exahype2/fv/reconstruction/Constant.h"
 #include "exahype2/fv/singlestep/Kernels.h"
+#include "exahype2/fv/singlestep/PatchUpdate.h"
 #include "tarch/accelerator/ParallelReduce.h"
 #include "tarch/accelerator/Range.h"
 #include "tarch/accelerator/Reducer.h"
@@ -102,17 +103,8 @@ exahype2::fv::singlestep::Solver<Derived, StoragePrecision, ComputePrecision>::p
     constexpr int PatchSize    = Derived::PatchSize;
     constexpr int NumberOfData = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
     constexpr int Corners      = peano4::VerticesPerCell;
-    using Terms                = typename Derived::Reconstruction::template StateTerms<
-      Derived,
-      PatchSize,
-      Derived::NumberOfUnknowns,
-      Derived::NumberOfAuxiliaryVariables,
-      false,
-      false,
-      false,
-      false,
-      StoragePrecision,
-      ComputePrecision>;
+    using Terms =
+      typename Derived::Reconstruction::template StateTerms<Derived, StoragePrecision, ComputePrecision, false>;
     const double timeStamp = this->_timeStepping.getTimeStamp();
     this->template plotReconstruction<2>(
       cellConnectivity,

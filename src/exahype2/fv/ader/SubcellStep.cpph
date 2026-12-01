@@ -84,10 +84,6 @@ exahype2::fv::ader::SubcellStep<Derived, StoragePrecision, ComputePrecision>::ad
   const double                    timeStepSize,
   const RuntimeParameters&        parameters
 ) {
-  static_assert(
-    Kernel::SubcellsPerAxis >= 2 * (Scheme<>::NodesPerAxis - 1),
-    "ADER-WENO needs at least 2 * order subcells per axis."
-  );
   constexpr auto Local  = peano4::Adjacency::Local;
   constexpr auto Remote = peano4::Adjacency::Remote;
 

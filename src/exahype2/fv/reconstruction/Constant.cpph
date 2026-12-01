@@ -10,37 +10,22 @@ TARGET_DECLARE
  * Evaluates the flux and the largest wave speed of the state at centreOffset of patch along
  * every axis.
  */
-template <
-  typename SolverType,
-  int  NumberOfUnknowns,
-  int  NumberOfAuxiliaryVariables,
-  bool EvaluateFlux,
-  typename StoragePrecision,
-  typename ComputePrecision
->
+template <typename SolverType, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
-exahype2::fv::reconstruction::Constant::StateTerms<
-  SolverType,
-  NumberOfUnknowns,
-  NumberOfAuxiliaryVariables,
-  EvaluateFlux,
-  StoragePrecision,
-  ComputePrecision
->::
-  evaluate(
-    const StoragePrecision* NOALIAS const                         patch,
-    [[maybe_unused]] const StoragePrecision* NOALIAS const        faces[peano4::FacesPerCell],
-    [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, int>&    volumeIndex,
-    const int                                                     centreOffset,
-    [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& patchCentre,
-    [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& patchSize,
-    const tarch::la::Vector<DIMENSIONS, double>&                  volumeCentre,
-    const tarch::la::Vector<DIMENSIONS, double>&                  volumeSize,
-    const double                                                  timeStamp,
-    const double                                                  timeStepSize,
-    const typename SolverType::RuntimeParameters&                 parameters
-  ) {
-  constexpr int                         NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
+exahype2::fv::reconstruction::Constant::StateTerms<SolverType, StoragePrecision, ComputePrecision>::evaluate(
+  const StoragePrecision* NOALIAS const                         patch,
+  [[maybe_unused]] const StoragePrecision* NOALIAS const        faces[peano4::FacesPerCell],
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, int>&    volumeIndex,
+  const int                                                     centreOffset,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& patchCentre,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& patchSize,
+  const tarch::la::Vector<DIMENSIONS, double>&                  volumeCentre,
+  const tarch::la::Vector<DIMENSIONS, double>&                  volumeSize,
+  const double                                                  timeStamp,
+  const double                                                  timeStepSize,
+  const typename SolverType::RuntimeParameters&                 parameters
+) {
+  constexpr int NumberOfData = SolverType::NumberOfUnknowns + SolverType::NumberOfAuxiliaryVariables;
   const StoragePrecision* NOALIAS const state        = patch + centreOffset;
   // The compiler unrolls the copy of the state into registers. The fluxes below only read them. The
   // compiler then evaluates every expression of the state that does not depend on the normal once.
@@ -147,21 +132,7 @@ exahype2::fv::reconstruction::Constant::getMaxEigenvalue(
  * solver of the solver class. The call reads the flux and the wave speed of an interior neighbour
  * from the terms that contain them. The time-stepping policy evaluates the source.
  */
-template <
-  typename SolverType,
-  int  NumberOfVolumesPerAxis,
-  int  NumberOfUnknowns,
-  int  NumberOfAuxiliaryVariables,
-  bool EvaluateFlux,
-  bool EvaluateNonconservativeProduct,
-  bool EvaluateSource,
-  bool EvaluateDiffusiveSource,
-  bool EvaluateCustomRiemann,
-  bool EvaluateMaxEigenvalue,
-  typename StoragePrecision,
-  typename ComputePrecision,
-  typename Terms
->
+template <typename SolverType, typename StoragePrecision, typename ComputePrecision, typename Terms>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
   const StoragePrecision* NOALIAS const         inputPatch,
@@ -181,7 +152,15 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
   [[maybe_unused]] const Terms&                 terms,
   const typename SolverType::RuntimeParameters& parameters
 ) {
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
+  constexpr int  NumberOfVolumesPerAxis         = SolverType::PatchSize;
+  constexpr int  NumberOfUnknowns               = SolverType::NumberOfUnknowns;
+  constexpr int  NumberOfAuxiliaryVariables     = SolverType::NumberOfAuxiliaryVariables;
+  constexpr int  NumberOfData                   = NumberOfUnknowns + NumberOfAuxiliaryVariables;
+  constexpr bool EvaluateFlux                   = exahype2::terms::HasFlux<SolverType, ComputePrecision>;
+  constexpr bool EvaluateNonconservativeProduct = exahype2::terms::HasNonconservativeProduct<SolverType, ComputePrecision>;
+  constexpr bool EvaluateDiffusiveSource        = exahype2::terms::HasDiffusiveSourceTerm<SolverType, ComputePrecision>;
+  constexpr bool EvaluateCustomRiemann          = exahype2::terms::HasRiemannSolver<SolverType, ComputePrecision>;
+  constexpr bool EvaluateMaxEigenvalue          = SolverType::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive;
   const int     volume       = centreOffset / NumberOfData;
   using GeometryPrecision    = decltype(ComputePrecision{} * double{});
   using StateUpdatePrecision = decltype(StoragePrecision{} + ComputePrecision{});
@@ -565,18 +544,7 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
  * the Rusanov flux with half of the non-conservative product over the face jump. The flux of the
  * volume itself cancels between its faces in the update but belongs to each of its faces.
  */
-template <
-  typename SolverType,
-  int  NumberOfVolumesPerAxis,
-  int  NumberOfUnknowns,
-  int  NumberOfAuxiliaryVariables,
-  bool EvaluateFlux,
-  bool EvaluateNonconservativeProduct,
-  bool EvaluateSource,
-  bool EvaluateCustomRiemann,
-  typename StoragePrecision,
-  typename ComputePrecision
->
+template <typename SolverType, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::Constant::patchFaceFlux(
   const StoragePrecision* NOALIAS const         inputPatch,
@@ -591,10 +559,11 @@ exahype2::fv::reconstruction::Constant::patchFaceFlux(
   ComputePrecision* NOALIAS const               flux,
   const typename SolverType::RuntimeParameters& parameters
 ) {
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  const int     normal       = patchFace % DIMENSIONS;
-  const int     side         = patchFace / DIMENSIONS;
-  auto          overlapCell  = volumeIndex;
+  constexpr int NumberOfVolumesPerAxis = SolverType::PatchSize;
+  constexpr int NumberOfData           = SolverType::NumberOfUnknowns + SolverType::NumberOfAuxiliaryVariables;
+  const int     normal                 = patchFace % DIMENSIONS;
+  const int     side                   = patchFace / DIMENSIONS;
+  auto          overlapCell            = volumeIndex;
   overlapCell(normal) = side == 0 ? volumeIndex(normal) : volumeIndex(normal) + 2 * HaloSize - NumberOfVolumesPerAxis;
   const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal);
 
@@ -608,16 +577,8 @@ exahype2::fv::reconstruction::Constant::patchFaceFlux(
       faceInputPatches[patchFace][static_cast<std::ptrdiff_t>(overlapIndex) * NumberOfData + value]
     );
   }
-  volumeFaceFlux<
-    SolverType,
-    NumberOfVolumesPerAxis,
-    NumberOfUnknowns,
-    NumberOfAuxiliaryVariables,
-    EvaluateFlux,
-    EvaluateNonconservativeProduct,
-    EvaluateCustomRiemann,
-    ComputePrecision
-  >(centre,
+  volumeFaceFlux<SolverType, ComputePrecision>(
+    centre,
     outside,
     volumeIndex,
     patchFace,
@@ -627,7 +588,8 @@ exahype2::fv::reconstruction::Constant::patchFaceFlux(
     timeStepSize,
     boundaryFaces,
     flux,
-    parameters);
+    parameters
+  );
 }
 
 /**
@@ -636,16 +598,7 @@ exahype2::fv::reconstruction::Constant::patchFaceFlux(
  * the Riemann solver of the solver class, or the Rusanov flux with half of the non-conservative
  * product over the face jump.
  */
-template <
-  typename SolverType,
-  int  NumberOfVolumesPerAxis,
-  int  NumberOfUnknowns,
-  int  NumberOfAuxiliaryVariables,
-  bool EvaluateFlux,
-  bool EvaluateNonconservativeProduct,
-  bool EvaluateCustomRiemann,
-  typename ComputePrecision
->
+template <typename SolverType, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::Constant::volumeFaceFlux(
   const ComputePrecision* NOALIAS const         centre,
@@ -660,7 +613,12 @@ exahype2::fv::reconstruction::Constant::volumeFaceFlux(
   ComputePrecision* NOALIAS const               flux,
   const typename SolverType::RuntimeParameters& parameters
 ) {
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
+  constexpr int  NumberOfVolumesPerAxis         = SolverType::PatchSize;
+  constexpr int  NumberOfUnknowns               = SolverType::NumberOfUnknowns;
+  constexpr int  NumberOfData                   = NumberOfUnknowns + SolverType::NumberOfAuxiliaryVariables;
+  constexpr bool EvaluateFlux                   = exahype2::terms::HasFlux<SolverType, ComputePrecision>;
+  constexpr bool EvaluateNonconservativeProduct = exahype2::terms::HasNonconservativeProduct<SolverType, ComputePrecision>;
+  constexpr bool EvaluateCustomRiemann          = exahype2::terms::HasRiemannSolver<SolverType, ComputePrecision>;
   const int     normal       = face % DIMENSIONS;
   const int     side         = face / DIMENSIONS;
   const auto    volumeSize   = exahype2::fv::getVolumeSize(patchSize, NumberOfVolumesPerAxis);

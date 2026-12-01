@@ -1,6 +1,11 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#include "exahype2/terms/PhysicalAdmissibility.h"
+#include "exahype2/terms/ReconstructionSupport.h"
+#include "exahype2/terms/ReconstructionWeights.h"
+#include "peano4/Loop.h"
+
 TARGET_DECLARE
 /**
  * A volume is available if it lies in the patch or in the halo of one face, which excludes the
@@ -476,27 +481,37 @@ template <
   int Order,
   exahype2::fv::reconstruction::weno::NonlinearWeighting Weighting,
   template <typename> class Limiter>
-template <int NumberOfVolumesPerAxis, int NumberOfData, typename WeightSource, typename StoragePrecision, typename ComputePrecision>
+template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPatch(
-  const StoragePrecision* NOALIAS const  inputPatch,
-  const StoragePrecision* NOALIAS const  faceInputPatches[peano4::FacesPerCell],
-  ComputePrecision* NOALIAS const        nodalStates,
-  ComputePrecision* NOALIAS const        scratch,
-  const exahype2::dg::ader::TeamWorkers& workers,
-  const StoragePrecision* const*         cornerHalos
+  const StoragePrecision* NOALIAS const        patch,
+  const StoragePrecision* NOALIAS const        halo[peano4::FacesPerCell],
+  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+  ComputePrecision* NOALIAS const              nodalStates,
+  ComputePrecision* NOALIAS const              scratch,
+  const exahype2::dg::ader::TeamWorkers&       workers,
+  const typename Derived::RuntimeParameters&   parameters,
+  const StoragePrecision* const*               cornerHalos
 ) {
+  constexpr int PatchSize       = Derived::PatchSize;
+  constexpr int NumberOfData    = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  constexpr int VolumesPerPatch = peano4::power(PatchSize, DIMENSIONS);
+  constexpr int NodesPerVolume  = peano4::power(Basis::NumberOfNodes, DIMENSIONS);
+  constexpr int NodalStateSize  = NodesPerVolume * NumberOfData;
+  using WeightSource = std::conditional_t<exahype2::terms::HasReconstructionWeights<Derived>, Derived, weno::OwnWeights>;
+
   static_assert(
-    NumberOfVolumesPerAxis >= 2 * Order,
+    PatchSize >= 2 * Order,
     "Every volume needs a stencil that stays inside the patch along the tangential axes."
   );
-  constexpr int Extent = NumberOfVolumesPerAxis + 2 * Order;
+  constexpr int Extent = PatchSize + 2 * Order;
 
   ComputePrecision* NOALIAS buffers[DIMENSIONS];
   ComputePrecision* NOALIAS next = scratch;
   for (int sweptAxes = 0; sweptAxes < DIMENSIONS; sweptAxes++) {
     buffers[sweptAxes] = next;
-    next += getPatchBufferSize<NumberOfVolumesPerAxis, NumberOfData>(sweptAxes);
+    next += getPatchBufferSize<PatchSize, NumberOfData>(sweptAxes);
   }
 
   for (int position = workers.teamThread; position < peano4::power(Extent, DIMENSIONS);
@@ -508,14 +523,12 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPatch(
       remainder /= Extent;
     }
     ComputePrecision* const box = buffers[0] + position * NumberOfData;
-    if (volumeIsAvailable<NumberOfVolumesPerAxis>(index)) {
-      const StoragePrecision* const state =
-        volumeState<NumberOfVolumesPerAxis, NumberOfData>(inputPatch, faceInputPatches, index);
+    if (volumeIsAvailable<PatchSize>(index)) {
+      const StoragePrecision* const state = volumeState<PatchSize, NumberOfData>(patch, halo, index);
       for (int entry = 0; entry < NumberOfData; entry++) {
         box[entry] = static_cast<ComputePrecision>(state[entry]);
       }
-    } else if (const StoragePrecision* const corner =
-                 cornerState<NumberOfVolumesPerAxis, NumberOfData>(cornerHalos, index);
+    } else if (const StoragePrecision* const corner = cornerState<PatchSize, NumberOfData>(cornerHalos, index);
                corner != nullptr) {
       for (int entry = 0; entry < NumberOfData; entry++) {
         box[entry] = static_cast<ComputePrecision>(corner[entry]);
@@ -535,7 +548,61 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPatch(
   for (int sweptAxis = 0; sweptAxis < DIMENSIONS; sweptAxis++) {
     const ComputePrecision* const input  = buffers[sweptAxis];
     ComputePrecision* const       output = sweptAxis == DIMENSIONS - 1 ? nodalStates : buffers[sweptAxis + 1];
-    sweepPatch<NumberOfVolumesPerAxis, NumberOfData, WeightSource>(sweptAxis, input, output, workers, cornerIsAvailable);
+    sweepPatch<PatchSize, NumberOfData, WeightSource>(sweptAxis, input, output, workers, cornerIsAvailable);
+    exahype2::dg::ader::teamBarrier(workers);
+  }
+
+  if constexpr (exahype2::terms::HasReconstructionSupport<Derived, StoragePrecision>) {
+    constexpr int StencilWidth = 2 * Order + 1;
+    const auto    volumeSize   = exahype2::fv::getVolumeSize(cellSize, PatchSize);
+    for (int volume = workers.teamThread; volume < VolumesPerPatch; volume += workers.teamThreads) {
+      const tarch::la::Vector<DIMENSIONS, int> volumeIndex = peano4::dDelinearised(volume, PatchSize);
+      bool                                     supported   = true;
+      for (int position = 0; position < peano4::power(StencilWidth, DIMENSIONS) and supported; position++) {
+        tarch::la::Vector<DIMENSIONS, int> neighbourIndex = volumeIndex;
+        int                                remainder      = position;
+        for (int axis = 0; axis < DIMENSIONS; axis++) {
+          neighbourIndex(axis) += remainder % StencilWidth - Order;
+          remainder /= StencilWidth;
+        }
+        const StoragePrecision* const neighbour =
+          volumeIsAvailable<PatchSize>(neighbourIndex)
+            ? volumeState<PatchSize, NumberOfData>(patch, halo, neighbourIndex)
+            : cornerState<PatchSize, NumberOfData>(cornerHalos, neighbourIndex);
+        supported = neighbour == nullptr
+          or Derived::supportsHighOrderReconstruction(
+            neighbour,
+            exahype2::fv::getVolumeCentre(cellCentre, cellSize, PatchSize, neighbourIndex),
+            volumeSize,
+            parameters
+          );
+      }
+      if (not supported) {
+        const StoragePrecision* const average    = patch + static_cast<std::ptrdiff_t>(volume) * NumberOfData;
+        ComputePrecision* const       nodalState = nodalStates + static_cast<std::ptrdiff_t>(volume) * NodalStateSize;
+        for (int node = 0; node < NodesPerVolume; node++) {
+          for (int entry = 0; entry < NumberOfData; entry++) {
+            nodalState[node * NumberOfData + entry] = static_cast<ComputePrecision>(average[entry]);
+          }
+        }
+      }
+    }
+    exahype2::dg::ader::teamBarrier(workers);
+  }
+  if constexpr (not std::is_same_v<PolynomialLimiter, exahype2::fv::limiter::Unlimited<Basis>>) {
+    static_assert(
+      exahype2::terms::HasPhysicalAdmissibility<Derived, StoragePrecision>,
+      "The admissibility scaling of the reconstruction needs the physical admissibility term."
+    );
+    for (int volume = workers.teamThread; volume < VolumesPerPatch; volume += workers.teamThreads) {
+      PolynomialLimiter::template limit<Derived, NumberOfData>(
+        patch + static_cast<std::ptrdiff_t>(volume) * NumberOfData,
+        nodalStates + static_cast<std::ptrdiff_t>(volume) * NodalStateSize,
+        exahype2::fv::getVolumeCentre(cellCentre, cellSize, PatchSize, peano4::dDelinearised(volume, PatchSize)),
+        exahype2::fv::getVolumeSize(cellSize, PatchSize),
+        parameters
+      );
+    }
     exahype2::dg::ader::teamBarrier(workers);
   }
 }

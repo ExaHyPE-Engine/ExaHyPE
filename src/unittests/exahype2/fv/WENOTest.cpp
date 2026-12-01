@@ -190,6 +190,19 @@ namespace {
     return error;
   }
 
+  template <int VolumesPerAxis, bool ShareWeights = false>
+  struct PatchSolver {
+    struct RuntimeParameters {};
+    static constexpr int PatchSize                  = VolumesPerAxis;
+    static constexpr int NumberOfUnknowns           = NumberOfData;
+    static constexpr int NumberOfAuxiliaryVariables = 0;
+  };
+
+  template <int VolumesPerAxis>
+  struct PatchSolver<VolumesPerAxis, true> : PatchSolver<VolumesPerAxis, false> {
+    GPU_CALLABLE_METHOD static int reconstructionWeightsOf(const int) { return 0; }
+  };
+
   // Returns the largest difference between the nodal polynomials that reconstructPatch() and
   // reconstructPolynomial() yield for every volume of a patch. The averages oscillate and jump
   // inside the patch and in the halo, so the stencils enter with different nonlinear weights.
@@ -197,6 +210,7 @@ namespace {
   double patchReconstructionDifference() {
     using Reconstruction    = WENO<Order>;
     using Basis             = typename Reconstruction::Basis;
+    using Solver            = PatchSolver<VolumesPerAxis>;
     constexpr int HaloWidth = Reconstruction::HaloSize;
     constexpr int Volumes   = numberOfVolumesInPatch<VolumesPerAxis>();
     constexpr int NodalSize = Basis::NodesPerCell * NumberOfData;
@@ -233,11 +247,15 @@ namespace {
 
     std::vector<double> nodalStates(Volumes * NodalSize);
     std::vector<double> patchScratch(Reconstruction::template PatchScratchSize<VolumesPerAxis, NumberOfData>);
-    Reconstruction::template reconstructPatch<VolumesPerAxis, NumberOfData>(
+    Reconstruction::template reconstructPatch<Solver>(
       q.data(),
       faceInputPatches,
+      {},
+      {},
       nodalStates.data(),
-      patchScratch.data()
+      patchScratch.data(),
+      {},
+      {}
     );
 
     double difference = 0.0;
@@ -259,17 +277,14 @@ namespace {
     return difference;
   }
 
-  struct WeightsOfFirstEntry {
-    GPU_CALLABLE_METHOD static int reconstructionWeightsOf(const int) { return 0; }
-  };
-
   // Returns the largest difference between the nodal polynomial of the second entry and the sum
   // of the nodal polynomials of the first and the third entry, whose averages the second entry
-  // sums. WeightSource weighs every entry.
-  template <int Order, int VolumesPerAxis, typename WeightSource>
+  // sums. With ShareWeights, the first entry weighs every entry; otherwise each uses its own.
+  template <int Order, int VolumesPerAxis, bool ShareWeights>
   double sumReconstructionDifference() {
     using Reconstruction    = WENO<Order>;
     using Basis             = typename Reconstruction::Basis;
+    using Solver            = PatchSolver<VolumesPerAxis, ShareWeights>;
     constexpr int HaloWidth = Reconstruction::HaloSize;
     constexpr int Volumes   = numberOfVolumesInPatch<VolumesPerAxis>();
     constexpr int NodalSize = Basis::NodesPerCell * NumberOfData;
@@ -310,11 +325,15 @@ namespace {
 
     std::vector<double> nodalStates(Volumes * NodalSize);
     std::vector<double> patchScratch(Reconstruction::template PatchScratchSize<VolumesPerAxis, NumberOfData>);
-    Reconstruction::template reconstructPatch<VolumesPerAxis, NumberOfData, WeightSource>(
+    Reconstruction::template reconstructPatch<Solver>(
       q.data(),
       faceInputPatches,
+      {},
+      {},
       nodalStates.data(),
-      patchScratch.data()
+      patchScratch.data(),
+      {},
+      {}
     );
 
     double difference = 0.0;
@@ -351,11 +370,10 @@ UNIT_TEST("Patch reconstruction matches volume reconstruction") {
  * entries as the sum of their reconstructions. Every entry with its own weights breaks this.
  */
 UNIT_TEST("Shared weights reconstruct sums of entries") {
-  using exahype2::fv::reconstruction::weno::OwnWeights;
-  const double secondOrderShared = sumReconstructionDifference<2, 4, WeightsOfFirstEntry>();
-  const double thirdOrderShared  = sumReconstructionDifference<3, 6, WeightsOfFirstEntry>();
-  const double secondOrderOwn    = sumReconstructionDifference<2, 4, OwnWeights>();
-  const double thirdOrderOwn     = sumReconstructionDifference<3, 6, OwnWeights>();
+  const double secondOrderShared = sumReconstructionDifference<2, 4, true>();
+  const double thirdOrderShared  = sumReconstructionDifference<3, 6, true>();
+  const double secondOrderOwn    = sumReconstructionDifference<2, 4, false>();
+  const double thirdOrderOwn     = sumReconstructionDifference<3, 6, false>();
 
   VALIDATE(secondOrderShared < 1e-12, secondOrderShared);
   VALIDATE(thirdOrderShared < 1e-12, thirdOrderShared);

@@ -50,7 +50,7 @@ TARGET_DECLARE
  * reconstructPolynomial(). Every line of a sweep then serves every volume of the patch that reads
  * it, and the caller provides @c PatchScratchSize entries.
  *
- * @c Limiter is the policy of exahype2::fv::limiter that the time stepping applies to every
+ * @c Limiter is the policy of exahype2::fv::limiter that WENO applies to every
  * polynomial before it evolves it.
  */
 template <
@@ -100,19 +100,21 @@ struct exahype2::fv::reconstruction::WENO final {
     ComputePrecision* NOALIAS const           scratch
   );
 
-  template <
-    int NumberOfVolumesPerAxis,
-    int NumberOfData,
-    typename WeightSource = exahype2::fv::reconstruction::weno::OwnWeights,
-    typename StoragePrecision,
-    typename ComputePrecision>
+  /**
+   * Reconstructs the nodal polynomials of all volumes of a patch, applying solver-specific
+   * reconstruction weights, stencil support and polynomial limiting for the ADER predictor.
+   */
+  template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static void reconstructPatch(
-    const StoragePrecision* NOALIAS const  inputPatch,
-    const StoragePrecision* NOALIAS const  faceInputPatches[peano4::FacesPerCell],
-    ComputePrecision* NOALIAS const        nodalStates,
-    ComputePrecision* NOALIAS const        scratch,
-    const exahype2::dg::ader::TeamWorkers& workers     = exahype2::dg::ader::TeamWorkers{},
-    const StoragePrecision* const*         cornerHalos = nullptr
+    const StoragePrecision* NOALIAS const        patch,
+    const StoragePrecision* NOALIAS const        halo[peano4::FacesPerCell],
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+    ComputePrecision* NOALIAS const              nodalStates,
+    ComputePrecision* NOALIAS const              scratch,
+    const exahype2::dg::ader::TeamWorkers&       workers,
+    const typename Derived::RuntimeParameters&   parameters,
+    const StoragePrecision* const*               cornerHalos = nullptr
   );
 
   template <int NumberOfVolumesPerAxis>

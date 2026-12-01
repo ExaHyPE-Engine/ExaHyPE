@@ -23,6 +23,15 @@ namespace exahype2::fv {
   template <typename Derived, typename ComputePrecision>
   class Patch;
 
+  /**
+   * A halo stencil is an empty reconstruction type whose constant HaloSize is the number of layers
+   * of the halo its stencil reads. exahype2::fv::Patch and exahype2::fv::Solver read only this.
+   */
+  template <typename ReconstructionPolicy>
+  concept HaloStencil = std::is_empty_v<ReconstructionPolicy> and requires {
+    { ReconstructionPolicy::HaloSize } -> std::convertible_to<int>;
+  };
+
   TARGET_DECLARE
   template <int Dimensions>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Dimensions, double> getVolumeSize(

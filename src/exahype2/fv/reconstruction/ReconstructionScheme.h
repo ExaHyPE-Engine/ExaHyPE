@@ -21,15 +21,6 @@ namespace exahype2::fv {
   template <typename ComputePrecision>
   struct WaveSpeedsOfTeam;
 
-  /**
-   * A reconstruction scheme forms the states that meet at a volume face and adds their flux
-   * divergence to the update. The constant HaloSize is the number of layers its stencil reads.
-   */
-  template <typename ReconstructionPolicy>
-  concept ReconstructionScheme = std::is_empty_v<ReconstructionPolicy> and requires {
-    { ReconstructionPolicy::HaloSize } -> std::convertible_to<int>;
-  };
-
   TARGET_DECLARE
   template <typename SolverType, int VolumesPerAxis, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblemOnVolumeFace(
