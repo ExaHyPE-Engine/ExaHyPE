@@ -57,7 +57,8 @@ exahype2::particles::isSnapshotDueOnSomeRank(
 
 /**
  * Downloads the particle data and adds a snapshot of every particle of this rank to database if
- * isSnapshotDue() is true.
+ * isSnapshotDue() is true. The database appends the snapshots of all particles to its file in one
+ * dump, in the order of the particle numbers.
  */
 template <int NumberOfData>
 INLINE_METHOD void
@@ -72,15 +73,16 @@ exahype2::particles::recordSnapshots(
     return;
   }
   particles.download();
+  constexpr bool DumpEverySnapshot = false;
   for (int index = 0; index < particles.getSize(); index++) {
-    const auto number = particles.getNumber(index);
     database.addParticleSnapshot(
-      number.first,
-      number.second,
+      particles.getNumber(index),
       timeStamp,
       particles.getPosition(index),
       NumberOfData,
-      particles.getData(index)
+      particles.getData(index),
+      DumpEverySnapshot
     );
   }
+  database.dumpCSVFile();
 }
