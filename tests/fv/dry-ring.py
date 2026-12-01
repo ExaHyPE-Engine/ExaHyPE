@@ -36,7 +36,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--well-balanced", action="store_true",
-        help="Use the hydrostatic Rusanov interface with stationary bathymetry.",
+        help="Use the wet/dry augmented-state Riemann solver of applications/exaskred.",
     )
     parser.add_argument(
         "--polynomial-limiter", action="store_true",
@@ -60,52 +60,34 @@ initial_conditions = """
   const bool wet = radius > 0.35 and radius < 0.65;
 
   Q[Shortcuts::h] = wet ? 0.2 - bathymetry : 0.0;
-  Q[Shortcuts::v + 0] = 0.0;
-  Q[Shortcuts::v + 1] = 0.0;
+  Q[Shortcuts::hu + 0] = 0.0;
+  Q[Shortcuts::hu + 1] = 0.0;
   Q[Shortcuts::b] = bathymetry;
 """
 
 boundary_conditions = """
-  Qoutside[Shortcuts::h]     = Qinside[Shortcuts::h];
-  Qoutside[Shortcuts::v + 0] = Qinside[Shortcuts::v + 0];
-  Qoutside[Shortcuts::v + 1] = Qinside[Shortcuts::v + 1];
-  Qoutside[Shortcuts::b]     = Qinside[Shortcuts::b];
+  Qoutside[Shortcuts::h]      = Qinside[Shortcuts::h];
+  Qoutside[Shortcuts::hu + 0] = Qinside[Shortcuts::hu + 0];
+  Qoutside[Shortcuts::hu + 1] = Qinside[Shortcuts::hu + 1];
+  Qoutside[Shortcuts::b]      = Qinside[Shortcuts::b];
 """
 
 flux = """
-  const double u[2] = {
-    dry_ring::velocity(Q[Shortcuts::h], Q[Shortcuts::v + 0], DESINGULARISATION),
-    dry_ring::velocity(Q[Shortcuts::h], Q[Shortcuts::v + 1], DESINGULARISATION),
-  };
-  F[Shortcuts::h]     = Q[Shortcuts::h] * u[normal];
-  F[Shortcuts::v + 0] = Q[Shortcuts::h] * u[normal] * u[0];
-  F[Shortcuts::v + 1] = Q[Shortcuts::h] * u[normal] * u[1];
-  F[Shortcuts::b]     = 0.0;
+  applications::exahype2::exaskred::shallowwater::flux<Shortcuts, NumberOfUnknowns>(
+    Q, x, h, t, dt, normal, DESINGULARISATION, F
+  );
 """
 
 ncp = """
-  BTimesDeltaQ[Shortcuts::h] = 0.0;
-  switch (normal) {
-    case 0:
-      BTimesDeltaQ[Shortcuts::v + 0] =
-        GRAVITY * Q[Shortcuts::h]
-        * (deltaQ[Shortcuts::h] + deltaQ[Shortcuts::b]);
-      BTimesDeltaQ[Shortcuts::v + 1] = 0.0;
-      break;
-    case 1:
-      BTimesDeltaQ[Shortcuts::v + 0] = 0.0;
-      BTimesDeltaQ[Shortcuts::v + 1] =
-        GRAVITY * Q[Shortcuts::h]
-        * (deltaQ[Shortcuts::h] + deltaQ[Shortcuts::b]);
-      break;
-  }
-  BTimesDeltaQ[Shortcuts::b] = 0.0;
+  applications::exahype2::exaskred::shallowwater::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
+    Q, deltaQ, x, h, t, dt, normal, GRAVITY, DESINGULARISATION, BTimesDeltaQ
+  );
 """
 
 max_eigenvalue = """
-  const double velocity =
-    dry_ring::velocity(Q[Shortcuts::h], Q[Shortcuts::v + normal], DESINGULARISATION);
-  return std::fabs(velocity) + std::sqrt(GRAVITY * std::fmax(0.0, Q[Shortcuts::h]));
+  return applications::exahype2::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
+    Q, x, h, t, dt, normal, GRAVITY, DESINGULARISATION
+  );
 """
 
 project = exahype2.Project(
@@ -127,7 +109,7 @@ if project.dimensions != 2:
 solver_arguments = dict(
     name="SWESolver",
     patch_size=args.degrees_of_freedom,
-    unknowns={"h": 1, "v": 2, "b": 1},
+    unknowns={"h": 1, "hu": 2, "b": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.4),
 )
@@ -150,7 +132,10 @@ else:
         **solver_arguments,
     )
 
-fv_solver.add_includes(str(Path(__file__).resolve().with_name("DryRing.h")))
+fv_solver.add_includes(
+    "applications/exaskred/AugmentedState.h",
+    "applications/exaskred/ShallowWater.h",
+)
 fv_solver.set_pde_terms(
     initial_condition=initial_conditions,
     boundary_conditions=boundary_conditions,
@@ -161,7 +146,22 @@ fv_solver.set_pde_terms(
 
 if args.well_balanced:
     fv_solver.set_pde_terms(riemann_solver="""
-  return dry_ring::hydrostaticRusanov(QL, QR, normal, GRAVITY, DESINGULARISATION, FL, FR);
+  const double waveSpeed = applications::exahype2::exaskred::riemann::augmentedState<Shortcuts, Shortcuts::b, true>(
+    QL, QR, x, h, t, dt, normal, GRAVITY, DESINGULARISATION, FL, FR
+  );
+  double fluxLeft[NumberOfUnknowns];
+  double fluxRight[NumberOfUnknowns];
+  applications::exahype2::exaskred::shallowwater::flux<Shortcuts, NumberOfUnknowns>(
+    QL, x, h, t, dt, normal, DESINGULARISATION, fluxLeft
+  );
+  applications::exahype2::exaskred::shallowwater::flux<Shortcuts, NumberOfUnknowns>(
+    QR, x, h, t, dt, normal, DESINGULARISATION, fluxRight
+  );
+  for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+    FL[unknown] += fluxLeft[unknown];
+    FR[unknown] += fluxRight[unknown];
+  }
+  return waveSpeed;
 """)
 
 if args.polynomial_limiter:
@@ -187,6 +187,7 @@ if args.check_admissibility:
 
 project.add_solver(fv_solver)
 
+project.output.makefile.add_include_directory(str(Path(__file__).resolve().parents[2]))
 project.output.makefile.add_compile_definition("GRAVITY=9.81")
 project.output.makefile.add_compile_definition("DESINGULARISATION=1e-3")
 project.generate_and_build()
