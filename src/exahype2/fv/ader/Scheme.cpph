@@ -86,16 +86,21 @@ exahype2::fv::ader::Scheme<Derived, ComputePrecision>::reconstructPatch(
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   ComputePrecision* NOALIAS const              patchScratch,
   const exahype2::dg::ader::TeamWorkers&       workers,
-  const typename Derived::RuntimeParameters&   parameters,
-  const StoragePrecision* const*               cornerHalos
+  const typename Derived::RuntimeParameters&   parameters
 ) {
   static_assert(
     exahype2::fv::ader::PolynomialReconstruction<Reconstruction, Derived, StoragePrecision, ComputePrecision>,
     "ADER needs a polynomial reconstruction."
   );
   Reconstruction::template reconstructPatch<Derived>(
-    patch, halo, cellCentre, cellSize, patchScratch + NodalStatesOffset, patchScratch + ReconstructionOffset,
-    workers, parameters, cornerHalos
+    patch,
+    halo,
+    cellCentre,
+    cellSize,
+    patchScratch + NodalStatesOffset,
+    patchScratch + ReconstructionOffset,
+    workers,
+    parameters
   );
 }
 

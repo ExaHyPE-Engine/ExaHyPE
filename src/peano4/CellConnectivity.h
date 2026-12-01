@@ -79,6 +79,7 @@ class peano4::CellConnectivity final {
 public:
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfSlots() const noexcept;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfFaces() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfFaces(int normal) const noexcept;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getMinimumLevel() const noexcept;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getMaximumLevel() const noexcept;
 
@@ -130,6 +131,9 @@ public:
 
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD FaceKind getFaceKind(int face) const noexcept;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getFaceNormal(int face) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getFaceAxisIndex(int face) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD const int* getFaceNormals() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD const int* getFaceAxisIndices() const noexcept;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getFaceLevel(int face) const noexcept;
 
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int> getFaceLattice(
@@ -158,6 +162,12 @@ public:
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
   getDomainOffset() const noexcept;
 
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+  getDomainWidth() const noexcept;
+
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD bool isPeriodic(int axis) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int  getPeriodicBoundaryMask() const noexcept;
+
   [[nodiscard]] INLINE_METHOD const CellConnectivity& onDevice() const noexcept;
 
 private:
@@ -173,6 +183,7 @@ private:
 
   int _numberOfSlots{0};
   int _numberOfFaces{0};
+  int _numberOfFacesOnAxis[DIMENSIONS]{};
   int _numberOfCells{0};
   int _numberOfLevelJumps{0};
   int _numberOfNeighbours{0};
@@ -190,6 +201,7 @@ private:
   const int*      _faceRanges{nullptr};
   const int*      _faceLevel{nullptr};
   const int*      _faceNormal{nullptr};
+  const int*      _faceAxisIndex{nullptr};
   const int*      _faceLattice{nullptr};
   const int*      _cellsOfFace{nullptr};
   const FaceKind* _faceKind{nullptr};
@@ -202,7 +214,9 @@ private:
 
   const double* _widthOfLevel{nullptr};
   double        _domainOffset[DIMENSIONS]{};
+  double        _domainWidth[DIMENSIONS]{};
   double        _domainCentre[DIMENSIONS]{};
+  int           _periodicBoundaryMask{0};
 
   const CellConnectivity* _deviceTwin{nullptr};
 };

@@ -138,11 +138,11 @@ struct exahype2::fv::singlestep::AdvanceSubgrids final {
   using FluxPool   = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
-  peano4::CellConnectivity              cellConnectivity{};
-  tarch::Span<const int>         cells{};
-  typename CellPool::View        subcells{};
-  typename CellPool::ConstView   halo{};
-  typename StatusPool::ConstView faceStatuses{};
+  peano4::CellConnectivity                       cellConnectivity{};
+  tarch::Span<const int>                         cells{};
+  typename CellPool::View                        subcells{};
+  exahype2::fv::HaloView<const StoragePrecision> halo{};
+  typename StatusPool::ConstView                 faceStatuses{};
   typename FluxPool::ConstView   appliedFluxes{};
   const double*                  nodesToSubcells{nullptr};
   StoragePrecision*              scratch{nullptr};

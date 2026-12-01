@@ -638,7 +638,7 @@ UNIT_TEST("The subgrid boundary conditions fill the boundary faces of the cells 
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(boundaryFaces.size * exahype2::fv::Patch<CornerSolver, double>::VolumesPerLayer),
         exahype2::dg::limiting::ApplySubgridBoundaryConditions<CornerSolver, double, double>{
-          {cellConnectivity.onDevice(), boundaryFaces, halo.getView(), 0.0},
+          {cellConnectivity.onDevice(), boundaryFaces, exahype2::fv::HaloView<double>{halo.getView()}, 0.0},
           std::as_const(statuses).getView()
         }
       );
@@ -799,6 +799,7 @@ namespace exahype2::dg::limiting::unittests {
   struct AdvectionParameters final {
     bool   rejects{false};
     double rejectedX{0.5};
+    double rejectedOther{0.5};
   };
   TARGET_DECLARE_END
 
@@ -922,7 +923,7 @@ namespace exahype2::dg::limiting::unittests {
         return true;
       }
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        const double target = axis == 0 ? parameters.rejectedX : 0.5;
+        const double target = axis == 0 ? parameters.rejectedX : parameters.rejectedOther;
         if (std::abs(x(axis) - target) > 0.25 * h(axis)) {
           return true;
         }
@@ -1013,10 +1014,16 @@ namespace {
    * Initialises Solver on the periodic grid of depth, with the centre cell refined once when
    * refinesCentre holds, advances Galerkin steps until the time stamp is positive so the limited
    * step projects from the Galerkin solution rather than the sampled initial condition, then runs
-   * one limited step rejecting the cell at (rejectedX, 0.5, ...) and returns the step result.
+   * one limited step rejecting the cell at (rejectedX, rejectedOther, ...) and returns the step
+   * result.
    */
   template <typename Solver>
-  StepResult runLimitedStep(const int depth, const bool refinesCentre, const double rejectedX = 0.5) {
+  StepResult runLimitedStep(
+    const int    depth,
+    const bool   refinesCentre,
+    const double rejectedX     = 0.5,
+    const double rejectedOther = 0.5
+  ) {
     peano4::unittests::buildRegularGrid(depth, std::bitset<DIMENSIONS>((1ULL << DIMENSIONS) - 1));
     if (refinesCentre) {
       peano4::unittests::refineGrid({peano4::unittests::getRefinementOfCentreCell(depth)});
@@ -1024,8 +1031,8 @@ namespace {
     const auto& cellConnectivity  = peano4::Spacetree::getInstance().getCellConnectivity();
     auto        limits            = getLimitsOfTheDomain();
     limits.maxAdmissibleMeshWidth = 1.0;
-    const AdvectionParameters galerkinParameters{false, rejectedX};
-    const AdvectionParameters limitedParameters{true, rejectedX};
+    const AdvectionParameters galerkinParameters{false, rejectedX, rejectedOther};
+    const AdvectionParameters limitedParameters{true, rejectedX, rejectedOther};
     Solver                    solver;
     solver.setLimits(limits);
     solver.allocate(cellConnectivity, galerkinParameters);
@@ -1061,15 +1068,36 @@ namespace {
    * refines on DepthWithCoarseCellsBesideTheCentreBlock.
    */
   double getRefinedBlockLowerEdge() {
-    const int refinedCells = peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre();
-    return static_cast<double>(CellsPerAxisBesideCentre - refinedCells) / (2.0 * CellsPerAxisBesideCentre);
+    const int centreIndex = CellsPerAxisBesideCentre / 2;
+    const int ringRadius  = (peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre() - 1) / 2;
+    return static_cast<double>(centreIndex - ringRadius) / CellsPerAxisBesideCentre;
+  }
+
+  /**
+   * Returns the centre coordinate of the coarse centre cell (lattice index CellsPerAxisBesideCentre / 2)
+   * on DepthWithCoarseCellsBesideTheCentreBlock.
+   */
+  double getCoarseCentreCellCoordinate() {
+    return (static_cast<double>(CellsPerAxisBesideCentre / 2) + 0.5) / CellsPerAxisBesideCentre;
+  }
+
+  /**
+   * Returns the centre coordinate of a fine cell inside the coarse centre cell on
+   * DepthWithCoarseCellsBesideTheCentreBlock.
+   */
+  double getFineCentreCellCoordinate() {
+    constexpr int FineCellsPerAxis = CellsPerAxisBesideCentre * peano4::SubdivisionFactor;
+    const int     fineIndex        = (CellsPerAxisBesideCentre / 2) * peano4::SubdivisionFactor + peano4::SubdivisionFactor / 2;
+    return (static_cast<double>(fineIndex) + 0.5) / FineCellsPerAxis;
   }
 } // namespace
 
 UNIT_TEST("A limited step of the single-step stepper conserves the mass of a periodic advection") {
+  constexpr int Depth       = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
+  const double  centreCoord = getCoarseCentreCellCoordinate();
   GIVEN("A Godunov-limited advection that rejects the centre cell of a periodic regular grid") {
     WHEN("The solver runs a limited step after advancing past t = 0") {
-      const auto result = runLimitedStep<GodunovAdvectionSolver>(2, false);
+      const auto result = runLimitedStep<GodunovAdvectionSolver>(Depth, false, centreCoord, centreCoord);
 
       THEN("Troubled, limited, halo and regular cells coexist and the total mass stays to rounding") {
         VALIDATE(result.timeStepSize > 0.0, result.timeStepSize);
@@ -1088,9 +1116,11 @@ UNIT_TEST("A limited step of the single-step stepper conserves the mass of a per
 }
 
 UNIT_TEST("A limited step of the ADER-WENO stepper conserves the mass of a periodic advection") {
+  constexpr int Depth       = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
+  const double  centreCoord = getCoarseCentreCellCoordinate();
   GIVEN("An ADER-WENO-limited advection that rejects the centre cell of a periodic regular grid") {
     WHEN("The solver runs a limited step after advancing past t = 0") {
-      const auto result = runLimitedStep<WENOAdvectionSolver>(2, false);
+      const auto result = runLimitedStep<WENOAdvectionSolver>(Depth, false, centreCoord, centreCoord);
 
       THEN("Troubled, limited, halo and regular cells coexist and the total mass stays to rounding") {
         VALIDATE(result.timeStepSize > 0.0, result.timeStepSize);
@@ -1111,14 +1141,14 @@ UNIT_TEST("A limited step of the ADER-WENO stepper conserves the mass of a perio
 UNIT_TEST(
   "A limited step conserves the mass across a level jump where fine cells recompute beside Galerkin coarse cells"
 ) {
-  static_assert(peano4::SubdivisionFactor == 3, "The rejected cells assume a subdivision factor of three.");
   constexpr int    Depth     = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
   constexpr double FineWidth = 1.0 / (CellsPerAxisBesideCentre * peano4::SubdivisionFactor);
   // Reject the second fine cell inside the refined block so its Limited neighbour borders the coarse cell.
-  const double rejectedX = getRefinedBlockLowerEdge() + 1.5 * FineWidth;
+  const double rejectedX     = getRefinedBlockLowerEdge() + 1.5 * FineWidth;
+  const double rejectedOther = getFineCentreCellCoordinate();
   GIVEN("A periodic grid whose centre block is refined and a solver that rejects a fine cell one cell from the jump") {
     WHEN("The Godunov limiter runs a limited step") {
-      const auto result = runLimitedStep<GodunovAdvectionSolver>(Depth, true, rejectedX);
+      const auto result = runLimitedStep<GodunovAdvectionSolver>(Depth, true, rejectedX, rejectedOther);
 
       THEN("The total mass stays to rounding") {
         VALIDATE(result.timeStepSize > 0.0, result.timeStepSize);
@@ -1134,7 +1164,7 @@ UNIT_TEST(
       }
     }
     WHEN("The ADER-WENO limiter runs a limited step") {
-      const auto result = runLimitedStep<WENOAdvectionSolver>(Depth, true, rejectedX);
+      const auto result = runLimitedStep<WENOAdvectionSolver>(Depth, true, rejectedX, rejectedOther);
 
       THEN("The total mass stays to rounding") {
         VALIDATE(result.timeStepSize > 0.0, result.timeStepSize);
@@ -1155,18 +1185,24 @@ UNIT_TEST(
 UNIT_TEST(
   "A limited step conserves the mass across a level jump where a coarse cell recomputes beside Galerkin fine cells"
 ) {
-  static_assert(peano4::SubdivisionFactor == 3, "The rejected cells assume a subdivision factor of three.");
   constexpr int    Depth              = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
   constexpr double CoarseWidthOnDepth = 1.0 / CellsPerAxisBesideCentre;
   // Reject the coarse cell one cell outside the refined block so its Limited neighbour borders the fine cells.
-  const double  rejectedX               = getRefinedBlockLowerEdge() - 1.5 * CoarseWidthOnDepth;
+  const double rejectedX     = getRefinedBlockLowerEdge() - 1.5 * CoarseWidthOnDepth;
+  const double rejectedOther = getCoarseCentreCellCoordinate();
+  // On Peano (9 cells/axis, 4 coarse outside the 5-cell refined block), only the +x Limited neighbour touches
+  // the refined block. On Hilbert (8 cells/axis, 3 coarse outside), both +x and -x Limited neighbours do.
+  constexpr int NumberOfRefinedSides  = peano4::SubdivisionFactor >= 3 ? 1 : 2;
+  constexpr int CoarseCrossNeighbours = peano4::power(3, DIMENSIONS - 1);
   constexpr int ExpectedOnSubcellScheme =
-    1 + 2 * DIMENSIONS + 2 * DIMENSIONS * DIMENSIONS - 1 + peano4::SubfacesPerFace;
+    1 + 2 * DIMENSIONS + 2 * DIMENSIONS * DIMENSIONS + NumberOfRefinedSides * (peano4::SubfacesPerFace - 1);
+  constexpr int ExpectedOnSubcellSchemeWithCornerHalos =
+    (3 + 2 * DIMENSIONS + NumberOfRefinedSides * (peano4::SubfacesPerFace - 1)) * CoarseCrossNeighbours;
   GIVEN(
     "A periodic grid whose centre block is refined and a solver that rejects a coarse cell one cell from the jump"
   ) {
     WHEN("The Godunov limiter runs a limited step") {
-      const auto result = runLimitedStep<GodunovAdvectionSolver>(Depth, true, rejectedX);
+      const auto result = runLimitedStep<GodunovAdvectionSolver>(Depth, true, rejectedX, rejectedOther);
 
       THEN("The coarse limited cell touches fine halo cells and the total mass stays to rounding") {
         VALIDATE(result.timeStepSize > 0.0, result.timeStepSize);
@@ -1182,13 +1218,13 @@ UNIT_TEST(
       }
     }
     WHEN("The ADER-WENO limiter runs a limited step") {
-      const auto result = runLimitedStep<WENOAdvectionSolver>(Depth, true, rejectedX);
+      const auto result = runLimitedStep<WENOAdvectionSolver>(Depth, true, rejectedX, rejectedOther);
 
       THEN("The coarse limited cell touches fine halo cells and the total mass stays to rounding") {
         VALIDATE(result.timeStepSize > 0.0, result.timeStepSize);
         VALIDATE_EQUALS(result.troubled, 1);
         VALIDATE_EQUALS(result.recomputed, 1 + 2 * DIMENSIONS);
-        VALIDATE_EQUALS(result.onSubcellScheme, ExpectedOnSubcellScheme);
+        VALIDATE_EQUALS(result.onSubcellScheme, ExpectedOnSubcellSchemeWithCornerHalos);
         VALIDATE(result.cells > result.onSubcellScheme, result.cells, result.onSubcellScheme);
         VALIDATE(
           std::abs(result.massAfter - result.massBefore) <= 1.0e-12 * std::abs(result.massBefore),
@@ -1198,4 +1234,194 @@ UNIT_TEST(
       }
     }
   }
+}
+
+namespace exahype2::dg::limiting::unittests {
+  struct PositiveBoundaryWENOAdvectionSolver final
+    : exahype2::dg::ader::Solver<
+        PositiveBoundaryWENOAdvectionSolver,
+        double,
+        double,
+        exahype2::dg::limiting::
+          SubcellLimiter<PositiveBoundaryWENOAdvectionSolver, double, double, exahype2::fv::ader::SubcellStep>> {
+    using Base = exahype2::dg::ader::Solver<
+      PositiveBoundaryWENOAdvectionSolver,
+      double,
+      double,
+      exahype2::dg::limiting::
+        SubcellLimiter<PositiveBoundaryWENOAdvectionSolver, double, double, exahype2::fv::ader::SubcellStep>>;
+    using RuntimeParameters = AdvectionParameters;
+
+    static constexpr int    DGOrder                    = ::Order;
+    static constexpr int    NumberOfUnknowns           = 1;
+    static constexpr int    NumberOfAuxiliaryVariables = 0;
+    static constexpr bool   IsLinear                   = false;
+    static constexpr int    NumberOfPointSources       = 0;
+    static constexpr int    NumberOfObservables        = 0;
+    static constexpr double DmpRelaxationParameter     = 0.0;
+    static constexpr double DmpDifferencesScaling      = 0.0;
+    static constexpr int    PatchSize                  = 4;
+
+    static constexpr exahype2::TimeStepping::Rule TimeSteppingRule = exahype2::TimeStepping::Rule::Adaptive;
+
+    using Reconstruction         = exahype2::fv::reconstruction::WENO<2, exahype2::fv::reconstruction::weno::JiangShu<8>>;
+    using FallbackReconstruction = void;
+
+    template <typename Precision>
+    using Quadrature = ::Quadrature<Precision>;
+    template <typename Precision>
+    using DGMatrices = ::DGMatrices<Precision>;
+    template <typename Precision>
+    using SubcellProjection = ::ConservativeSubcellProjection<Precision, PatchSize>;
+
+    PositiveBoundaryWENOAdvectionSolver() :
+      Base(TimeStepFactor, "PositiveBoundaryWENOAdvectionSolver", {{"q", 1}}, 0.0, 0.0) {}
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void initialCondition(
+      double* const Q,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      const RuntimeParameters&
+    ) {
+      Q[0] = 2.0;
+    }
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void boundaryConditions(
+      const double* const inside,
+      double* const       outside,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      double,
+      int,
+      const RuntimeParameters&
+    ) {
+      // Produces NaN if ever called on a zeroed halo outside the valid projected neighborhood.
+      outside[0] = inside[0] > 0.5 ? inside[0] : std::numeric_limits<double>::quiet_NaN();
+    }
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand refinementCriterion(
+      const double*,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      double,
+      const RuntimeParameters&
+    ) {
+      return exahype2::RefinementCommand::Keep;
+    }
+
+    template <typename Precision>
+    static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
+      const Precision*,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      double,
+      double,
+      const int normal,
+      const RuntimeParameters&
+    ) {
+      return getVelocity(normal);
+    }
+
+    template <typename Precision>
+    static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
+      const Precision* const Q,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      const tarch::la::Vector<DIMENSIONS, double>&,
+      double,
+      double,
+      const int        normal,
+      Precision* const F,
+      const RuntimeParameters&
+    ) {
+      F[0] = static_cast<Precision>(getVelocity(normal)) * Q[0];
+    }
+
+    template <typename Precision>
+    static INLINE_METHOD GPU_CALLABLE_METHOD bool isPhysicallyAdmissible(
+      const Precision* const                       Q,
+      const int                                    numberOfStates,
+      const tarch::la::Vector<DIMENSIONS, double>& x,
+      const tarch::la::Vector<DIMENSIONS, double>& h,
+      const RuntimeParameters&                     parameters
+    ) {
+      for (int state = 0; state < numberOfStates; state++) {
+        if (not std::isfinite(Q[state]) or Q[state] <= static_cast<Precision>(0.5)) {
+          return false;
+        }
+      }
+      if (not parameters.rejects) {
+        return true;
+      }
+      bool matches = true;
+      for (int axis = 0; axis < DIMENSIONS; axis++) {
+        matches = matches and std::abs(x(axis) - parameters.rejectedX) < 0.25 * h(axis);
+      }
+      return not matches;
+    }
+  };
+} // namespace exahype2::dg::limiting::unittests
+
+UNIT_TEST(
+  "The ADER-WENO subcell limiter fills non-periodic domain corners without evaluating boundary conditions on unprojected halo cells"
+) {
+  GIVEN("A non-periodic regular grid and an ADER-WENO subcell limiter rejecting the corner cell") {
+    constexpr int Depth = 2;
+    peano4::unittests::buildRegularGrid(Depth, std::bitset<DIMENSIONS>(0));
+    const auto&  cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+    const double cellWidth        = 1.0 / peano4::power(peano4::SubdivisionFactor, Depth);
+    auto         limits           = getLimitsOfTheDomain();
+    limits.maxAdmissibleMeshWidth = 1.0;
+
+    exahype2::dg::limiting::unittests::PositiveBoundaryWENOAdvectionSolver solver;
+    solver.setLimits(limits);
+    solver.allocate(cellConnectivity, AdvectionParameters{false, 0.5 * cellWidth});
+    exahype2::RefinementRequests requests;
+    requests.clear(cellConnectivity.getNumberOfSlots());
+    solver.initialise(cellConnectivity, requests, AdvectionParameters{false, 0.5 * cellWidth});
+    finishStep(solver);
+    while (solver.getTimeStepping().getTimeStamp() <= 0.0) {
+      requests.clear(cellConnectivity.getNumberOfSlots());
+      solver.performTimeStep(cellConnectivity, requests, AdvectionParameters{false, 0.5 * cellWidth});
+      finishStep(solver);
+    }
+
+    WHEN("The solver runs a limited step rejecting the lower domain corner cell") {
+      const double massBefore = getMass(solver, cellConnectivity);
+      requests.clear(cellConnectivity.getNumberOfSlots());
+      solver.performTimeStep(cellConnectivity, requests, AdvectionParameters{true, 0.5 * cellWidth});
+      finishStep(solver);
+      const double massAfter = getMass(solver, cellConnectivity);
+
+      THEN("The step completes with finite states, preserves the uniform state and evaluates boundary conditions safely") {
+        VALIDATE_EQUALS(solver.getLimiter().getGlobalNumberOfTroubledCells(), 1);
+        VALIDATE(std::isfinite(massAfter), massAfter);
+        VALIDATE(std::abs(massAfter - massBefore) <= 1.0e-12 * std::abs(massBefore), massBefore, massAfter);
+      }
+    }
+    solver.release();
+  }
+}
+
+namespace {
+  template <typename T>
+  concept HasHaloValuesPerFace = requires { T::HaloValuesPerFace; };
+} // namespace
+
+UNIT_TEST("SubcellScheme exposes HaloValuesPerFace only for uniform halo layouts") {
+  using UniformScheme = exahype2::dg::limiting::SubcellScheme<GodunovAdvectionSolver, double>;
+  using WenoScheme = exahype2::dg::limiting::SubcellScheme<
+    exahype2::dg::limiting::unittests::PositiveBoundaryWENOAdvectionSolver,
+    double>;
+
+  static_assert(not UniformScheme::HasCornerHalos);
+  static_assert(HasHaloValuesPerFace<UniformScheme>);
+  static_assert(WenoScheme::HasCornerHalos);
+  static_assert(not HasHaloValuesPerFace<WenoScheme>);
+
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    VALIDATE_EQUALS(UniformScheme::getHaloValuesPerFace(axis), UniformScheme::HaloValuesPerFace, axis);
+    const auto byAxis = WenoScheme::getHaloValuesPerFaceByAxis();
+    VALIDATE_EQUALS(WenoScheme::getHaloValuesPerFace(axis), byAxis[static_cast<std::size_t>(axis)], axis);
+  }
+  VALIDATE(WenoScheme::getHaloValuesPerFace(1) > WenoScheme::getHaloValuesPerFace(0));
 }

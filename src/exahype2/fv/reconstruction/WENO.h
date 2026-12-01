@@ -31,17 +31,12 @@ TARGET_DECLARE
  * first axis for every volume of the window around the volume, every further sweep reconstructs
  * the nodal coefficients of the previous one along the next axis. On every line, each candidate
  * stencil determines a polynomial of full order, and the @c Weighting combines them by their
- * oscillation indicators. The @c WeightSource of exahype2::fv::reconstruction::weno names per entry
- * the entry whose indicators weigh it, so entries that must stay in balance, such as the water
- * height and the bathymetry of the shallow water equations, share their nonlinear weights.
+ * oscillation indicators.
  *
- * The halo of a patch holds no volume beyond an edge or a corner of the patch, and a stencil that
- * would read such a volume drops out of the combination. The two patches that share a face must
- * agree on its flux, so the polynomials that feed it read only the volumes both patches hold,
- * selected through the shared face. Dropping stencils leaves the order intact because every
- * stencil is of full order, so a patch needs at least 2 * Order volumes per axis. The
- * reconstruction serves the volumes of the patch and the first halo layer, whose stencils reach
- * Order volumes further.
+ * Every volume in [-Order, PatchSize + Order)^DIMENSIONS is available through the dimensionally
+ * extended face halos (including corners and 3D edges, with composed boundary conditions at domain
+ * boundaries). Every candidate stencil therefore remains admissible for every volume of a patch,
+ * and a patch needs at least @c Order volumes per axis.
  *
  * The polynomial is nodal in @c Basis, from which a time stepping derives its operators, and the
  * caller provides @c ScratchSize entries for the sweeps.
@@ -62,7 +57,8 @@ struct exahype2::fv::reconstruction::WENO final {
   using Basis             = typename Tables::Basis;
   using PolynomialLimiter = Limiter<Basis>;
 
-  static constexpr int HaloSize = Order + 1;
+  static constexpr int  HaloSize         = Order;
+  static constexpr bool NeedsCornerHalos = true;
 
   template <int NumberOfData>
   static constexpr int ScratchSize = 2 * peano4::power(2 * Order + 1, DIMENSIONS) * NumberOfData;
@@ -88,21 +84,19 @@ struct exahype2::fv::reconstruction::WENO final {
   template <
     int NumberOfVolumesPerAxis,
     int NumberOfData,
-    typename WeightSource = exahype2::fv::reconstruction::weno::OwnWeights,
     typename StoragePrecision,
     typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static void reconstructPolynomial(
     const StoragePrecision* NOALIAS const     inputPatch,
     const StoragePrecision* NOALIAS const     faceInputPatches[peano4::FacesPerCell],
     const tarch::la::Vector<DIMENSIONS, int>& volumeIndex,
-    int                                       sharedFace,
     ComputePrecision* NOALIAS const           nodalState,
     ComputePrecision* NOALIAS const           scratch
   );
 
   /**
-   * Reconstructs the nodal polynomials of all volumes of a patch, applying solver-specific
-   * reconstruction weights, stencil support and polynomial limiting for the ADER predictor.
+   * Reconstructs the nodal polynomials of all volumes of a patch, applying polynomial limiting for
+   * the ADER predictor.
    */
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static void reconstructPatch(
@@ -113,13 +107,7 @@ struct exahype2::fv::reconstruction::WENO final {
     ComputePrecision* NOALIAS const              nodalStates,
     ComputePrecision* NOALIAS const              scratch,
     const exahype2::dg::ader::TeamWorkers&       workers,
-    const typename Derived::RuntimeParameters&   parameters,
-    const StoragePrecision* const*               cornerHalos = nullptr
-  );
-
-  template <int NumberOfVolumesPerAxis>
-  INLINE_METHOD GPU_CALLABLE_METHOD static bool volumeIsAvailable(
-    const tarch::la::Vector<DIMENSIONS, int>& volumeIndex
+    const typename Derived::RuntimeParameters&   parameters
   );
 
   template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision>
@@ -129,26 +117,18 @@ struct exahype2::fv::reconstruction::WENO final {
     const tarch::la::Vector<DIMENSIONS, int>& volumeIndex
   );
 
-  template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision>
-  INLINE_METHOD GPU_CALLABLE_METHOD static const StoragePrecision* cornerState(
-    const StoragePrecision* const*            cornerHalos,
-    const tarch::la::Vector<DIMENSIONS, int>& volumeIndex
-  );
-
-  template <int NumberOfVolumesPerAxis, int NumberOfData, typename WeightSource, typename ComputePrecision>
+  template <int NumberOfVolumesPerAxis, int NumberOfData, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static void sweepPatch(
     int                                    sweptAxis,
     const ComputePrecision* NOALIAS const  input,
     ComputePrecision* NOALIAS const        output,
-    const exahype2::dg::ader::TeamWorkers& workers,
-    const bool                             cornerIsAvailable[peano4::VerticesPerCell]
+    const exahype2::dg::ader::TeamWorkers& workers
   );
 
-  template <int NumberOfData, typename WeightSource, typename ComputePrecision>
+  template <int NumberOfData, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static void reconstructAlongLine(
     const Tables&                         tables,
     const ComputePrecision* NOALIAS const lineValues,
-    const bool* NOALIAS const             lineIsAvailable,
     ComputePrecision* NOALIAS const       coefficients
   );
 };

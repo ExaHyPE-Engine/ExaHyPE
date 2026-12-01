@@ -101,15 +101,22 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
   const StoragePrecision* NOALIAS const previousSolution,
   StoragePrecision* const               haloHalves[peano4::FacesPerCell],
   const StoragePrecision* NOALIAS const nodesToSubcells,
-  const bool                            subcellsStoreInitialCondition
+  const bool                            subcellsStoreInitialCondition,
+  const int                             normal
 ) {
-  const auto previousStatus = static_cast<exahype2::dg::limiting::LimiterStatus>(
-    status[static_cast<int>(exahype2::dg::limiting::StatusEntry::PreviousStatus)]
-  );
-  if (not exahype2::dg::limiting::runsSubcellScheme(previousStatus) and not subcellsStoreInitialCondition) {
-    projectNodesOntoSubcells(previousSolution, subcells, nodesToSubcells);
+  if (normal <= 0) {
+    const auto previousStatus = static_cast<exahype2::dg::limiting::LimiterStatus>(
+      status[static_cast<int>(exahype2::dg::limiting::StatusEntry::PreviousStatus)]
+    );
+    if (not exahype2::dg::limiting::runsSubcellScheme(previousStatus) and not subcellsStoreInitialCondition) {
+      projectNodesOntoSubcells(previousSolution, subcells, nodesToSubcells);
+    }
   }
-  Subgrid::projectOntoFaces(subcells, haloHalves);
+  if (normal < 0) {
+    Subgrid::projectOntoFaces(subcells, haloHalves);
+  } else {
+    Subgrid::projectOntoFacesOfAxis(normal, subcells, haloHalves);
+  }
 }
 
 /**
@@ -127,7 +134,8 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
   StoragePrecision* const                               haloHalves[peano4::FacesPerCell],
   const StoragePrecision* NOALIAS const                 nodesToSubcells,
   const bool                                            subcellsStoreInitialCondition,
-  [[maybe_unused]] StoragePrecision* NOALIAS const      scratch
+  [[maybe_unused]] StoragePrecision* NOALIAS const      scratch,
+  const int                                             normal
 ) {
   COMPILE_IF_ON_HOST(projectSubgridOntoFaces(
                        status,
@@ -135,7 +143,8 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
                        previousSolution,
                        haloHalves,
                        nodesToSubcells,
-                       subcellsStoreInitialCondition
+                       subcellsStoreInitialCondition,
+                       normal
   );)
   COMPILE_IF_ON_DEVICE(projectSubgridOntoFacesWithThreadsOfTeam(
                          team,
@@ -145,7 +154,8 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
                          haloHalves,
                          nodesToSubcells,
                          subcellsStoreInitialCondition,
-                         scratch
+                         scratch,
+                         normal
   );)
 }
 
@@ -165,15 +175,22 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
   StoragePrecision* const               haloHalves[peano4::FacesPerCell],
   const StoragePrecision* NOALIAS const nodesToSubcells,
   const bool                            subcellsStoreInitialCondition,
-  StoragePrecision* NOALIAS const       scratch
+  StoragePrecision* NOALIAS const       scratch,
+  const int                             normal
 ) {
-  const auto previousStatus = static_cast<exahype2::dg::limiting::LimiterStatus>(
-    status[static_cast<int>(exahype2::dg::limiting::StatusEntry::PreviousStatus)]
-  );
-  if (not exahype2::dg::limiting::runsSubcellScheme(previousStatus) and not subcellsStoreInitialCondition) {
-    projectNodesOntoSubcellsInTeam(team, previousSolution, subcells, nodesToSubcells, scratch);
+  if (normal <= 0) {
+    const auto previousStatus = static_cast<exahype2::dg::limiting::LimiterStatus>(
+      status[static_cast<int>(exahype2::dg::limiting::StatusEntry::PreviousStatus)]
+    );
+    if (not exahype2::dg::limiting::runsSubcellScheme(previousStatus) and not subcellsStoreInitialCondition) {
+      projectNodesOntoSubcellsInTeam(team, previousSolution, subcells, nodesToSubcells, scratch);
+    }
   }
-  Subgrid::projectOntoFacesInTeam(team, subcells, haloHalves);
+  if (normal < 0) {
+    Subgrid::projectOntoFacesInTeam(team, subcells, haloHalves);
+  } else {
+    Subgrid::projectOntoFacesOfAxisInTeam(team, normal, subcells, haloHalves);
+  }
 }
 
 /**
@@ -504,7 +521,10 @@ exahype2::dg::limiting::ProjectSubgridsOntoFaces<Derived, StoragePrecision, Comp
   const int                            entry,
   const tarch::accelerator::TeamHandle team
 ) const {
-  const int         slot = cells[entry];
+  const int slot = cells[entry];
+  if (normal > 0 and maxProjectedAxis != nullptr and maxProjectedAxis[slot] < normal) {
+    return;
+  }
   StoragePrecision* haloHalves[peano4::FacesPerCell];
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
     haloHalves[faceNumber] = halo.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
@@ -517,7 +537,8 @@ exahype2::dg::limiting::ProjectSubgridsOntoFaces<Derived, StoragePrecision, Comp
     haloHalves,
     nodesToSubcells,
     subcellsStoreInitialCondition,
-    scratch + static_cast<std::ptrdiff_t>(tarch::accelerator::getScratchChunk(entry)) * Kernel::ProjectionScratchValues
+    scratch + static_cast<std::ptrdiff_t>(tarch::accelerator::getScratchChunk(entry)) * Kernel::ProjectionScratchValues,
+    normal
   );
 }
 
@@ -526,15 +547,35 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::ApplySubgridBoundaryConditions<Derived, StoragePrecision, ComputePrecision>::operator()(
   const int entry
 ) const {
+  int volumesPerLayer = 0;
+  if constexpr (Kernel::HasCornerHalos) {
+    ASSERTION(boundaryConditions.normal >= 0 and boundaryConditions.normal < DIMENSIONS, boundaryConditions.normal);
+    volumesPerLayer = Kernel::Subgrid::getVolumesPerLayer(boundaryConditions.normal);
+  } else {
+    volumesPerLayer = boundaryConditions.normal >= 0
+      ? Kernel::Subgrid::getVolumesPerLayer(boundaryConditions.normal)
+      : Kernel::Subgrid::VolumesPerLayer;
+  }
   ASSERTION(
-    entry >= 0 and entry < boundaryConditions.boundaryFaces.size * Kernel::Subgrid::VolumesPerLayer,
+    entry >= 0 and entry < boundaryConditions.boundaryFaces.size * volumesPerLayer,
     entry,
-    boundaryConditions.boundaryFaces.size
+    boundaryConditions.boundaryFaces.size,
+    volumesPerLayer
   );
-  const int  face      = boundaryConditions.boundaryFaces[entry / Kernel::Subgrid::VolumesPerLayer];
-  const int  lowerCell = boundaryConditions.cellConnectivity.getFaceCell(face, 0);
-  const int  slot      = lowerCell >= 0 ? lowerCell : boundaryConditions.cellConnectivity.getFaceCell(face, 1);
-  const auto status    = static_cast<exahype2::dg::limiting::LimiterStatus>(
+  const int face = boundaryConditions.boundaryFaces[entry / volumesPerLayer];
+  if (boundaryConditions.normal >= 0
+      and boundaryConditions.cellConnectivity.getFaceNormal(face) != boundaryConditions.normal) {
+    return;
+  }
+  const int lowerCell = boundaryConditions.cellConnectivity.getFaceCell(face, 0);
+  const int slot      = lowerCell >= 0 ? lowerCell : boundaryConditions.cellConnectivity.getFaceCell(face, 1);
+  if (boundaryConditions.normal >= 0 and maxProjectedAxis != nullptr) {
+    if (maxProjectedAxis[slot] >= boundaryConditions.normal) {
+      boundaryConditions(entry);
+    }
+    return;
+  }
+  const auto status = static_cast<exahype2::dg::limiting::LimiterStatus>(
     statuses.getChunk(slot)[static_cast<int>(exahype2::dg::limiting::StatusEntry::Status)]
   );
   if (status != exahype2::dg::limiting::LimiterStatus::Regular) {

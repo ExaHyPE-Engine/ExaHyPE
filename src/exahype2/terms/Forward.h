@@ -10,8 +10,6 @@
 #include "exahype2/terms/MaxEigenvalue.h"
 #include "exahype2/terms/NonconservativeProduct.h"
 #include "exahype2/terms/PhysicalAdmissibility.h"
-#include "exahype2/terms/ReconstructionSupport.h"
-#include "exahype2/terms/ReconstructionWeights.h"
 #include "exahype2/terms/RiemannSolver.h"
 #include "exahype2/terms/SourceTerm.h"
 #include "tarch/CompilerSpecificSettings.h"
@@ -156,24 +154,6 @@ struct exahype2::terms::Forward {
     requires exahype2::terms::HasPhysicalAdmissibility<Derived, Precision>
   {
     return Derived::isPhysicallyAdmissible(Q, numberOfStates, x, h, parameters);
-  }
-
-  template <typename Precision>
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD bool supportsHighOrderReconstruction(
-    const Precision*                             Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const typename Derived::RuntimeParameters&   parameters
-  )
-    requires exahype2::terms::HasReconstructionSupport<Derived, Precision>
-  {
-    return Derived::supportsHighOrderReconstruction(Q, x, h, parameters);
-  }
-
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int reconstructionWeightsOf(int entry)
-    requires exahype2::terms::HasReconstructionWeights<Derived>
-  {
-    return Derived::reconstructionWeightsOf(entry);
   }
 
   template <typename Precision>

@@ -5,6 +5,7 @@
 #include "exahype2/TimeStepping.h"
 #include "exahype2/terms/BoundaryConditions.h"
 #include "exahype2/terms/MaxEigenvalue.h"
+#include "exahype2/terms/PhysicalAdmissibility.h"
 #include "exahype2/terms/PostprocessUpdatedPatch.h"
 #include "peano4/Loop.h"
 #include "tarch/Assertions.h"
@@ -55,39 +56,121 @@ exahype2::fv::getVolumeCentre(
   return volumeCentre;
 }
 
-template <int VolumesPerAxis, int HaloSize>
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+exahype2::fv::wrapPeriodicCoordinates(
+  tarch::la::Vector<DIMENSIONS, double>        position,
+  const int                                    periodicBoundaryMask,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainWidth,
+  const int                                    excludedAxis
+) {
+  if (periodicBoundaryMask == 0) {
+    return position;
+  }
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    if (axis != excludedAxis and (periodicBoundaryMask & (1 << axis)) != 0 and domainWidth(axis) > 0.0) {
+      const double lower = domainOffset(axis);
+      const double upper = lower + domainWidth(axis);
+      while (position(axis) < lower) {
+        position(axis) += domainWidth(axis);
+      }
+      while (position(axis) >= upper) {
+        position(axis) -= domainWidth(axis);
+      }
+    }
+  }
+  return position;
+}
+
+template <int VolumesPerAxis, int HaloSize, int TangentialExtension>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::fv::getFaceVolumeIndex(
-  [[maybe_unused]] const int normal,
-  const int                  layer,
-  const int                  firstTangential,
-  const int                  secondTangential
+  const int normal,
+  const int layer,
+  const int firstTangential,
+  const int secondTangential
 ) {
+  static_assert(TangentialExtension >= 0);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
   ASSERTION(layer >= 0 and layer < 2 * HaloSize, layer, normal);
-  ASSERTION(firstTangential >= 0 and firstTangential < VolumesPerAxis, firstTangential, normal);
-  ASSERTION(secondTangential >= 0 and (DIMENSIONS == 2 or secondTangential < VolumesPerAxis), secondTangential, normal);
-  constexpr int VolumesPerLayer = peano4::power(VolumesPerAxis, DIMENSIONS - 1);
-  const int     tangential      = firstTangential + (DIMENSIONS == 3 ? VolumesPerAxis * secondTangential : 0);
-  return layer * VolumesPerLayer + tangential;
+  const int firstExtension  = normal > 0 ? TangentialExtension : 0;
+  const int firstExtent     = VolumesPerAxis + 2 * firstExtension;
+  const int secondExtension = (DIMENSIONS == 3 and normal == 2) ? TangentialExtension : 0;
+  const int secondExtent    = DIMENSIONS == 3 ? (VolumesPerAxis + 2 * secondExtension) : 1;
+  ASSERTION(firstTangential >= 0 and firstTangential < firstExtent, firstTangential, normal);
+  ASSERTION(secondTangential >= 0 and secondTangential < secondExtent, secondTangential, normal);
+  const int volumesPerLayer = firstExtent * secondExtent;
+  const int tangential      = firstTangential + (DIMENSIONS == 3 ? firstExtent * secondTangential : 0);
+  return layer * volumesPerLayer + tangential;
 }
 
 /**
- * Returns the index of a volume in a face. volume(normal) is the layer along the normal.
+ * Returns the index of a volume in a face. volume(normal) is the layer along the normal in
+ * [0, 2 * haloSize). For every tangential axis d != normal, volume(d) is the patch-relative
+ * coordinate in [-ext, volumesPerAxis + ext), where ext = (d < normal) ? tangentialExtension : 0.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::fv::getFaceVolumeIndex(
   const tarch::la::Vector<DIMENSIONS, int>& volume,
   const int                                 volumesPerAxis,
   [[maybe_unused]] const int                haloSize,
-  const int                                 normal
+  const int                                 normal,
+  const int                                 tangentialExtension
 ) {
   ASSERTION(normal >= 0 and normal < DIMENSIONS, volume, volumesPerAxis, haloSize, normal);
   ASSERTION(volume(normal) >= 0 and volume(normal) < 2 * haloSize, volume, volumesPerAxis, haloSize, normal);
+  ASSERTION(tangentialExtension >= 0, tangentialExtension);
+  int tangential      = 0;
   int volumesPerLayer = 1;
-  for (int axis = 0; axis < DIMENSIONS - 1; axis++) {
-    volumesPerLayer *= volumesPerAxis;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    if (axis != normal) {
+      const int extension = axis < normal ? tangentialExtension : 0;
+      const int extent    = volumesPerAxis + 2 * extension;
+      const int shifted   = volume(axis) + extension;
+      ASSERTION(shifted >= 0 and shifted < extent, volume, volumesPerAxis, normal, tangentialExtension, axis);
+      tangential += shifted * volumesPerLayer;
+      volumesPerLayer *= extent;
+    }
   }
-  return volume(normal) * volumesPerLayer + peano4::dLinearisedExclusive(volume, volumesPerAxis, normal);
+  return volume(normal) * volumesPerLayer + tangential;
+}
+
+/**
+ * Returns a pointer to the state of volume relative to the cell patch. Scans axes from highest to
+ * lowest so a volume outside [0, VolumesPerAxis) along axis d is read from face d (or d + DIMENSIONS),
+ * whose tangential axes below d are extended by TangentialExtension and whose axes above d are in
+ * [0, VolumesPerAxis).
+ */
+template <
+  int VolumesPerAxis,
+  int HaloSize,
+  int NumberOfData,
+  int TangentialExtension,
+  typename StoragePrecision,
+  typename FacePointer>
+INLINE_METHOD GPU_CALLABLE_METHOD const StoragePrecision*
+exahype2::fv::getVolumeState(
+  const StoragePrecision* NOALIAS const     patch,
+  const FacePointer* const                  faces,
+  const tarch::la::Vector<DIMENSIONS, int>& volume
+) {
+  for (int axis = DIMENSIONS - 1; axis >= 0; axis--) {
+    if (volume(axis) < 0) {
+      tarch::la::Vector<DIMENSIONS, int> faceVolume = volume;
+      faceVolume(axis)                              = HaloSize + volume(axis);
+      const int index =
+        exahype2::fv::getFaceVolumeIndex(faceVolume, VolumesPerAxis, HaloSize, axis, TangentialExtension);
+      return faces[axis] + static_cast<std::ptrdiff_t>(index) * NumberOfData;
+    }
+    if (volume(axis) >= VolumesPerAxis) {
+      tarch::la::Vector<DIMENSIONS, int> faceVolume = volume;
+      faceVolume(axis)                              = HaloSize + volume(axis) - VolumesPerAxis;
+      const int index =
+        exahype2::fv::getFaceVolumeIndex(faceVolume, VolumesPerAxis, HaloSize, axis, TangentialExtension);
+      return faces[axis + DIMENSIONS] + static_cast<std::ptrdiff_t>(index) * NumberOfData;
+    }
+  }
+  return patch + static_cast<std::ptrdiff_t>(peano4::dLinearised(volume, VolumesPerAxis)) * NumberOfData;
 }
 
 template <typename Maximum, typename Eigenvalue>
@@ -97,6 +180,52 @@ exahype2::fv::accumulateMaxEigenvalue(Maximum& maximum, const Eigenvalue eigenva
   ASSERTION(std::isfinite(maximum) and maximum >= Maximum{0}, maximum, candidate);
   ASSERTION(std::isfinite(candidate) and candidate >= Maximum{0}, maximum, candidate);
   maximum = exahype2::MaxEigenvalueReduction::combine(maximum, candidate);
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
+exahype2::fv::Patch<Derived, ComputePrecision>::getTangentialExtension(const int normal, const int axis) noexcept {
+  return (axis != normal and axis < normal) ? HaloExtension : 0;
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
+exahype2::fv::Patch<Derived, ComputePrecision>::getTangentialExtent(const int normal, const int axis) noexcept {
+  return PatchSize + 2 * getTangentialExtension(normal, axis);
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
+exahype2::fv::Patch<Derived, ComputePrecision>::getVolumesPerLayer(const int normal) noexcept {
+  int volumes = 1;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    if (axis != normal) {
+      volumes *= getTangentialExtent(normal, axis);
+    }
+  }
+  return volumes;
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
+exahype2::fv::Patch<Derived, ComputePrecision>::getValuesPerHalfFace(const int normal) noexcept {
+  return HaloSize * getVolumesPerLayer(normal) * NumberOfData;
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
+exahype2::fv::Patch<Derived, ComputePrecision>::getValuesPerFace(const int normal) noexcept {
+  return 2 * getValuesPerHalfFace(normal);
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD constexpr std::array<int, DIMENSIONS>
+exahype2::fv::Patch<Derived, ComputePrecision>::getValuesPerFaceByAxis() noexcept {
+  std::array<int, DIMENSIONS> sizes{};
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    sizes[static_cast<std::size_t>(axis)] = getValuesPerFace(axis);
+  }
+  return sizes;
 }
 
 template <typename Derived, typename ComputePrecision>
@@ -136,26 +265,50 @@ exahype2::fv::Patch<Derived, ComputePrecision>::applyBoundaryConditions(
   const double                                 timeStamp,
   const int                                    faceNumber,
   const int                                    tangentialVolume,
-  const RuntimeParameters&                     parameters
+  const RuntimeParameters&                     parameters,
+  [[maybe_unused]] const int                   periodicBoundaryMask,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& domainWidth
 ) {
   ASSERTION(faceNumber >= 0 and faceNumber < peano4::FacesPerCell, faceNumber);
-  ASSERTION(tangentialVolume >= 0 and tangentialVolume < VolumesPerLayer, tangentialVolume, faceNumber);
+  const int normal = faceNumber % DIMENSIONS;
+  ASSERTION(tangentialVolume >= 0 and tangentialVolume < getVolumesPerLayer(normal), tangentialVolume, faceNumber);
   if constexpr (not exahype2::terms::HasBoundaryConditions<Derived, StoragePrecision>) {
     ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis.", faceNumber);
   } else {
-    const int  normal     = faceNumber % DIMENSIONS;
-    const auto volumeSize = exahype2::fv::getVolumeSize(cellSize, PatchSize);
-    const auto faceVolume = peano4::dDelinearisedExclusive(tangentialVolume, PatchSize, normal);
-    auto       position   = exahype2::fv::getVolumeCentre(cellCentre, cellSize, PatchSize, faceVolume);
-    position(normal)      = std::fma(faceNumber < DIMENSIONS ? -0.5 : 0.5, cellSize(normal), cellCentre(normal));
+    const auto                         volumeSize = exahype2::fv::getVolumeSize(cellSize, PatchSize);
+    tarch::la::Vector<DIMENSIONS, int> faceVolume(0);
+    int                                rest = tangentialVolume;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      if (axis != normal) {
+        const int extension = getTangentialExtension(normal, axis);
+        const int extent    = PatchSize + 2 * extension;
+        faceVolume(axis)    = (rest % extent) - extension;
+        rest /= extent;
+      }
+    }
+    ASSERTION(rest == 0, tangentialVolume, faceNumber);
+    auto position    = exahype2::fv::getVolumeCentre(cellCentre, cellSize, PatchSize, faceVolume);
+    position(normal) = std::fma(faceNumber < DIMENSIONS ? -0.5 : 0.5, cellSize(normal), cellCentre(normal));
+    if constexpr (HasCornerHalos) {
+      position = exahype2::fv::wrapPeriodicCoordinates(
+        position,
+        periodicBoundaryMask,
+        domainOffset,
+        domainWidth,
+        normal
+      );
+    }
 
     tarch::la::Vector<DIMENSIONS, int> insideVolume  = faceVolume;
     tarch::la::Vector<DIMENSIONS, int> outsideVolume = faceVolume;
     for (int layer = 0; layer < HaloSize; layer++) {
       insideVolume(normal)  = (faceNumber < DIMENSIONS) ? (HaloSize + layer) : (HaloSize - 1 - layer);
       outsideVolume(normal) = (faceNumber < DIMENSIONS) ? (HaloSize - 1 - layer) : (layer + HaloSize);
-      const int inside      = exahype2::fv::getFaceVolumeIndex(insideVolume, PatchSize, HaloSize, normal);
-      const int outside     = exahype2::fv::getFaceVolumeIndex(outsideVolume, PatchSize, HaloSize, normal);
+      const int inside =
+        exahype2::fv::getFaceVolumeIndex(insideVolume, PatchSize, HaloSize, normal, HaloExtension);
+      const int outside =
+        exahype2::fv::getFaceVolumeIndex(outsideVolume, PatchSize, HaloSize, normal, HaloExtension);
       Derived::boundaryConditions(
         face + static_cast<std::ptrdiff_t>(inside) * NumberOfData,
         face + static_cast<std::ptrdiff_t>(outside) * NumberOfData,
@@ -182,14 +335,21 @@ exahype2::fv::Patch<Derived, ComputePrecision>::projectOntoFaces(
 ) {
   static_assert(HaloSize > 0 and HaloSize <= PatchSize);
   ASSERTION(patch != nullptr);
-  for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
-    ASSERTION(faces[faceNumber] != nullptr, faceNumber);
-    StoragePrecision* NOALIAS const ownHalf = faces[faceNumber] + (faceNumber < DIMENSIONS ? ValuesPerHalfFace : 0);
-    for (int halfFaceVolume = 0; halfFaceVolume < HaloSize * VolumesPerLayer; halfFaceVolume++) {
-      const int patchIndex = getPatchVolumeOfHalfFaceVolume(faceNumber, halfFaceVolume) * NumberOfData;
-      SIMD()
-      for (int value = 0; value < NumberOfData; value++) {
-        ownHalf[halfFaceVolume * NumberOfData + value] = patch[patchIndex + value];
+  if constexpr (HasCornerHalos) {
+    for (int normal = 0; normal < DIMENSIONS; normal++) {
+      projectOntoFacesOfAxis(normal, patch, faces);
+    }
+  } else {
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      ASSERTION(faces[faceNumber] != nullptr, faceNumber);
+      StoragePrecision* NOALIAS const ownHalf =
+        faces[faceNumber] + (faceNumber < DIMENSIONS ? Patch::ValuesPerHalfFace : 0);
+      for (int halfFaceVolume = 0; halfFaceVolume < HaloSize * Patch::VolumesPerLayer; halfFaceVolume++) {
+        const int patchIndex = getPatchVolumeOfHalfFaceVolume(faceNumber, halfFaceVolume) * NumberOfData;
+        SIMD()
+        for (int value = 0; value < NumberOfData; value++) {
+          ownHalf[halfFaceVolume * NumberOfData + value] = patch[patchIndex + value];
+        }
       }
     }
   }
@@ -211,6 +371,61 @@ exahype2::fv::Patch<Derived, ComputePrecision>::projectOntoFacesInTeam(
 }
 
 /**
+ * Copies the HaloSize outermost layers (including tangential extensions from faces of lower normal
+ * axes) into the cell's own half of the two faces along normal.
+ */
+template <typename Derived, typename ComputePrecision>
+template <typename StoragePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::fv::Patch<Derived, ComputePrecision>::projectOntoFacesOfAxis(
+  const int                             normal,
+  const StoragePrecision* NOALIAS const patch,
+  StoragePrecision* NOALIAS const       faces[peano4::FacesPerCell]
+) {
+  static_assert(HaloSize > 0 and HaloSize <= PatchSize);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+  ASSERTION(patch != nullptr);
+  const StoragePrecision* readFaces[peano4::FacesPerCell];
+  for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+    readFaces[faceNumber] = faces[faceNumber];
+  }
+  const int volumesPerLayer = getVolumesPerLayer(normal);
+  const int valuesPerHalf   = getValuesPerHalfFace(normal);
+  const int volumesPerHalf  = HaloSize * volumesPerLayer;
+  for (int side = 0; side < 2; side++) {
+    const int faceNumber = side == 0 ? normal : normal + DIMENSIONS;
+    ASSERTION(faces[faceNumber] != nullptr, faceNumber);
+    StoragePrecision* NOALIAS const ownHalf = faces[faceNumber] + (side == 0 ? valuesPerHalf : 0);
+    for (int halfFaceVolume = 0; halfFaceVolume < volumesPerHalf; halfFaceVolume++) {
+      const auto sourceVolume = getPatchVolumeCoordinatesOfHalfFaceVolume(faceNumber, halfFaceVolume);
+      const StoragePrecision* const source =
+        exahype2::fv::getVolumeState<PatchSize, HaloSize, NumberOfData, HaloExtension>(patch, readFaces, sourceVolume);
+      SIMD()
+      for (int value = 0; value < NumberOfData; value++) {
+        ownHalf[halfFaceVolume * NumberOfData + value] = source[value];
+      }
+    }
+  }
+}
+
+/**
+ * Runs projectOntoFacesOfAxis() on a host thread and projectOntoFacesOfAxisWithThreadsOfTeam() on a
+ * device.
+ */
+template <typename Derived, typename ComputePrecision>
+template <typename StoragePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::fv::Patch<Derived, ComputePrecision>::projectOntoFacesOfAxisInTeam(
+  [[maybe_unused]] const tarch::accelerator::TeamHandle team,
+  const int                                             normal,
+  const StoragePrecision* NOALIAS const                 patch,
+  StoragePrecision* NOALIAS const                       faces[peano4::FacesPerCell]
+) {
+  COMPILE_IF_ON_HOST(projectOntoFacesOfAxis(normal, patch, faces);)
+  COMPILE_IF_ON_DEVICE(projectOntoFacesOfAxisWithThreadsOfTeam(team, normal, patch, faces);)
+}
+
+/**
  * Runs projectOntoFaces() with the threads of team. The threads divide the values of the cell's own
  * half of each face among themselves. Neighbouring threads write neighbouring values of a face.
  */
@@ -222,14 +437,54 @@ exahype2::fv::Patch<Derived, ComputePrecision>::projectOntoFacesWithThreadsOfTea
   const StoragePrecision* NOALIAS const patch,
   StoragePrecision* NOALIAS const       faces[peano4::FacesPerCell]
 ) {
-  const int thread  = tarch::accelerator::getThreadOfTeam(team);
-  const int threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
-  UNROLL(peano4::FacesPerCell)
+  if constexpr (HasCornerHalos) {
+    for (int normal = 0; normal < DIMENSIONS; normal++) {
+      projectOntoFacesOfAxisWithThreadsOfTeam(team, normal, patch, faces);
+      tarch::accelerator::teamBarrier(team);
+    }
+  } else {
+    const int thread  = tarch::accelerator::getThreadOfTeam(team);
+    const int threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+    UNROLL(peano4::FacesPerCell)
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      StoragePrecision* NOALIAS const ownHalf =
+        faces[faceNumber] + (faceNumber < DIMENSIONS ? Patch::ValuesPerHalfFace : 0);
+      for (int value = thread; value < Patch::ValuesPerHalfFace; value += threads) {
+        const int patchVolume = getPatchVolumeOfHalfFaceVolume(faceNumber, value / NumberOfData);
+        ownHalf[value]        = patch[patchVolume * NumberOfData + value % NumberOfData];
+      }
+    }
+  }
+}
+
+/**
+ * Runs projectOntoFacesOfAxis() with the threads of team.
+ */
+template <typename Derived, typename ComputePrecision>
+template <typename StoragePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::fv::Patch<Derived, ComputePrecision>::projectOntoFacesOfAxisWithThreadsOfTeam(
+  const tarch::accelerator::TeamHandle  team,
+  const int                             normal,
+  const StoragePrecision* NOALIAS const patch,
+  StoragePrecision* NOALIAS const       faces[peano4::FacesPerCell]
+) {
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+  const StoragePrecision* readFaces[peano4::FacesPerCell];
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
-    StoragePrecision* NOALIAS const ownHalf = faces[faceNumber] + (faceNumber < DIMENSIONS ? ValuesPerHalfFace : 0);
-    for (int value = thread; value < ValuesPerHalfFace; value += threads) {
-      const int patchVolume = getPatchVolumeOfHalfFaceVolume(faceNumber, value / NumberOfData);
-      ownHalf[value]        = patch[patchVolume * NumberOfData + value % NumberOfData];
+    readFaces[faceNumber] = faces[faceNumber];
+  }
+  const int thread        = tarch::accelerator::getThreadOfTeam(team);
+  const int threads       = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int valuesPerHalf = getValuesPerHalfFace(normal);
+  for (int side = 0; side < 2; side++) {
+    const int                       faceNumber = side == 0 ? normal : normal + DIMENSIONS;
+    StoragePrecision* NOALIAS const ownHalf    = faces[faceNumber] + (side == 0 ? valuesPerHalf : 0);
+    for (int value = thread; value < valuesPerHalf; value += threads) {
+      const auto sourceVolume = getPatchVolumeCoordinatesOfHalfFaceVolume(faceNumber, value / NumberOfData);
+      const StoragePrecision* const source =
+        exahype2::fv::getVolumeState<PatchSize, HaloSize, NumberOfData, HaloExtension>(patch, readFaces, sourceVolume);
+      ownHalf[value] = source[value % NumberOfData];
     }
   }
 }
@@ -246,13 +501,44 @@ exahype2::fv::Patch<Derived, ComputePrecision>::getPatchVolumeOfHalfFaceVolume(
   const int halfFaceVolume
 ) {
   ASSERTION(faceNumber >= 0 and faceNumber < peano4::FacesPerCell, faceNumber);
-  ASSERTION(halfFaceVolume >= 0 and halfFaceVolume < HaloSize * VolumesPerLayer, halfFaceVolume, faceNumber);
+  ASSERTION(halfFaceVolume >= 0 and halfFaceVolume < HaloSize * Patch::VolumesPerLayer, halfFaceVolume, faceNumber);
   const int                          normal = faceNumber % DIMENSIONS;
-  const int                          layer  = halfFaceVolume / VolumesPerLayer;
+  const int                          layer  = halfFaceVolume / Patch::VolumesPerLayer;
   tarch::la::Vector<DIMENSIONS, int> volume =
-    peano4::dDelinearisedExclusive(halfFaceVolume % VolumesPerLayer, PatchSize, normal);
+    peano4::dDelinearisedExclusive(halfFaceVolume % Patch::VolumesPerLayer, PatchSize, normal);
   volume(normal) = faceNumber >= DIMENSIONS ? layer + PatchSize - HaloSize : layer;
   return peano4::dLinearised(volume, PatchSize);
+}
+
+/**
+ * Returns the patch-relative coordinates (which may lie in [-HaloExtension, PatchSize + HaloExtension)
+ * along tangential axes below faceNumber % DIMENSIONS) of halfFaceVolume in the cell's own half of
+ * faceNumber.
+ */
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int>
+exahype2::fv::Patch<Derived, ComputePrecision>::getPatchVolumeCoordinatesOfHalfFaceVolume(
+  const int faceNumber,
+  const int halfFaceVolume
+) {
+  ASSERTION(faceNumber >= 0 and faceNumber < peano4::FacesPerCell, faceNumber);
+  const int normal          = faceNumber % DIMENSIONS;
+  const int volumesPerLayer = getVolumesPerLayer(normal);
+  ASSERTION(halfFaceVolume >= 0 and halfFaceVolume < HaloSize * volumesPerLayer, halfFaceVolume, faceNumber);
+  const int                          layer = halfFaceVolume / volumesPerLayer;
+  int                                rest  = halfFaceVolume % volumesPerLayer;
+  tarch::la::Vector<DIMENSIONS, int> volume(0);
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    if (axis != normal) {
+      const int extension = getTangentialExtension(normal, axis);
+      const int extent    = PatchSize + 2 * extension;
+      volume(axis)        = (rest % extent) - extension;
+      rest /= extent;
+    }
+  }
+  ASSERTION(rest == 0, halfFaceVolume, faceNumber);
+  volume(normal) = faceNumber >= DIMENSIONS ? layer + PatchSize - HaloSize : layer;
+  return volume;
 }
 
 /**
@@ -275,10 +561,16 @@ exahype2::fv::Patch<Derived, ComputePrecision>::interpolateHalo(
     "The finite-volume solver supports floating-point values only."
   );
   ASSERTION(side == 0 or side == 1, side);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
   ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
 
   constexpr int  SubdivisionFactor = peano4::SubdivisionFactor;
   constexpr auto SubVolumeCentre   = static_cast<StoragePrecision>(0.5 * (SubdivisionFactor - 1));
+
+  const int firstExtension  = normal > 0 ? HaloExtension : 0;
+  const int firstExtent     = PatchSize + 2 * firstExtension;
+  const int secondExtension = (DIMENSIONS == 3 and normal == 2) ? HaloExtension : 0;
+  const int secondExtent    = DIMENSIONS == 3 ? (PatchSize + 2 * secondExtension) : 1;
 
   const int firstSubface  = subface % SubdivisionFactor;
   const int secondSubface = subface / SubdivisionFactor;
@@ -286,40 +578,47 @@ exahype2::fv::Patch<Derived, ComputePrecision>::interpolateHalo(
   const auto slopeAlongFirstAxis =
     [&](const int layer, const int coarseI, const int coarseJ, const int unknown) -> StoragePrecision {
     const int left  = coarseI - 1 >= 0 ? coarseI - 1 : coarseI;
-    const int right = coarseI + 1 < PatchSize ? coarseI + 1 : coarseI;
+    const int right = coarseI + 1 < firstExtent ? coarseI + 1 : coarseI;
     if (left == right) {
       return static_cast<StoragePrecision>(0.0);
     }
-    return (coarseFace[getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, right, coarseJ) * NumberOfData + unknown]
+    return (coarseFace
+              [getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, right, coarseJ) * NumberOfData
+               + unknown]
             - coarseFace
-              [getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, left, coarseJ) * NumberOfData + unknown])
+              [getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, left, coarseJ) * NumberOfData
+               + unknown])
       / static_cast<StoragePrecision>(SubdivisionFactor * (right - left));
   };
   const auto slopeAlongSecondAxis =
     [&](const int layer, const int coarseI, const int coarseJ, const int unknown) -> StoragePrecision {
     const int left  = coarseJ - 1 >= 0 ? coarseJ - 1 : coarseJ;
-    const int right = coarseJ + 1 < PatchSize ? coarseJ + 1 : coarseJ;
+    const int right = coarseJ + 1 < secondExtent ? coarseJ + 1 : coarseJ;
     if (left == right) {
       return static_cast<StoragePrecision>(0.0);
     }
-    return (coarseFace[getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, right) * NumberOfData + unknown]
+    return (coarseFace
+              [getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, coarseI, right) * NumberOfData
+               + unknown]
             - coarseFace
-              [getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, left) * NumberOfData + unknown])
+              [getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, coarseI, left) * NumberOfData
+               + unknown])
       / static_cast<StoragePrecision>(SubdivisionFactor * (right - left));
   };
 
-  constexpr int SecondExtent = DIMENSIONS == 3 ? PatchSize : 1;
   for (int layerInHalf = 0; layerInHalf < HaloSize; layerInHalf++) {
     const int layer = side * HaloSize + layerInHalf;
-    for (int j = 0; j < SecondExtent; j++) {
-      const int jGlobal = j + PatchSize * secondSubface;
-      const int jCell   = DIMENSIONS == 3 ? jGlobal / SubdivisionFactor : 0;
-      for (int i = 0; i < PatchSize; i++) {
-        const int iGlobal      = i + PatchSize * firstSubface;
-        const int iCell        = iGlobal / SubdivisionFactor;
-        const int iSubPosition = iGlobal % SubdivisionFactor;
-        const int fineIndex    = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, i, j) * NumberOfData;
-        const int coarseIndex  = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, iCell, jCell) * NumberOfData;
+    for (int j = 0; j < secondExtent; j++) {
+      const int jShifted = j + PatchSize * secondSubface + (SubdivisionFactor - 1) * secondExtension;
+      const int jCell    = DIMENSIONS == 3 ? jShifted / SubdivisionFactor : 0;
+      for (int i = 0; i < firstExtent; i++) {
+        const int iShifted     = i + PatchSize * firstSubface + (SubdivisionFactor - 1) * firstExtension;
+        const int iCell        = iShifted / SubdivisionFactor;
+        const int iSubPosition = iShifted % SubdivisionFactor;
+        const int fineIndex =
+          getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, i, j) * NumberOfData;
+        const int coarseIndex =
+          getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, iCell, jCell) * NumberOfData;
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           const StoragePrecision iTerm = (static_cast<StoragePrecision>(iSubPosition) - SubVolumeCentre)
             * slopeAlongFirstAxis(layer, iCell, jCell, unknown);
@@ -327,7 +626,7 @@ exahype2::fv::Patch<Derived, ComputePrecision>::interpolateHalo(
           if constexpr (DIMENSIONS == 3) {
             // Each axis term rounds on its own before the commutative sum. A diagonal axis
             // swap of the face then commutes bitwise with the correction.
-            const int              jSubPosition = jGlobal % SubdivisionFactor;
+            const int              jSubPosition = jShifted % SubdivisionFactor;
             const StoragePrecision jTerm        = (static_cast<StoragePrecision>(jSubPosition) - SubVolumeCentre)
               * slopeAlongSecondAxis(layer, iCell, jCell, unknown);
             correction = iTerm + jTerm;
@@ -359,18 +658,26 @@ exahype2::fv::Patch<Derived, ComputePrecision>::injectHalo(
   ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
 
   constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
-  constexpr int SecondExtent      = DIMENSIONS == 3 ? PatchSize : 1;
+
+  const int firstExtension  = normal > 0 ? HaloExtension : 0;
+  const int firstExtent     = PatchSize + 2 * firstExtension;
+  const int secondExtension = (DIMENSIONS == 3 and normal == 2) ? HaloExtension : 0;
+  const int secondExtent    = DIMENSIONS == 3 ? (PatchSize + 2 * secondExtension) : 1;
 
   const int firstSubface  = subface % SubdivisionFactor;
   const int secondSubface = subface / SubdivisionFactor;
   for (int layerInHalf = 0; layerInHalf < HaloSize; layerInHalf++) {
     const int layer = side * HaloSize + layerInHalf;
-    for (int j = 0; j < SecondExtent; j++) {
-      const int jCell = DIMENSIONS == 3 ? (j + PatchSize * secondSubface) / SubdivisionFactor : 0;
-      for (int i = 0; i < PatchSize; i++) {
-        const int iCell       = (i + PatchSize * firstSubface) / SubdivisionFactor;
-        const int fineIndex   = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, i, j) * NumberOfData;
-        const int coarseIndex = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, iCell, jCell) * NumberOfData;
+    for (int j = 0; j < secondExtent; j++) {
+      const int jShifted = j + PatchSize * secondSubface + (SubdivisionFactor - 1) * secondExtension;
+      const int jCell    = DIMENSIONS == 3 ? jShifted / SubdivisionFactor : 0;
+      for (int i = 0; i < firstExtent; i++) {
+        const int iShifted = i + PatchSize * firstSubface + (SubdivisionFactor - 1) * firstExtension;
+        const int iCell    = iShifted / SubdivisionFactor;
+        const int fineIndex =
+          getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, i, j) * NumberOfData;
+        const int coarseIndex =
+          getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, iCell, jCell) * NumberOfData;
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           fineFace[fineIndex + unknown] = coarseFace[coarseIndex + unknown];
         }
@@ -381,51 +688,255 @@ exahype2::fv::Patch<Derived, ComputePrecision>::injectHalo(
 
 /**
  * Fills one half of a coarse face from the same half of the fine faces below it, layer by layer.
- * Every coarse volume takes the tarch::la::meanInFixedPoint() of the fine volumes that cover it.
- * The result does not depend on the order of the fine faces and constant fine faces return their
- * value bitwise.
+ * Every coarse volume whose full fine footprint lies inside the fine halo band takes the
+ * tarch::la::meanInFixedPoint() of the covering fine volumes; a partially covered coarse ghost
+ * whose centre lies inside the fine halo band samples that centre fine volume directly. Farther
+ * coarse ghosts whose centres lie outside the fine halo band are extrapolated linearly from the
+ * covered coarse region with a minmod-limited coarse slope, preserving constants bitwise,
+ * reproducing affine tangential profiles everywhere and commuting bitwise under a 3D diagonal
+ * tangential swap. When Derived defines physical admissibility and an extrapolated ghost state is
+ * inadmissible, that ghost falls back to its covered anchor state.
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::Patch<Derived, ComputePrecision>::restrictHalo(
-  const StoragePrecision* const NOALIAS fineFaces[peano4::SubfacesPerFace],
-  StoragePrecision* NOALIAS const       coarseFace,
-  const int                             side,
-  const int                             normal
+  const StoragePrecision* const NOALIAS                         fineFaces[peano4::SubfacesPerFace],
+  StoragePrecision* NOALIAS const                               coarseFace,
+  const int                                                     side,
+  const int                                                     normal,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& coarseCellSize,
+  [[maybe_unused]] const RuntimeParameters&                     parameters,
+  [[maybe_unused]] const int                                    periodicBoundaryMask,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& domainWidth
 ) {
   static_assert(
     std::is_floating_point_v<StoragePrecision>,
     "The finite-volume solver supports floating-point values only."
   );
   ASSERTION(side == 0 or side == 1, side);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
   constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
-  constexpr int SecondExtent      = DIMENSIONS == 3 ? PatchSize : 1;
   constexpr int SecondSubdivision = DIMENSIONS == 3 ? SubdivisionFactor : 1;
+  constexpr int CentreOffset      = (SubdivisionFactor - 1) / 2;
+
+  const int firstExtension  = normal > 0 ? HaloExtension : 0;
+  const int firstExtent     = PatchSize + 2 * firstExtension;
+  const int secondExtension = (DIMENSIONS == 3 and normal == 2) ? HaloExtension : 0;
+  const int secondExtent    = DIMENSIONS == 3 ? (PatchSize + 2 * secondExtension) : 1;
+
+  // Along an extended axis with extension E, the fine subfaces span global fine indices
+  // [-E, SubdivisionFactor * PatchSize + E). A coarse coordinate c has centre at global fine index
+  // SubdivisionFactor * c + CentreOffset, which lies in the fine band iff
+  // -covered <= c < PatchSize + covered, where covered = (E + CentreOffset) / SubdivisionFactor.
+  const int firstCovered     = (firstExtension + CentreOffset) / SubdivisionFactor;
+  const int firstCoveredMin  = firstExtension - firstCovered;
+  const int firstCoveredEnd  = firstExtension + PatchSize + firstCovered;
+  const int secondCovered    = DIMENSIONS == 3 ? (secondExtension + CentreOffset) / SubdivisionFactor : 0;
+  const int secondCoveredMin = DIMENSIONS == 3 ? (secondExtension - secondCovered) : 0;
+  const int secondCoveredEnd = DIMENSIONS == 3 ? (secondExtension + PatchSize + secondCovered) : 1;
+
+  const auto mapGlobalFineCoordinate =
+    [](const int globalFine, const int extension, int& subface, int& fineStored) {
+    ASSERTION(
+      globalFine >= -extension and globalFine < SubdivisionFactor * PatchSize + extension,
+      globalFine,
+      extension
+    );
+    if (globalFine < 0) {
+      subface    = 0;
+      fineStored = globalFine + extension;
+    } else if (globalFine >= SubdivisionFactor * PatchSize) {
+      subface    = SubdivisionFactor - 1;
+      fineStored = globalFine - (SubdivisionFactor - 1) * PatchSize + extension;
+    } else {
+      subface    = globalFine / PatchSize;
+      fineStored = (globalFine % PatchSize) + extension;
+    }
+  };
+
+  const auto mapCoveredCoarseCoordinate =
+    [&](const int coarseStored, const int extension, const int offset, int& subface, int& fineStored) {
+    const int coarseCoord = coarseStored - extension;
+    const int firstFine   = SubdivisionFactor * coarseCoord;
+    const int lastFine    = firstFine + SubdivisionFactor - 1;
+    const int globalFine  = (firstFine >= -extension and lastFine < SubdivisionFactor * PatchSize + extension)
+      ? (firstFine + offset)
+      : (firstFine + CentreOffset);
+    mapGlobalFineCoordinate(globalFine, extension, subface, fineStored);
+  };
+
+  const auto minmod = [](const double first, const double second) -> double {
+    if ((first > 0.0 and second > 0.0) or (first < 0.0 and second < 0.0)) {
+      return std::abs(first) < std::abs(second) ? first : second;
+    }
+    return 0.0;
+  };
+
+  const auto boundarySlopeAlongFirst =
+    [&](const int layer, const int anchorI, const int anchorJ, const int step, const int unknown) -> double {
+    const int coveredExtent = firstCoveredEnd - firstCoveredMin;
+    if (coveredExtent < 2) {
+      return 0.0;
+    }
+    const double v0 = static_cast<double>(
+      coarseFace[getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, anchorI, anchorJ) * NumberOfData
+                 + unknown]
+    );
+    const double v1 = static_cast<double>(
+      coarseFace[getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, anchorI + step, anchorJ)
+                   * NumberOfData
+                 + unknown]
+    );
+    const double firstDiff = step * (v1 - v0);
+    if (coveredExtent < 3) {
+      return firstDiff;
+    }
+    const double v2 = static_cast<double>(
+      coarseFace[getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, anchorI + 2 * step, anchorJ)
+                   * NumberOfData
+                 + unknown]
+    );
+    const double secondDiff = step * (v2 - v1);
+    return minmod(firstDiff, secondDiff);
+  };
+
+  const auto boundarySlopeAlongSecond =
+    [&](const int layer, const int anchorI, const int anchorJ, const int step, const int unknown) -> double {
+    const int coveredExtent = secondCoveredEnd - secondCoveredMin;
+    if (coveredExtent < 2) {
+      return 0.0;
+    }
+    const double v0 = static_cast<double>(
+      coarseFace[getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, anchorI, anchorJ) * NumberOfData
+                 + unknown]
+    );
+    const double v1 = static_cast<double>(
+      coarseFace[getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, anchorI, anchorJ + step)
+                   * NumberOfData
+                 + unknown]
+    );
+    const double firstDiff = step * (v1 - v0);
+    if (coveredExtent < 3) {
+      return firstDiff;
+    }
+    const double v2 = static_cast<double>(
+      coarseFace[getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, anchorI, anchorJ + 2 * step)
+                   * NumberOfData
+                 + unknown]
+    );
+    const double secondDiff = step * (v2 - v1);
+    return minmod(firstDiff, secondDiff);
+  };
 
   for (int layerInHalf = 0; layerInHalf < HaloSize; layerInHalf++) {
     const int layer = side * HaloSize + layerInHalf;
-    for (int coarseJ = 0; coarseJ < SecondExtent; coarseJ++) {
-      for (int coarseI = 0; coarseI < PatchSize; coarseI++) {
-        const int coarseIndex = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, coarseJ) * NumberOfData;
+
+    for (int coarseJ = secondCoveredMin; coarseJ < secondCoveredEnd; coarseJ++) {
+      for (int coarseI = firstCoveredMin; coarseI < firstCoveredEnd; coarseI++) {
+        const int coarseIndex =
+          getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, coarseI, coarseJ) * NumberOfData;
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           double fineValues[peano4::SubfacesPerFace];
           for (int offsetJ = 0; offsetJ < SecondSubdivision; offsetJ++) {
+            int subfaceJ = 0;
+            int fineJ    = 0;
+            if constexpr (DIMENSIONS == 3) {
+              mapCoveredCoarseCoordinate(coarseJ, secondExtension, offsetJ, subfaceJ, fineJ);
+            }
             for (int offsetI = 0; offsetI < SubdivisionFactor; offsetI++) {
-              const int globalJ                                 = SubdivisionFactor * coarseJ + offsetJ;
-              const int subfaceJ                                = DIMENSIONS == 3 ? globalJ / PatchSize : 0;
-              const int fineJ                                   = DIMENSIONS == 3 ? globalJ % PatchSize : 0;
-              const int globalI                                 = SubdivisionFactor * coarseI + offsetI;
-              const int subfaceI                                = globalI / PatchSize;
-              const int fineI                                   = globalI % PatchSize;
+              int subfaceI = 0;
+              int fineI    = 0;
+              mapCoveredCoarseCoordinate(coarseI, firstExtension, offsetI, subfaceI, fineI);
               fineValues[offsetJ * SubdivisionFactor + offsetI] = static_cast<double>(
                 fineFaces[subfaceJ * SubdivisionFactor + subfaceI]
-                         [getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, fineI, fineJ) * NumberOfData + unknown]
+                         [getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, fineI, fineJ)
+                            * NumberOfData
+                          + unknown]
               );
             }
           }
           coarseFace[coarseIndex + unknown] = static_cast<StoragePrecision>(tarch::la::meanInFixedPoint(fineValues));
+        }
+      }
+    }
+
+    if constexpr (HasCornerHalos) {
+      if (firstCoveredMin > 0 or firstCoveredEnd < firstExtent or secondCoveredMin > 0
+          or secondCoveredEnd < secondExtent) {
+        for (int coarseJ = 0; coarseJ < secondExtent; coarseJ++) {
+          const bool jLow    = coarseJ < secondCoveredMin;
+          const bool jHigh   = coarseJ >= secondCoveredEnd;
+          const int  anchorJ = jLow ? secondCoveredMin : (jHigh ? secondCoveredEnd - 1 : coarseJ);
+          const int  stepJ   = jLow ? 1 : -1;
+          for (int coarseI = 0; coarseI < firstExtent; coarseI++) {
+            const bool iLow  = coarseI < firstCoveredMin;
+            const bool iHigh = coarseI >= firstCoveredEnd;
+            if (not iLow and not iHigh and not jLow and not jHigh) {
+              continue;
+            }
+            const int anchorI = iLow ? firstCoveredMin : (iHigh ? firstCoveredEnd - 1 : coarseI);
+            const int stepI   = iLow ? 1 : -1;
+            const int coarseIndex =
+              getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, coarseI, coarseJ) * NumberOfData;
+            const int anchorIndex =
+              getFaceVolumeIndex<PatchSize, HaloSize, HaloExtension>(normal, layer, anchorI, anchorJ) * NumberOfData;
+            StoragePrecision extrapolated[NumberOfData];
+            for (int unknown = 0; unknown < NumberOfData; unknown++) {
+              const double anchorValue = static_cast<double>(coarseFace[anchorIndex + unknown]);
+              const double iTerm       = (iLow or iHigh)
+                ? static_cast<double>(coarseI - anchorI)
+                    * boundarySlopeAlongFirst(layer, anchorI, anchorJ, stepI, unknown)
+                : 0.0;
+              double correction = iTerm;
+              if constexpr (DIMENSIONS == 3) {
+                const double jTerm = (jLow or jHigh)
+                  ? static_cast<double>(coarseJ - anchorJ)
+                      * boundarySlopeAlongSecond(layer, anchorI, anchorJ, stepJ, unknown)
+                  : 0.0;
+                correction = iTerm + jTerm;
+              }
+              extrapolated[unknown] = static_cast<StoragePrecision>(anchorValue + correction);
+            }
+            bool useExtrapolated = true;
+            if constexpr (exahype2::terms::HasPhysicalAdmissibility<Derived, StoragePrecision>) {
+              const auto volumeSize = exahype2::fv::getVolumeSize(coarseCellSize, PatchSize);
+              const int  firstAxis  = normal == 0 ? 1 : 0;
+              auto       volumeCentre = faceCentre;
+              volumeCentre(normal)    = std::fma(
+                static_cast<double>(layer - HaloSize) + 0.5,
+                volumeSize(normal),
+                faceCentre(normal)
+              );
+              volumeCentre(firstAxis) = std::fma(
+                static_cast<double>(coarseI - firstExtension) + 0.5 - 0.5 * PatchSize,
+                volumeSize(firstAxis),
+                faceCentre(firstAxis)
+              );
+              if constexpr (DIMENSIONS == 3) {
+                const int secondAxis     = normal == 2 ? 1 : 2;
+                volumeCentre(secondAxis) = std::fma(
+                  static_cast<double>(coarseJ - secondExtension) + 0.5 - 0.5 * PatchSize,
+                  volumeSize(secondAxis),
+                  faceCentre(secondAxis)
+                );
+              }
+              volumeCentre = exahype2::fv::wrapPeriodicCoordinates(
+                volumeCentre,
+                periodicBoundaryMask,
+                domainOffset,
+                domainWidth
+              );
+              useExtrapolated = Derived::isPhysicallyAdmissible(extrapolated, 1, volumeCentre, volumeSize, parameters);
+            }
+            for (int unknown = 0; unknown < NumberOfData; unknown++) {
+              coarseFace[coarseIndex + unknown] =
+                useExtrapolated ? extrapolated[unknown] : coarseFace[anchorIndex + unknown];
+            }
+          }
         }
       }
     }

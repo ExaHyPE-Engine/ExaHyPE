@@ -56,7 +56,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::allocate(
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
   _solution.reserve(cellConnectivity.getNumberOfSlots());
-  _halo.reserve(cellConnectivity.getNumberOfFaces());
+  _halo.reserve(cellConnectivity);
   _haloExchange.rebuild(cellConnectivity);
   measureMeshWidths(cellConnectivity);
 }
@@ -87,14 +87,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::initialise(
   });
   _solution.upload(patches);
 
-  projectOntoFaces(cellConnectivity);
-  exahype2::restrictFineFaces(
-    cellConnectivity,
-    exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{
-      cellConnectivity.onDevice(),
-      _halo.getView()
-    }
-  );
+  prepareInitialFaces(cellConnectivity, parameters);
   measureMeshWidths(cellConnectivity);
   measureError(cellConnectivity, parameters);
   _votes.voteOnEveryCell<Derived>(
@@ -129,16 +122,9 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
     exahype2::fv::PatchTransfer<Derived, StoragePrecision, ComputePrecision>{std::as_const(_solution).getView()}
   );
 
-  _halo.reserve(cellConnectivity.getNumberOfFaces());
+  _halo.reserve(cellConnectivity);
   _haloExchange.rebuild(cellConnectivity);
-  projectOntoFaces(cellConnectivity);
-  exahype2::restrictFineFaces(
-    cellConnectivity,
-    exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{
-      cellConnectivity.onDevice(),
-      _halo.getView()
-    }
-  );
+  prepareInitialFaces(cellConnectivity, parameters);
 
   measureMeshWidths(cellConnectivity);
   if constexpr (Derived::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive) {
@@ -162,8 +148,9 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
  * Writes one snapshot with the value of every volume at its centre, so that a viewer interpolates
  * between the volumes. The points on a patch face hold the average of the volumes on both sides of
  * the face, which the halo provides, so both patches of a face plot the same values. A patch corner
- * extrapolates the volume beyond it bilinearly from the volumes around it. Every rank calls this at
- * the same time. In a build with a GPU backend the plot reads host copies of the solution and halo.
+ * reads the corner volume directly when extended halos are present, or extrapolates bilinearly from
+ * the surrounding volumes otherwise. Every rank calls this at the same time. In a build with a GPU
+ * backend the plot reads host copies of the solution and halo.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
@@ -223,51 +210,70 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::evaluateVolum
   const auto                    getExtended = [&](const tarch::la::Vector<DIMENSIONS, int>& index) {
     return extended.data() + peano4::dLinearised(index, ExtendedPerAxis) * NumberOfData;
   };
-  for (int outsideAxes = 0; outsideAxes <= DIMENSIONS; outsideAxes++) {
+  if constexpr (Patch::HasCornerHalos) {
     peano4::dForEach(ExtendedPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& index) {
-      std::array<int, DIMENSIONS> outside{};
-      int                         count = 0;
-      for (int axis = 0; axis < DIMENSIONS; axis++) {
-        if (index(axis) == 0 or index(axis) == ExtendedPerAxis - 1) {
-          outside[static_cast<std::size_t>(count++)] = axis;
+      const auto volume = index - tarch::la::Vector<DIMENSIONS, int>(1);
+      const auto source = exahype2::fv::getVolumeState<PatchSize, Patch::HaloSize, NumberOfData, Patch::HaloExtension>(
+        patch,
+        faces,
+        volume
+      );
+      std::copy_n(source, NumberOfData, getExtended(index));
+    });
+  } else {
+    for (int outsideAxes = 0; outsideAxes <= DIMENSIONS; outsideAxes++) {
+      peano4::dForEach(ExtendedPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& index) {
+        std::array<int, DIMENSIONS> outside{};
+        int                         count = 0;
+        for (int axis = 0; axis < DIMENSIONS; axis++) {
+          if (index(axis) == 0 or index(axis) == ExtendedPerAxis - 1) {
+            outside[static_cast<std::size_t>(count++)] = axis;
+          }
         }
-      }
-      if (count != outsideAxes) {
-        return;
-      }
-      double* const target = getExtended(index);
-      if (count == 0) {
-        const auto volume = index - tarch::la::Vector<DIMENSIONS, int>(1);
-        const auto source = patch + peano4::dLinearised(volume, PatchSize) * NumberOfData;
-        std::copy_n(source, NumberOfData, target);
-      } else if (count == 1) {
-        const int  normal = outside[0];
-        const bool upper  = index(normal) != 0;
-        auto       layer  = index - tarch::la::Vector<DIMENSIONS, int>(1);
-        layer(normal)     = upper ? Patch::HaloSize : Patch::HaloSize - 1;
-        const auto source = faces[normal + (upper ? DIMENSIONS : 0)]
-                          + exahype2::fv::getFaceVolumeIndex(layer, PatchSize, Patch::HaloSize, normal) * NumberOfData;
-        std::copy_n(source, NumberOfData, target);
-      } else {
-        std::fill_n(target, NumberOfData, 0.0);
-        for (int kept = 0; kept < (1 << count) - 1; kept++) {
-          auto inner = index;
-          int  moved = 0;
-          for (int entry = 0; entry < count; entry++) {
-            const int axis = outside[static_cast<std::size_t>(entry)];
-            if ((kept & (1 << entry)) == 0) {
-              inner(axis) = index(axis) == 0 ? 1 : ExtendedPerAxis - 2;
-              moved++;
+        if (count != outsideAxes) {
+          return;
+        }
+        double* const target = getExtended(index);
+        if (count == 0) {
+          const auto volume = index - tarch::la::Vector<DIMENSIONS, int>(1);
+          const auto source = patch + peano4::dLinearised(volume, PatchSize) * NumberOfData;
+          std::copy_n(source, NumberOfData, target);
+        } else if (count == 1) {
+          const int  normal = outside[0];
+          const bool upper  = index(normal) != 0;
+          auto       layer  = index - tarch::la::Vector<DIMENSIONS, int>(1);
+          layer(normal)     = upper ? Patch::HaloSize : Patch::HaloSize - 1;
+          const auto source = faces[normal + (upper ? DIMENSIONS : 0)]
+                            + exahype2::fv::getFaceVolumeIndex(
+                                layer,
+                                PatchSize,
+                                Patch::HaloSize,
+                                normal,
+                                Patch::HaloExtension
+                              )
+                              * NumberOfData;
+          std::copy_n(source, NumberOfData, target);
+        } else {
+          std::fill_n(target, NumberOfData, 0.0);
+          for (int kept = 0; kept < (1 << count) - 1; kept++) {
+            auto inner = index;
+            int  moved = 0;
+            for (int entry = 0; entry < count; entry++) {
+              const int axis = outside[static_cast<std::size_t>(entry)];
+              if ((kept & (1 << entry)) == 0) {
+                inner(axis) = index(axis) == 0 ? 1 : ExtendedPerAxis - 2;
+                moved++;
+              }
+            }
+            const double  sign   = moved % 2 == 1 ? 1.0 : -1.0;
+            const double* source = getExtended(inner);
+            for (int value = 0; value < NumberOfData; value++) {
+              target[value] += sign * source[value];
             }
           }
-          const double  sign   = moved % 2 == 1 ? 1.0 : -1.0;
-          const double* source = getExtended(inner);
-          for (int value = 0; value < NumberOfData; value++) {
-            target[value] += sign * source[value];
-          }
         }
-      }
-    });
+      });
+    }
   }
   peano4::dForEach(ExtendedPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& pointIndex) {
     double* const point = values + peano4::dLinearised(pointIndex, ExtendedPerAxis) * NumberOfData;
@@ -345,11 +351,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::fillHalo(
   const peano4::CellConnectivity& cellConnectivity,
   const RuntimeParameters&        parameters
 ) {
-  _haloExchange.post();
-  applyBoundaryConditions(cellConnectivity, parameters);
-  interpolateCoarseHalos(cellConnectivity, peano4::Adjacency::Local);
-  _haloExchange.wait();
-  interpolateCoarseHalos(cellConnectivity, peano4::Adjacency::Remote);
+  exchangeHaloAndRun(cellConnectivity, parameters, [](peano4::Adjacency) {});
 }
 
 /**
@@ -486,17 +488,26 @@ template <typename RuntimeParameters>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::applyBoundaryConditions(
   const peano4::CellConnectivity& cellConnectivity,
-  const RuntimeParameters&        parameters
+  const RuntimeParameters&        parameters,
+  const int                       normal
 ) {
   const auto boundaryFaces = cellConnectivity.onDevice().getFaces(peano4::Adjacency::Local, peano4::FaceKind::Boundary);
+  int        volumesPerLayer = 0;
+  if constexpr (Patch::HasCornerHalos) {
+    ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+    volumesPerLayer = Patch::getVolumesPerLayer(normal);
+  } else {
+    volumesPerLayer = normal >= 0 ? Patch::getVolumesPerLayer(normal) : Patch::VolumesPerLayer;
+  }
   tarch::accelerator::parallelFor(
-    tarch::accelerator::Range(boundaryFaces.size * Patch::VolumesPerLayer),
+    tarch::accelerator::Range(boundaryFaces.size * volumesPerLayer),
     exahype2::fv::ApplyBoundaryConditions<Derived, StoragePrecision, ComputePrecision>{
       cellConnectivity.onDevice(),
       boundaryFaces,
       _halo.getView(),
       _timeStepping.getTimeStamp(),
-      parameters
+      parameters,
+      normal
     }
   );
 }
@@ -504,20 +515,69 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::applyBoundary
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::projectOntoFaces(
-  const peano4::CellConnectivity& cellConnectivity
+  const peano4::CellConnectivity& cellConnectivity,
+  const int                       normal
 ) {
+  int valuesPerHalf = 0;
+  if constexpr (Patch::HasCornerHalos) {
+    ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+    valuesPerHalf = Patch::getValuesPerHalfFace(normal);
+  } else {
+    valuesPerHalf = normal >= 0 ? Patch::getValuesPerHalfFace(normal) : Patch::ValuesPerHalfFace;
+  }
   tarch::accelerator::parallelFor(
     tarch::accelerator::TeamRange(
       cellConnectivity.getCells().size,
-      tarch::accelerator::getTeamThreads(Patch::ValuesPerHalfFace),
+      tarch::accelerator::getTeamThreads(valuesPerHalf),
       0
     ),
     exahype2::fv::ProjectPatchesOntoFaces<Derived, StoragePrecision, ComputePrecision>{
       cellConnectivity.onDevice(),
       std::as_const(_solution).getView(),
-      _halo.getView()
+      _halo.getView(),
+      normal
     }
   );
+}
+
+template <typename Derived, typename StoragePrecision, typename ComputePrecision>
+template <typename RuntimeParameters>
+INLINE_METHOD void
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::restrictFineHalos(
+  const peano4::CellConnectivity& cellConnectivity,
+  const RuntimeParameters&        parameters,
+  const int                       normal
+) {
+  exahype2::restrictFineFaces(
+    cellConnectivity,
+    exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{
+      cellConnectivity.onDevice(),
+      _halo.getView(),
+      normal,
+      parameters
+    }
+  );
+}
+
+/**
+ * Projects the own halves of the faces that are independent of neighbour halos (all faces when
+ * HasCornerHalos is false, or axis 0 only when HasCornerHalos is true) and restricts their fine
+ * faces onto coarse faces.
+ */
+template <typename Derived, typename StoragePrecision, typename ComputePrecision>
+template <typename RuntimeParameters>
+INLINE_METHOD void
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::prepareInitialFaces(
+  const peano4::CellConnectivity& cellConnectivity,
+  const RuntimeParameters&        parameters
+) {
+  if constexpr (Patch::HasCornerHalos) {
+    projectOntoFaces(cellConnectivity, 0);
+    restrictFineHalos(cellConnectivity, parameters, 0);
+  } else {
+    projectOntoFaces(cellConnectivity);
+    restrictFineHalos(cellConnectivity, parameters);
+  }
 }
 
 /**
@@ -528,16 +588,60 @@ template <typename Derived, typename StoragePrecision, typename ComputePrecision
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::interpolateCoarseHalos(
   const peano4::CellConnectivity& cellConnectivity,
-  const peano4::Adjacency         adjacency
+  const peano4::Adjacency         adjacency,
+  const int                       normal
 ) {
   exahype2::interpolateCoarseFaces(
     cellConnectivity,
     adjacency,
     exahype2::fv::InterpolateHaloHalves<Derived, StoragePrecision, ComputePrecision>{
       cellConnectivity.onDevice(),
-      _halo.getView()
+      _halo.getView(),
+      normal
     }
   );
+}
+
+/**
+ * Completes the face halos and runs workOnCells(Local) overlapped with the final halo exchange,
+ * followed by workOnCells(Remote) once all remote halos are in place. When Patch::HasCornerHalos
+ * is true, sweeps axes 0 .. DIMENSIONS - 1 sequentially so each axis projects already completed
+ * lower-axis faces (including boundary conditions, AMR transfers and MPI exchanges) into its
+ * tangential extensions.
+ */
+template <typename Derived, typename StoragePrecision, typename ComputePrecision>
+template <typename RuntimeParameters, typename WorkOnCells>
+INLINE_METHOD void
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::exchangeHaloAndRun(
+  const peano4::CellConnectivity& cellConnectivity,
+  const RuntimeParameters&        parameters,
+  WorkOnCells&&                   workOnCells
+) {
+  if constexpr (Patch::HasCornerHalos) {
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      if (axis > 0) {
+        projectOntoFaces(cellConnectivity, axis);
+        restrictFineHalos(cellConnectivity, parameters, axis);
+      }
+      _haloExchange.post(axis);
+      applyBoundaryConditions(cellConnectivity, parameters, axis);
+      interpolateCoarseHalos(cellConnectivity, peano4::Adjacency::Local, axis);
+      if (axis == DIMENSIONS - 1) {
+        workOnCells(peano4::Adjacency::Local);
+      }
+      _haloExchange.wait(axis);
+      interpolateCoarseHalos(cellConnectivity, peano4::Adjacency::Remote, axis);
+    }
+    workOnCells(peano4::Adjacency::Remote);
+  } else {
+    _haloExchange.post();
+    applyBoundaryConditions(cellConnectivity, parameters);
+    interpolateCoarseHalos(cellConnectivity, peano4::Adjacency::Local);
+    workOnCells(peano4::Adjacency::Local);
+    _haloExchange.wait();
+    interpolateCoarseHalos(cellConnectivity, peano4::Adjacency::Remote);
+    workOnCells(peano4::Adjacency::Remote);
+  }
 }
 
 /**
@@ -555,11 +659,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::closeTimeStep
   exahype2::RefinementRequests&   requests,
   const RuntimeParameters&        parameters
 ) {
-  projectOntoFaces(cellConnectivity);
-  exahype2::restrictFineFaces(
-    cellConnectivity,
-    exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{cellConnectivity.onDevice(), _halo.getView()}
-  );
+  prepareInitialFaces(cellConnectivity, parameters);
 
   _timeStepping.advanceTimeStamp(timeStepSize);
   proposeTimeStepSize(maxEigenvalue);

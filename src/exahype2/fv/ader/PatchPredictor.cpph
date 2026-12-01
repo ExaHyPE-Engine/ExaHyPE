@@ -58,19 +58,18 @@ template <typename StoragePrecision, typename ComputePrecision>
 template <typename Derived>
 INLINE_METHOD exahype2::fv::ader::PredictionStatistics
 exahype2::fv::ader::PatchPredictor<StoragePrecision, ComputePrecision>::predict(
-  const peano4::CellConnectivity&                             cellConnectivity,
-  const tarch::Span<const int>                                cells,
-  const typename CellPool::View                               solution,
-  const typename FacePool::ConstView                          halo,
-  const typename StatePool::View                              faceStates,
-  const typename StatePool::View                              faceFluxes,
-  const double                                                timeStamp,
-  const double                                                timeStepSize,
-  const typename Derived::RuntimeParameters&                  parameters,
-  const typename CellPool::View                               previousSolution,
-  const tarch::accelerator::ChunkedMemoryPool<int>::View      statuses,
-  const typename StatePool::View                              interiorUpdates,
-  const tarch::accelerator::ChunkedMemoryPool<int>::ConstView limiterFaceStatuses
+  const peano4::CellConnectivity&                        cellConnectivity,
+  const tarch::Span<const int>                           cells,
+  const typename CellPool::View                          solution,
+  const exahype2::fv::HaloView<const StoragePrecision>   halo,
+  const typename StatePool::View                         faceStates,
+  const typename StatePool::View                         faceFluxes,
+  const double                                           timeStamp,
+  const double                                           timeStepSize,
+  const typename Derived::RuntimeParameters&             parameters,
+  const typename CellPool::View                          previousSolution,
+  const tarch::accelerator::ChunkedMemoryPool<int>::View statuses,
+  const typename StatePool::View                         interiorUpdates
 ) {
   exahype2::fv::ader::PredictionStatistics statistics;
   if (cells.size == 0) {
@@ -104,7 +103,6 @@ exahype2::fv::ader::PatchPredictor<StoragePrecision, ComputePrecision>::predict(
       timeStepSize,
       statuses,
       interiorUpdates,
-      limiterFaceStatuses,
       parameters
     },
     tarch::accelerator::Custom<exahype2::fv::ader::PredictionStatistics>{statistics}

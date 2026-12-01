@@ -3,6 +3,7 @@
 #pragma once
 
 #include "exahype2/ErrorMeasurement.h"
+#include "exahype2/fv/HaloPool.h"
 #include "exahype2/fv/Patch.h"
 #include "peano4/CellConnectivity.h"
 #include "tarch/CompilerSpecificSettings.h"
@@ -50,19 +51,19 @@ namespace exahype2::fv {
 } // namespace exahype2::fv
 
 /**
- * Fills the outer half of every listed boundary face through the boundary conditions. The launch
- * runs one thread per volume of a layer of every listed face.
+ * Fills the outer half of every listed boundary face (or those on normal when normal >= 0) through
+ * the boundary conditions. The launch runs one thread per volume of a layer of every listed face.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::ApplyBoundaryConditions final {
-  using Kernel   = exahype2::fv::Patch<Derived, ComputePrecision>;
-  using FacePool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using Kernel = exahype2::fv::Patch<Derived, ComputePrecision>;
 
-  peano4::CellConnectivity            cellConnectivity{};
-  tarch::Span<const int>              boundaryFaces{};
-  typename FacePool::View             halo{};
-  double                              timeStamp{0.0};
-  typename Derived::RuntimeParameters parameters{};
+  peano4::CellConnectivity             cellConnectivity{};
+  tarch::Span<const int>               boundaryFaces{};
+  exahype2::fv::HaloView<StoragePrecision> halo{};
+  double                               timeStamp{0.0};
+  typename Derived::RuntimeParameters  parameters{};
+  int                                  normal{-1};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
@@ -72,11 +73,11 @@ struct exahype2::fv::ApplyBoundaryConditions final {
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::InterpolateHaloHalves final {
-  using Kernel   = exahype2::fv::Patch<Derived, ComputePrecision>;
-  using FacePool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using Kernel = exahype2::fv::Patch<Derived, ComputePrecision>;
 
-  peano4::CellConnectivity cellConnectivity{};
-  typename FacePool::View  halo{};
+  peano4::CellConnectivity             cellConnectivity{};
+  exahype2::fv::HaloView<StoragePrecision> halo{};
+  int                                  normal{-1};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
@@ -86,11 +87,11 @@ struct exahype2::fv::InterpolateHaloHalves final {
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::InjectHaloHalves final {
-  using Kernel   = exahype2::fv::Patch<Derived, ComputePrecision>;
-  using FacePool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using Kernel = exahype2::fv::Patch<Derived, ComputePrecision>;
 
-  peano4::CellConnectivity cellConnectivity{};
-  typename FacePool::View  halo{};
+  peano4::CellConnectivity             cellConnectivity{};
+  exahype2::fv::HaloView<StoragePrecision> halo{};
+  int                                  normal{-1};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
@@ -100,28 +101,30 @@ struct exahype2::fv::InjectHaloHalves final {
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::RestrictHaloHalves final {
-  using Kernel   = exahype2::fv::Patch<Derived, ComputePrecision>;
-  using FacePool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using Kernel = exahype2::fv::Patch<Derived, ComputePrecision>;
 
-  peano4::CellConnectivity cellConnectivity{};
-  typename FacePool::View  halo{};
+  peano4::CellConnectivity                 cellConnectivity{};
+  exahype2::fv::HaloView<StoragePrecision> halo{};
+  int                                      normal{-1};
+  typename Derived::RuntimeParameters      parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
 /**
  * Copies the boundary layers of the patch of every cell into the halves of its faces that the
- * cell writes. The launch runs one team per cell and one thread per value of one half.
+ * cell writes. When normal >= 0, projects only the two faces along normal (reading lower-axis
+ * faces for tangential extensions).
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::ProjectPatchesOntoFaces final {
   using Kernel   = exahype2::fv::Patch<Derived, ComputePrecision>;
   using CellPool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
-  using FacePool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
 
-  peano4::CellConnectivity     cellConnectivity{};
-  typename CellPool::ConstView solution{};
-  typename FacePool::View      halo{};
+  peano4::CellConnectivity             cellConnectivity{};
+  typename CellPool::ConstView         solution{};
+  exahype2::fv::HaloView<StoragePrecision> halo{};
+  int                                  normal{-1};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, tarch::accelerator::TeamHandle team) const;
 };

@@ -56,6 +56,9 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
   _previousSolution.reserve(cellConnectivity.getNumberOfSlots());
   _subcells.reserve(cellConnectivity.getNumberOfSlots());
   _statuses.reserve(cellConnectivity.getNumberOfSlots());
+  if constexpr (SubcellScheme::HasCornerHalos) {
+    _maxProjectedAxis.allocate(static_cast<std::size_t>(cellConnectivity.getNumberOfSlots()));
+  }
   if constexpr (Detector::UsesMaximumPrinciple) {
     _referenceExtrema.reserve(cellConnectivity.getNumberOfSlots());
   }
@@ -70,6 +73,7 @@ template <
 INLINE_METHOD void
 exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecision, SubcellStepper>::release() {
   _haloExchange.release();
+  _restrictedAppliedFluxExchange.release();
   _statusExchange.release();
   _extremaExchange.release();
   _subcellMigration.release();
@@ -85,6 +89,7 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
   _cellsOnSubcellScheme.release();
   _recomputedCells.release();
   _freedCells.release();
+  _maxProjectedAxis.release();
   _cellCountsOfBlocks.release();
   _recomputeScratch.release();
   _detectorScratch.release();
@@ -112,9 +117,11 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
     + _appliedFluxes.getAllocatedBytes()
     + _statuses.getAllocatedBytes() + _faceStatuses.getAllocatedBytes() + _referenceExtrema.getAllocatedBytes()
     + _extremaFaces.getAllocatedBytes() + _cellsOnSubcellScheme.getAllocatedBytes()
-    + _recomputedCells.getAllocatedBytes() + _freedCells.getAllocatedBytes() + _cellCountsOfBlocks.getAllocatedBytes()
+    + _recomputedCells.getAllocatedBytes() + _freedCells.getAllocatedBytes() + _maxProjectedAxis.getAllocatedBytes()
+    + _cellCountsOfBlocks.getAllocatedBytes()
     + _recomputeScratch.getAllocatedBytes() + _detectorScratch.getAllocatedBytes() + _stepper.getAllocatedBytes()
-    + _haloExchange.getAllocatedBytes() + _statusExchange.getAllocatedBytes() + _extremaExchange.getAllocatedBytes()
+    + _haloExchange.getAllocatedBytes() + _restrictedAppliedFluxExchange.getAllocatedBytes()
+    + _statusExchange.getAllocatedBytes() + _extremaExchange.getAllocatedBytes()
     + _subcellMigration.getAllocatedBytes()
     + _statusMigration.getAllocatedBytes() + _statusesOnHost.getAllocatedBytes() + _subcellsOnHost.getAllocatedBytes();
 }
@@ -307,6 +314,9 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
   _previousSolution.reserve(regrid.newNumberOfSlots);
   _subcells.reserve(regrid.newNumberOfSlots);
   _statuses.reserve(regrid.newNumberOfSlots);
+  if constexpr (SubcellScheme::HasCornerHalos) {
+    _maxProjectedAxis.allocate(static_cast<std::size_t>(regrid.newNumberOfSlots));
+  }
   if constexpr (Detector::UsesMaximumPrinciple) {
     _referenceExtrema.reserve(regrid.newNumberOfSlots);
   }
@@ -523,9 +533,10 @@ INLINE_METHOD void
 exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecision, SubcellStepper>::rebuild(
   const peano4::CellConnectivity& cellConnectivity
 ) {
-  _subcellHalo.reserve(cellConnectivity.getNumberOfFaces());
+  _subcellHalo.reserve(cellConnectivity);
   if constexpr (exahype2::dg::limiting::couplesGalerkinFlux<Derived>()) {
     _appliedFluxes.reserve(cellConnectivity.getNumberOfFaces());
+    _restrictedAppliedFluxExchange.rebuild(cellConnectivity);
   }
   _faceStatuses.reserve(cellConnectivity.getNumberOfFaces());
   if constexpr (Detector::UsesMaximumPrinciple) {
@@ -544,8 +555,8 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
 }
 
 /**
- * Resets every face to the status Regular and empty extrema. The subcell halo becomes zero. The
- * halves that the level jumps and the rank boundaries move contain finite values.
+ * Resets every face to the status Regular and empty extrema. The subcell halo and applied fluxes
+ * become zero. The halves that the level jumps and the rank boundaries move contain finite values.
  */
 template <
   typename Derived,
@@ -561,7 +572,8 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
     exahype2::dg::limiting::ClearFaces<Derived, StoragePrecision, ComputePrecision>{
       _faceStatuses.getView(),
       _extremaFaces.getView(),
-      _subcellHalo.getView()
+      _subcellHalo.getView(),
+      exahype2::dg::limiting::couplesGalerkinFlux<Derived>() ? _appliedFluxes.getView() : typename FluxPool::View{}
     }
   );
 }
@@ -768,7 +780,7 @@ INLINE_METHOD void
 exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecision, SubcellStepper>::spreadStatuses(
   const peano4::CellConnectivity& cellConnectivity
 ) {
-  for (int ring = 0; ring < exahype2::dg::limiting::NumberOfSpreadRings; ring++) {
+  if constexpr (SubcellScheme::HasCornerHalos) {
     exchangeFaces(
       cellConnectivity,
       exahype2::dg::limiting::InterpolateStatusHalves{_faceStatuses.getView()},
@@ -782,20 +794,84 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
             cellConnectivity.onDevice(),
             cells,
             _statuses.getView(),
-            std::as_const(_faceStatuses).getView()
+            std::as_const(_faceStatuses).getView(),
+            false
           }
         );
       }
     );
-    if (ring + 1 < exahype2::dg::limiting::NumberOfSpreadRings) {
-      tarch::accelerator::parallelFor(
-        tarch::accelerator::Range(cellConnectivity.getCells().size),
-        exahype2::dg::limiting::WriteStatusesOntoFaces{
-          cellConnectivity.onDevice(),
-          std::as_const(_statuses).getView(),
-          _faceStatuses.getView()
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::Range(cellConnectivity.getCells().size),
+      exahype2::dg::limiting::WriteStatusesOntoFaces{
+        cellConnectivity.onDevice(),
+        std::as_const(_statuses).getView(),
+        _faceStatuses.getView(),
+        _maxProjectedAxis.getData()
+      }
+    );
+    for (int axis = DIMENSIONS - 1; axis >= 0; axis--) {
+      exchangeFaces(
+        cellConnectivity,
+        exahype2::dg::limiting::InterpolateStatusHalves{_faceStatuses.getView()},
+        exahype2::dg::limiting::RestrictStatusHalves{_faceStatuses.getView()},
+        _statusExchange,
+        [this, &cellConnectivity, axis](const peano4::Adjacency adjacency) {
+          const auto cells = cellConnectivity.onDevice().getCells(adjacency);
+          tarch::accelerator::parallelFor(
+            tarch::accelerator::Range(cells.size),
+            exahype2::dg::limiting::SpreadHaloStatusesAlongAxis{
+              cellConnectivity.onDevice(),
+              cells,
+              _statuses.getView(),
+              std::as_const(_faceStatuses).getView(),
+              axis,
+              _maxProjectedAxis.getData()
+            }
+          );
         }
       );
+      if (axis > 0) {
+        tarch::accelerator::parallelFor(
+          tarch::accelerator::Range(cellConnectivity.getCells().size),
+          exahype2::dg::limiting::WriteStatusesOntoFaces{
+            cellConnectivity.onDevice(),
+            std::as_const(_statuses).getView(),
+            _faceStatuses.getView(),
+            nullptr
+          }
+        );
+      }
+    }
+  } else {
+    for (int ring = 0; ring < exahype2::dg::limiting::NumberOfSpreadRings; ring++) {
+      exchangeFaces(
+        cellConnectivity,
+        exahype2::dg::limiting::InterpolateStatusHalves{_faceStatuses.getView()},
+        exahype2::dg::limiting::RestrictStatusHalves{_faceStatuses.getView()},
+        _statusExchange,
+        [this, &cellConnectivity](const peano4::Adjacency adjacency) {
+          const auto cells = cellConnectivity.onDevice().getCells(adjacency);
+          tarch::accelerator::parallelFor(
+            tarch::accelerator::Range(cells.size),
+            exahype2::dg::limiting::SpreadStatuses<Derived, ComputePrecision>{
+              cellConnectivity.onDevice(),
+              cells,
+              _statuses.getView(),
+              std::as_const(_faceStatuses).getView()
+            }
+          );
+        }
+      );
+      if (ring + 1 < exahype2::dg::limiting::NumberOfSpreadRings) {
+        tarch::accelerator::parallelFor(
+          tarch::accelerator::Range(cellConnectivity.getCells().size),
+          exahype2::dg::limiting::WriteStatusesOntoFaces{
+            cellConnectivity.onDevice(),
+            std::as_const(_statuses).getView(),
+            _faceStatuses.getView()
+          }
+        );
+      }
     }
   }
 }
@@ -896,58 +972,127 @@ exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, ComputePrecisi
   if (_recomputeScratch.getSize() < scratchValues) {
     _recomputeScratch.allocate(scratchValues);
   }
-  tarch::accelerator::parallelFor(
-    tarch::accelerator::TeamRange(_cellCounts.cellsOnScheme, SubcellScheme::getTeamThreads(), 0),
-    exahype2::dg::limiting::ProjectSubgridsOntoFaces<Derived, StoragePrecision, ComputePrecision>{
-      cellConnectivity.onDevice(),
-      tarch::Span<const int>{_cellsOnSubcellScheme.getData(), _cellCounts.cellsOnScheme},
-      std::as_const(_previousSolution).getView(),
-      _subcells.getView(),
-      _subcellHalo.getView(),
-      std::as_const(_statuses).getView(),
-      SubcellProjection<StoragePrecision>::NodesToSubcells1D,
-      timeStamp <= 0.0,
-      _recomputeScratch.getData()
-    }
-  );
   const auto boundaryFaces = cellConnectivity.onDevice().getFaces(peano4::Adjacency::Local, peano4::FaceKind::Boundary);
-  tarch::accelerator::parallelFor(
-    tarch::accelerator::Range(boundaryFaces.size * SubcellScheme::Subgrid::VolumesPerLayer),
-    exahype2::dg::limiting::ApplySubgridBoundaryConditions<Derived, StoragePrecision, ComputePrecision>{
-      {cellConnectivity.onDevice(), boundaryFaces, _subcellHalo.getView(), timeStamp, parameters},
-      std::as_const(_statuses).getView()
-    }
-  );
+  if constexpr (not SubcellScheme::HasCornerHalos) {
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::TeamRange(_cellCounts.cellsOnScheme, SubcellScheme::getTeamThreads(), 0),
+      exahype2::dg::limiting::ProjectSubgridsOntoFaces<Derived, StoragePrecision, ComputePrecision>{
+        cellConnectivity.onDevice(),
+        tarch::Span<const int>{_cellsOnSubcellScheme.getData(), _cellCounts.cellsOnScheme},
+        std::as_const(_previousSolution).getView(),
+        _subcells.getView(),
+        _subcellHalo.getView(),
+        std::as_const(_statuses).getView(),
+        SubcellProjection<StoragePrecision>::NodesToSubcells1D,
+        timeStamp <= 0.0,
+        _recomputeScratch.getData()
+      }
+    );
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::Range(boundaryFaces.size * SubcellScheme::Subgrid::VolumesPerLayer),
+      exahype2::dg::limiting::ApplySubgridBoundaryConditions<Derived, StoragePrecision, ComputePrecision>{
+        {cellConnectivity.onDevice(), boundaryFaces, _subcellHalo.getView(), timeStamp, parameters},
+        std::as_const(_statuses).getView()
+      }
+    );
+  }
 
   // A coarse cell beside finer cells applies the restriction of the Galerkin fluxes of its fine faces.
   if constexpr (exahype2::dg::limiting::couplesGalerkinFlux<Derived>()) {
-    exahype2::restrictFineFaces(
-      cellConnectivity,
-      exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>{
-        cellConnectivity.onDevice(),
-        _appliedFluxes.getView(),
-        Derived::template DGMatrices<double>::WeightedRestrictionMatrix1D
-      }
-    );
+    const exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision> restrictAppliedFluxes{
+      cellConnectivity.onDevice(),
+      _appliedFluxes.getView(),
+      Derived::template DGMatrices<double>::WeightedRestrictionMatrix1D
+    };
+    exahype2::restrictFineFaces(cellConnectivity, peano4::Adjacency::Remote, restrictAppliedFluxes);
+    _restrictedAppliedFluxExchange.post();
+    exahype2::restrictFineFaces(cellConnectivity, peano4::Adjacency::Local, restrictAppliedFluxes);
+    _restrictedAppliedFluxExchange.wait();
   }
 
   const tarch::Span<const int> recomputedCells{_recomputedCells.getData(), _cellCounts.recomputedCells};
   // A level jump copies coarse subcells into the fine halo. The halo then stays within the range of
   // the coarse subgrid at a shock.
-  const auto exchangeHalo = [this, &cellConnectivity](const auto& workOnCells) {
-    exchangeFaces(
-      cellConnectivity,
-      exahype2::fv::InjectHaloHalves<Derived, StoragePrecision, ComputePrecision>{
-        cellConnectivity.onDevice(),
-        _subcellHalo.getView()
-      },
-      exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{
-        cellConnectivity.onDevice(),
-        _subcellHalo.getView()
-      },
-      _haloExchange,
-      workOnCells
-    );
+  const auto exchangeHalo = [this, &cellConnectivity, boundaryFaces, timeStamp, &parameters](const auto& workOnCells) {
+    if constexpr (SubcellScheme::HasCornerHalos) {
+      for (int axis = 0; axis < DIMENSIONS; axis++) {
+        tarch::accelerator::parallelFor(
+          tarch::accelerator::TeamRange(_cellCounts.cellsOnScheme, SubcellScheme::getTeamThreads(), 0),
+          exahype2::dg::limiting::ProjectSubgridsOntoFaces<Derived, StoragePrecision, ComputePrecision>{
+            cellConnectivity.onDevice(),
+            tarch::Span<const int>{_cellsOnSubcellScheme.getData(), _cellCounts.cellsOnScheme},
+            std::as_const(_previousSolution).getView(),
+            _subcells.getView(),
+            _subcellHalo.getView(),
+            std::as_const(_statuses).getView(),
+            SubcellProjection<StoragePrecision>::NodesToSubcells1D,
+            timeStamp <= 0.0,
+            _recomputeScratch.getData(),
+            axis,
+            std::as_const(_maxProjectedAxis).getData()
+          }
+        );
+        tarch::accelerator::parallelFor(
+          tarch::accelerator::Range(boundaryFaces.size * SubcellScheme::Subgrid::getVolumesPerLayer(axis)),
+          exahype2::dg::limiting::ApplySubgridBoundaryConditions<Derived, StoragePrecision, ComputePrecision>{
+            {cellConnectivity.onDevice(), boundaryFaces, _subcellHalo.getView(), timeStamp, parameters, axis},
+            std::as_const(_statuses).getView(),
+            std::as_const(_maxProjectedAxis).getData()
+          }
+        );
+        if (axis + 1 == DIMENSIONS) {
+          exchangeFaces(
+            cellConnectivity,
+            exahype2::fv::InjectHaloHalves<Derived, StoragePrecision, ComputePrecision>{
+              cellConnectivity.onDevice(),
+              _subcellHalo.getView(),
+              axis
+            },
+            exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{
+              cellConnectivity.onDevice(),
+              _subcellHalo.getView(),
+              axis,
+              parameters
+            },
+            _haloExchange.getExchange(axis),
+            workOnCells
+          );
+        } else {
+          exchangeFaces(
+            cellConnectivity,
+            exahype2::fv::InjectHaloHalves<Derived, StoragePrecision, ComputePrecision>{
+              cellConnectivity.onDevice(),
+              _subcellHalo.getView(),
+              axis
+            },
+            exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{
+              cellConnectivity.onDevice(),
+              _subcellHalo.getView(),
+              axis,
+              parameters
+            },
+            _haloExchange.getExchange(axis),
+            [](peano4::Adjacency) {}
+          );
+        }
+      }
+    } else {
+      exchangeFaces(
+        cellConnectivity,
+        exahype2::fv::InjectHaloHalves<Derived, StoragePrecision, ComputePrecision>{
+          cellConnectivity.onDevice(),
+          _subcellHalo.getView()
+        },
+        exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>{
+          cellConnectivity.onDevice(),
+          _subcellHalo.getView(),
+          -1,
+          parameters
+        },
+        _haloExchange.getExchange(),
+        workOnCells
+      );
+    }
   };
   _stepper.advance(
     cellConnectivity,

@@ -7,13 +7,13 @@
 #include "exahype2/RefinementRequests.h"
 #include "exahype2/RefinementVotes.h"
 #include "exahype2/TimeStepping.h"
+#include "exahype2/fv/HaloPool.h"
 #include "exahype2/fv/Patch.h"
 #include "exahype2/plotter/PatchPlotter.h"
 #include "exahype2/terms/BoundaryConditions.h"
 #include "exahype2/terms/InitialCondition.h"
 #include "exahype2/terms/RefinementCriterion.h"
 #include "peano4/CellConnectivity.h"
-#include "peano4/HaloExchange.h"
 #include "peano4/MigrationExchange.h"
 #include "peano4/Regrid.h"
 #include "tarch/CompilerSpecificSettings.h"
@@ -50,9 +50,10 @@ namespace exahype2::fv {
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::fv::Solver {
 public:
-  using Patch = exahype2::fv::Patch<Derived, ComputePrecision>;
-  using Patches            = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
-  using Faces              = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using Patch         = exahype2::fv::Patch<Derived, ComputePrecision>;
+  using Patches       = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using Faces         = exahype2::fv::HaloPool<StoragePrecision>;
+  using HaloExchanges = exahype2::fv::HaloExchanges<StoragePrecision>;
 
   static constexpr int PointsPerCell = Patch::VolumesPerPatch;
 
@@ -129,10 +130,22 @@ protected:
   template <typename RuntimeParameters>
   INLINE_METHOD void applyBoundaryConditions(
     const peano4::CellConnectivity& cellConnectivity,
-    const RuntimeParameters&        parameters
+    const RuntimeParameters&        parameters,
+    int                             normal = -1
   );
 
-  INLINE_METHOD void interpolateCoarseHalos(const peano4::CellConnectivity& cellConnectivity, peano4::Adjacency adjacency);
+  INLINE_METHOD void interpolateCoarseHalos(
+    const peano4::CellConnectivity& cellConnectivity,
+    peano4::Adjacency               adjacency,
+    int                             normal = -1
+  );
+
+  template <typename RuntimeParameters, typename WorkOnCells>
+  INLINE_METHOD void exchangeHaloAndRun(
+    const peano4::CellConnectivity& cellConnectivity,
+    const RuntimeParameters&        parameters,
+    WorkOnCells&&                   workOnCells
+  );
 
   template <typename RuntimeParameters>
   INLINE_METHOD void closeTimeStep(
@@ -154,15 +167,27 @@ protected:
     const char*                                       statusName = nullptr
   );
 
-  Patches _solution{Patch::ValuesPerPatch};
-  Faces   _halo{Patch::ValuesPerFace};
-
-  peano4::HaloExchange<StoragePrecision> _haloExchange{_halo};
+  Patches       _solution{Patch::ValuesPerPatch};
+  Faces         _halo{Patch::getValuesPerFaceByAxis(), Patch::HasCornerHalos};
+  HaloExchanges _haloExchange{_halo};
 
   exahype2::TimeStepping _timeStepping;
 
 private:
-  INLINE_METHOD void projectOntoFaces(const peano4::CellConnectivity& cellConnectivity);
+  INLINE_METHOD void projectOntoFaces(const peano4::CellConnectivity& cellConnectivity, int normal = -1);
+
+  template <typename RuntimeParameters>
+  INLINE_METHOD void restrictFineHalos(
+    const peano4::CellConnectivity& cellConnectivity,
+    const RuntimeParameters&        parameters,
+    int                             normal = -1
+  );
+
+  template <typename RuntimeParameters>
+  INLINE_METHOD void prepareInitialFaces(
+    const peano4::CellConnectivity& cellConnectivity,
+    const RuntimeParameters&        parameters
+  );
 
   template <typename RuntimeParameters>
   [[nodiscard]] INLINE_METHOD double measureMaxEigenvalue(
@@ -203,7 +228,7 @@ private:
   exahype2::ErrorMeasurement      _errorMeasurement{};
   exahype2::plotter::PatchPlotter _plotter;
   Patches                         _solutionOnHost{Patch::ValuesPerPatch, tarch::MemoryLocation::Heap};
-  Faces                           _haloOnHost{Patch::ValuesPerFace, tarch::MemoryLocation::Heap};
+  Faces _haloOnHost{Patch::getValuesPerFaceByAxis(), Patch::HasCornerHalos, tarch::MemoryLocation::Heap};
 };
 
 #include "exahype2/fv/Solver.cpph"

@@ -94,16 +94,13 @@ exahype2::fv::ader::Solver<Derived, StoragePrecision, ComputePrecision>::perform
   constexpr auto Remote       = peano4::Adjacency::Remote;
   const double   timeStepSize = this->_timeStepping.startTimeStep();
 
-  this->_haloExchange.post();
-  this->applyBoundaryConditions(cellConnectivity, parameters);
-  this->interpolateCoarseHalos(cellConnectivity, Local);
-  double maxEigenvalue = predictPatches(cellConnectivity, Local, timeStepSize, parameters);
-  this->_haloExchange.wait();
-  this->interpolateCoarseHalos(cellConnectivity, Remote);
-  maxEigenvalue = exahype2::MaxEigenvalueReduction::combine(
-    maxEigenvalue,
-    predictPatches(cellConnectivity, Remote, timeStepSize, parameters)
-  );
+  double maxEigenvalue = 0.0;
+  this->exchangeHaloAndRun(cellConnectivity, parameters, [&](const peano4::Adjacency adjacency) {
+    maxEigenvalue = exahype2::MaxEigenvalueReduction::combine(
+      maxEigenvalue,
+      predictPatches(cellConnectivity, adjacency, timeStepSize, parameters)
+    );
+  });
 
   const exahype2::fv::ader::InterpolateFaceHalves<Derived, ComputePrecision> interpolateHalves{
     _faceStates.getView(),

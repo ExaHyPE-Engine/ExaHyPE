@@ -34,6 +34,18 @@ INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool, const peano4::Fa
 }
 
 template <typename T>
+INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool, const int exchangedFaceNormal) :
+  _pool(pool),
+  _halfSize(pool.getChunkSize() / 2),
+  _exchangedFaceNormal(exchangedFaceNormal),
+  _entries(pool.getLocation()),
+  _sendBuffer(pool.getLocation()),
+  _receiveBuffer(pool.getLocation()) {
+  ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values.", pool.getChunkSize());
+  ASSERTION(exchangedFaceNormal >= 0 and exchangedFaceNormal < DIMENSIONS, exchangedFaceNormal);
+}
+
+template <typename T>
 INLINE_METHOD peano4::HaloExchange<T>::HaloExchange::~HaloExchange() noexcept {
   ASSERTION(not _inFlight, "A halo exchange ends only after its last messages arrive.");
 }
@@ -64,9 +76,14 @@ peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivit
         cellConnectivity.getNumberOfFaces()
       );
       ASSERTION(entry.side == 0 or entry.side == 1, entry.side);
-      if (not _exchangedFaceKind or cellConnectivity.getFaceKind(entry.face) == *_exchangedFaceKind) {
-        entries.push_back(entry);
+      if (_exchangedFaceKind and cellConnectivity.getFaceKind(entry.face) != *_exchangedFaceKind) {
+        continue;
       }
+      if (_exchangedFaceNormal and cellConnectivity.getFaceNormal(entry.face) != *_exchangedFaceNormal) {
+        continue;
+      }
+      const int poolSlot = _exchangedFaceNormal ? cellConnectivity.getFaceAxisIndex(entry.face) : entry.face;
+      entries.push_back({poolSlot, entry.side});
     }
     const int numberOfEntries = static_cast<int>(entries.size()) - firstEntry;
     if (numberOfEntries == 0) {

@@ -53,6 +53,8 @@ public:
   using Detector      = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
   using SubcellScheme = exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>;
   using CellPool      = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using HaloPool      = exahype2::fv::HaloPool<StoragePrecision>;
+  using HaloExchanges = exahype2::fv::HaloExchanges<StoragePrecision>;
   using StatusPool    = tarch::accelerator::ChunkedMemoryPool<int>;
   using FluxPool      = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
   using Stepper       = SubcellStepper<Derived, StoragePrecision, ComputePrecision>;
@@ -169,7 +171,7 @@ private:
 
   CellPool   _previousSolution{SubcellScheme::ValuesPerCell};
   CellPool   _subcells{SubcellScheme::SubcellValuesPerCell};
-  CellPool   _subcellHalo{SubcellScheme::HaloValuesPerFace};
+  HaloPool   _subcellHalo{SubcellScheme::getHaloValuesPerFaceByAxis(), SubcellScheme::HasCornerHalos};
   /**
    * The numerical flux that each side of a face applies in the Galerkin step. The Riemann problems
    * of every step fill it, since the cells that recompute are known only after the step.
@@ -180,7 +182,8 @@ private:
   CellPool   _referenceExtrema{Detector::ExtremaPerCell};
   CellPool   _extremaFaces{Detector::ExtremaValuesPerFace};
 
-  peano4::HaloExchange<StoragePrecision>      _haloExchange{_subcellHalo};
+  HaloExchanges                               _haloExchange{_subcellHalo};
+  peano4::HaloExchange<ComputePrecision>      _restrictedAppliedFluxExchange{_appliedFluxes, peano4::FaceKind::Coarse};
   peano4::HaloExchange<int>                   _statusExchange{_faceStatuses};
   peano4::HaloExchange<StoragePrecision>      _extremaExchange{_extremaFaces};
   peano4::MigrationExchange<StoragePrecision> _subcellMigration{_subcells.getLocation()};
@@ -192,6 +195,7 @@ private:
   tarch::accelerator::Buffer<int> _cellsOnSubcellScheme{tarch::MemoryLocation::Device};
   tarch::accelerator::Buffer<int> _recomputedCells{tarch::MemoryLocation::Device};
   tarch::accelerator::Buffer<int> _freedCells{tarch::MemoryLocation::Device};
+  tarch::accelerator::Buffer<int> _maxProjectedAxis{tarch::MemoryLocation::Device};
   tarch::accelerator::Buffer<exahype2::dg::limiting::SubcellSchemeCounts> _cellCountsOfBlocks{
     tarch::MemoryLocation::Device
   };

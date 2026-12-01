@@ -30,15 +30,14 @@ template <typename Derived, typename StoragePrecision, typename ComputePrecision
 struct exahype2::fv::singlestep::UpdatePatches final {
   using Kernel   = exahype2::fv::singlestep::PatchUpdate<Derived, ComputePrecision>;
   using CellPool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
-  using FacePool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
 
-  peano4::CellConnectivity     cellConnectivity{};
-  tarch::Span<const int>       cells{};
-  typename CellPool::View      solution{};
-  typename FacePool::ConstView halo{};
-  double                       timeStamp{0.0};
-  double                       timeStepSize{0.0};
-  typename Derived::RuntimeParameters parameters{};
+  peano4::CellConnectivity                       cellConnectivity{};
+  tarch::Span<const int>                         cells{};
+  typename CellPool::View                        solution{};
+  exahype2::fv::HaloView<const StoragePrecision> halo{};
+  double                                         timeStamp{0.0};
+  double                                         timeStepSize{0.0};
+  typename Derived::RuntimeParameters            parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
     int                            entry,

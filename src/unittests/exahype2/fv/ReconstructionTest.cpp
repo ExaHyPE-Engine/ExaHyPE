@@ -91,13 +91,6 @@ namespace {
       double*                                      FR,
       const RuntimeParameters&                     parameters
     );
-    static bool supportsHighOrderReconstruction(
-      const double*                                Q,
-      const tarch::la::Vector<DIMENSIONS, double>& x,
-      const tarch::la::Vector<DIMENSIONS, double>& h,
-      const RuntimeParameters&                     parameters
-    );
-    static int reconstructionWeightsOf(int entry);
   };
 
   struct AdaptiveCompleteSolver final : AdaptiveRiemannSolver {
@@ -131,8 +124,7 @@ namespace {
       double*                                      nodalStates,
       double*,
       const exahype2::dg::ader::TeamWorkers&       workers,
-      const typename Derived::RuntimeParameters&,
-      const StoragePrecision* const*
+      const typename Derived::RuntimeParameters&
     ) {
       constexpr int Entries = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
       constexpr int Nodes   = peano4::power(Basis::NumberOfNodes, DIMENSIONS);
@@ -209,7 +201,7 @@ UNIT_TEST("Every finite-volume reconstruction satisfies HaloStencil and only the
       );
     }
 
-    THEN("WENO satisfies PolynomialReconstruction with and without reconstruction weights") {
+    THEN("WENO satisfies PolynomialReconstruction") {
       VALIDATE_EQUALS(
         (exahype2::fv::ader::PolynomialReconstruction<WENO, AdaptiveCompleteSolver, double, double>),
         true

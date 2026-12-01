@@ -781,7 +781,8 @@ peano4::Spacetree::getCellConnectivityBytes() const noexcept {
     + tarch::getAllocatedBytesOf(_arrays.cellLattice) + tarch::getAllocatedBytesOf(_arrays.facesOfCell)
     + tarch::getAllocatedBytesOf(_arrays.cellCurveIndex) + tarch::getAllocatedBytesOf(_arrays.faces)
     + tarch::getAllocatedBytesOf(_arrays.faceRanges) + tarch::getAllocatedBytesOf(_arrays.faceLevel)
-    + tarch::getAllocatedBytesOf(_arrays.faceNormal) + tarch::getAllocatedBytesOf(_arrays.faceLattice)
+    + tarch::getAllocatedBytesOf(_arrays.faceNormal) + tarch::getAllocatedBytesOf(_arrays.faceAxisIndex)
+    + tarch::getAllocatedBytesOf(_arrays.faceLattice)
     + tarch::getAllocatedBytesOf(_arrays.cellsOfFace) + tarch::getAllocatedBytesOf(_arrays.faceKind)
     + tarch::getAllocatedBytesOf(_arrays.faceAdjacency) + tarch::getAllocatedBytesOf(_arrays.levelJumps)
     + tarch::getAllocatedBytesOf(_arrays.levelJumpRanges) + tarch::getAllocatedBytesOf(_arrays.neighbours)
@@ -799,6 +800,7 @@ peano4::Spacetree::getCellConnectivityBytes() const noexcept {
     + _deviceArrays.cellLevel.getAllocatedBytes() + _deviceArrays.cellLattice.getAllocatedBytes()
     + _deviceArrays.facesOfCell.getAllocatedBytes() + _deviceArrays.faces.getAllocatedBytes()
     + _deviceArrays.faceLevel.getAllocatedBytes() + _deviceArrays.faceNormal.getAllocatedBytes()
+    + _deviceArrays.faceAxisIndex.getAllocatedBytes()
     + _deviceArrays.faceLattice.getAllocatedBytes() + _deviceArrays.cellsOfFace.getAllocatedBytes()
     + _deviceArrays.faceKind.getAllocatedBytes() + _deviceArrays.levelJumps.getAllocatedBytes()
     + _deviceArrays.widthOfLevel.getAllocatedBytes();
@@ -977,6 +979,7 @@ peano4::Spacetree::registerFace(const int treeCell, const int faceNumber, const 
   }
   _arrays.faceLevel.push_back(cell.level);
   _arrays.faceNormal.push_back(normal);
+  _arrays.faceAxisIndex.push_back(_arrays.numberOfFacesOnAxis[normal]++);
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     _arrays.faceLattice.push_back(lattice(axis));
   }
@@ -1042,8 +1045,10 @@ peano4::Spacetree::deriveFaces(const std::vector<CellRecord>& records) {
   _arrays.faceOfTreeFace.assign(tree.getNumberOfFaces(), -1);
   _arrays.levelJumpOfCoarseFace.clear();
   _arrays.numberOfFaces = 0;
+  std::fill_n(_arrays.numberOfFacesOnAxis, DIMENSIONS, 0);
   _arrays.faceLevel.clear();
   _arrays.faceNormal.clear();
+  _arrays.faceAxisIndex.clear();
   _arrays.faceLattice.clear();
   _arrays.cellsOfFace.clear();
   _arrays.faceKind.clear();
@@ -1307,6 +1312,9 @@ peano4::Spacetree::assembleCellConnectivities() {
   const auto fill = [this](CellConnectivity& cellConnectivity) {
     cellConnectivity._numberOfSlots      = _arrays.numberOfSlots;
     cellConnectivity._numberOfFaces      = _arrays.numberOfFaces;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      cellConnectivity._numberOfFacesOnAxis[axis] = _arrays.numberOfFacesOnAxis[axis];
+    }
     cellConnectivity._numberOfCells      = static_cast<int>(_arrays.cells.size());
     cellConnectivity._numberOfLevelJumps = static_cast<int>(_arrays.levelJumps.size());
     cellConnectivity._numberOfNeighbours = static_cast<int>(_arrays.neighbours.size());
@@ -1318,26 +1326,32 @@ peano4::Spacetree::assembleCellConnectivities() {
     cellConnectivity._neighbours         = _arrays.neighbours.data();
     cellConnectivity._exchangedFaces     = _arrays.exchangedFaces.data();
     cellConnectivity._cellCurveIndex     = _arrays.cellCurveIndex.data();
+    cellConnectivity._periodicBoundaryMask = 0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       cellConnectivity._domainOffset[axis] = _domainOffset(axis);
+      cellConnectivity._domainWidth[axis]  = _domainWidth(axis);
       cellConnectivity._domainCentre[axis] = _domainOffset(axis) + 0.5 * _domainWidth(axis);
+      if (_periodicBoundaries[axis]) {
+        cellConnectivity._periodicBoundaryMask |= (1 << axis);
+      }
     }
     cellConnectivity._deviceTwin = nullptr;
   };
 
   fill(_cellConnectivity);
-  _cellConnectivity._cells        = _arrays.cells.data();
-  _cellConnectivity._cellLevel    = _arrays.cellLevel.data();
-  _cellConnectivity._cellLattice  = _arrays.cellLattice.data();
-  _cellConnectivity._facesOfCell  = _arrays.facesOfCell.data();
-  _cellConnectivity._faces        = _arrays.faces.data();
-  _cellConnectivity._faceLevel    = _arrays.faceLevel.data();
-  _cellConnectivity._faceNormal   = _arrays.faceNormal.data();
-  _cellConnectivity._faceLattice  = _arrays.faceLattice.data();
-  _cellConnectivity._cellsOfFace  = _arrays.cellsOfFace.data();
-  _cellConnectivity._faceKind     = _arrays.faceKind.data();
-  _cellConnectivity._levelJumps   = _arrays.levelJumps.data();
-  _cellConnectivity._widthOfLevel = _arrays.widthOfLevel.data();
+  _cellConnectivity._cells         = _arrays.cells.data();
+  _cellConnectivity._cellLevel     = _arrays.cellLevel.data();
+  _cellConnectivity._cellLattice   = _arrays.cellLattice.data();
+  _cellConnectivity._facesOfCell   = _arrays.facesOfCell.data();
+  _cellConnectivity._faces         = _arrays.faces.data();
+  _cellConnectivity._faceLevel     = _arrays.faceLevel.data();
+  _cellConnectivity._faceNormal    = _arrays.faceNormal.data();
+  _cellConnectivity._faceAxisIndex = _arrays.faceAxisIndex.data();
+  _cellConnectivity._faceLattice   = _arrays.faceLattice.data();
+  _cellConnectivity._cellsOfFace   = _arrays.cellsOfFace.data();
+  _cellConnectivity._faceKind      = _arrays.faceKind.data();
+  _cellConnectivity._levelJumps    = _arrays.levelJumps.data();
+  _cellConnectivity._widthOfLevel  = _arrays.widthOfLevel.data();
 
 #if defined(PEANO_WITH_GPU_BACKEND)
   _deviceArrays.cells.setValues(_arrays.cells);
@@ -1347,6 +1361,7 @@ peano4::Spacetree::assembleCellConnectivities() {
   _deviceArrays.faces.setValues(_arrays.faces);
   _deviceArrays.faceLevel.setValues(_arrays.faceLevel);
   _deviceArrays.faceNormal.setValues(_arrays.faceNormal);
+  _deviceArrays.faceAxisIndex.setValues(_arrays.faceAxisIndex);
   _deviceArrays.faceLattice.setValues(_arrays.faceLattice);
   _deviceArrays.cellsOfFace.setValues(_arrays.cellsOfFace);
   _deviceArrays.faceKind.setValues(_arrays.faceKind);
@@ -1354,18 +1369,19 @@ peano4::Spacetree::assembleCellConnectivities() {
   _deviceArrays.widthOfLevel.setValues(_arrays.widthOfLevel);
 
   fill(_cellConnectivityOnDevice);
-  _cellConnectivityOnDevice._cells        = _deviceArrays.cells.getData();
-  _cellConnectivityOnDevice._cellLevel    = _deviceArrays.cellLevel.getData();
-  _cellConnectivityOnDevice._cellLattice  = _deviceArrays.cellLattice.getData();
-  _cellConnectivityOnDevice._facesOfCell  = _deviceArrays.facesOfCell.getData();
-  _cellConnectivityOnDevice._faces        = _deviceArrays.faces.getData();
-  _cellConnectivityOnDevice._faceLevel    = _deviceArrays.faceLevel.getData();
-  _cellConnectivityOnDevice._faceNormal   = _deviceArrays.faceNormal.getData();
-  _cellConnectivityOnDevice._faceLattice  = _deviceArrays.faceLattice.getData();
-  _cellConnectivityOnDevice._cellsOfFace  = _deviceArrays.cellsOfFace.getData();
-  _cellConnectivityOnDevice._faceKind     = _deviceArrays.faceKind.getData();
-  _cellConnectivityOnDevice._levelJumps   = _deviceArrays.levelJumps.getData();
-  _cellConnectivityOnDevice._widthOfLevel = _deviceArrays.widthOfLevel.getData();
-  _cellConnectivity._deviceTwin           = &_cellConnectivityOnDevice;
+  _cellConnectivityOnDevice._cells         = _deviceArrays.cells.getData();
+  _cellConnectivityOnDevice._cellLevel     = _deviceArrays.cellLevel.getData();
+  _cellConnectivityOnDevice._cellLattice   = _deviceArrays.cellLattice.getData();
+  _cellConnectivityOnDevice._facesOfCell   = _deviceArrays.facesOfCell.getData();
+  _cellConnectivityOnDevice._faces         = _deviceArrays.faces.getData();
+  _cellConnectivityOnDevice._faceLevel     = _deviceArrays.faceLevel.getData();
+  _cellConnectivityOnDevice._faceNormal    = _deviceArrays.faceNormal.getData();
+  _cellConnectivityOnDevice._faceAxisIndex = _deviceArrays.faceAxisIndex.getData();
+  _cellConnectivityOnDevice._faceLattice   = _deviceArrays.faceLattice.getData();
+  _cellConnectivityOnDevice._cellsOfFace   = _deviceArrays.cellsOfFace.getData();
+  _cellConnectivityOnDevice._faceKind      = _deviceArrays.faceKind.getData();
+  _cellConnectivityOnDevice._levelJumps    = _deviceArrays.levelJumps.getData();
+  _cellConnectivityOnDevice._widthOfLevel  = _deviceArrays.widthOfLevel.getData();
+  _cellConnectivity._deviceTwin            = &_cellConnectivityOnDevice;
 #endif
 }

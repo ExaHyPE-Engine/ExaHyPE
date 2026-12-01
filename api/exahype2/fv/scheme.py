@@ -205,8 +205,8 @@ class Weno:
 
     ``weighting`` is a policy type of :class:`Weighting` and ``reconstruction_limiter`` one of
     :class:`PolynomialLimiter`. ``fallback`` is a :class:`Fallback`, or ``None`` for a scheme
-    without fallback. The scheme reads ``order + 1`` halo volumes and needs at least
-    ``2 * order`` volumes per patch axis.
+    without fallback. The scheme reads ``order`` halo volumes and needs at least
+    ``order`` volumes per patch axis.
     """
 
     SUPPORTED_ORDERS = (2, 3, 4, 5)
@@ -242,11 +242,11 @@ class Weno:
 
     @property
     def halo_width(self):
-        return self.order + 1
+        return self.order
 
     @property
     def minimum_volumes_per_axis(self):
-        return 2 * self.order
+        return self.order
 
     @property
     def scales_polynomials(self):

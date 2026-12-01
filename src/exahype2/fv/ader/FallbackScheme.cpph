@@ -14,7 +14,7 @@ exahype2::fv::ader::FallbackScheme<Derived, ComputePrecision>::getFallbackHalo(
   const StoragePrecision*       fallbackHalo[peano4::FacesPerCell]
 ) {
   for (int face = 0; face < peano4::FacesPerCell; face++) {
-    fallbackHalo[face] = halo[face] + HaloOffset;
+    fallbackHalo[face] = halo[face] + getHaloOffset(face % DIMENSIONS);
   }
 }
 

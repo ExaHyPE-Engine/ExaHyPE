@@ -27,6 +27,7 @@ public:
 
   INLINE_METHOD explicit HaloExchange(Pool& pool);
   INLINE_METHOD HaloExchange(Pool& pool, peano4::FaceKind exchangedFaceKind);
+  INLINE_METHOD HaloExchange(Pool& pool, int exchangedFaceNormal);
   HaloExchange(const HaloExchange& other)            = delete;
   HaloExchange(HaloExchange&& other)                 = delete;
   HaloExchange& operator=(const HaloExchange& other) = delete;
@@ -57,6 +58,7 @@ private:
   int _halfSize{0};
 
   std::optional<peano4::FaceKind> _exchangedFaceKind{};
+  std::optional<int>              _exchangedFaceNormal{};
 
   static constexpr int NoTag = -1;
 

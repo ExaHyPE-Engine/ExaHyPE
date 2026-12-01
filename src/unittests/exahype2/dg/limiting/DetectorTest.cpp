@@ -1485,38 +1485,54 @@ UNIT_TEST("Every ring of the spreading reads the statuses of the previous ring f
   }
 }
 
-UNIT_TEST("Clearing the faces writes regular into both status halves and zeros into every value of the subcell halo") {
-  GIVEN("Five faces with pools of statuses and extrema and a subcell halo of seven values per face filled with NaN") {
+UNIT_TEST("Clearing the faces writes regular into both status halves and zeros into the subcell halo and applied fluxes") {
+  GIVEN("Five faces with pools of statuses, extrema, a subcell halo and applied fluxes filled with NaN") {
     constexpr int NumberOfFaces     = 5;
     constexpr int HaloValuesPerFace = 7;
+    constexpr int FluxValuesPerFace = 4;
     using Clear = exahype2::dg::limiting::ClearFaces<exahype2::dg::limiting::unittests::StubSolver, double, double>;
 
     tarch::accelerator::ChunkedMemoryPool<int>    faceStatuses(Judge::StatusValuesPerFace);
     tarch::accelerator::ChunkedMemoryPool<double> extremaFaces(Judge::ExtremaValuesPerFace);
     tarch::accelerator::ChunkedMemoryPool<double> subcellHalo(HaloValuesPerFace);
+    tarch::accelerator::ChunkedMemoryPool<double> appliedFluxes(FluxValuesPerFace);
     faceStatuses.reserve(NumberOfFaces);
     extremaFaces.reserve(NumberOfFaces);
     subcellHalo.reserve(NumberOfFaces);
+    appliedFluxes.reserve(NumberOfFaces);
     std::vector<double> haloOfNaN = tarch::accelerator::unittests::getChunksOf(subcellHalo);
     std::fill(haloOfNaN.begin(), haloOfNaN.end(), std::numeric_limits<double>::quiet_NaN());
     tarch::accelerator::unittests::setChunksOf(subcellHalo, haloOfNaN);
+    std::vector<double> fluxesOfNaN = tarch::accelerator::unittests::getChunksOf(appliedFluxes);
+    std::fill(fluxesOfNaN.begin(), fluxesOfNaN.end(), std::numeric_limits<double>::quiet_NaN());
+    tarch::accelerator::unittests::setChunksOf(appliedFluxes, fluxesOfNaN);
 
     WHEN("The functor ClearFaces clears the faces") {
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(NumberOfFaces),
-        Clear{faceStatuses.getView(), extremaFaces.getView(), subcellHalo.getView()}
+        Clear{
+          faceStatuses.getView(),
+          extremaFaces.getView(),
+          exahype2::fv::HaloView<double>{subcellHalo.getView()},
+          appliedFluxes.getView()
+        }
       );
       const std::vector<int>    statusesOnHost = tarch::accelerator::unittests::getChunksOf(faceStatuses);
       const std::vector<double> haloOnHost     = tarch::accelerator::unittests::getChunksOf(subcellHalo);
+      const std::vector<double> fluxesOnHost   = tarch::accelerator::unittests::getChunksOf(appliedFluxes);
       const auto                paddedStatus   = static_cast<std::size_t>(faceStatuses.getPaddedChunkSize());
       const auto                paddedHalo     = static_cast<std::size_t>(subcellHalo.getPaddedChunkSize());
+      const auto                paddedFlux     = static_cast<std::size_t>(appliedFluxes.getPaddedChunkSize());
 
-      THEN("Both status halves of every face are regular and every value of the halo is zero") {
+      THEN("Both status halves of every face are regular and every value of the halo and applied fluxes is zero") {
         for (int face = 0; face < NumberOfFaces; face++) {
           VALIDATE_EQUALS(statusesOnHost[static_cast<std::size_t>(face) * paddedStatus], Regular, face);
           VALIDATE_EQUALS(statusesOnHost[static_cast<std::size_t>(face) * paddedStatus + 1], Regular, face);
           for (std::size_t value = 0; value < paddedHalo; value++) {
             VALIDATE_EQUALS(haloOnHost[static_cast<std::size_t>(face) * paddedHalo + value], 0.0, face, value);
+          }
+          for (std::size_t value = 0; value < paddedFlux; value++) {
+            VALIDATE_EQUALS(fluxesOnHost[static_cast<std::size_t>(face) * paddedFlux + value], 0.0, face, value);
           }
         }
       }

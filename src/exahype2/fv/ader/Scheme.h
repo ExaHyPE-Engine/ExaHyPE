@@ -28,7 +28,6 @@ namespace exahype2::fv::ader {
   concept PolynomialReconstruction = exahype2::fv::HaloStencil<Reconstruction> and requires(
     const StoragePrecision*                      patch,
     const StoragePrecision* NOALIAS const*       halo,
-    const StoragePrecision* const*               cornerHalos,
     const tarch::la::Vector<DIMENSIONS, double>& geometry,
     ComputePrecision*                            buffer,
     const exahype2::dg::ader::TeamWorkers&       workers,
@@ -42,7 +41,7 @@ namespace exahype2::fv::ader {
         Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables>
     } -> std::convertible_to<int>;
     Reconstruction::template reconstructPatch<Derived>(
-      patch, halo, geometry, geometry, buffer, buffer, workers, parameters, cornerHalos
+      patch, halo, geometry, geometry, buffer, buffer, workers, parameters
     );
   };
 } // namespace exahype2::fv::ader
@@ -167,8 +166,7 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     ComputePrecision* NOALIAS                    patchScratch,
     const exahype2::dg::ader::TeamWorkers&       workers,
-    const typename Derived::RuntimeParameters&   parameters,
-    const StoragePrecision* const*               cornerHalos = nullptr
+    const typename Derived::RuntimeParameters&   parameters
   );
 
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int predictVolume(

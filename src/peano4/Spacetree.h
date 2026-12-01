@@ -87,6 +87,7 @@ private:
   struct CellConnectivityArrays final {
     int numberOfSlots{0};
     int numberOfFaces{0};
+    int numberOfFacesOnAxis[DIMENSIONS]{};
     int minimumLevel{0};
     int maximumLevel{0};
 
@@ -103,6 +104,7 @@ private:
     std::vector<int>       faceRanges{};
     std::vector<int>       faceLevel{};
     std::vector<int>       faceNormal{};
+    std::vector<int>       faceAxisIndex{};
     std::vector<int>       faceLattice{};
     std::vector<int>       cellsOfFace{};
     std::vector<FaceKind>  faceKind{};
@@ -131,6 +133,7 @@ private:
     tarch::accelerator::Buffer<int>       faces{tarch::MemoryLocation::Device};
     tarch::accelerator::Buffer<int>       faceLevel{tarch::MemoryLocation::Device};
     tarch::accelerator::Buffer<int>       faceNormal{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>       faceAxisIndex{tarch::MemoryLocation::Device};
     tarch::accelerator::Buffer<int>       faceLattice{tarch::MemoryLocation::Device};
     tarch::accelerator::Buffer<int>       cellsOfFace{tarch::MemoryLocation::Device};
     tarch::accelerator::Buffer<FaceKind>  faceKind{tarch::MemoryLocation::Device};

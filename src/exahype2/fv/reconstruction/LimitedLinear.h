@@ -125,7 +125,7 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
     const typename SolverType::RuntimeParameters& parameters
   );
 
-  template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision>
+  template <int NumberOfVolumesPerAxis, int NumberOfData, int HaloExtension = 0, typename StoragePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static const StoragePrecision* getNeighbourAlongNormal(
     const StoragePrecision* NOALIAS           inputPatch,
     const StoragePrecision* NOALIAS const     faceInputPatches[peano4::FacesPerCell],

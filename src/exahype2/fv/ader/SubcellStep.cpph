@@ -149,8 +149,7 @@ exahype2::fv::ader::SubcellStep<Derived, StoragePrecision, ComputePrecision>::pr
     exahype2::fv::ader::hasLimiter<Derived>() ? _previousSubcells.getView() : typename CellPool::View{},
     exahype2::fv::ader::hasLimiter<Derived>() ? _statuses.getView() : decltype(_statuses.getView()){},
     exahype2::fv::ader::fallsBackPerVolume<Derived>() ? _interiorUpdates.getView()
-                                                      : decltype(_interiorUpdates.getView()){},
-    region.faceStatuses
+                                                      : decltype(_interiorUpdates.getView()){}
   ));
 }
 
@@ -341,14 +340,24 @@ exahype2::fv::ader::SolveSubcellRiemannProblems<Derived, StoragePrecision, Compu
   ComputePrecision* NOALIAS const              fluxes
 ) const {
   using Subgrid            = typename Step::template Subgrid<>;
-  constexpr int HaloSize   = exahype2::fv::Patch<Subgrid, ComputePrecision>::HaloSize;
+  using Patch              = exahype2::fv::Patch<Subgrid, ComputePrecision>;
+  constexpr int HaloSize   = Patch::HaloSize;
   constexpr int Unknowns   = Scheme::NumberOfUnknowns;
   constexpr int Data       = Scheme::NumberOfData;
   const int     layer      = side == 0 ? HaloSize - 1 : HaloSize;
   const auto    volumeSize = exahype2::fv::getVolumeSize(faceWidth, Kernel::SubcellsPerAxis);
+  const StoragePrecision* const haloChunk = halo.getChunk(face);
   for (int volume = 0; volume < Scheme::VolumesPerLayer; volume++) {
-    const StoragePrecision* const subcell =
-      halo.getChunk(face) + static_cast<std::ptrdiff_t>(layer * Scheme::VolumesPerLayer + volume) * Data;
+    auto faceVolume    = peano4::dDelinearisedExclusive(volume, Kernel::SubcellsPerAxis, normal);
+    faceVolume(normal) = layer;
+    const int haloVolume = exahype2::fv::getFaceVolumeIndex(
+      faceVolume,
+      Kernel::SubcellsPerAxis,
+      HaloSize,
+      normal,
+      Patch::HaloExtension
+    );
+    const StoragePrecision* const subcell = haloChunk + static_cast<std::ptrdiff_t>(haloVolume) * Data;
     ComputePrecision state[Data];
     ComputePrecision flux[Unknowns]{};
     for (int entry = 0; entry < Data; entry++) {

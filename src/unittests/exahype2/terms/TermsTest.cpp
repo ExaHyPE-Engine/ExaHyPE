@@ -32,8 +32,6 @@
 #include "exahype2/terms/PointSourceLocations.h"
 #include "exahype2/terms/PostprocessUpdatedPatch.h"
 #include "exahype2/terms/Reconstruction.h"
-#include "exahype2/terms/ReconstructionSupport.h"
-#include "exahype2/terms/ReconstructionWeights.h"
 #include "exahype2/terms/RefinementCriterion.h"
 #include "exahype2/terms/RiemannSolver.h"
 #include "exahype2/terms/SourceTerm.h"
@@ -209,13 +207,6 @@ namespace exahype2::terms::unittests {
       const tarch::la::Vector<DIMENSIONS, double>& h,
       const RuntimeParameters&                     parameters
     );
-    static bool supportsHighOrderReconstruction(
-      const double*                                Q,
-      const tarch::la::Vector<DIMENSIONS, double>& x,
-      const tarch::la::Vector<DIMENSIONS, double>& h,
-      const RuntimeParameters&                     parameters
-    );
-    static int reconstructionWeightsOf(int entry);
     static void mapDmpObservables(double* observables, const double* Q, const RuntimeParameters& parameters);
     static double dmpRelaxationParameter(
       int                      observable,
@@ -435,8 +426,6 @@ UNIT_TEST("Every term of a complete solver satisfies its concept and a term for 
       VALIDATE_EQUALS((exahype2::terms::HasLimitedDifference<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasReconstruction<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasPhysicalAdmissibility<Complete, double>), true);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionSupport<Complete, double>), true);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionWeights<Complete>), true);
       VALIDATE_EQUALS((exahype2::terms::HasDmpObservables<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasDmpRelaxationParameter<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasAnalyticalSolution<Complete>), true);
@@ -536,7 +525,7 @@ UNIT_TEST("Forward and the term adaptors expose only the opted-in terms that the
     using PredictorTerms = exahype2::fv::ader::PredictorTerms<CompleteAdaptedSolver, PolynomialReconstruction, 2, 1>;
     using DefectiveForward = exahype2::terms::Forward<Defective>;
 
-    THEN("SubgridSolver exposes its 9 forwarded terms plus solveRiemannProblem only when a subcell solver exists") {
+    THEN("SubgridSolver exposes its 7 forwarded terms plus solveRiemannProblem only when a subcell solver exists") {
       VALIDATE_EQUALS((exahype2::terms::HasBoundaryConditions<SubgridSolver, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasFlux<SubgridSolver, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasNonconservativeProduct<SubgridSolver, double>), true);
@@ -545,8 +534,6 @@ UNIT_TEST("Forward and the term adaptors expose only the opted-in terms that the
       VALIDATE_EQUALS((exahype2::terms::HasMaxEigenvalue<SubgridSolver, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasRiemannSolver<SubgridSolver, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasPhysicalAdmissibility<SubgridSolver, double>), true);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionSupport<SubgridSolver, double>), true);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionWeights<SubgridSolver>), true);
       VALIDATE_EQUALS((exahype2::terms::HasDmpObservables<SubgridSolver, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasDmpRelaxationParameter<SubgridSolver, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasPostprocessUpdatedPatch<SubgridSolver, double>), false);
@@ -571,8 +558,6 @@ UNIT_TEST("Forward and the term adaptors expose only the opted-in terms that the
       VALIDATE_EQUALS((exahype2::terms::HasRiemannSolver<FallbackSolver, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasBoundaryConditions<FallbackSolver, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasPhysicalAdmissibility<FallbackSolver, double>), false);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionSupport<FallbackSolver, double>), false);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionWeights<FallbackSolver>), false);
       VALIDATE_EQUALS((exahype2::terms::HasDmpObservables<FallbackSolver, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasDmpRelaxationParameter<FallbackSolver, double>), false);
     }
@@ -586,8 +571,6 @@ UNIT_TEST("Forward and the term adaptors expose only the opted-in terms that the
       VALIDATE_EQUALS((exahype2::terms::HasMaxEigenvalue<PredictorTerms, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasRiemannSolver<PredictorTerms, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasPhysicalAdmissibility<PredictorTerms, double>), false);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionSupport<PredictorTerms, double>), false);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionWeights<PredictorTerms>), false);
       VALIDATE_EQUALS((exahype2::terms::HasDmpObservables<PredictorTerms, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasDmpRelaxationParameter<PredictorTerms, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasDiffusiveFlux<PredictorTerms, double>), false);
@@ -598,7 +581,6 @@ UNIT_TEST("Forward and the term adaptors expose only the opted-in terms that the
       VALIDATE_EQUALS((exahype2::terms::HasSourceTerm<DefectiveForward, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasMaxEigenvalue<DefectiveForward, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasRiemannSolver<DefectiveForward, double>), false);
-      VALIDATE_EQUALS((exahype2::terms::HasReconstructionWeights<DefectiveForward>), false);
     }
   }
 }

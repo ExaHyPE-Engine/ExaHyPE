@@ -349,3 +349,153 @@ UNIT_TEST("The release frees the buffers and keeps the tag and the next rebuild 
     }
   }
 }
+
+namespace {
+  TARGET_DECLARE
+  struct WriteAxisLocalHalf final {
+    peano4::CellConnectivity cellConnectivity{};
+    Pool::View               axisPool{};
+    const int*               sideOfFace{nullptr};
+    int                      normal{0};
+    int                      elementsPerHalf{0};
+    int                      round{0};
+
+    INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int face) const {
+      if (cellConnectivity.getFaceNormal(face) != normal) {
+        return;
+      }
+      double* const chunk = axisPool.getChunk(cellConnectivity.getFaceAxisIndex(face));
+      for (int element = 0; element < 2 * elementsPerHalf; element++) {
+        chunk[element] = Untouched;
+      }
+      const int side = sideOfFace[face];
+      if (side >= 0) {
+        for (int element = 0; element < elementsPerHalf; element++) {
+          chunk[side * elementsPerHalf + element] = getExpectedValue(cellConnectivity, face, side, element, round);
+        }
+      }
+    }
+  };
+
+  struct CountAxisMismatchesOfFace final {
+    peano4::CellConnectivity cellConnectivity{};
+    Pool::ConstView          axisPool{};
+    const int*               sideOfFace{nullptr};
+    int                      normal{0};
+    int                      elementsPerHalf{0};
+    int                      round{0};
+    int*                     mismatchesOfFace{nullptr};
+
+    INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int face) const {
+      if (cellConnectivity.getFaceNormal(face) != normal) {
+        mismatchesOfFace[face] = 0;
+        return;
+      }
+      const double* const chunk      = axisPool.getChunk(cellConnectivity.getFaceAxisIndex(face));
+      const int           side       = sideOfFace[face];
+      int                 mismatches = 0;
+      for (int element = 0; element < 2 * elementsPerHalf; element++) {
+        double expected = Untouched;
+        if (side >= 0) {
+          const int elementSide = element / elementsPerHalf;
+          expected =
+            getExpectedValue(cellConnectivity, face, elementSide, element - elementSide * elementsPerHalf, round);
+        }
+        if (chunk[element] != expected) {
+          mismatches++;
+        }
+      }
+      mismatchesOfFace[face] = mismatches;
+    }
+  };
+  TARGET_DECLARE_END
+} // namespace
+
+UNIT_TEST("An exchange restricted to one normal axis fills the remote halves of that axis in a per-axis pool") {
+  GIVEN("A refined periodic grid and one pool and normal-filtered exchange per axis with distinct chunk sizes") {
+    std::bitset<DIMENSIONS> periodicBoundaries;
+    periodicBoundaries.set();
+    peano4::unittests::buildRegularGrid(Depth, periodicBoundaries);
+    peano4::unittests::refineGrid({peano4::unittests::getRefinementOfCentreCell(Depth)});
+    const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+
+    int totalFacesByAxis = 0;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      totalFacesByAxis += cellConnectivity.getNumberOfFaces(axis);
+    }
+    VALIDATE_EQUALS(totalFacesByAxis, cellConnectivity.getNumberOfFaces());
+
+    std::array<std::vector<int>, DIMENSIONS> seenAxisIndices{};
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      seenAxisIndices[static_cast<std::size_t>(axis)].assign(
+        static_cast<std::size_t>(cellConnectivity.getNumberOfFaces(axis)),
+        0
+      );
+    }
+    for (int face = 0; face < cellConnectivity.getNumberOfFaces(); face++) {
+      const int normal    = cellConnectivity.getFaceNormal(face);
+      const int axisIndex = cellConnectivity.getFaceAxisIndex(face);
+      VALIDATE(axisIndex >= 0 and axisIndex < cellConnectivity.getNumberOfFaces(normal), face, normal, axisIndex);
+      seenAxisIndices[static_cast<std::size_t>(normal)][static_cast<std::size_t>(axisIndex)]++;
+    }
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      for (const int count : seenAxisIndices[static_cast<std::size_t>(axis)]) {
+        VALIDATE_EQUALS(count, 1, axis);
+      }
+    }
+
+    std::array<std::optional<Pool>, DIMENSIONS>     pools{};
+    std::array<std::optional<Exchange>, DIMENSIONS> exchanges{};
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      const int elementsPerHalf = ElementsPerHalf * (axis + 1);
+      pools[static_cast<std::size_t>(axis)].emplace(2 * elementsPerHalf, tarch::MemoryLocation::Device);
+      pools[static_cast<std::size_t>(axis)]->reserve(cellConnectivity.getNumberOfFaces(axis));
+      exchanges[static_cast<std::size_t>(axis)].emplace(*pools[static_cast<std::size_t>(axis)], axis);
+    }
+
+    WHEN("Every axis exchange rebuilds and exchanges its normal faces independently") {
+      tarch::accelerator::Buffer<int> sides(tarch::MemoryLocation::Device);
+      sides.setValues(getLocalSidesOfFaces(cellConnectivity));
+
+      int totalEntries = 0;
+      for (int axis = 0; axis < DIMENSIONS; axis++) {
+        const int elementsPerHalf = ElementsPerHalf * (axis + 1);
+        auto&     pool            = *pools[static_cast<std::size_t>(axis)];
+        auto&     exchange        = *exchanges[static_cast<std::size_t>(axis)];
+        exchange.rebuild(cellConnectivity);
+        totalEntries += exchange.getNumberOfEntries();
+
+        tarch::accelerator::parallelFor(
+          tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
+          WriteAxisLocalHalf{cellConnectivity.onDevice(), pool.getView(), sides.getData(), axis, elementsPerHalf, axis}
+        );
+        exchange.post();
+        exchange.wait();
+
+        tarch::accelerator::Buffer<int> mismatchesOfFace(
+          static_cast<std::size_t>(cellConnectivity.getNumberOfFaces()),
+          pool.getLocation()
+        );
+        tarch::accelerator::parallelFor(
+          tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
+          CountAxisMismatchesOfFace{
+            cellConnectivity.onDevice(),
+            std::as_const(pool).getView(),
+            sides.getData(),
+            axis,
+            elementsPerHalf,
+            axis,
+            mismatchesOfFace.getData()
+          }
+        );
+        const std::vector<int> mismatches = mismatchesOfFace.getValues();
+        const int              total      = std::accumulate(mismatches.begin(), mismatches.end(), 0);
+        VALIDATE_EQUALS(total, 0, axis);
+      }
+
+      THEN("The axis exchanges partition all exchanged faces and fill every remote half without mismatches") {
+        VALIDATE_EQUALS(totalEntries, getNumberOfExchangedFaces(cellConnectivity));
+      }
+    }
+  }
+}

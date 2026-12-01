@@ -180,10 +180,10 @@ struct exahype2::fv::ader::SolveSubcellRiemannProblems final {
   typename StatusPool::ConstView faceStatuses{};
   typename StatePool::ConstView  appliedFluxes{};
   const double*                  nodesToSubcells{nullptr};
-  double                         timeStamp{0.0};
-  double                         timeStepSize{0.0};
-  typename HaloPool::ConstView   halo{};
-  typename Derived::RuntimeParameters parameters{};
+  double                                         timeStamp{0.0};
+  double                                         timeStepSize{0.0};
+  exahype2::fv::HaloView<const StoragePrecision> halo{};
+  typename Derived::RuntimeParameters            parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, double& accumulator) const;
 

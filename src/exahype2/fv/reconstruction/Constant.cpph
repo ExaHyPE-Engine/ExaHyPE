@@ -193,8 +193,13 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       } else {
         tarch::la::Vector<DIMENSIONS, int> overlapCell = volumeIndex;
         overlapCell(normal)                            = volumeIndex(normal) + 2 * HaloSize - NumberOfVolumesPerAxis;
-        const int overlapIndex =
-          exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal);
+        const int overlapIndex = exahype2::fv::getFaceVolumeIndex(
+          overlapCell,
+          NumberOfVolumesPerAxis,
+          HaloSize,
+          normal,
+          exahype2::fv::getHaloExtension<SolverType>()
+        );
         rightStateInStorage =
           &faceInputPatches[normal + DIMENSIONS][static_cast<std::ptrdiff_t>(overlapIndex) * NumberOfData];
       }
@@ -261,8 +266,14 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
     } else {
       tarch::la::Vector<DIMENSIONS, int> overlapCell = volumeIndex;
       overlapCell(normal)                            = volumeIndex(normal);
-      const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal);
-      leftStateInStorage     = &faceInputPatches[normal][static_cast<std::ptrdiff_t>(overlapIndex) * NumberOfData];
+      const int overlapIndex                         = exahype2::fv::getFaceVolumeIndex(
+        overlapCell,
+        NumberOfVolumesPerAxis,
+        HaloSize,
+        normal,
+        exahype2::fv::getHaloExtension<SolverType>()
+      );
+      leftStateInStorage = &faceInputPatches[normal][static_cast<std::ptrdiff_t>(overlapIndex) * NumberOfData];
     }
 
     const StoragePrecision* NOALIAS rightStateInStorage = nullptr;
@@ -273,7 +284,13 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
     } else {
       tarch::la::Vector<DIMENSIONS, int> overlapCell = volumeIndex;
       overlapCell(normal)                            = volumeIndex(normal) + 2 * HaloSize - NumberOfVolumesPerAxis;
-      const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal);
+      const int overlapIndex                         = exahype2::fv::getFaceVolumeIndex(
+        overlapCell,
+        NumberOfVolumesPerAxis,
+        HaloSize,
+        normal,
+        exahype2::fv::getHaloExtension<SolverType>()
+      );
       rightStateInStorage =
         &faceInputPatches[normal + DIMENSIONS][static_cast<std::ptrdiff_t>(overlapIndex) * NumberOfData];
     }
@@ -565,7 +582,13 @@ exahype2::fv::reconstruction::Constant::patchFaceFlux(
   const int     side                   = patchFace / DIMENSIONS;
   auto          overlapCell            = volumeIndex;
   overlapCell(normal) = side == 0 ? volumeIndex(normal) : volumeIndex(normal) + 2 * HaloSize - NumberOfVolumesPerAxis;
-  const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal);
+  const int overlapIndex = exahype2::fv::getFaceVolumeIndex(
+    overlapCell,
+    NumberOfVolumesPerAxis,
+    HaloSize,
+    normal,
+    exahype2::fv::getHaloExtension<SolverType>()
+  );
 
   ComputePrecision centre[NumberOfData];
   ComputePrecision outside[NumberOfData];

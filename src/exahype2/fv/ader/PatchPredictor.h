@@ -27,7 +27,6 @@ template <typename StoragePrecision, typename ComputePrecision>
 class exahype2::fv::ader::PatchPredictor final {
 public:
   using CellPool  = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
-  using FacePool  = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
   template <typename Derived>
@@ -37,19 +36,18 @@ public:
 
   template <typename Derived>
   [[nodiscard]] INLINE_METHOD exahype2::fv::ader::PredictionStatistics predict(
-    const peano4::CellConnectivity&                       cellConnectivity,
-    tarch::Span<const int>                                cells,
-    typename CellPool::View                               solution,
-    typename FacePool::ConstView                          halo,
-    typename StatePool::View                              faceStates,
-    typename StatePool::View                              faceFluxes,
-    double                                                timeStamp,
-    double                                                timeStepSize,
-    const typename Derived::RuntimeParameters&            parameters,
-    typename CellPool::View                               previousSolution    = {},
-    tarch::accelerator::ChunkedMemoryPool<int>::View      statuses            = {},
-    typename StatePool::View                              interiorUpdates     = {},
-    tarch::accelerator::ChunkedMemoryPool<int>::ConstView limiterFaceStatuses = {}
+    const peano4::CellConnectivity&                  cellConnectivity,
+    tarch::Span<const int>                           cells,
+    typename CellPool::View                          solution,
+    exahype2::fv::HaloView<const StoragePrecision>   halo,
+    typename StatePool::View                         faceStates,
+    typename StatePool::View                         faceFluxes,
+    double                                           timeStamp,
+    double                                           timeStepSize,
+    const typename Derived::RuntimeParameters&       parameters,
+    typename CellPool::View                          previousSolution = {},
+    tarch::accelerator::ChunkedMemoryPool<int>::View statuses         = {},
+    typename StatePool::View                         interiorUpdates  = {}
   );
 
 private:

@@ -2,7 +2,6 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 #include "exahype2/TimeStepping.h"
-#include "exahype2/terms/ReconstructionSupport.h"
 #include "tarch/Assertions.h"
 #include "tarch/la/ScalarOperations.h"
 
@@ -12,7 +11,7 @@ TARGET_DECLARE
  * the lower or upper face.
  */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
-template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision>
+template <int NumberOfVolumesPerAxis, int NumberOfData, int HaloExtension, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD const StoragePrecision*
 exahype2::fv::reconstruction::LimitedLinear<Limiter>::getNeighbourAlongNormal(
   const StoragePrecision* NOALIAS const     inputPatch,
@@ -29,20 +28,21 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::getNeighbourAlongNormal(
   }
   tarch::la::Vector<DIMENSIONS, int> overlapCell = volumeIndex;
   if (neighbourIndexAlongNormal < 0) {
-    overlapCell(normal)    = neighbourIndexAlongNormal + HaloSize;
-    const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal);
+    overlapCell(normal) = neighbourIndexAlongNormal + HaloSize;
+    const int overlapIndex =
+      exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal, HaloExtension);
     return &faceInputPatches[normal][static_cast<std::ptrdiff_t>(overlapIndex * NumberOfData)];
   }
-  overlapCell(normal)    = neighbourIndexAlongNormal - NumberOfVolumesPerAxis + HaloSize;
-  const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal);
+  overlapCell(normal) = neighbourIndexAlongNormal - NumberOfVolumesPerAxis + HaloSize;
+  const int overlapIndex =
+    exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, normal, HaloExtension);
   return &faceInputPatches[normal + DIMENSIONS][static_cast<std::ptrdiff_t>(overlapIndex * NumberOfData)];
 }
 
 /**
  * Reconstructs the two face states of centreState and evolves them by half a time step. A
  * SolverType with limitedDifference or reconstruct overrides the limiter or the linear
- * reconstruction. A SolverType with supportsHighOrderReconstruction gets zero slopes when one of the
- * three states fails it. Auxiliary variables keep their reconstructed values.
+ * reconstruction. Auxiliary variables keep their reconstructed values.
  */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 template <
@@ -112,20 +112,6 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
       const ComputePrecision forwardDifference  = rightStateForCompute[unknown] - centreStateForCompute[unknown];
       const ComputePrecision backwardDifference = centreStateForCompute[unknown] - leftStateForCompute[unknown];
       limitedDifferences[unknown]               = Limiter::limitedDifference(forwardDifference, backwardDifference);
-    }
-  }
-  if constexpr (exahype2::terms::HasReconstructionSupport<SolverType, StoragePrecision>) {
-    auto neighbourCentre = volumeCentre;
-    neighbourCentre(normal) -= volumeSize(normal);
-    bool supported = SolverType::supportsHighOrderReconstruction(leftState, neighbourCentre, volumeSize, parameters)
-      and SolverType::supportsHighOrderReconstruction(centreState, volumeCentre, volumeSize, parameters);
-    neighbourCentre(normal) += 2.0 * volumeSize(normal);
-    supported =
-      supported and SolverType::supportsHighOrderReconstruction(rightState, neighbourCentre, volumeSize, parameters);
-    if (not supported) {
-      for (int unknown = 0; unknown < NumberOfData; unknown++) {
-        limitedDifferences[unknown] = ComputePrecision(0);
-      }
     }
   }
 
@@ -341,7 +327,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::StateTerms<SolverType, Sto
   constexpr int NumberOfUnknowns       = SolverType::NumberOfUnknowns;
   int           strideAlongNormal      = NumberOfData;
   for (int normal = 0; normal < DIMENSIONS; normal++) {
-    const StoragePrecision* NOALIAS const lowerState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
+    const StoragePrecision* NOALIAS const lowerState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData, exahype2::fv::getHaloExtension<SolverType>()>(
       patch,
       faces,
       volumeIndex,
@@ -350,7 +336,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::StateTerms<SolverType, Sto
       normal,
       -1
     );
-    const StoragePrecision* NOALIAS const upperState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
+    const StoragePrecision* NOALIAS const upperState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData, exahype2::fv::getHaloExtension<SolverType>()>(
       patch,
       faces,
       volumeIndex,
@@ -533,7 +519,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     const bool leftInside  = leftVolumeIndex(normal) >= 0;
     const bool rightInside = rightVolumeIndex(normal) < NumberOfVolumesPerAxis;
 
-    const StoragePrecision* NOALIAS const leftState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
+    const StoragePrecision* NOALIAS const leftState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData, exahype2::fv::getHaloExtension<SolverType>()>(
       inputPatch,
       faceInputPatches,
       volumeIndex,
@@ -542,7 +528,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
       normal,
       -1
     );
-    const StoragePrecision* NOALIAS const rightState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
+    const StoragePrecision* NOALIAS const rightState = getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData, exahype2::fv::getHaloExtension<SolverType>()>(
       inputPatch,
       faceInputPatches,
       volumeIndex,
@@ -599,7 +585,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     }
     if (evolveLeft) {
       const StoragePrecision* NOALIAS const leftLeftState =
-        getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
+        getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData, exahype2::fv::getHaloExtension<SolverType>()>(
           inputPatch,
           faceInputPatches,
           volumeIndex,
@@ -629,7 +615,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     }
     if (evolveRight) {
       const StoragePrecision* NOALIAS const rightRightState =
-        getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
+        getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData, exahype2::fv::getHaloExtension<SolverType>()>(
           inputPatch,
           faceInputPatches,
           volumeIndex,
@@ -874,7 +860,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::patchFaceFlux(
   const int strideAlongNormal = strideInVolumes * NumberOfData;
   const int centreOffset      = peano4::dLinearised(volumeIndex, NumberOfVolumesPerAxis) * NumberOfData;
   const auto neighbour        = [&](const int offset) {
-    return getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData>(
+    return getNeighbourAlongNormal<NumberOfVolumesPerAxis, NumberOfData, exahype2::fv::getHaloExtension<SolverType>()>(
       inputPatch,
       faceInputPatches,
       volumeIndex,

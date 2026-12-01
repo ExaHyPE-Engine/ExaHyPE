@@ -179,9 +179,9 @@ if args.check_admissibility:
   for (int volume = 0; volume < PointsPerCell; volume++) {
     const auto* state = Q + volume * NumberOfData;
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-      assertion(std::isfinite(state[unknown]), t, dt, x, volume, unknown, state[unknown]);
+      ASSERTION(std::isfinite(state[unknown]), t, dt, x, volume, unknown, state[unknown]);
     }
-    assertion(state[Shortcuts::h] >= -1e-12, t, dt, x, volume, state[Shortcuts::h]);
+    ASSERTION(state[Shortcuts::h] >= -1e-12, t, dt, x, volume, state[Shortcuts::h]);
   }
 """
 

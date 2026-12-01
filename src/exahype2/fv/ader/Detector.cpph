@@ -100,8 +100,9 @@ exahype2::fv::ader::Detector<Derived, ComputePrecision>::getStatusOnFace(const i
 }
 
 /**
- * Returns the previous state of the volume at index, which lies in the patch or behind one of its
- * faces, or nullptr for a volume behind an edge or a corner of the patch.
+ * Returns the previous state of the volume at index, which lies in the patch or in its face halo
+ * (including edge and corner halos when Patch::HasCornerHalos holds), or nullptr for a volume
+ * behind an edge or a corner of the patch when Patch::HasCornerHalos is false.
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
@@ -111,35 +112,40 @@ exahype2::fv::ader::Detector<Derived, ComputePrecision>::getPreviousState(
   const StoragePrecision* NOALIAS const     previous,
   const StoragePrecision* const             halo[peano4::FacesPerCell]
 ) {
-  int outsideAxes = 0;
-  int face        = 0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    if (index(axis) < 0) {
-      outsideAxes++;
-      face = axis;
-    } else if (index(axis) >= PatchSize) {
-      outsideAxes++;
-      face = axis + DIMENSIONS;
+  if constexpr (Patch::HasCornerHalos) {
+    return exahype2::fv::getVolumeState<PatchSize, HaloSize, NumberOfData, Patch::HaloExtension>(previous, halo, index);
+  } else {
+    int outsideAxes = 0;
+    int face        = 0;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      if (index(axis) < 0) {
+        outsideAxes++;
+        face = axis;
+      } else if (index(axis) >= PatchSize) {
+        outsideAxes++;
+        face = axis + DIMENSIONS;
+      }
     }
+    if (outsideAxes == 0) {
+      return previous + static_cast<std::ptrdiff_t>(peano4::dLinearised(index, PatchSize)) * NumberOfData;
+    }
+    if (outsideAxes > 1) {
+      return nullptr;
+    }
+    const int normal     = face % DIMENSIONS;
+    auto      faceVolume = index;
+    faceVolume(normal)   = face < DIMENSIONS ? HaloSize - 1 : HaloSize;
+    return halo[face]
+         + static_cast<std::ptrdiff_t>(exahype2::fv::getFaceVolumeIndex(faceVolume, PatchSize, HaloSize, normal))
+             * NumberOfData;
   }
-  if (outsideAxes == 0) {
-    return previous + static_cast<std::ptrdiff_t>(peano4::dLinearised(index, PatchSize)) * NumberOfData;
-  }
-  if (outsideAxes > 1) {
-    return nullptr;
-  }
-  const int normal     = face % DIMENSIONS;
-  auto      faceVolume = index;
-  faceVolume(normal)   = face < DIMENSIONS ? HaloSize - 1 : HaloSize;
-  return halo[face]
-       + static_cast<std::ptrdiff_t>(exahype2::fv::getFaceVolumeIndex(faceVolume, PatchSize, HaloSize, normal))
-           * NumberOfData;
 }
 
 /**
  * Returns whether every observable of the candidate state of volume lies inside the extrema of
  * the previous states of the volume and of the volumes around it that share a face, an edge or a
- * corner with it inside the patch, or a face with it across a face of the patch.
+ * corner with it inside the patch or in the available halo (full 3^D neighborhood when
+ * Patch::HasCornerHalos holds, face-adjacent across patch faces otherwise).
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>

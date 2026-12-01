@@ -26,21 +26,34 @@ exahype2::fv::getBoundaryFaceMask(const peano4::CellConnectivity& cellConnectivi
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::ApplyBoundaryConditions<Derived, StoragePrecision, ComputePrecision>::operator()(const int entry) const {
-  ASSERTION(entry >= 0 and entry < boundaryFaces.size * Kernel::VolumesPerLayer, entry, boundaryFaces.size);
-  const int face      = boundaryFaces[entry / Kernel::VolumesPerLayer];
+  int volumesPerLayer = 0;
+  if constexpr (Kernel::HasCornerHalos) {
+    ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+    volumesPerLayer = Kernel::getVolumesPerLayer(normal);
+  } else {
+    volumesPerLayer = normal >= 0 ? Kernel::getVolumesPerLayer(normal) : Kernel::VolumesPerLayer;
+  }
+  ASSERTION(entry >= 0 and entry < boundaryFaces.size * volumesPerLayer, entry, boundaryFaces.size, volumesPerLayer);
+  const int face       = boundaryFaces[entry / volumesPerLayer];
+  const int faceNormal = cellConnectivity.getFaceNormal(face);
+  if (normal >= 0 and faceNormal != normal) {
+    return;
+  }
   const int lowerCell = cellConnectivity.getFaceCell(face, 0);
   const int slot      = lowerCell >= 0 ? lowerCell : cellConnectivity.getFaceCell(face, 1);
-  const int normal    = cellConnectivity.getFaceNormal(face);
   // The face is the upper face of the cell on its lower side.
-  const int faceNumber = lowerCell >= 0 ? normal + DIMENSIONS : normal;
+  const int faceNumber = lowerCell >= 0 ? faceNormal + DIMENSIONS : faceNormal;
   Kernel::applyBoundaryConditions(
     halo.getChunk(face),
     cellConnectivity.getCellCentre(slot),
     cellConnectivity.getCellWidth(slot),
     timeStamp,
     faceNumber,
-    entry % Kernel::VolumesPerLayer,
-    parameters
+    entry % volumesPerLayer,
+    parameters,
+    cellConnectivity.getPeriodicBoundaryMask(),
+    cellConnectivity.getDomainOffset(),
+    cellConnectivity.getDomainWidth()
   );
 }
 
@@ -49,10 +62,19 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::InterpolateHaloHalves<Derived, StoragePrecision, ComputePrecision>::operator()(
   const peano4::LevelJump& levelJump
 ) const {
-  const int                     normal = cellConnectivity.getFaceNormal(levelJump.coarseFace);
+  const int faceNormal = cellConnectivity.getFaceNormal(levelJump.coarseFace);
+  if (normal >= 0 and faceNormal != normal) {
+    return;
+  }
   const StoragePrecision* const coarse = halo.getChunk(levelJump.coarseFace);
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
-    Kernel::interpolateHalo(coarse, halo.getChunk(levelJump.fineFaces[subface]), levelJump.coarseSide, normal, subface);
+    Kernel::interpolateHalo(
+      coarse,
+      halo.getChunk(levelJump.fineFaces[subface]),
+      levelJump.coarseSide,
+      faceNormal,
+      subface
+    );
   }
 }
 
@@ -61,10 +83,19 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::InjectHaloHalves<Derived, StoragePrecision, ComputePrecision>::operator()(
   const peano4::LevelJump& levelJump
 ) const {
-  const int                     normal = cellConnectivity.getFaceNormal(levelJump.coarseFace);
+  const int faceNormal = cellConnectivity.getFaceNormal(levelJump.coarseFace);
+  if (normal >= 0 and faceNormal != normal) {
+    return;
+  }
   const StoragePrecision* const coarse = halo.getChunk(levelJump.coarseFace);
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
-    Kernel::injectHalo(coarse, halo.getChunk(levelJump.fineFaces[subface]), levelJump.coarseSide, normal, subface);
+    Kernel::injectHalo(
+      coarse,
+      halo.getChunk(levelJump.fineFaces[subface]),
+      levelJump.coarseSide,
+      faceNormal,
+      subface
+    );
   }
 }
 
@@ -73,12 +104,26 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::RestrictHaloHalves<Derived, StoragePrecision, ComputePrecision>::operator()(
   const peano4::LevelJump& levelJump
 ) const {
-  const int               normal = cellConnectivity.getFaceNormal(levelJump.coarseFace);
+  const int faceNormal = cellConnectivity.getFaceNormal(levelJump.coarseFace);
+  if (normal >= 0 and faceNormal != normal) {
+    return;
+  }
   const StoragePrecision* fine[peano4::SubfacesPerFace];
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
     fine[subface] = halo.getChunk(levelJump.fineFaces[subface]);
   }
-  Kernel::restrictHalo(fine, halo.getChunk(levelJump.coarseFace), 1 - levelJump.coarseSide, normal);
+  Kernel::restrictHalo(
+    fine,
+    halo.getChunk(levelJump.coarseFace),
+    1 - levelJump.coarseSide,
+    faceNormal,
+    cellConnectivity.getFaceCentre(levelJump.coarseFace),
+    cellConnectivity.getFaceWidth(levelJump.coarseFace),
+    parameters,
+    cellConnectivity.getPeriodicBoundaryMask(),
+    cellConnectivity.getDomainOffset(),
+    cellConnectivity.getDomainWidth()
+  );
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
@@ -92,7 +137,11 @@ exahype2::fv::ProjectPatchesOntoFaces<Derived, StoragePrecision, ComputePrecisio
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
     faces[faceNumber] = halo.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
   }
-  Kernel::projectOntoFacesInTeam(team, solution.getChunk(slot), faces);
+  if (normal >= 0) {
+    Kernel::projectOntoFacesOfAxisInTeam(team, normal, solution.getChunk(slot), faces);
+  } else {
+    Kernel::projectOntoFacesInTeam(team, solution.getChunk(slot), faces);
+  }
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>

@@ -14,6 +14,12 @@ peano4::CellConnectivity::getNumberOfFaces() const noexcept {
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD int
+peano4::CellConnectivity::getNumberOfFaces(const int normal) const noexcept {
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+  return _numberOfFacesOnAxis[normal];
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD int
 peano4::CellConnectivity::getMinimumLevel() const noexcept {
   return _minimumLevel;
 }
@@ -216,6 +222,22 @@ peano4::CellConnectivity::getFaceNormal(const int face) const noexcept {
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD int
+peano4::CellConnectivity::getFaceAxisIndex(const int face) const noexcept {
+  ASSERTION(face >= 0 and face < _numberOfFaces, face, _numberOfFaces);
+  return _faceAxisIndex[face];
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD const int*
+peano4::CellConnectivity::getFaceNormals() const noexcept {
+  return _faceNormal;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD const int*
+peano4::CellConnectivity::getFaceAxisIndices() const noexcept {
+  return _faceAxisIndex;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD int
 peano4::CellConnectivity::getFaceLevel(const int face) const noexcept {
   ASSERTION(face >= 0 and face < _numberOfFaces, face, _numberOfFaces);
   return _faceLevel[face];
@@ -337,6 +359,26 @@ peano4::CellConnectivity::getDomainOffset() const noexcept {
     result(axis) = _domainOffset[axis];
   }
   return result;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+peano4::CellConnectivity::getDomainWidth() const noexcept {
+  tarch::la::Vector<DIMENSIONS, double> result(0.0);
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    result(axis) = _domainWidth[axis];
+  }
+  return result;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD bool
+peano4::CellConnectivity::isPeriodic(const int axis) const noexcept {
+  ASSERTION(axis >= 0 and axis < DIMENSIONS, axis);
+  return (_periodicBoundaryMask & (1 << axis)) != 0;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD int
+peano4::CellConnectivity::getPeriodicBoundaryMask() const noexcept {
+  return _periodicBoundaryMask;
 }
 
 /**

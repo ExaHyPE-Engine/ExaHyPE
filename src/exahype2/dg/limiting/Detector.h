@@ -48,6 +48,8 @@ namespace exahype2::dg::limiting {
   template <typename Derived, typename ComputePrecision>
   struct SpreadStatuses;
 
+  struct SpreadHaloStatusesAlongAxis;
+
   struct WriteStatusesOntoFaces;
 
   struct SubcellSchemeCounts;
@@ -199,7 +201,8 @@ public:
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void spreadStatus(
     int* NOALIAS     status,
-    const int* const neighbourStatusHalves[peano4::FacesPerCell]
+    const int* const neighbourStatusHalves[peano4::FacesPerCell],
+    bool             spreadHalo = true
   );
 
 private:
@@ -479,18 +482,22 @@ struct exahype2::dg::limiting::OpenInitialStatuses final {
 };
 
 /**
- * Resets both halves of every face to the status Regular, empty extrema and a zero subcell halo. A
- * boundary cell reads the neutral status and extrema from the outer half of its boundary faces.
+ * Resets both halves of every face to the status Regular, empty extrema, a zero subcell halo and
+ * zero applied fluxes when provided. A boundary cell reads the neutral status and extrema from the
+ * outer half of its boundary faces, and rank-boundary exchanges gather finite values from unused
+ * face halves.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::ClearFaces final {
   using Kernel     = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
   using CellPool   = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using FluxPool   = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
-  typename StatusPool::View faceStatuses{};
-  typename CellPool::View   extremaFaces{};
-  typename CellPool::View   subcellHalo{};
+  typename StatusPool::View                faceStatuses{};
+  typename CellPool::View                  extremaFaces{};
+  exahype2::fv::HaloView<StoragePrecision> subcellHalo{};
+  typename FluxPool::View                  appliedFluxes{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int face) const;
 };
@@ -671,6 +678,25 @@ struct exahype2::dg::limiting::SpreadStatuses final {
   tarch::Span<const int>         cells{};
   typename StatusPool::View      statuses{};
   typename StatusPool::ConstView faceStatuses{};
+  bool                           spreadHalo{true};
+
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
+};
+
+/**
+ * Marks every listed Regular cell Halo when either face neighbour along axis is not Regular.
+ * Running along axis = DIMENSIONS - 1 down to 0 marks every cell whose projected face feeds the
+ * dimensional corner halo sweep.
+ */
+struct exahype2::dg::limiting::SpreadHaloStatusesAlongAxis final {
+  using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
+
+  peano4::CellConnectivity       cellConnectivity{};
+  tarch::Span<const int>         cells{};
+  typename StatusPool::View      statuses{};
+  typename StatusPool::ConstView faceStatuses{};
+  int                            axis{0};
+  int*                           maxProjectedAxis{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
@@ -684,6 +710,7 @@ struct exahype2::dg::limiting::WriteStatusesOntoFaces final {
   peano4::CellConnectivity       cellConnectivity{};
   typename StatusPool::ConstView statuses{};
   typename StatusPool::View      faceStatuses{};
+  int*                           maxProjectedAxis{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };

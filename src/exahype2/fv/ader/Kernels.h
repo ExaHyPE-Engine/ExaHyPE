@@ -4,6 +4,7 @@
 
 #include "exahype2/dg/Basis.h"
 #include "exahype2/dg/ader/Predictor.h"
+#include "exahype2/fv/HaloPool.h"
 #include "exahype2/fv/Patch.h"
 #include "exahype2/fv/ader/Detector.h"
 #include "exahype2/fv/ader/FallbackScheme.h"
@@ -88,31 +89,29 @@ struct exahype2::fv::ader::CorrectionStatistics final {
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::ader::PredictPatches final {
-  using Scheme    = exahype2::fv::ader::Scheme<Derived, ComputePrecision>;
-  using CellPool  = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
-  using FacePool  = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
+  using Scheme     = exahype2::fv::ader::Scheme<Derived, ComputePrecision>;
+  using CellPool   = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
   using StatePool  = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
-  peano4::CellConnectivity                           cellConnectivity{};
-  tarch::Span<const int>                      cells{};
-  int                                         numberOfTeams{0};
-  int                                         threadsPerVolume{1};
-  typename CellPool::View                     solution{};
-  typename CellPool::View                     previousSolution{};
-  typename FacePool::ConstView                halo{};
-  typename StatePool::View                    faceStates{};
-  typename StatePool::View                    faceFluxes{};
-  exahype2::dg::BasisTables<ComputePrecision> tables{};
-  ComputePrecision*                           scratch{nullptr};
-  int                                         scratchSizePerTeam{0};
-  int                                         scratchChunks{0};
-  double                                      timeStamp{0.0};
-  double                                      timeStepSize{0.0};
-  typename StatusPool::View                   statuses{};
-  typename StatePool::View                    interiorUpdates{};
-  typename StatusPool::ConstView              limiterFaceStatuses{};
-  typename Derived::RuntimeParameters                parameters{};
+  peano4::CellConnectivity                       cellConnectivity{};
+  tarch::Span<const int>                         cells{};
+  int                                            numberOfTeams{0};
+  int                                            threadsPerVolume{1};
+  typename CellPool::View                        solution{};
+  typename CellPool::View                        previousSolution{};
+  exahype2::fv::HaloView<const StoragePrecision> halo{};
+  typename StatePool::View                       faceStates{};
+  typename StatePool::View                       faceFluxes{};
+  exahype2::dg::BasisTables<ComputePrecision>    tables{};
+  ComputePrecision*                              scratch{nullptr};
+  int                                            scratchSizePerTeam{0};
+  int                                            scratchChunks{0};
+  double                                         timeStamp{0.0};
+  double                                         timeStepSize{0.0};
+  typename StatusPool::View                      statuses{};
+  typename StatePool::View                       interiorUpdates{};
+  typename Derived::RuntimeParameters            parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
     int                            entry,
@@ -129,12 +128,12 @@ struct exahype2::fv::ader::SolveRiemannProblems final {
   using Scheme    = exahype2::fv::ader::Scheme<Derived, ComputePrecision>;
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
-  peano4::CellConnectivity        cellConnectivity{};
-  tarch::Span<const int>   faces{};
-  typename StatePool::View faceStates{};
-  typename StatePool::View faceFluxes{};
-  double                   timeStamp{0.0};
-  double                   timeStepSize{0.0};
+  peano4::CellConnectivity            cellConnectivity{};
+  tarch::Span<const int>              faces{};
+  typename StatePool::View            faceStates{};
+  typename StatePool::View            faceFluxes{};
+  double                              timeStamp{0.0};
+  double                              timeStepSize{0.0};
   typename Derived::RuntimeParameters parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, double& accumulator) const;
@@ -163,26 +162,25 @@ struct exahype2::fv::ader::CorrectPatches final {
   using Scheme     = exahype2::fv::ader::Scheme<Derived, ComputePrecision>;
   using Patch      = exahype2::fv::Patch<Derived, ComputePrecision>;
   using CellPool   = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
-  using FacePool   = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
   using StatePool  = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
   static constexpr bool HasLimiter = exahype2::fv::ader::hasLimiter<Derived>();
 
-  peano4::CellConnectivity              cellConnectivity{};
-  tarch::Span<const int>         cells{};
-  typename CellPool::View        solution{};
-  typename StatePool::ConstView  faceFluxes{};
-  double                         timeStamp{0.0};
-  double                         timeStepSize{0.0};
-  typename CellPool::ConstView   previousSolution{};
-  typename FacePool::ConstView   halo{};
-  typename StatusPool::View      statuses{};
-  typename StatusPool::View      faceStatuses{};
-  typename StatusPool::ConstView limiterFaceStatuses{};
-  typename StatePool::ConstView  interiorUpdates{};
-  typename StatusPool::View      volumeStatuses{};
-  typename Derived::RuntimeParameters   parameters{};
+  peano4::CellConnectivity                       cellConnectivity{};
+  tarch::Span<const int>                         cells{};
+  typename CellPool::View                        solution{};
+  typename StatePool::ConstView                  faceFluxes{};
+  double                                         timeStamp{0.0};
+  double                                         timeStepSize{0.0};
+  typename CellPool::ConstView                   previousSolution{};
+  exahype2::fv::HaloView<const StoragePrecision> halo{};
+  typename StatusPool::View                      statuses{};
+  typename StatusPool::View                      faceStatuses{};
+  typename StatusPool::ConstView                 limiterFaceStatuses{};
+  typename StatePool::ConstView                  interiorUpdates{};
+  typename StatusPool::View                      volumeStatuses{};
+  typename Derived::RuntimeParameters            parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
     int                            entry,
@@ -205,7 +203,6 @@ struct exahype2::fv::ader::FixUpPatches final {
   using Correct    = exahype2::fv::ader::CorrectPatches<Derived, StoragePrecision, ComputePrecision>;
   using Patch      = typename Correct::Patch;
   using CellPool   = typename Correct::CellPool;
-  using FacePool   = typename Correct::FacePool;
   using StatePool  = typename Correct::StatePool;
   using StatusPool = typename Correct::StatusPool;
 

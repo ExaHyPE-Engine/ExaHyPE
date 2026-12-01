@@ -2,76 +2,9 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 #include "exahype2/terms/PhysicalAdmissibility.h"
-#include "exahype2/terms/ReconstructionSupport.h"
-#include "exahype2/terms/ReconstructionWeights.h"
 #include "peano4/Loop.h"
 
 TARGET_DECLARE
-/**
- * A volume is available if it lies in the patch or in the halo of one face, which excludes the
- * volumes beyond the edges and corners of the patch.
- */
-template <
-  int Order,
-  exahype2::fv::reconstruction::weno::NonlinearWeighting Weighting,
-  template <typename> class Limiter>
-template <int NumberOfVolumesPerAxis>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
-exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::volumeIsAvailable(
-  const tarch::la::Vector<DIMENSIONS, int>& volumeIndex
-) {
-  int axesOutsideOfPatch = 0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    if (volumeIndex(axis) < -HaloSize or volumeIndex(axis) >= NumberOfVolumesPerAxis + HaloSize) {
-      return false;
-    }
-    if (volumeIndex(axis) < 0 or volumeIndex(axis) >= NumberOfVolumesPerAxis) {
-      axesOutsideOfPatch++;
-    }
-  }
-  return axesOutsideOfPatch <= 1;
-}
-
-/**
- * Returns the state of a volume beyond a corner of a two-dimensional patch, or null if the volume
- * lies elsewhere or its corner is not available. cornerHalos holds per corner the face halo of a
- * face neighbour that touches the diagonal cell, which lies along axis 0 of that face.
- */
-template <
-  int Order,
-  exahype2::fv::reconstruction::weno::NonlinearWeighting Weighting,
-  template <typename> class Limiter>
-template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision>
-INLINE_METHOD GPU_CALLABLE_METHOD const StoragePrecision*
-exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::cornerState(
-  const StoragePrecision* const*            cornerHalos,
-  const tarch::la::Vector<DIMENSIONS, int>& volumeIndex
-) {
-  if constexpr (DIMENSIONS != 2) {
-    return nullptr;
-  } else {
-    if (cornerHalos == nullptr) {
-      return nullptr;
-    }
-    int corner = 0;
-    for (int axis = 0; axis < DIMENSIONS; axis++) {
-      if (volumeIndex(axis) < -HaloSize or volumeIndex(axis) >= NumberOfVolumesPerAxis + HaloSize
-          or (volumeIndex(axis) >= 0 and volumeIndex(axis) < NumberOfVolumesPerAxis)) {
-        return nullptr;
-      }
-      corner += volumeIndex(axis) >= NumberOfVolumesPerAxis ? (1 << axis) : 0;
-    }
-    if (cornerHalos[corner] == nullptr) {
-      return nullptr;
-    }
-    tarch::la::Vector<DIMENSIONS, int> overlapCell;
-    overlapCell(0) = volumeIndex(0) < 0 ? volumeIndex(0) + HaloSize : volumeIndex(0) - NumberOfVolumesPerAxis + HaloSize;
-    overlapCell(1) = volumeIndex(1) < 0 ? volumeIndex(1) + NumberOfVolumesPerAxis : volumeIndex(1) - NumberOfVolumesPerAxis;
-    const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, 0);
-    return &cornerHalos[corner][static_cast<std::ptrdiff_t>(overlapIndex * NumberOfData)];
-  }
-}
-
 template <
   int Order,
   exahype2::fv::reconstruction::weno::NonlinearWeighting Weighting,
@@ -83,65 +16,40 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::volumeState(
   const StoragePrecision* NOALIAS const     faceInputPatches[peano4::FacesPerCell],
   const tarch::la::Vector<DIMENSIONS, int>& volumeIndex
 ) {
-  ASSERTION(volumeIsAvailable<NumberOfVolumesPerAxis>(volumeIndex));
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    tarch::la::Vector<DIMENSIONS, int> overlapCell = volumeIndex;
-    if (volumeIndex(axis) < 0) {
-      overlapCell(axis)      = volumeIndex(axis) + HaloSize;
-      const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, axis);
-      return &faceInputPatches[axis][static_cast<std::ptrdiff_t>(overlapIndex * NumberOfData)];
-    }
-    if (volumeIndex(axis) >= NumberOfVolumesPerAxis) {
-      overlapCell(axis)      = volumeIndex(axis) - NumberOfVolumesPerAxis + HaloSize;
-      const int overlapIndex = exahype2::fv::getFaceVolumeIndex(overlapCell, NumberOfVolumesPerAxis, HaloSize, axis);
-      return &faceInputPatches[axis + DIMENSIONS][static_cast<std::ptrdiff_t>(overlapIndex * NumberOfData)];
-    }
-  }
-  int offset = 0;
-  int stride = NumberOfData;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    offset += volumeIndex(axis) * stride;
-    stride *= NumberOfVolumesPerAxis;
-  }
-  return &inputPatch[offset];
+  return exahype2::fv::getVolumeState<NumberOfVolumesPerAxis, HaloSize, NumberOfData, HaloSize>(
+    inputPatch,
+    faceInputPatches,
+    volumeIndex
+  );
 }
 
 /**
  * Reconstructs the nodal coefficients of every entry along one line of 2 * Order + 1 values that
- * centres on the reconstructed volume. The values of one line position are consecutive, and
- * only stencils whose positions are all available enter the combination. The oscillation
- * indicators of the entry that WeightSource names weigh the stencils of an entry.
+ * centres on the reconstructed volume. The values of one line position are consecutive, and every
+ * candidate stencil enters the combination.
  */
 template <
   int Order,
   exahype2::fv::reconstruction::weno::NonlinearWeighting Weighting,
   template <typename> class Limiter>
-template <int NumberOfData, typename WeightSource, typename ComputePrecision>
+template <int NumberOfData, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructAlongLine(
   const Tables&                         tables,
   const ComputePrecision* NOALIAS const lineValues,
-  const bool* NOALIAS const             lineIsAvailable,
   ComputePrecision* NOALIAS const       coefficients
 ) {
   constexpr int Nodes    = Tables::NumberOfNodes;
   constexpr int Stencils = Tables::NumberOfStencils;
 
-  bool stencilIsAdmissible[Stencils];
+  ComputePrecision linearWeights[Stencils];
   for (int stencil = 0; stencil < Stencils; stencil++) {
-    stencilIsAdmissible[stencil] = true;
-    for (int volume = 0; volume < Nodes; volume++) {
-      stencilIsAdmissible[stencil] =
-        stencilIsAdmissible[stencil] and lineIsAvailable[Tables::firstVolumeOfStencil(stencil) + Order + volume];
-    }
+    linearWeights[stencil] = static_cast<ComputePrecision>(Tables::linearWeight(stencil));
   }
 
-  const auto candidatesOf = [&](const int entry, ComputePrecision candidates[Stencils][Nodes]) {
-    int numberOfStencils = 0;
+  for (int entry = 0; entry < NumberOfData; entry++) {
+    ComputePrecision candidates[Stencils][Nodes];
     for (int stencil = 0; stencil < Stencils; stencil++) {
-      if (not stencilIsAdmissible[stencil]) {
-        continue;
-      }
       const int firstPosition = Tables::firstVolumeOfStencil(stencil) + Order;
       for (int node = 0; node < Nodes; node++) {
         ComputePrecision coefficient = ComputePrecision(0);
@@ -150,57 +58,32 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructAlongL
             static_cast<ComputePrecision>(tables.reconstructionMatrices[(stencil * Nodes + node) * Nodes + volume])
             * lineValues[(firstPosition + volume) * NumberOfData + entry];
         }
-        candidates[numberOfStencils][node] = coefficient;
+        candidates[stencil][node] = coefficient;
       }
-      numberOfStencils++;
     }
-    return numberOfStencils;
-  };
-
-  ComputePrecision linearWeights[Stencils];
-  int              numberOfStencils = 0;
-  for (int stencil = 0; stencil < Stencils; stencil++) {
-    if (stencilIsAdmissible[stencil]) {
-      linearWeights[numberOfStencils++] = static_cast<ComputePrecision>(Tables::linearWeight(stencil));
-    }
-  }
-  ASSERTION(numberOfStencils > 0);
-
-  for (int entry = 0; entry < NumberOfData; entry++) {
-    const int weightSource = WeightSource::reconstructionWeightsOf(entry);
-    ASSERTION(weightSource >= 0 and weightSource < NumberOfData, entry, weightSource);
-
-    ComputePrecision candidates[Stencils][Nodes];
-    ComputePrecision sourceCandidates[Stencils][Nodes];
-    candidatesOf(entry, candidates);
-    if (weightSource != entry) {
-      candidatesOf(weightSource, sourceCandidates);
-    }
-    const ComputePrecision(&weighted)[Stencils][Nodes] = weightSource == entry ? candidates : sourceCandidates;
 
     ComputePrecision oscillationIndicators[Stencils];
-    for (int stencil = 0; stencil < numberOfStencils; stencil++) {
+    for (int stencil = 0; stencil < Stencils; stencil++) {
       // Derivatives annihilate a constant. Remove it before evaluating the
       // quadratic form, otherwise smooth single-precision data can produce
       // a negative indicator through cancellation of large constant terms.
-      const ComputePrecision reference = weighted[stencil][0];
-      ComputePrecision indicator = ComputePrecision(0);
+      const ComputePrecision reference = candidates[stencil][0];
+      ComputePrecision       indicator = ComputePrecision(0);
       for (int row = 0; row < Nodes; row++) {
         for (int column = 0; column < Nodes; column++) {
           indicator += static_cast<ComputePrecision>(tables.oscillationIndicatorMatrix[row * Nodes + column])
-            * (weighted[stencil][row] - reference)
-            * (weighted[stencil][column] - reference);
+            * (candidates[stencil][row] - reference) * (candidates[stencil][column] - reference);
         }
       }
       oscillationIndicators[stencil] = std::max(ComputePrecision(0), indicator);
     }
 
     ComputePrecision nonlinearWeights[Stencils];
-    Weighting::weights(numberOfStencils, linearWeights, oscillationIndicators, nonlinearWeights);
+    Weighting::weights(Stencils, linearWeights, oscillationIndicators, nonlinearWeights);
 
     for (int node = 0; node < Nodes; node++) {
       ComputePrecision coefficient = ComputePrecision(0);
-      for (int stencil = 0; stencil < numberOfStencils; stencil++) {
+      for (int stencil = 0; stencil < Stencils; stencil++) {
         coefficient += nonlinearWeights[stencil] * candidates[stencil][node];
       }
       coefficients[node * NumberOfData + entry] = coefficient;
@@ -210,60 +93,32 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructAlongL
 
 /**
  * Writes the nodal polynomial of @p volumeIndex into @p nodalState, the first axis running
- * fastest. A @p sharedFace of -1 reads every available volume, a face number of the patch only
- * the volumes that the patch across that face holds, too. The sweep along one axis reads a buffer whose already swept
- * axes hold nodes and whose remaining axes hold the positions of the window, and writes the same with one more axis
- * swept. The two buffers take the @c ScratchSize entries of @p scratch.
+ * fastest. The sweep along one axis reads a buffer whose already swept axes hold nodes and whose
+ * remaining axes hold the positions of the window, and writes the same with one more axis swept.
+ * The two buffers take the @c ScratchSize entries of @p scratch.
  */
 template <
   int Order,
   exahype2::fv::reconstruction::weno::NonlinearWeighting Weighting,
   template <typename> class Limiter>
-template <int NumberOfVolumesPerAxis, int NumberOfData, typename WeightSource, typename StoragePrecision, typename ComputePrecision>
+template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPolynomial(
   const StoragePrecision* NOALIAS const     inputPatch,
   const StoragePrecision* NOALIAS const     faceInputPatches[peano4::FacesPerCell],
   const tarch::la::Vector<DIMENSIONS, int>& volumeIndex,
-  const int                                 sharedFace,
   ComputePrecision* NOALIAS const           nodalState,
   ComputePrecision* NOALIAS const           scratch
 ) {
   static_assert(
-    NumberOfVolumesPerAxis >= 2 * Order,
-    "Every volume needs a stencil that stays inside the patch along the tangential axes."
+    NumberOfVolumesPerAxis >= Order,
+    "A patch must be at least as wide as the WENO halo width."
   );
 
   constexpr int    Nodes      = Tables::NumberOfNodes;
   constexpr int    Window     = 2 * Order + 1;
   constexpr int    BufferSize = peano4::power(Window, DIMENSIONS) * NumberOfData;
   constexpr Tables ReconstructionTables{};
-
-  // A polynomial for the flux through a face of the patch reads only the volumes that the patch
-  // across that face holds as well: the layers of halo depth on either side of the face within
-  // the tangential extent of the patch.
-  int lowerBound[DIMENSIONS];
-  int upperBound[DIMENSIONS];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    lowerBound[axis] = -HaloSize;
-    upperBound[axis] = NumberOfVolumesPerAxis + HaloSize;
-    if (sharedFace >= 0 and axis == sharedFace % DIMENSIONS) {
-      const int facePosition = sharedFace < DIMENSIONS ? 0 : NumberOfVolumesPerAxis;
-      lowerBound[axis]       = facePosition - HaloSize;
-      upperBound[axis]       = facePosition + HaloSize;
-    } else if (sharedFace >= 0) {
-      lowerBound[axis] = 0;
-      upperBound[axis] = NumberOfVolumesPerAxis;
-    }
-  }
-  const auto isUsable = [&](const tarch::la::Vector<DIMENSIONS, int>& index) {
-    for (int axis = 0; axis < DIMENSIONS; axis++) {
-      if (index(axis) < lowerBound[axis] or index(axis) >= upperBound[axis]) {
-        return false;
-      }
-    }
-    return volumeIsAvailable<NumberOfVolumesPerAxis>(index);
-  };
 
   ComputePrecision* NOALIAS const buffers[2] = {scratch, scratch + BufferSize};
 
@@ -274,12 +129,10 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPolyno
       index(axis) += remainder % Window - Order;
       remainder /= Window;
     }
-    if (isUsable(index)) {
-      const StoragePrecision* const state =
-        volumeState<NumberOfVolumesPerAxis, NumberOfData>(inputPatch, faceInputPatches, index);
-      for (int entry = 0; entry < NumberOfData; entry++) {
-        buffers[0][position * NumberOfData + entry] = static_cast<ComputePrecision>(state[entry]);
-      }
+    const StoragePrecision* const state =
+      volumeState<NumberOfVolumesPerAxis, NumberOfData>(inputPatch, faceInputPatches, index);
+    for (int entry = 0; entry < NumberOfData; entry++) {
+      buffers[0][position * NumberOfData + entry] = static_cast<ComputePrecision>(state[entry]);
     }
   }
 
@@ -303,10 +156,9 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPolyno
     }
 
     for (int line = 0; line < numberOfLines; line++) {
-      int                                inputBase  = 0;
-      int                                outputBase = 0;
-      tarch::la::Vector<DIMENSIONS, int> lineIndex  = volumeIndex;
-      int                                remainder  = line;
+      int inputBase  = 0;
+      int outputBase = 0;
+      int remainder  = line;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         if (axis == sweptAxis) {
           continue;
@@ -316,30 +168,18 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPolyno
         remainder /= radix;
         inputBase += coordinate * inputStrides[axis];
         outputBase += coordinate * outputStrides[axis];
-        if (axis > sweptAxis) {
-          lineIndex(axis) += coordinate - Order;
-        }
-      }
-
-      if (not isUsable(lineIndex)) {
-        continue;
       }
 
       ComputePrecision lineValues[Window * NumberOfData];
-      bool             lineIsAvailable[Window];
       for (int position = 0; position < Window; position++) {
-        tarch::la::Vector<DIMENSIONS, int> positionIndex = lineIndex;
-        positionIndex(sweptAxis) += position - Order;
-        lineIsAvailable[position] = isUsable(positionIndex);
         for (int entry = 0; entry < NumberOfData; entry++) {
-          lineValues[position * NumberOfData + entry] = lineIsAvailable[position]
-            ? input[(inputBase + position * inputStrides[sweptAxis]) * NumberOfData + entry]
-            : ComputePrecision(0);
+          lineValues[position * NumberOfData + entry] =
+            input[(inputBase + position * inputStrides[sweptAxis]) * NumberOfData + entry];
         }
       }
 
       ComputePrecision coefficients[Nodes * NumberOfData];
-      reconstructAlongLine<NumberOfData, WeightSource>(ReconstructionTables, lineValues, lineIsAvailable, coefficients);
+      reconstructAlongLine<NumberOfData>(ReconstructionTables, lineValues, coefficients);
       for (int node = 0; node < Nodes; node++) {
         for (int entry = 0; entry < NumberOfData; entry++) {
           output[(outputBase + node * outputStrides[sweptAxis]) * NumberOfData + entry] =
@@ -362,14 +202,13 @@ template <
   int Order,
   exahype2::fv::reconstruction::weno::NonlinearWeighting Weighting,
   template <typename> class Limiter>
-template <int NumberOfVolumesPerAxis, int NumberOfData, typename WeightSource, typename ComputePrecision>
+template <int NumberOfVolumesPerAxis, int NumberOfData, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::sweepPatch(
   const int                              sweptAxis,
   const ComputePrecision* NOALIAS const  input,
   ComputePrecision* NOALIAS const        output,
-  const exahype2::dg::ader::TeamWorkers& workers,
-  const bool                             cornerIsAvailable[peano4::VerticesPerCell]
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   constexpr int    Volumes      = NumberOfVolumesPerAxis;
   constexpr int    Nodes        = Tables::NumberOfNodes;
@@ -402,9 +241,7 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::sweepPatch(
     remainder /= Volumes;
 
     int coordinates[DIMENSIONS];
-    int inputBase         = 0;
-    int axesOutsideOfLine = 0;
-    int cornerOfLine      = 0;
+    int inputBase = 0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       if (axis == sweptAxis) {
         coordinates[axis] = 0;
@@ -413,33 +250,18 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::sweepPatch(
       coordinates[axis] = remainder % outputExtents[axis];
       remainder /= outputExtents[axis];
       inputBase += coordinates[axis] * inputStrides[axis];
-      if (axis > sweptAxis) {
-        const int volume = coordinates[axis] - Order;
-        axesOutsideOfLine += (volume < 0 or volume >= Volumes) ? 1 : 0;
-        cornerOfLine += volume >= Volumes ? (1 << axis) : 0;
-      }
-    }
-    if (axesOutsideOfLine > 1) {
-      continue;
     }
 
     ComputePrecision lineValues[Window * NumberOfData];
-    bool             lineIsAvailable[Window];
     for (int position = 0; position < Window; position++) {
-      const int volume          = target - Order + position;
-      const int axesOutside     = axesOutsideOfLine + ((volume < 0 or volume >= Volumes) ? 1 : 0);
-      lineIsAvailable[position] = axesOutside <= 1
-                               or (DIMENSIONS == 2 and axesOutside == 2
-                                   and cornerIsAvailable[cornerOfLine + (volume >= Volumes ? (1 << sweptAxis) : 0)]);
-      const int offset          = (inputBase + (target + position) * inputStrides[sweptAxis]) * NumberOfData;
+      const int offset = (inputBase + (target + position) * inputStrides[sweptAxis]) * NumberOfData;
       for (int entry = 0; entry < NumberOfData; entry++) {
-        lineValues[position * NumberOfData + entry] = lineIsAvailable[position] ? input[offset + entry]
-                                                                                : ComputePrecision(0);
+        lineValues[position * NumberOfData + entry] = input[offset + entry];
       }
     }
 
     ComputePrecision coefficients[Nodes * NumberOfData];
-    reconstructAlongLine<NumberOfData, WeightSource>(ReconstructionTables, lineValues, lineIsAvailable, coefficients);
+    reconstructAlongLine<NumberOfData>(ReconstructionTables, lineValues, coefficients);
 
     for (int node = 0; node < Nodes; node++) {
       coordinates[sweptAxis] = target * Nodes + node;
@@ -470,12 +292,11 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::sweepPatch(
 
 /**
  * Writes the nodal polynomial of every volume of the patch into nodalStates, one volume after the
- * other in the order of the patch, each as reconstructPolynomial() writes it with no shared face.
- * The sweeps first copy the volumes from Order volumes below to Order volumes above the patch into
- * the scratch. A volume beyond an edge or a corner of the patch holds zero there and drops out of
- * every stencil. Then every sweep reconstructs the lines that the volumes of the patch read. The
- * threads of the team of workers divide every phase among themselves, and a barrier of the team
- * separates the phases. Every thread of the team calls this.
+ * other in the order of the patch, each as reconstructPolynomial() writes it. The sweeps first copy
+ * the full box [-Order, PatchSize + Order)^DIMENSIONS into the scratch and then reconstruct every
+ * line that the volumes of the patch read. The threads of the team of workers divide every phase
+ * among themselves, and a barrier of the team separates the phases. Every thread of the team calls
+ * this.
  */
 template <
   int Order,
@@ -484,26 +305,24 @@ template <
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPatch(
-  const StoragePrecision* NOALIAS const        patch,
-  const StoragePrecision* NOALIAS const        halo[peano4::FacesPerCell],
-  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  ComputePrecision* NOALIAS const              nodalStates,
-  ComputePrecision* NOALIAS const              scratch,
-  const exahype2::dg::ader::TeamWorkers&       workers,
-  const typename Derived::RuntimeParameters&   parameters,
-  const StoragePrecision* const*               cornerHalos
+  const StoragePrecision* NOALIAS const                         patch,
+  const StoragePrecision* NOALIAS const                         halo[peano4::FacesPerCell],
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+  ComputePrecision* NOALIAS const                               nodalStates,
+  ComputePrecision* NOALIAS const                               scratch,
+  const exahype2::dg::ader::TeamWorkers&                        workers,
+  [[maybe_unused]] const typename Derived::RuntimeParameters&   parameters
 ) {
   constexpr int PatchSize       = Derived::PatchSize;
   constexpr int NumberOfData    = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
   constexpr int VolumesPerPatch = peano4::power(PatchSize, DIMENSIONS);
   constexpr int NodesPerVolume  = peano4::power(Basis::NumberOfNodes, DIMENSIONS);
   constexpr int NodalStateSize  = NodesPerVolume * NumberOfData;
-  using WeightSource = std::conditional_t<exahype2::terms::HasReconstructionWeights<Derived>, Derived, weno::OwnWeights>;
 
   static_assert(
-    PatchSize >= 2 * Order,
-    "Every volume needs a stencil that stays inside the patch along the tangential axes."
+    PatchSize >= Order,
+    "A patch must be at least as wide as the WENO halo width."
   );
   constexpr int Extent = PatchSize + 2 * Order;
 
@@ -522,73 +341,21 @@ exahype2::fv::reconstruction::WENO<Order, Weighting, Limiter>::reconstructPatch(
       index(axis) = remainder % Extent - Order;
       remainder /= Extent;
     }
-    ComputePrecision* const box = buffers[0] + position * NumberOfData;
-    if (volumeIsAvailable<PatchSize>(index)) {
-      const StoragePrecision* const state = volumeState<PatchSize, NumberOfData>(patch, halo, index);
-      for (int entry = 0; entry < NumberOfData; entry++) {
-        box[entry] = static_cast<ComputePrecision>(state[entry]);
-      }
-    } else if (const StoragePrecision* const corner = cornerState<PatchSize, NumberOfData>(cornerHalos, index);
-               corner != nullptr) {
-      for (int entry = 0; entry < NumberOfData; entry++) {
-        box[entry] = static_cast<ComputePrecision>(corner[entry]);
-      }
-    } else {
-      for (int entry = 0; entry < NumberOfData; entry++) {
-        box[entry] = ComputePrecision(0);
-      }
+    ComputePrecision* const       box   = buffers[0] + position * NumberOfData;
+    const StoragePrecision* const state = volumeState<PatchSize, NumberOfData>(patch, halo, index);
+    for (int entry = 0; entry < NumberOfData; entry++) {
+      box[entry] = static_cast<ComputePrecision>(state[entry]);
     }
   }
   exahype2::dg::ader::teamBarrier(workers);
 
-  bool cornerIsAvailable[peano4::VerticesPerCell];
-  for (int corner = 0; corner < peano4::VerticesPerCell; corner++) {
-    cornerIsAvailable[corner] = cornerHalos != nullptr and cornerHalos[corner] != nullptr;
-  }
   for (int sweptAxis = 0; sweptAxis < DIMENSIONS; sweptAxis++) {
     const ComputePrecision* const input  = buffers[sweptAxis];
     ComputePrecision* const       output = sweptAxis == DIMENSIONS - 1 ? nodalStates : buffers[sweptAxis + 1];
-    sweepPatch<PatchSize, NumberOfData, WeightSource>(sweptAxis, input, output, workers, cornerIsAvailable);
+    sweepPatch<PatchSize, NumberOfData>(sweptAxis, input, output, workers);
     exahype2::dg::ader::teamBarrier(workers);
   }
 
-  if constexpr (exahype2::terms::HasReconstructionSupport<Derived, StoragePrecision>) {
-    constexpr int StencilWidth = 2 * Order + 1;
-    const auto    volumeSize   = exahype2::fv::getVolumeSize(cellSize, PatchSize);
-    for (int volume = workers.teamThread; volume < VolumesPerPatch; volume += workers.teamThreads) {
-      const tarch::la::Vector<DIMENSIONS, int> volumeIndex = peano4::dDelinearised(volume, PatchSize);
-      bool                                     supported   = true;
-      for (int position = 0; position < peano4::power(StencilWidth, DIMENSIONS) and supported; position++) {
-        tarch::la::Vector<DIMENSIONS, int> neighbourIndex = volumeIndex;
-        int                                remainder      = position;
-        for (int axis = 0; axis < DIMENSIONS; axis++) {
-          neighbourIndex(axis) += remainder % StencilWidth - Order;
-          remainder /= StencilWidth;
-        }
-        const StoragePrecision* const neighbour =
-          volumeIsAvailable<PatchSize>(neighbourIndex)
-            ? volumeState<PatchSize, NumberOfData>(patch, halo, neighbourIndex)
-            : cornerState<PatchSize, NumberOfData>(cornerHalos, neighbourIndex);
-        supported = neighbour == nullptr
-          or Derived::supportsHighOrderReconstruction(
-            neighbour,
-            exahype2::fv::getVolumeCentre(cellCentre, cellSize, PatchSize, neighbourIndex),
-            volumeSize,
-            parameters
-          );
-      }
-      if (not supported) {
-        const StoragePrecision* const average    = patch + static_cast<std::ptrdiff_t>(volume) * NumberOfData;
-        ComputePrecision* const       nodalState = nodalStates + static_cast<std::ptrdiff_t>(volume) * NodalStateSize;
-        for (int node = 0; node < NodesPerVolume; node++) {
-          for (int entry = 0; entry < NumberOfData; entry++) {
-            nodalState[node * NumberOfData + entry] = static_cast<ComputePrecision>(average[entry]);
-          }
-        }
-      }
-    }
-    exahype2::dg::ader::teamBarrier(workers);
-  }
   if constexpr (not std::is_same_v<PolynomialLimiter, exahype2::fv::limiter::Unlimited<Basis>>) {
     static_assert(
       exahype2::terms::HasPhysicalAdmissibility<Derived, StoragePrecision>,

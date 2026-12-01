@@ -636,7 +636,8 @@ template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::spreadStatus(
   int* NOALIAS const status,
-  const int* const   neighbourStatusHalves[peano4::FacesPerCell]
+  const int* const   neighbourStatusHalves[peano4::FacesPerCell],
+  const bool         spreadHalo
 ) {
   constexpr int StatusIndex          = static_cast<int>(exahype2::dg::limiting::StatusEntry::Status);
   auto          merged               = static_cast<exahype2::dg::limiting::LimiterStatus>(status[StatusIndex]);
@@ -644,7 +645,10 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::spreadStatus(
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
     const auto neighbour = static_cast<exahype2::dg::limiting::LimiterStatus>(*neighbourStatusHalves[faceNumber]);
     hasTroubledNeighbour = hasTroubledNeighbour or neighbour == exahype2::dg::limiting::LimiterStatus::Troubled;
-    merged = exahype2::dg::limiting::mergeLimiterStatus(merged, exahype2::dg::limiting::spreadLimiterStatus(neighbour));
+    const auto propagated = exahype2::dg::limiting::spreadLimiterStatus(neighbour);
+    if (spreadHalo or propagated != exahype2::dg::limiting::LimiterStatus::Halo) {
+      merged = exahype2::dg::limiting::mergeLimiterStatus(merged, propagated);
+    }
   }
   status[StatusIndex] = static_cast<int>(merged);
   if (hasTroubledNeighbour) {
@@ -1271,9 +1275,16 @@ exahype2::dg::limiting::ClearFaces<Derived, StoragePrecision, ComputePrecision>:
       Kernel::clearExtrema(extrema + set * Kernel::ExtremaPerCell);
     }
   }
-  StoragePrecision* const halo = subcellHalo.getChunk(face);
-  for (int value = 0; value < subcellHalo.paddedChunkSize; value++) {
+  StoragePrecision* const halo            = subcellHalo.getChunk(face);
+  const int               paddedChunkSize = subcellHalo.getPaddedChunkSize(face);
+  for (int value = 0; value < paddedChunkSize; value++) {
     halo[value] = static_cast<StoragePrecision>(0.0);
+  }
+  if (appliedFluxes.segments != nullptr) {
+    ComputePrecision* const flux = appliedFluxes.getChunk(face);
+    for (int value = 0; value < appliedFluxes.paddedChunkSize; value++) {
+      flux[value] = static_cast<ComputePrecision>(0.0);
+    }
   }
 }
 
@@ -1607,7 +1618,33 @@ exahype2::dg::limiting::SpreadStatuses<Derived, ComputePrecision>::operator()(co
     const int        ownHalf          = exahype2::dg::getOwnHalf(faceNumber);
     neighbourStatusHalves[faceNumber] = face + (1 - ownHalf);
   }
-  Kernel::spreadStatus(statuses.getChunk(slot), neighbourStatusHalves);
+  Kernel::spreadStatus(statuses.getChunk(slot), neighbourStatusHalves, spreadHalo);
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::dg::limiting::SpreadHaloStatusesAlongAxis::operator()(const int entry) const {
+  ASSERTION(entry >= 0 and entry < cells.size, entry, cells.size);
+  ASSERTION(axis >= 0 and axis < DIMENSIONS, axis);
+  constexpr int StatusIndex = static_cast<int>(exahype2::dg::limiting::StatusEntry::Status);
+  const int     slot        = cells[entry];
+  int* const    status      = statuses.getChunk(slot);
+  if (static_cast<exahype2::dg::limiting::LimiterStatus>(status[StatusIndex])
+      != exahype2::dg::limiting::LimiterStatus::Regular) {
+    return;
+  }
+  for (int side = 0; side < 2; side++) {
+    const int        faceNumber = axis + side * DIMENSIONS;
+    const int* const face       = faceStatuses.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
+    const int        ownHalf    = exahype2::dg::getOwnHalf(faceNumber);
+    const auto       neighbour  = static_cast<exahype2::dg::limiting::LimiterStatus>(face[1 - ownHalf]);
+    if (neighbour != exahype2::dg::limiting::LimiterStatus::Regular) {
+      status[StatusIndex] = static_cast<int>(exahype2::dg::limiting::LimiterStatus::Halo);
+      if (maxProjectedAxis != nullptr) {
+        maxProjectedAxis[slot] = axis;
+      }
+      return;
+    }
+  }
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -1619,6 +1656,13 @@ exahype2::dg::limiting::WriteStatusesOntoFaces::operator()(const int entry) cons
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
     int* const face                            = faceStatuses.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
     face[exahype2::dg::getOwnHalf(faceNumber)] = status;
+  }
+  if (maxProjectedAxis != nullptr) {
+    maxProjectedAxis[slot] = exahype2::dg::limiting::runsSubcellScheme(
+                               static_cast<exahype2::dg::limiting::LimiterStatus>(status)
+                             )
+      ? DIMENSIONS - 1
+      : -1;
   }
 }
 

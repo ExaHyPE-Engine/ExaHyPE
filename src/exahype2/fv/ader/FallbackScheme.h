@@ -71,9 +71,12 @@ public:
   static constexpr int NumberOfData     = Patch::NumberOfData;
   static constexpr int HaloSize         = Patch::HaloSize;
   static constexpr int FallbackHaloSize = Solver::Reconstruction::HaloSize;
-  static constexpr int HaloOffset       = (HaloSize - FallbackHaloSize) * Patch::VolumesPerLayer * NumberOfData;
 
   static_assert(FallbackHaloSize <= HaloSize, "The fallback reads no more layers than the halo holds.");
+
+  [[nodiscard]] static constexpr INLINE_METHOD GPU_CALLABLE_METHOD int getHaloOffset(const int normal) {
+    return (HaloSize - FallbackHaloSize) * Patch::getVolumesPerLayer(normal) * NumberOfData;
+  }
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void getFallbackHalo(
@@ -147,6 +150,7 @@ public:
   static constexpr int PatchSize                  = Derived::PatchSize;
   static constexpr int NumberOfUnknowns           = Derived::NumberOfUnknowns;
   static constexpr int NumberOfAuxiliaryVariables = Derived::NumberOfAuxiliaryVariables;
+  static constexpr int HaloExtension              = Patch::HaloExtension;
 
   static constexpr exahype2::TimeStepping::Rule TimeSteppingRule = exahype2::TimeStepping::Rule::Fixed;
 
