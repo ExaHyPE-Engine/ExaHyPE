@@ -345,6 +345,8 @@ namespace {
     return exahype2::dg::ader::Predictor<Derived, double>::predict(
       cellCentre,
       getCellSize(),
+      tarch::la::Vector<DIMENSIONS, double>(-9.0),
+      tarch::la::Vector<DIMENSIONS, double>(27.0),
       faces.statePointers,
       faces.fluxPointers,
       cellState,
