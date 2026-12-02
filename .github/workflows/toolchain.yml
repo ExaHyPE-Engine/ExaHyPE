@@ -64,7 +64,10 @@ jobs:
       CCACHE_MAXSIZE: 100M
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/cache@v6
         with:
           path: .ccache
@@ -78,7 +81,7 @@ jobs:
               -DPEANO_WITH_SPACE_FILLING_CURVE=${{ inputs.curve }} \
               ${{ inputs.cmake-options }}
             ccache --zero-stats
-            ninja -j "$(nproc)"
+            ninja -j "$(getconf _NPROCESSORS_ONLN)"
             ccache --show-stats
             ninja install'
       - if: ${{ !inputs.build-only }}
@@ -103,7 +106,10 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: unit-tests-${{ inputs.name }}-${{ inputs.mode }}
@@ -119,7 +125,10 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: install-${{ inputs.name }}-${{ inputs.mode }}
@@ -137,7 +146,10 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: install-${{ inputs.name }}-${{ inputs.mode }}
@@ -160,7 +172,10 @@ jobs:
           key: ${{ inputs.lfs-key }}
           fail-on-cache-miss: true
       - run: git lfs checkout
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: install-${{ inputs.name }}-${{ inputs.mode }}

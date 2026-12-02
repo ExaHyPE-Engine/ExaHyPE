@@ -64,12 +64,13 @@ jobs:
           - { name: Intel, runner: ubuntu-24.04, image: intel, cc: icx, cxx: icpx, curve: Peano, arch: x86-64-v3 }
           - { name: LLVM, runner: ubuntu-24.04, image: llvm, cc: clang, cxx: clang++, curve: Peano, arch: x86-64-v3 }
           - { name: NVIDIA, runner: ubuntu-24.04, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, arch: x86-64-v3 }
+          - { name: macOS, runner: macos-15, image: "", cc: clang, cxx: clang++, curve: Peano, arch: armv8.2-a }
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
       name: ${{ matrix.toolchain.name }}
       runner: ${{ matrix.toolchain.runner }}
-      image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
+      image: ${{ matrix.toolchain.image && needs.Images.outputs[matrix.toolchain.image] || '' }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
@@ -80,23 +81,9 @@ jobs:
       tutorials: true
       lfs-key: ${{ needs.LFS.outputs.key }}
 
-  macOS:
-    name: macOS Release
-    runs-on: macos-15
-    timeout-minutes: 360
-    steps:
-      - uses: actions/checkout@v7
-      - run: brew install cmake hdf5-mpi libomp ninja open-mpi
-      - run: >-
-          cmake -S . -B build -GNinja -DBUILD_TESTING=ON -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
-          -DSUPPORTED_BUILD_TYPES=Release -DPEANO_WITH_FPE=ON -DPEANO_WITH_NETCDF=OFF
-          -DOpenMP_ROOT="$(brew --prefix libomp)"
-      - run: ninja -C build
-      - run: ctest --test-dir build --output-on-failure --timeout 1800
-
   CPU:
     name: CPU
-    needs: [Images, LFS, Toolchains, macOS]
+    needs: [Images, LFS, Toolchains]
     if: always()
     runs-on: ubuntu-24.04
     steps:

@@ -23,14 +23,12 @@ namespace {
     tarch::mpi::abort(EXIT_FAILURE);
   }
 
-#if (defined(__linux__) and not defined(_MSC_VER) and (defined(__x86_64__) or defined(__i386__))) or defined(_MSC_VER)
   bool hasException(
     const tarch::FloatingPointExceptions::ExceptionMask candidate,
     const tarch::FloatingPointExceptions::Exception     exception
   ) noexcept {
     return (candidate & static_cast<tarch::FloatingPointExceptions::ExceptionMask>(exception)) != 0U;
   }
-#endif
 
 #if defined(__linux__) and not defined(_MSC_VER) and (defined(__x86_64__) or defined(__i386__))
   thread_local volatile std::sig_atomic_t armedExceptions = tarch::FloatingPointExceptions::None;
@@ -709,9 +707,6 @@ tarch::FloatingPointExceptions::enableExceptionTraps(const ExceptionMask excepti
   }
   armedExceptions |= supportedExceptions;
   return true;
-#else
-  static_cast<void>(exceptions);
-  return false;
 #endif
 }
 
