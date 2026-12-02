@@ -12,14 +12,14 @@ if [ "$1" = --no-wait ]; then
 fi
 registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
 
-docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GHCR_TOKEN}" >/dev/null
+bash "$(dirname "$0")/registry.sh" login
 
 for image in "$@"; do
   reference="${registry}/${image}:$(bash "$(dirname "$0")/image-tag.sh" "${image}")"
   minutes=0
   until docker buildx imagetools inspect "${reference}" >/dev/null 2>&1; do
     if [ "${wait}" = false ] || [ "${minutes}" -ge 300 ]; then
-      echo "::error::${reference} was not built. The workflow Images builds it on a push to this repository."
+      echo "::error::The image ${reference} was not built. The workflow Images builds it on a push to this repository."
       exit 1
     fi
     echo "Waiting for ${reference}"

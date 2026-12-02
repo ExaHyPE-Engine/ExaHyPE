@@ -110,3 +110,11 @@ jobs:
           key: ${{ steps.lfs.outputs.key }}
       - run: git lfs fetch && git lfs checkout
       - run: bash .github/scripts/build-image.sh applications
+
+  ARM:
+    name: ARM
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/build-image.sh arm

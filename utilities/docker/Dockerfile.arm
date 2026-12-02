@@ -1,0 +1,39 @@
+FROM debian:trixie
+
+LABEL org.opencontainers.image.url=https://exahype.org
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    TZ=UTC \
+    OMPI_ALLOW_RUN_AS_ROOT=1 \
+    OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 \
+    PIP_BREAK_SYSTEM_PACKAGES=1
+
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    ccache \
+    clang-19 \
+    cmake \
+    g++-14 \
+    gcc-14 \
+    git \
+    git-lfs \
+    libhdf5-openmpi-dev \
+    libnetcdf-mpi-dev \
+    libomp-19-dev \
+    libopenmpi-dev \
+    ninja-build \
+    openmpi-bin \
+    python3-dev \
+    python3-pip \
+    python3-venv \
+    zlib1g-dev && \
+    rm -rf /var/lib/apt/lists/* && \
+    ln -s "/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/netcdf/mpi" /opt/netcdf-mpi
+
+ENV NETCDF_DIR=/opt/netcdf-mpi
+
+COPY requirements.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt && rm requirements.txt
+
+CMD ["/bin/bash"]

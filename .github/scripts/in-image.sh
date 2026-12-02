@@ -11,8 +11,8 @@ fi
 
 image="$1"
 if ! docker image inspect "${image}" >/dev/null 2>&1; then
-  docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GHCR_TOKEN}" >/dev/null
-  docker pull --quiet "${image}"
+  bash "$(dirname "$0")/registry.sh" login
+  bash "$(dirname "$0")/registry.sh" pull --quiet "${image}"
 fi
 
 Variables=(

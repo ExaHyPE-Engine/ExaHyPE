@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       amd: ${{ steps.images.outputs.amd }}
+      arm: ${{ steps.images.outputs.arm }}
       gcc: ${{ steps.images.outputs.gcc }}
       intel: ${{ steps.images.outputs.intel }}
       llvm: ${{ steps.images.outputs.llvm }}
@@ -32,7 +33,7 @@ jobs:
       - id: images
         run: >-
           bash .github/scripts/wait-for-images.sh
-          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} amd gcc intel llvm nvidia
+          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} amd arm gcc intel llvm nvidia
 
   LFS:
     name: LFS
@@ -56,29 +57,46 @@ jobs:
       fail-fast: false
       matrix:
         toolchain:
-          - { name: AMD, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano }
-          - { name: GCC, image: gcc, cc: gcc, cxx: g++, curve: Hilbert }
-          - { name: Intel, image: intel, cc: icx, cxx: icpx, curve: Peano }
-          - { name: LLVM, image: llvm, cc: clang, cxx: clang++, curve: Peano }
-          - { name: NVIDIA, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano }
+          - { name: AMD, runner: ubuntu-24.04, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, arch: x86-64-v3 }
+          - { name: ARM GCC, runner: ubuntu-24.04-arm, image: arm, cc: gcc-14, cxx: g++-14, curve: Hilbert, arch: armv8.2-a }
+          - { name: ARM LLVM, runner: ubuntu-24.04-arm, image: arm, cc: clang-19, cxx: clang++-19, curve: Peano, arch: armv8.2-a }
+          - { name: GCC, runner: ubuntu-24.04, image: gcc, cc: gcc, cxx: g++, curve: Hilbert, arch: x86-64-v3 }
+          - { name: Intel, runner: ubuntu-24.04, image: intel, cc: icx, cxx: icpx, curve: Peano, arch: x86-64-v3 }
+          - { name: LLVM, runner: ubuntu-24.04, image: llvm, cc: clang, cxx: clang++, curve: Peano, arch: x86-64-v3 }
+          - { name: NVIDIA, runner: ubuntu-24.04, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, arch: x86-64-v3 }
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
       name: ${{ matrix.toolchain.name }}
+      runner: ${{ matrix.toolchain.runner }}
       image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
       curve: ${{ matrix.toolchain.curve }}
-      cmake-options: -DPEANO_WITH_FPE=ON
+      cmake-options: -DPEANO_WITH_FPE=ON -DPEANO_WITH_CPU_ARCH=${{ matrix.toolchain.arch }}
       environment: ""
       build-only: false
       tutorials: true
       lfs-key: ${{ needs.LFS.outputs.key }}
 
+  macOS:
+    name: macOS Release
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install cmake hdf5-mpi libomp ninja open-mpi
+      - run: >-
+          cmake -S . -B build -GNinja -DBUILD_TESTING=ON -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+          -DSUPPORTED_BUILD_TYPES=Release -DPEANO_WITH_FPE=ON -DPEANO_WITH_NETCDF=OFF
+          -DOpenMP_ROOT="$(brew --prefix libomp)"
+      - run: ninja -C build
+      - run: ctest --test-dir build --output-on-failure --timeout 1800
+
   CPU:
     name: CPU
-    needs: [Images, LFS, Toolchains]
+    needs: [Images, LFS, Toolchains, macOS]
     if: always()
     runs-on: ubuntu-24.04
     steps:
