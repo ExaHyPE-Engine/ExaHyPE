@@ -535,8 +535,6 @@ namespace {
     static constexpr bool IsLinear                   = false;
     static constexpr int  NumberOfPointSources       = 0;
 
-    static constexpr std::bitset<DIMENSIONS> PeriodicBoundaries{Periodic ? 1ULL : 0ULL};
-
     static constexpr exahype2::TimeStepping::Rule TimeSteppingRule = exahype2::TimeStepping::Rule::Fixed;
 
     template <typename Precision>
