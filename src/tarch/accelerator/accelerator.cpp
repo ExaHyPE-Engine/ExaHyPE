@@ -3,6 +3,7 @@
 #include "accelerator.h"
 
 #include "tarch/Assertions.h"
+#include "tarch/Termination.h"
 #include "tarch/accelerator/MemoryBlocks.h"
 #include "tarch/instrumentation/Debug.h"
 #include "tarch/instrumentation/Warning.h"
@@ -123,9 +124,12 @@ tarch::accelerator::reportMissingTaskloopSupportOnce() {
   }
 }
 
+/**
+ * Returns aligned heap memory, or nullptr when the allocation fails.
+ */
 void*
 tarch::accelerator::allocateHeapMemory(const std::size_t sizeInBytes) {
-  return ::operator new(sizeInBytes, std::align_val_t(PEANO_WITH_ALIGNMENT));
+  return ::operator new(sizeInBytes, std::align_val_t(PEANO_WITH_ALIGNMENT), std::nothrow);
 }
 
 void
@@ -148,6 +152,10 @@ tarch::freeMemory(void* const memoryPtr, const MemoryLocation location, const in
   accelerator::freeRawData(memoryPtr, location, device);
 }
 
+/**
+ * Returns a registered memory block of sizeInBytes bytes at location. A failed allocation ends the
+ * program in every build mode.
+ */
 void*
 tarch::accelerator::allocateRawData(const std::size_t sizeInBytes, const MemoryLocation location, const int device) {
   ASSERTION(sizeInBytes > 0, sizeInBytes, toString(location));
@@ -164,7 +172,12 @@ tarch::accelerator::allocateRawData(const std::size_t sizeInBytes, const MemoryL
     data = allocateDeviceMemory(sizeInBytes, device);
     break;
   }
-  ASSERTION(data);
+  if (data == nullptr) {
+    tarch::terminateWithError(
+      "The allocation of " + std::to_string(sizeInBytes) + " bytes of " + toString(location) + " memory on device "
+      + std::to_string(device) + " fails."
+    );
+  }
 
   MemoryBlocks::getInstance().bookmarkMemoryBlock(data, sizeInBytes);
   return data;

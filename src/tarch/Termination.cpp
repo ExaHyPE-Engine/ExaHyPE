@@ -7,7 +7,38 @@
 
 namespace {
   enum class TerminationOutputState { Pending, Writing };
+
+  [[noreturn]] void terminateAfterUncaughtException() {
+    tarch::terminateWithError(tarch::getDescriptionOfException(std::current_exception()));
+  }
 } // namespace
+
+/**
+ * Returns the error message for an exception that reaches std::terminate(). An empty pointer stands
+ * for a call of std::terminate() without an exception.
+ */
+std::string
+tarch::getDescriptionOfException(const std::exception_ptr& exception) {
+  if (not exception) {
+    return "std::terminate() ends the program without an exception.";
+  }
+  try {
+    std::rethrow_exception(exception);
+  } catch (const std::exception& caughtException) {
+    return std::string("An uncaught exception ends the program: ") + caughtException.what();
+  } catch (...) {
+    return "An uncaught exception of an unknown type ends the program.";
+  }
+}
+
+/**
+ * Lets std::terminate() end the program through terminateWithError(). An uncaught exception then
+ * writes its message to the log and stops every rank.
+ */
+void
+tarch::installTerminateHandler() {
+  std::set_terminate(terminateAfterUncaughtException);
+}
 
 /**
  * Logs the first fatal message with the location of its caller, flushes the output streams and

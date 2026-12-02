@@ -51,6 +51,20 @@ namespace tarch::mpi {
     std::source_location location = std::source_location::current()
   );
 
+  int setErrorHandler(
+    MPI_Comm             communicator,
+    MPI_Errhandler       errorHandler,
+    std::source_location location = std::source_location::current()
+  );
+
+  int getErrorHandler(
+    MPI_Comm             communicator,
+    MPI_Errhandler*      errorHandler,
+    std::source_location location = std::source_location::current()
+  );
+
+  int freeErrorHandler(MPI_Errhandler* errorHandler, std::source_location location = std::source_location::current());
+
   int createInfo(MPI_Info* info, std::source_location location = std::source_location::current());
 
   int setInfo(

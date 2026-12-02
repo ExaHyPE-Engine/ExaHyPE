@@ -65,7 +65,7 @@ public:
   static void setInfoOutputEnabled(bool value = true);
   static void setWarningOutputEnabled(bool value = true);
 
-  static void setOutputFile(const std::string& outputLogFileName);
+  static void setOutputFile(const std::string& outputLogFileName, bool emptiesTheFile);
   static void close();
   static void flushBeforeAssertion();
 

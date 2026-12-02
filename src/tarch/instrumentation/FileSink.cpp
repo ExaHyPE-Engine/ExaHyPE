@@ -11,24 +11,35 @@ tarch::instrumentation::FileSink::getInstance() {
   return singleton;
 }
 
+/**
+ * Opens the output file for appending. emptiesTheFile empties the file first. The lines then
+ * follow the lines that the file contains.
+ */
 void
-tarch::instrumentation::FileSink::reopenOutputStream() {
+tarch::instrumentation::FileSink::reopenOutputStream(const bool emptiesTheFile) {
   if (_outputStream.is_open()) {
     _outputStream.flush();
     _outputStream.close();
   }
 
   if (not _outputFileName.empty()) {
-    _outputStream.open(_outputFileName, std::ios::out | std::ios::trunc);
+    if (emptiesTheFile) {
+      const std::ofstream emptiedFile(_outputFileName, std::ios::out | std::ios::trunc);
+    }
+    _outputStream.open(_outputFileName, std::ios::out | std::ios::app);
   }
 }
 
+/**
+ * Writes the lines into outputLogFileName from now on. A run that writes one file from several
+ * ranks empties it on one rank before every other rank opens it.
+ */
 void
-tarch::instrumentation::FileSink::setOutputFile(const std::string& outputLogFileName) {
+tarch::instrumentation::FileSink::setOutputFile(const std::string& outputLogFileName, const bool emptiesTheFile) {
   const std::scoped_lock lock(_mutex);
   _outputFileName = outputLogFileName;
 
-  reopenOutputStream();
+  reopenOutputStream(emptiesTheFile);
 }
 
 /**
@@ -60,7 +71,7 @@ tarch::instrumentation::FileSink::write(const std::string_view message, const st
 
   if (_outputFileName != outputLogFileName) {
     _outputFileName.assign(outputLogFileName.data(), outputLogFileName.size());
-    reopenOutputStream();
+    reopenOutputStream(false);
   }
   writeAndFlushPeriodically(message);
 }
