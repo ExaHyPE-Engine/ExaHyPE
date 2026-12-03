@@ -22,6 +22,7 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends \
     libnetcdf-mpi-dev \
     libomp-19-dev \
     libopenmpi-dev \
+    llvm-19 \
     ninja-build \
     openmpi-bin \
     python3-dev \
