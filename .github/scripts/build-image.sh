@@ -15,7 +15,7 @@ docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GHCR_TO
 if docker buildx imagetools inspect "${reference}" >/dev/null 2>&1; then
   echo "${reference} exists"
 else
-  bash "${scripts}/prepare-runner.sh"
+  bash "${scripts}/prepare-linux.sh"
   docker build \
     --build-arg "IMAGE_PREFIX=${registry}" \
     --build-arg "BASE_TAG=$(bash "${scripts}/image-tag.sh" base)" \

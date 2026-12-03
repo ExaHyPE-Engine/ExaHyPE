@@ -10,6 +10,25 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
+  void setEnvironmentVariable(const char* const name, const char* const value) {
+#if defined(_WIN32)
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1); // NOLINT(concurrency-mt-unsafe)
+#endif
+  }
+
+  /**
+   * Removes the variable. On Windows, an empty value removes it.
+   */
+  void removeEnvironmentVariable(const char* const name) {
+#if defined(_WIN32)
+    _putenv_s(name, "");
+#else
+    unsetenv(name); // NOLINT(concurrency-mt-unsafe)
+#endif
+  }
+
   using RuntimeParameters = exahype2::runner::RuntimeParameters;
 
   struct Storage final {
@@ -223,10 +242,10 @@ UNIT_TEST("A maximum terminal time from the command line or the environment lowe
     }
 
     WHEN("The environment bounds the maximum terminal time by one half") {
-      setenv("PEANO_MAX_TERMINAL_TIME", "0.5", 1); // NOLINT(concurrency-mt-unsafe)
+      setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
       Arguments arguments{"ExaHyPE"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      unsetenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
+      removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
       const double minTerminalTime = parameters.getMinTerminalTime();
       const double maxTerminalTime = parameters.getMaxTerminalTime();
 
@@ -242,10 +261,10 @@ UNIT_TEST("A maximum terminal time from the command line or the environment lowe
     parameters.setGeneratedDefaults(0.1, 0.1, -1, -1, "");
 
     WHEN("The environment bounds the maximum terminal time by one half") {
-      setenv("PEANO_MAX_TERMINAL_TIME", "0.5", 1); // NOLINT(concurrency-mt-unsafe)
+      setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
       Arguments arguments{"ExaHyPE"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      unsetenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
+      removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
       const double minTerminalTime = parameters.getMinTerminalTime();
       const double maxTerminalTime = parameters.getMaxTerminalTime();
 

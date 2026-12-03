@@ -46,7 +46,7 @@ jobs:
           shellcheck .github/scripts/*.sh
       - id: prepare
         if: ${{ !cancelled() }}
-        run: bash .github/scripts/prepare-runner.sh
+        run: bash .github/scripts/prepare-linux.sh
       - name: clang-format
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: bash .github/scripts/in-image.sh "${IMAGE}" "python3 -m postprocessing.apply_clang_format --check"
@@ -74,12 +74,13 @@ jobs:
       IMAGE: ${{ needs.Images.outputs.gcc }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - run: bash .github/scripts/prepare-linux.sh
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "python3 -m compileall -q -f ./
           && python3 tests/test_import_layers.py
-          && PYTHONPATH=api python3 tests/test_operator_tables.py"
+          && PYTHONPATH=api python3 tests/test_operator_tables.py
+          && PYTHONPATH=api python3 tests/test_cmake_paths.py"
 
   Postprocessing:
     name: Postprocessing
@@ -89,7 +90,7 @@ jobs:
       IMAGE: ${{ needs.Images.outputs.gcc }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - run: bash .github/scripts/prepare-linux.sh
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "python3 -m unittest discover -s postprocessing/tests -t ."

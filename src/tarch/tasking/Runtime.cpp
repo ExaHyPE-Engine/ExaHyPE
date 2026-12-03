@@ -110,7 +110,11 @@ tarch::tasking::Runtime::init() {
   // On an oversubscribed node a team thread that spins at a barrier takes the core of another rank.
   // The teams of such a node sleep while they wait, unless the user has set the variable.
   if (oversubscribesNode() and std::getenv("OMP_WAIT_POLICY") == nullptr) {
+#if defined(_WIN32)
+    _putenv_s("OMP_WAIT_POLICY", "passive");
+#else
     setenv("OMP_WAIT_POLICY", "passive", 0);
+#endif
 #ifdef KMP_VERSION_MAJOR
     // The LLVM runtime also takes the policy after it has started. These two calls set it for a
     // runtime that a log line started before this call.

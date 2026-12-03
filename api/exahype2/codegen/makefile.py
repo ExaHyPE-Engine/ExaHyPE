@@ -297,6 +297,18 @@ class Makefile(object):
         )
         self.d["GENERATED_LINK_LIBRARIES"] = self._unique(self.d["LINK_LIBRARIES"])
         self.d["GENERATED_LINK_OPTIONS"] = self._unique(self.d["LINK_OPTIONS"])
+        for key in ("CMAKE_BUILD_DIR", "GENERATED_SUBDIR"):
+            self.d[key] = self.d[key].replace(os.sep, "/")
+        for key in (
+            "H_HEADERS",
+            "CXX_SOURCES",
+            "GENERATED_H_HEADERS",
+            "GENERATED_CXX_SOURCES",
+            "GENERATED_GPU_SOURCES",
+            "GENERATED_INCLUDE_DIRECTORIES",
+            "GENERATED_LINK_LIBRARIES",
+        ):
+            self.d[key] = [path.replace(os.sep, "/") for path in self.d[key]]
 
         def generate_output_file(input_file_path, output_file_path):
             log.debug("Write " + output_file_path)
