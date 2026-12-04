@@ -29,7 +29,7 @@ We however use a whole set of tools and extensions around it.
 ## Required
 
 - C++20/C++23-compatible C++ compiler.
-- CMake 3.27 or newer.
+- CMake 3.31 or newer.
 - Python 3.11 or newer.
 - MPI. MPI's multithreaded support is recommended.
 - OpenMP for multithreading.

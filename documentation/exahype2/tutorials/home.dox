@@ -43,7 +43,7 @@ runs on M-series Macs through Docker Desktop's emulation. Add
 ## Option B: Build from Source (Without Docker)
 
 If Docker does not work for you, build ExaHyPE 2 yourself and launch JupyterLab
-locally. You need a C++20 compiler, CMake 3.27+, Python 3.11+ and HDF5 (the
+locally. You need a C++20 compiler, CMake 3.31+, Python 3.11+ and HDF5 (the
 tutorials' plotter output is HDF5-based); MPI and OpenMP are recommended. The
 full dependency list is on @ref page_installation_home.
 

@@ -40,8 +40,6 @@ RUN apt-get update -y && apt-get upgrade -y && apt-get install -y --no-install-r
     flex \
     automake \
     make \
-    cmake \
-    cmake-curses-gui \
     ccache \
     cppcheck \
     libtool \
@@ -97,5 +95,10 @@ RUN wget -q https://github.com/doxygen/doxygen/releases/download/${DOXYGEN_RELEA
     && tar -xzf doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz \
     && cp doxygen-${DOXYGEN_VERSION}/bin/doxygen /usr/local/bin/ \
     && rm -rf doxygen-${DOXYGEN_VERSION} doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz
+
+ARG CMAKE_VERSION=3.31.12
+
+RUN wget -qO- https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-$(uname -m).tar.gz \
+    | tar -xz -C /usr/local --strip-components=1
 
 CMD ["/bin/bash"]
