@@ -335,18 +335,33 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
   }
   const auto inverseCellVolume = static_cast<ComputePrecision>(1.0 / cellVolume);
 
-  ComputePrecision forceVector[ForceStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-  for (int unknown = 0; unknown < ForceStride; unknown++) {
-    forceVector[unknown] = static_cast<ComputePrecision>(0);
-  }
-
+  ComputePrecision timePositions[NodesPerAxis + 1];
   for (int timeSample = 0; timeSample < NodesPerAxis + 1; timeSample++) {
-    const auto timePosition = static_cast<ComputePrecision>(
+    timePositions[timeSample] = static_cast<ComputePrecision>(
       (timeSample == 0)
         ? static_cast<TimePrecision>(timeStamp)
         : static_cast<TimePrecision>(timeStepSize) * static_cast<TimePrecision>(quadraturePoints[timeSample - 1])
           + static_cast<TimePrecision>(timeStamp)
     );
+  }
+
+  ComputePrecision forceVector[ForceStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
+
+  // The basis is a tensor product, so the spread of a source onto a node is the product of one
+  // basis value per axis. A source needs the values of every basis function along every axis once.
+  // Every node and time sample adds the sources in the order of the list.
+  for (int entry = 0; entry < numberOfPointSources; entry++) {
+    const int           pointSource = pointSourceIndices[entry];
+    const double* const location    = pointSourceLocations + static_cast<std::ptrdiff_t>(pointSource) * DIMENSIONS;
+
+    double basisValues[DIMENSIONS][NodesPerAxis];
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      const double offsetFromCentre = (location[axis] - cellCentre(axis)) * static_cast<double>(inverseCellSize(axis));
+      for (int basisFunction = 0; basisFunction < NodesPerAxis; basisFunction++) {
+        basisValues[axis][basisFunction] =
+          exahype2::dg::getLagrangeBasisFunction1D<NodesPerAxis>(quadraturePoints, basisFunction, offsetFromCentre);
+      }
+    }
 
     for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
       const auto                    index     = peano4::dDelinearised(cellNode, NodesPerAxis);
@@ -361,35 +376,33 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
         );
       }
 
-      for (int entry = 0; entry < numberOfPointSources; entry++) {
-        const int pointSource = pointSourceIndices[entry];
+#if DIMENSIONS == 2
+      const double spread = basisValues[0][index(0)] * basisValues[1][index(1)];
+#else
+      const double spread = tarch::la::productInOrderOfMagnitude(
+        basisValues[0][index(0)],
+        basisValues[1][index(1)],
+        basisValues[2][index(2)]
+      );
+#endif
+      const auto update = static_cast<ComputePrecision>(
+        static_cast<TimePrecision>(spread) * static_cast<TimePrecision>(inverseCellQuadratureWeights[cellNode])
+        * static_cast<TimePrecision>(inverseCellVolume)
+      );
+
+      for (int timeSample = 0; timeSample < NodesPerAxis + 1; timeSample++) {
+        // Every call starts from a zero force, so an unknown that Derived leaves contributes zero.
+        for (int unknown = 0; unknown < ForceStride; unknown++) {
+          forceVector[unknown] = static_cast<ComputePrecision>(0);
+        }
         Derived::pointSource(
           nodeState,
           nodePosition,
-          static_cast<double>(timePosition),
+          static_cast<double>(timePositions[timeSample]),
           timeStepSize,
           forceVector,
           pointSource,
           parameters
-        );
-
-        const double* const location = pointSourceLocations + static_cast<std::ptrdiff_t>(pointSource) * DIMENSIONS;
-        double              basisValues[DIMENSIONS];
-        for (int axis = 0; axis < DIMENSIONS; axis++) {
-          basisValues[axis] = exahype2::dg::getLagrangeBasisFunction1D<NodesPerAxis>(
-            quadraturePoints,
-            index(axis),
-            (location[axis] - cellCentre(axis)) * static_cast<double>(inverseCellSize(axis))
-          );
-        }
-#if DIMENSIONS == 2
-        const double spread = basisValues[0] * basisValues[1];
-#else
-        const double spread = tarch::la::productInOrderOfMagnitude(basisValues[0], basisValues[1], basisValues[2]);
-#endif
-        const auto update = static_cast<ComputePrecision>(
-          static_cast<TimePrecision>(spread) * static_cast<TimePrecision>(inverseCellQuadratureWeights[cellNode])
-          * static_cast<TimePrecision>(inverseCellVolume)
         );
 
         SIMD_FOR(ComputePrecision, ForceStride, aligned(forceVector : PEANO_WITH_ALIGNMENT))
