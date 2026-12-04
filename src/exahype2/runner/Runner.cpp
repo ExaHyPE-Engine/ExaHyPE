@@ -1107,7 +1107,7 @@ exahype2::runner::Runner::runTimeLoop() {
     } else if (keepTimeStepping) {
       justWroteSnapshot = false;
       action            = Action::TimeStep;
-    } else if (not justWroteSnapshot and (snapshotInterval > 0.0 or stepPlotInterval > 0.0)) {
+    } else if (not justWroteSnapshot and snapshots > 0) {
       justWroteSnapshot = true;
       nextMinPlot       = std::numeric_limits<double>::max();
       nextMaxPlot       = std::numeric_limits<double>::max();
