@@ -1,0 +1,26 @@
+name: Rerun
+
+on:
+  workflow_run:
+    workflows: [CPU, GPU, Images, Sanitizers, Static Checks]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  Rerun:
+    name: Rerun
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash .github/scripts/rerun-dropped-jobs.sh "${RUN}" "${HEAD_REPOSITORY}" "${HEAD_BRANCH}" "${HEAD_SHA}"

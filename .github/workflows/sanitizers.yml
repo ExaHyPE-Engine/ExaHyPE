@@ -84,4 +84,4 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Results: ${RESULTS}"
-          [[ " ${RESULTS} " != *" failure "* && " ${RESULTS} " != *" cancelled "* && " ${RESULTS} " != *" skipped "* ]]
+          [[ "$(tr ' ' '\n' <<<"${RESULTS}" | sort --unique)" == success ]]

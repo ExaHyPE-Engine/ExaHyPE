@@ -39,7 +39,7 @@ if __name__ == "__main__":
         "--build-only", action="store_true", help="Run the cells up to the build"
     )
     options, notebook_arguments = parser.parse_known_args()
-    environment = dict(os.environ, PYTHONPATH=str(REPOSITORY / "api"))
+    environment = dict(os.environ, PYTHONPATH=str(REPOSITORY / "api"), MPLBACKEND="Agg")
     failures = []
     for notebook in NOTEBOOKS:
         print("=== " + notebook, flush=True)
