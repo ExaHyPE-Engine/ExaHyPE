@@ -10,10 +10,10 @@ scripts="$(dirname "$0")"
 registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
 reference="${registry}/${image}:$(bash "${scripts}/image-tag.sh" "${image}")"
 
-docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GHCR_TOKEN}"
+bash "${scripts}/registry.sh" login
 
 if docker buildx imagetools inspect "${reference}" >/dev/null 2>&1; then
-  echo "${reference} exists"
+  echo "The image ${reference} exists"
 else
   bash "${scripts}/prepare-runner.sh"
   docker build \
@@ -28,9 +28,9 @@ else
     --tag "${reference}" \
     --file "utilities/docker/Dockerfile.${image}" \
     .
-  docker push "${reference}"
+  bash "${scripts}/registry.sh" push "${reference}"
 fi
 
 if [ "${GITHUB_REF_NAME}" = main ]; then
-  docker buildx imagetools create --tag "${registry}/${image}:latest" "${reference}"
+  bash "${scripts}/registry.sh" buildx imagetools create --tag "${registry}/${image}:latest" "${reference}"
 fi

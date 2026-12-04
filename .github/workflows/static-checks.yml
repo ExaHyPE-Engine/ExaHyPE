@@ -19,7 +19,7 @@ env:
 
 jobs:
   Images:
-    name: Images
+    name: Wait for Images
     runs-on: ubuntu-24.04
     outputs:
       gcc: ${{ steps.images.outputs.gcc }}
@@ -104,4 +104,4 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Results: ${RESULTS}"
-          [[ " ${RESULTS} " != *" failure "* && " ${RESULTS} " != *" cancelled "* && " ${RESULTS} " != *" skipped "* ]]
+          [[ "$(tr ' ' '\n' <<<"${RESULTS}" | sort --unique)" == success ]]

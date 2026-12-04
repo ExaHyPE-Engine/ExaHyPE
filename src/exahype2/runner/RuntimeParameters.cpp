@@ -7,6 +7,7 @@
 #include "tarch/Termination.h"
 #include "tarch/la/VectorOperations.h"
 #include "tarch/reader/JSONReader.h"
+#include "tarch/reader/NumberParsing.h"
 
 namespace {
   std::string formatDefault(const double value) {
@@ -41,15 +42,13 @@ namespace {
   }
 
   double parseDouble(const std::string& value, const std::string& key) {
-    const char* const end    = value.data() + value.size();
-    auto              result = 0.0;
-    const auto        parsed = std::from_chars(value.data(), end, result);
-    if (parsed.ec != std::errc{} or parsed.ptr != end) {
+    const auto result = tarch::reader::parseDouble(value);
+    if (not result.has_value()) {
       tarch::terminateWithError(
         "Runtime parameter \"" + key + "\" expects a floating-point number (got \"" + value + "\")."
       );
     }
-    return result;
+    return *result;
   }
 
   std::string consumeValue(int& index, const int argc, char** const argv, const std::string& argument) {

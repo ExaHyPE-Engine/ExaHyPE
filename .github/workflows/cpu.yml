@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       amd: ${{ steps.images.outputs.amd }}
+      arm: ${{ steps.images.outputs.arm }}
       gcc: ${{ steps.images.outputs.gcc }}
       intel: ${{ steps.images.outputs.intel }}
       llvm: ${{ steps.images.outputs.llvm }}
@@ -32,7 +33,7 @@ jobs:
       - id: images
         run: >-
           bash .github/scripts/wait-for-images.sh
-          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} amd gcc intel llvm nvidia
+          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} amd arm gcc intel llvm nvidia
 
   LFS:
     name: LFS
@@ -56,21 +57,30 @@ jobs:
       fail-fast: false
       matrix:
         toolchain:
-          - { name: AMD, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano }
-          - { name: GCC, image: gcc, cc: gcc, cxx: g++, curve: Hilbert }
-          - { name: Intel, image: intel, cc: icx, cxx: icpx, curve: Peano }
-          - { name: LLVM, image: llvm, cc: clang, cxx: clang++, curve: Peano }
-          - { name: NVIDIA, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano }
+          - { name: AMD, runner: ubuntu-24.04, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: AMD FPE, runner: ubuntu-24.04, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: GCC, runner: ubuntu-24.04, image: gcc, cc: gcc, cxx: g++, curve: Hilbert, arch: x86-64-v3, fpe: OFF }
+          - { name: GCC FPE, runner: ubuntu-24.04, image: gcc, cc: gcc, cxx: g++, curve: Hilbert, arch: x86-64-v3, fpe: ON }
+          - { name: Intel, runner: ubuntu-24.04, image: intel, cc: icx, cxx: icpx, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: Intel FPE, runner: ubuntu-24.04, image: intel, cc: icx, cxx: icpx, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: LLVM, runner: ubuntu-24.04, image: llvm, cc: clang, cxx: clang++, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: LLVM FPE, runner: ubuntu-24.04, image: llvm, cc: clang, cxx: clang++, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: NVIDIA, runner: ubuntu-24.04, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: NVIDIA FPE, runner: ubuntu-24.04, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: ARM GCC, runner: ubuntu-24.04-arm, image: arm, cc: gcc-14, cxx: g++-14, curve: Hilbert, arch: armv8.2-a, fpe: OFF }
+          - { name: ARM LLVM, runner: ubuntu-24.04-arm, image: arm, cc: clang-19, cxx: clang++-19, curve: Peano, arch: armv8.2-a, fpe: OFF }
+          - { name: macOS, runner: macos-15, image: "", cc: clang, cxx: clang++, curve: Peano, arch: armv8.2-a, fpe: OFF }
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
       name: ${{ matrix.toolchain.name }}
-      image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
+      runner: ${{ matrix.toolchain.runner }}
+      image: ${{ matrix.toolchain.image && needs.Images.outputs[matrix.toolchain.image] || '' }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
       curve: ${{ matrix.toolchain.curve }}
-      cmake-options: -DPEANO_WITH_FPE=ON
+      cmake-options: -DPEANO_WITH_CPU_ARCH=${{ matrix.toolchain.arch }} -DPEANO_WITH_FPE=${{ matrix.toolchain.fpe }}
       environment: ""
       build-only: false
       tutorials: true
@@ -86,4 +96,4 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Results: ${RESULTS}"
-          [[ " ${RESULTS} " != *" failure "* && " ${RESULTS} " != *" cancelled "* && " ${RESULTS} " != *" skipped "* ]]
+          [[ "$(tr ' ' '\n' <<<"${RESULTS}" | sort --unique)" == success ]]

@@ -4,7 +4,6 @@
 
 #if defined(PEANO_WITH_FPE)
 
-#include "tarch/CompilerSpecificSettings.h"
 #include "tarch/mpi/Rank.h"
 
 #if defined(__linux__) and not defined(_MSC_VER) and (defined(__x86_64__) or defined(__i386__))
@@ -23,14 +22,12 @@ namespace {
     tarch::mpi::abort(EXIT_FAILURE);
   }
 
-#if (defined(__linux__) and not defined(_MSC_VER) and (defined(__x86_64__) or defined(__i386__))) or defined(_MSC_VER)
   bool hasException(
     const tarch::FloatingPointExceptions::ExceptionMask candidate,
     const tarch::FloatingPointExceptions::Exception     exception
   ) noexcept {
     return (candidate & static_cast<tarch::FloatingPointExceptions::ExceptionMask>(exception)) != 0U;
   }
-#endif
 
 #if defined(__linux__) and not defined(_MSC_VER) and (defined(__x86_64__) or defined(__i386__))
   thread_local volatile std::sig_atomic_t armedExceptions = tarch::FloatingPointExceptions::None;
@@ -511,7 +508,7 @@ namespace {
     std::fflush(stderr);
   }
 
-  ALIGN_STACK_ON_ENTRY void terminateAfterFloatingPointSignal() noexcept {
+  void terminateAfterFloatingPointSignal() noexcept {
     try {
       reportFloatingPointEvent(trappedEvent);
     } catch (...) {
@@ -642,13 +639,16 @@ namespace {
 
     // The handler does async-signal-safe work only. The report follows in
     // terminateAfterFloatingPointSignal().
-    auto* const machineContext = static_cast<ucontext_t*>(signalContext);
+    auto* const          machineContext    = static_cast<ucontext_t*>(signalContext);
+    const std::uintptr_t entryStackPointer = (stackPointer & ~std::uintptr_t{15}) - sizeof(std::uintptr_t);
 #if defined(__x86_64__)
     machineContext->uc_mcontext.gregs[REG_RIP] =
       static_cast<greg_t>(reinterpret_cast<std::uintptr_t>(&terminateAfterFloatingPointSignal));
+    machineContext->uc_mcontext.gregs[REG_RSP] = static_cast<greg_t>(entryStackPointer);
 #else
     machineContext->uc_mcontext.gregs[REG_EIP] =
       static_cast<greg_t>(reinterpret_cast<std::uintptr_t>(&terminateAfterFloatingPointSignal));
+    machineContext->uc_mcontext.gregs[REG_ESP] = static_cast<greg_t>(entryStackPointer);
 #endif
   }
 
@@ -709,9 +709,6 @@ tarch::FloatingPointExceptions::enableExceptionTraps(const ExceptionMask excepti
   }
   armedExceptions |= supportedExceptions;
   return true;
-#else
-  static_cast<void>(exceptions);
-  return false;
 #endif
 }
 
