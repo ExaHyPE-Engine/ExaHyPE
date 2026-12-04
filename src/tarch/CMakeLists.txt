@@ -13,6 +13,7 @@ set(SOURCES
   CPUFeatureDetection.cpp
   FloatingPointExceptions.cpp
   NonCriticalAssertions.cpp
+  EnvironmentVariables.cpp
 
   database/SnapshotDatabase.cpp
   database/GlobalTimeSeriesDatabase.cpp

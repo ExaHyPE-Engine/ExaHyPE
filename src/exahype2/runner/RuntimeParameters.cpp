@@ -4,6 +4,7 @@
 
 #include "peano4/CellConnectivity.h"
 #include "tarch/Assertions.h"
+#include "tarch/EnvironmentVariables.h"
 #include "tarch/Termination.h"
 #include "tarch/la/VectorOperations.h"
 #include "tarch/reader/JSONReader.h"
@@ -426,9 +427,9 @@ exahype2::runner::RuntimeParameters::normaliseGridLevels() {
  */
 void
 exahype2::runner::RuntimeParameters::boundTerminalTimes() {
-  const char* const environmentBound = std::getenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
-  if (environmentBound != nullptr) {
-    _maxTerminalTime = std::min(_maxTerminalTime, parseDouble(environmentBound, "PEANO_MAX_TERMINAL_TIME"));
+  const std::optional<std::string> environmentBound = tarch::getEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
+  if (environmentBound.has_value()) {
+    _maxTerminalTime = std::min(_maxTerminalTime, parseDouble(*environmentBound, "PEANO_MAX_TERMINAL_TIME"));
   }
   _minTerminalTime = std::min(_minTerminalTime, _maxTerminalTime);
 }
