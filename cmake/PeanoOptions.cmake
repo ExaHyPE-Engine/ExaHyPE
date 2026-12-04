@@ -102,15 +102,4 @@ macro(peano_resolve_gpu_backend)
   if(_peano_gpu_backend STREQUAL "no" AND PEANO_WITH_GPU_ARCH AND NOT PEANO_WITH_GPU_ARCH STREQUAL "none")
     message(WARNING "PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' is set but PEANO_WITH_GPU_BACKEND is 'none'; the GPU architecture is ignored.")
   endif()
-
-  if(PEANO_WITH_GPU_BACKEND STREQUAL "kokkos")
-    set(IPO_SUPPORTED FALSE)
-    message(STATUS "Disabling IPO/LTO for Kokkos compatibility.")
-  endif()
-  # Sanitiser instrumentation makes ThinLTO bitcode invalid for the linker.
-  if(NOT PEANO_WITH_SANITIZER STREQUAL "none"
-     OR "${PEANO_EXTRA_CXX_FLAGS} ${PEANO_EXTRA_C_FLAGS} ${CMAKE_CXX_FLAGS} ${CMAKE_C_FLAGS}" MATCHES "-fsanitize")
-    set(IPO_SUPPORTED FALSE)
-    message(STATUS "Disabling IPO/LTO because a sanitiser is enabled.")
-  endif()
 endmacro()

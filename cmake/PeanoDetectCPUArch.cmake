@@ -4,7 +4,7 @@
 include_guard(GLOBAL)
 
 set(PEANO_WITH_CPU_ARCH "native" CACHE STRING "Instruction set architecture (e.g. native, skylake, zen3, armv8-a)")
-set(PEANO_WITH_CPU_TUNE "native" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3)")
+set(PEANO_WITH_CPU_TUNE "" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3); empty tunes for PEANO_WITH_CPU_ARCH")
 
 # Sets out_var to whether the compiler predefines macro under flags. check_cxx_source_compiles()
 # caches the result.

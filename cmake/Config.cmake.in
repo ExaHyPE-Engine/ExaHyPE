@@ -10,13 +10,15 @@ else()
 endif()
 
 include(CMakeFindDependencyMacro)
-include(CheckIPOSupported)
 include(PeanoEnableGPULanguage)
 include(PeanoTarget)
 include(PeanoHostDependencies)
+include(PeanoIPO)
 
-# Determine IPO support once because peano_add_target() reads the result.
-check_ipo_supported(RESULT IPO_SUPPORTED)
+# An application uses the link-time optimisation decision of the core build.
+set(IPO_SUPPORTED "@IPO_SUPPORTED@")
+set(PEANO_IPO_REASON [=[@PEANO_IPO_REASON@]=])
+peano_report_ipo()
 
 set(PEANO_WITH_FPE "@PEANO_WITH_FPE@")
 set(PEANO_WITH_HDF5 "@PEANO_WITH_HDF5@")
