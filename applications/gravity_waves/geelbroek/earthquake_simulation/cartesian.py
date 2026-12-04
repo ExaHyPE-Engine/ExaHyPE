@@ -83,7 +83,7 @@ theSolver.set_pde_terms(
     boundary_conditions=Elastic.boundary(),
     max_eigenvalue=Elastic.eigenvalue(),
     flux=Elastic.flux(),
-    refinement_criterion=static_refinement_criterion,
+    refinement_criterion=Elastic.refinement_criterion(),
     riemann_solver=Elastic.riemann_solver(),
     point_source=Elastic.point_source(),
     point_source_locations=Elastic.init_point_source(),

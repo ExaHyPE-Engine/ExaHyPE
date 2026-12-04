@@ -121,6 +121,12 @@ def refinement_criterion():
   constexpr double VelocityReference = 1.0e-6;
   constexpr double DetailThreshold   = 0.05;
 
+    double TopLayerThickness = 10.0 / 27.0;  
+    if (x(1) < TopLayerThickness) {{
+      return ::exahype2::RefinementCommand::Refine;
+    }}
+
+
   return ::exahype2::refineOnDetail(
     Q,
     Quadrature<double>::getQuadraturePoints1D(),
@@ -135,6 +141,8 @@ def refinement_criterion():
       return VelocityReference + std::sqrt(velocitySquared);
     }}
   );
+
+
 """.format(*POINT_SOURCE_LOCATION)
 
 
