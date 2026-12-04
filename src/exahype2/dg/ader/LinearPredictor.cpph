@@ -96,7 +96,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
           parameters,
           workers
         );
-        addPointSourcesToState(state, pointSourceValues, tables.quadratureWeights, timeStepSize, workers);
       }
     }
     seedTimeAveragedState(timeAveragedState, state, workers);
@@ -198,7 +197,15 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
       addFluxesToTimeDerivative(state, flux, workers);
       if constexpr (EvaluatePointSources) {
         if (numberOfPointSources > 0) {
-          addPointSourceDerivativeToState(state, pointSourceValues, tables.leftFaceCoefficients, workers);
+          addPointSourceDerivativeToState(
+            state,
+            pointSourceValues,
+            tables.leftFaceCoefficients,
+            tables.derivativeOperator,
+            derivative,
+            timeStepSize,
+            workers
+          );
         }
       }
     }
@@ -279,8 +286,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::initialiseState(
 
 /**
  * Overwrites pointSourceValues with the forces of the listed point sources at every node,
- * projected onto the basis and divided by the node's quadrature weight and the cell volume. Time
- * sample zero lies at the start of the time step, the other samples at the quadrature points.
+ * projected onto the basis and divided by the node's quadrature weight and the cell volume. The
+ * time samples lie at the quadrature points of the time step.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -307,7 +314,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
 
   ASSERTION(numberOfPointSources >= 0, numberOfPointSources);
 
-  for (int timeSample = 0; timeSample < NodesPerAxis + 1; timeSample++) {
+  for (int timeSample = 0; timeSample < NodesPerAxis; timeSample++) {
     for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
       for (int unknown = 0; unknown < ForceStride; unknown++) {
         pointSourceValues[(timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride + unknown] =
@@ -328,12 +335,10 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
     forceVector[unknown] = static_cast<ComputePrecision>(0);
   }
 
-  for (int timeSample = 0; timeSample < NodesPerAxis + 1; timeSample++) {
+  for (int timeSample = 0; timeSample < NodesPerAxis; timeSample++) {
     const auto timePosition = static_cast<ComputePrecision>(
-      (timeSample == 0)
-        ? static_cast<TimePrecision>(timeStamp)
-        : static_cast<TimePrecision>(timeStepSize) * static_cast<TimePrecision>(quadraturePoints[timeSample - 1])
-          + static_cast<TimePrecision>(timeStamp)
+      static_cast<TimePrecision>(timeStepSize) * static_cast<TimePrecision>(quadraturePoints[timeSample])
+      + static_cast<TimePrecision>(timeStamp)
     );
 
     for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
@@ -385,39 +390,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
           pointSourceValues[(timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride + unknown] +=
             update * forceVector[unknown];
         }
-      }
-    }
-  }
-}
-
-/**
- * Adds the temporal quadrature of the point sources over the time step to the unknowns of the
- * zeroth Taylor coefficient.
- */
-template <typename Derived, typename ComputePrecision>
-INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourcesToState(
-  ComputePrecision* NOALIAS const       state,
-  const ComputePrecision* NOALIAS const pointSourceValues,
-  const ComputePrecision* NOALIAS const quadratureWeights,
-  const double                          timeStepSize,
-  const TeamWorkers&                    workers
-) {
-  constexpr int ForceStride = CellLayout::PaddedNumberOfUnknowns;
-
-  using TimePrecision = std::common_type_t<ComputePrecision, double>;
-
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
-    for (int timeNode = 0; timeNode < CellLayout::NodesPerAxis; timeNode++) {
-      const int sample = ((timeNode + 1) * CellLayout::NodesPerCell + cellNode) * ForceStride;
-      SIMD()
-      for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
-        const int entry = cellNode * CellLayout::PaddedNumberOfData + unknown;
-        state[entry]    = static_cast<ComputePrecision>(
-          static_cast<TimePrecision>(state[entry])
-          + static_cast<TimePrecision>(timeStepSize) * static_cast<TimePrecision>(quadratureWeights[timeNode])
-            * static_cast<TimePrecision>(pointSourceValues[sample + unknown])
-        );
       }
     }
   }
@@ -673,26 +645,61 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeD
 }
 
 /**
- * Adds the point source samples times derivativeCoefficients to the unknowns of the next Taylor
- * coefficient.
+ * Adds the order-th time derivative of the point sources at the start of the step to the next
+ * Taylor coefficient, taken from the polynomial through the time samples. A step of size zero
+ * adds order zero only.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDerivativeToState(
   ComputePrecision* NOALIAS const       state,
   const ComputePrecision* NOALIAS const pointSourceValues,
-  const ComputePrecision* NOALIAS const derivativeCoefficients,
+  const ComputePrecision* NOALIAS const leftFaceCoefficients,
+  const ComputePrecision* NOALIAS const derivativeOperator,
+  const int                             order,
+  const double                          timeStepSize,
   const TeamWorkers&                    workers
 ) {
-  constexpr int ForceStride = CellLayout::PaddedNumberOfUnknowns;
+  constexpr int NodesPerAxis = CellLayout::NodesPerAxis;
+  constexpr int ForceStride  = CellLayout::PaddedNumberOfUnknowns;
 
-  for (int timeNode = 0; timeNode < CellLayout::NodesPerAxis; timeNode++) {
+  using TimePrecision = std::common_type_t<ComputePrecision, double>;
+
+  ASSERTION(order >= 0, order);
+  ASSERTION(timeStepSize >= 0.0, timeStepSize);
+
+  if (order > 0 and timeStepSize <= 0.0) {
+    return;
+  }
+
+  TimePrecision weights[NodesPerAxis];
+  for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
+    weights[timeNode] = static_cast<TimePrecision>(leftFaceCoefficients[timeNode]);
+  }
+  for (int derivative = 0; derivative < order; derivative++) {
+    TimePrecision nextWeights[NodesPerAxis];
+    for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
+      nextWeights[timeNode] = static_cast<TimePrecision>(0);
+      for (int node = 0; node < NodesPerAxis; node++) {
+        nextWeights[timeNode] +=
+          weights[node] * static_cast<TimePrecision>(derivativeOperator[node * NodesPerAxis + timeNode]);
+      }
+    }
+    for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
+      weights[timeNode] = nextWeights[timeNode] / static_cast<TimePrecision>(timeStepSize);
+    }
+  }
+
+  for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
     for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
       const int sample = (timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride;
       SIMD()
       for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
-        state[cellNode * CellLayout::PaddedNumberOfData + unknown] +=
-          derivativeCoefficients[timeNode] * pointSourceValues[sample + unknown];
+        const int entry = cellNode * CellLayout::PaddedNumberOfData + unknown;
+        state[entry]    = static_cast<ComputePrecision>(
+          static_cast<TimePrecision>(state[entry])
+          + weights[timeNode] * static_cast<TimePrecision>(pointSourceValues[sample + unknown])
+        );
       }
     }
   }
@@ -720,8 +727,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::accumulateTimeAv
 }
 
 /**
- * Adds the temporal quadrature of the point sources, divided by the number of axes, to the
- * time-averaged flux of every axis.
+ * Subtracts the time integral of the point sources, split evenly over the axes, from the
+ * time-averaged flux. The volume integral subtracts the flux and thus adds the integral to the solution.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -740,8 +747,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourcesT
     for (int unknown = 0; unknown < ForceStride; unknown++) {
       timeAverage[unknown] = static_cast<ComputePrecision>(0);
     }
-    for (int timeSample = 1; timeSample < CellLayout::NodesPerAxis + 1; timeSample++) {
-      const ComputePrecision weight = quadratureWeights[timeSample - 1] / static_cast<ComputePrecision>(DIMENSIONS);
+    for (int timeSample = 0; timeSample < CellLayout::NodesPerAxis; timeSample++) {
+      const ComputePrecision weight = quadratureWeights[timeSample] / static_cast<ComputePrecision>(DIMENSIONS);
       const int              sample = (timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride;
       SIMD(aligned(timeAverage : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < ForceStride; unknown++) {
@@ -751,10 +758,10 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourcesT
     SIMD(aligned(timeAverage : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < ForceStride; unknown++) {
       const int entry = cellNode * ForceStride + unknown;
-      timeAveragedFlux[entry] += timeAverage[unknown];
-      timeAveragedFlux[entry + AxisStride] += timeAverage[unknown];
+      timeAveragedFlux[entry] -= timeAverage[unknown];
+      timeAveragedFlux[entry + AxisStride] -= timeAverage[unknown];
       if constexpr (DIMENSIONS == 3) {
-        timeAveragedFlux[entry + 2 * AxisStride] += timeAverage[unknown];
+        timeAveragedFlux[entry + 2 * AxisStride] -= timeAverage[unknown];
       }
     }
   }

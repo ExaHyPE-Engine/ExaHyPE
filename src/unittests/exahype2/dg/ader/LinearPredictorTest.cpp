@@ -320,7 +320,7 @@ namespace {
   }
 
   double getTimePositionOf(const Tables& tables, const int timeSample) {
-    return (timeSample == 0) ? TimeStamp : TimeStamp + TimeStepSize * tables.quadraturePoints[timeSample - 1];
+    return TimeStamp + TimeStepSize * tables.quadraturePoints[timeSample];
   }
 
   struct PointSourceTable final {
@@ -568,11 +568,11 @@ namespace {
   /**
    * Returns the product of the basis functions of a node at the one point source of a prediction on
    * a cell state of zeros: The first sample of the node divided by the force of table entry zero at
-   * the start of the step, by the inverse quadrature weight of the node and by the inverse cell volume.
+   * the first time node, by the inverse quadrature weight of the node and by the inverse cell volume.
    */
   double getBasisValueOfSample(const Tables& tables, const std::vector<double>& scratch, const int cellNode) {
     const double sample = scratch[PointSourceScratch::PointSourceOffset + getSampleIndex(0, cellNode, 0)];
-    const double force  = getPointSourceForce(0, 0, TimeStamp, 0.0);
+    const double force  = getPointSourceForce(0, 0, getTimePositionOf(tables, 0), 0.0);
     return sample * getCellVolume() / (tables.inverseCellQuadratureWeights[cellNode] * force);
   }
 
@@ -608,6 +608,28 @@ namespace {
       }
     }
     return sample;
+  }
+
+  /**
+   * Returns the order-th time derivative of a sample at the start of the step. The forces are
+   * linear in time.
+   */
+  double getSampleDerivativeOf(
+    const Tables& tables,
+    const double (&cellState)[CellStateSize],
+    const int (&pointSourceIndices)[NumberOfPointSources],
+    const int order,
+    const int cellNode,
+    const int lane
+  ) {
+    const double start = getSampleOf(tables, cellState, pointSourceIndices, TimeStamp, cellNode, lane);
+    if (order == 0) {
+      return start;
+    }
+    if (order == 1) {
+      return getSampleOf(tables, cellState, pointSourceIndices, TimeStamp + 1.0, cellNode, lane) - start;
+    }
+    return 0.0;
   }
 
   /**
@@ -1403,7 +1425,7 @@ UNIT_TEST("The point sources inside a cell reach the samples, the Taylor coeffic
       const double* const timeAveragedState = scratch.data() + PointSourceScratch::TimeAveragedStateOffset;
 
       THEN("A node receives the force of every source times its basis functions over its weight and the volume") {
-        for (int timeSample = 0; timeSample < NodesPerAxis + 1; timeSample++) {
+        for (int timeSample = 0; timeSample < NodesPerAxis; timeSample++) {
           const double timePosition = getTimePositionOf(tables, timeSample);
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
             for (int lane = 0; lane < UnknownStride; lane++) {
@@ -1419,17 +1441,12 @@ UNIT_TEST("The point sources inside a cell reach the samples, the Taylor coeffic
         }
       }
 
-      THEN("The derivative coefficients weight the samples into the unknowns of the last Taylor coefficient alone") {
+      THEN("The last Taylor coefficient equals the time derivative of the samples of its order") {
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
           for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-            double weightedSamples = 0.0;
-            for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
-              weightedSamples +=
-                tables.leftFaceCoefficients[timeNode] * samples[getSampleIndex(timeNode, cellNode, unknown)];
-            }
             VALIDATE_NUMERICAL_EQUALS(
               lastCoefficient[cellNode * StateStride + unknown],
-              weightedSamples,
+              getSampleDerivativeOf(tables, cellState, pointSourceIndices, NodesPerAxis - 2, cellNode, unknown),
               cellNode,
               unknown
             );
@@ -1445,19 +1462,19 @@ UNIT_TEST("The point sources inside a cell reach the samples, the Taylor coeffic
         }
       }
 
-      THEN("The time average starts from the time integral of the samples without the one at the start of the step") {
+      THEN("The time-averaged state is the cell state plus the time average of the integrated samples") {
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
           for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-            double timeIntegral = 0.0;
-            for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
-              timeIntegral += TimeStepSize * tables.quadratureWeights[timeNode]
-                * samples[getSampleIndex(timeNode + 1, cellNode, unknown)];
+            double integralAverage = 0.0;
+            double factor          = TimeStepSize / 2.0;
+            for (int order = 0; order < NodesPerAxis - 1; order++) {
+              integralAverage +=
+                factor * getSampleDerivativeOf(tables, cellState, pointSourceIndices, order, cellNode, unknown);
+              factor *= TimeStepSize / (order + 3);
             }
-            const int    entry             = cellNode * StateStride + unknown;
-            const double zerothCoefficient = cellState[cellNode * NumberOfData + unknown] + timeIntegral;
             VALIDATE_NUMERICAL_EQUALS(
-              timeAveragedState[entry],
-              getTimeAverageOfTaylorSeries(zerothCoefficient, 0.0, lastCoefficient[entry]),
+              timeAveragedState[cellNode * StateStride + unknown],
+              cellState[cellNode * NumberOfData + unknown] + integralAverage,
               cellNode,
               unknown
             );
@@ -1476,7 +1493,64 @@ UNIT_TEST("The point sources inside a cell reach the samples, the Taylor coeffic
   }
 }
 
-UNIT_TEST("Every axis of the time-averaged flux receives the same time integral divided by the number of axes") {
+UNIT_TEST("A time step of size zero keeps the cell state as the time average of a cell with point sources") {
+  GIVEN("Basis tables, a cell state and two point sources inside the cell") {
+    static_assert(NodesPerAxis > 2, "The last Taylor coefficient has the order two or higher.");
+    const Tables tables;
+    double       cellState[CellStateSize];
+    for (int entry = 0; entry < CellStateSize; entry++) {
+      cellState[entry] = 0.5 + 0.01 * entry;
+    }
+    PointSourceTable table;
+    table.placeInside(getCellCentre(), getCellSize());
+    const int           pointSourceIndices[NumberOfPointSources] = {0, 1};
+    std::vector<double> scratch(PointSourceScratch::Size, 0.0);
+
+    WHEN("The predictor of both point sources runs with a time step of size zero") {
+      FaceBuffers faces;
+      Predictor<PointSourceSolver>::predict(
+        faces.statePointers,
+        faces.fluxPointers,
+        cellState,
+        scratch.data(),
+        pointSourceIndices,
+        NumberOfPointSources,
+        table.getData(),
+        tables.getView(),
+        getCellCentre(),
+        getCellSize(),
+        TimeStamp,
+        0.0,
+        RuntimeParameters{}
+      );
+      const double* const lastCoefficient   = scratch.data() + PointSourceScratch::StateOffset;
+      const double* const timeAveragedState = scratch.data() + PointSourceScratch::TimeAveragedStateOffset;
+
+      THEN("The time-averaged state stores the padded cell state") {
+        for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
+          for (int value = 0; value < StateStride; value++) {
+            VALIDATE_NUMERICAL_EQUALS(
+              timeAveragedState[cellNode * StateStride + value],
+              getPaddedEntry(cellState, cellNode, value),
+              cellNode,
+              value
+            );
+          }
+        }
+      }
+
+      THEN("The unknowns of the last Taylor coefficient are zero") {
+        for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
+          for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+            VALIDATE_NUMERICAL_EQUALS(lastCoefficient[cellNode * StateStride + unknown], 0.0, cellNode, unknown);
+          }
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("Every axis of the time-averaged flux loses the same time integral divided by the number of axes") {
   GIVEN("Basis tables, a cell state whose auxiliary variable sums the node coordinates and two inner point sources") {
     const Tables tables;
     double       cellState[CellStateSize];
@@ -1500,19 +1574,19 @@ UNIT_TEST("Every axis of the time-averaged flux receives the same time integral 
       const double* const samples = scratch.data() + AuxiliaryFluxPointSourceScratch::PointSourceOffset;
       const double* const flux    = scratch.data() + AuxiliaryFluxPointSourceScratch::FluxOffset;
 
-      THEN("Every axis adds the time integral of the samples over the number of axes to one plus the axis number") {
+      THEN("Every axis equals one plus its number minus the time integral of the samples split over the axes") {
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
           for (int lane = 0; lane < UnknownStride; lane++) {
             double timeAverage = 0.0;
             for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
               timeAverage +=
-                tables.quadratureWeights[timeNode] / DIMENSIONS * samples[getSampleIndex(timeNode + 1, cellNode, lane)];
+                tables.quadratureWeights[timeNode] / DIMENSIONS * samples[getSampleIndex(timeNode, cellNode, lane)];
             }
             for (int axis = 0; axis < DIMENSIONS; axis++) {
               const double fluxOfTheTerm = (lane < NumberOfUnknowns) ? 1.0 + axis : 0.0;
               VALIDATE_NUMERICAL_EQUALS(
                 flux[axis * AxisStride + cellNode * UnknownStride + lane],
-                fluxOfTheTerm + timeAverage,
+                fluxOfTheTerm - timeAverage,
                 axis,
                 cellNode,
                 lane
@@ -1533,7 +1607,7 @@ UNIT_TEST("The block of the scratch places every buffer behind its predecessor w
       VALIDATE_EQUALS(Scratch::StateSize, StateStride * CellLayout::NodesPerCell);
       VALIDATE_EQUALS(Scratch::TimeAveragedStateSize, StateStride * CellLayout::NodesPerCell);
       VALIDATE_EQUALS(Scratch::FluxSize, DIMENSIONS * UnknownStride * CellLayout::NodesPerCell);
-      VALIDATE_EQUALS(Scratch::PointSourceSize, (NodesPerAxis + 1) * CellLayout::NodesPerCell * UnknownStride);
+      VALIDATE_EQUALS(Scratch::PointSourceSize, NodesPerAxis * CellLayout::NodesPerCell * UnknownStride);
 
       VALIDATE_EQUALS(Scratch::StateOffset, 0);
       VALIDATE_EQUALS(Scratch::TimeAveragedStateOffset, Scratch::StateOffset + Scratch::StateSize);
