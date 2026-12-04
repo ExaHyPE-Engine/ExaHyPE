@@ -153,11 +153,11 @@ namespace exahype2::dg {
     typename... Scalings
   >
   INLINE_METHOD GPU_CALLABLE_METHOD void differentiateAlongAxis(
-    ResultPrecision*                                                     result,
-    int                                                                  resultStride,
-    const ComputePrecision*                                              values,
-    int                                                                  valueStride,
-    const DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& derivativeWeights,
+    ResultPrecision*                                                             result,
+    int                                                                          resultStride,
+    const ComputePrecision*                                                      values,
+    int                                                                          valueStride,
+    const DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& NOALIAS derivativeWeights,
     const Scalings... scalings
   );
 

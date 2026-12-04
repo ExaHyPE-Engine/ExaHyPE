@@ -379,11 +379,11 @@ template <
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::differentiateAlongAxis(
-  ResultPrecision* const                                                             result,
-  const int                                                                          resultStride,
-  const ComputePrecision* const                                                      values,
-  const int                                                                          valueStride,
-  const exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& derivativeWeights,
+  ResultPrecision* const                                                                     result,
+  const int                                                                                  resultStride,
+  const ComputePrecision* const                                                              values,
+  const int                                                                                  valueStride,
+  const exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& NOALIAS derivativeWeights,
   const Scalings... scalings
 ) {
   using AccumulatePrecision = std::common_type_t<ResultPrecision, ComputePrecision>;
@@ -1135,10 +1135,11 @@ exahype2::dg::projectTensorProduct(const Value* const input, Value* const output
 /**
  * Overwrites the flux of every axis with its derivative along that axis. flux stores one block
  * per axis with PaddedNumberOfUnknowns values per node. Item i of the DIMENSIONS times NodesPerFace
- * items differentiates line i % NodesPerFace of axis i / NodesPerFace. The call runs the items
- * firstItem, firstItem + itemStride and so on. A host thread runs its items axis by axis with the
- * node stride of every axis fixed at compile time. On a device, consecutive threads take consecutive
- * items across the axes. The threads of a warp then follow one code path.
+ * items differentiates line i % NodesPerFace of axis i / NodesPerFace. On a device, the call runs
+ * the items firstItem, firstItem + itemStride and so on. Consecutive threads take consecutive items
+ * across the axes, and the threads of a warp then follow one code path. A host thread runs the lines
+ * firstItem, firstItem + itemStride and so on of every axis, axis by axis with the node stride of
+ * every axis fixed at compile time.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -1161,29 +1162,35 @@ exahype2::dg::differentiateFluxInPlace(
   }
 
   const auto derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator);
-  const auto differentiateLine = [&](const int axis, const int line) {
-    const int                       nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis) * FluxStride;
-    const int                       firstNode  = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, line);
-    ComputePrecision* NOALIAS const fluxLine   = flux + axis * AxisStride + firstNode * FluxStride;
-    exahype2::dg::differentiateAlongAxis<FluxStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
-      fluxLine,
-      nodeStride,
-      fluxLine,
-      nodeStride,
-      derivativeWeights,
-      inverseCellSize.getData()[axis]
-    );
+  // Differentiates the lines firstLine, firstLine + lineStride and so on of one axis.
+  // Host: one call per axis with the axis as a std::integral_constant, so the node stride and the
+  // division in getFirstNodeOfLine() are compile-time constants. Each call runs the lines firstItem,
+  // firstItem + itemStride and so on.
+  // Device: one call per item with the axis as a run-time int. The line stride NodesPerFace makes the
+  // loop run the one line of the item.
+  const auto differentiateLines = [&](const auto axis, const int firstLine, const int lineStride) {
+    const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis) * FluxStride;
+    for (int line = firstLine; line < NodesPerFace; line += lineStride) {
+      const int                       firstNode = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, line);
+      ComputePrecision* NOALIAS const fluxLine  = flux + axis * AxisStride + firstNode * FluxStride;
+      exahype2::dg::differentiateAlongAxis<FluxStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
+        fluxLine,
+        nodeStride,
+        fluxLine,
+        nodeStride,
+        derivativeWeights,
+        inverseCellSize.getData()[axis]
+      );
+    }
   };
 
-  COMPILE_IF_ON_HOST(UNROLL(DIMENSIONS) for (int axis = 0; axis < DIMENSIONS; axis++) {
-    const int distanceToAxis  = firstItem < axis * NodesPerFace ? axis * NodesPerFace - firstItem : 0;
-    const int firstItemOnAxis = firstItem + (distanceToAxis + itemStride - 1) / itemStride * itemStride;
-    for (int item = firstItemOnAxis; item < (axis + 1) * NodesPerFace; item += itemStride) {
-      differentiateLine(axis, item - axis * NodesPerFace);
-    }
-  })
+  COMPILE_IF_ON_HOST(
+    differentiateLines(std::integral_constant<int, 0>{}, firstItem, itemStride);
+    differentiateLines(std::integral_constant<int, 1>{}, firstItem, itemStride);
+    if constexpr (DIMENSIONS == 3) { differentiateLines(std::integral_constant<int, 2>{}, firstItem, itemStride); }
+  )
   COMPILE_IF_ON_DEVICE(for (int item = firstItem; item < DIMENSIONS * NodesPerFace; item += itemStride) {
-    differentiateLine(item / NodesPerFace, item % NodesPerFace);
+    differentiateLines(item / NodesPerFace, item % NodesPerFace, NodesPerFace);
   })
 }
 TARGET_DECLARE_END
