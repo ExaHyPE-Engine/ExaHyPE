@@ -46,7 +46,8 @@ buildDependency() {
   source=$(cygpath --mixed "$1")
   shift
   cmake -S "${source}" -B "${source}/build" -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl \
-    -DCMAKE_INSTALL_PREFIX="$(cygpath --mixed "${prefix}")" -DCMAKE_PREFIX_PATH="$(cygpath --mixed "${prefix}")" "$@"
+    -DCMAKE_CXX_COMPILER=cl -DCMAKE_INSTALL_PREFIX="$(cygpath --mixed "${prefix}")" \
+    -DCMAKE_PREFIX_PATH="$(cygpath --mixed "${prefix}")" "$@"
   cmake --build "${source}/build"
   cmake --install "${source}/build"
 }
