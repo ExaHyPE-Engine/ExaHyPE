@@ -47,6 +47,7 @@ namespace {
   constexpr double LinearFluxSpeed    = 0.5;
   constexpr double LinearProductSpeed = 0.25;
   constexpr double LinearSourceRate   = 0.75;
+  constexpr double PartialProduct     = 0.5;
 
   struct FluxTerm {
     template <typename Precision>
@@ -102,6 +103,26 @@ namespace {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         productValues[unknown] += static_cast<Precision>(1 + direction) * stateGradient[unknown];
       }
+    }
+  };
+
+  /**
+   * Writes PartialProduct into the first unknown of every node and axis and leaves the other
+   * unknowns as they are.
+   */
+  struct PartialProductTerm {
+    static INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
+      [[maybe_unused]] const double* NOALIAS const                  state,
+      [[maybe_unused]] const double* NOALIAS const                  stateGradient,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+      [[maybe_unused]] const double                                 timeStamp,
+      [[maybe_unused]] const double                                 timeStepSize,
+      [[maybe_unused]] const int                                    direction,
+      double* NOALIAS const                                         productValues,
+      [[maybe_unused]] const RuntimeParameters&                     parameters
+    ) {
+      productValues[0] = PartialProduct;
     }
   };
 
@@ -172,6 +193,7 @@ namespace {
   struct FluxSolver final : StubLayout, FluxTerm {};
   struct FluxMaterialSolver final : StubLayout, FluxTerm, MaterialTerm {};
   struct ProductSolver final : StubLayout, ProductTerm, RiemannSolverTerm {};
+  struct PartialProductSolver final : StubLayout, PartialProductTerm {};
   struct AuxiliaryFluxSolver final : StubLayout, AuxiliaryFluxTerm {};
   struct AuxiliaryFluxSourceSolver final : StubLayout, AuxiliaryFluxTerm, SourceTerm {};
   struct MarkerSolver final : StubLayout, FluxTerm, ProductTerm, MaterialTerm, SourceTerm {};
@@ -235,6 +257,7 @@ namespace {
   using FluxScratch                     = Predictor<FluxSolver>::Scratch;
   using FluxMaterialScratch             = Predictor<FluxMaterialSolver>::Scratch;
   using ProductScratch                  = Predictor<ProductSolver>::Scratch;
+  using PartialProductScratch           = Predictor<PartialProductSolver>::Scratch;
   using AuxiliaryFluxScratch            = Predictor<AuxiliaryFluxSolver>::Scratch;
   using AuxiliaryFluxSourceScratch      = Predictor<AuxiliaryFluxSourceSolver>::Scratch;
   using MarkerScratch                   = Predictor<MarkerSolver>::Scratch;
@@ -1078,6 +1101,34 @@ UNIT_TEST("A constant state adds an exactly zero nonconservative product") {
       THEN("Every entry of the flux equals zero bitwise") {
         for (int entry = 0; entry < DIMENSIONS * AxisStride; entry++) {
           VALIDATE_EQUALS(flux[entry], 0.0, entry);
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("A product without a flux stores its values and a zero in every lane of the flux it skips") {
+  GIVEN("Basis tables, a varying cell state and a scratch block filled with a marker value") {
+    const Tables tables;
+    double       cellState[CellStateSize];
+    fillVaryingCellState(cellState);
+    std::vector<double> scratch(PartialProductScratch::Size, MarkerValue);
+
+    WHEN("The predictor of a product that writes the first unknown alone runs") {
+      FaceBuffers faces;
+      predict<PartialProductSolver>(tables, cellState, faces, scratch.data());
+      const double* const flux = scratch.data() + PartialProductScratch::FluxOffset;
+
+      // The marker survives in a lane that neither a clear nor the product reaches.
+      THEN("The first unknown stores the product and every other unknown and padding lane stores zero") {
+        for (int axis = 0; axis < DIMENSIONS; axis++) {
+          for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
+            const int base = axis * AxisStride + cellNode * UnknownStride;
+            VALIDATE_NUMERICAL_EQUALS(flux[base], PartialProduct, axis, cellNode);
+            for (int unknown = 1; unknown < UnknownStride; unknown++) {
+              VALIDATE_NUMERICAL_EQUALS(flux[base + unknown], 0.0, axis, cellNode, unknown);
+            }
+          }
         }
       }
     }

@@ -45,6 +45,14 @@ public:
   // exahype2::dg::solveLinearRiemannProblem() reads the face states only.
   static constexpr bool WritesFaceFluxes =
     exahype2::terms::HasRiemannSolver<Derived, ComputePrecision> or exahype2::terms::HasCellPredicate<Derived>;
+  // The flux of Derived writes every unknown of a node, and its padding lanes stay zero through
+  // every pass. Without a flux, the nonconservative product overwrites every lane in every pass.
+  // Without both, no pass writes the flux and a single clear keeps it zero. Only the material
+  // parameter matrix of a solver without both multiplies the cleared flux in every pass.
+  static constexpr bool ClearsFluxEveryPass =
+    not EvaluateFlux and not EvaluateNonconservativeProduct and EvaluateMaterialParameters;
+  static constexpr bool ClearsFluxOnce =
+    EvaluateFlux or (not EvaluateNonconservativeProduct and not EvaluateMaterialParameters);
 
   struct Scratch final {
     static constexpr int StateSize             = CellLayout::PaddedNumberOfData * CellLayout::NodesPerCell;
@@ -91,6 +99,7 @@ private:
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void initialiseState(
     ComputePrecision* NOALIAS       state,
+    ComputePrecision* NOALIAS       timeAveragedState,
     const StoragePrecision* NOALIAS cellState,
     const TeamWorkers&              workers = TeamWorkers{}
   );
@@ -114,15 +123,10 @@ private:
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void addPointSourcesToState(
     ComputePrecision* NOALIAS       state,
+    ComputePrecision* NOALIAS       timeAveragedState,
     const ComputePrecision* NOALIAS pointSourceValues,
     const ComputePrecision* NOALIAS quadratureWeights,
     double                          timeStepSize,
-    const TeamWorkers&              workers = TeamWorkers{}
-  );
-
-  static INLINE_METHOD GPU_CALLABLE_METHOD void seedTimeAveragedState(
-    ComputePrecision* NOALIAS       timeAveragedState,
-    const ComputePrecision* NOALIAS state,
     const TeamWorkers&              workers = TeamWorkers{}
   );
 
@@ -166,34 +170,20 @@ private:
     const TeamWorkers&                           workers = TeamWorkers{}
   );
 
-  static INLINE_METHOD GPU_CALLABLE_METHOD void overwriteStateWithLinearSource(
+  static INLINE_METHOD GPU_CALLABLE_METHOD void advanceTaylorCoefficient(
     ComputePrecision* NOALIAS                    state,
+    ComputePrecision* NOALIAS                    timeAveragedState,
+    const ComputePrecision* NOALIAS              flux,
+    const ComputePrecision* NOALIAS              pointSourceValues,
+    const ComputePrecision* NOALIAS              derivativeCoefficients,
+    int                                          numberOfPointSources,
+    ComputePrecision                             timeAverageFactor,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters,
     const TeamWorkers&                           workers = TeamWorkers{}
-  );
-
-  static INLINE_METHOD GPU_CALLABLE_METHOD void addFluxesToTimeDerivative(
-    ComputePrecision* NOALIAS       state,
-    const ComputePrecision* NOALIAS flux,
-    const TeamWorkers&              workers = TeamWorkers{}
-  );
-
-  static INLINE_METHOD GPU_CALLABLE_METHOD void addPointSourceDerivativeToState(
-    ComputePrecision* NOALIAS       state,
-    const ComputePrecision* NOALIAS pointSourceValues,
-    const ComputePrecision* NOALIAS derivativeCoefficients,
-    const TeamWorkers&              workers = TeamWorkers{}
-  );
-
-  static INLINE_METHOD GPU_CALLABLE_METHOD void accumulateTimeAveragedState(
-    ComputePrecision* NOALIAS       timeAveragedState,
-    const ComputePrecision* NOALIAS state,
-    ComputePrecision                timeAverageFactor,
-    const TeamWorkers&              workers = TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void addPointSourcesToTimeAveragedFlux(
