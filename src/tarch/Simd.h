@@ -173,14 +173,26 @@ namespace tarch {
  * - If an outer loop also calls a function or writes into an array that the SIMD loop then reads:
  *   use SIMD_FOR(). The operation blocks vectorisation on the enclosing loop, and the compiler's
  *   own unrolling keeps the values written in registers instead of reloading them.
+ *   If the compiler can inline the function (user functions with LTO), add NO_SIMD_FOR().
  *
- * Both macros are empty in a build with PEANO_WITH_FPE and in the spir64 device pass.
+ * NO_SIMD_FOR(clauses...) prevents vectorisation of the loop that follows (`omp simd simdlen(1)`).
+ * Use it on an outer loop if the inner loop should be the one vectorised. Arrays that every
+ * iteration overwrites need private().
+ *
+ * All three macros are empty in a build with PEANO_WITH_FPE and in the spir64 device pass.
  */
 #if defined(PEANO_WITH_FPE) or defined(__SPIR__) or defined(__SPIRV__)
 #define SIMD_FOR(T, TripCount, ...)
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...)
+#define NO_SIMD_FOR(...)
 #else
 #define SIMD_FOR(T, TripCount, ...) _PRAGMA(omp simd __VA_ARGS__ simdlen(::tarch::SimdLength<T, TripCount>))
+// Clang reads simdlen(1) alone as a request to interleave and warns if it cannot.
+#if defined(__clang__)
+#define NO_SIMD_FOR(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(1)) _PRAGMA(clang loop interleave_count(1))
+#else
+#define NO_SIMD_FOR(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(1))
+#endif
 #if defined(__clang__) \
   and not( \
     defined(__CUDA_ARCH__) or defined(__HIP_DEVICE_COMPILE__) or defined(__NVPTX__) or defined(__AMDGCN__) \

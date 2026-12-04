@@ -288,10 +288,12 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::subtractTimeAveragedVo
 
   [[maybe_unused]] ComputePrecision nodeSource[UnknownStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
 
+  NO_SIMD_FOR(private(nodeSource))
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
     if constexpr (AccumulatesSource) {
       sourceOfNode(cellNode, nodeSource);
     }
+    SIMD_FOR(ComputePrecision, CellLayout::NumberOfUnknowns)
     for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
       auto update = static_cast<ComputePrecision>(0);
       if constexpr (AccumulatesFlux) {

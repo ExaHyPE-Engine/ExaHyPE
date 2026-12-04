@@ -274,6 +274,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::initialiseState(
   const StoragePrecision* NOALIAS const cellState,
   const TeamWorkers&                    workers
 ) {
+  NO_SIMD_FOR()
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
     ComputePrecision* NOALIAS const localState   = state + cellNode * CellLayout::PaddedNumberOfData;
     ComputePrecision* NOALIAS const localAverage = timeAveragedState + cellNode * CellLayout::PaddedNumberOfData;
@@ -281,6 +282,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::initialiseState(
       localState[value]   = static_cast<ComputePrecision>(0);
       localAverage[value] = static_cast<ComputePrecision>(0);
     }
+    SIMD_FOR(ComputePrecision, CellLayout::NumberOfData)
     for (int value = 0; value < CellLayout::NumberOfData; value++) {
       const auto initial  = static_cast<ComputePrecision>(cellState[cellNode * CellLayout::NumberOfData + value]);
       localState[value]   = initial;
@@ -542,50 +544,68 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
   const auto       derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator);
   ComputePrecision productValues[FluxStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
 
-  const auto addProductOfLine = [&](const int firstNode, const int nodeStrideAlongAxis, const int axis) {
-    for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
-      const int cellNode = firstNode + lineNode * nodeStrideAlongAxis;
-      for (int unknown = 0; unknown < FluxStride; unknown++) {
-        productValues[unknown] = static_cast<ComputePrecision>(0);
-      }
-      Derived::nonconservativeProduct(
-        state + cellNode * StateStride,
-        lineGradient + lineNode * FluxStride,
-        cellCentre,
-        cellSize,
-        timeStamp,
-        timeStepSize,
-        axis,
-        productValues,
-        parameters
+  // Differentiates the lines firstLine, firstLine + lineStride and so on of one axis and adds their
+  // products.
+  // Host: one call per axis with the axis as a std::integral_constant, so the node stride, the
+  // division in getFirstNodeOfLine() and the normal of the product are compile-time constants. Each
+  // call runs the lines workers.thread, workers.thread + workers.threads and so on.
+  // Device: one call per item with the axis as a run-time int. The line stride NodesPerFace makes the
+  // loop run the one line of the item.
+  const auto addProductOfLines = [&](const auto axis, const int firstLine, const int lineStride) {
+    const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis);
+    for (int line = firstLine; line < CellLayout::NodesPerFace; line += lineStride) {
+      const int firstNode = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, line);
+      exahype2::dg::differentiateAlongAxis<FluxStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
+        lineGradient,
+        FluxStride,
+        state + firstNode * StateStride,
+        nodeStride * StateStride,
+        derivativeWeights,
+        inverseCellSize(axis)
       );
-      // The product starts from zero in every lane, so the lanes it leaves keep a zero.
-      SIMD_FOR(ComputePrecision, FluxStride, aligned(productValues : PEANO_WITH_ALIGNMENT))
-      for (int unknown = 0; unknown < FluxStride; unknown++) {
-        const int entry = cellNode * FluxStride + unknown + axis * AxisStride;
-        if constexpr (EvaluateFlux) {
-          flux[entry] += productValues[unknown];
-        } else {
-          flux[entry] = productValues[unknown];
+      NO_SIMD_FOR(private(productValues))
+      for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
+        const int cellNode = firstNode + lineNode * nodeStride;
+        for (int unknown = 0; unknown < FluxStride; unknown++) {
+          productValues[unknown] = static_cast<ComputePrecision>(0);
+        }
+        Derived::nonconservativeProduct(
+          state + cellNode * StateStride,
+          lineGradient + lineNode * FluxStride,
+          cellCentre,
+          cellSize,
+          timeStamp,
+          timeStepSize,
+          axis,
+          productValues,
+          parameters
+        );
+        // The product starts from zero in every lane, so the lanes it leaves keep a zero.
+        SIMD_FOR(ComputePrecision, FluxStride, aligned(productValues : PEANO_WITH_ALIGNMENT))
+        for (int unknown = 0; unknown < FluxStride; unknown++) {
+          const int entry = cellNode * FluxStride + unknown + axis * AxisStride;
+          if constexpr (EvaluateFlux) {
+            flux[entry] += productValues[unknown];
+          } else {
+            flux[entry] = productValues[unknown];
+          }
         }
       }
     }
   };
 
-  for (int item = workers.thread; item < DIMENSIONS * CellLayout::NodesPerFace; item += workers.threads) {
-    const int axis       = item / CellLayout::NodesPerFace;
-    const int firstNode  = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, item % CellLayout::NodesPerFace);
-    const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis);
-    exahype2::dg::differentiateAlongAxis<FluxStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
-      lineGradient,
-      FluxStride,
-      state + firstNode * StateStride,
-      nodeStride * StateStride,
-      derivativeWeights,
-      inverseCellSize(axis)
-    );
-    addProductOfLine(firstNode, nodeStride, axis);
-  }
+  COMPILE_IF_ON_HOST(
+    addProductOfLines(std::integral_constant<int, 0>{}, workers.thread, workers.threads);
+    addProductOfLines(std::integral_constant<int, 1>{}, workers.thread, workers.threads);
+    if constexpr (DIMENSIONS == 3) {
+      addProductOfLines(std::integral_constant<int, 2>{}, workers.thread, workers.threads);
+    }
+  )
+  COMPILE_IF_ON_DEVICE(
+    for (int item = workers.thread; item < DIMENSIONS * CellLayout::NodesPerFace; item += workers.threads) {
+      addProductOfLines(item / CellLayout::NodesPerFace, item % CellLayout::NodesPerFace, CellLayout::NodesPerFace);
+    }
+  )
 }
 
 /**
