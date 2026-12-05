@@ -24,7 +24,10 @@ namespace exahype2::dg {
   struct BasisTables;
 
   template <int NodesPerAxis, typename ComputePrecision>
-  struct DerivativeWeightsOfNodePairs;
+  struct DerivativeWeights;
+
+  template <int NodesPerAxis, typename ComputePrecision>
+  struct CellDerivativeWeights;
 
   template <int InputDofs, int OutputDofs, typename Value>
   struct ProjectionWeightsOfDofPairs;
@@ -137,8 +140,16 @@ namespace exahype2::dg {
   );
 
   template <int NodesPerAxis, typename ComputePrecision>
-  INLINE_METHOD GPU_CALLABLE_METHOD DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
-  getDerivativeWeightsOfNodePairs(const ComputePrecision* NOALIAS derivativeOperator);
+  INLINE_METHOD GPU_CALLABLE_METHOD DerivativeWeights<NodesPerAxis, ComputePrecision> getDerivativeWeights(
+    const ComputePrecision* NOALIAS derivativeOperator,
+    ComputePrecision                scaling = static_cast<ComputePrecision>(1)
+  );
+
+  template <int NodesPerAxis, typename ComputePrecision>
+  INLINE_METHOD GPU_CALLABLE_METHOD CellDerivativeWeights<NodesPerAxis, ComputePrecision> getCellDerivativeWeights(
+    const ComputePrecision* NOALIAS                        derivativeOperator,
+    const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize
+  );
 
   template <int InputDofs, int OutputDofs, typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>
@@ -153,11 +164,11 @@ namespace exahype2::dg {
     typename... Scalings
   >
   INLINE_METHOD GPU_CALLABLE_METHOD void differentiateAlongAxis(
-    ResultPrecision*                                                             result,
-    int                                                                          resultStride,
-    const ComputePrecision*                                                      values,
-    int                                                                          valueStride,
-    const DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& NOALIAS derivativeWeights,
+    ResultPrecision*                                                  result,
+    int                                                               resultStride,
+    const ComputePrecision*                                           values,
+    int                                                               valueStride,
+    const DerivativeWeights<NumberOfNodes, ComputePrecision>& NOALIAS derivativeWeights,
     const Scalings... scalings
   );
 
@@ -288,11 +299,10 @@ namespace exahype2::dg {
 
   template <typename Derived, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD void differentiateFluxInPlace(
-    ComputePrecision* NOALIAS                              flux,
-    const ComputePrecision* NOALIAS                        derivativeOperator,
-    const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
-    int                                                    firstItem  = 0,
-    int                                                    itemStride = 1
+    ComputePrecision* NOALIAS                                                    flux,
+    const CellDerivativeWeights<Derived::DGOrder + 1, ComputePrecision>& NOALIAS derivativeWeights,
+    int                                                                          firstItem  = 0,
+    int                                                                          itemStride = 1
   );
 } // namespace exahype2::dg
 
@@ -317,17 +327,21 @@ struct exahype2::dg::PaddedLayout final {
 };
 
 /**
- * Stores the derivative operator of a line in the sums and differences of its mirror node pairs.
- * Entry [i][p] of sumWeights is half the sum of the weights of the nodes p and NodesPerAxis - 1 - p
- * in row i of the operator. Entry [i][p] of differenceWeights is half their difference.
+ * Stores the derivative operator of a line, possibly times a scaling. Entry [i][j] of nodeWeights
+ * is the weight of node j in row i.
  */
 template <int NodesPerAxis, typename ComputePrecision>
-struct exahype2::dg::DerivativeWeightsOfNodePairs final {
-  static constexpr int Pairs     = NodesPerAxis / 2;
-  static constexpr int PairSlots = Pairs > 0 ? Pairs : 1;
+struct exahype2::dg::DerivativeWeights final {
+  ComputePrecision nodeWeights[NodesPerAxis][NodesPerAxis]{};
+};
 
-  ComputePrecision sumWeights[NodesPerAxis][PairSlots]{};
-  ComputePrecision differenceWeights[NodesPerAxis][PairSlots]{};
+/**
+ * Stores the weights of the derivative operator of a line times the inverse cell size of every axis,
+ * one table per axis. A cell builds them once and differentiates along every axis without a scaling.
+ */
+template <int NodesPerAxis, typename ComputePrecision>
+struct exahype2::dg::CellDerivativeWeights final {
+  DerivativeWeights<NodesPerAxis, ComputePrecision> axes[DIMENSIONS]{};
 };
 
 /**

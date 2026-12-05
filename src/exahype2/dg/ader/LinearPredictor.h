@@ -147,16 +147,15 @@ private:
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void addNonconservativeProduct(
-    ComputePrecision* NOALIAS                              flux,
-    const ComputePrecision* NOALIAS                        state,
-    const ComputePrecision* NOALIAS                        derivativeOperator,
-    const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
-    const tarch::la::Vector<DIMENSIONS, double>&           cellCentre,
-    const tarch::la::Vector<DIMENSIONS, double>&           cellSize,
-    double                                                 timeStamp,
-    double                                                 timeStepSize,
-    const typename Derived::RuntimeParameters&             parameters,
-    const TeamWorkers&                                     workers = TeamWorkers{}
+    ComputePrecision* NOALIAS                                                              flux,
+    const ComputePrecision* NOALIAS                                                        state,
+    const exahype2::dg::CellDerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>& derivativeWeights,
+    const tarch::la::Vector<DIMENSIONS, double>&                                           cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>&                                           cellSize,
+    double                                                                                 timeStamp,
+    double                                                                                 timeStepSize,
+    const typename Derived::RuntimeParameters&                                             parameters,
+    const TeamWorkers&                                                                     workers = TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void applyMaterialParameterMatrix(

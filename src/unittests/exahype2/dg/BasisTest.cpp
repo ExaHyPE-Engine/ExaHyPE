@@ -410,7 +410,8 @@ namespace {
 
   /**
    * Counts the entries of the derivative of a line reflected along its axis, with and without its
-   * sign swapped, that differ from the reflected derivative with the opposite sign change.
+   * sign swapped, that differ from the reflected derivative with the opposite sign change by more
+   * than a rounding tolerance relative to the largest derivative of the line.
    */
   template <int Nodes>
   int countReflectedDerivativeMismatches(const double* const operatorMatrix) {
@@ -426,7 +427,7 @@ namespace {
         }
       }
 
-      const auto derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<Nodes>(operatorMatrix);
+      const auto derivativeWeights = exahype2::dg::getDerivativeWeights<Nodes>(operatorMatrix);
       double     derivative[Nodes * Entries];
       double     reflectedDerivative[Nodes * Entries];
       exahype2::dg::differentiateAlongAxis<Entries, Nodes, true, double, double>(
@@ -445,9 +446,16 @@ namespace {
         derivativeWeights,
         0.5
       );
+      constexpr double RelativeTolerance = 1.0e-12;
+      double           largestDerivative = 0.0;
+      for (int value = 0; value < Nodes * Entries; value++) {
+        largestDerivative = std::max(largestDerivative, std::abs(derivative[value]));
+      }
       for (int node = 0; node < Nodes; node++) {
         for (int entry = 0; entry < Entries; entry++) {
-          if (reflectedDerivative[(Nodes - 1 - node) * Entries + entry] != -sign * derivative[node * Entries + entry]) {
+          const double difference =
+            reflectedDerivative[(Nodes - 1 - node) * Entries + entry] + sign * derivative[node * Entries + entry];
+          if (std::abs(difference) > RelativeTolerance * largestDerivative) {
             mismatches++;
           }
         }
@@ -618,7 +626,7 @@ namespace {
         Entries,
         values + line * Nodes * Entries,
         Entries,
-        exahype2::dg::getDerivativeWeightsOfNodePairs<Nodes>(derivativeOperator),
+        exahype2::dg::getDerivativeWeights<Nodes>(derivativeOperator),
         1.5,
         0.25
       );
@@ -1296,33 +1304,6 @@ UNIT_TEST("The operator along an axis rounds the product of doubles once into a 
   }
 }
 
-UNIT_TEST("The half sum and the half difference of the weights of a mirror node pair recombine to both weights") {
-  GIVEN("The derivative operator and its weights of the mirror node pairs") {
-    const DerivativeOperator derivativeOperator;
-    const auto               derivativeWeights =
-      exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator.entries);
-
-    THEN("The sum weight plus and minus the difference weight returns the operator entries of both nodes") {
-      for (int row = 0; row < NodesPerAxis; row++) {
-        for (int pair = 0; pair < NodesPerAxis / 2; pair++) {
-          VALIDATE_NUMERICAL_EQUALS(
-            derivativeWeights.sumWeights[row][pair] + derivativeWeights.differenceWeights[row][pair],
-            derivativeOperator.entries[row * NodesPerAxis + pair],
-            row,
-            pair
-          );
-          VALIDATE_NUMERICAL_EQUALS(
-            derivativeWeights.sumWeights[row][pair] - derivativeWeights.differenceWeights[row][pair],
-            derivativeOperator.entries[row * NodesPerAxis + NodesPerAxis - 1 - pair],
-            row,
-            pair
-          );
-        }
-      }
-    }
-  }
-}
-
 UNIT_TEST("The derivative of a constant line is zero bitwise") {
   GIVEN("The derivative operator, a line of constants without an exact binary representation and a result of sevens") {
     const DerivativeOperator derivativeOperator;
@@ -1345,7 +1326,7 @@ UNIT_TEST("The derivative of a constant line is zero bitwise") {
         NumberOfEntries,
         values,
         NumberOfEntries,
-        exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator.entries),
+        exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator.entries),
         3.7,
         1.0 / 0.3
       );
@@ -1359,10 +1340,9 @@ UNIT_TEST("The derivative of a constant line is zero bitwise") {
   }
 }
 
-UNIT_TEST("The derivative along an axis acts on the differences from the centre node") {
-  GIVEN("A falling line, its differences from its centre node and two results counting up from five") {
+UNIT_TEST("The derivative along an axis acts on the differences from the first node") {
+  GIVEN("A falling line, its differences from its first node and two results counting up from five") {
     const DerivativeOperator derivativeOperator;
-    constexpr int            CentreNode = NodesPerAxis / 2;
 
     double values[NodesPerAxis * NumberOfEntries];
     for (int node = 0; node < NodesPerAxis; node++) {
@@ -1373,8 +1353,7 @@ UNIT_TEST("The derivative along an axis acts on the differences from the centre 
     double differences[NodesPerAxis * NumberOfEntries];
     for (int node = 0; node < NodesPerAxis; node++) {
       for (int entry = 0; entry < NumberOfEntries; entry++) {
-        differences[node * NumberOfEntries + entry] =
-          values[node * NumberOfEntries + entry] - values[CentreNode * NumberOfEntries + entry];
+        differences[node * NumberOfEntries + entry] = values[node * NumberOfEntries + entry] - values[entry];
       }
     }
 
@@ -1391,7 +1370,7 @@ UNIT_TEST("The derivative along an axis acts on the differences from the centre 
         NumberOfEntries,
         values,
         NumberOfEntries,
-        exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator.entries),
+        exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator.entries),
         0.25
       );
       exahype2::dg::applyOperatorAlongAxis<
@@ -1431,9 +1410,8 @@ UNIT_TEST("The derivative along an axis acts on the differences from the centre 
 UNIT_TEST("A derivative that overwrites or accumulates into its own line returns the bits of one into another buffer") {
   GIVEN("The weights of the derivative operator and a line whose values are not dyadic") {
     const DerivativeOperator derivativeOperator;
-    const auto               derivativeWeights =
-      exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator.entries);
-    double values[NodesPerAxis * NumberOfEntries];
+    const auto derivativeWeights = exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator.entries);
+    double     values[NodesPerAxis * NumberOfEntries];
     for (int node = 0; node < NodesPerAxis; node++) {
       for (int entry = 0; entry < NumberOfEntries; entry++) {
         values[node * NumberOfEntries + entry] = 1.0 / 7.0 * (1 + entry) + 0.3 * node * node - 0.1 * entry * node;
@@ -1491,7 +1469,7 @@ UNIT_TEST("A derivative that overwrites or accumulates into its own line returns
   }
 }
 
-UNIT_TEST("The derivative of a reflected line is the reflected derivative with the opposite sign change bitwise") {
+UNIT_TEST("The derivative of a reflected line is the reflected derivative with the opposite sign up to rounding") {
   GIVEN("Derivative operators of two to five nodes that the reflection of their rows and columns negates") {
     constexpr double TwoNodeOperator[4]   = {-1.1, 1.1, -1.1, 1.1};
     constexpr double ThreeNodeOperator[9] = {-1.7, 2.3, -0.6, -0.45, 0.0, 0.45, 0.6, -2.3, 1.7};
@@ -1506,7 +1484,7 @@ UNIT_TEST("The derivative of a reflected line is the reflected derivative with t
       const int fourNodeMismatches  = countReflectedDerivativeMismatches<4>(FourNodeOperator);
       const int fiveNodeMismatches  = countReflectedDerivativeMismatches<5>(FiveNodeOperator);
 
-      THEN("Every entry of every reflected derivative is the negated or kept entry of the derivative bitwise") {
+      THEN("Every entry of every reflected derivative is the negated or kept entry of the derivative up to rounding") {
         VALIDATE_EQUALS(twoNodeMismatches, 0);
         VALIDATE_EQUALS(threeNodeMismatches, 0);
         VALIDATE_EQUALS(fourNodeMismatches, 0);
@@ -1722,7 +1700,10 @@ UNIT_TEST("A flux that is linear along its own axis differentiates to its consta
     }
 
     WHEN("The test differentiates the flux in place") {
-      exahype2::dg::differentiateFluxInPlace<Order2Layout>(flux, derivativeOperator.entries, inverseCellSize);
+      exahype2::dg::differentiateFluxInPlace<Order2Layout>(
+        flux,
+        exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize)
+      );
 
       THEN("Every unknown equals its slope times the inverse extent and every padding entry equals zero") {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -1768,7 +1749,10 @@ UNIT_TEST("A flux that is constant along every axis differentiates to zeros bitw
     }
 
     WHEN("The test differentiates the flux in place") {
-      exahype2::dg::differentiateFluxInPlace<Order2Layout>(flux, derivativeOperator.entries, inverseCellSize);
+      exahype2::dg::differentiateFluxInPlace<Order2Layout>(
+        flux,
+        exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize)
+      );
 
       THEN("Every entry of the flux is zero") {
         for (int entry = 0; entry < DIMENSIONS * FluxAxisStride; entry++) {
@@ -1802,15 +1786,11 @@ UNIT_TEST("Two calls over alternate lines differentiate the flux bitwise like on
     std::copy(std::begin(wholeFlux), std::end(wholeFlux), std::begin(alternateFlux));
 
     WHEN("One call differentiates the first copy and two calls over alternate lines differentiate the second") {
-      exahype2::dg::differentiateFluxInPlace<Order2Layout>(wholeFlux, derivativeOperator.entries, inverseCellSize);
+      const auto derivativeWeights =
+        exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize);
+      exahype2::dg::differentiateFluxInPlace<Order2Layout>(wholeFlux, derivativeWeights);
       for (int firstItem = 0; firstItem < 2; firstItem++) {
-        exahype2::dg::differentiateFluxInPlace<Order2Layout>(
-          alternateFlux,
-          derivativeOperator.entries,
-          inverseCellSize,
-          firstItem,
-          2
-        );
+        exahype2::dg::differentiateFluxInPlace<Order2Layout>(alternateFlux, derivativeWeights, firstItem, 2);
       }
 
       THEN("Both copies store the same bits") {

@@ -34,9 +34,10 @@ TARGET_DECLARE
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::NonlinearPredictor final {
 public:
-  using CellLayout        = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
-  using Tables            = exahype2::dg::BasisTables<ComputePrecision>;
-  using DerivativeWeights = exahype2::dg::DerivativeWeightsOfNodePairs<CellLayout::NodesPerAxis, ComputePrecision>;
+  using CellLayout            = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
+  using Tables                = exahype2::dg::BasisTables<ComputePrecision>;
+  using DerivativeWeights     = exahype2::dg::DerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>;
+  using CellDerivativeWeights = exahype2::dg::CellDerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>;
 
   static constexpr bool EvaluateDiffusiveFlux = exahype2::terms::HasDiffusiveFlux<Derived, ComputePrecision>;
   static constexpr bool EvaluateFlux = exahype2::terms::HasFlux<Derived, ComputePrecision> or EvaluateDiffusiveFlux;
@@ -140,12 +141,11 @@ private:
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void computeSpaceTimeGradient(
-    ComputePrecision* NOALIAS                              stateGradient,
-    const ComputePrecision* NOALIAS                        spaceTimeState,
-    const DerivativeWeights&                               derivativeWeights,
-    const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
-    int                                                    timeNode,
-    const TeamWorkers&                                     workers = TeamWorkers{}
+    ComputePrecision* NOALIAS       stateGradient,
+    const ComputePrecision* NOALIAS spaceTimeState,
+    const CellDerivativeWeights&    derivativeWeights,
+    int                             timeNode,
+    const TeamWorkers&              workers = TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void evaluateSpaceTimeFlux(

@@ -312,20 +312,40 @@ exahype2::dg::applyOperatorAlongAxis(
   }
 }
 
+/**
+ * Returns the weights of derivativeOperator times scaling.
+ */
 template <int NodesPerAxis, typename ComputePrecision>
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
-exahype2::dg::getDerivativeWeightsOfNodePairs(const ComputePrecision* NOALIAS const derivativeOperator) {
-  using Weights = exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>;
+INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::DerivativeWeights<NodesPerAxis, ComputePrecision>
+exahype2::dg::getDerivativeWeights(
+  const ComputePrecision* NOALIAS const derivativeOperator,
+  const ComputePrecision                scaling
+) {
+  using Weights = exahype2::dg::DerivativeWeights<NodesPerAxis, ComputePrecision>;
 
   Weights weights{};
   for (int targetNode = 0; targetNode < NodesPerAxis; targetNode++) {
     const ComputePrecision* NOALIAS const operatorRow = derivativeOperator + targetNode * NodesPerAxis;
-    for (int pair = 0; pair < Weights::Pairs; pair++) {
-      const ComputePrecision lowerWeight          = operatorRow[pair];
-      const ComputePrecision upperWeight          = operatorRow[NodesPerAxis - 1 - pair];
-      weights.sumWeights[targetNode][pair]        = static_cast<ComputePrecision>(0.5) * (lowerWeight + upperWeight);
-      weights.differenceWeights[targetNode][pair] = static_cast<ComputePrecision>(0.5) * (lowerWeight - upperWeight);
+    for (int sourceNode = 0; sourceNode < NodesPerAxis; sourceNode++) {
+      weights.nodeWeights[targetNode][sourceNode] = scaling * operatorRow[sourceNode];
     }
+  }
+  return weights;
+}
+
+/**
+ * Returns the weights of derivativeOperator times the inverse cell size of every axis.
+ */
+template <int NodesPerAxis, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::CellDerivativeWeights<NodesPerAxis, ComputePrecision>
+exahype2::dg::getCellDerivativeWeights(
+  const ComputePrecision* NOALIAS const                  derivativeOperator,
+  const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize
+) {
+  exahype2::dg::CellDerivativeWeights<NodesPerAxis, ComputePrecision> weights{};
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    ASSERTION(inverseCellSize(axis) > 0.0, inverseCellSize, axis);
+    weights.axes[axis] = exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator, inverseCellSize(axis));
   }
   return weights;
 }
@@ -364,10 +384,9 @@ exahype2::dg::getProjectionWeightsOfDofPairs(const Value* NOALIAS const matrix) 
  * Applies the derivative operator of derivativeWeights along one line of nodes and multiplies every
  * difference by the scaling factors in argument order. The nodes of the line start valueStride
  * values apart in values and resultStride values apart in result. NumberOfEntries is a padded
- * count of ComputePrecision. A constant line returns exact
- * zeros. A reflection of the line negates and reflects the result bitwise when the operator is its own negated mirror
- * image. result may equal values with an equal stride. Every entry reads its values at all nodes of the line before it
- * writes its first result.
+ * count of ComputePrecision. A constant line returns exact zeros. result may equal values with an
+ * equal stride. Every entry reads its values at all nodes of the line before it writes its first
+ * result.
  */
 template <
   int  NumberOfEntries,
@@ -379,15 +398,14 @@ template <
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::differentiateAlongAxis(
-  ResultPrecision* const                                                                     result,
-  const int                                                                                  resultStride,
-  const ComputePrecision* const                                                              values,
-  const int                                                                                  valueStride,
-  const exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& NOALIAS derivativeWeights,
+  ResultPrecision* const                                                          result,
+  const int                                                                       resultStride,
+  const ComputePrecision* const                                                   values,
+  const int                                                                       valueStride,
+  const exahype2::dg::DerivativeWeights<NumberOfNodes, ComputePrecision>& NOALIAS derivativeWeights,
   const Scalings... scalings
 ) {
   using AccumulatePrecision = std::common_type_t<ResultPrecision, ComputePrecision>;
-  using Weights             = exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>;
 
   static_assert(
     tarch::isPaddedForSimd<ComputePrecision>(NumberOfEntries),
@@ -400,32 +418,23 @@ exahype2::dg::differentiateAlongAxis(
     valueStride
   );
 
-  // The vector loop keeps every node of the line in registers. A compiler vectorises the innermost
-  // loop only. The unroll hints unroll the loops over the nodes up to the node count of the highest
-  // ADER-DG order. A reflection of the axis maps the centre node onto itself. An even node count has two
-  // centre nodes that swap under the reflection. Their mean swaps its sign with the values. The
-  // difference of the centre node of an odd node count is zero.
-  constexpr int CentreNode = NumberOfNodes / 2;
+  // The rows of the operator sum to zero, so the derivative of the differences to the first node is
+  // the derivative of the values. The difference of the first node is zero and drops out, and a
+  // constant line gives zero differences. The vector loop keeps the differences of the line in
+  // registers. A compiler vectorises the innermost loop only. The unroll hints unroll the loops over
+  // the nodes up to the node count of the highest ADER-DG order.
+  constexpr int DifferenceSlots = NumberOfNodes > 1 ? NumberOfNodes - 1 : 1;
   SIMD_FOR(ComputePrecision, NumberOfEntries)
   for (int entry = 0; entry < NumberOfEntries; entry++) {
-    ComputePrecision reference = values[CentreNode * valueStride + entry];
-    if constexpr (NumberOfNodes % 2 == 0) {
-      reference = static_cast<ComputePrecision>(0.5) * (values[(CentreNode - 1) * valueStride + entry] + reference);
-    }
-
-    ComputePrecision pairSums[Weights::PairSlots];
-    ComputePrecision pairDifferences[Weights::PairSlots];
+    const ComputePrecision reference = values[entry];
+    ComputePrecision       differences[DifferenceSlots];
     UNROLL(16)
-    for (int pair = 0; pair < Weights::Pairs; pair++) {
+    for (int sourceNode = 1; sourceNode < NumberOfNodes; sourceNode++) {
       // productRoundedOnce() rounds every scaled difference on its own. A device compiler then cannot
-      // fuse the last scaling of one node of the pair into the sum.
-      ComputePrecision lower = values[pair * valueStride + entry] - reference;
-      ComputePrecision upper = values[(NumberOfNodes - 1 - pair) * valueStride + entry] - reference;
-      ((lower = tarch::la::productRoundedOnce(lower, static_cast<ComputePrecision>(scalings)),
-        upper = tarch::la::productRoundedOnce(upper, static_cast<ComputePrecision>(scalings))),
-       ...);
-      pairSums[pair]        = lower + upper;
-      pairDifferences[pair] = lower - upper;
+      // fuse a scaling into the derivative.
+      ComputePrecision difference = values[sourceNode * valueStride + entry] - reference;
+      ((difference = tarch::la::productRoundedOnce(difference, static_cast<ComputePrecision>(scalings))), ...);
+      differences[sourceNode - 1] = difference;
     }
 
     UNROLL(16)
@@ -435,12 +444,10 @@ exahype2::dg::differentiateAlongAxis(
         accumulator = static_cast<AccumulatePrecision>(result[targetNode * resultStride + entry]);
       }
       UNROLL(16)
-      for (int pair = 0; pair < Weights::Pairs; pair++) {
-        accumulator = accumulator
-          + static_cast<AccumulatePrecision>(pairSums[pair] * derivativeWeights.sumWeights[targetNode][pair]);
+      for (int sourceNode = 1; sourceNode < NumberOfNodes; sourceNode++) {
         accumulator = accumulator
           + static_cast<AccumulatePrecision>(
-                        pairDifferences[pair] * derivativeWeights.differenceWeights[targetNode][pair]
+                        differences[sourceNode - 1] * derivativeWeights.nodeWeights[targetNode][sourceNode]
           );
       }
       result[targetNode * resultStride + entry] = static_cast<ResultPrecision>(accumulator);
@@ -473,7 +480,7 @@ exahype2::dg::computeNodalGradients(
     }
   }
 
-  const auto derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator);
+  const auto derivativeWeights = exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator);
   UNROLL(DIMENSIONS)
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     ASSERTION(cellSize(axis) > 0.0, cellSize);
@@ -1134,21 +1141,21 @@ exahype2::dg::projectTensorProduct(const Value* const input, Value* const output
 
 /**
  * Overwrites the flux of every axis with its derivative along that axis. flux stores one block
- * per axis with PaddedNumberOfUnknowns values per node. Item i of the DIMENSIONS times NodesPerFace
- * items differentiates line i % NodesPerFace of axis i / NodesPerFace. On a device, the call runs
- * the items firstItem, firstItem + itemStride and so on. Consecutive threads take consecutive items
- * across the axes, and the threads of a warp then follow one code path. A host thread runs the lines
- * firstItem, firstItem + itemStride and so on of every axis, axis by axis with the node stride of
- * every axis fixed at compile time.
+ * per axis with PaddedNumberOfUnknowns values per node. derivativeWeights holds the weights times
+ * the inverse cell size of every axis (see getCellDerivativeWeights()). Item i of the DIMENSIONS
+ * times NodesPerFace items differentiates line i % NodesPerFace of axis i / NodesPerFace. On a
+ * device, the call runs the items firstItem, firstItem + itemStride and so on. Consecutive threads
+ * take consecutive items across the axes, and the threads of a warp then follow one code path. A
+ * host thread runs the lines firstItem, firstItem + itemStride and so on of every axis, axis by axis
+ * with the node stride of every axis fixed at compile time.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::differentiateFluxInPlace(
-  ComputePrecision* NOALIAS const                        flux,
-  const ComputePrecision* NOALIAS const                  derivativeOperator,
-  const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
-  const int                                              firstItem,
-  const int                                              itemStride
+  ComputePrecision* NOALIAS const                                                            flux,
+  const exahype2::dg::CellDerivativeWeights<Derived::DGOrder + 1, ComputePrecision>& NOALIAS derivativeWeights,
+  const int                                                                                  firstItem,
+  const int                                                                                  itemStride
 ) {
   using CellLayout           = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
   constexpr int NodesPerAxis = CellLayout::NodesPerAxis;
@@ -1157,11 +1164,7 @@ exahype2::dg::differentiateFluxInPlace(
   constexpr int AxisStride   = CellLayout::NodesPerCell * FluxStride;
 
   ASSERTION(firstItem >= 0 and itemStride > 0, firstItem, itemStride);
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    ASSERTION(inverseCellSize(axis) > 0.0, inverseCellSize, axis);
-  }
 
-  const auto derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator);
   // Differentiates the lines firstLine, firstLine + lineStride and so on of one axis.
   // Host: one call per axis with the axis as a std::integral_constant, so the node stride and the
   // division in getFirstNodeOfLine() are compile-time constants. Each call runs the lines firstItem,
@@ -1178,17 +1181,16 @@ exahype2::dg::differentiateFluxInPlace(
         nodeStride,
         fluxLine,
         nodeStride,
-        derivativeWeights,
-        inverseCellSize.getData()[axis]
+        derivativeWeights.axes[axis]
       );
     }
   };
 
-  COMPILE_IF_ON_HOST(
-    differentiateLines(std::integral_constant<int, 0>{}, firstItem, itemStride);
-    differentiateLines(std::integral_constant<int, 1>{}, firstItem, itemStride);
-    if constexpr (DIMENSIONS == 3) { differentiateLines(std::integral_constant<int, 2>{}, firstItem, itemStride); }
-  )
+  COMPILE_IF_ON_HOST(differentiateLines(std::integral_constant<int, 0>{}, firstItem, itemStride);
+                     differentiateLines(std::integral_constant<int, 1>{}, firstItem, itemStride);
+                     if constexpr (DIMENSIONS == 3) {
+                       differentiateLines(std::integral_constant<int, 2>{}, firstItem, itemStride);
+                     })
   COMPILE_IF_ON_DEVICE(for (int item = firstItem; item < DIMENSIONS * NodesPerFace; item += itemStride) {
     differentiateLines(item / NodesPerFace, item % NodesPerFace, NodesPerFace);
   })

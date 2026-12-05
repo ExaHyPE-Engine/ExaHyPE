@@ -50,10 +50,12 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::predict(
 
   const auto   inverseCellSize  = tarch::la::convertScalar<ComputePrecision>(tarch::la::invertEntries(cellSize));
   const double squaredTolerance = getSquaredTolerance(cellState, picardTolerance, workers);
+  // The state gradient and the flux derivative share one table of weights times the inverse cell size
+  // per axis.
   [[maybe_unused]] const auto derivativeWeights =
-    exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(tables.derivativeOperator);
+    exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(tables.derivativeOperator, inverseCellSize);
   [[maybe_unused]] const auto stiffnessWeights =
-    exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(tables.stiffnessOperatorTransposed);
+    exahype2::dg::getDerivativeWeights<NodesPerAxis>(tables.stiffnessOperatorTransposed);
 
   bool active = workers.hasCell;
   if (active) {
@@ -71,14 +73,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::predict(
       exahype2::dg::ader::teamBarrier(workers);
       if (active) {
         if constexpr (NeedsStateGradient) {
-          computeSpaceTimeGradient(
-            stateGradient,
-            spaceTimeState,
-            derivativeWeights,
-            inverseCellSize,
-            timeNode,
-            workers
-          );
+          computeSpaceTimeGradient(stateGradient, spaceTimeState, derivativeWeights, timeNode, workers);
         }
         clearRightHandSide(rightHandSide, timeNode, workers);
       }
@@ -238,8 +233,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::predict(
     if (workers.hasCell) {
       exahype2::dg::differentiateFluxInPlace<Derived>(
         timeAveragedFlux,
-        tables.derivativeOperator,
-        inverseCellSize,
+        derivativeWeights,
         workers.thread,
         workers.threads
       );
@@ -425,17 +419,17 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::initialiseSta
 /**
  * Overwrites stateGradient with the physical gradient of the unknowns of one time slice.
  * stateGradient stores one block per axis. The lanes from NumberOfUnknowns on stay zero.
- * derivativeWeights contains the derivative operator of a line.
+ * derivativeWeights contains the derivative operator of a line times the inverse cell size
+ * of every axis.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::computeSpaceTimeGradient(
-  ComputePrecision* NOALIAS const                        stateGradient,
-  const ComputePrecision* NOALIAS const                  spaceTimeState,
-  const DerivativeWeights&                               derivativeWeights,
-  const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
-  const int                                              timeNode,
-  const TeamWorkers&                                     workers
+  ComputePrecision* NOALIAS const       stateGradient,
+  const ComputePrecision* NOALIAS const spaceTimeState,
+  const CellDerivativeWeights&          derivativeWeights,
+  const int                             timeNode,
+  const TeamWorkers&                    workers
 ) {
   constexpr int NodesPerAxis   = CellLayout::NodesPerAxis;
   constexpr int NodesPerFace   = CellLayout::NodesPerFace;
@@ -444,9 +438,6 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::computeSpaceT
   constexpr int AxisStride     = GradientStride * CellLayout::NodesPerCell;
 
   ASSERTION(timeNode >= 0 and timeNode < NodesPerAxis, timeNode);
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    ASSERTION(inverseCellSize(axis) > 0.0, inverseCellSize, axis);
-  }
 
   const ComputePrecision* NOALIAS const timeSlice = spaceTimeState + timeNode * CellLayout::NodesPerCell * StateStride;
 
@@ -462,8 +453,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::computeSpaceT
       nodeStride * GradientStride,
       timeSlice + firstNode * StateStride,
       nodeStride * StateStride,
-      derivativeWeights,
-      inverseCellSize(axis)
+      derivativeWeights.axes[axis]
     );
     for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
       for (int lane = CellLayout::NumberOfUnknowns; lane < GradientStride; lane++) {
@@ -826,8 +816,8 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
 
     if constexpr (EvaluateNonconservativeProduct) {
       // The products of all axes add up before localSource subtracts them. The three products of an
-      // unknown add with tarch::la::sumInOrderOfValue() in 3D. Mirror-image cells then receive
-      // mirrored sources.
+      // unknown add with tarch::la::sumInOrderOfValue() in 3D. Cells that mirror each other across a
+      // diagonal then receive bitwise mirrored sources.
       UNROLL(DIMENSIONS)
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         for (int unknown = 0; unknown < SourceStride; unknown++) {

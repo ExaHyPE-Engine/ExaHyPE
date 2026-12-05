@@ -184,7 +184,8 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::combineEstimates(
  * nonconservative product of stageState. nodalFluxes contains the flux of stageState at every node
  * from exahype2::dg::evaluateNodalFluxes() and receives the update of every direction. The three
  * directions of an entry add with tarch::la::sumInOrderOfValue() in 3D. A flux that is constant
- * over the cell gives zeros bitwise. Two mirror-image cells receive bitwise mirrored estimates.
+ * over the cell gives zeros bitwise. Two cells that mirror each other across a diagonal receive
+ * bitwise mirrored estimates. A reflection of an axis mirrors the estimates up to rounding.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -234,7 +235,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
       }
     }
 
-    const auto derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator);
+    const auto derivativeWeights = exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator);
     for (int direction = 0; direction < DIMENSIONS; direction++) {
       ASSERTION(cellSize(direction) > 0.0, cellSize, direction);
       const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, direction);
