@@ -58,6 +58,7 @@ jobs:
     uses: ./.github/workflows/toolchain.yml
     with:
       name: ${{ matrix.toolchain.name }}
+      runner: ubuntu-24.04
       image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}

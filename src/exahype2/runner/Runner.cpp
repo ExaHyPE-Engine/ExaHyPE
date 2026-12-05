@@ -11,6 +11,7 @@
 #include "peano4/sfc/ActiveCurve.h"
 #include "tarch/Assertions.h"
 #include "tarch/CPUFeatureDetection.h"
+#include "tarch/EnvironmentVariables.h"
 #include "tarch/FloatingPointExceptions.h"
 #include "tarch/Init.h"
 #include "tarch/NonCriticalAssertions.h"
@@ -64,15 +65,14 @@ namespace {
    * the library default for a layer that the environment leaves unset.
    */
   std::string getMPITransport() {
-    // The report runs once at start-up before the tasking runtime creates any thread.
-    const auto* const pointToPointLayer = std::getenv("OMPI_MCA_pml"); // NOLINT(concurrency-mt-unsafe)
-    const auto* const byteTransport     = std::getenv("OMPI_MCA_btl"); // NOLINT(concurrency-mt-unsafe)
-    if (pointToPointLayer == nullptr and byteTransport == nullptr) {
+    const std::optional<std::string> pointToPointLayer = tarch::getEnvironmentVariable("OMPI_MCA_pml");
+    const std::optional<std::string> byteTransport     = tarch::getEnvironmentVariable("OMPI_MCA_btl");
+    if (not pointToPointLayer.has_value() and not byteTransport.has_value()) {
       return "Library Default";
     }
-    std::string description = pointToPointLayer != nullptr ? pointToPointLayer : "Library Default";
-    if (byteTransport != nullptr) {
-      description += std::string(" over ") + byteTransport;
+    std::string description = pointToPointLayer.value_or("Library Default");
+    if (byteTransport.has_value()) {
+      description += " over " + *byteTransport;
     }
     return description;
   }
@@ -1213,7 +1213,7 @@ exahype2::runner::Runner::reportSummary() {
     PhaseName::TimeStep
   };
   const auto stepPosition = [&StepOrder](const std::string& name) {
-    const auto* const position = std::find(StepOrder.begin(), StepOrder.end(), name);
+    const auto position = std::find(StepOrder.begin(), StepOrder.end(), name);
     return std::distance(StepOrder.begin(), position);
   };
   auto stepTimes = _stepTimes;

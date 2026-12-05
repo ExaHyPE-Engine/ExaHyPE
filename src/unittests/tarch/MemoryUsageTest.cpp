@@ -4,7 +4,36 @@
 
 #include "tarch/testing/UnitTest.h"
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
+
+namespace {
+  /**
+   * Returns fresh private pages of the given size, or nullptr when the system refuses them.
+   */
+  void* mapPrivatePages(const std::size_t bytes) {
+#if defined(_WIN32)
+    return VirtualAlloc(nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+#else
+    void* const mapping = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    return mapping == MAP_FAILED ? nullptr : mapping;
+#endif
+  }
+
+  void unmapPrivatePages(void* const mapping, [[maybe_unused]] const std::size_t bytes) {
+#if defined(_WIN32)
+    VirtualFree(mapping, 0, MEM_RELEASE);
+#else
+    munmap(mapping, bytes);
+#endif
+  }
+} // namespace
 
 UNIT_TEST("The allocated bytes of a vector count its whole capacity, the unused capacity included") {
   GIVEN("An empty vector of doubles") {
@@ -78,13 +107,13 @@ UNIT_TEST("The resident set of the process grows with fresh pages it writes") {
       // The heap may serve a vector from freed pages that stay resident. The pages therefore come
       // from a mapping of their own.
       const auto    before   = tarch::getMemoryUsageInBytes();
-      void* const   mapping  = mmap(nullptr, WrittenBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-      const bool    isMapped = mapping != MAP_FAILED;
+      void* const   mapping  = mapPrivatePages(WrittenBytes);
+      const bool    isMapped = mapping != nullptr;
       std::uint64_t after    = 0;
       if (isMapped) {
         std::memset(mapping, 1, WrittenBytes);
         after = tarch::getMemoryUsageInBytes();
-        munmap(mapping, WrittenBytes);
+        unmapPrivatePages(mapping, WrittenBytes);
       }
 
       THEN("The resident set is positive and grows by at least half of the written pages") {

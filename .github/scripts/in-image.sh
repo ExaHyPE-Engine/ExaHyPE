@@ -1,5 +1,6 @@
 #!/bin/bash
-# Runs a command in the checkout inside an image. The first call of a job pulls the image.
+# Runs a command in the checkout inside an image. The first call of a job pulls the image. An empty image reference
+# runs the command on the runner itself.
 # Usage: GHCR_TOKEN=<token> .github/scripts/in-image.sh <image reference> <command>
 
 set -euo pipefail
@@ -10,6 +11,9 @@ if [ "$#" -ne 2 ]; then
 fi
 
 image="$1"
+if [ -z "${image}" ]; then
+  exec bash -c "$2"
+fi
 if ! docker image inspect "${image}" >/dev/null 2>&1; then
   docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GHCR_TOKEN}" >/dev/null
   docker pull --quiet "${image}"

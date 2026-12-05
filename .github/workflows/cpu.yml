@@ -56,22 +56,31 @@ jobs:
       fail-fast: false
       matrix:
         toolchain:
-          - { name: AMD, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano }
-          - { name: GCC, image: gcc, cc: gcc, cxx: g++, curve: Hilbert }
-          - { name: Intel, image: intel, cc: icx, cxx: icpx, curve: Peano }
-          - { name: LLVM, image: llvm, cc: clang, cxx: clang++, curve: Peano }
-          - { name: NVIDIA, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano }
+          - { name: AMD, runner: ubuntu-24.04, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano }
+          - { name: GCC, runner: ubuntu-24.04, image: gcc, cc: gcc, cxx: g++, curve: Hilbert }
+          - { name: Intel, runner: ubuntu-24.04, image: intel, cc: icx, cxx: icpx, curve: Peano }
+          - { name: LLVM, runner: ubuntu-24.04, image: llvm, cc: clang, cxx: clang++, curve: Peano }
+          - { name: NVIDIA, runner: ubuntu-24.04, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano }
+          - name: Windows
+            runner: windows-2025
+            image: ""
+            cc: clang-cl
+            cxx: clang-cl
+            curve: Peano
+            cmake-options: -DMPIEXEC_PREFLAGS=-localonly
+            environment: PARALLEL_LAUNCH='env OMP_NUM_THREADS=2 mpiexec -localonly -n 2'
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
       name: ${{ matrix.toolchain.name }}
-      image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
+      runner: ${{ matrix.toolchain.runner }}
+      image: ${{ matrix.toolchain.image && needs.Images.outputs[matrix.toolchain.image] || '' }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
       curve: ${{ matrix.toolchain.curve }}
-      cmake-options: -DPEANO_WITH_FPE=ON
-      environment: ""
+      cmake-options: -DPEANO_WITH_FPE=ON ${{ matrix.toolchain.cmake-options }}
+      environment: ${{ matrix.toolchain.environment || '' }}
       build-only: false
       tutorials: true
       lfs-key: ${{ needs.LFS.outputs.key }}
