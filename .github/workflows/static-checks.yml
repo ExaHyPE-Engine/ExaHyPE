@@ -1,14 +1,11 @@
 name: Static Checks
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: static-checks-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
+    inputs:
+      gcc:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -18,30 +15,18 @@ env:
   GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
-  Images:
-    name: Images
-    runs-on: ubuntu-24.04
-    outputs:
-      gcc: ${{ steps.images.outputs.gcc }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: images
-        run: >-
-          bash .github/scripts/wait-for-images.sh
-          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} gcc
-
   Style:
     name: Style
-    needs: Images
     runs-on: ubuntu-24.04
     env:
-      IMAGE: ${{ needs.Images.outputs.gcc }}
+      IMAGE: ${{ inputs.gcc }}
     steps:
       - uses: actions/checkout@v7
       - name: actionlint and shellcheck
         run: |
-          installer=https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash
-          bash <(curl -sSfL "${installer}") 1.7.12
+          release=https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          bash .github/scripts/retry.sh curl -sSfL -o actionlint.tar.gz "${release}"
+          tar -xzf actionlint.tar.gz actionlint && rm actionlint.tar.gz
           ./actionlint -color && rm actionlint
           shellcheck .github/scripts/*.sh
       - id: prepare
@@ -68,10 +53,9 @@ jobs:
 
   Python-API:
     name: Python API
-    needs: Images
     runs-on: ubuntu-24.04
     env:
-      IMAGE: ${{ needs.Images.outputs.gcc }}
+      IMAGE: ${{ inputs.gcc }}
     steps:
       - uses: actions/checkout@v7
       - run: bash .github/scripts/prepare-runner.sh
@@ -83,25 +67,12 @@ jobs:
 
   Postprocessing:
     name: Postprocessing
-    needs: Images
     runs-on: ubuntu-24.04
     env:
-      IMAGE: ${{ needs.Images.outputs.gcc }}
+      IMAGE: ${{ inputs.gcc }}
     steps:
       - uses: actions/checkout@v7
       - run: bash .github/scripts/prepare-runner.sh
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "python3 -m unittest discover -s postprocessing/tests -t ."
-
-  Static-Checks:
-    name: Static Checks
-    needs: [Images, Style, Python-API, Postprocessing]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "Results: ${RESULTS}"
-          [[ " ${RESULTS} " != *" failure "* && " ${RESULTS} " != *" cancelled "* && " ${RESULTS} " != *" skipped "* ]]
