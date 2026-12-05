@@ -5,6 +5,7 @@
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/Span.h"
+#include "tarch/la/Vector.h"
 #include "tarch/plotter/FileWriter.h"
 #include "tarch/plotter/Format.h"
 
@@ -19,6 +20,7 @@ namespace tarch::accelerator {
 
 namespace exahype2::plotter {
   struct DataField;
+  struct NoDerivedValues;
   class PatchPlotter;
 
   /**
@@ -35,9 +37,24 @@ struct exahype2::plotter::DataField final {
 };
 
 /**
+ * The function object of a plot without derived fields.
+ */
+struct exahype2::plotter::NoDerivedValues final {
+  template <typename Precision>
+  void operator()(
+    [[maybe_unused]] const Precision*                             state,
+    [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+    [[maybe_unused]] double*                                      derivedValues
+  ) const {}
+};
+
+/**
  * Writes the patches of the grid cells of a rank into the snapshots of one plot series. The function
  * plotVolumes() writes one plot cell per finite volume and every volume corner once. The function
  * plotNodes() writes nodal values at the plot points of every patch.
+ *
+ * The derived fields follow the data fields. The function object derive(state, x, derivedValues) of
+ * a plot writes their values from the state of a volume or node and its position x.
  */
 class exahype2::plotter::PatchPlotter final {
 public:
@@ -48,17 +65,20 @@ public:
   PatchPlotter& operator=(PatchPlotter&& other)      = delete;
   ~PatchPlotter()                                    = default;
 
-  template <int VolumesPerAxis, int ValuesPerVolume, typename Precision>
+  void setDerivedFields(std::vector<DataField> derivedFields);
+
+  template <int VolumesPerAxis, int ValuesPerVolume, typename Precision, typename Derive = NoDerivedValues>
   INLINE_METHOD void plotVolumes(
     const peano4::CellConnectivity&                         cellConnectivity,
     tarch::Span<const int>                                  cells,
     const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
     double                                                  timeStamp,
     tarch::plotter::Format                                  format,
-    const std::string&                                      outputDirectory
+    const std::string&                                      outputDirectory,
+    const Derive&                                           derive = Derive{}
   );
 
-  template <int NodesPerAxis, int ValuesPerNode, typename Precision>
+  template <int NodesPerAxis, int ValuesPerNode, typename Precision, typename Derive = NoDerivedValues>
   INLINE_METHOD void plotNodes(
     const peano4::CellConnectivity&                         cellConnectivity,
     tarch::Span<const int>                                  cells,
@@ -66,10 +86,17 @@ public:
     const double*                                           nodePositions,
     double                                                  timeStamp,
     tarch::plotter::Format                                  format,
-    const std::string&                                      outputDirectory
+    const std::string&                                      outputDirectory,
+    const Derive&                                           derive = Derive{}
   );
 
-  template <int NodesPerAxis, int ValuesPerNode, int SubcellsPerAxis, typename Precision>
+  template <
+    int NodesPerAxis,
+    int ValuesPerNode,
+    int SubcellsPerAxis,
+    typename Precision,
+    typename Derive = NoDerivedValues
+  >
   INLINE_METHOD void plotNodes(
     const peano4::CellConnectivity&                                               cellConnectivity,
     tarch::Span<const int>                                                        cells,
@@ -80,7 +107,8 @@ public:
     int                                                                           subcellStatus,
     double                                                                        timeStamp,
     tarch::plotter::Format                                                        format,
-    const std::string&                                                            outputDirectory
+    const std::string&                                                            outputDirectory,
+    const Derive&                                                                 derive = Derive{}
   );
 
 private:
@@ -146,8 +174,22 @@ private:
     std::vector<tarch::plotter::Mesh::Field>& fields
   ) const;
 
+  template <typename Precision, typename Derive>
+  INLINE_METHOD void copyDerivedValues(
+    const Derive&                                derive,
+    const Precision*                             state,
+    const tarch::la::Vector<DIMENSIONS, double>& x,
+    std::size_t                                  entity,
+    std::vector<double>&                         derivedValues,
+    std::vector<tarch::plotter::Mesh::Field>&    fields
+  ) const;
+
+  [[nodiscard]] std::size_t getNumberOfDataFields() const;
+  [[nodiscard]] int getNumberOfDerivedValues() const;
+
   std::string                                 _filename;
   std::vector<DataField>                      _fields;
+  std::vector<DataField>                      _derivedFields{};
   std::unique_ptr<tarch::plotter::FileWriter> _fileWriter{};
 };
 

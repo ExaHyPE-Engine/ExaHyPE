@@ -1265,7 +1265,8 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::getWaveSpeedsOfVolu
 }
 
 /**
- * Writes the L1 error, the squared L2 error and the largest error of patch into errors.
+ * Writes the error and solution norms of every measured unknown of patch into errors, in the order
+ * of exahype2::accumulateError().
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
@@ -1281,7 +1282,8 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::measureErrors(
 ) {
   // The static member lives in host memory. The kernel reads a constant copy.
   constexpr auto MeasuredUnknowns = Derived::MeasuredUnknowns;
-  double         sums[exahype2::ErrorMeasurement::NumberOfNorms]{};
+  constexpr int  ValuesPerCell    = exahype2::ErrorMeasurement::ValuesPerUnknown * MeasuredUnknowns.size();
+  double         sums[ValuesPerCell]{};
   forEachVolume(
     cellCentre,
     cellSize,
@@ -1304,8 +1306,8 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::measureErrors(
       );
     }
   );
-  for (int norm = 0; norm < exahype2::ErrorMeasurement::NumberOfNorms; norm++) {
-    errors[norm] = sums[norm];
+  for (int value = 0; value < ValuesPerCell; value++) {
+    errors[value] = sums[value];
   }
 }
 

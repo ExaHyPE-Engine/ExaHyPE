@@ -8,7 +8,7 @@
 
 namespace exahype2::particles {
   template <typename SolverType, int NumberOfData>
-  INLINE_METHOD std::array<double, ErrorMeasurement::NumberOfNorms> measurePositionErrors(
+  INLINE_METHOD std::vector<double> measurePositionErrors(
     ParticleSet<NumberOfData>&                    particles,
     double                                        timeStamp,
     double                                        timeStepSize,

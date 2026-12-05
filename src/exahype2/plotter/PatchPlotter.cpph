@@ -17,7 +17,7 @@
  * the same time. The chunk of a slot in values stores the volumes of its patch in linearised order
  * with ValuesPerVolume values each.
  */
-template <int VolumesPerAxis, int ValuesPerVolume, typename Precision>
+template <int VolumesPerAxis, int ValuesPerVolume, typename Precision, typename Derive>
 INLINE_METHOD void
 exahype2::plotter::PatchPlotter::plotVolumes(
   const peano4::CellConnectivity&                         cellConnectivity,
@@ -25,7 +25,8 @@ exahype2::plotter::PatchPlotter::plotVolumes(
   const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
   const double                                            timeStamp,
   const tarch::plotter::Format                            format,
-  const std::string&                                      outputDirectory
+  const std::string&                                      outputDirectory,
+  const Derive&                                           derive
 ) {
   static_assert(VolumesPerAxis > 0 and ValuesPerVolume > 0);
   constexpr int CornersPerAxis          = VolumesPerAxis + 1;
@@ -87,20 +88,32 @@ exahype2::plotter::PatchPlotter::plotVolumes(
       mesh
     );
     std::fill_n(
-      mesh.cellFields[_fields.size() + RefinementLevelField].values.begin() + firstCell,
+      mesh.cellFields[getNumberOfDataFields() + RefinementLevelField].values.begin() + firstCell,
       CellsPerPatch,
       static_cast<double>(cellConnectivity.getCellLevel(cell))
     );
-    std::fill_n(mesh.cellFields[_fields.size() + SubdomainField].values.begin() + firstCell, CellsPerPatch, rank);
     std::fill_n(
-      mesh.cellFields[_fields.size() + CurveIndexField].values.begin() + firstCell,
+      mesh.cellFields[getNumberOfDataFields() + SubdomainField].values.begin() + firstCell,
+      CellsPerPatch,
+      rank
+    );
+    std::fill_n(
+      mesh.cellFields[getNumberOfDataFields() + CurveIndexField].values.begin() + firstCell,
       CellsPerPatch,
       static_cast<double>(cellConnectivity.getCellCurveIndex(cell))
     );
     const Precision* const volumes = values.getChunk(cell);
-    for (int volume = 0; volume < CellsPerPatch; volume++) {
-      copyState(volumes + volume * ValuesPerVolume, ValuesPerVolume, firstCell + volume, mesh.cellFields);
-    }
+    std::vector<double>    derivedValues(static_cast<std::size_t>(getNumberOfDerivedValues()));
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volumeIndex) {
+      const int              volume = peano4::dLinearised(volumeIndex, VolumesPerAxis);
+      const Precision* const state  = volumes + volume * ValuesPerVolume;
+      copyState(state, ValuesPerVolume, firstCell + volume, mesh.cellFields);
+      tarch::la::Vector<DIMENSIONS, double> x;
+      for (int axis = 0; axis < DIMENSIONS; axis++) {
+        x(axis) = centre(axis) - 0.5 * width(axis) + (volumeIndex(axis) + 0.5) * width(axis) / VolumesPerAxis;
+      }
+      copyDerivedValues(derive, state, x, firstCell + volume, derivedValues, mesh.cellFields);
+    });
   });
   write(mesh, timeStamp, format, outputDirectory);
 }
@@ -109,7 +122,7 @@ exahype2::plotter::PatchPlotter::plotVolumes(
  * Writes a snapshot of the nodal values. Each chunk in values stores ValuesPerNode values per node.
  * The array nodePositions stores the NodesPerAxis node coordinates within the unit interval.
  */
-template <int NodesPerAxis, int ValuesPerNode, typename Precision>
+template <int NodesPerAxis, int ValuesPerNode, typename Precision, typename Derive>
 INLINE_METHOD void
 exahype2::plotter::PatchPlotter::plotNodes(
   const peano4::CellConnectivity&                         cellConnectivity,
@@ -118,7 +131,8 @@ exahype2::plotter::PatchPlotter::plotNodes(
   const double* const                                     nodePositions,
   const double                                            timeStamp,
   const tarch::plotter::Format                            format,
-  const std::string&                                      outputDirectory
+  const std::string&                                      outputDirectory,
+  const Derive&                                           derive
 ) {
   plotNodes<NodesPerAxis, ValuesPerNode, NodesPerAxis, Precision>(
     cellConnectivity,
@@ -130,7 +144,8 @@ exahype2::plotter::PatchPlotter::plotNodes(
     0,
     timeStamp,
     format,
-    outputDirectory
+    outputDirectory,
+    derive
   );
 }
 
@@ -139,7 +154,7 @@ exahype2::plotter::PatchPlotter::plotNodes(
  * A patch with status at least subcellStatus reads each node from its containing subcell.
  * The function writes the status field only if statuses is non-null.
  */
-template <int NodesPerAxis, int ValuesPerNode, int SubcellsPerAxis, typename Precision>
+template <int NodesPerAxis, int ValuesPerNode, int SubcellsPerAxis, typename Precision, typename Derive>
 INLINE_METHOD void
 exahype2::plotter::PatchPlotter::plotNodes(
   const peano4::CellConnectivity&                                                     cellConnectivity,
@@ -151,7 +166,8 @@ exahype2::plotter::PatchPlotter::plotNodes(
   const int                                                                           subcellStatus,
   const double                                                                        timeStamp,
   const tarch::plotter::Format                                                        format,
-  const std::string&                                                                  outputDirectory
+  const std::string&                                                                  outputDirectory,
+  const Derive&                                                                       derive
 ) {
   static_assert(NodesPerAxis > 0 and ValuesPerNode > 0 and SubcellsPerAxis > 0);
   constexpr int PointsPerAxis  = std::max(NodesPerAxis, 2);
@@ -187,19 +203,24 @@ exahype2::plotter::PatchPlotter::plotNodes(
     const Precision* const states        = plotsSubcells ? subcellValues->getChunk(cell) : values.getChunk(cell);
     const auto             centre        = cellConnectivity.getCellCentre(cell);
     const auto             width         = cellConnectivity.getCellWidth(cell);
+    std::vector<double>    derivedValues(static_cast<std::size_t>(getNumberOfDerivedValues()));
     peano4::dForEach(PointsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& pointIndex) {
-      const int point = peano4::dLinearised(pointIndex, PointsPerAxis);
-      const int node  = NodesPerAxis == 1 ? 0 : point;
+      const int                             point = peano4::dLinearised(pointIndex, PointsPerAxis);
+      const int                             node  = NodesPerAxis == 1 ? 0 : point;
+      tarch::la::Vector<DIMENSIONS, double> x;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         const double position =
           NodesPerAxis == 1 ? static_cast<double>(pointIndex(axis)) : nodePositions[pointIndex(axis)];
-        mesh.pointsXYZ[(firstPoint + point) * 3 + axis] = centre(axis) - 0.5 * width(axis) + position * width(axis);
+        x(axis)                                         = centre(axis) - 0.5 * width(axis) + position * width(axis);
+        mesh.pointsXYZ[(firstPoint + point) * 3 + axis] = x(axis);
       }
       for (int axis = DIMENSIONS; axis < 3; axis++) {
         mesh.pointsXYZ[(firstPoint + point) * 3 + axis] = 0.0;
       }
-      const int stateOfNode = plotsSubcells ? subcellOfNode[static_cast<std::size_t>(node)] : node;
-      copyState(states + stateOfNode * ValuesPerNode, ValuesPerNode, firstPoint + point, mesh.pointFields);
+      const int              stateOfNode = plotsSubcells ? subcellOfNode[static_cast<std::size_t>(node)] : node;
+      const Precision* const state       = states + stateOfNode * ValuesPerNode;
+      copyState(state, ValuesPerNode, firstPoint + point, mesh.pointFields);
+      copyDerivedValues(derive, state, x, firstPoint + point, derivedValues, mesh.pointFields);
     });
     connectPatch<PointsPerAxis>(
       [&](const int node) { return static_cast<std::int32_t>(firstPoint + node); },
@@ -436,4 +457,36 @@ exahype2::plotter::PatchPlotter::copyState(
     firstComponent += components;
   }
   ASSERTION(firstComponent <= valuesPerState, firstComponent, valuesPerState);
+}
+
+/**
+ * Writes the derived values of the state at the position x into the derived fields of entity. The
+ * derived fields follow the data fields in fields. The vector derivedValues is scratch of
+ * getNumberOfDerivedValues() entries.
+ */
+template <typename Precision, typename Derive>
+INLINE_METHOD void
+exahype2::plotter::PatchPlotter::copyDerivedValues(
+  const Derive&                                derive,
+  const Precision* const                       state,
+  const tarch::la::Vector<DIMENSIONS, double>& x,
+  const std::size_t                            entity,
+  std::vector<double>&                         derivedValues,
+  std::vector<tarch::plotter::Mesh::Field>&    fields
+) const {
+  if (_derivedFields.empty()) {
+    return;
+  }
+  ASSERTION(derivedValues.size() == static_cast<std::size_t>(getNumberOfDerivedValues()), derivedValues.size());
+  ASSERTION(fields.size() >= _fields.size() + _derivedFields.size(), fields.size());
+  derive(state, x, derivedValues.data());
+  int firstComponent = 0;
+  for (std::size_t field = 0; field < _derivedFields.size(); field++) {
+    const int components = _derivedFields[field].components;
+    for (int component = 0; component < components; component++) {
+      fields[_fields.size() + field].values[entity * components + component] =
+        derivedValues[static_cast<std::size_t>(firstComponent + component)];
+    }
+    firstComponent += components;
+  }
 }

@@ -205,7 +205,7 @@ exahype2::fv::MeasurePatchErrors<Derived, StoragePrecision, ComputePrecision>::o
     cellConnectivity.getCellWidth(slot),
     timeStamp,
     timeStepSize,
-    errorsPerCell + static_cast<std::ptrdiff_t>(entry) * NumberOfNorms,
+    errorsPerCell + static_cast<std::ptrdiff_t>(entry) * ValuesPerCell,
     parameters
   );
 }

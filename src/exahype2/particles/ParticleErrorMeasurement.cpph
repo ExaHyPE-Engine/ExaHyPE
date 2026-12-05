@@ -7,10 +7,10 @@
  * Records and returns the norms of the position errors of the particles against
  * SolverType::analyticalSolution(). Every rank calls this function collectively when a snapshot of
  * measurement is due. The analytical solution writes the exact position into the first DIMENSIONS
- * entries of its buffer.
+ * entries of its buffer. The measurement measures DIMENSIONS unknowns, the coordinates.
  */
 template <typename SolverType, int NumberOfData>
-INLINE_METHOD std::array<double, exahype2::ErrorMeasurement::NumberOfNorms>
+INLINE_METHOD std::vector<double>
 exahype2::particles::measurePositionErrors(
   ParticleSet<NumberOfData>&                    particles,
   const double                                  timeStamp,
@@ -19,7 +19,8 @@ exahype2::particles::measurePositionErrors(
   const typename SolverType::RuntimeParameters& parameters
 ) {
   ASSERTION(measurement.isSnapshotDue(timeStamp), timeStamp);
-  constexpr int  NumberOfNorms   = ErrorMeasurement::NumberOfNorms;
+  constexpr int ValuesPerParticle = ErrorMeasurement::ValuesPerUnknown * DIMENSIONS;
+  ASSERTION(measurement.getValuesPerCell() == ValuesPerParticle, measurement.getValuesPerCell());
   constexpr auto PositionEntries = []() {
     std::array<int, DIMENSIONS> entries{};
     for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -28,7 +29,7 @@ exahype2::particles::measurePositionErrors(
     return entries;
   }();
   particles.download();
-  std::vector<double> errorsPerParticle(static_cast<std::size_t>(particles.getSize()) * NumberOfNorms, 0.0);
+  std::vector<double> errorsPerParticle(static_cast<std::size_t>(particles.getSize()) * ValuesPerParticle, 0.0);
   for (int index = 0; index < particles.getSize(); index++) {
     const auto position = particles.getPosition(index);
     double     values[DIMENSIONS + NumberOfData]{};
@@ -39,9 +40,13 @@ exahype2::particles::measurePositionErrors(
     const Particle particle{values, NumberOfData};
     double         solution[DIMENSIONS + NumberOfData]{};
     SolverType::analyticalSolution(&particle, timeStamp, timeStepSize, solution, parameters);
-    double errors[NumberOfNorms]{0.0, 0.0, 0.0};
+    double errors[ValuesPerParticle]{};
     accumulateError(PositionEntries, values, solution, 1.0, errors);
-    std::copy_n(errors, NumberOfNorms, errorsPerParticle.data() + static_cast<std::ptrdiff_t>(index) * NumberOfNorms);
+    std::copy_n(
+      errors,
+      ValuesPerParticle,
+      errorsPerParticle.data() + static_cast<std::ptrdiff_t>(index) * ValuesPerParticle
+    );
   }
   return measurement.record(errorsPerParticle, timeStamp);
 }

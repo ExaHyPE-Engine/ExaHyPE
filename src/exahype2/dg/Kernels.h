@@ -544,7 +544,8 @@ struct exahype2::dg::MeasureNodeEigenvalues final {
 };
 
 /**
- * Writes the error norms of every listed cell into errorsPerCell, indexed by its position in cells.
+ * Writes the error and solution norms of every listed cell into errorsPerCell, indexed by its
+ * position in cells.
  */
 template <typename Derived, typename StoragePrecision>
 struct exahype2::dg::MeasureNodeErrors final {
@@ -552,7 +553,8 @@ struct exahype2::dg::MeasureNodeErrors final {
   static constexpr int NumberOfUnknowns           = Derived::NumberOfUnknowns;
   static constexpr int NumberOfAuxiliaryVariables = Derived::NumberOfAuxiliaryVariables;
   static constexpr int NumberOfData               = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  static constexpr int NumberOfNorms              = exahype2::ErrorMeasurement::NumberOfNorms;
+  static constexpr int ValuesPerCell =
+    exahype2::ErrorMeasurement::ValuesPerUnknown * static_cast<int>(Derived::MeasuredUnknowns.size());
 
   using CellPool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
 

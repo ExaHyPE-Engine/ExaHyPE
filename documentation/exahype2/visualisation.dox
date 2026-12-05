@@ -19,6 +19,11 @@ unknowns and auxiliary variables in its project description. The cell fields
 patch, and `CurveIndex` numbers the patches along the space-filling curve over
 all ranks; limiting solvers also write `LimiterStatus`.
 
+A solver with error measurement adds the solution minus the analytical solution
+at every plot point: the field `error:p` for the named variable `p`, or the
+field `error` for unnamed unknowns. The error is zero outside the region of the
+measurement.
+
 The plotter assigns each patch a fixed range of plot cells and points before
 parallel filling. A snapshot stores the patches in the order the solver
 processes them, which is not the curve order. `postprocessing/render_curve.py`

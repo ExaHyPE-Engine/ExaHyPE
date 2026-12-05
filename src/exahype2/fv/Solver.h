@@ -119,13 +119,20 @@ public:
   INLINE_METHOD void readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record);
 
   INLINE_METHOD void setLimits(const exahype2::Limits& limits);
-  INLINE_METHOD void openErrorMeasurement(const std::string& fileName, double timeDeltaBetweenSnapshots);
+  INLINE_METHOD void openErrorMeasurement(
+    const std::string&                      fileName,
+    double                                  timeDeltaBetweenSnapshots,
+    std::vector<exahype2::MeasuredVariable> variables = {}
+  );
   [[nodiscard]] INLINE_METHOD const exahype2::TimeStepping& getTimeStepping() const;
   [[nodiscard]] INLINE_METHOD const Patches& getSolution() const;
   [[nodiscard]] INLINE_METHOD tarch::AllocatedBytes getAllocatedBytes() const;
   [[nodiscard]] INLINE_METHOD int getNumberOfDoFs() const;
 
 private:
+  template <typename RuntimeParameters>
+  [[nodiscard]] INLINE_METHOD auto getPlottedErrors(const RuntimeParameters& parameters) const;
+
   template <typename RuntimeParameters>
   INLINE_METHOD void applyBoundaryConditions(
     const peano4::CellConnectivity& cellConnectivity,

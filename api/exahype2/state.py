@@ -33,8 +33,7 @@ class State:
             for name, count in data.items():
                 if count <= 0:
                     raise ValueError(
-                        "The variable '{}' needs a positive component count "
-                        "(got {}).".format(name, count)
+                        f"The variable '{name}' needs a positive component count (got {count})."
                     )
             self._names.extend(data.keys())
             self._plot_description.update(data)
@@ -42,9 +41,7 @@ class State:
                 self._positions.append(self._positions[-1] + count)
             return sum(data.values())
         raise TypeError(
-            "A variable count expects an int or a dictionary (got '{}').".format(
-                type(data).__name__
-            )
+            f"A variable count expects an int or a dictionary (got '{type(data).__name__}')."
         )
 
     @property
@@ -90,9 +87,7 @@ class State:
             if isinstance(item, str):
                 if item not in self._names:
                     raise ValueError(
-                        "The measured unknowns accept the variable names {} only (got '{}').".format(
-                            self._names, item
-                        )
+                        f"The measured unknowns accept the variable names {self._names} only (got '{item}')."
                     )
                 position = self._names.index(item)
                 indices.extend(
@@ -102,17 +97,13 @@ class State:
                 indices.append(item)
             else:
                 raise TypeError(
-                    "A measured unknown expects an int or a str (got {}).".format(
-                        type(item).__name__
-                    )
+                    f"A measured unknown expects an int or a str (got {type(item).__name__})."
                 )
         result = []
         for index in indices:
             if index < 0 or index >= self._unknowns:
                 raise ValueError(
-                    "A measured unknown expects an index below {} (got {}).".format(
-                        self._unknowns, index
-                    )
+                    f"A measured unknown expects an index below {self._unknowns} (got {index})."
                 )
             if index not in result:
                 result.append(index)
@@ -121,6 +112,18 @@ class State:
                 "The selection of measured unknowns needs at least one unknown."
             )
         return result
+
+    def variables_of(self, indices):
+        """Groups the positions in ``indices`` by the named variable of their unknown. Returns
+        pairs of a variable name and the positions of its unknowns, in the order of the first
+        position of every variable. The list is empty for unknowns without names."""
+        groups = {}
+        for position, index in enumerate(indices):
+            for variable, name in enumerate(self._names):
+                if self._positions[variable] <= index < self._positions[variable + 1]:
+                    groups.setdefault(name, []).append(position)
+                    break
+        return list(groups.items())
 
     def generate_shortcuts(self, dictionary, namespace, output):
         """Adds ``<Name>VariableShortcuts.h`` to the output when the variables have names."""

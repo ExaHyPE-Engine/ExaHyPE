@@ -433,6 +433,19 @@ def analytical_solution():
     )
 
 
+def error_region():
+    """Returns the hook of the region of the error measurement. ``measuresError()`` returns
+    whether the error measurement covers the point ``x`` at the time ``t``."""
+    return PDETerm(
+        cpp="measuresError",
+        concept="HasErrorRegion",
+        parameters=(COORDINATES + " x", "const double t"),
+        returns="bool",
+        precision="storage",
+        concept_arguments=(),
+    )
+
+
 def particle_analytical_solution():
     """Returns the analytical solution term of a tracer set. The solution buffer stores the
     exact position followed by the measured data entries."""
@@ -512,9 +525,7 @@ class PDETerms:
                 self._values[name] = value
             else:
                 raise TypeError(
-                    "The PDE term '{}' expects True, False, None or a C++ body (got {!r}).".format(
-                        name, value
-                    )
+                    f"The PDE term '{name}' expects True, False, None or a C++ body (got {value!r})."
                 )
 
     def names(self):

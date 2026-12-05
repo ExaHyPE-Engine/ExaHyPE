@@ -64,7 +64,7 @@ UNIT_TEST("The norms sum the position errors of every particle of every rank") {
 
     exahype2::ErrorMeasurement measurement;
     const std::string fileName = (tarch::testing::getWritableTestDirectory() / "ParticleErrorMeasurementTest").string();
-    measurement.open(fileName, 0.0);
+    measurement.open(fileName, 0.0, DIMENSIONS);
 
     WHEN("The measurement records the position errors against the exact position half a unit along the first axis") {
       const ShiftedSolver::RuntimeParameters parameters{.shiftAlongFirstAxis = 0.5};

@@ -11,6 +11,7 @@
 #include "exahype2/terms/DiffusiveSourceTerm.h"
 #include "exahype2/terms/DmpObservables.h"
 #include "exahype2/terms/DmpRelaxationParameter.h"
+#include "exahype2/terms/ErrorRegion.h"
 #include "exahype2/terms/FacePredicate.h"
 #include "exahype2/terms/Flux.h"
 #include "exahype2/terms/InitialCondition.h"
@@ -223,6 +224,11 @@ namespace exahype2::terms::unittests {
       const RuntimeParameters&            parameters
     );
     static constexpr std::array<int, 2> MeasuredUnknowns{0, 1};
+    static bool measuresError(
+      const tarch::la::Vector<DIMENSIONS, double>& x,
+      double                                       t,
+      const RuntimeParameters&                     parameters
+    );
     static void postprocessUpdatedPatch(
       double*                                      Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -340,6 +346,11 @@ namespace exahype2::terms::unittests {
       const tarch::la::Vector<DIMENSIONS, double>& h,
       double                                       t
     );
+    static int measuresError(
+      const tarch::la::Vector<DIMENSIONS, double>& x,
+      double                                       t,
+      const RuntimeParameters&                     parameters
+    );
   };
 } // namespace exahype2::terms::unittests
 
@@ -380,6 +391,7 @@ UNIT_TEST("Every term of a complete solver satisfies its concept and a term for 
       VALIDATE_EQUALS((exahype2::terms::HasDmpRelaxationParameter<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasAnalyticalSolution<Complete>), true);
       VALIDATE_EQUALS((exahype2::terms::HasMeasuredUnknowns<Complete>), true);
+      VALIDATE_EQUALS((exahype2::terms::HasErrorRegion<Complete>), true);
       VALIDATE_EQUALS((exahype2::terms::HasPostprocessUpdatedPatch<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasParticleAnalyticalSolution<Complete, Tracer>), true);
       VALIDATE_EQUALS((exahype2::terms::HasCellPredicate<Complete>), true);
@@ -405,6 +417,7 @@ UNIT_TEST("A missing or mistyped term fails its concept") {
       VALIDATE_EQUALS((exahype2::terms::HasSubcellRiemannSolver<Defective, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasInitialCondition<Defective, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasMeasuredUnknowns<Defective>), false);
+      VALIDATE_EQUALS((exahype2::terms::HasErrorRegion<Defective>), false);
       VALIDATE_EQUALS((exahype2::terms::HasPostprocessUpdatedPatch<Defective, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasCellPredicate<Defective>), false);
       VALIDATE_EQUALS((exahype2::terms::HasFacePredicate<Defective>), false);

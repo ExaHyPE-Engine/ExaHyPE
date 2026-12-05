@@ -1,4 +1,4 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
 import argparse
@@ -36,20 +36,24 @@ SERIES_STYLES = (
 )
 
 
-def _build_argument_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Parse a CSV file with error norms and create a plot."
+        description="Plots the error norms of a CSV file over time."
     )
     parser.add_argument("csv_path", help="Input CSV file to plot.")
     parser.add_argument(
+        "--variable",
+        help="Measured variable to plot (default: all measured unknowns).",
+    )
+    parser.add_argument(
         "-o",
         "--output",
-        help="Output PNG file path. Defaults to the input path with a .png suffix.",
+        help="Output PNG file path (default: the input path with a .png suffix).",
     )
     parser.add_argument(
         "--pgf",
         action="store_true",
-        help="Also export a matching PGF file next to the PNG output.",
+        help="Writes a matching PGF file next to the PNG output.",
     )
     parser.add_argument(
         "--dpi",
@@ -59,56 +63,64 @@ def _build_argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--title",
-        help="Override the default plot title. Defaults to the input file stem.",
+        help="Plot title (default: the input file stem).",
     )
     parser.add_argument(
         "--no-title",
         action="store_true",
-        help="Suppress the plot title.",
+        help="Hides the plot title.",
     )
     parser.add_argument(
         "--xlim",
         nargs=2,
         type=float,
         metavar=("XMIN", "XMAX"),
-        help="Optional x-axis limits.",
+        help="Limits of the x axis (default: the range of the data).",
     )
     parser.add_argument(
         "--ylim",
         nargs=2,
         type=float,
         metavar=("YMIN", "YMAX"),
-        help="Optional y-axis limits.",
+        help="Limits of the y axis (default: the range of the data).",
     )
     return parser
 
 
-def _load_csv(path: Path) -> dict[str, np.ndarray]:
+def _load_csv(path: Path, variable: str | None = None) -> dict[str, np.ndarray]:
+    """Returns the time and the error norms of all measured unknowns or of one variable, ordered
+    by time. The keys are the columns of all measured unknowns."""
     try:
         header, rows = read_error_norms(str(path))
     except OSError as exc:
-        raise SystemExit(f"ERROR: Failed to read CSV file {path}: {exc}") from exc
-    if tuple(header) != COLUMNS:
-        raise SystemExit(
-            "ERROR: Unexpected CSV header in "
-            f"{path}. Expected {COLUMNS}, got {tuple(header)}."
+        raise SystemExit(f"Cannot read the CSV file {path}: {exc}") from exc
+    if tuple(header[: len(COLUMNS)]) != COLUMNS:
+        message = (
+            f"The header of {path} has to start with {COLUMNS} (got {tuple(header)})."
         )
+        raise SystemExit(message)
+    suffix = "" if variable is None else ":" + variable
+    selected = [COLUMNS[0]] + [column + suffix for column in COLUMNS[1:]]
+    missing = [column for column in selected if column not in header]
+    if missing:
+        raise SystemExit(f"The CSV file {path} lacks the columns {missing}.")
 
     measurements = [row for row in rows if any(field.strip() for field in row)]
     if not measurements:
-        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row.")
-    if any(len(row) != len(COLUMNS) for row in measurements):
-        raise SystemExit(f"ERROR: CSV file contains malformed rows: {path}")
+        raise SystemExit(f"The CSV file {path} needs at least one data row.")
+    if any(len(row) != len(header) for row in measurements):
+        raise SystemExit(f"The CSV file {path} contains malformed rows.")
 
     try:
         values = np.asarray(measurements, dtype=float)
     except ValueError as exc:
-        raise SystemExit(
-            f"ERROR: CSV file contains non-numeric values: {path}"
-        ) from exc
+        raise SystemExit(f"The CSV file {path} contains non-numeric values.") from exc
 
     order = np.argsort(values[:, 0], kind="stable")
-    return {column: values[order, index] for index, column in enumerate(COLUMNS)}
+    return {
+        column: values[order, header.index(selected_column)]
+        for column, selected_column in zip(COLUMNS, selected)
+    }
 
 
 def _resolve_output_path(csv_path: Path, output: str | None) -> Path:
@@ -132,10 +144,10 @@ def _resolve_title(csv_path: Path, args: argparse.Namespace) -> str | None:
 def _positive_series(values: np.ndarray, label: str) -> np.ndarray:
     positive_values = values[values > 0.0]
     if positive_values.size == 0:
-        raise SystemExit(
-            f"ERROR: Cannot plot {label} on a logarithmic axis because all values are "
-            "non-positive."
+        message = (
+            f"A logarithmic axis cannot show {label}: every value is zero or negative."
         )
+        raise SystemExit(message)
 
     floor = max(np.finfo(float).tiny, positive_values.min() * 0.5)
     return np.where(values > 0.0, values, floor)
@@ -205,10 +217,8 @@ def _configure_pgf():
             matplotlib.rcParams["pgf.texsystem"] = tex_system
             return
 
-    raise SystemExit(
-        "ERROR: The PGF export needs a supported TeX engine. "
-        "Install one of xelatex, lualatex, or pdflatex."
-    )
+    message = "The PGF export needs xelatex, lualatex or pdflatex. Install one of them."
+    raise SystemExit(message)
 
 
 def _write_outputs(
@@ -229,25 +239,23 @@ def _write_outputs(
     try:
         figure.savefig(pgf_path, bbox_inches="tight")
     except Exception as exc:
-        raise SystemExit(
-            "ERROR: Failed to write PGF output. A TeX-compatible Matplotlib PGF "
-            f"setup has to be available. Original error: {exc}"
-        ) from exc
+        message = f"Cannot write the PGF file {pgf_path}. The PGF export needs a TeX setup that Matplotlib supports: {exc}"
+        raise SystemExit(message) from exc
 
     print(f"Wrote PGF: {pgf_path.resolve()}")
 
 
 def main():
-    args = _build_argument_parser().parse_args()
+    args = build_parser().parse_args()
 
     csv_path = Path(args.csv_path)
     if not csv_path.is_file():
-        raise SystemExit(f"ERROR: Input CSV file not found: {csv_path}")
+        raise SystemExit(f"The CSV file {csv_path} does not exist.")
 
     if args.dpi <= 0:
-        raise SystemExit("ERROR: --dpi must be a positive integer.")
+        raise SystemExit("The DPI has to be a positive integer.")
 
-    data = _load_csv(csv_path)
+    data = _load_csv(csv_path, args.variable)
     png_path = _resolve_output_path(csv_path, args.output)
     title = _resolve_title(csv_path, args)
 

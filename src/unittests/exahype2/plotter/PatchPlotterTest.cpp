@@ -60,13 +60,24 @@ namespace {
     return pool;
   }
 
+  /**
+   * Writes the first value of a state plus one and the first two coordinates of its position.
+   */
+  struct ShiftValueAndCopyPosition final {
+    void operator()(const double* state, const tarch::la::Vector<DIMENSIONS, double>& x, double* derivedValues) const {
+      derivedValues[0] = state[0] + 1.0;
+      derivedValues[1] = x(0);
+      derivedValues[2] = x(1);
+    }
+  };
+
 #ifdef PEANO_WITH_HDF5
   /**
-   * Returns every value of the point field name in the VTKHDF file path.
+   * Returns every value of the dataset name in the VTKHDF file path.
    */
-  std::vector<float> readPointField(const std::string& path, const std::string& name) {
+  std::vector<float> readDataset(const std::string& path, const std::string& name) {
     const hid_t        file      = H5Fopen(path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-    const hid_t        dataset   = H5Dopen(file, ("/VTKHDF/PointData/" + name).c_str(), H5P_DEFAULT);
+    const hid_t        dataset   = H5Dopen(file, ("/VTKHDF/" + name).c_str(), H5P_DEFAULT);
     const hid_t        dataSpace = H5Dget_space(dataset);
     std::vector<float> values(static_cast<std::size_t>(H5Sget_simple_extent_npoints(dataSpace)));
     H5Dread(dataset, H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
@@ -74,6 +85,10 @@ namespace {
     H5Dclose(dataset);
     H5Fclose(file);
     return values;
+  }
+
+  std::vector<float> readPointField(const std::string& path, const std::string& name) {
+    return readDataset(path, "PointData/" + name);
   }
 #endif
 } // namespace
@@ -385,6 +400,99 @@ UNIT_TEST("A troubled patch plots every node with its containing subcell and a b
           const int expected = expectedSubcellOfNode[point % static_cast<std::size_t>(NodesPerPatch)];
           VALIDATE_EQUALS(static_cast<int>(gaussLegendre[point]), expected, point);
           VALIDATE_EQUALS(static_cast<int>(boundary[point]), expected, point);
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("A snapshot writes the derived fields of every volume and node after the data fields") {
+  GIVEN("A regular grid over every rank, a value per volume and node and a plotter with two derived fields") {
+    peano4::unittests::buildRegularGrid(Depth);
+    const auto&   cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+    const auto    cells            = cellConnectivity.getCells();
+    constexpr int NodesPerAxis     = 2;
+    constexpr std::array<double, NodesPerAxis> NodePositions{0.25, 0.75};
+    // Every cell of a regular grid has the same level.
+    const float level = cells.size > 0 ? static_cast<float>(cellConnectivity.getCellLevel(cells[0])) : -1.0F;
+
+    auto values = getFilledPool(cellConnectivity, VolumesPerPatch, 0.0);
+    for (const int cell : cells) {
+      for (int volume = 0; volume < VolumesPerPatch; volume++) {
+        values.getChunk(cell)[volume] = 100.0 * cell + 10.0 * volume;
+      }
+    }
+    const std::string outputDirectory =
+      (tarch::testing::getWritableTestDirectory() / "PatchPlotterDerivedTest").string() + "/";
+    exahype2::plotter::PatchPlotter volumePlotter("DerivedVolumes", {{"value", 1}});
+    exahype2::plotter::PatchPlotter nodePlotter("DerivedNodes", {{"value", 1}});
+    volumePlotter.setDerivedFields({{"shifted", 1}, {"position", 2}});
+    nodePlotter.setDerivedFields({{"shifted", 1}, {"position", 2}});
+
+    WHEN("Both plotters write the derived values of the state plus one and the position") {
+      volumePlotter.plotVolumes<VolumesPerAxis, 1, double>(
+        cellConnectivity,
+        cells,
+        values,
+        0.5,
+        tarch::plotter::Format::VTKHDF,
+        outputDirectory,
+        ShiftValueAndCopyPosition{}
+      );
+      nodePlotter.plotNodes<NodesPerAxis, 1, double>(
+        cellConnectivity,
+        cells,
+        values,
+        NodePositions.data(),
+        0.5,
+        tarch::plotter::Format::VTKHDF,
+        outputDirectory,
+        ShiftValueAndCopyPosition{}
+      );
+      std::map<std::string, std::vector<float>> datasets;
+      if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
+        for (const std::string name : {"value", "shifted", "position", "RefinementLevel"}) {
+          datasets["cell " + name] = readDataset(outputDirectory + "patch/DerivedVolumes.vtkhdf", "CellData/" + name);
+        }
+        for (const std::string name : {"value", "shifted", "position"}) {
+          datasets["point " + name] = readPointField(outputDirectory + "patch/DerivedNodes.vtkhdf", name);
+        }
+        datasets["points"] = readDataset(outputDirectory + "patch/DerivedNodes.vtkhdf", "Points");
+      }
+      deleteOutputDirectory(outputDirectory);
+
+      THEN(
+        "Every volume and node stores its value plus one and its position, and the levels follow the derived fields"
+      ) {
+        if (tarch::mpi::Rank::getInstance().isGlobalMaster() and cells.size > 0) {
+          const auto& cellValues = datasets["cell value"];
+          VALIDATE(not cellValues.empty());
+          VALIDATE_EQUALS(datasets["cell shifted"].size(), cellValues.size());
+          // The file stores a field of two components as a vector of three.
+          VALIDATE_EQUALS(datasets["cell position"].size(), 3 * cellValues.size());
+          VALIDATE_EQUALS(datasets["cell RefinementLevel"].size(), cellValues.size());
+          for (std::size_t volume = 0; volume < cellValues.size(); volume++) {
+            VALIDATE_NUMERICAL_EQUALS(datasets["cell shifted"][volume], cellValues[volume] + 1.0F, volume);
+            VALIDATE_EQUALS(datasets["cell RefinementLevel"][volume], level, volume);
+            for (int axis = 0; axis < 2; axis++) {
+              const float coordinate = datasets["cell position"][3 * volume + static_cast<std::size_t>(axis)];
+              VALIDATE(coordinate > 0.0F and coordinate < 1.0F, volume, axis, coordinate);
+            }
+          }
+          const auto& pointValues = datasets["point value"];
+          VALIDATE(not pointValues.empty());
+          VALIDATE_EQUALS(datasets["points"].size(), 3 * pointValues.size());
+          VALIDATE_EQUALS(datasets["point position"].size(), 3 * pointValues.size());
+          for (std::size_t point = 0; point < pointValues.size(); point++) {
+            VALIDATE_NUMERICAL_EQUALS(datasets["point shifted"][point], pointValues[point] + 1.0F, point);
+            for (std::size_t axis = 0; axis < 2; axis++) {
+              VALIDATE_EQUALS(
+                datasets["point position"][3 * point + axis],
+                datasets["points"][3 * point + axis],
+                point
+              );
+            }
+          }
         }
       }
     }

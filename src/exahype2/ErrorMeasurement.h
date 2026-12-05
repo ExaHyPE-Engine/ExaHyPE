@@ -2,6 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 
+#include "exahype2/terms/ErrorRegion.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/Buffer.h"
 #include "tarch/accelerator/MemoryLocation.h"
@@ -14,7 +15,10 @@
 namespace exahype2 {
   struct ErrorSums;
   struct LargestErrors;
+  struct MeasuredVariable;
   class ErrorMeasurement;
+  template <typename SolverType, int NumberOfUnknowns, int NumberOfAuxiliaryVariables>
+  struct WriteSolutionErrorsOfPoint;
   struct FindLargestErrorsOfCells;
   struct SumErrorsOfCells;
   struct MergeErrorSums;
@@ -53,15 +57,33 @@ struct exahype2::LargestErrors final {
 };
 
 /**
- * Time series of the L1, L2 and Linf errors of a solver against its analytical solution. A solver
- * kernel writes NumberOfNorms errors per cell into getErrorsPerCell() and record() merges them
- * over all ranks on the integer grid that the largest errors of all ranks set. The norms do not
- * depend on the rank and thread layout.
+ * A variable of the measured unknowns, such as a velocity of three components. unknowns lists the
+ * positions of its components in the measured unknowns.
+ */
+struct exahype2::MeasuredVariable final {
+  std::string      name{};
+  std::vector<int> unknowns{};
+};
+
+/**
+ * Time series of the L1, L2 and Linf norms of the error of a solver and of its analytical solution.
+ * A solver kernel writes ValuesPerUnknown values per measured unknown and cell into
+ * getErrorsPerCell(). These are the three error norms, then the three norms of the analytical
+ * solution. Each of these series of three norms merges over all ranks on the integer grid that its
+ * largest values of all ranks set. The norms do not depend on the rank and thread layout.
+ *
+ * A record contains the error norms and the solution norms of all measured unknowns, then those of
+ * every variable that open() lists. The L1 norms and the squares of the L2 norms of the unknowns of
+ * a variable add up, and the Linf norm is their largest Linf norm.
+ *
+ * The snapshots of a solver plot the error fields of getErrorFields(). Each field lists the
+ * positions of its components in the measured unknowns.
  */
 class exahype2::ErrorMeasurement final {
 public:
   TARGET_DECLARE
-  static constexpr int NumberOfNorms = ErrorSums::NumberOfNorms;
+  static constexpr int NumberOfNorms    = ErrorSums::NumberOfNorms;
+  static constexpr int ValuesPerUnknown = 2 * NumberOfNorms;
   TARGET_DECLARE_END
 
   ErrorMeasurement()                                         = default;
@@ -71,44 +93,81 @@ public:
   ErrorMeasurement& operator=(ErrorMeasurement&& other)      = delete;
   ~ErrorMeasurement()                                        = default;
 
-  void open(const std::string& fileName, double timeDeltaBetweenSnapshots);
+  void open(
+    const std::string&            fileName,
+    double                        timeDeltaBetweenSnapshots,
+    int                           numberOfMeasuredUnknowns = 1,
+    std::vector<MeasuredVariable> variables                = {}
+  );
   void setSnapshotRule(tarch::database::SnapshotRule rule);
   [[nodiscard]] bool isSnapshotDue(double timeStamp);
 
+  [[nodiscard]] const std::vector<MeasuredVariable>& getErrorFields() const;
+  [[nodiscard]] const std::vector<int>& getPositionsOfErrorFields() const;
+
+  [[nodiscard]] int getValuesPerCell() const;
   [[nodiscard]] double* getErrorsPerCell(int numberOfCells);
-  INLINE_METHOD std::array<double, NumberOfNorms> record(int numberOfCells, double timeStamp);
-  INLINE_METHOD std::array<double, NumberOfNorms> record(const std::vector<double>& errorsPerCell, double timeStamp);
+  INLINE_METHOD std::vector<double> record(int numberOfCells, double timeStamp);
+  INLINE_METHOD std::vector<double> record(const std::vector<double>& errorsPerCell, double timeStamp);
 
   void release();
   [[nodiscard]] tarch::AllocatedBytes getAllocatedBytes() const;
 
 private:
-  [[nodiscard]] static ErrorSums getEmptySumsOfAllRanks(const LargestErrors& largestErrors);
-  std::array<double, NumberOfNorms> record(const ErrorSums& localSums, double timeStamp);
+  [[nodiscard]] int getNumberOfSeries() const;
+  [[nodiscard]] static std::vector<ErrorSums> getEmptySumsOfAllRanks(const std::vector<LargestErrors>& largestErrors);
+  std::vector<double> record(const std::vector<ErrorSums>& localSums, double timeStamp);
+  void appendNorms(
+    const std::vector<double>& normsOfSeries,
+    const std::vector<int>&    unknowns,
+    std::vector<double>&       norms
+  ) const;
 
-  static INLINE_METHOD LargestErrors getLargestErrorsOfCells(const double* errorsPerCell, int numberOfCells);
+  static INLINE_METHOD LargestErrors getLargestErrorsOfCells(
+    const double* errorsPerCell,
+    int           numberOfCells,
+    int           valuesPerCell,
+    int           firstValue
+  );
   static INLINE_METHOD ErrorSums sumErrorsOfCells(
     const double*                          errorsPerCell,
     int                                    numberOfCells,
+    int                                    valuesPerCell,
+    int                                    firstValue,
     const ErrorSums&                       emptySums,
     tarch::accelerator::Buffer<ErrorSums>& partialSums
   );
 
   tarch::database::GlobalTimeSeriesDatabase _database{};
   bool                                      _open{false};
+  int                                       _numberOfMeasuredUnknowns{1};
+  std::vector<MeasuredVariable>             _variables{};
+  std::vector<MeasuredVariable>             _errorFields{};
+  std::vector<int>                          _positionsOfErrorFields{};
   tarch::accelerator::Buffer<double>        _errorsPerCell{tarch::MemoryLocation::Device};
   tarch::accelerator::Buffer<ErrorSums>     _partialSums{tarch::MemoryLocation::Device};
 };
 
 TARGET_DECLARE
+/**
+ * Finds the largest L1 value and the largest squared L2 value of one series. The series starts at
+ * firstValue of the valuesPerCell values of every cell.
+ */
 struct exahype2::FindLargestErrorsOfCells final {
   const double* errorsPerCell{nullptr};
+  int           valuesPerCell{ErrorSums::NumberOfNorms};
+  int           firstValue{0};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int cell, LargestErrors& largestErrors) const;
 };
 
+/**
+ * Sums one series. The series starts at firstValue of the valuesPerCell values of every cell.
+ */
 struct exahype2::SumErrorsOfCells final {
   const double* errorsPerCell{nullptr};
+  int           valuesPerCell{ErrorSums::NumberOfNorms};
+  int           firstValue{0};
   int           numberOfCells{0};
   int           numberOfPartialSums{0};
   ErrorSums     emptySums{};
@@ -125,6 +184,26 @@ struct exahype2::MergeErrorSums final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int partialSum) const;
 };
 
+/**
+ * Writes the solution minus the analytical solution of the measured unknowns of SolverType at a plot
+ * point x into derivedValues, in the order of the positions of the error fields. The errors are zero
+ * at a point outside the error region of the solver.
+ */
+template <typename SolverType, int NumberOfUnknowns, int NumberOfAuxiliaryVariables>
+struct exahype2::WriteSolutionErrorsOfPoint final {
+  const std::vector<int>&                       positionsOfErrorFields;
+  double                                        timeStamp{0.0};
+  double                                        timeStepSize{0.0};
+  const typename SolverType::RuntimeParameters& parameters;
+
+  template <typename Precision>
+  INLINE_METHOD void operator()(
+    const Precision*                             state,
+    const tarch::la::Vector<DIMENSIONS, double>& x,
+    double*                                      derivedValues
+  ) const;
+};
+
 namespace exahype2 {
   template <std::size_t NumberOfMeasuredUnknowns, typename Precision>
   INLINE_METHOD GPU_CALLABLE_METHOD void accumulateError(
@@ -132,7 +211,34 @@ namespace exahype2 {
     const Precision*                                 value,
     const double*                                    exactSolution,
     double                                           weight,
-    double (&errors)[ErrorMeasurement::NumberOfNorms]
+    double (&errors)[ErrorMeasurement::ValuesPerUnknown * NumberOfMeasuredUnknowns]
+  );
+
+  template <typename SolverType, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename Precision>
+  INLINE_METHOD GPU_CALLABLE_METHOD bool evaluateAnalyticalSolution(
+    const Precision*                             value,
+    const tarch::la::Vector<DIMENSIONS, double>& x,
+    double                                       timeStamp,
+    double                                       timeStepSize,
+    double (&solution)[NumberOfUnknowns],
+    const typename SolverType::RuntimeParameters& parameters
+  );
+
+  template <
+    typename SolverType,
+    int         NumberOfUnknowns,
+    int         NumberOfAuxiliaryVariables,
+    std::size_t NumberOfMeasuredUnknowns,
+    typename Precision
+  >
+  INLINE_METHOD GPU_CALLABLE_METHOD void writeSolutionErrors(
+    const std::array<int, NumberOfMeasuredUnknowns>& measuredUnknowns,
+    const Precision*                                 value,
+    const tarch::la::Vector<DIMENSIONS, double>&     x,
+    double                                           timeStamp,
+    double                                           timeStepSize,
+    double (&errors)[NumberOfMeasuredUnknowns],
+    const typename SolverType::RuntimeParameters& parameters
   );
 
   template <
@@ -149,7 +255,7 @@ namespace exahype2 {
     double                                           timeStamp,
     double                                           timeStepSize,
     double                                           weight,
-    double (&errors)[ErrorMeasurement::NumberOfNorms],
+    double (&errors)[ErrorMeasurement::ValuesPerUnknown * NumberOfMeasuredUnknowns],
     const typename SolverType::RuntimeParameters& parameters
   );
 } // namespace exahype2

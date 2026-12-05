@@ -214,7 +214,8 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
 }
 
 /**
- * Writes one snapshot with one plot point per node. Every rank calls this at the same time.
+ * Writes one snapshot with one plot point per node. Every rank calls this at the same time. With
+ * error measurement, the snapshot adds the error of the solution at every node.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
@@ -232,7 +233,8 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
     _nodePositionsOnHost.data(),
     _timeStepping.getTimeStamp(),
     format,
-    outputDirectory
+    outputDirectory,
+    getPlottedErrors(parameters)
   );
   plotFaces(cellConnectivity, format, outputDirectory, parameters);
 }
@@ -286,14 +288,25 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::setLimits(con
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::openErrorMeasurement(
-  const std::string& fileName,
-  const double       timeDeltaBetweenSnapshots
+  const std::string&                      fileName,
+  const double                            timeDeltaBetweenSnapshots,
+  std::vector<exahype2::MeasuredVariable> variables
 ) {
   static_assert(
     exahype2::terms::HasMeasuredUnknowns<Derived>,
     "The error measurement of the solver expects an analytical solution and the unknowns to measure."
   );
-  _errorMeasurement.open(fileName, timeDeltaBetweenSnapshots);
+  _errorMeasurement.open(
+    fileName,
+    timeDeltaBetweenSnapshots,
+    static_cast<int>(Derived::MeasuredUnknowns.size()),
+    std::move(variables)
+  );
+  std::vector<exahype2::plotter::DataField> errorFields;
+  for (const auto& field : _errorMeasurement.getErrorFields()) {
+    errorFields.push_back({field.name, static_cast<int>(field.unknowns.size())});
+  }
+  _plotter.setDerivedFields(std::move(errorFields));
 }
 
 /**
@@ -504,6 +517,30 @@ template <typename Derived, typename StoragePrecision, typename ComputePrecision
 INLINE_METHOD const typename exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::CellPool&
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::downloadSolution() {
   return std::as_const(_solution).download(_solutionOnHost);
+}
+
+/**
+ * Returns the function object that writes the error fields of a snapshot. A solver without error
+ * measurement plots the solution only.
+ */
+template <typename Derived, typename StoragePrecision, typename ComputePrecision>
+template <typename RuntimeParameters>
+INLINE_METHOD auto
+exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getPlottedErrors(
+  [[maybe_unused]] const RuntimeParameters& parameters
+) const {
+  if constexpr (exahype2::terms::HasMeasuredUnknowns<Derived>) {
+    return exahype2::WriteSolutionErrorsOfPoint<
+      Derived,
+      Derived::NumberOfUnknowns,
+      Derived::NumberOfAuxiliaryVariables
+    >{_errorMeasurement.getPositionsOfErrorFields(),
+      _timeStepping.getTimeStamp(),
+      _timeStepping.getTimeStepSizeOfLastStep(),
+      parameters};
+  } else {
+    return exahype2::plotter::NoDerivedValues{};
+  }
 }
 
 /**

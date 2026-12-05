@@ -2,7 +2,7 @@
 
  @page page_exahype_runtime_analysis Runtime analysis
 
- ExaHyPE 2 ships a small set of Python postprocessing utilities to analyse a
+ ExaHyPE ships a small set of Python postprocessing utilities to analyse a
  run's output. They live in the top-level @c postprocessing package and
  are plain command line scripts. Every script accepts @c --help for a full list
  of options.
@@ -23,6 +23,18 @@
  columns and plots them over the simulation time, while @c plot_probe_data.py
  plots the recorded quantities at a probe location as a time series.
 
+ The error database of @c measure_error lists the norms of the error and of the
+ analytical solution, for example @c l2-error and @c l2-exact. With two or more
+ named variables, every variable adds these columns with its name after a colon,
+ such as @c l2-error:p. @c plot_error_norms.py @c --variable @c p plots the
+ columns of one variable. @c check_error_norms.py @c --relative divides the
+ largest error norm by the largest norm of the analytical solution over all
+ records:
+
+ <code>
+ python3 -m postprocessing.check_error_norms Error.csv 1e-2 --column l2-error:p --relative
+ </code>
+
 
  ## Rendering and comparing solutions
 
@@ -37,7 +49,7 @@
 
  ## Peano data
 
- As ExaHyPE 2 is built on top of Peano 4, all the generic Peano runtime
+ As ExaHyPE is built on top of Peano 4, all the generic Peano runtime
  analysis scripts and @ref page_peano_runtime_analysis "Peano's statistics"
  work for ExaHyPE, too.
 

@@ -11,6 +11,35 @@ exahype2::plotter::PatchPlotter::PatchPlotter(std::string filename, std::vector<
   }
 }
 
+/**
+ * Sets the fields that the function object derive of a plot writes after the data fields.
+ */
+void
+exahype2::plotter::PatchPlotter::setDerivedFields(std::vector<DataField> derivedFields) {
+  for ([[maybe_unused]] const auto& field : derivedFields) {
+    ASSERTION(field.components > 0, field.name, field.components);
+  }
+  _derivedFields = std::move(derivedFields);
+}
+
+/**
+ * Returns the number of data fields and derived fields. The cell fields of a plot without point data
+ * start with them.
+ */
+std::size_t
+exahype2::plotter::PatchPlotter::getNumberOfDataFields() const {
+  return _fields.size() + _derivedFields.size();
+}
+
+int
+exahype2::plotter::PatchPlotter::getNumberOfDerivedValues() const {
+  int result = 0;
+  for (const auto& field : _derivedFields) {
+    result += field.components;
+  }
+  return result;
+}
+
 std::vector<exahype2::plotter::PatchPlotter::PatchCorner>
 exahype2::plotter::PatchPlotter::classifyCorners(const int cornersPerAxis) {
   ASSERTION(cornersPerAxis > 1, cornersPerAxis);
@@ -53,9 +82,9 @@ exahype2::plotter::PatchPlotter::hashLatticeKey(const std::array<std::int64_t, D
 
 /**
  * Returns a mesh with numberOfPoints points and uninitialised arrays that the caller writes. The
- * data fields become point fields or cell fields, followed by the cell fields RefinementLevel,
- * Subdomain, CurveIndex and, with writesStatus, LimiterStatus. A single-precision plot file stores
- * the curve indices of up to 2^24 grid cells exactly.
+ * data fields and then the derived fields become point fields or cell fields, followed by the cell
+ * fields RefinementLevel, Subdomain, CurveIndex and, with writesStatus, LimiterStatus. A
+ * single-precision plot file stores the curve indices of up to 2^24 grid cells exactly.
  */
 tarch::plotter::Mesh
 exahype2::plotter::PatchPlotter::createMesh(
@@ -75,10 +104,12 @@ exahype2::plotter::PatchPlotter::createMesh(
   mesh.connectivity.resize(numberOfCells * peano4::VerticesPerCell);
   mesh.offsets.resize(numberOfCells);
   mesh.types.resize(numberOfCells);
-  for (const auto& field : _fields) {
-    auto&      fields   = writesPointData ? mesh.pointFields : mesh.cellFields;
-    const auto entities = writesPointData ? numberOfPoints : numberOfCells;
-    fields.push_back({field.name, field.components, Values(entities * field.components)});
+  for (const auto& fieldsOfKind : {&_fields, &_derivedFields}) {
+    for (const auto& field : *fieldsOfKind) {
+      auto&      fields   = writesPointData ? mesh.pointFields : mesh.cellFields;
+      const auto entities = writesPointData ? numberOfPoints : numberOfCells;
+      fields.push_back({field.name, field.components, Values(entities * field.components)});
+    }
   }
   mesh.cellFields.push_back({"RefinementLevel", 1, Values(numberOfCells)});
   mesh.cellFields.push_back({"Subdomain", 1, Values(numberOfCells)});

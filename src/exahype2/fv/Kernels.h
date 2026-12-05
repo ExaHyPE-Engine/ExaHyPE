@@ -184,7 +184,8 @@ struct exahype2::fv::MeasurePatchErrors final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
   using CellPool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
 
-  static constexpr int NumberOfNorms = exahype2::ErrorMeasurement::NumberOfNorms;
+  static constexpr int ValuesPerCell =
+    exahype2::ErrorMeasurement::ValuesPerUnknown * static_cast<int>(Derived::MeasuredUnknowns.size());
 
   peano4::CellConnectivity            cellConnectivity{};
   typename CellPool::ConstView        solution{};

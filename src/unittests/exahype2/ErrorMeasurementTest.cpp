@@ -31,18 +31,53 @@ namespace {
     }
   };
 
+  /**
+   * The solution of LinearSolver with an error region that starts at the coordinate one along the
+   * first axis and opens at the time one. The solver measures the second unknown before the first.
+   */
+  struct RegionSolver final {
+    using RuntimeParameters = LinearSolver::RuntimeParameters;
+
+    static constexpr std::array<int, 2> MeasuredUnknowns{1, 0};
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void analyticalSolution(
+      const tarch::la::Vector<DIMENSIONS, double>& x,
+      const double                                 timeStamp,
+      const double                                 timeStepSize,
+      const double* const                          state,
+      double* const                                solution,
+      const RuntimeParameters&                     parameters
+    ) {
+      LinearSolver::analyticalSolution(x, timeStamp, timeStepSize, state, solution, parameters);
+    }
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD bool measuresError(
+      const tarch::la::Vector<DIMENSIONS, double>& x,
+      const double                                 timeStamp,
+      [[maybe_unused]] const RuntimeParameters&    parameters
+    ) {
+      return x(0) >= 1.0 and timeStamp >= 1.0;
+    }
+  };
+
   TARGET_DECLARE
   GPU_CALLABLE_METHOD double getErrorOfCell(const int cell) { return 0.5 * (cell + 1); }
 
+  /**
+   * Writes the norms of the error of one measured unknown and those of a solution twice the error.
+   */
   struct WriteErrorsOfCell final {
     double* errors{nullptr};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int cell) const {
       const double error = getErrorOfCell(cell);
-      const int    first = 3 * cell;
+      const int    first = 6 * cell;
       errors[first]      = error;
       errors[first + 1]  = error * error;
       errors[first + 2]  = error;
+      errors[first + 3]  = 2.0 * error;
+      errors[first + 4]  = 4.0 * error * error;
+      errors[first + 5]  = 2.0 * error;
     }
   };
   TARGET_DECLARE_END
@@ -122,23 +157,44 @@ UNIT_TEST("Redistributing contributions below one rounding unit over the ranks p
     const std::string          fileName      = getTimeSeriesFileName("ErrorMeasurementPartitionTest");
     exahype2::ErrorMeasurement measurement;
     measurement.open(fileName, 0.0);
-    const std::vector<double> errors{1.0, 4.0, 1.0, 0x1p-53, 0x1p-50, 0.0, 0x1p-53, 0x1p-50, 0.0};
+    const std::vector<double> errors{
+      1.0,
+      4.0,
+      1.0,
+      1.0,
+      4.0,
+      1.0, // the first cell
+      0x1p-53,
+      0x1p-50,
+      0.0,
+      0x1p-53,
+      0x1p-50,
+      0.0, // the second cell
+      0x1p-53,
+      0x1p-50,
+      0.0,
+      0x1p-53,
+      0x1p-50,
+      0.0 // the third cell
+    };
 
     WHEN("Rank zero records the three cells and then rank zero and another rank record them split") {
       const auto together = measurement.record(rank == 0 ? errors : std::vector<double>{}, 0.0);
 
       std::vector<double> partitionedErrors;
       if (rank == 0) {
-        partitionedErrors.insert(partitionedErrors.end(), errors.begin(), errors.begin() + 6);
+        partitionedErrors.insert(partitionedErrors.end(), errors.begin(), errors.begin() + 12);
       }
       if (rank == lastOwner) {
-        partitionedErrors.insert(partitionedErrors.end(), errors.begin() + 6, errors.end());
+        partitionedErrors.insert(partitionedErrors.end(), errors.begin() + 12, errors.end());
       }
       const auto partitioned = measurement.record(partitionedErrors, 1.0);
 
-      THEN("The L1 norm keeps both small contributions and both records give the same norms bitwise") {
+      THEN("The L1 norms keep both small contributions and both records give the same norms bitwise") {
         VALIDATE_EQUALS(together[0], 1.0 + 0x1p-52);
-        for (int norm = 0; norm < exahype2::ErrorMeasurement::NumberOfNorms; norm++) {
+        VALIDATE_EQUALS(together[3], 1.0 + 0x1p-52);
+        VALIDATE_EQUALS(together.size(), partitioned.size());
+        for (std::size_t norm = 0; norm < together.size(); norm++) {
           VALIDATE_EQUALS(together[norm], partitioned[norm], norm);
         }
       }
@@ -157,7 +213,7 @@ UNIT_TEST("The solution error compares against the analytical solution at the de
 
     WHEN("The error at the time 0.4, the step 0.1 and the second unknown offset by one accumulates with weight two") {
       const LinearSolver::RuntimeParameters parameters{.offsetOfSecondUnknown = 1.0};
-      double                                errors[3]{};
+      double                                errors[12]{};
       exahype2::accumulateSolutionError<LinearSolver, 2, 1>(
         MeasuredUnknowns,
         value,
@@ -169,10 +225,163 @@ UNIT_TEST("The solution error compares against the analytical solution at the de
         parameters
       );
 
-      THEN("The weighted L1 and squared L2 errors and the largest error of both unknowns reach the accumulator") {
-        VALIDATE_NUMERICAL_EQUALS(errors[0], 2.0 * 0.5 + 2.0 * 3.0);
-        VALIDATE_NUMERICAL_EQUALS(errors[1], 2.0 * 0.25 + 2.0 * 9.0);
-        VALIDATE_NUMERICAL_EQUALS(errors[2], 3.0);
+      THEN("Every unknown adds its errors 0.5 and 3 and its exact values 1.5 and 5 to its six norms") {
+        const double expected[12] = {1.0, 0.5, 0.5, 3.0, 4.5, 1.5, 6.0, 18.0, 3.0, 10.0, 50.0, 5.0};
+        for (int value = 0; value < 12; value++) {
+          VALIDATE_NUMERICAL_EQUALS(errors[value], expected[value], value);
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("A snapshot point gets the solution minus the analytical solution and zero outside the error region") {
+  GIVEN(
+    "A state of two unknowns and one auxiliary variable, measured in the order of the second and the first unknown"
+  ) {
+    const double                          value[] = {1.0, 2.0, 99.0};
+    const RegionSolver::RuntimeParameters parameters{.offsetOfSecondUnknown = 1.0};
+    const std::vector<int>                positionsOfErrorFields{1, 0};
+
+    tarch::la::Vector<DIMENSIONS, double> inside(0.0);
+    inside(0) = 4.0;
+    tarch::la::Vector<DIMENSIONS, double> outside(0.0);
+    outside(0) = 0.5;
+
+    WHEN(
+      "The errors at the coordinate 4 at the times 0.4 and 1.4 and at the coordinate 0.5 at the time 1.4 are written"
+    ) {
+      double early[2]{7.0, 7.0};
+      double beside[2]{7.0, 7.0};
+      double late[2]{7.0, 7.0};
+      double plotted[2]{7.0, 7.0};
+      exahype2::writeSolutionErrors<RegionSolver, 2, 1>(
+        RegionSolver::MeasuredUnknowns,
+        value,
+        inside,
+        0.4,
+        0.1,
+        early,
+        parameters
+      );
+      exahype2::writeSolutionErrors<RegionSolver, 2, 1>(
+        RegionSolver::MeasuredUnknowns,
+        value,
+        outside,
+        1.4,
+        0.1,
+        beside,
+        parameters
+      );
+      exahype2::writeSolutionErrors<RegionSolver, 2, 1>(
+        RegionSolver::MeasuredUnknowns,
+        value,
+        inside,
+        1.4,
+        0.1,
+        late,
+        parameters
+      );
+      exahype2::WriteSolutionErrorsOfPoint<RegionSolver, 2, 1>{positionsOfErrorFields, 1.4, 0.1, parameters}(
+        value,
+        inside,
+        plotted
+      );
+
+      THEN("Only the coordinate 4 at the time 1.4 gets the errors -3 and -1.5, and the plot lists them by field") {
+        VALIDATE_NUMERICAL_EQUALS(early[0], 0.0);
+        VALIDATE_NUMERICAL_EQUALS(early[1], 0.0);
+        VALIDATE_NUMERICAL_EQUALS(beside[0], 0.0);
+        VALIDATE_NUMERICAL_EQUALS(beside[1], 0.0);
+        VALIDATE_NUMERICAL_EQUALS(late[0], 2.0 - 5.0);
+        VALIDATE_NUMERICAL_EQUALS(late[1], 1.0 - 2.5);
+        VALIDATE_NUMERICAL_EQUALS(plotted[0], 1.0 - 2.5);
+        VALIDATE_NUMERICAL_EQUALS(plotted[1], 2.0 - 5.0);
+      }
+    }
+  }
+}
+
+UNIT_TEST("The error fields list every variable, or one field of all unnamed measured unknowns") {
+  GIVEN("A measurement of three unknowns in the variables u and p and a measurement of two unnamed unknowns") {
+    const std::string          fileName = getTimeSeriesFileName("ErrorMeasurementFieldsTest");
+    exahype2::ErrorMeasurement withVariables;
+    exahype2::ErrorMeasurement withoutVariables;
+
+    WHEN("Both measurements open") {
+      withVariables.open(fileName, 0.0, 3, {{"u", {0, 2}}, {"p", {1}}});
+      withoutVariables.open(fileName, 0.0, 2);
+
+      THEN("The fields are error:u and error:p with the positions 0, 2 and 1, or error with the positions 0 and 1") {
+        VALIDATE_EQUALS(withVariables.getErrorFields().size(), std::size_t{2});
+        VALIDATE_EQUALS(withVariables.getErrorFields()[0].name, std::string("error:u"));
+        VALIDATE_EQUALS(withVariables.getErrorFields()[1].name, std::string("error:p"));
+        VALIDATE((withVariables.getPositionsOfErrorFields() == std::vector<int>{0, 2, 1}));
+        VALIDATE_EQUALS(withoutVariables.getErrorFields().size(), std::size_t{1});
+        VALIDATE_EQUALS(withoutVariables.getErrorFields()[0].name, std::string("error"));
+        VALIDATE((withoutVariables.getPositionsOfErrorFields() == std::vector<int>{0, 1}));
+      }
+    }
+    deleteTimeSeriesFile(fileName);
+  }
+}
+
+UNIT_TEST("The solution error skips every point outside the error region of the solver") {
+  GIVEN(
+    "A state of two unknowns and one auxiliary variable and errors of one, two and a quarter before the accumulation"
+  ) {
+    constexpr std::array<int, 2>          MeasuredUnknowns{0, 1};
+    const double                          value[] = {1.0, 2.0, 99.0};
+    const RegionSolver::RuntimeParameters parameters{.offsetOfSecondUnknown = 1.0};
+
+    tarch::la::Vector<DIMENSIONS, double> inside(0.0);
+    inside(0) = 4.0;
+    tarch::la::Vector<DIMENSIONS, double> outside(0.0);
+    outside(0) = 0.5;
+
+    WHEN("The errors at the coordinates 0.5 and 4 accumulate with weight two at the time 0.4 and at the time 1.4") {
+      double early[12]{1.0, 2.0, 0.25};
+      double beside[12]{1.0, 2.0, 0.25};
+      double late[12]{1.0, 2.0, 0.25};
+      exahype2::accumulateSolutionError<RegionSolver, 2, 1>(
+        MeasuredUnknowns,
+        value,
+        inside,
+        0.4,
+        0.1,
+        2.0,
+        early,
+        parameters
+      );
+      exahype2::accumulateSolutionError<RegionSolver, 2, 1>(
+        MeasuredUnknowns,
+        value,
+        outside,
+        1.4,
+        0.1,
+        2.0,
+        beside,
+        parameters
+      );
+      exahype2::accumulateSolutionError<RegionSolver, 2, 1>(
+        MeasuredUnknowns,
+        value,
+        inside,
+        1.4,
+        0.1,
+        2.0,
+        late,
+        parameters
+      );
+
+      THEN("Only the coordinate 4 at the time 1.4 adds its weighted errors 1.5 and 3 and exact values 2.5 and 5") {
+        const double before[12] = {1.0, 2.0, 0.25};
+        const double after[12]  = {4.0, 6.5, 1.5, 5.0, 12.5, 2.5, 6.0, 18.0, 3.0, 10.0, 50.0, 5.0};
+        for (int value = 0; value < 12; value++) {
+          VALIDATE_NUMERICAL_EQUALS(early[value], before[value], value);
+          VALIDATE_NUMERICAL_EQUALS(beside[value], before[value], value);
+          VALIDATE_NUMERICAL_EQUALS(late[value], after[value], value);
+        }
       }
     }
   }
@@ -182,16 +391,17 @@ UNIT_TEST("The error accumulation weights the measured unknowns and skips every 
   GIVEN("A single-precision state of three values, its exact solution and accumulated errors") {
     constexpr std::array<int, 2> MeasuredUnknowns{0, 2};
     const float                  value[]         = {1.0F, 100.0F, 4.0F};
-    const double                 exactSolution[] = {3.0, 0.0, 3.0};
-    double                       errors[3]       = {0.5, 0.25, 1.5};
+    const double                 exactSolution[] = {3.0, 0.0, -3.0};
+    double                       errors[12]      = {0.5, 0.25, 1.5};
 
     WHEN("The errors of the unknowns zero and two accumulate with the weight one half") {
       exahype2::accumulateError(MeasuredUnknowns, value, exactSolution, 0.5, errors);
 
-      THEN("The errors grow by the weighted errors of the unknowns zero and two and the largest error is two") {
-        VALIDATE_NUMERICAL_EQUALS(errors[0], 0.5 + 0.5 * 2.0 + 0.5 * 1.0);
-        VALIDATE_NUMERICAL_EQUALS(errors[1], 0.25 + 0.5 * 4.0 + 0.5 * 1.0);
-        VALIDATE_NUMERICAL_EQUALS(errors[2], 2.0);
+      THEN("The norms of the unknowns zero and two grow by their errors 2 and 7 and their exact values 3 and 3") {
+        const double expected[12] = {1.5, 2.25, 2.0, 1.5, 4.5, 3.0, 3.5, 24.5, 7.0, 1.5, 4.5, 3.0};
+        for (int entry = 0; entry < 12; entry++) {
+          VALIDATE_NUMERICAL_EQUALS(errors[entry], expected[entry], entry);
+        }
       }
     }
   }
@@ -204,15 +414,19 @@ UNIT_TEST("A record sums the integral norms over the ranks and takes the largest
     const std::string          fileName      = getTimeSeriesFileName("ErrorMeasurementTest");
     exahype2::ErrorMeasurement measurement;
     measurement.open(fileName, 0.0);
-    const std::vector<double> errorsPerCell{1.0, 4.0, rank, 2.0, 5.0, 0.5};
+    const std::vector<double> errorsPerCell{1.0, 4.0, rank, 3.0, 9.0, 3.0, 2.0, 5.0, 0.5, 1.0, 1.0, 1.0};
 
     WHEN("The measurement records the errors of the cells") {
       const auto norms = measurement.record(errorsPerCell, 0.25);
 
-      THEN("The L1 and L2 norms sum over the ranks and the Linf norm is the largest error of all ranks") {
+      THEN("The L1 and L2 norms sum over the ranks and the Linf norm is the largest value of all ranks") {
+        VALIDATE_EQUALS(norms.size(), std::size_t{6});
         VALIDATE_NUMERICAL_EQUALS(norms[0], 3.0 * numberOfRanks);
         VALIDATE_NUMERICAL_EQUALS(norms[1], std::sqrt(9.0 * numberOfRanks));
         VALIDATE_NUMERICAL_EQUALS(norms[2], std::max(numberOfRanks - 1.0, 0.5));
+        VALIDATE_NUMERICAL_EQUALS(norms[3], 4.0 * numberOfRanks);
+        VALIDATE_NUMERICAL_EQUALS(norms[4], std::sqrt(10.0 * numberOfRanks));
+        VALIDATE_NUMERICAL_EQUALS(norms[5], 3.0);
       }
     }
 
@@ -220,9 +434,61 @@ UNIT_TEST("A record sums the integral norms over the ranks and takes the largest
       const auto emptyNorms = measurement.record(std::vector<double>{}, 0.5);
 
       THEN("Every norm is zero") {
-        VALIDATE_NUMERICAL_EQUALS(emptyNorms[0], 0.0);
-        VALIDATE_NUMERICAL_EQUALS(emptyNorms[1], 0.0);
-        VALIDATE_NUMERICAL_EQUALS(emptyNorms[2], 0.0);
+        VALIDATE_EQUALS(emptyNorms.size(), std::size_t{6});
+        for (std::size_t norm = 0; norm < emptyNorms.size(); norm++) {
+          VALIDATE_NUMERICAL_EQUALS(emptyNorms[norm], 0.0, norm);
+        }
+      }
+    }
+    deleteTimeSeriesFile(fileName);
+  }
+}
+
+UNIT_TEST("A record lists the norms of all measured unknowns and then those of every variable") {
+  GIVEN("A measurement of three unknowns, the variable p of the first and the variable u of the others") {
+    const auto                 numberOfRanks = static_cast<double>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
+    const std::string          fileName      = getTimeSeriesFileName("ErrorMeasurementVariablesTest");
+    exahype2::ErrorMeasurement measurement;
+    measurement.open(fileName, 0.0, 3, {{"p", {0}}, {"u", {1, 2}}});
+
+    WHEN(
+      "Every rank records one cell in which unknown k has the error norms k+1, 4(k+1) and 2(k+1) and the solution norms 2, 4 and 2"
+    ) {
+      std::vector<double> errorsPerCell;
+      for (int unknown = 0; unknown < 3; unknown++) {
+        const double scale = 1.0 + unknown;
+        errorsPerCell.insert(errorsPerCell.end(), {scale, 4.0 * scale, 2.0 * scale, 2.0, 4.0, 2.0});
+      }
+      const int  valuesPerCell = measurement.getValuesPerCell();
+      const auto norms         = measurement.record(errorsPerCell, 0.0);
+
+      THEN("The six norms of all unknowns precede the six norms of p and the six norms of u") {
+        const double ranks      = numberOfRanks;
+        const double expected[] = {
+          6.0 * ranks,
+          std::sqrt(24.0 * ranks),
+          6.0,
+          6.0 * ranks,
+          std::sqrt(12.0 * ranks),
+          2.0,
+          1.0 * ranks,
+          std::sqrt(4.0 * ranks),
+          2.0,
+          2.0 * ranks,
+          std::sqrt(4.0 * ranks),
+          2.0,
+          5.0 * ranks,
+          std::sqrt(20.0 * ranks),
+          6.0,
+          4.0 * ranks,
+          std::sqrt(8.0 * ranks),
+          2.0
+        };
+        VALIDATE_EQUALS(valuesPerCell, 18);
+        VALIDATE_EQUALS(norms.size(), std::size_t{18});
+        for (std::size_t norm = 0; norm < norms.size(); norm++) {
+          VALIDATE_NUMERICAL_EQUALS(norms[norm], expected[norm], norm);
+        }
       }
     }
     deleteTimeSeriesFile(fileName);
@@ -234,18 +500,17 @@ UNIT_TEST("The device sums of the cell errors give bitwise the norms of the host
     constexpr int       NumberOfCells = 3000;
     const auto          numberOfRanks = static_cast<double>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
     std::vector<double> ascending;
-    ascending.reserve(static_cast<std::size_t>(NumberOfCells) * 3);
+    ascending.reserve(static_cast<std::size_t>(NumberOfCells) * 6);
     for (int cell = 0; cell < NumberOfCells; cell++) {
       const double error = std::pow(10.0, -static_cast<double>(cell % 9)) * (1.0 + cell);
-      ascending.push_back(error);
-      ascending.push_back(error * error);
-      ascending.push_back(error);
+      const double exact = std::pow(10.0, -static_cast<double>(cell % 7)) * (2.0 + cell);
+      ascending.insert(ascending.end(), {error, error * error, error, exact, exact * exact, exact});
     }
     std::vector<double> descending;
     descending.reserve(ascending.size());
     for (int cell = NumberOfCells - 1; cell >= 0; cell--) {
-      const auto first = 3 * static_cast<std::ptrdiff_t>(cell);
-      descending.insert(descending.end(), ascending.begin() + first, ascending.begin() + first + 3);
+      const auto first = 6 * static_cast<std::ptrdiff_t>(cell);
+      descending.insert(descending.end(), ascending.begin() + first, ascending.begin() + first + 6);
     }
 
     const std::string          fileName = getTimeSeriesFileName("ErrorMeasurementOrderTest");
@@ -256,7 +521,7 @@ UNIT_TEST("The device sums of the cell errors give bitwise the norms of the host
     WHEN("Every rank adds up the errors of the cells in cell order in double precision") {
       double sumInCellOrder = 0.0;
       for (int cell = 0; cell < NumberOfCells; cell++) {
-        sumInCellOrder += ascending[3 * static_cast<std::size_t>(cell)];
+        sumInCellOrder += ascending[6 * static_cast<std::size_t>(cell)];
       }
       const double sumOfAllRanks = numberOfRanks * sumInCellOrder;
 
@@ -275,7 +540,8 @@ UNIT_TEST("The device sums of the cell errors give bitwise the norms of the host
       const auto norms = measurement.record(NumberOfCells, 1.0);
 
       THEN("The norms equal the norms of the host sums bitwise") {
-        for (int norm = 0; norm < exahype2::ErrorMeasurement::NumberOfNorms; norm++) {
+        VALIDATE_EQUALS(norms.size(), hostNorms.size());
+        for (std::size_t norm = 0; norm < norms.size(); norm++) {
           VALIDATE_EQUALS(norms[norm], hostNorms[norm], norm);
         }
       }
@@ -291,7 +557,8 @@ UNIT_TEST("The device sums of the cell errors give bitwise the norms of the host
       const auto norms = measurement.record(NumberOfCells, 1.0);
 
       THEN("The norms equal the norms of the host sums bitwise") {
-        for (int norm = 0; norm < exahype2::ErrorMeasurement::NumberOfNorms; norm++) {
+        VALIDATE_EQUALS(norms.size(), hostNorms.size());
+        for (std::size_t norm = 0; norm < norms.size(); norm++) {
           VALIDATE_EQUALS(norms[norm], hostNorms[norm], norm);
         }
       }
@@ -301,7 +568,8 @@ UNIT_TEST("The device sums of the cell errors give bitwise the norms of the host
       const auto norms = measurement.record(0, 1.0);
 
       THEN("Every norm is zero") {
-        for (int norm = 0; norm < exahype2::ErrorMeasurement::NumberOfNorms; norm++) {
+        VALIDATE_EQUALS(norms.size(), std::size_t{6});
+        for (std::size_t norm = 0; norm < norms.size(); norm++) {
           VALIDATE_EQUALS(norms[norm], 0.0, norm);
         }
       }
@@ -319,9 +587,11 @@ UNIT_TEST("A record of the owned buffer gives the norms of the errors a kernel w
 
     std::vector<double> errorsOnHost;
     for (int cell = 0; cell < NumberOfCells; cell++) {
-      errorsOnHost.push_back(getErrorOfCell(cell));
-      errorsOnHost.push_back(getErrorOfCell(cell) * getErrorOfCell(cell));
-      errorsOnHost.push_back(getErrorOfCell(cell));
+      const double error = getErrorOfCell(cell);
+      errorsOnHost.insert(
+        errorsOnHost.end(),
+        {error, error * error, error, 2.0 * error, 4.0 * error * error, 2.0 * error}
+      );
     }
 
     WHEN("A kernel writes the errors into the buffer of the measurement and the measurement records them") {
@@ -334,9 +604,10 @@ UNIT_TEST("A record of the owned buffer gives the norms of the errors a kernel w
       const auto        expected       = measurement.record(errorsOnHost, 0.5);
 
       THEN("The buffer stores the errors of every cell and the norms equal the norms of the host record") {
-        VALIDATE(allocatedBytes >= static_cast<std::size_t>(NumberOfCells) * 3 * sizeof(double));
-        for (int norm = 0; norm < exahype2::ErrorMeasurement::NumberOfNorms; norm++) {
-          VALIDATE_EQUALS(norms[static_cast<std::size_t>(norm)], expected[static_cast<std::size_t>(norm)], norm);
+        VALIDATE(allocatedBytes >= static_cast<std::size_t>(NumberOfCells) * 6 * sizeof(double));
+        VALIDATE_EQUALS(norms.size(), expected.size());
+        for (std::size_t norm = 0; norm < norms.size(); norm++) {
+          VALIDATE_EQUALS(norms[norm], expected[norm], norm);
         }
       }
 

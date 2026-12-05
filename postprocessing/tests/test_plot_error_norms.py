@@ -1,4 +1,4 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
 import pathlib
@@ -55,6 +55,23 @@ class PlotErrorNormsTest(unittest.TestCase):
             path = write_database(directory, [DATABASE[0], "0.1, 1, 1\n"])
             with self.assertRaises(SystemExit):
                 _load_csv(path)
+
+    def test_the_columns_of_a_variable_replace_those_of_all_unknowns(self):
+        lines = [
+            "t, l1-error, l2-error, linf-error, l1-exact, l2-exact, linf-exact, "
+            "l1-error:p, l2-error:p, linf-error:p, l1-exact:p, l2-exact:p, linf-exact:p\n",
+            "0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12\n",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_database(directory, lines)
+            everything = _load_csv(path)
+            pressure = _load_csv(path, "p")
+            with self.assertRaises(SystemExit):
+                _load_csv(path, "u")
+        self.assertEqual(sorted(pressure), sorted(COLUMNS))
+        self.assertAlmostEqual(everything["linf-error"][0], 3.0)
+        self.assertAlmostEqual(pressure["l1-error"][0], 7.0)
+        self.assertAlmostEqual(pressure["linf-error"][0], 9.0)
 
     def test_a_diverged_run_still_plots(self):
         with tempfile.TemporaryDirectory() as directory:

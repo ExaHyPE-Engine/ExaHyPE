@@ -530,7 +530,8 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
       static_cast<int>(exahype2::dg::limiting::LimiterStatus::Limited),
       this->_timeStepping.getTimeStamp(),
       format,
-      outputDirectory
+      outputDirectory,
+      this->getPlottedErrors(parameters)
     );
     this->plotFaces(cellConnectivity, format, outputDirectory, parameters);
   } else {

@@ -1504,7 +1504,7 @@ exahype2::dg::MeasureNodeErrors<Derived, StoragePrecision>::operator()(const int
   // The static member is in host memory. The kernel reads a constexpr copy.
   constexpr auto MeasuredUnknowns = Derived::MeasuredUnknowns;
   const int      slot             = cells[entry];
-  double         errors[NumberOfNorms]{0.0, 0.0, 0.0};
+  double         errors[ValuesPerCell]{};
   exahype2::dg::forEachNode<NodesPerAxis, NumberOfData>(
     cellConnectivity.getCellCentre(slot),
     cellConnectivity.getCellWidth(slot),
@@ -1530,8 +1530,8 @@ exahype2::dg::MeasureNodeErrors<Derived, StoragePrecision>::operator()(const int
       );
     }
   );
-  for (int norm = 0; norm < NumberOfNorms; norm++) {
-    errorsPerCell[entry * NumberOfNorms + norm] = errors[norm];
+  for (int value = 0; value < ValuesPerCell; value++) {
+    errorsPerCell[entry * ValuesPerCell + value] = errors[value];
   }
 }
 

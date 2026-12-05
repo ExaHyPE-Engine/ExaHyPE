@@ -10,6 +10,7 @@ from .codegen.helper import KeepUndefined
 from .codegen.helper import render_jinja2_template
 from .log import log
 from .pde_terms import PDETerms
+from .pde_terms import error_region
 from .pde_terms import get_inline_attributes
 from .pde_terms import postprocess_updated_patch
 from .pde_terms import render_declaration
@@ -107,16 +108,29 @@ class Solver:
         self.pde_terms.set(**pde_terms)
         return self
 
-    def measure_error(self, file="Error", every=0.0, unknowns=None):
-        """Records the L1, L2 and Linf errors against the ``analytical_solution`` PDE term.
+    def measure_error(self, file="Error", every=0.0, unknowns=None, region=None):
+        """Records the L1, L2 and Linf norms of the error against the ``analytical_solution`` PDE
+        term and of the analytical solution itself.
 
         ``every`` is the time between two records, zero for every time step. The last time
         stamp of a run always gets a record. ``unknowns`` selects the compared unknowns by index
-        or name.
+        or name. The columns ``l1-error``, ``l2-error`` and ``linf-error`` and ``l1-exact``,
+        ``l2-exact`` and ``linf-exact`` cover all of them. With two or more named variables among
+        them, every variable adds these columns with its name after a colon, for example
+        ``l2-error:p``.
+
+        Every snapshot of the solver then adds the solution minus the analytical solution of the
+        compared unknowns, as the field ``error:<name>`` of every named variable, for example
+        ``error:p``, or as the field ``error``. The error is zero outside the region.
+
+        ``region`` is a C++ body that returns whether the measurement covers the point ``x`` at
+        the time ``t``, for example the points outside the singular field around a point source.
+        ``True`` leaves its definition to the application. Without a region, the measurement
+        covers the whole domain.
         """
         if self._error_measurement is not None:
             raise ValueError(
-                "The solver {} records one error measurement only.".format(self._name)
+                f"The solver {self._name} records one error measurement only."
             )
         if (
             isinstance(every, bool)
@@ -125,14 +139,21 @@ class Solver:
             or every < 0
         ):
             raise ValueError(
-                "The solver {} expects a finite non-negative time for every (got {!r}).".format(
-                    self._name, every
-                )
+                f"The solver {self._name} expects a finite non-negative time for every (got {every!r})."
+            )
+        if not (
+            region is None
+            or region is True
+            or (isinstance(region, str) and region.strip())
+        ):
+            raise ValueError(
+                f"The solver {self._name} expects None, True or a C++ body for the region (got {region!r})."
             )
         self._error_measurement = {
             "file": file,
             "every": every,
             "unknowns": self.state.indices_of(unknowns),
+            "region": region if region is not None else "",
         }
         return self
 
@@ -143,9 +164,7 @@ class Solver:
         tracers.attach(self, forces, initialisation, time_steps)
         if len(tracers.forces.interpolated_fields) > self.state.number_of_values:
             raise ValueError(
-                "The tracers of the solver {} interpolate at most {} fields.".format(
-                    self._name, self.state.number_of_values
-                )
+                f"The tracers of the solver {self._name} interpolate at most {self.state.number_of_values} fields."
             )
         if tracers not in self._tracers:
             self._tracers.append(tracers)
@@ -156,9 +175,7 @@ class Solver:
         ``particle_analytical_solution`` PDE term."""
         if tracers.solver is not self:
             raise ValueError(
-                "The solver {} measures the error of its own tracers only.".format(
-                    self._name
-                )
+                f"The solver {self._name} measures the error of its own tracers only."
             )
         tracers.measure_error(file, every)
         return self
@@ -261,9 +278,7 @@ class Solver:
     def dictionary(self):
         """Returns the template entries of the solver, which ``build`` creates."""
         if self._dictionary is None:
-            raise RuntimeError(
-                "The project must build the solver {} first.".format(self._name)
-            )
+            raise RuntimeError(f"The project must build the solver {self._name} first.")
         return self._dictionary
 
     def _solver_type(self):
@@ -281,7 +296,15 @@ class Solver:
             (
                 postprocess_updated_patch(),
                 self._postprocess_updated_patch,
-            )
+            ),
+            (
+                error_region(),
+                (
+                    self._error_measurement["region"]
+                    if self._error_measurement is not None
+                    else ""
+                ),
+            ),
         ]
 
     def _user_terms_inline(self):
@@ -335,10 +358,9 @@ class Solver:
         d["SOLVER_FAMILY_CLASS"] = self._solver_family_class()
         d["SOLVER_FAMILY_CONSTANTS"] = self._solver_family_constants()
         d["TIME_STEPPING_FACTOR"] = repr(float(self.time_stepping.factor))
-        d["PLOTTED_FIELDS"] = ", ".join(
-            '{"' + name + '", ' + str(count) + "}"
-            for name, count in self.plotted_fields()
-        )
+        d["PLOTTED_FIELDS"] = [
+            {"NAME": name, "COMPONENTS": count} for name, count in self.plotted_fields()
+        ]
 
         d.update(self.pde_terms.flags())
         d["USER_TERMS_INLINE"] = self._user_terms_inline()
@@ -377,6 +399,10 @@ class Solver:
             d["ERROR_MEASUREMENT_TIME_DELTA"] = repr(
                 float(self._error_measurement["every"])
             )
+            variables = self.state.variables_of(self._error_measurement["unknowns"])
+            d["ERROR_MEASUREMENT_VARIABLES"] = [
+                {"NAME": name, "UNKNOWNS": positions} for name, positions in variables
+            ]
 
         d["PERIODIC_BOUNDARIES"] = self._project.periodic_boundaries_mask
         includes = self._solver_includes(self.state.has_names)
@@ -456,15 +482,11 @@ class Solver:
         if d["USER_TERMS_INLINE"] and (
             d["SOLVER_INLINE_DEFINITIONS"] or d["SOLVER_HOST_INLINE_DEFINITIONS"]
         ):
+            inline_terms = self.pde_terms.names_with_inline_bodies() + [
+                term.cpp for term, body in hooks if body is not True
+            ]
             raise ValueError(
-                "The solver {} defines its terms in {}.cpph. Set {} to True and define them there.".format(
-                    self._name,
-                    self._name,
-                    ", ".join(
-                        self.pde_terms.names_with_inline_bodies()
-                        + [term.cpp for term, body in hooks if body is not True]
-                    ),
-                )
+                f"The solver {self._name} defines its terms in {self._name}.cpph. Set {', '.join(inline_terms)} to True and define them there."
             )
 
     def _solver_family_class(self):
@@ -486,9 +508,7 @@ class Solver:
         """Checks the configuration of the solver when the project generates its code."""
         if self.time_stepping.adaptive and not self._provides_max_eigenvalue():
             raise ValueError(
-                "The solver {} needs the max_eigenvalue PDE term for adaptive time stepping.".format(
-                    self._name
-                )
+                f"The solver {self._name} needs the max_eigenvalue PDE term for adaptive time stepping."
             )
         every_axis = (1 << self._dimensions) - 1
         periodic_axes = self._project.periodic_boundaries_mask & every_axis
@@ -496,37 +516,29 @@ class Solver:
             "boundary_conditions"
         ):
             raise ValueError(
-                "The solver {} needs the boundary_conditions PDE term on a domain that is not periodic along every axis.".format(
-                    self._name
-                )
+                f"The solver {self._name} needs the boundary_conditions PDE term on a domain that is not periodic along every axis."
             )
         if self._error_measurement is not None and not self.pde_terms.is_set(
             "analytical_solution"
         ):
             raise ValueError(
-                "The solver {} needs the analytical_solution PDE term for the error measurement.".format(
-                    self._name
-                )
+                f"The solver {self._name} needs the analytical_solution PDE term for the error measurement."
             )
         if any(
             tracers.error_measurement for tracers in self._tracers
         ) and not self.pde_terms.is_set("particle_analytical_solution"):
             raise ValueError(
-                "The solver {} needs the particle_analytical_solution PDE term for the particle error measurement.".format(
-                    self._name
-                )
+                f"The solver {self._name} needs the particle_analytical_solution PDE term for the particle error measurement."
             )
         if any(
             tracers.samples_face_traces for tracers in self._tracers
         ) and self.SOLVER_FAMILY not in ("ader", "rk"):
             raise ValueError(
-                "The solver {} needs a DG solver family to sample face traces.".format(
-                    self._name
-                )
+                f"The solver {self._name} needs a DG solver family to sample face traces."
             )
         if len({tracers.name for tracers in self._tracers}) != len(self._tracers):
             raise ValueError(
-                "The solver {} traces each tracer set once only.".format(self._name)
+                f"The solver {self._name} traces each tracer set once only."
             )
 
     def build(self, project):
