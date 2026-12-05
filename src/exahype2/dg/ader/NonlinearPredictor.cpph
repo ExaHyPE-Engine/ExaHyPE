@@ -514,9 +514,12 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
       }
     }
 
+    // The user function writes into a local array. Its stores then cannot alias the state and the
+    // gradients, and the compiler computes the terms that all axes share once per node.
+    ComputePrecision nodeFluxes[DIMENSIONS][FluxStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
     UNROLL(DIMENSIONS)
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      ComputePrecision* NOALIAS const nodeFlux = flux + cellNode * FluxStride + axis * FluxAxisStride;
+      ComputePrecision* const nodeFlux = nodeFluxes[axis];
       for (int unknown = 0; unknown < FluxStride; unknown++) {
         nodeFlux[unknown] = static_cast<ComputePrecision>(0);
       }
@@ -534,6 +537,13 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
         );
       } else {
         Derived::flux(nodeState, nodePosition, cellSize, timePosition, timeStepSize, axis, nodeFlux, parameters);
+      }
+    }
+    UNROLL(DIMENSIONS)
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, FluxStride, aligned(nodeFluxes : PEANO_WITH_ALIGNMENT))
+      for (int unknown = 0; unknown < FluxStride; unknown++) {
+        flux[cellNode * FluxStride + axis * FluxAxisStride + unknown] = nodeFluxes[axis][unknown];
       }
     }
   }
