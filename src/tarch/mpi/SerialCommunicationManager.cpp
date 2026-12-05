@@ -2,6 +2,8 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "SerialCommunicationManager.h"
 
+#include "tarch/mpi/Request.h"
+
 void
 tarch::mpi::SerialCommunicationManager::start() {}
 
@@ -21,6 +23,5 @@ tarch::mpi::SerialCommunicationManager::progress() {
  */
 void
 tarch::mpi::SerialCommunicationManager::finishPendingWork() {
-  while (not runPollersOnce()) {
-  }
+  tarch::mpi::waitUntil([this]() { return runPollersOnce(); });
 }

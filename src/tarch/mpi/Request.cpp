@@ -126,6 +126,36 @@ tarch::mpi::wait(MPI_Request* request, MPI_Status* status, std::source_location 
   return MPI_SUCCESS;
 }
 
+/**
+ * Calls makeProgress() until it returns true and yields the core once the wait lasts. A wait that
+ * never finishes reports the requests of the list that the request table tracks, or itself when
+ * the table tracks none of them. The reports need a timeout that a caller has configured.
+ */
+void
+tarch::mpi::waitUntil(
+  const std::function<bool()>&       makeProgress,
+  const std::span<const MPI_Request> requests,
+  const std::source_location         location
+) {
+  bool                   waitingStarted = false;
+  TimeoutPoint           startedWaiting;
+  TimeoutPoint           nextWarning;
+  tarch::mpi::PollPacing pacing;
+  while (not makeProgress()) {
+    if (pacing.reportProgressNow()) {
+      bool tableTracksRequest = false;
+      for (const MPI_Request& request : requests) {
+        tableTracksRequest =
+          tarch::mpi::Diagnostics::getInstance().reportRequest(&request, "tarch::mpi::waitUntil()", location)
+          or tableTracksRequest;
+      }
+      if (not tableTracksRequest) {
+        reportUntrackedWait("tarch::mpi::waitUntil()", location, startedWaiting, nextWarning, waitingStarted);
+      }
+    }
+  }
+}
+
 int
 tarch::mpi::send(
   const void*          buffer,

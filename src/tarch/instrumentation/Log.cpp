@@ -514,10 +514,15 @@ tarch::instrumentation::Log::setWarningOutputEnabled(bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.warningOutputEnabled = value; });
 }
 
+/**
+ * Writes the log lines into outputLogFileName from now on. emptiesTheFile empties the file first.
+ * Without it the lines follow the lines that the file contains. A run that writes one file from
+ * several ranks empties it on one rank before every other rank opens it.
+ */
 void
-tarch::instrumentation::Log::setOutputFile(const std::string& outputLogFileName) {
+tarch::instrumentation::Log::setOutputFile(const std::string& outputLogFileName, const bool emptiesTheFile) {
   updateConfiguration([&](Configuration& configuration) { configuration.outputFileName = outputLogFileName; });
-  FileSink::getInstance().setOutputFile(outputLogFileName);
+  FileSink::getInstance().setOutputFile(outputLogFileName, emptiesTheFile);
 }
 
 void

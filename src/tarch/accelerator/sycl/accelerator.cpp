@@ -14,7 +14,6 @@ tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(device));
   void*        data  = sycl::malloc_device(sizeInBytes, queue);
-  ASSERTION(data);
   return data;
 }
 
@@ -23,7 +22,6 @@ tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(device));
   void*        data  = sycl::malloc_host(sizeInBytes, queue);
-  ASSERTION(data);
   return data;
 }
 

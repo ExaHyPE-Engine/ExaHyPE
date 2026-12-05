@@ -7,6 +7,7 @@ set(TARCH_TEST_SOURCES
   tarch/MemoryUsageTest.cpp
   tarch/NonCriticalAssertionsTest.cpp
   tarch/SpanTest.cpp
+  tarch/TerminationTest.cpp
 
   tarch/accelerator/BufferTest.cpp
   tarch/accelerator/ChunkedMemoryPoolTest.cpp
@@ -17,6 +18,7 @@ set(TARCH_TEST_SOURCES
   tarch/database/GlobalTimeSeriesDatabaseTest.cpp
 
   tarch/instrumentation/CommandLineSinkTest.cpp
+  tarch/instrumentation/FileSinkTest.cpp
   tarch/instrumentation/WatchTest.cpp
 
   tarch/la/FixedPointSumTest.cpp
