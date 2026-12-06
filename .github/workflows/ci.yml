@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Each run on main has its own group. One group for all of them would cancel a waiting run when a newer one arrives.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
   packages: write
@@ -17,10 +22,6 @@ jobs:
   Image-Tags:
     name: Image Tags
     runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-      contents: read
-      packages: write
     outputs:
       amd: ${{ steps.images.outputs.amd }}
       gcc: ${{ steps.images.outputs.gcc }}
@@ -30,13 +31,6 @@ jobs:
       missing: ${{ steps.images.outputs.missing }}
     steps:
       - uses: actions/checkout@v7
-      - if: ${{ github.event_name == 'pull_request' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
-          RUN_NUMBER: ${{ github.run_number }}
-        run: bash .github/scripts/cancel-older-runs.sh "${HEAD_REPOSITORY}" "${HEAD_BRANCH}" "${RUN_NUMBER}"
       # A pull request from a fork cannot push images. Its tests use the images that already exist.
       - id: images
         env:
