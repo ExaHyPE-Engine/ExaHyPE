@@ -2,6 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "Tree.h"
 
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/RefinementRequest.h"
 #include "peano4/grid/AutomatonState.h"
 #include "peano4/sfc/ActiveCurve.h"
@@ -181,6 +182,8 @@ peano4::topology::Tree::buildRegularGrid(
 ) {
   ASSERTION(spawnLevel >= 0 and spawnLevel <= depth, spawnLevel, depth);
   ASSERTION(numberOfRanks >= 1, numberOfRanks);
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::TreeConstruction);
+
   const int maxLevel = validateAndGetMaximumLevel(depth, refinementPlan);
 
   _depth                       = depth;

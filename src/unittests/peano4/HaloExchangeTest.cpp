@@ -3,6 +3,7 @@
 #include "peano4/HaloExchange.h"
 
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Spacetree.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/Buffer.h"
@@ -345,6 +346,28 @@ UNIT_TEST("The release frees the buffers and keeps the tag and the next rebuild 
           VALIDATE_EQUALS(exchange.getNumberOfEntries(), numberOfEntries);
           VALIDATE_EQUALS(mismatches, 0);
         }
+      }
+    }
+  }
+}
+
+UNIT_TEST("A rebuild runs in the halo tables phase") {
+  GIVEN("A regular grid, a pool of its faces, an exchange over the pool and the scope counts of the grid phases") {
+    peano4::unittests::buildRegularGrid(Depth);
+    const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+    Pool        pool(ElementsPerFace, tarch::MemoryLocation::Device);
+    pool.reserve(cellConnectivity.getNumberOfFaces());
+    Exchange    exchange(pool);
+    const auto& gridPhaseTimes = peano4::GridPhaseTimes::getInstance();
+    const auto  before         = gridPhaseTimes.getScopeCounts();
+
+    WHEN("The exchange rebuilds on the grid") {
+      exchange.rebuild(cellConnectivity);
+      const auto phases = peano4::unittests::getPhasesOfNewScopes(before, gridPhaseTimes.getScopeCounts());
+
+      THEN("The halo tables are the only phase with a new scope") {
+        const std::vector expectedPhases{peano4::GridPhase::HaloTables};
+        VALIDATE(phases == expectedPhases, phases.size());
       }
     }
   }

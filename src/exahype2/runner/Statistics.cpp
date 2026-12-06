@@ -3,6 +3,7 @@
 #include "Statistics.h"
 
 #include "exahype2/runner/Console.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Spacetree.h"
 #include "tarch/Assertions.h"
 #include "tarch/MemoryUsage.h"
@@ -75,38 +76,34 @@ namespace {
   constexpr int NumberOfMinima = MinimumSlotCount;
   constexpr int NumberOfMaxima = MaximumSlotCount;
 
-  struct RowLabel {
-    const char* section{nullptr};
-    const char* label{nullptr};
+  constexpr std::array<const char*, exahype2::runner::GridSnapshot::RowCount> RowLabels{
+    "Cells",
+    "Faces",
+    "Levels",
+    "Load Balance",
+    "Rank Boundary Faces",
+    "CPU Grid",
+    "GPU Grid",
+    "CPU Solver",
+    "GPU Solver",
+    "Resident",
+    "Free",
   };
-
-  constexpr std::array<RowLabel, exahype2::runner::GridSnapshot::RowCount> RowLabels{{
-    {"Grid", "Cells"},
-    {"Grid", "Faces"},
-    {"Grid", "Levels"},
-    {"MPI Decomposition", "Load Balance"},
-    {"MPI Decomposition", "Rank Boundary Faces"},
-    {"Memory", "CPU Grid"},
-    {"Memory", "GPU Grid"},
-    {"Memory", "CPU Solver"},
-    {"Memory", "GPU Solver"},
-    {"Memory", "Resident"},
-    {"Memory", "Free"},
-  }};
 
   std::string formatEntry(const std::string& value, const exahype2::runner::GridSnapshot::Entry& entry) {
     return value + entry.suffix + (entry.detail.empty() ? "" : "  (" + entry.detail + ")");
   }
 
   /**
-   * Renders every non-empty row under its section title. The free memory joins the line of the
-   * resident memory if both are non-empty.
+   * The free memory joins the line of the resident memory if both are non-empty.
    */
-  std::vector<std::string> renderRows(const std::array<std::string, exahype2::runner::GridSnapshot::RowCount>& texts) {
+  std::vector<std::pair<int, std::string>> collectRows(
+    const std::array<std::string, exahype2::runner::GridSnapshot::RowCount>& texts
+  ) {
     using GridSnapshot = exahype2::runner::GridSnapshot;
     const bool joinFree =
       not texts[GridSnapshot::MemoryResident].empty() and not texts[GridSnapshot::MemoryFree].empty();
-    exahype2::runner::Table report;
+    std::vector<std::pair<int, std::string>> rows;
     for (int row = 0; row < GridSnapshot::RowCount; row++) {
       if (texts[row].empty() or (joinFree and row == GridSnapshot::MemoryFree)) {
         continue;
@@ -114,9 +111,9 @@ namespace {
       const auto text = joinFree and row == GridSnapshot::MemoryResident
         ? texts[row] + " · Free " + texts[GridSnapshot::MemoryFree]
         : texts[row];
-      report.add(RowLabels[row].section, RowLabels[row].label, text);
+      rows.emplace_back(row, text);
     }
-    return report.render();
+    return rows;
   }
 
   exahype2::runner::GridSnapshot::Entry getGridCellsEntry(
@@ -485,25 +482,10 @@ exahype2::runner::collectGridSnapshot() {
 }
 
 /**
- * Renders every row with a value under its section title.
- */
-std::vector<std::string>
-exahype2::runner::describeGridSnapshot(const exahype2::runner::GridSnapshot& snapshot) {
-  std::array<std::string, GridSnapshot::RowCount> texts{};
-  for (int row = 0; row < GridSnapshot::RowCount; row++) {
-    const auto& entry = snapshot.entries[row];
-    if (not entry.value.empty()) {
-      texts[row] = formatEntry(entry.value, entry);
-    }
-  }
-  return renderRows(texts);
-}
-
-/**
  * Renders every row with a value in after, with the suffix and the detail of after. A changed value
  * reads "before → after".
  */
-std::vector<std::string>
+exahype2::runner::LabelledValues
 exahype2::runner::describeGridTransition(
   const exahype2::runner::GridSnapshot& before,
   const exahype2::runner::GridSnapshot& after
@@ -517,12 +499,56 @@ exahype2::runner::describeGridTransition(
       texts[row]       = formatEntry(value, entryAfter);
     }
   }
-  return renderRows(texts);
+  exahype2::runner::LabelledValues rows;
+  for (const auto& [row, text] : collectRows(texts)) {
+    rows.emplace_back(RowLabels[row], text);
+  }
+  return rows;
 }
 
-void
-exahype2::runner::writeGridSnapshot(exahype2::runner::Report& report) {
-  for (const auto& line : exahype2::runner::describeGridSnapshot(exahype2::runner::collectGridSnapshot())) {
-    report.line(line);
+/**
+ * Every rank calls this function collectively with its own durations of the same step kinds. One
+ * allreduce reduces the durations of all step kinds. Other as the only row of a step kind would
+ * repeat the total and stays out.
+ */
+std::vector<exahype2::runner::LabelledValues>
+exahype2::runner::describeGridPhasesOfAllRanks(
+  const std::vector<peano4::GridPhaseTimes::Durations>& durationsOfStepKinds
+) {
+  std::vector<std::uint64_t> nanoseconds;
+  for (const auto& durations : durationsOfStepKinds) {
+    for (const auto& duration : durations) {
+      const auto count = std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count();
+      ASSERTION(count >= 0, count);
+      nanoseconds.push_back(static_cast<std::uint64_t>(count));
+    }
   }
+  tarch::mpi::ReductionRecord record;
+  const int                   firstMinimum = record.addMinima(nanoseconds);
+  const int                   firstMaximum = record.addMaxima(nanoseconds);
+  record.allreduce(tarch::mpi::Rank::getInstance().getCommunicator());
+
+  const auto getSeconds = [](const std::uint64_t nanosecondCount) {
+    constexpr double SecondsPerNanosecond = 1e-9;
+    return exahype2::runner::Format::getSeconds(SecondsPerNanosecond * static_cast<double>(nanosecondCount));
+  };
+  const auto                                    zeroSeconds   = getSeconds(0);
+  const int                                     numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
+  std::vector<exahype2::runner::LabelledValues> rows(durationsOfStepKinds.size());
+  for (std::size_t stepKind = 0; stepKind < rows.size(); stepKind++) {
+    for (int phase = 0; phase < peano4::NumberOfGridPhases; phase++) {
+      const int  slot      = static_cast<int>(stepKind) * peano4::NumberOfGridPhases + phase;
+      const auto gridPhase = static_cast<peano4::GridPhase>(phase);
+      const auto maximum   = getSeconds(record.getMaximum(firstMaximum + slot));
+      if (maximum == zeroSeconds or (gridPhase == peano4::GridPhase::Other and rows[stepKind].empty())) {
+        continue;
+      }
+      auto seconds = getSeconds(nanoseconds[static_cast<std::size_t>(slot)]) + " s";
+      if (numberOfRanks > 1) {
+        seconds += "  (" + getSeconds(record.getMinimum(firstMinimum + slot)) + " .. " + maximum + " s/Rank)";
+      }
+      rows[stepKind].emplace_back(peano4::toString(gridPhase), seconds);
+    }
+  }
+  return rows;
 }

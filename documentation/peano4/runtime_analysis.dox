@@ -6,18 +6,19 @@
 
 Peano applications report global grid, memory and rank-partition statistics
 after every phase. The Grid Snapshot presents the latest synchronised view
-across all ranks.
+across all ranks. The grid reports `Grid Constructed`, `Grid Initialised`,
+`Dynamic AMR` and `Final Grid` print its rows.
 
 # Grid
 
-The row `Cells` of the grid section reports the number of unrefined cells
+The row `Cells` reports the number of unrefined cells
 with the refined cells above them in brackets, the row `Faces` the number of
 faces with the hanging faces among them, and the row `Levels` the minimum and
 maximum grid levels. These counts describe the global logical grid.
 
 # MPI decomposition
 
-The section appears with more than one rank; the configuration summary names
+These rows appear with more than one rank. The configuration summary prints
 the number of ranks. `Load Balance` divides the average cell count of a rank
 by the cell count of the most loaded rank and prints the minimum and maximum
 cells per rank. `Rank Boundary Faces` gives the percentage of the faces two
@@ -28,7 +29,7 @@ identify a small local workload relative to the halo traffic.
 
 # Memory
 
-The first lines of the `Memory` section sum the bytes the pools allocate over
+The first memory rows sum the bytes the pools allocate over
 the ranks. `CPU Grid` and `GPU Grid` count the bytes of the cell connectivity and the tree in
 host and device memory, `CPU Solver` and `GPU Solver` the bytes of the application data.
 `Resident` sums the resident set of the processes, the pages they have written,
@@ -39,7 +40,7 @@ written every pool.
 
 # Regridding
 
-The dynamic-AMR report records the number of regrids and sweeps with their
+The dynamic-AMR report records the number of regrids and steps with their
 wall clock, and the grid, MPI decomposition and memory rows before the first
 and after the last regrid.
 

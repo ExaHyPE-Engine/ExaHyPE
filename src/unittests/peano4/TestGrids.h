@@ -3,6 +3,7 @@
 #pragma once
 
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/RefinementRequest.h"
 #include "tarch/accelerator/CompileTarget.h"
 
@@ -26,4 +27,9 @@ namespace peano4::unittests {
 
   int getGlobalSumOf(int localValue);
   std::vector<double> getGlobalMaximaOf(const std::vector<double>& localValues);
+
+  std::vector<peano4::GridPhase> getPhasesOfNewScopes(
+    const peano4::GridPhaseTimes::ScopeCounts& before,
+    const peano4::GridPhaseTimes::ScopeCounts& after
+  );
 } // namespace peano4::unittests

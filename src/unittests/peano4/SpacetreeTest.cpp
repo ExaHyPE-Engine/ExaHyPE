@@ -3,10 +3,12 @@
 #include "peano4/Spacetree.h"
 
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/RefinementRequest.h"
 #include "peano4/Regrid.h"
 #include "peano4/topology/Tree.h"
 #include "tarch/la/Vector.h"
+#include "tarch/mpi/Rank.h"
 #include "tarch/testing/UnitTest.h"
 #include "unittests/peano4/TestGrids.h"
 
@@ -407,6 +409,43 @@ UNIT_TEST("With live data a regrid fills every new cell by one prolongation, one
           VALIDATE_EQUALS(cellsAfterErase, coarseCellsAfterErase + fineCellsAfterErase);
           VALIDATE_EQUALS(prolongationsOfTheErase, std::size_t{0});
         }
+      }
+    }
+  }
+}
+
+UNIT_TEST("The load balancing phase of a regrid runs on several ranks only and its other phases on every layout") {
+  GIVEN("The regular grid of depth one with live data and the scope counts of the grid phases") {
+    constexpr int Depth = 1;
+    peano4::unittests::buildRegularGrid(Depth);
+    auto&       spacetree      = peano4::Spacetree::getInstance();
+    const auto& gridPhaseTimes = peano4::GridPhaseTimes::getInstance();
+    spacetree.markPersistentDataLive();
+    const auto before = gridPhaseTimes.getScopeCounts();
+
+    WHEN("The cell in the centre refines") {
+      peano4::Regrid regrid;
+      const bool     refined = spacetree.regrid({peano4::unittests::getRefinementOfCentreCell(Depth)}, regrid);
+      spacetree.finishRegrid();
+      const auto phases = peano4::unittests::getPhasesOfNewScopes(before, gridPhaseTimes.getScopeCounts());
+
+      THEN("The regrid ran the load balancing on several ranks alone and its other phases on every layout") {
+        const std::vector expectedPhases{
+          peano4::GridPhase::RefinementPlan,
+          peano4::GridPhase::TreeConstruction,
+          peano4::GridPhase::CellCollection,
+          peano4::GridPhase::SlotAssignment,
+          peano4::GridPhase::FaceDerivation,
+          peano4::GridPhase::ListOrdering,
+          peano4::GridPhase::CurveNumbering,
+          peano4::GridPhase::SlotMoves,
+          peano4::GridPhase::Statistics
+        };
+        const bool balancedLoad = std::ranges::count(phases, peano4::GridPhase::LoadBalancing) > 0;
+        const bool severalRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1;
+        VALIDATE(refined);
+        VALIDATE(std::ranges::includes(phases, expectedPhases), phases.size());
+        VALIDATE_EQUALS(balancedLoad, severalRanks);
       }
     }
   }

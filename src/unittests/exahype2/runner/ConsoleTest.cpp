@@ -143,6 +143,26 @@ UNIT_TEST("A wall clock time renders in seconds with four decimals and a memory 
   }
 }
 
+UNIT_TEST("A time in seconds renders with four decimals") {
+  GIVEN("The times 0.05 seconds, 40 microseconds and 60 microseconds") {
+    constexpr double Time              = 0.05;
+    constexpr double FortyMicroseconds = 40e-6;
+    constexpr double SixtyMicroseconds = 60e-6;
+
+    WHEN("The console renders the times") {
+      const std::string timeText  = exahype2::runner::Format::getSeconds(Time);
+      const std::string fortyText = exahype2::runner::Format::getSeconds(FortyMicroseconds);
+      const std::string sixtyText = exahype2::runner::Format::getSeconds(SixtyMicroseconds);
+
+      THEN("The texts read 0.0500, 0.0000 and 0.0001") {
+        VALIDATE_EQUALS(timeText, std::string("0.0500"));
+        VALIDATE_EQUALS(fortyText, std::string("0.0000"));
+        VALIDATE_EQUALS(sixtyText, std::string("0.0001"));
+      }
+    }
+  }
+}
+
 UNIT_TEST("The display width counts code points and a multi-byte glyph occupies one column") {
   GIVEN("The empty text, three letters, a lambda, the label lambda max, two middle dots and three block glyphs") {
     const std::string empty;
@@ -306,6 +326,58 @@ UNIT_TEST("An empty table renders zero lines") {
   }
 }
 
+UNIT_TEST("A table indents a label by its depth and starts every value two spaces behind its widest label") {
+  GIVEN("A table with a head row, two rows at depth two, a row at depth three and a title") {
+    exahype2::runner::Table table;
+    table.add(1, "Dynamic AMR", "3 Regrids");
+    table.add(2, exahype2::runner::LabelledValues{{"Cells", "81 → 633"}, {"λ_max", "1.0"}});
+    table.add(3, "Tree Construction", "0.0054 s");
+    table.add(1, "Memory", "");
+
+    WHEN("The table renders with its own value column and with the value column thirty") {
+      const auto valueColumn = table.getValueColumn();
+      const auto lines       = table.render();
+      const auto shifted     = table.render(30);
+
+      THEN("The widest label at depth three sets the column 25 and the title stays without a value") {
+        VALIDATE_EQUALS(valueColumn, std::size_t(25));
+        VALIDATE_EQUALS(lines.size(), std::size_t(5));
+        VALIDATE_EQUALS(lines[0], exahype2::runner::padToWidth("  Dynamic AMR", valueColumn) + "3 Regrids");
+        VALIDATE_EQUALS(lines[1], exahype2::runner::padToWidth("    Cells", valueColumn) + "81 → 633");
+        VALIDATE_EQUALS(lines[2], exahype2::runner::padToWidth("    λ_max", valueColumn) + "1.0");
+        VALIDATE_EQUALS(lines[3], std::string("      Tree Construction  0.0054 s"));
+        VALIDATE_EQUALS(lines[4], std::string("  Memory"));
+        VALIDATE_EQUALS(shifted[3], std::string("      Tree Construction       0.0054 s"));
+        VALIDATE_EQUALS(shifted[4], std::string("  Memory"));
+      }
+    }
+  }
+}
+
+UNIT_TEST("An entry joins its section behind the rows that the section already has") {
+  GIVEN("A table with two sections and a row at depth three below the entry of the first section") {
+    exahype2::runner::Table table;
+    table.add("Grid", "Cells", "81");
+    table.add(3, "Refined", "10");
+    table.add("Memory", "Resident", "1 MiB");
+
+    WHEN("The first section receives a second entry and the table renders") {
+      table.add("Grid", "Faces", "180");
+      const auto lines = table.render();
+
+      THEN("The second entry follows the row at depth three and stands before the title of the second section") {
+        VALIDATE_EQUALS(lines.size(), std::size_t(6));
+        VALIDATE_EQUALS(lines[0], std::string("  Grid"));
+        VALIDATE_EQUALS(lines[1], std::string("    Cells      81"));
+        VALIDATE_EQUALS(lines[2], std::string("      Refined  10"));
+        VALIDATE_EQUALS(lines[3], std::string("    Faces      180"));
+        VALIDATE_EQUALS(lines[4], std::string("  Memory"));
+        VALIDATE_EQUALS(lines[5], std::string("    Resident   1 MiB"));
+      }
+    }
+  }
+}
+
 UNIT_TEST("A report frames its lines, merges consecutive rules, drops empty lines and closes with one border") {
   GIVEN("A report that collects its lines") {
     std::vector<std::string> lines;
@@ -351,6 +423,67 @@ UNIT_TEST("A line wider than the frame continues on a framed line at the continu
 
     WHEN("The report writes the line with the continuation column twelve") {
       report.line(wideLine, 12);
+
+      THEN("The first four entries fill the first framed line and the last two continue at column twelve") {
+        VALIDATE_EQUALS(lines.size(), std::size_t(3));
+        VALIDATE_EQUALS(
+          lines[1],
+          "│ "
+            + exahype2::runner::padToWidth(
+              "    Solver  a = 1.0000e+00 · b = 1.0000e+00 · c = 1.0000e+00 · d = 1.0000e+00 ·",
+              FrameWidth - 4
+            )
+            + " │"
+        );
+        VALIDATE_EQUALS(
+          lines[2],
+          "│ " + exahype2::runner::padToWidth("            e = 1.0000e+00 · f = 1.0000e+00", FrameWidth - 4) + " │"
+        );
+      }
+    }
+  }
+}
+
+UNIT_TEST("A report starts the values of a table in the value column of the widest table that it has written") {
+  GIVEN("A report that collects its lines, a table with a short label and a table with a long label") {
+    std::vector<std::string> lines;
+    exahype2::runner::Report report([&lines](const std::string& line) { lines.push_back(line); });
+    exahype2::runner::Table  plot;
+    exahype2::runner::Table  regrid;
+    plot.add(1, "Plot", "t = 0.5");
+    regrid.add(1, "Dynamic AMR", "3 Regrids");
+
+    WHEN("The report writes the short, the long and again the short table") {
+      report.write(plot);
+      report.write(regrid);
+      report.write(plot);
+
+      THEN("The first value starts behind the short label and both later values start behind the long label") {
+        VALIDATE_EQUALS(lines.size(), std::size_t(4));
+        VALIDATE_EQUALS(lines[1], "│ " + exahype2::runner::padToWidth("  Plot  t = 0.5", FrameWidth - 4) + " │");
+        VALIDATE_EQUALS(
+          lines[2],
+          "│ " + exahype2::runner::padToWidth("  Dynamic AMR  3 Regrids", FrameWidth - 4) + " │"
+        );
+        VALIDATE_EQUALS(lines[3], "│ " + exahype2::runner::padToWidth("  Plot         t = 0.5", FrameWidth - 4) + " │");
+      }
+    }
+  }
+}
+
+UNIT_TEST("A value of a table wider than the frame continues in the value column") {
+  GIVEN("A report that collects its lines and a table with a solver row of six entries") {
+    std::vector<std::string> lines;
+    exahype2::runner::Report report([&lines](const std::string& line) { lines.push_back(line); });
+    exahype2::runner::Table  table;
+    table.add(
+      2,
+      "Solver",
+      "a = 1.0000e+00 · b = 1.0000e+00 · c = 1.0000e+00 · d = 1.0000e+00 · e = 1.0000e+00 · f = 1.0000e+00"
+    );
+
+    WHEN("The report writes the table") {
+      report.write(table);
 
       THEN("The first four entries fill the first framed line and the last two continue at column twelve") {
         VALIDATE_EQUALS(lines.size(), std::size_t(3));

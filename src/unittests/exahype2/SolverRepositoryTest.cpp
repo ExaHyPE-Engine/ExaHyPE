@@ -6,6 +6,7 @@
 #include "exahype2/RefinementRequests.h"
 #include "exahype2/TimeStepping.h"
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Regrid.h"
 #include "peano4/Spacetree.h"
 #include "tarch/accelerator/MemoryLocation.h"
@@ -328,6 +329,28 @@ UNIT_TEST("A regrid deletes the erase request of every cell that it refines for 
         VALIDATE(refinementRequestsAChange);
         VALIDATE(not secondEraseRequestsAChange);
         VALIDATE(eraseOfTheNextRegridRequestsEveryCell);
+      }
+    }
+  }
+}
+
+UNIT_TEST("A regrid runs in the refinement requests and the derived data phases") {
+  GIVEN("A regular grid, a repository over one solver, an empty regrid and the scope counts of the grid phases") {
+    peano4::unittests::buildRegularGrid(Depth);
+    const auto&           cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+    const peano4::Regrid  regrid{};
+    PlainSolver           solver;
+    RepositoryOfOneSolver repository{solver};
+    const auto&           gridPhaseTimes = peano4::GridPhaseTimes::getInstance();
+    const auto            before         = gridPhaseTimes.getScopeCounts();
+
+    WHEN("The repository runs one regrid") {
+      repository.regrid(cellConnectivity, regrid);
+      const auto phases = peano4::unittests::getPhasesOfNewScopes(before, gridPhaseTimes.getScopeCounts());
+
+      THEN("The refinement requests and the derived data are the only phases with a new scope") {
+        const std::vector expectedPhases{peano4::GridPhase::RefinementRequests, peano4::GridPhase::DerivedData};
+        VALIDATE(phases == expectedPhases, phases.size());
       }
     }
   }

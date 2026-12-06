@@ -6,6 +6,7 @@
 #include "exahype2/RefinementCommand.h"
 #include "exahype2/RefinementRequests.h"
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Spacetree.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/ChunkedMemoryPool.h"
@@ -358,6 +359,54 @@ UNIT_TEST("Limits that fix the mesh skip the votes") {
       THEN("The fixing limits leave the requests empty and the limits around the grid raise requests") {
         VALIDATE(fixedRequests.empty());
         VALIDATE(not openRequests.empty());
+      }
+    }
+  }
+}
+
+UNIT_TEST("Every vote of a solver runs in the refinement requests phase") {
+  GIVEN("A regular grid over every rank whose patches all say keep and the votes and requests of a solver") {
+    const auto& cellConnectivity = buildGrid();
+    const int   numberOfSlots    = cellConnectivity.getNumberOfSlots();
+    Pool        pool(1, tarch::MemoryLocation::Device);
+    pool.reserve(numberOfSlots);
+    writeCommandIntoEveryCell(pool, cellConnectivity, exahype2::RefinementCommand::Keep);
+    exahype2::RefinementVotes    votes;
+    exahype2::RefinementRequests requests;
+    requests.clear(numberOfSlots);
+    const auto             limits = getLimitsAroundTheGrid();
+    const std::vector<int> listed;
+
+    WHEN("The solver votes on the grid construction, on every cell and on an empty list of cells") {
+      const auto& gridPhaseTimes = peano4::GridPhaseTimes::getInstance();
+      const auto  start          = gridPhaseTimes.getScopeCounts();
+      votes.voteOnGridConstruction<StubSolver, double>(cellConnectivity, limits, requests, CommandOfThePatch);
+      const auto afterTheGridConstruction = gridPhaseTimes.getScopeCounts();
+      votes.voteOnEveryCell<StubSolver>(
+        cellConnectivity,
+        std::as_const(pool).getView(),
+        limits,
+        TimeStamp,
+        requests,
+        CommandOfThePatch
+      );
+      const auto afterEveryCell = gridPhaseTimes.getScopeCounts();
+      votes.voteOnCells<StubSolver>(
+        cellConnectivity,
+        listed,
+        std::as_const(pool).getView(),
+        limits,
+        TimeStamp,
+        requests,
+        CommandOfThePatch
+      );
+      const auto afterTheListedCells = gridPhaseTimes.getScopeCounts();
+
+      THEN("The refinement requests are the only phase of each of the three votes") {
+        const std::vector expectedPhases{peano4::GridPhase::RefinementRequests};
+        VALIDATE(peano4::unittests::getPhasesOfNewScopes(start, afterTheGridConstruction) == expectedPhases);
+        VALIDATE(peano4::unittests::getPhasesOfNewScopes(afterTheGridConstruction, afterEveryCell) == expectedPhases);
+        VALIDATE(peano4::unittests::getPhasesOfNewScopes(afterEveryCell, afterTheListedCells) == expectedPhases);
       }
     }
   }

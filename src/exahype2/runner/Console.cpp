@@ -74,10 +74,15 @@ exahype2::runner::Format::getPercentage(const double value) {
 }
 
 std::string
-exahype2::runner::Format::getWallClock(const double seconds) {
+exahype2::runner::Format::getSeconds(const double seconds) {
   std::ostringstream result;
-  result << "(" << std::fixed << std::setprecision(4) << seconds << " s)";
+  result << std::fixed << std::setprecision(4) << seconds;
   return result.str();
+}
+
+std::string
+exahype2::runner::Format::getWallClock(const double seconds) {
+  return "(" + getSeconds(seconds) + " s)";
 }
 
 std::string
@@ -200,42 +205,53 @@ exahype2::runner::wrapToDisplayWidth(
   return lines;
 }
 
-exahype2::runner::Table::Section&
-exahype2::runner::Table::getSection(const std::string& title) {
-  for (auto& section : _sections) {
-    if (section.title == title) {
-      return section;
-    }
+void
+exahype2::runner::Table::add(const std::string& section, const std::string& label, const std::string& value) {
+  const auto isTitle = [](const Row& row) { return row.depth == 1; };
+  auto       title   = std::find_if(_rows.begin(), _rows.end(), [&section, &isTitle](const Row& row) {
+    return isTitle(row) and row.label == section;
+  });
+  if (title == _rows.end()) {
+    _rows.push_back({1, section, ""});
+    title = std::prev(_rows.end());
   }
-  _sections.push_back(exahype2::runner::Table::Section{title, {}});
-  return _sections.back();
+  _rows.insert(std::find_if(std::next(title), _rows.end(), isTitle), {2, label, value});
+}
+
+/**
+ * A row with an empty value is a title.
+ */
+void
+exahype2::runner::Table::add(const std::size_t depth, const std::string& label, const std::string& value) {
+  _rows.push_back({depth, label, value});
 }
 
 void
-exahype2::runner::Table::add(const std::string& section, const std::string& label, const std::string& value) {
-  getSection(section).entries.emplace_back(label, value);
+exahype2::runner::Table::add(const std::size_t depth, const LabelledValues& rows) {
+  for (const auto& [label, value] : rows) {
+    add(depth, label, value);
+  }
+}
+
+std::size_t
+exahype2::runner::Table::getValueColumn() const {
+  auto valueColumn = std::size_t{0};
+  for (const auto& row : _rows) {
+    if (not row.value.empty()) {
+      const auto labelEnd = row.depth * exahype2::runner::BlockIndent + exahype2::runner::getDisplayWidth(row.label);
+      valueColumn         = std::max(valueColumn, labelEnd + 2);
+    }
+  }
+  return valueColumn;
 }
 
 std::vector<std::string>
-exahype2::runner::Table::render() const {
-  auto labelWidth = std::size_t{0};
-  for (const auto& section : _sections) {
-    for (const auto& entry : section.entries) {
-      labelWidth = std::max(labelWidth, entry.first.size());
-    }
-  }
+exahype2::runner::Table::render(const std::size_t valueColumn) const {
+  const auto               column = std::max(valueColumn, getValueColumn());
   std::vector<std::string> lines;
-  for (const auto& section : _sections) {
-    if (section.entries.empty()) {
-      continue;
-    }
-    lines.push_back(std::string(exahype2::runner::BlockIndent, ' ') + section.title);
-    for (const auto& [label, value] : section.entries) {
-      std::ostringstream line;
-      line << std::string(2 * exahype2::runner::BlockIndent, ' ') << std::left
-           << std::setw(static_cast<int>(labelWidth)) << label << "  " << value;
-      lines.push_back(line.str());
-    }
+  for (const auto& row : _rows) {
+    const auto label = std::string(row.depth * exahype2::runner::BlockIndent, ' ') + row.label;
+    lines.push_back(row.value.empty() ? label : exahype2::runner::padToWidth(label, column) + row.value);
   }
   return lines;
 }
@@ -285,6 +301,17 @@ exahype2::runner::Report::line(const std::string& text, const std::size_t contin
     _writer("│ " + exahype2::runner::padToWidth(wrappedLine, ReportWidth) + " │");
   }
   _lastWasRule = false;
+}
+
+/**
+ * The values start in the value column of the widest table that this report has written.
+ */
+void
+exahype2::runner::Report::write(const exahype2::runner::Table& table) {
+  _valueColumn = std::max(_valueColumn, table.getValueColumn());
+  for (const auto& row : table.render(_valueColumn)) {
+    line(row, _valueColumn);
+  }
 }
 
 /**

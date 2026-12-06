@@ -3,6 +3,7 @@
 #include "peano4/MigrationExchange.h"
 
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/RefinementRequest.h"
 #include "peano4/Regrid.h"
 #include "peano4/Spacetree.h"
@@ -426,6 +427,26 @@ UNIT_TEST("The release frees every buffer and keeps the tag and the next migrati
           VALIDATE_EQUALS(erase.sentCells, erase.receivedSlots);
           VALIDATE_EQUALS(erase.mismatches, 0);
         }
+      }
+    }
+  }
+}
+
+UNIT_TEST("A migration runs in the data moves phase") {
+  GIVEN("A pool, an exchange, a regrid without moves and the scope counts of the grid phases") {
+    Pool                 pool(ChunkSize, tarch::MemoryLocation::Device);
+    Exchange             exchange(pool.getLocation());
+    const peano4::Regrid noMoves{};
+    const auto&          gridPhaseTimes = peano4::GridPhaseTimes::getInstance();
+    const auto           before         = gridPhaseTimes.getScopeCounts();
+
+    WHEN("The exchange migrates the regrid") {
+      exchange.migrate(pool, noMoves, IdentityTransfer{std::as_const(pool).getView()});
+      const auto phases = peano4::unittests::getPhasesOfNewScopes(before, gridPhaseTimes.getScopeCounts());
+
+      THEN("The data moves are the only phase with a new scope") {
+        const std::vector expectedPhases{peano4::GridPhase::DataMoves};
+        VALIDATE(phases == expectedPhases, phases.size());
       }
     }
   }

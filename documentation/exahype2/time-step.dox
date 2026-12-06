@@ -251,7 +251,7 @@ exahype2::runner::Runner::runTimeLoop() calls exahype2::runner::Runner::applyMes
 7. exahype2::runner::Runner::regrid() calls the `regrid` entry of exahype2::runner::SolverRepositoryCallbacks when the grid changed.
 8. The generated `regrid()` calls exahype2::SolverRepository::regrid().
 9. exahype2::SolverRepository::regrid() calls `regrid()` of every solver.
-10. exahype2::SolverRepository::commitRefinementRequests() gathers the votes of the created cells for the next sweep.
+10. exahype2::SolverRepository::commitRefinementRequests() gathers the votes of the created cells for the next regrid step.
 11. exahype2::SolverRepository::deleteEraseRequestsOfRepeatedRefinements() deletes the erase request of every cell that the regrid refines for the second time.
 12. exahype2::runner::Runner::regrid() calls peano4::Spacetree::finishRegrid().
 13. peano4::Spacetree::finishRegrid() adds the freed slots to the free list.

@@ -45,9 +45,21 @@ runtime thread report and avoid oversubscription when comparing layouts.
 
 # Adaptive runs
 
-Dynamic AMR can change both the solver workload and the rank ownership. The
-runner reports the balance before and after each regrid. Profile the AMR
-phase separately from the time stepping when the mesh rebuild, the migration
-or repeated refinement levels dominate.
+Dynamic AMR can change both the solver workload and the rank ownership. Every
+`Dynamic AMR` report lists the balance before its first and after its last
+regrid. Profile the AMR phase separately from the time stepping when the mesh
+rebuild, the migration or repeated refinement levels dominate.
+
+`Time Spent` in the summary of a run lists the wall clock of every kind of
+step. `Between Steps` is the time in which the runner checks the refinement
+requests against the plan and writes its reports. A verbose run (`-v`) splits
+every row into its grid phases: the refinement requests, the refinement plan,
+the load balancing, the tree construction, the passes of the cell
+connectivity, the data moves, the halo tables and the data that the solvers
+derive from the moved data. `Tree Construction` is the build of the spacetree
+of a rank from its root. Every regrid step repeats this build. `Other` is the
+rest of the step. The seconds are the time of the rank that writes the report.
+The phases of a step add up to its wall clock. On several ranks, the smallest
+and the largest time of a rank follow in brackets.
 
 */

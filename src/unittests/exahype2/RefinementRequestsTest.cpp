@@ -4,6 +4,7 @@
 
 #include "exahype2/RefinementCommand.h"
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Loop.h"
 #include "peano4/RefinementRequest.h"
 #include "peano4/Spacetree.h"
@@ -262,6 +263,35 @@ UNIT_TEST("A keep of a second solver blocks every erase and a refine requests it
         );
         VALIDATE(containsRequestAt(refinementRequests, Depth, Origin));
         VALIDATE(not containsRequestAt(refinementRequests, Depth - 1, Origin));
+      }
+    }
+  }
+}
+
+UNIT_TEST("A clear, the local requests and their gather run in the refinement requests phase") {
+  GIVEN("A regular grid over every rank, a refine vote on the origin cell and the scope counts of the grid phases") {
+    const auto& cellConnectivity = buildGrid();
+    Votes       votes(cellConnectivity);
+    votes.voteOnTheOriginCell(exahype2::RefinementCommand::Refine);
+    exahype2::RefinementRequests requests;
+    const auto&                  gridPhaseTimes = peano4::GridPhaseTimes::getInstance();
+    const auto                   start          = gridPhaseTimes.getScopeCounts();
+
+    WHEN("The requests clear, merge the votes, collect the requests of this rank and gather them over the ranks") {
+      requests.clear(cellConnectivity.getNumberOfSlots());
+      const auto afterTheClear = gridPhaseTimes.getScopeCounts();
+      requests.merge(votes.commands, cellConnectivity.getCells());
+      auto       localRequests         = requests.getLocalRefinementRequests(cellConnectivity);
+      const auto afterTheLocalRequests = gridPhaseTimes.getScopeCounts();
+      const auto gatheredRequests = exahype2::RefinementRequests::gatherRefinementRequests(std::move(localRequests));
+      const auto afterTheGather   = gridPhaseTimes.getScopeCounts();
+
+      THEN("Every rank receives the one request and the refinement requests are the only phase of each call") {
+        const std::vector expectedPhases{peano4::GridPhase::RefinementRequests};
+        VALIDATE_EQUALS(gatheredRequests.size(), std::size_t{1});
+        VALIDATE(peano4::unittests::getPhasesOfNewScopes(start, afterTheClear) == expectedPhases);
+        VALIDATE(peano4::unittests::getPhasesOfNewScopes(afterTheClear, afterTheLocalRequests) == expectedPhases);
+        VALIDATE(peano4::unittests::getPhasesOfNewScopes(afterTheLocalRequests, afterTheGather) == expectedPhases);
       }
     }
   }

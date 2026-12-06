@@ -2,6 +2,8 @@
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 
+#include "exahype2/runner/Console.h"
+#include "peano4/GridPhaseTimes.h"
 #include "tarch/CompilerSpecificSettings.h"
 
 namespace tarch::mpi {
@@ -12,7 +14,6 @@ namespace exahype2::runner {
   struct SolverStatistic;
   class GlobalStatistics;
   struct GridSnapshot;
-  class Report;
 
   using SolverStatistics = std::vector<std::pair<std::string, std::vector<SolverStatistic>>>;
 
@@ -30,9 +31,10 @@ namespace exahype2::runner {
   GlobalStatistics& getGlobalStatistics();
 
   GridSnapshot collectGridSnapshot();
-  std::vector<std::string> describeGridSnapshot(const GridSnapshot& snapshot);
-  std::vector<std::string> describeGridTransition(const GridSnapshot& before, const GridSnapshot& after);
-  void writeGridSnapshot(Report& report);
+  LabelledValues describeGridTransition(const GridSnapshot& before, const GridSnapshot& after);
+  std::vector<LabelledValues> describeGridPhasesOfAllRanks(
+    const std::vector<peano4::GridPhaseTimes::Durations>& durationsOfStepKinds
+  );
 } // namespace exahype2::runner
 
 /**

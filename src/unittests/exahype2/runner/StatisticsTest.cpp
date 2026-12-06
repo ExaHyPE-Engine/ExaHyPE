@@ -4,6 +4,7 @@
 
 #include "exahype2/TimeStepping.h"
 #include "exahype2/runner/Console.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Spacetree.h"
 #include "tarch/mpi/Collectives.h"
 #include "tarch/mpi/Rank.h"
@@ -238,7 +239,7 @@ UNIT_TEST("A snapshot fills the CPU memory rows and the GPU memory rows only in 
   }
 }
 
-UNIT_TEST("A filled row renders as value, suffix and bracketed detail under its section and an empty row stays out") {
+UNIT_TEST("A filled row reads as value, suffix and bracketed detail and an empty row stays out") {
   GIVEN("A snapshot with filled rows for the cells, the levels and the free memory") {
     using GridSnapshot = exahype2::runner::GridSnapshot;
     GridSnapshot snapshot;
@@ -246,16 +247,17 @@ UNIT_TEST("A filled row renders as value, suffix and bracketed detail under its 
     snapshot.entries[GridSnapshot::GridLevels] = {"2 .. 4", "", ""};
     snapshot.entries[GridSnapshot::MemoryFree] = {"4.29 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridSnapshot() writes the snapshot") {
-      const auto lines = exahype2::runner::describeGridSnapshot(snapshot);
+    WHEN("describeGridTransition() writes the transition from the snapshot to itself") {
+      const auto rows = exahype2::runner::describeGridTransition(snapshot, snapshot);
 
-      THEN("The grid section lists the cells with their detail and the levels, the memory section the free memory") {
-        VALIDATE_EQUALS(lines.size(), std::size_t{5});
-        VALIDATE_EQUALS(lines[0], std::string("  Grid"));
-        VALIDATE_EQUALS(lines[1], std::string("    Cells   81  (Refined 10)"));
-        VALIDATE_EQUALS(lines[2], std::string("    Levels  2 .. 4"));
-        VALIDATE_EQUALS(lines[3], std::string("  Memory"));
-        VALIDATE_EQUALS(lines[4], std::string("    Free    4.29 GiB of 15.56 GiB"));
+      THEN("The rows list the cells with their detail, the levels and the free memory with its suffix") {
+        VALIDATE_EQUALS(rows.size(), std::size_t{3});
+        VALIDATE_EQUALS(rows[0].first, std::string("Cells"));
+        VALIDATE_EQUALS(rows[0].second, std::string("81  (Refined 10)"));
+        VALIDATE_EQUALS(rows[1].first, std::string("Levels"));
+        VALIDATE_EQUALS(rows[1].second, std::string("2 .. 4"));
+        VALIDATE_EQUALS(rows[2].first, std::string("Free"));
+        VALIDATE_EQUALS(rows[2].second, std::string("4.29 GiB of 15.56 GiB"));
       }
     }
   }
@@ -276,15 +278,18 @@ UNIT_TEST("A transition writes an arrow for a changed value and the value alone 
     after.entries[GridSnapshot::MemoryFree]       = {"4.10 GiB", "", " of 15.56 GiB"};
 
     WHEN("describeGridTransition() writes the transition between the snapshots") {
-      const auto lines = exahype2::runner::describeGridTransition(before, after);
+      const auto rows = exahype2::runner::describeGridTransition(before, after);
 
       THEN("Every changed row shows both values with an arrow between them and the levels show their one value") {
-        VALIDATE_EQUALS(lines.size(), std::size_t{6});
-        VALIDATE_EQUALS(lines[1], std::string("    Cells       81 → 633  (Refined 79)"));
-        VALIDATE_EQUALS(lines[2], std::string("    Levels      2 .. 4"));
-        VALIDATE_EQUALS(lines[3], std::string("  Memory"));
-        VALIDATE_EQUALS(lines[4], std::string("    CPU Solver  19.55 MiB → 24.10 MiB"));
-        VALIDATE_EQUALS(lines[5], std::string("    Free        4.29 GiB → 4.10 GiB of 15.56 GiB"));
+        VALIDATE_EQUALS(rows.size(), std::size_t{4});
+        VALIDATE_EQUALS(rows[0].first, std::string("Cells"));
+        VALIDATE_EQUALS(rows[0].second, std::string("81 → 633  (Refined 79)"));
+        VALIDATE_EQUALS(rows[1].first, std::string("Levels"));
+        VALIDATE_EQUALS(rows[1].second, std::string("2 .. 4"));
+        VALIDATE_EQUALS(rows[2].first, std::string("CPU Solver"));
+        VALIDATE_EQUALS(rows[2].second, std::string("19.55 MiB → 24.10 MiB"));
+        VALIDATE_EQUALS(rows[3].first, std::string("Free"));
+        VALIDATE_EQUALS(rows[3].second, std::string("4.29 GiB → 4.10 GiB of 15.56 GiB"));
       }
     }
   }
@@ -302,20 +307,63 @@ UNIT_TEST("The free memory continues the line of the resident memory below the g
     before.entries[GridSnapshot::MemoryFree]     = {"13.45 GiB", "", " of 15.56 GiB"};
     after.entries[GridSnapshot::MemoryFree]      = {"13.42 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridSnapshot() writes the first snapshot and describeGridTransition() the transition") {
-      const auto snapshot   = exahype2::runner::describeGridSnapshot(before);
+    WHEN("describeGridTransition() writes the first snapshot alone and the transition between the snapshots") {
+      const auto snapshot   = exahype2::runner::describeGridTransition(before, before);
       const auto transition = exahype2::runner::describeGridTransition(before, after);
 
       THEN("The resident and the free memory form one line in the snapshot and in the transition") {
-        VALIDATE_EQUALS(snapshot.size(), std::size_t{3});
-        VALIDATE_EQUALS(snapshot[0], std::string("  Memory"));
-        VALIDATE_EQUALS(snapshot[1], std::string("    CPU Grid  3.04 MiB"));
-        VALIDATE_EQUALS(snapshot[2], std::string("    Resident  75.56 MiB · Free 13.45 GiB of 15.56 GiB"));
-        VALIDATE_EQUALS(transition.size(), std::size_t{3});
+        VALIDATE_EQUALS(snapshot.size(), std::size_t{2});
+        VALIDATE_EQUALS(snapshot[0].first, std::string("CPU Grid"));
+        VALIDATE_EQUALS(snapshot[0].second, std::string("3.04 MiB"));
+        VALIDATE_EQUALS(snapshot[1].first, std::string("Resident"));
+        VALIDATE_EQUALS(snapshot[1].second, std::string("75.56 MiB · Free 13.45 GiB of 15.56 GiB"));
+        VALIDATE_EQUALS(transition.size(), std::size_t{2});
+        VALIDATE_EQUALS(transition[0].first, std::string("CPU Grid"));
+        VALIDATE_EQUALS(transition[0].second, std::string("3.04 MiB"));
+        VALIDATE_EQUALS(transition[1].first, std::string("Resident"));
         VALIDATE_EQUALS(
-          transition[2],
-          std::string("    Resident  75.56 MiB → 109.91 MiB · Free 13.45 GiB → 13.42 GiB of 15.56 GiB")
+          transition[1].second,
+          std::string("75.56 MiB → 109.91 MiB · Free 13.45 GiB → 13.42 GiB of 15.56 GiB")
         );
+      }
+    }
+  }
+}
+
+UNIT_TEST("The grid phases show the seconds of this rank and on several ranks the range over the ranks") {
+  GIVEN("Two seconds outside the phases in two step kinds and a tree construction and faces in the second one") {
+    const int                         rank          = tarch::mpi::Rank::getInstance().getRank();
+    const int                         numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
+    peano4::GridPhaseTimes::Durations withoutPhases{};
+    peano4::GridPhaseTimes::Durations withPhases{};
+    withoutPhases[static_cast<std::size_t>(peano4::GridPhase::Other)]         = std::chrono::seconds(2);
+    withPhases[static_cast<std::size_t>(peano4::GridPhase::TreeConstruction)] = std::chrono::seconds(rank + 1);
+    withPhases[static_cast<std::size_t>(peano4::GridPhase::FaceDerivation)]   = std::chrono::microseconds(40);
+    withPhases[static_cast<std::size_t>(peano4::GridPhase::Other)]            = std::chrono::seconds(2);
+
+    WHEN("describeGridPhasesOfAllRanks() reduces the durations of both step kinds on every rank") {
+      const auto rowsOfStepKinds = exahype2::runner::describeGridPhasesOfAllRanks({withoutPhases, withPhases});
+
+      THEN("The first step kind stays without rows") {
+        VALIDATE_EQUALS(rowsOfStepKinds.size(), std::size_t{2});
+        VALIDATE(rowsOfStepKinds[0].empty(), rowsOfStepKinds[0].size());
+      }
+
+      THEN("The tree construction and the time elsewhere have a row and the faces with 40 microseconds stay out") {
+        std::ostringstream tree;
+        tree << std::fixed << std::setprecision(4) << static_cast<double>(rank + 1) << " s";
+        std::string other = "2.0000 s";
+        if (numberOfRanks > 1) {
+          tree << "  (1.0000 .. " << static_cast<double>(numberOfRanks) << " s/Rank)";
+          other += "  (2.0000 .. 2.0000 s/Rank)";
+        }
+        VALIDATE_EQUALS(rowsOfStepKinds.size(), std::size_t{2});
+        const auto& rows = rowsOfStepKinds[1];
+        VALIDATE_EQUALS(rows.size(), std::size_t{2});
+        VALIDATE_EQUALS(rows[0].first, std::string("Tree Construction"));
+        VALIDATE_EQUALS(rows[0].second, tree.str());
+        VALIDATE_EQUALS(rows[1].first, std::string("Other"));
+        VALIDATE_EQUALS(rows[1].second, other);
       }
     }
   }

@@ -134,3 +134,18 @@ peano4::unittests::getGlobalMaximaOf(const std::vector<double>& localValues) {
   );
   return globalValues;
 }
+
+std::vector<peano4::GridPhase>
+peano4::unittests::getPhasesOfNewScopes(
+  const peano4::GridPhaseTimes::ScopeCounts& before,
+  const peano4::GridPhaseTimes::ScopeCounts& after
+) {
+  std::vector<peano4::GridPhase> phases;
+  for (int phase = 0; phase < peano4::NumberOfGridPhases; phase++) {
+    const auto index = static_cast<std::size_t>(phase);
+    if (after[index] > before[index]) {
+      phases.push_back(static_cast<peano4::GridPhase>(phase));
+    }
+  }
+  return phases;
+}

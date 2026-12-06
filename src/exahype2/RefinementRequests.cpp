@@ -3,6 +3,7 @@
 #include "RefinementRequests.h"
 
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Loop.h"
 #include "tarch/Assertions.h"
 #include "tarch/Termination.h"
@@ -116,6 +117,7 @@ namespace {
 void
 exahype2::RefinementRequests::clear(const int numberOfSlots) {
   ASSERTION(numberOfSlots >= 0, numberOfSlots);
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::RefinementRequests);
   _votes.assign(static_cast<std::size_t>(numberOfSlots), NoVote);
 }
 
@@ -155,6 +157,7 @@ exahype2::RefinementRequests::getRefinementRequests(const peano4::CellConnectivi
  */
 std::vector<peano4::RefinementRequest>
 exahype2::RefinementRequests::getLocalRefinementRequests(const peano4::CellConnectivity& cellConnectivity) const {
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::RefinementRequests);
   using Control = peano4::RefinementRequest::RefinementControl;
 
   std::vector<peano4::RefinementRequest> requests;
@@ -185,6 +188,8 @@ exahype2::RefinementRequests::getLocalRefinementRequests(const peano4::CellConne
  */
 std::vector<peano4::RefinementRequest>
 exahype2::RefinementRequests::gatherRefinementRequests(std::vector<peano4::RefinementRequest> requests) {
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::RefinementRequests);
+
   const auto&    rank          = tarch::mpi::Rank::getInstance();
   const int      numberOfRanks = rank.getNumberOfRanks();
   const MPI_Comm communicator  = rank.getCommunicator();

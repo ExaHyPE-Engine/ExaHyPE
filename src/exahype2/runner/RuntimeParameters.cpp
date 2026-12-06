@@ -384,7 +384,11 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
     "when the kept partition would spread a coarse cell's children, one of them unrefined, over "
     "several ranks; those children have to stay on one rank (default: Off)."
   );
-  addOption("-v, --verbose", "Show the full log line prefix (timestamp, core, scope) (default: Off).");
+  addOption(
+    "-v, --verbose",
+    "Show the full log line prefix (timestamp, core, scope) and the grid phases of every step kind in the "
+    "summary (default: Off)."
+  );
   addOption("-h, --help", "Print this help and exit.");
 
   auto argumentColumnWidth = std::size_t{0};

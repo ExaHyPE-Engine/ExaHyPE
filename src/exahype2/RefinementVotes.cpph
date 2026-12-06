@@ -3,6 +3,7 @@
 
 #include "exahype2/Limits.h"
 #include "exahype2/RefinementRequests.h"
+#include "peano4/GridPhaseTimes.h"
 #include "tarch/Assertions.h"
 #include "tarch/MemoryUsage.h"
 #include "tarch/accelerator/ParallelFor.h"
@@ -23,6 +24,7 @@ exahype2::RefinementVotes::voteOnGridConstruction(
   exahype2::RefinementRequests&              requests,
   const typename Derived::RuntimeParameters& parameters
 ) {
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::RefinementRequests);
   reserve(cellConnectivity.getNumberOfSlots());
   int votes = 0;
   tarch::accelerator::parallelReduce(
@@ -81,6 +83,7 @@ exahype2::RefinementVotes::voteOnEveryCell(
   exahype2::RefinementRequests&              requests,
   const typename Derived::RuntimeParameters& parameters
 ) {
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::RefinementRequests);
   reserve(cellConnectivity.getNumberOfSlots());
   int votes = 0;
   if (canRefineOrErase(cellConnectivity, limits)) {
@@ -113,6 +116,7 @@ exahype2::RefinementVotes::voteOnCells(
   exahype2::RefinementRequests&              requests,
   const typename Derived::RuntimeParameters& parameters
 ) {
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::RefinementRequests);
   reserve(cellConnectivity.getNumberOfSlots());
   _listedCells.setValues(cells);
   const tarch::Span<const int> cellsOnDevice{_listedCells.getData(), static_cast<int>(cells.size())};

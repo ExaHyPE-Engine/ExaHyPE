@@ -2,6 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "tarch/Assertions.h"
 #include "tarch/mpi/ReductionRecord.h"
 
@@ -178,6 +179,7 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::regrid(
   const peano4::CellConnectivity& cellConnectivity,
   const peano4::Regrid&           regrid
 ) {
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::DerivedData);
   _refinementRequests.clear(cellConnectivity.getNumberOfSlots());
   forEachSolver([this, &cellConnectivity, &regrid](auto& solver) {
     solver.regrid(cellConnectivity, regrid, _refinementRequests, std::as_const(_parameters));
@@ -239,6 +241,7 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::deleteEraseRequestsOf
   ASSERTION(_localRequestsPending);
   ASSERTION(std::is_sorted(_requestsOfTheRun.begin(), _requestsOfTheRun.end()));
   ASSERTION(std::is_sorted(_refinementsOfTheRegrid.begin(), _refinementsOfTheRegrid.end()));
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::RefinementRequests);
   std::erase_if(_localRequests, [this](const peano4::RefinementRequest& request) {
     if (request.getRefinementControl() != Control::Erase) {
       return false;

@@ -4,6 +4,7 @@
 
 #include "exahype2/runner/RuntimeParameters.h"
 #include "peano4/CellConnectivity.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Init.h"
 #include "peano4/Regrid.h"
 #include "peano4/Spacetree.h"
@@ -46,6 +47,7 @@ namespace {
     static constexpr const char* Plot               = "Plot";
     static constexpr const char* TimeStep           = "Time Step";
     static constexpr const char* DynamicAMR         = "Dynamic AMR";
+    static constexpr const char* BetweenSteps       = "Between Steps";
     static constexpr const char* TimeLoop           = "Time Loop";
   };
 
@@ -192,12 +194,6 @@ namespace {
       }
     }
     return out.str();
-  }
-
-  std::string getSeconds(const double value) {
-    std::ostringstream result;
-    result << std::fixed << std::setprecision(4) << value << " s";
-    return result.str();
   }
 
   /**
@@ -378,12 +374,14 @@ exahype2::runner::Runner::Runner(
   const tarch::la::Vector<DIMENSIONS, double> domainOffset,
   const tarch::la::Vector<DIMENSIONS, double> domainSize,
   const std::bitset<DIMENSIONS>               periodicBoundaries,
-  SolverRepositoryCallbacks                   callbacks
+  SolverRepositoryCallbacks                   callbacks,
+  const Report::Writer&                       reportWriter
 ) :
   _domainOffset(domainOffset),
   _domainSize(domainSize),
   _periodicBoundaries(periodicBoundaries),
-  _callbacks(std::move(callbacks)) {
+  _callbacks(std::move(callbacks)),
+  _report(reportWriter) {
   ASSERTION(static_cast<bool>(_callbacks.requestRefinementForGridConstruction));
   ASSERTION(static_cast<bool>(_callbacks.allocate));
   ASSERTION(static_cast<bool>(_callbacks.initialise));
@@ -478,24 +476,28 @@ exahype2::runner::Runner::finishStep(const Step step) {
  */
 double
 exahype2::runner::Runner::runStep(const Step step) {
-  tarch::instrumentation::Watch watch("exahype2::runner::Runner", "runStep", false, false);
-  watch.start();
+  auto&      gridPhaseTimes   = peano4::GridPhaseTimes::getInstance();
+  const auto gridPhasesBefore = gridPhaseTimes.getDurations();
   executeStep(step);
   finishStep(step);
-  watch.stop();
+  const auto gridPhasesAfter = gridPhaseTimes.getDurations();
 
-  const auto elapsed = watch.getCalendarTime();
-  const auto name    = std::string(getStepName(step));
-  const auto record  = std::find_if(_stepTimes.begin(), _stepTimes.end(), [&name](const StepTime& stepTime) {
+  const auto name   = std::string(getStepName(step));
+  auto       record = std::find_if(_stepTimes.begin(), _stepTimes.end(), [&name](const StepTime& stepTime) {
     return stepTime.name == name;
   });
   if (record == _stepTimes.end()) {
-    _stepTimes.push_back({name, {}});
-    _stepTimes.back().measurement.setValue(elapsed);
-  } else {
-    record->measurement.setValue(elapsed);
+    _stepTimes.push_back({name, {}, {}});
+    record = std::prev(_stepTimes.end());
   }
-  return elapsed;
+  auto seconds = std::chrono::duration<double>::zero();
+  for (std::size_t phase = 0; phase < gridPhasesAfter.size(); phase++) {
+    const auto duration = gridPhasesAfter[phase] - gridPhasesBefore[phase];
+    record->gridPhases[phase] += duration;
+    seconds += duration;
+  }
+  record->measurement.setValue(seconds.count());
+  return seconds.count();
 }
 
 /**
@@ -505,6 +507,7 @@ exahype2::runner::Runner::runStep(const Step step) {
 int
 exahype2::runner::Runner::run() {
   reportConfiguration();
+  _gridPhasesBeforeFirstStep = peano4::GridPhaseTimes::getInstance().getDurations();
   constructGrid();
   {
     SCOREP_USER_REGION(PhaseName::AllocateMemory, SCOREP_USER_REGION_TYPE_PHASE)
@@ -676,9 +679,13 @@ exahype2::runner::Runner::constructGrid() {
     );
   }
   constructionWatch.stop();
-  const std::string summary = "Grid Constructed " + Format::getWallClock(constructionWatch.getCalendarTime()) + " · "
+  const std::string summary = Format::getWallClock(constructionWatch.getCalendarTime()) + " · "
     + describeRepetitions(PhaseName::GridConstruction, steps, 0);
-  _report.line(std::string(BlockIndent, ' ') + summary);
+  const auto grid = exahype2::runner::collectGridSnapshot();
+  Table      constructed;
+  constructed.add(1, "Grid Constructed", summary);
+  constructed.add(2, exahype2::runner::describeGridTransition(grid, grid));
+  _report.write(constructed);
 }
 
 /**
@@ -689,7 +696,8 @@ exahype2::runner::Runner::constructGrid() {
 void
 exahype2::runner::Runner::initialiseGrid() {
   SCOREP_USER_REGION(PhaseName::GridInitialisation, SCOREP_USER_REGION_TYPE_PHASE)
-  double elapsedSeconds = runStep(Step::InitGrid);
+  const auto gridBefore     = exahype2::runner::collectGridSnapshot();
+  double     elapsedSeconds = runStep(Step::InitGrid);
   // From the first initialisation on, a regrid keeps the solver data.
   peano4::Spacetree::getInstance().markPersistentDataLive();
   int rounds = 1;
@@ -708,14 +716,16 @@ exahype2::runner::Runner::initialiseGrid() {
         "between -lmin and -lmax only."
     );
   }
-  const std::string summary = "Grid Initialised " + Format::getWallClock(elapsedSeconds) + " · "
-    + describeRepetitions(PhaseName::GridInitialisation, rounds, 0);
-  _report.line(std::string(BlockIndent, ' ') + summary);
+  const std::string summary =
+    Format::getWallClock(elapsedSeconds) + " · " + describeRepetitions(PhaseName::GridInitialisation, rounds, 0);
+  Table initialised;
+  initialised.add(1, "Grid Initialised", summary);
   if (_meshUpdates.steps > 0) {
-    _report.line(std::string(BlockIndent, ' ') + PhaseName::DynamicAMR + " " + describeMeshUpdates(_meshUpdates));
+    initialised.add(1, PhaseName::DynamicAMR, describeMeshUpdates(_meshUpdates));
   }
   startMeshUpdates();
-  exahype2::runner::writeGridSnapshot(_report);
+  initialised.add(2, exahype2::runner::describeGridTransition(gridBefore, _meshUpdates.before));
+  _report.write(initialised);
   _report.rule();
 }
 
@@ -781,10 +791,10 @@ exahype2::runner::Runner::reportMeshUpdates() {
   }
   _meshUpdates.after = exahype2::runner::collectGridSnapshot();
   openSection(Section::MeshUpdates);
-  writeLabelled(BlockIndent, PhaseName::DynamicAMR, describeMeshUpdates(_meshUpdates));
-  for (const auto& line : exahype2::runner::describeGridTransition(_meshUpdates.before, _meshUpdates.after)) {
-    _report.line(std::string(BlockIndent, ' ') + line);
-  }
+  Table meshUpdates;
+  meshUpdates.add(1, PhaseName::DynamicAMR, describeMeshUpdates(_meshUpdates));
+  meshUpdates.add(2, exahype2::runner::describeGridTransition(_meshUpdates.before, _meshUpdates.after));
+  _report.write(meshUpdates);
   startMeshUpdates();
 }
 
@@ -853,28 +863,9 @@ exahype2::runner::Runner::formatETA(const double fraction) const {
   return Format::getDuration(remainingSeconds);
 }
 
-void
-exahype2::runner::Runner::widenValueColumn(const std::size_t indentation, const std::string& label) {
-  _valueColumn = std::max(_valueColumn, indentation + getDisplayWidth(label) + 2);
-}
-
-/**
- * Writes the label at the indentation and the value at the value column. A broken value continues
- * at the value column.
- */
-void
-exahype2::runner::Runner::writeLabelled(
-  const std::size_t  indentation,
-  const std::string& label,
-  const std::string& value
-) {
-  widenValueColumn(indentation, label);
-  _report.line(padToWidth(std::string(indentation, ' ') + label, _valueColumn) + value, _valueColumn);
-}
-
 /**
  * Writes the time step report with the average step time, one line per solver and the throughput
- * since the previous report. The value column widens for every label before the first line.
+ * since the previous report.
  */
 void
 exahype2::runner::Runner::logTimeStep(
@@ -908,11 +899,6 @@ exahype2::runner::Runner::logTimeStep(
   if (maximumSteps > 0) {
     label += "/" + Format::getGroupedNumber(static_cast<unsigned long>(maximumSteps));
   }
-  widenValueColumn(BlockIndent, label);
-  widenValueColumn(2 * BlockIndent, "Performance");
-  for (const auto& [name, statistics] : solvers) {
-    widenValueColumn(2 * BlockIndent, name);
-  }
 
   std::ostringstream timeStep;
   timeStep << Format::getWallClock(_stepSecondsSinceReport / static_cast<double>(_stepsSinceReport))
@@ -932,17 +918,19 @@ exahype2::runner::Runner::logTimeStep(
   }
 
   openSection(Section::TimeStep);
-  writeLabelled(BlockIndent, label, timeStep.str());
+  Table rows;
+  rows.add(1, label, timeStep.str());
   for (const auto& [name, statistics] : solvers) {
-    writeLabelled(2 * BlockIndent, name, renderStatistics(statistics));
+    rows.add(2, name, renderStatistics(statistics));
   }
   if (_measuredSecondsSinceReport > 0.0) {
-    writeLabelled(
-      2 * BlockIndent,
+    rows.add(
+      2,
       "Performance",
       getPerformanceOf(_cellUpdatesSinceReport, _dofUpdatesSinceReport, _measuredSecondsSinceReport)
     );
   }
+  _report.write(rows);
   _stepsSinceReport           = 0;
   _stepSecondsSinceReport     = 0.0;
   _cellUpdatesSinceReport     = 0.0;
@@ -983,11 +971,9 @@ exahype2::runner::Runner::logPlot(
     }
   }
   openSection(Section::Plot);
-  writeLabelled(
-    BlockIndent,
-    label.str(),
-    Format::getWallClock(wallClockSeconds) + " · t = " + Format::getScientific(timeStamp)
-  );
+  Table plot;
+  plot.add(1, label.str(), Format::getWallClock(wallClockSeconds) + " · t = " + Format::getScientific(timeStamp));
+  _report.write(plot);
 }
 
 /**
@@ -1016,21 +1002,6 @@ exahype2::runner::Runner::runTimeLoop() {
 
   const int  maxTimeSteps = parameters.getNumberOfTimeSteps();
   const bool stepLimited  = maxTimeSteps > 0;
-
-  // The value column leaves room for step labels up to ReservedSteps. It moves in longer runs only.
-  constexpr unsigned long ReservedSteps = 999999;
-  widenValueColumn(
-    BlockIndent,
-    std::string(PhaseName::TimeStep) + " "
-      + Format::getGroupedNumber(stepLimited ? static_cast<unsigned long>(maxTimeSteps) : ReservedSteps)
-      + (stepLimited ? "/" + Format::getGroupedNumber(static_cast<unsigned long>(maxTimeSteps)) : "")
-  );
-  widenValueColumn(BlockIndent, PhaseName::DynamicAMR);
-  if (_callbacks.getSolverStatistics) {
-    for (const auto& [name, statistics] : _callbacks.getSolverStatistics()) {
-      widenValueColumn(2 * BlockIndent, name);
-    }
-  }
 
   enum class Action { TimeStep, Plot, Stop };
   while (true) {
@@ -1196,13 +1167,35 @@ exahype2::runner::Runner::runTimeLoop() {
 }
 
 /**
+ * Between two steps, the runner checks whether the refinement requests change the plan and writes
+ * its reports.
+ */
+exahype2::runner::Runner::StepTime
+exahype2::runner::Runner::getTimeBetweenSteps() const {
+  StepTime betweenSteps{PhaseName::BetweenSteps, {}, peano4::GridPhaseTimes::getInstance().getDurations()};
+  auto     seconds = std::chrono::duration<double>::zero();
+  for (std::size_t phase = 0; phase < betweenSteps.gridPhases.size(); phase++) {
+    betweenSteps.gridPhases[phase] -= _gridPhasesBeforeFirstStep[phase];
+    for (const auto& stepTime : _stepTimes) {
+      betweenSteps.gridPhases[phase] -= stepTime.gridPhases[phase];
+    }
+    seconds += betweenSteps.gridPhases[phase];
+  }
+  betweenSteps.measurement.setValue(seconds.count());
+  return betweenSteps;
+}
+
+/**
  * Writes the grid snapshot behind a rule. Writes the wall clock of every step kind and the
- * throughput of the time steps below it.
+ * throughput of the time steps below it. Every rank calls this function collectively.
  */
 void
 exahype2::runner::Runner::reportSummary() {
   openSection(Section::Summary);
-  exahype2::runner::writeGridSnapshot(_report);
+  const auto grid = exahype2::runner::collectGridSnapshot();
+  Table      summary;
+  summary.add(1, "Final Grid", "");
+  summary.add(2, exahype2::runner::describeGridTransition(grid, grid));
 
   constexpr std::array<const char*, 6> StepOrder = {
     PhaseName::GridConstruction,
@@ -1220,33 +1213,42 @@ exahype2::runner::Runner::reportSummary() {
   std::stable_sort(stepTimes.begin(), stepTimes.end(), [&stepPosition](const StepTime& left, const StepTime& right) {
     return stepPosition(left.name) < stepPosition(right.name);
   });
+  stepTimes.push_back(getTimeBetweenSteps());
+
+  std::vector<peano4::GridPhaseTimes::Durations> gridPhases;
+  for (const auto& stepTime : stepTimes) {
+    gridPhases.push_back(stepTime.gridPhases);
+  }
+  const auto phaseRows = exahype2::runner::RuntimeParameters::getInstance().isVerbose()
+    ? exahype2::runner::describeGridPhasesOfAllRanks(gridPhases)
+    : std::vector<LabelledValues>(stepTimes.size());
 
   constexpr const char* TimeSpent = "Time Spent";
-  Table                 timeSpent;
-  for (const auto& [name, measurement] : stepTimes) {
+  for (std::size_t stepKind = 0; stepKind < stepTimes.size(); stepKind++) {
+    const auto&        name        = stepTimes[stepKind].name;
+    const auto&        measurement = stepTimes[stepKind].measurement;
     std::ostringstream value;
-    value << getSeconds(measurement.getAccumulatedValue());
-    if (name != PhaseName::AllocateMemory) {
+    value << Format::getSeconds(measurement.getAccumulatedValue()) << " s";
+    if (name != PhaseName::AllocateMemory and name != PhaseName::BetweenSteps) {
       value << "  (" << describeRepetitions(name, measurement.getNumberOfMeasurements(), _numberOfRegrids) << ")";
     }
-    timeSpent.add(TimeSpent, name, value.str());
+    summary.add(TimeSpent, name, value.str());
+    summary.add(3, phaseRows[stepKind]);
   }
   if (_timeStepMeasurement.getNumberOfMeasurements() > 0) {
     // The averages leave out the first time step. The first step warms the caches and the runtime.
-    timeSpent.add(
+    summary.add(
       TimeSpent,
       "Average Time Step",
-      getSeconds(_timeStepMeasurement.getAverageValue()) + "  ("
+      Format::getSeconds(_timeStepMeasurement.getAverageValue()) + " s  ("
         + describeRepetitions(PhaseName::TimeStep, _timeStepMeasurement.getNumberOfMeasurements(), 0) + ")"
     );
     // The grid grows and shrinks. The rates divide the cells and the degrees of freedom of every
     // measured step by their time.
     const auto measuredSeconds = _timeStepMeasurement.getAccumulatedValue();
     if (measuredSeconds > 0.0) {
-      timeSpent.add(TimeSpent, "Average Performance", getPerformanceOf(_cellUpdates, _dofUpdates, measuredSeconds));
+      summary.add(TimeSpent, "Average Performance", getPerformanceOf(_cellUpdates, _dofUpdates, measuredSeconds));
     }
   }
-  for (const auto& line : timeSpent.render()) {
-    _report.line(line);
-  }
+  _report.write(summary);
 }

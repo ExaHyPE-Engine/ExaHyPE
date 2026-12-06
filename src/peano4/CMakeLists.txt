@@ -16,6 +16,7 @@ configure_file(
 )
 
 set(SOURCES
+  GridPhaseTimes.cpp
   Init.cpp
   RefinementRequest.cpp
   Spacetree.cpp

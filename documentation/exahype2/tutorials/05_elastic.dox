@@ -119,8 +119,8 @@ surfaces**, neither of which needs a code change:
 
 - **Distributed memory (MPI).** Launch under `mpirun -n N ./Elastic ...`: ExaHyPE
   decomposes the domain across the ranks and balances the load automatically. MPI
-  is built in by default; the banner reports `MPI   N Ranks on M Nodes` plus the
-  `Load Balance` of the `MPI Decomposition` statistics.
+  is built in by default. The banner reports `MPI   N Ranks on M Nodes`, and
+  every grid report lists the `Load Balance` of the ranks.
 - **Threads (OpenMP).** The thread count per rank is the `OMP_NUM_THREADS`
   environment variable; the startup banner echoes it as `OpenMP   N Threads`.
 

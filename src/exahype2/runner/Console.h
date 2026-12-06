@@ -11,6 +11,8 @@ namespace exahype2::runner {
   class Table;
   class Report;
 
+  using LabelledValues = std::vector<std::pair<std::string, std::string>>;
+
   std::size_t getDisplayWidth(const std::string& text);
   std::string truncateToDisplayWidth(const std::string& text, std::size_t columns);
   std::string padToWidth(const std::string& text, std::size_t columns);
@@ -31,6 +33,7 @@ struct exahype2::runner::Format {
   static std::string getScientific(double value);
   static std::string getMemory(unsigned long long bytes);
   static std::string getPercentage(double value);
+  static std::string getSeconds(double seconds);
   static std::string getWallClock(double seconds);
   static std::string getRate(double value, const char* unit);
   static std::string getGroupedNumber(unsigned long value);
@@ -41,22 +44,24 @@ struct exahype2::runner::Format {
 };
 
 /**
- * Groups entries by section and aligns the labels of every section in one column.
+ * Collects the rows of one block of a report and starts their values in one column.
  */
 class exahype2::runner::Table final {
 public:
   void add(const std::string& section, const std::string& label, const std::string& value);
-  [[nodiscard]] std::vector<std::string> render() const;
+  void add(std::size_t depth, const std::string& label, const std::string& value);
+  void add(std::size_t depth, const LabelledValues& rows);
+  [[nodiscard]] std::size_t getValueColumn() const;
+  [[nodiscard]] std::vector<std::string> render(std::size_t valueColumn = 0) const;
 
 private:
-  struct Section {
-    std::string                                      title{};
-    std::vector<std::pair<std::string, std::string>> entries{};
+  struct Row {
+    std::size_t depth{0};
+    std::string label{};
+    std::string value{};
   };
 
-  std::vector<Section> _sections{};
-
-  Section& getSection(const std::string& title);
+  std::vector<Row> _rows{};
 };
 
 /**
@@ -73,12 +78,14 @@ public:
   void rule();
   void line(const std::string& text);
   void line(const std::string& text, std::size_t continuationColumn);
+  void write(const Table& table);
   void close();
 
 private:
-  Writer _writer{exahype2::runner::writeToLog};
-  bool   _open{false};
-  bool   _lastWasRule{false};
+  Writer      _writer{exahype2::runner::writeToLog};
+  bool        _open{false};
+  bool        _lastWasRule{false};
+  std::size_t _valueColumn{0};
 };
 
 #include "exahype2/runner/Console.cpph"

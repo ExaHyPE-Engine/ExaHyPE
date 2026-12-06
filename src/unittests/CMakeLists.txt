@@ -55,6 +55,7 @@ set(TARCH_TEST_SOURCES
 
 set(PEANO4_TEST_SOURCES
   peano4/CellConnectivityTest.cpp
+  peano4/GridPhaseTimesTest.cpp
   peano4/HaloExchangeTest.cpp
   peano4/LoopTest.cpp
   peano4/MigrationExchangeTest.cpp

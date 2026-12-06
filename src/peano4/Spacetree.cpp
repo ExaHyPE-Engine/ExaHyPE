@@ -3,6 +3,7 @@
 #include "Spacetree.h"
 
 #include "peano4/Constants.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/Loop.h"
 #include "peano4/Regrid.h"
 #include "peano4/sfc/ActiveCurve.h"
@@ -259,6 +260,7 @@ peano4::Spacetree::derivePlanUpdate(
   peano4::topology::Tree::RefinementPlan& updatedPlan
 ) {
   ASSERTION(_tree != nullptr);
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::RefinementPlan);
   if (requests.empty()) {
     return false;
   }
@@ -294,6 +296,7 @@ peano4::Spacetree::buildTree(const peano4::topology::Tree::RefinementPlan& refin
   const bool balancesCreationalGrid =
     numberOfRanks > 1 and spawnLevel < _targetLevel and (not refinementPlan.empty() or numberOfBlocks < numberOfRanks);
   if (balancesCreationalGrid) {
+    const GridPhaseTimes::ScopedPhase phase(GridPhase::LoadBalancing);
     _blockOwners = tree->deriveBalancedBlockOwners(_targetLevel, numberOfRanks, refinementPlan);
   }
   tree->buildRegularGrid(
@@ -323,6 +326,8 @@ peano4::Spacetree::deriveOwnersForPlan(const peano4::topology::Tree::RefinementP
   if (numberOfRanks <= 1 or _blockOwners.empty()) {
     return {};
   }
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::LoadBalancing);
+
   const int spawnLevel = deriveSpawnLevel();
   // Current owners that split a parent of a leaf would separate the children of one parent that
   // coarsen together or restrict to one coarse face. The balanced owners replace such owners.
@@ -452,6 +457,8 @@ peano4::Spacetree::finishRegrid() {
  */
 void
 peano4::Spacetree::deriveStatistics() {
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::Statistics);
+
   const auto rank                  = tarch::mpi::Rank::getInstance().getRank();
   _statistics.maximumLevel         = _arrays.maximumLevel;
   _statistics.minimumLevel         = _arrays.cells.empty() ? std::numeric_limits<int>::max() : _arrays.minimumLevel;
@@ -526,6 +533,8 @@ void
 peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previousTree, Regrid& regrid) {
   ASSERTION(_arrays.slotsFreedByRegrid.empty());
   ASSERTION(_periodicBoundaries == _tree->getPeriodicBoundaries());
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::SlotMoves);
+
   const int rank = tarch::mpi::Rank::getInstance().getRank();
 
   const auto oldCells         = _arrays.cells;
@@ -567,6 +576,8 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
   };
   std::vector<peano4::grid::LatticeIndexMap> newLocator(static_cast<std::size_t>(_arrays.maximumLevel) + 1);
   {
+    const GridPhaseTimes::ScopedPhase phase(GridPhase::SlotAssignment);
+
     std::vector<std::size_t> cellsPerLevel(static_cast<std::size_t>(_arrays.maximumLevel) + 1, 0);
     for (const auto& record : records) {
       cellsPerLevel[static_cast<std::size_t>(_arrays.cellLevel[static_cast<std::size_t>(record.slot)])]++;
@@ -810,6 +821,8 @@ peano4::Spacetree::getCellConnectivityBytes() const noexcept {
  */
 void
 peano4::Spacetree::collectCells(std::vector<CellRecord>& records) const {
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::CellCollection);
+
   struct Root final {
     int          cell{-1};
     std::uint8_t curveState{0};
@@ -889,6 +902,8 @@ peano4::Spacetree::collectCells(std::vector<CellRecord>& records) const {
  */
 void
 peano4::Spacetree::assignSlots(std::vector<CellRecord>& records, const bool preserveSlots) {
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::SlotAssignment);
+
   const auto& tree = *_tree;
   for (auto& record : records) {
     const auto& cell = tree.getCell(record.treeCell);
@@ -1037,6 +1052,8 @@ peano4::Spacetree::addExchangedFace(const int rank, const int face, const int si
  */
 void
 peano4::Spacetree::deriveFaces(const std::vector<CellRecord>& records) {
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::FaceDerivation);
+
   const auto& tree = *_tree;
   const int   rank = tarch::mpi::Rank::getInstance().getRank();
   _arrays.faceOfTreeFace.assign(tree.getNumberOfFaces(), -1);
@@ -1153,6 +1170,8 @@ peano4::Spacetree::deriveFaces(const std::vector<CellRecord>& records) {
  */
 void
 peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::ListOrdering);
+
   const auto latticeKeyOfFace = [this](const int face) {
     tarch::la::Vector<DIMENSIONS, int> lattice(0);
     for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -1278,6 +1297,8 @@ peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
  */
 void
 peano4::Spacetree::numberCellsAlongCurve(const std::vector<CellRecord>& records) {
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::CurveNumbering);
+
   const int numberOfLocalCells        = static_cast<int>(records.size());
   int       numberOfCellsUpToThisRank = numberOfLocalCells;
   tarch::mpi::scan(
@@ -1340,6 +1361,8 @@ peano4::Spacetree::assembleCellConnectivities() {
   _cellConnectivity._widthOfLevel = _arrays.widthOfLevel.data();
 
 #if defined(PEANO_WITH_GPU_BACKEND)
+  const GridPhaseTimes::ScopedPhase phase(GridPhase::DeviceUpload);
+
   _deviceArrays.cells.setValues(_arrays.cells);
   _deviceArrays.cellLevel.setValues(_arrays.cellLevel);
   _deviceArrays.cellLattice.setValues(_arrays.cellLattice);

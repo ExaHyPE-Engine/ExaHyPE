@@ -1,6 +1,7 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/communication/CommunicationManager.h"
 #include "peano4/communication/HaloExchangeKernels.h"
 #include "tarch/Assertions.h"
@@ -47,6 +48,7 @@ template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivity) {
   ASSERTION(not _inFlight);
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::HaloTables);
   if (_tag == NoTag) {
     _tag = peano4::communication::CommunicationManager::getInstance().reserveTag();
   }

@@ -4,6 +4,7 @@
 
 #include "exahype2/runner/Console.h"
 #include "exahype2/runner/Statistics.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/RefinementRequest.h"
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/instrumentation/Measurement.h"
@@ -88,7 +89,8 @@ public:
     tarch::la::Vector<DIMENSIONS, double> domainOffset,
     tarch::la::Vector<DIMENSIONS, double> domainSize,
     std::bitset<DIMENSIONS>               periodicBoundaries,
-    SolverRepositoryCallbacks             callbacks
+    SolverRepositoryCallbacks             callbacks,
+    const Report::Writer&                 reportWriter = exahype2::runner::writeToLog
   );
 
   Runner(const Runner&)            = delete;
@@ -115,6 +117,7 @@ private:
   struct StepTime {
     std::string                         name{};
     tarch::instrumentation::Measurement measurement{};
+    peano4::GridPhaseTimes::Durations   gridPhases{};
   };
 
   enum class Section { None, TimeStep, MeshUpdates, Plot, Summary };
@@ -129,12 +132,12 @@ private:
   SolverRepositoryCallbacks             _callbacks;
   Report                                _report{};
   Section                               _openSection{Section::None};
-  std::size_t                           _valueColumn{0};
 
   tarch::instrumentation::Measurement _timeStepMeasurement{};
   tarch::instrumentation::Measurement _plotMeasurement{};
   tarch::instrumentation::Measurement _meshUpdateMeasurement{};
   std::vector<StepTime>               _stepTimes{};
+  peano4::GridPhaseTimes::Durations   _gridPhasesBeforeFirstStep{};
 
   MeshUpdates _meshUpdates{};
   bool        _meshUpdatesStarted{false};
@@ -166,6 +169,7 @@ private:
   void reportMeshUpdates();
   void startMeshUpdates();
   void runTimeLoop();
+  [[nodiscard]] StepTime getTimeBetweenSteps() const;
   void reportSummary();
 
   void logTimeStep(
@@ -179,6 +183,4 @@ private:
   void logPlot(int snapshot, int numberOfSnapshots, double timeStamp, double wallClockSeconds);
   void openSection(Section section);
   [[nodiscard]] std::string formatETA(double fraction) const;
-  void widenValueColumn(std::size_t indentation, const std::string& label);
-  void writeLabelled(std::size_t indentation, const std::string& label, const std::string& value);
 };

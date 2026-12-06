@@ -3,11 +3,13 @@
 #include "peano4/topology/Tree.h"
 
 #include "peano4/Constants.h"
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/RefinementRequest.h"
 #include "peano4/grid/GridVertex.h"
 #include "peano4/sfc/ActiveCurve.h"
 #include "tarch/la/Vector.h"
 #include "tarch/testing/UnitTest.h"
+#include "unittests/peano4/TestGrids.h"
 
 namespace {
   constexpr int Depth             = 2;
@@ -227,6 +229,28 @@ UNIT_TEST("A regular grid build creates the cells and the vertices of every leve
         VALIDATE_EQUALS(tree.getNumberOfCells(), expectedCells);
         VALIDATE_EQUALS(tree.getNumberOfVertices(), expectedVertices);
         VALIDATE_EQUALS(tree.getDepth(), Depth);
+      }
+    }
+  }
+}
+
+UNIT_TEST("A regular grid build runs in the tree construction phase") {
+  GIVEN("A tree and the scope counts of the grid phases") {
+    peano4::topology::Tree tree(
+      LocalRank,
+      tarch::la::Vector<DIMENSIONS, double>(0.0),
+      tarch::la::Vector<DIMENSIONS, double>(1.0)
+    );
+    const auto& gridPhaseTimes = peano4::GridPhaseTimes::getInstance();
+    const auto  before         = gridPhaseTimes.getScopeCounts();
+
+    WHEN("The tree builds the regular grid of the depth") {
+      tree.buildRegularGrid(Depth);
+      const auto phases = peano4::unittests::getPhasesOfNewScopes(before, gridPhaseTimes.getScopeCounts());
+
+      THEN("The tree construction is the only phase with a new scope") {
+        const std::vector expectedPhases{peano4::GridPhase::TreeConstruction};
+        VALIDATE(phases == expectedPhases, phases.size());
       }
     }
   }

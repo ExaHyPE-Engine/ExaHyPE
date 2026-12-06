@@ -1,6 +1,7 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#include "peano4/GridPhaseTimes.h"
 #include "peano4/communication/CommunicationManager.h"
 #include "peano4/communication/MigrationExchangeKernels.h"
 #include "tarch/Assertions.h"
@@ -36,6 +37,7 @@ peano4::MigrationExchange<T>::migrate(Pool& pool, const peano4::Regrid& regrid, 
   static_assert(Transfer::WorkItemsPerChunk > 0 and Transfer::PreparedValuesPerChunk >= 0);
   ASSERTION(pool.getLocation() == _sendBuffer.getLocation());
   ASSERTION(pool.getCapacity() >= regrid.newNumberOfSlots, pool.getCapacity(), regrid.newNumberOfSlots);
+  const peano4::GridPhaseTimes::ScopedPhase phase(peano4::GridPhase::DataMoves);
   if (_tag == NoTag) {
     _tag = peano4::communication::CommunicationManager::getInstance().reserveTag();
   }
