@@ -10,6 +10,7 @@ concurrency:
   group: image-cleanup
 
 permissions:
+  actions: read
   contents: read
   packages: write
 

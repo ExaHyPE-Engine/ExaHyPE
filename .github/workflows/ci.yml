@@ -203,12 +203,12 @@ jobs:
     with:
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
 
-  # GitHub reports a skipped job as a success without waiting for a runner. A result job runs only after a
-  # failure or a cancellation.
+  # GitHub reports a skipped job as a success without waiting for a runner. A result job runs and fails whenever its
+  # group did not succeed, also when a job reached the time limit or a failed image build skipped the group.
   CPU-Result:
     name: CPU Result
     needs: CPU
-    if: ${{ failure() || cancelled() }}
+    if: ${{ always() && needs.CPU.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - env:
@@ -220,7 +220,7 @@ jobs:
   GPU-Result:
     name: GPU Result
     needs: GPU
-    if: ${{ failure() || cancelled() }}
+    if: ${{ always() && needs.GPU.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - env:
@@ -232,7 +232,7 @@ jobs:
   Sanitizers-Result:
     name: Sanitizers Result
     needs: Sanitizers
-    if: ${{ failure() || cancelled() }}
+    if: ${{ always() && needs.Sanitizers.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - env:
@@ -244,7 +244,7 @@ jobs:
   Static-Checks-Result:
     name: Static Checks Result
     needs: Static-Checks
-    if: ${{ failure() || cancelled() }}
+    if: ${{ always() && needs.Static-Checks.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - env:
