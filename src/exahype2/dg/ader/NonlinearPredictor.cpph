@@ -185,6 +185,10 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::predict(
   exahype2::dg::ader::teamBarrier(workers);
 
   if (workers.hasCell) {
+    // If the solution diverges, restore it to the initial condition to ensure a valid state for the other kernels
+    if (diverged) {
+      initialiseState(spaceTimeState, cellState, workers);
+    }
     averageStateOverTime(spaceTimeState, tables.quadratureWeights, workers);
   }
   exahype2::dg::ader::teamBarrier(workers);
@@ -936,8 +940,9 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
  * the squared changes of its values divided by squaredTolerance. A change whose square reaches
  * squaredTolerance counts as ResidualUnitsOfTolerance. A zero right-hand side leaves the cell state
  * bitwise in every time node. A node with a value whose squared change is not a number or exceeds
- * the divergence bound returns to the cell state and stores an infinite residual. The bound is 1e40
- * or the largest finite value of ComputePrecision, whichever is smaller.
+ * the divergence bound stores an infinite residual and keeps its new values. predict() then ends the
+ * iteration and returns the cell to its cell state. The bound is 1e40 or the largest finite value of
+ * ComputePrecision, whichever is smaller.
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
@@ -991,38 +996,31 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::solvePicardSy
     // a number counts as an infinite change. An ordered comparison with a value that is not a number
     // raises a floating-point exception. The quiet comparison square != square detects such a value.
     // The cell state is finite.
-    double units           = 0.0;
-    int    unboundedValues = 0;
+    // We check for diverged values in lanes of unknowns, then compute the residual per node
+    double laneUnits[NodeStride] = {0.0};
     for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
       ComputePrecision* NOALIAS const stateNode =
         spaceTimeState + CellLayout::PaddedNumberOfData * (cellNode + CellLayout::NodesPerCell * timeNode);
-      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NodeStride, reduction(+ : units, unboundedValues))
+      SIMD_FOR(ComputePrecision, NodeStride)
       for (int unknown = 0; unknown < NodeStride; unknown++) {
-        const bool   isUnknown  = unknown < CellLayout::NumberOfUnknowns;
-        const auto   newValue   = nodeCellState[unknown] + updatedTimeSlice[unknown + NodeStride * timeNode];
-        const double difference = isUnknown ? static_cast<double>(newValue - stateNode[unknown]) : 0.0;
-        const double square     = tarch::la::productRoundedOnce(difference, difference);
-        const double change     = square != square ? Infinity : square;
-        unboundedValues += change <= SquaredDivergenceBound ? 0 : 1;
-        units += not isUnknown        ? 0.0
-          : change < squaredTolerance ? std::floor(change * inverseTolerance * ResidualUnitsOfTolerance)
-                                      : ResidualUnitsOfTolerance;
+        const bool   isUnknown    = unknown < CellLayout::NumberOfUnknowns;
+        const auto   newValue     = nodeCellState[unknown] + updatedTimeSlice[unknown + NodeStride * timeNode];
+        const double difference   = isUnknown ? static_cast<double>(newValue - stateNode[unknown]) : 0.0;
+        const double square       = tarch::la::productRoundedOnce(difference, difference);
+        const double change       = square != square ? Infinity : square;
+        const double valueUnits   = change < squaredTolerance
+          ? std::floor(change * inverseTolerance * ResidualUnitsOfTolerance)
+          : ResidualUnitsOfTolerance;
+        const double boundedUnits = change <= SquaredDivergenceBound ? valueUnits : Infinity;
+        laneUnits[unknown] += isUnknown ? boundedUnits : 0.0;
         stateNode[unknown] = isUnknown ? newValue : stateNode[unknown];
       }
     }
-    const bool bounded = unboundedValues == 0;
-    if (not bounded) {
-      for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
-        ComputePrecision* NOALIAS const stateNode =
-          spaceTimeState + CellLayout::PaddedNumberOfData * (cellNode + CellLayout::NodesPerCell * timeNode);
-        SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::NumberOfUnknowns)
-        for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
-          stateNode[unknown] = static_cast<ComputePrecision>(cellState[unknown + CellLayout::NumberOfData * cellNode]);
-        }
-      }
+    double units = 0.0;
+    for (int unknown = 0; unknown < NodeStride; unknown++) {
+      units += laneUnits[unknown];
     }
-    nodeResiduals[cellNode] =
-      bounded ? static_cast<ComputePrecision>(units) : std::numeric_limits<ComputePrecision>::infinity();
+    nodeResiduals[cellNode] = static_cast<ComputePrecision>(units);
   }
 }
 
