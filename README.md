@@ -1,12 +1,21 @@
-[![SQAaaS badge shields.io](https://img.shields.io/badge/sqaaas%20software-silver-lightgrey)](https://api.eu.badgr.io/public/assertions/uhyUShBWT1Wfd0Vx3EoMrQ "SQAaaS silver badge achieved")
-<a href="https://api.eu.badgr.io/public/assertions/uhyUShBWT1Wfd0Vx3EoMrQ" title="SQAaaS silver badge achieved"><img src="https://github.com/EOSC-synergy/SQAaaS/raw/master/badges/badges_150x116/badge_software_silver.png" alt="SQAaaS badge" height="20"></a>
-
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./documentation/logos/ExaHyPE-dark.png">
-    <img src="./documentation/logos/ExaHyPE.png" alt="ExaHyPE" width="600">
+    <source media="(prefers-color-scheme: light)" srcset="./documentation/logos/ExaHyPE-light.png">
+    <img src="./documentation/logos/ExaHyPE-light.png" alt="ExaHyPE" width="600">
   </picture>
 </div>
+
+<p align="center">
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=CPU%20Result&label=CPU" alt="CPU"></a>
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=GPU%20Result&label=GPU" alt="GPU"></a>
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=Sanitizers%20Result&label=Sanitizers" alt="Sanitizers"></a>
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=Static%20Checks%20Result&label=Static%20Checks" alt="Static Checks"></a>
+  <br>
+  <a href="https://doi.org/10.5281/zenodo.14536563"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.14536563.svg" alt="DOI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Modified%20BSD-blue.svg" alt="License: Modified BSD"></a>
+  <a href="https://api.eu.badgr.io/public/assertions/uhyUShBWT1Wfd0Vx3EoMrQ" title="SQAaaS silver badge achieved"><img src="https://github.com/EOSC-synergy/SQAaaS/raw/master/badges/badges_150x116/badge_software_silver.png" alt="SQAaaS badge" height="20"><img src="https://img.shields.io/badge/sqaaas%20software-silver-lightgrey" alt="SQAaaS badge shields.io"></a>
+</p>
 
 # Overview
 
