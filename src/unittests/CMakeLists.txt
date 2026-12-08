@@ -46,6 +46,7 @@ set(TARCH_TEST_SOURCES
   tarch/reader/JSONReaderTest.cpp
   tarch/reader/NetCDFFieldSamplerTest.cpp
   tarch/reader/NetCDFFileReaderTest.cpp
+  tarch/reader/NumberParsingTest.cpp
 
   tarch/tasking/RuntimeTest.cpp
   tarch/tasking/TaskGraphTest.cpp

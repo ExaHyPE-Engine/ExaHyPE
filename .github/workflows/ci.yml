@@ -24,11 +24,12 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       amd: ${{ steps.images.outputs.amd }}
+      arm: ${{ steps.images.outputs.arm }}
       gcc: ${{ steps.images.outputs.gcc }}
       intel: ${{ steps.images.outputs.intel }}
       llvm: ${{ steps.images.outputs.llvm }}
       nvidia: ${{ steps.images.outputs.nvidia }}
-      missing: ${{ steps.images.outputs.missing }}
+      Missing: ${{ steps.images.outputs.Missing }}
     steps:
       - uses: actions/checkout@v7
       # A pull request from a fork cannot push images. Its tests use the images that already exist.
@@ -37,15 +38,24 @@ jobs:
           FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: |
           if [ "${FORK}" = true ]; then
-            bash .github/scripts/check-images.sh --no-build amd gcc intel llvm nvidia
+            bash .github/scripts/check-images.sh --no-build amd arm gcc intel llvm nvidia
           else
-            bash .github/scripts/check-images.sh base spack amd gcc intel llvm nvidia exahype tutorials applications
+            bash .github/scripts/check-images.sh arm base spack amd gcc intel llvm nvidia exahype tutorials applications
           fi
+
+  ARM-Image:
+    name: ARM Image
+    needs: Image-Tags
+    if: ${{ contains(fromJSON(needs.Image-Tags.outputs.Missing), 'arm') }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/build-image.sh arm
 
   Base-Image:
     name: Base Image
     needs: Image-Tags
-    if: ${{ contains(fromJSON(needs.Image-Tags.outputs.missing), 'base') }}
+    if: ${{ contains(fromJSON(needs.Image-Tags.outputs.Missing), 'base') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +64,7 @@ jobs:
   Spack-Image:
     name: Spack Image
     needs: [Image-Tags, Base-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'spack') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'spack') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -63,7 +73,7 @@ jobs:
   AMD-Image:
     name: AMD Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'amd') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'amd') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -73,7 +83,7 @@ jobs:
   GCC-Image:
     name: GCC Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'gcc') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'gcc') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -83,7 +93,7 @@ jobs:
   Intel-Image:
     name: Intel Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'intel') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'intel') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -93,7 +103,7 @@ jobs:
   LLVM-Image:
     name: LLVM Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'llvm') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'llvm') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -103,7 +113,7 @@ jobs:
   NVIDIA-Image:
     name: NVIDIA Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'nvidia') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'nvidia') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -113,7 +123,7 @@ jobs:
   ExaHyPE-Image:
     name: ExaHyPE Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'exahype') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'exahype') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -123,7 +133,7 @@ jobs:
   Tutorials-Image:
     name: Tutorials Image
     needs: [Image-Tags, ExaHyPE-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'tutorials') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'tutorials') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -132,7 +142,7 @@ jobs:
   Applications-Image:
     name: Applications Image
     needs: [Image-Tags, ExaHyPE-Image, LFS-Cache]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'applications') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'applications') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -145,6 +155,16 @@ jobs:
         run: bash .github/scripts/retry.sh git lfs fetch
       - run: git lfs checkout
       - run: bash .github/scripts/build-image.sh applications
+
+  Latest-Tags:
+    name: Latest Tags
+    needs: [ARM-Image, Base-Image, Spack-Image, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image,
+      ExaHyPE-Image, Tutorials-Image, Applications-Image]
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/tag-latest.sh arm base spack amd gcc intel llvm nvidia exahype tutorials applications
 
   LFS-Cache:
     name: LFS Cache
@@ -163,11 +183,12 @@ jobs:
 
   CPU:
     name: CPU
-    needs: [Image-Tags, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image, LFS-Cache]
+    needs: [Image-Tags, AMD-Image, ARM-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image, LFS-Cache]
     if: ${{ !cancelled() && !failure() }}
     uses: ./.github/workflows/cpu.yml
     with:
       amd: ${{ needs.Image-Tags.outputs.amd }}
+      arm: ${{ needs.Image-Tags.outputs.arm }}
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
       intel: ${{ needs.Image-Tags.outputs.intel }}
       llvm: ${{ needs.Image-Tags.outputs.llvm }}

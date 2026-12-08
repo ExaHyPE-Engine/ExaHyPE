@@ -6,68 +6,68 @@
 
 set -euo pipefail
 
-dryRun=false
+DryRun=false
 if [ "${1:-}" = --dry-run ]; then
-  dryRun=true
+  DryRun=true
 fi
-owner="${GITHUB_REPOSITORY_OWNER}"
-repository="repos/${GITHUB_REPOSITORY}"
-scripts="$(dirname "$0")"
-images=$(grep -vE '^#|^$' .github/images.txt | awk '{print $1}')
+Owner="${GITHUB_REPOSITORY_OWNER}"
+Repository="repos/${GITHUB_REPOSITORY}"
+Scripts="$(dirname "$0")"
+Images=$(grep -vE '^#|^$' .github/images.txt | awk '{print $1}')
 
-bash "${scripts}/retry.sh" git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' \
+bash "${Scripts}/retry.sh" git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' \
   '+refs/pull/*/merge:refs/remotes/pull/*'
 
-declare -A used=()
-for reference in $(git for-each-ref --format='%(refname)' refs/remotes/origin refs/remotes/pull); do
-  for image in ${images}; do
-    if tag=$(bash "${scripts}/image-tag.sh" "${image}" "${reference}" 2>/dev/null); then
-      used["${image}:${tag}"]=true
+declare -A Used=()
+for Reference in $(git for-each-ref --format='%(refname)' refs/remotes/origin refs/remotes/pull); do
+  for Image in ${Images}; do
+    if Tag=$(bash "${Scripts}/image-tag.sh" "${Image}" "${Reference}" 2>/dev/null); then
+      Used["${Image}:${Tag}"]=true
     fi
   done
 done
 
 # The job Image Tags prints the image references of its run. The cleanup waits for a job Image Tags that is running.
-runs=$(for status in requested queued pending waiting in_progress; do
-  bash "${scripts}/retry.sh" gh api --paginate "${repository}/actions/workflows/ci.yml/runs?status=${status}" \
+Runs=$(for Status in requested queued pending waiting in_progress; do
+  bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/workflows/ci.yml/runs?status=${Status}" \
     --jq '.workflow_runs[].id'
 done)
-for run in ${runs}; do
-  job=$(bash "${scripts}/retry.sh" gh api --paginate "${repository}/actions/runs/${run}/jobs?filter=latest" \
+for Run in ${Runs}; do
+  Job=$(bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/runs/${Run}/jobs?filter=latest" \
     --jq '.jobs[] | select(.name == "Image Tags") | .id')
-  if [ -z "${job}" ]; then
+  if [ -z "${Job}" ]; then
     continue
   fi
-  status=$(bash "${scripts}/retry.sh" gh api "${repository}/actions/jobs/${job}" \
+  Status=$(bash "${Scripts}/retry.sh" gh api "${Repository}/actions/jobs/${Job}" \
     --jq 'if .status == "in_progress" then error("The job Image Tags of run \(.run_id) is running.") else .status end')
-  if [ "${status}" != completed ]; then
+  if [ "${Status}" != completed ]; then
     continue
   fi
-  log=$(bash "${scripts}/retry.sh" gh api --allow-escape-sequences "${repository}/actions/jobs/${job}/logs")
-  for reference in $(grep -o -E 'ghcr\.io/[^ ]+:sources-[0-9a-f]+' <<<"${log}" || true); do
-    image="${reference##*/}"
-    used["${image%%:*}:${reference##*:}"]=true
+  Log=$(bash "${Scripts}/retry.sh" gh api --allow-escape-sequences "${Repository}/actions/jobs/${Job}/logs")
+  for Reference in $(grep -o -E 'ghcr\.io/[^ ]+:sources-[0-9a-f]+' <<<"${Log}" || true); do
+    Image="${Reference##*/}"
+    Used["${Image%%:*}:${Reference##*:}"]=true
   done
 done
 
-for image in ${images}; do
-  versions=$(bash "${scripts}/retry.sh" gh api --paginate "orgs/${owner}/packages/container/${image}/versions" \
+for Image in ${Images}; do
+  Versions=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
     --jq '.[] | [.id, (.metadata.container.tags | join(","))] | @tsv' 2>/dev/null || true)
-  while IFS=$'\t' read -r id tags; do
-    if [ -z "${id}" ]; then
+  while IFS=$'\t' read -r Id Tags; do
+    if [ -z "${Id}" ]; then
       continue
     fi
-    keep=false
-    for tag in ${tags//,/ }; do
-      if [ "${tag}" = latest ] || [ -n "${used[${image}:${tag}]:-}" ]; then
-        keep=true
+    Keep=false
+    for Tag in ${Tags//,/ }; do
+      if [ "${Tag}" = latest ] || [ -n "${Used[${Image}:${Tag}]:-}" ]; then
+        Keep=true
       fi
     done
-    if [ "${keep}" = false ]; then
-      echo "Deleting ${image} version ${id} (tags: ${tags:-none})."
-      if [ "${dryRun}" = false ]; then
-        bash "${scripts}/retry.sh" gh api --method DELETE "orgs/${owner}/packages/container/${image}/versions/${id}"
+    if [ "${Keep}" = false ]; then
+      echo "Deleting ${Image} version ${Id} (tags: ${Tags:-none})."
+      if [ "${DryRun}" = false ]; then
+        bash "${Scripts}/retry.sh" gh api --method DELETE "orgs/${Owner}/packages/container/${Image}/versions/${Id}"
       fi
     fi
-  done <<<"${versions}"
+  done <<<"${Versions}"
 done

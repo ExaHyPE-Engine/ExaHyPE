@@ -49,12 +49,13 @@ jobs:
     with:
       workflow: GPU
       name: ${{ matrix.toolchain.name }}
+      runner: ubuntu-24.04
       image: ${{ inputs[matrix.toolchain.image] }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
       curve: Peano
-      cmake-options: -DPEANO_WITH_GPU_BACKEND=${{ matrix.toolchain.backend }} -DPEANO_WITH_GPU_ARCH=${{ matrix.toolchain.arch }}
+      cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=OFF -DPEANO_WITH_GPU_BACKEND=${{ matrix.toolchain.backend }} -DPEANO_WITH_GPU_ARCH=${{ matrix.toolchain.arch }}
       environment: ${{ matrix.toolchain.cpu-device || '' }}
       build-only: ${{ !matrix.toolchain.cpu-device || matrix.mode != 'Release' }}
       tutorials: false

@@ -6,26 +6,26 @@
 
 set -euo pipefail
 
-input=""
+Input=""
 if [ "$1" = --stdin ]; then
-  input="${!2}"
+  Input="${!2}"
   shift 2
 fi
-output=$(mktemp)
-error=$(mktemp)
-trap 'rm -f "${output}" "${error}"' EXIT
-deadline=$((SECONDS + 3600))
-until "$@" <<<"${input}" >"${output}" 2>"${error}"; do
-  cat "${error}" >&2
-  if grep -q -i -E 'not found|error: 404' "${error}"; then
+Output=$(mktemp)
+Error=$(mktemp)
+trap 'rm -f "${Output}" "${Error}"' EXIT
+Deadline=$((SECONDS + 3600))
+until "$@" <<<"${Input}" >"${Output}" 2>"${Error}"; do
+  cat "${Error}" >&2
+  if grep -q -i -E 'not found|error: 404' "${Error}"; then
     exit 1
   fi
-  if [ "${SECONDS}" -ge "${deadline}" ]; then
+  if [ "${SECONDS}" -ge "${Deadline}" ]; then
     echo "The command $* failed for an hour." >&2
     exit 1
   fi
   echo "The command $* failed. The next attempt starts in a minute." >&2
   sleep 60
 done
-cat "${error}" >&2
-cat "${output}"
+cat "${Error}" >&2
+cat "${Output}"
