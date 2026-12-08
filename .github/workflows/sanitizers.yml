@@ -1,54 +1,25 @@
 name: Sanitizers
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: sanitizers-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
+    inputs:
+      gcc:
+        type: string
+        required: true
+      llvm:
+        type: string
+        required: true
+      lfs-key:
+        type: string
+        required: true
 
 permissions:
   contents: read
   packages: read
 
-env:
-  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
 jobs:
-  Images:
-    name: Wait for Images
-    runs-on: ubuntu-24.04
-    outputs:
-      gcc: ${{ steps.images.outputs.gcc }}
-      llvm: ${{ steps.images.outputs.llvm }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: images
-        run: >-
-          bash .github/scripts/wait-for-images.sh
-          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} gcc llvm
-
-  LFS:
-    name: LFS
-    runs-on: ubuntu-24.04
-    outputs:
-      key: ${{ steps.key.outputs.key }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: key
-        run: echo "key=lfs-$(git lfs ls-files --long | sha256sum | cut -c1-16)" >>"${GITHUB_OUTPUT}"
-      - uses: actions/cache@v6
-        with:
-          path: .git/lfs
-          key: ${{ steps.key.outputs.key }}
-      - run: git lfs fetch
-
   Toolchains:
     name: ${{ matrix.toolchain.name }}
-    needs: [Images, LFS]
     strategy:
       fail-fast: false
       matrix:
@@ -57,8 +28,9 @@ jobs:
           - { name: LLVM, image: llvm, cc: clang, cxx: clang++, curve: Peano }
     uses: ./.github/workflows/toolchain.yml
     with:
+      workflow: Sanitizers
       name: ${{ matrix.toolchain.name }}
-      image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
+      image: ${{ inputs[matrix.toolchain.image] }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: Asserts
@@ -71,16 +43,4 @@ jobs:
         OMPI_MCA_osc=^ucx OMPI_MCA_btl=self,sm,tcp OMPI_MCA_memory=^patcher UCX_TLS=tcp,sm
       build-only: false
       tutorials: true
-      lfs-key: ${{ needs.LFS.outputs.key }}
-
-  Sanitizers:
-    name: Sanitizers
-    needs: [Images, LFS, Toolchains]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "Results: ${RESULTS}"
-          [[ " ${RESULTS} " != *" failure "* && " ${RESULTS} " != *" cancelled "* && " ${RESULTS} " != *" skipped "* ]]
+      lfs-key: ${{ inputs.lfs-key }}

@@ -1,57 +1,34 @@
 name: CPU
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: cpu-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
+    inputs:
+      amd:
+        type: string
+        required: true
+      gcc:
+        type: string
+        required: true
+      intel:
+        type: string
+        required: true
+      llvm:
+        type: string
+        required: true
+      nvidia:
+        type: string
+        required: true
+      lfs-key:
+        type: string
+        required: true
 
 permissions:
   contents: read
   packages: read
 
-env:
-  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
 jobs:
-  Images:
-    name: Wait for Images
-    runs-on: ubuntu-24.04
-    outputs:
-      amd: ${{ steps.images.outputs.amd }}
-      gcc: ${{ steps.images.outputs.gcc }}
-      intel: ${{ steps.images.outputs.intel }}
-      llvm: ${{ steps.images.outputs.llvm }}
-      nvidia: ${{ steps.images.outputs.nvidia }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: images
-        run: >-
-          bash .github/scripts/wait-for-images.sh
-          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} amd gcc intel llvm nvidia
-
-  LFS:
-    name: LFS
-    runs-on: ubuntu-24.04
-    outputs:
-      key: ${{ steps.key.outputs.key }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: key
-        run: echo "key=lfs-$(git lfs ls-files --long | sha256sum | cut -c1-16)" >>"${GITHUB_OUTPUT}"
-      - uses: actions/cache@v6
-        with:
-          path: .git/lfs
-          key: ${{ steps.key.outputs.key }}
-      - run: git lfs fetch
-
   Toolchains:
     name: ${{ matrix.toolchain.name }} ${{ matrix.mode }}
-    needs: [Images, LFS]
     strategy:
       fail-fast: false
       matrix:
@@ -64,8 +41,9 @@ jobs:
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
+      workflow: CPU
       name: ${{ matrix.toolchain.name }}
-      image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
+      image: ${{ inputs[matrix.toolchain.image] }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
@@ -74,16 +52,4 @@ jobs:
       environment: ""
       build-only: false
       tutorials: true
-      lfs-key: ${{ needs.LFS.outputs.key }}
-
-  CPU:
-    name: CPU
-    needs: [Images, LFS, Toolchains]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "Results: ${RESULTS}"
-          [[ " ${RESULTS} " != *" failure "* && " ${RESULTS} " != *" cancelled "* && " ${RESULTS} " != *" skipped "* ]]
+      lfs-key: ${{ inputs.lfs-key }}
