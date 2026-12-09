@@ -73,6 +73,7 @@ set(SOURCES
   reader/JSONReader.cpp
   reader/NetCDFFieldSampler.cpp
   reader/NetCDFFileReader.cpp
+  reader/NumberParsing.cpp
 
   instrumentation/Measurement.cpp
   instrumentation/Watch.cpp

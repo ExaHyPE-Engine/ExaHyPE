@@ -30,12 +30,13 @@ jobs:
     with:
       workflow: Sanitizers
       name: ${{ matrix.toolchain.name }}
+      runner: ubuntu-24.04
       image: ${{ inputs[matrix.toolchain.image] }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: Asserts
       curve: ${{ matrix.toolchain.curve }}
-      cmake-options: -DPEANO_WITH_FPE=ON -DPEANO_WITH_SANITIZER=address+undefined
+      cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=ON -DPEANO_WITH_SANITIZER=address+undefined
       # The binary memory patcher of Open MPI rewrites the allocator entry points that the address sanitizer
       # interposes. MPI_Init_thread then raises a segmentation fault without OMPI_MCA_memory=^patcher.
       environment: >-

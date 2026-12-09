@@ -9,6 +9,9 @@ on:
       name:
         type: string
         required: true
+      runner:
+        type: string
+        required: true
       image:
         type: string
         required: true
@@ -51,7 +54,7 @@ env:
 jobs:
   Build:
     name: Build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
@@ -64,7 +67,10 @@ jobs:
       CCACHE_MAXSIZE: 100M
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-linux.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/cache@v6
         with:
           path: .ccache
@@ -75,10 +81,10 @@ jobs:
             mkdir -p build && cd build
             cmake .. -GNinja -DBUILD_TESTING=ON -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
               -DCMAKE_INSTALL_PREFIX=../install -DSUPPORTED_BUILD_TYPES=${{ inputs.mode }} \
-              -DPEANO_WITH_SPACE_FILLING_CURVE=${{ inputs.curve }} -DPEANO_WITH_CPU_ARCH=x86-64-v3 \
+              -DPEANO_WITH_SPACE_FILLING_CURVE=${{ inputs.curve }} \
               ${{ inputs.cmake-options }}
             ccache --zero-stats
-            ninja -j "$(nproc)"
+            ninja -j "$(getconf _NPROCESSORS_ONLN)"
             ccache --show-stats
             ninja install'
       - if: ${{ !inputs.build-only }}
@@ -99,11 +105,14 @@ jobs:
     name: Unit Tests
     needs: Build
     if: ${{ !inputs.build-only }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-linux.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -115,11 +124,14 @@ jobs:
   Examples:
     name: Examples
     needs: Build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-linux.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -133,11 +145,14 @@ jobs:
     name: Tutorials
     needs: Build
     if: ${{ inputs.tutorials }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-linux.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -150,7 +165,7 @@ jobs:
   Applications:
     name: Applications
     needs: Build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
@@ -162,7 +177,10 @@ jobs:
       - if: ${{ steps.lfs.outputs.cache-hit != 'true' }}
         run: bash .github/scripts/retry.sh git lfs fetch
       - run: git lfs checkout
-      - run: bash .github/scripts/prepare-runner.sh
+      - if: runner.os == 'Linux'
+        run: bash .github/scripts/prepare-linux.sh
+      - if: runner.os == 'macOS'
+        run: bash .github/scripts/prepare-macos.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}

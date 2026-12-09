@@ -21,8 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          release=https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-          bash .github/scripts/retry.sh curl -sSfL -o actionlint.tar.gz "${release}"
+          Release=https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          bash .github/scripts/retry.sh curl -sSfL -o actionlint.tar.gz "${Release}"
           tar -xzf actionlint.tar.gz actionlint && rm actionlint.tar.gz
           ./actionlint -color && rm actionlint
 
@@ -51,7 +51,7 @@ jobs:
       COMMAND: ${{ matrix.check.command }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - run: bash .github/scripts/prepare-linux.sh
       - run: bash .github/scripts/in-image.sh "${IMAGE}" "${COMMAND}"
 
   Python-API:
@@ -61,7 +61,7 @@ jobs:
       IMAGE: ${{ inputs.gcc }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - run: bash .github/scripts/prepare-linux.sh
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "python3 -m compileall -q -f ./
@@ -75,7 +75,7 @@ jobs:
       IMAGE: ${{ inputs.gcc }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-runner.sh
+      - run: bash .github/scripts/prepare-linux.sh
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "python3 -m unittest discover -s postprocessing/tests -t ."

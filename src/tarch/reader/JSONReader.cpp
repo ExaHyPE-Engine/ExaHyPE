@@ -4,6 +4,7 @@
 
 #include "tarch/Assertions.h"
 #include "tarch/Termination.h"
+#include "tarch/reader/NumberParsing.h"
 
 namespace {
   struct JSONValue;
@@ -299,12 +300,11 @@ namespace {
       const char* const end   = token.data() + token.size();
 
       if (isFloatingPoint) {
-        auto       result = 0.0;
-        const auto parsed = std::from_chars(token.data(), end, result);
-        if (parsed.ec != std::errc{} or parsed.ptr != end) {
+        const auto result = tarch::reader::parseDouble(token);
+        if (not result.has_value()) {
           error("A floating-point number must fit into a double-precision value");
         }
-        return JSONValue{result};
+        return JSONValue{*result};
       }
 
       auto       result = 0;

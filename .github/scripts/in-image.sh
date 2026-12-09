@@ -1,5 +1,6 @@
 #!/bin/bash
 # Runs a command in the checkout inside an image. The first call of a job pulls the image.
+# An empty image reference runs the command on the runner itself.
 # Usage: GHCR_TOKEN=<token> .github/scripts/in-image.sh <image reference> <command>
 
 set -euo pipefail
@@ -9,15 +10,18 @@ if [ "$#" -ne 2 ]; then
   exit 2
 fi
 
-image="$1"
-scripts="$(dirname "$0")"
-if ! docker image inspect "${image}" >/dev/null 2>&1; then
-  bash "${scripts}/retry.sh" --stdin GHCR_TOKEN \
+Image="$1"
+if [ -z "${Image}" ]; then
+  exec bash -c "$2"
+fi
+Scripts="$(dirname "$0")"
+if ! docker image inspect "${Image}" >/dev/null 2>&1; then
+  bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
     docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin >/dev/null
-  bash "${scripts}/retry.sh" docker pull --quiet "${image}"
+  bash "${Scripts}/retry.sh" docker pull --quiet "${Image}"
 fi
 
-variables=(
+Variables=(
   CCACHE_BASEDIR
   CCACHE_DEPEND
   CCACHE_DIR
@@ -30,20 +34,20 @@ variables=(
   CMAKE_HIP_COMPILER_LAUNCHER
   PARALLEL_LAUNCH
 )
-environment=()
-for variable in "${variables[@]}"; do
-  if [ -n "${!variable:-}" ]; then
-    environment+=(--env "${variable}")
+Environment=()
+for Variable in "${Variables[@]}"; do
+  if [ -n "${!Variable:-}" ]; then
+    Environment+=(--env "${Variable}")
   fi
 done
 
 # The entrypoint of an image sets CC, CXX and FC to the compilers of the image.
-compilers=()
-for variable in CC CXX; do
-  if [ -n "${!variable:-}" ]; then
-    compilers+=("${variable}=${!variable}")
+Compilers=()
+for Variable in CC CXX; do
+  if [ -n "${!Variable:-}" ]; then
+    Compilers+=("${Variable}=${!Variable}")
   fi
 done
 
-docker run --rm --ipc=host --network=host --volume "${PWD}:${PWD}" --workdir "${PWD}" "${environment[@]}" \
-  "${image}" env "${compilers[@]}" bash -c "$2"
+docker run --rm --ipc=host --network=host --volume "${PWD}:${PWD}" --workdir "${PWD}" "${Environment[@]}" \
+  "${Image}" env "${Compilers[@]}" bash -c "$2"
