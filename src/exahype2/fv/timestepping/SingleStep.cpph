@@ -58,7 +58,7 @@ exahype2::fv::timestepping::SingleStep::applyToVolume(
 
 #if defined(PEANO_WITH_GPU_BACKEND)
   StoragePrecision centreState[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-  SIMD(aligned(centreState : PEANO_WITH_ALIGNMENT))
+  SIMD_FOR(StoragePrecision, NumberOfData, aligned(centreState : PEANO_WITH_ALIGNMENT))
   for (int unknown = 0; unknown < NumberOfData; unknown++) {
     centreState[unknown] = inputState[unknown];
   }
@@ -66,7 +66,7 @@ exahype2::fv::timestepping::SingleStep::applyToVolume(
   const StoragePrecision* NOALIAS const centreState = inputState;
 #endif
 
-  SIMD()
+  SIMD_FOR(StoragePrecision, NumberOfData)
   for (int unknown = 0; unknown < NumberOfData; unknown++) {
     outputState[unknown] = centreState[unknown];
   }
@@ -79,7 +79,7 @@ exahype2::fv::timestepping::SingleStep::applyToVolume(
     if constexpr (std::is_same_v<StoragePrecision, ComputePrecision>) {
       centreStateForCompute = centreState;
     } else {
-      SIMD(aligned(centreStateComputeBuffer : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, NumberOfData, aligned(centreStateComputeBuffer : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         centreStateComputeBuffer[unknown] = static_cast<ComputePrecision>(centreState[unknown]);
       }
@@ -95,7 +95,7 @@ exahype2::fv::timestepping::SingleStep::applyToVolume(
       sources,
       parameters
     );
-    SIMD(aligned(sources : PEANO_WITH_ALIGNMENT))
+    SIMD_FOR(ComputePrecision, NumberOfUnknowns, aligned(sources : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       outputState[unknown] = static_cast<StoragePrecision>(
         static_cast<TimeUpdatePrecision>(outputState[unknown])

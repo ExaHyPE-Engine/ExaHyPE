@@ -248,7 +248,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
           const ComputePrecision* NOALIAS const axisFluxes = nodalFluxes + direction * UnknownsPerStage;
           for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
             const int cellNode = firstCellNode + normalIndex * nodeStride;
-            SIMD()
+            SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NumberOfUnknowns)
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               fluxValues[normalIndex * UnknownStride + unknown] = axisFluxes[cellNode * NumberOfUnknowns + unknown];
             }
@@ -299,7 +299,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
               nonconservativeProduct,
               parameters
             );
-            SIMD()
+            SIMD_FOR(ComputePrecision, NumberOfUnknowns)
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               lineUpdate[normalIndex * UnknownStride + unknown] -=
                 static_cast<ComputePrecision>(timeStepSize) * nonconservativeProduct[unknown];
@@ -310,7 +310,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
         // The update of the line overwrites the fluxes that the line has read.
         for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
           const int cellNode = firstCellNode + normalIndex * nodeStride;
-          SIMD()
+          SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NumberOfUnknowns)
           for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
             nodalFluxes[direction * UnknownsPerStage + cellNode * NumberOfUnknowns + unknown] =
               lineUpdate[normalIndex * UnknownStride + unknown];
@@ -319,7 +319,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
       }
     }
 
-    SIMD()
+    SIMD_FOR(ComputePrecision, UnknownsPerStage)
     for (int entry = 0; entry < UnknownsPerStage; entry++) {
       if constexpr (DIMENSIONS == 2) {
         estimate[entry] = nodalFluxes[entry] + nodalFluxes[UnknownsPerStage + entry];
@@ -346,7 +346,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
         sourceValues,
         parameters
       );
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns)
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         estimate[cellNode * NumberOfUnknowns + unknown] +=
           static_cast<ComputePrecision>(timeStepSize) * sourceValues[unknown];

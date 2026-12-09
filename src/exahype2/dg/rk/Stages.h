@@ -79,7 +79,7 @@ struct exahype2::dg::rk::ButcherTableau<4> final {
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::rk::Stage final {
 public:
-  using CellLayout = exahype2::dg::PaddedLayout<Derived>;
+  using CellLayout = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
   using Tableau    = exahype2::dg::rk::ButcherTableau<Derived::RungeKuttaOrder>;
   using Weights    = std::array<double, Tableau::Stages>;
 

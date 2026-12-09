@@ -465,6 +465,8 @@ exahype2::dg::addWeightedValuesOfLine(
   const int                             firstNode,
   const int                             nodeStride
 ) {
+  static_assert(tarch::isPaddedForSimd<ComputePrecision>(Lanes), "Lanes is a padded count");
+
   ASSERTION(sum != nullptr);
   ASSERTION(weightedValues != nullptr);
   ASSERTION(firstNode >= 0 and nodeStride > 0, firstNode, nodeStride);
@@ -477,14 +479,14 @@ exahype2::dg::addWeightedValuesOfLine(
     const ComputePrecision* NOALIAS const lower = weightedValues + (firstNode + pair * nodeStride) * Lanes;
     const ComputePrecision* NOALIAS const upper =
       weightedValues + (firstNode + (NodesPerAxis - 1 - pair) * nodeStride) * Lanes;
-    SIMD()
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, Lanes)
     for (int lane = 0; lane < Lanes; lane++) {
       sum[lane] += lower[lane] + upper[lane];
     }
   }
   if constexpr (NodesPerAxis % 2 == 1) {
     const ComputePrecision* NOALIAS const centre = weightedValues + (firstNode + NodesPerAxis / 2 * nodeStride) * Lanes;
-    SIMD()
+    SIMD_FOR(ComputePrecision, Lanes)
     for (int lane = 0; lane < Lanes; lane++) {
       sum[lane] += centre[lane];
     }
@@ -505,7 +507,7 @@ exahype2::dg::computeMeanOfFace(
   const ComputePrecision* NOALIAS const state,
   const ComputePrecision* NOALIAS const faceQuadratureWeights
 ) {
-  constexpr int Lanes        = exahype2::dg::getPaddedCountOf(NumberOfData);
+  constexpr int Lanes        = exahype2::dg::getPaddedCountOf<ComputePrecision>(NumberOfData);
   constexpr int NodesPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis);
 
   ASSERTION(mean != nullptr);
@@ -541,7 +543,7 @@ exahype2::dg::computeMeanOfFace(
       exahype2::dg::addWeightedValuesOfLine<NodesPerAxis, Lanes>(lowerRow, weightedValues, pair * NodesPerAxis, 1);
       exahype2::dg::addWeightedValuesOfLine<NodesPerAxis, Lanes>(lowerColumn, weightedValues, pair, NodesPerAxis);
       if (pair == mirroredPair) {
-        SIMD()
+        SIMD_FOR(ComputePrecision, Lanes)
         for (int lane = 0; lane < Lanes; lane++) {
           rowsFirst[lane] += lowerRow[lane];
           columnsFirst[lane] += lowerColumn[lane];
@@ -561,14 +563,14 @@ exahype2::dg::computeMeanOfFace(
           mirroredPair,
           NodesPerAxis
         );
-        SIMD()
+        SIMD_FOR(ComputePrecision, Lanes)
         for (int lane = 0; lane < Lanes; lane++) {
           rowsFirst[lane] += lowerRow[lane] + upperRow[lane];
           columnsFirst[lane] += lowerColumn[lane] + upperColumn[lane];
         }
       }
     }
-    SIMD()
+    SIMD_FOR(ComputePrecision, Lanes)
     for (int lane = 0; lane < Lanes; lane++) {
       mean[lane] = static_cast<ComputePrecision>(0.5) * (rowsFirst[lane] + columnsFirst[lane]);
     }
@@ -596,14 +598,16 @@ exahype2::dg::summariseRiemannFace(
 ) {
   constexpr int  NodesPerAxis       = Derived::DGOrder + 1;
   constexpr int  NumberOfData       = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
-  constexpr int  PaddedNumberOfData = exahype2::dg::PaddedLayout<Derived>::PaddedNumberOfData;
+  constexpr int  PaddedNumberOfData = exahype2::dg::PaddedLayout<Derived, ComputePrecision>::PaddedNumberOfData;
   constexpr auto Half               = static_cast<ComputePrecision>(0.5);
 
   ASSERTION(faceSummary != nullptr);
   ASSERTION(direction >= 0 and direction < DIMENSIONS, direction);
 
-  ComputePrecision averageStates[2][PaddedNumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT))) = {};
-  ComputePrecision maxEigenvalues[2];
+  ComputePrecision        averageLeftState[PaddedNumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)))  = {};
+  ComputePrecision        averageRightState[PaddedNumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT))) = {};
+  ComputePrecision* const averageStates[2] = {averageLeftState, averageRightState};
+  ComputePrecision        maxEigenvalues[2];
   const ComputePrecision* const sideStates[2] = {leftState, rightState};
   for (int side = 0; side < 2; side++) {
     exahype2::dg::computeMeanOfFace<NodesPerAxis, NumberOfData>(
@@ -615,10 +619,8 @@ exahype2::dg::summariseRiemannFace(
       Derived::maxEigenvalue(averageStates[side], faceCentre, cellSize, timeStamp, timeStepSize, direction, parameters)
     );
   }
-  faceSummary[0]                                  = std::fmax(maxEigenvalues[0], maxEigenvalues[1]);
-  const ComputePrecision* const averageLeftState  = averageStates[0];
-  const ComputePrecision* const averageRightState = averageStates[1];
-  SIMD(aligned(averageLeftState, averageRightState : PEANO_WITH_ALIGNMENT))
+  faceSummary[0] = std::fmax(maxEigenvalues[0], maxEigenvalues[1]);
+  SIMD_FOR(ComputePrecision, PaddedNumberOfData, aligned(averageLeftState, averageRightState : PEANO_WITH_ALIGNMENT))
   for (int value = 0; value < PaddedNumberOfData; value++) {
     faceSummary[1 + value] = Half * (averageRightState[value] + averageLeftState[value]);
   }
@@ -652,9 +654,9 @@ exahype2::dg::solveRiemannProblemAtNode(
   constexpr int  NumberOfUnknowns               = Derived::NumberOfUnknowns;
   constexpr int  NumberOfAuxiliaryVariables     = Derived::NumberOfAuxiliaryVariables;
   constexpr int  NumberOfData                   = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  constexpr int  PaddedNumberOfUnknowns         = exahype2::dg::PaddedLayout<Derived>::PaddedNumberOfUnknowns;
-  constexpr int  PaddedNumberOfData             = exahype2::dg::PaddedLayout<Derived>::PaddedNumberOfData;
-  constexpr auto Half                           = static_cast<ComputePrecision>(0.5);
+  constexpr int  PaddedNumberOfUnknowns = exahype2::dg::PaddedLayout<Derived, ComputePrecision>::PaddedNumberOfUnknowns;
+  constexpr int  PaddedNumberOfData     = exahype2::dg::PaddedLayout<Derived, ComputePrecision>::PaddedNumberOfData;
+  constexpr auto Half                   = static_cast<ComputePrecision>(0.5);
 
   ASSERTION(faceNode >= 0 and faceNode < exahype2::dg::getNodesPerFace(Derived::DGOrder + 1), faceNode);
   ASSERTION(faceSummary != nullptr);
@@ -674,7 +676,7 @@ exahype2::dg::solveRiemannProblemAtNode(
         halfStateJump[value] = averageState[value];
       }
     }
-    SIMD(aligned(halfStateJump : PEANO_WITH_ALIGNMENT))
+    SIMD_FOR(ComputePrecision, NumberOfUnknowns, aligned(halfStateJump : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       halfStateJump[unknown] = Half * (rightNode[unknown] - leftNode[unknown]);
     }
@@ -683,7 +685,7 @@ exahype2::dg::solveRiemannProblemAtNode(
 
     if constexpr (EvaluateNonconservativeProduct) {
       ComputePrecision productValues[PaddedNumberOfUnknowns] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-      SIMD(aligned(productValues : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, PaddedNumberOfUnknowns, aligned(productValues : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < PaddedNumberOfUnknowns; unknown++) {
         productValues[unknown] = static_cast<ComputePrecision>(0);
       }
@@ -710,7 +712,7 @@ exahype2::dg::solveRiemannProblemAtNode(
           parameters
         );
       }
-      SIMD(aligned(productValues, centralFlux : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns, aligned(productValues, centralFlux : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         centralFlux[unknown] += productValues[unknown];
       }
@@ -718,7 +720,7 @@ exahype2::dg::solveRiemannProblemAtNode(
 
     if constexpr (EvaluateFlux) {
       ComputePrecision fluxValues[PaddedNumberOfUnknowns] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-      SIMD(aligned(fluxValues : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, PaddedNumberOfUnknowns, aligned(fluxValues : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < PaddedNumberOfUnknowns; unknown++) {
         fluxValues[unknown] = static_cast<ComputePrecision>(0);
       }
@@ -735,7 +737,7 @@ exahype2::dg::solveRiemannProblemAtNode(
           parameters
         );
       }
-      SIMD(aligned(fluxValues, centralFlux : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns, aligned(fluxValues, centralFlux : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         centralFlux[unknown] += fluxValues[unknown];
       }
@@ -760,12 +762,12 @@ exahype2::dg::solveRiemannProblemAtNode(
       ComputePrecision nodeAverageState[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT))) = {};
       ComputePrecision stateJump[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)))        = {};
       ComputePrecision productValues[PaddedNumberOfUnknowns] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-      SIMD(aligned(nodeAverageState, stateJump : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, NumberOfData, aligned(nodeAverageState, stateJump : PEANO_WITH_ALIGNMENT))
       for (int value = 0; value < NumberOfData; value++) {
         nodeAverageState[value] = Half * (leftNode[value] + rightNode[value]);
         stateJump[value]        = rightNode[value] - leftNode[value];
       }
-      SIMD(aligned(productValues : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, PaddedNumberOfUnknowns, aligned(productValues : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < PaddedNumberOfUnknowns; unknown++) {
         productValues[unknown] = static_cast<ComputePrecision>(0);
       }
@@ -810,7 +812,7 @@ exahype2::dg::solveRiemannProblem(
   const typename Derived::RuntimeParameters&   parameters
 ) {
   constexpr int NodesPerFace  = exahype2::dg::getNodesPerFace(Derived::DGOrder + 1);
-  constexpr int SummaryValues = 1 + exahype2::dg::PaddedLayout<Derived>::PaddedNumberOfData;
+  constexpr int SummaryValues = 1 + exahype2::dg::PaddedLayout<Derived, ComputePrecision>::PaddedNumberOfData;
 
   ComputePrecision faceSummary[SummaryValues];
   exahype2::dg::summariseRiemannFace<Derived>(
@@ -865,7 +867,7 @@ exahype2::dg::solveLinearRiemannProblem(
   const typename Derived::RuntimeParameters&   parameters
 ) {
   constexpr int NodesPerFace  = exahype2::dg::getNodesPerFace(Derived::DGOrder + 1);
-  constexpr int SummaryValues = 1 + exahype2::dg::PaddedLayout<Derived>::PaddedNumberOfData;
+  constexpr int SummaryValues = 1 + exahype2::dg::PaddedLayout<Derived, ComputePrecision>::PaddedNumberOfData;
 
   ComputePrecision faceSummary[SummaryValues];
   exahype2::dg::summariseRiemannFace<Derived>(
@@ -1217,7 +1219,7 @@ exahype2::dg::addFaceIntegral(
   );
   const ComputePrecision nodeWeight =
     inverseCellQuadratureWeights[cellNode] * scaledWeight * faceCoefficients[normalIndex];
-  SIMD()
+  SIMD_FOR(ComputePrecision, NumberOfUnknowns)
   for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
     // productRoundedOnce() rounds the contribution of every face on its own. The two faces of an axis
     // then add alike with and without fused multiply-adds.

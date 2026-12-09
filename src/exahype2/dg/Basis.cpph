@@ -273,7 +273,7 @@ exahype2::dg::applyOperatorAlongAxis(
   if constexpr (Scaled) {
     for (int sourceNode = 0; sourceNode < NumberOfSourceNodes; sourceNode++) {
       const ComputePrecision* NOALIAS const sourceValues = values + sourceNode * ValueStride;
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NumberOfEntries)
       for (int entry = 0; entry < NumberOfEntries; entry++) {
         scaledValues[sourceNode * NumberOfEntries + entry] =
           (sourceValues[entry] * ... * static_cast<ComputePrecision>(scalings));
@@ -286,7 +286,7 @@ exahype2::dg::applyOperatorAlongAxis(
     ResultPrecision* NOALIAS const resultNode = result + targetNode * ResultStride;
 
     AccumulatePrecision accumulator[NumberOfEntries];
-    SIMD()
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NumberOfEntries)
     for (int entry = 0; entry < NumberOfEntries; entry++) {
       if constexpr (OverwriteResult) {
         accumulator[entry] = static_cast<AccumulatePrecision>(0);
@@ -298,14 +298,14 @@ exahype2::dg::applyOperatorAlongAxis(
     for (int sourceNode = 0; sourceNode < NumberOfSourceNodes; sourceNode++) {
       const ComputePrecision* NOALIAS const sourceValues   = block + sourceNode * BlockStride;
       const ComputePrecision                operatorWeight = operatorMatrix[targetNode * OperatorStride + sourceNode];
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NumberOfEntries)
       for (int entry = 0; entry < NumberOfEntries; entry++) {
         accumulator[entry] =
           accumulator[entry] + static_cast<AccumulatePrecision>(sourceValues[entry] * operatorWeight);
       }
     }
 
-    SIMD()
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NumberOfEntries)
     for (int entry = 0; entry < NumberOfEntries; entry++) {
       resultNode[entry] = static_cast<ResultPrecision>(accumulator[entry]);
     }
@@ -363,10 +363,10 @@ exahype2::dg::getProjectionWeightsOfDofPairs(const Value* NOALIAS const matrix) 
 /**
  * Applies the derivative operator of derivativeWeights along one line of nodes and multiplies every
  * difference by the scaling factors in argument order. The nodes of the line start valueStride
- * values apart in values and resultStride values apart in result. NumberOfEntries is a multiple of
- * the vector width. A constant line returns exact zeros. A reflection of the line negates and
- * reflects the result bitwise when the operator is its own negated mirror image. result may equal
- * values with an equal stride. Every entry reads its values at all nodes of the line before it
+ * values apart in values and resultStride values apart in result. NumberOfEntries is a padded
+ * count of ComputePrecision. A constant line returns exact
+ * zeros. A reflection of the line negates and reflects the result bitwise when the operator is its own negated mirror
+ * image. result may equal values with an equal stride. Every entry reads its values at all nodes of the line before it
  * writes its first result.
  */
 template <
@@ -390,7 +390,7 @@ exahype2::dg::differentiateAlongAxis(
   using Weights             = exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>;
 
   static_assert(
-    NumberOfEntries % PEANO_WITH_SIMDLEN == 0,
+    tarch::isPaddedForSimd<ComputePrecision>(NumberOfEntries),
     "A derivative along an axis runs over a number of entries that fills whole vectors."
   );
   ASSERTION(resultStride >= NumberOfEntries and valueStride >= NumberOfEntries, resultStride, valueStride);
@@ -406,7 +406,7 @@ exahype2::dg::differentiateAlongAxis(
   // centre nodes that swap under the reflection. Their mean swaps its sign with the values. The
   // difference of the centre node of an odd node count is zero.
   constexpr int CentreNode = NumberOfNodes / 2;
-  SIMD()
+  SIMD_FOR(ComputePrecision, NumberOfEntries)
   for (int entry = 0; entry < NumberOfEntries; entry++) {
     ComputePrecision reference = values[CentreNode * valueStride + entry];
     if constexpr (NumberOfNodes % 2 == 0) {
@@ -463,7 +463,7 @@ exahype2::dg::computeNodalGradients(
   constexpr int NodesPerFace   = exahype2::dg::getNodesPerFace(NodesPerAxis);
   constexpr int NodesPerCell   = exahype2::dg::getNodesPerCell(NodesPerAxis);
   constexpr int EntriesPerAxis = NodesPerCell * Values;
-  constexpr int LineStride     = exahype2::dg::getPaddedCountOf(Values);
+  constexpr int LineStride     = exahype2::dg::getPaddedCountOf<ComputePrecision>(Values);
 
   // The lines store LineStride lanes per node. The derivative then runs over whole vectors.
   ComputePrecision stateLine[NodesPerAxis * LineStride];
@@ -550,13 +550,13 @@ exahype2::dg::extrapolateLineToFacePair(
 
   AccumulatePrecision reference[NumberOfEntries];
   if constexpr (NodesPerAxis % 2 == 1) {
-    SIMD()
+    SIMD_FOR(AccumulatePrecision, NumberOfEntries)
     for (int entry = 0; entry < NumberOfEntries; entry++) {
       reference[entry] = static_cast<AccumulatePrecision>(field[entry + NodeStride * centreNode]);
     }
   } else {
     const int lowerCentreNode = centreNode - nodeStride;
-    SIMD()
+    SIMD_FOR(AccumulatePrecision, NumberOfEntries)
     for (int entry = 0; entry < NumberOfEntries; entry++) {
       const auto lowerValue = static_cast<AccumulatePrecision>(field[entry + NodeStride * lowerCentreNode]);
       const auto upperValue = static_cast<AccumulatePrecision>(field[entry + NodeStride * centreNode]);
@@ -566,7 +566,7 @@ exahype2::dg::extrapolateLineToFacePair(
 
   AccumulatePrecision lowerSums[NumberOfEntries];
   AccumulatePrecision upperSums[NumberOfEntries];
-  SIMD()
+  SIMD_FOR(AccumulatePrecision, NumberOfEntries)
   for (int entry = 0; entry < NumberOfEntries; entry++) {
     lowerSums[entry] = static_cast<AccumulatePrecision>(0);
     upperSums[entry] = static_cast<AccumulatePrecision>(0);
@@ -1149,7 +1149,7 @@ exahype2::dg::differentiateFluxInPlace(
   const int                                              firstItem,
   const int                                              itemStride
 ) {
-  using CellLayout           = exahype2::dg::PaddedLayout<Derived>;
+  using CellLayout           = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
   constexpr int NodesPerAxis = CellLayout::NodesPerAxis;
   constexpr int NodesPerFace = CellLayout::NodesPerFace;
   constexpr int FluxStride   = CellLayout::PaddedNumberOfUnknowns;

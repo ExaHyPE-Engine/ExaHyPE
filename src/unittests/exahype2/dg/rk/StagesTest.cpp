@@ -37,7 +37,7 @@ namespace {
   template <typename Solver>
   using StageOf = exahype2::dg::rk::Stage<Solver, double>;
 
-  using CellLayout = exahype2::dg::PaddedLayout<StubLayout>;
+  using CellLayout = exahype2::dg::PaddedLayout<StubLayout, double>;
 
   constexpr int    NodesPerAxis          = CellLayout::NodesPerAxis;
   constexpr int    NodesPerCell          = CellLayout::NodesPerCell;
@@ -281,7 +281,7 @@ namespace {
 
   template <typename Solver>
   struct FaceHalvesOf final {
-    using SolverLayout = exahype2::dg::PaddedLayout<Solver>;
+    using SolverLayout = exahype2::dg::PaddedLayout<Solver, double>;
 
     double  states[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfData]{};
     double  fluxes[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfUnknowns]{};

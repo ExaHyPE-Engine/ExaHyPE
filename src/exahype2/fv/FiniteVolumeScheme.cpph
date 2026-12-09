@@ -269,7 +269,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::projectOntoFaces(
     StoragePrecision* NOALIAS const ownHalf = faces[faceNumber] + (faceNumber < DIMENSIONS ? ValuesPerHalfFace : 0);
     for (int halfFaceVolume = 0; halfFaceVolume < HaloSize * VolumesPerLayer; halfFaceVolume++) {
       const int patchIndex = getPatchVolumeOfHalfFaceVolume(faceNumber, halfFaceVolume) * NumberOfData;
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(StoragePrecision, NumberOfData)
       for (int value = 0; value < NumberOfData; value++) {
         ownHalf[halfFaceVolume * NumberOfData + value] = patch[patchIndex + value];
       }
@@ -977,7 +977,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::sweepWithStorage(
   }
   if (written != updated) {
     constexpr int Values = VolumesPerPatch * NumberOfData;
-    SIMD(aligned(written : PEANO_WITH_ALIGNMENT))
+    SIMD_FOR(StoragePrecision, Values, aligned(written : PEANO_WITH_ALIGNMENT))
     for (int value = 0; value < Values; value++) {
       updated[value] = written[value];
     }

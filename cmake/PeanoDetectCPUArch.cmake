@@ -5,6 +5,8 @@ include_guard(GLOBAL)
 
 set(PEANO_WITH_CPU_ARCH "native" CACHE STRING "Instruction set architecture (e.g. native, skylake, zen3, armv8-a)")
 set(PEANO_WITH_CPU_TUNE "native" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3)")
+set(PEANO_WITH_MAX_VECTOR_BYTES "" CACHE STRING
+  "Optional upper bound in bytes (16, 32 or 64) for the SIMD vector width of the detected architecture")
 
 # Sets out_var to whether the compiler predefines macro under flags. check_cxx_source_compiles()
 # caches the result.
@@ -65,47 +67,50 @@ function(peano_detect_cpu_architecture)
   _peano_check_macro_defined("__ARM_NEON"        "${_DETECTED_FLAGS}" HAS_NEON)
   _peano_check_macro_defined("__ARM_FEATURE_SVE" "${_DETECTED_FLAGS}" HAS_SVE)
 
-  # GCC, Clang and icpx emit 256-bit vectors on AVX-512 CPUs by default. The padded loops need all
-  # eight double lanes of PEANO_WITH_SIMDLEN.
-  if(HAS_AVX512F AND (IS_GCC OR IS_CLANG OR IS_INTEL))
+  # The vector width in bytes. The number of lanes of a loop follows from it and the width of its
+  # element type (tarch/Simd.h). SVE has a vector length that is only known at run time: the padded
+  # loops use the 128-bit width of the SVE implementations Peano runs on (Neoverse V2).
+  set(_vector_bytes 16)
+  set(_alignment 16)
+  if(HAS_AVX512F)
+    set(_vector_bytes 64)
+    set(_alignment 64)
+  elseif(HAS_AVX2)
+    set(_vector_bytes 32)
+    set(_alignment 32)
+  elseif(HAS_SVE)
+    set(_vector_bytes 16)
+    set(_alignment 64)
+  elseif(HAS_NEON OR HAS_SSE2)
+    set(_vector_bytes 16)
+    set(_alignment 16)
+  endif()
+  if(NOT PEANO_WITH_MAX_VECTOR_BYTES STREQUAL "")
+    if(NOT PEANO_WITH_MAX_VECTOR_BYTES MATCHES "^(16|32|64)$")
+      message(FATAL_ERROR "PEANO_WITH_MAX_VECTOR_BYTES must be 16, 32 or 64 (got '${PEANO_WITH_MAX_VECTOR_BYTES}')")
+    endif()
+    if(PEANO_WITH_MAX_VECTOR_BYTES LESS _vector_bytes)
+      set(_vector_bytes ${PEANO_WITH_MAX_VECTOR_BYTES})
+    endif()
+  endif()
+  # GCC, Clang and icpx emit 256-bit vectors on AVX-512 CPUs by default. The padded loops need the
+  # full 512-bit width.
+  if(_vector_bytes EQUAL 64 AND (IS_GCC OR IS_CLANG OR IS_INTEL))
     check_cxx_compiler_flag("-mprefer-vector-width=512" HAS_PREFER_VECTOR_WIDTH_512)
     if(HAS_PREFER_VECTOR_WIDTH_512)
       list(APPEND _DETECTED_FLAGS "-mprefer-vector-width=512")
     endif()
   endif()
 
-  set(_simdlen 2)    # double lanes for 128-bit SIMD
-  set(_alignment 16)
-  if(HAS_AVX512F)
-    # 512-bit vectors -> 8 doubles
-    set(_simdlen 8)
-    set(_alignment 64)
-  elseif(HAS_AVX2)
-    # 256-bit vectors -> 4 doubles
-    set(_simdlen 4)
-    set(_alignment 32)
-  elseif(HAS_SVE)
-    set(_simdlen 2)
-    set(_alignment 64)
-  elseif(HAS_NEON)
-    # AArch64 NEON: 128-bit -> 2 doubles
-    set(_simdlen 2)
-    set(_alignment 16)
-  elseif(HAS_SSE2)
-    # 128-bit -> 2 doubles
-    set(_simdlen 2)
-    set(_alignment 16)
-  endif()
-
-  set(PEANO_WITH_SIMDLEN   ${_simdlen}   CACHE INTERNAL "Number of double-precision elements per SIMD vector (e.g., 4 for AVX2)")
+  set(PEANO_VECTOR_BYTES   ${_vector_bytes} CACHE INTERNAL "Width in bytes of one SIMD vector (e.g., 32 for AVX2)")
   set(PEANO_WITH_ALIGNMENT ${_alignment} CACHE INTERNAL "Memory alignment in bytes required for vectorized loads/stores (e.g., 32 for AVX2)")
   set(CPU_ARCH_FLAGS ${_DETECTED_FLAGS}  CACHE INTERNAL "Detected CPU architecture compiler flags")
 
   message(STATUS "Detected CPU architecture flags: ${CPU_ARCH_FLAGS}")
-  message(STATUS "Detected CPU features: ALIGNMENT=${PEANO_WITH_ALIGNMENT}, SIMDLEN=${PEANO_WITH_SIMDLEN}")
+  message(STATUS "Detected CPU features: ALIGNMENT=${PEANO_WITH_ALIGNMENT}, VECTOR_BYTES=${PEANO_VECTOR_BYTES}")
 
   target_compile_definitions(PeanoOptions INTERFACE
-    PEANO_WITH_SIMDLEN=${PEANO_WITH_SIMDLEN}
+    PEANO_VECTOR_BYTES=${PEANO_VECTOR_BYTES}
     PEANO_WITH_ALIGNMENT=${PEANO_WITH_ALIGNMENT}
   )
   # CPU_ARCH_FLAGS (e.g. -march=native -mtune=native, or -tp=native for NVHPC) are host-compiler

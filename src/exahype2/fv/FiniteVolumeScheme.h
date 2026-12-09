@@ -11,6 +11,7 @@
 #include "peano4/CellConnectivity.h"
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
+#include "tarch/Simd.h"
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/accelerator/ParallelFor.h"
 #include "tarch/la/Vector.h"

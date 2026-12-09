@@ -34,7 +34,7 @@ TARGET_DECLARE
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::NonlinearPredictor final {
 public:
-  using CellLayout        = exahype2::dg::PaddedLayout<Derived>;
+  using CellLayout        = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
   using Tables            = exahype2::dg::BasisTables<ComputePrecision>;
   using DerivativeWeights = exahype2::dg::DerivativeWeightsOfNodePairs<CellLayout::NodesPerAxis, ComputePrecision>;
 
@@ -61,7 +61,7 @@ public:
     static constexpr int TimeAveragedSourceSize = FirstSourceSize;
     static constexpr int StateGradientSize =
       NeedsStateGradient ? CellLayout::PaddedNumberOfUnknowns * CellLayout::NodesPerCell * DIMENSIONS : 0;
-    static constexpr int NodeResidualSize = exahype2::dg::getPaddedCountOf(CellLayout::NodesPerCell);
+    static constexpr int NodeResidualSize = exahype2::dg::getPaddedCountOf<ComputePrecision>(CellLayout::NodesPerCell);
 
     static constexpr int SpaceTimeStateOffset     = 0;
     static constexpr int TimeAveragedStateOffset  = SpaceTimeStateOffset;

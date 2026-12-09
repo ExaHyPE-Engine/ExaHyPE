@@ -40,7 +40,7 @@ namespace {
     }
   };
 
-  using CellLayout                 = exahype2::dg::PaddedLayout<WaveSpeedSolver>;
+  using CellLayout                 = exahype2::dg::PaddedLayout<WaveSpeedSolver, double>;
   using CorrectorOfWaveSpeedSolver = exahype2::dg::ader::Corrector<WaveSpeedSolver, double, double>;
 
   constexpr int NodesPerAxis        = CellLayout::NodesPerAxis;

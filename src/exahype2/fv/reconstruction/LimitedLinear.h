@@ -6,6 +6,7 @@
 #include "exahype2/fv/limiter/SlopeLimiter.h"
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
+#include "tarch/Simd.h"
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 

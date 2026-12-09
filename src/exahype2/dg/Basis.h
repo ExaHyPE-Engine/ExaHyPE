@@ -5,6 +5,7 @@
 #include "peano4/CellConnectivity.h"
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
+#include "tarch/Simd.h"
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
@@ -16,7 +17,7 @@
  */
 TARGET_DECLARE
 namespace exahype2::dg {
-  template <typename Derived>
+  template <typename Derived, typename Precision>
   struct PaddedLayout;
 
   template <typename Precision>
@@ -45,8 +46,12 @@ namespace exahype2::dg {
     return (line / stride) * stride * nodesPerAxis + line % stride;
   }
 
+  /**
+   * The padded count of count values of type Precision, see tarch::simd::paddedCountOf().
+   */
+  template <typename Precision>
   constexpr int getPaddedCountOf(const int count) {
-    return ((count + PEANO_WITH_SIMDLEN - 1) / PEANO_WITH_SIMDLEN) * PEANO_WITH_SIMDLEN;
+    return tarch::getPaddedCountOf<Precision>(count);
   }
 
   template <typename QuadraturePrecision>
@@ -292,20 +297,23 @@ namespace exahype2::dg {
 } // namespace exahype2::dg
 
 /**
- * The node counts of a cell of Derived and its node strides padded to the SIMD width. Every
- * padding lane is zero.
+ * The node counts of a cell of Derived and its node strides padded to the SIMD width of Precision.
+ * Every padding lane is zero.
  */
-template <typename Derived>
+template <typename Derived, typename Precision>
 struct exahype2::dg::PaddedLayout final {
   static constexpr int NodesPerAxis           = Derived::DGOrder + 1;
   static constexpr int NumberOfUnknowns       = Derived::NumberOfUnknowns;
   static constexpr int NumberOfData           = NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
-  static constexpr int PaddedNumberOfUnknowns = exahype2::dg::getPaddedCountOf(NumberOfUnknowns);
-  static constexpr int PaddedNumberOfData     = exahype2::dg::getPaddedCountOf(NumberOfData);
+  static constexpr int PaddedNumberOfUnknowns = exahype2::dg::getPaddedCountOf<Precision>(NumberOfUnknowns);
+  static constexpr int PaddedNumberOfData     = exahype2::dg::getPaddedCountOf<Precision>(NumberOfData);
   static constexpr int NodesPerAxisIn3D       = (DIMENSIONS == 3) ? NodesPerAxis : 1;
   static constexpr int NodesPerFace           = NodesPerAxis * NodesPerAxisIn3D;
   static constexpr int NodesPerCell           = NodesPerFace * NodesPerAxis;
   static constexpr int SpaceTimeNodes         = NodesPerCell * NodesPerAxis;
+
+  static_assert(tarch::isPaddedForSimd<Precision>(PaddedNumberOfUnknowns));
+  static_assert(tarch::isPaddedForSimd<Precision>(PaddedNumberOfData));
 };
 
 /**

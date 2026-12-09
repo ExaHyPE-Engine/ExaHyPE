@@ -380,7 +380,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
           * static_cast<TimePrecision>(inverseCellVolume)
         );
 
-        SIMD(aligned(forceVector : PEANO_WITH_ALIGNMENT))
+        SIMD_FOR(ComputePrecision, ForceStride, aligned(forceVector : PEANO_WITH_ALIGNMENT))
         for (int unknown = 0; unknown < ForceStride; unknown++) {
           pointSourceValues[(timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride + unknown] +=
             update * forceVector[unknown];
@@ -410,7 +410,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourcesT
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
     for (int timeNode = 0; timeNode < CellLayout::NodesPerAxis; timeNode++) {
       const int sample = ((timeNode + 1) * CellLayout::NodesPerCell + cellNode) * ForceStride;
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::NumberOfUnknowns)
       for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
         const int entry = cellNode * CellLayout::PaddedNumberOfData + unknown;
         state[entry]    = static_cast<ComputePrecision>(
@@ -435,6 +435,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::seedTimeAveraged
   const TeamWorkers&                    workers
 ) {
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::PaddedNumberOfData)
     for (int value = 0; value < CellLayout::PaddedNumberOfData; value++) {
       const int entry          = cellNode * CellLayout::PaddedNumberOfData + value;
       timeAveragedState[entry] = state[entry];
@@ -545,7 +546,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
         productValues,
         parameters
       );
-      SIMD(aligned(productValues : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, FluxStride, aligned(productValues : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < FluxStride; unknown++) {
         flux[cellNode * FluxStride + unknown + axis * AxisStride] += productValues[unknown];
       }
@@ -656,7 +657,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeD
   // The select takes the computed derivative. A select between two loaded values becomes a gather
   // of the selected addresses.
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
-    SIMD()
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, FluxStride)
     for (int lane = 0; lane < FluxStride; lane++) {
       const int              fluxEntry  = cellNode * FluxStride + lane;
       const int              entry      = cellNode * CellLayout::PaddedNumberOfData + lane;
@@ -689,7 +690,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDe
   for (int timeNode = 0; timeNode < CellLayout::NodesPerAxis; timeNode++) {
     for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
       const int sample = (timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride;
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::NumberOfUnknowns)
       for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
         state[cellNode * CellLayout::PaddedNumberOfData + unknown] +=
           derivativeCoefficients[timeNode] * pointSourceValues[sample + unknown];
@@ -711,7 +712,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::accumulateTimeAv
   const TeamWorkers&                    workers
 ) {
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
-    SIMD()
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::NumberOfUnknowns)
     for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
       const int entry = cellNode * CellLayout::PaddedNumberOfData + unknown;
       timeAveragedState[entry] += timeAverageFactor * state[entry];
@@ -743,12 +744,12 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourcesT
     for (int timeSample = 1; timeSample < CellLayout::NodesPerAxis + 1; timeSample++) {
       const ComputePrecision weight = quadratureWeights[timeSample - 1] / static_cast<ComputePrecision>(DIMENSIONS);
       const int              sample = (timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride;
-      SIMD(aligned(timeAverage : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, ForceStride, aligned(timeAverage : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < ForceStride; unknown++) {
         timeAverage[unknown] += weight * pointSourceValues[sample + unknown];
       }
     }
-    SIMD(aligned(timeAverage : PEANO_WITH_ALIGNMENT))
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, ForceStride, aligned(timeAverage : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < ForceStride; unknown++) {
       const int entry = cellNode * ForceStride + unknown;
       timeAveragedFlux[entry] += timeAverage[unknown];

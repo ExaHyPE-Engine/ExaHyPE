@@ -32,7 +32,7 @@ TARGET_DECLARE
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::Predictor final {
 public:
-  using CellLayout = exahype2::dg::PaddedLayout<Derived>;
+  using CellLayout = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
   using Tables     = exahype2::dg::BasisTables<ComputePrecision>;
   using Linear     = exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>;
   using Nonlinear  = exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>;

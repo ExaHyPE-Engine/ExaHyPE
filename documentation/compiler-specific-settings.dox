@@ -44,7 +44,7 @@ be overwritten via defines.
 Consult the file itself for details.
 
 The build defines provided by CMake (for example `PEANO_WITH_ALIGNMENT`
-or `PEANO_WITH_SIMDLEN`) feed into this header. Whenever
+or `PEANO_VECTOR_BYTES`) feed into this header. Whenever
 certain macro combinations have knock-on effects on other features, they are
 evaluated here and mapped onto further portability macros.
 

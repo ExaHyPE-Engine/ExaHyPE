@@ -29,7 +29,7 @@ TARGET_DECLARE
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::LinearPredictor final {
 public:
-  using CellLayout = exahype2::dg::PaddedLayout<Derived>;
+  using CellLayout = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
   using Tables     = exahype2::dg::BasisTables<ComputePrecision>;
 
   static constexpr bool EvaluateFlux = exahype2::terms::HasFlux<Derived, ComputePrecision>;

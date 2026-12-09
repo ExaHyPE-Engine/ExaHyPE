@@ -15,7 +15,7 @@
 #error "Peano compiles inside its CMake build only."
 #endif
 
-#if not defined(PEANO_WITH_SIMDLEN)
+#if not defined(PEANO_VECTOR_BYTES)
 #error "Peano compiles inside its CMake build only."
 #endif
 
@@ -39,18 +39,6 @@
 #define STR1(...) #__VA_ARGS__
 #define STR(...) STR1(__VA_ARGS__)
 #define _PRAGMA(...) _Pragma(STR(__VA_ARGS__))
-
-// Clang compiles the floating-point operations of a build with PEANO_WITH_FPE as constrained
-// intrinsics. LLVM cannot vectorise a constrained intrinsic. The spir64 device pass of icpx rejects
-// the simdlen clause.
-#if defined(PEANO_WITH_FPE) or defined(__SPIR__) or defined(__SPIRV__)
-#define SIMD(...)
-// #elif defined(__clang__) and not defined(PEANO_WITH_GPU_BACKEND)
-// TODO: Is faster sometimes but Clang warns.
-// #define SIMD(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(PEANO_WITH_SIMDLEN)) _PRAGMA(unroll 1)
-#else
-#define SIMD(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(PEANO_WITH_SIMDLEN))
-#endif
 
 #if defined(__CUDA_ARCH__) or defined(__clang__) or defined(__INTEL_COMPILER) or defined(__INTEL_LLVM_COMPILER) \
   or defined(__NVCOMPILER) or defined(__PGI)

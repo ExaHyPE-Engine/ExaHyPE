@@ -74,7 +74,7 @@ struct exahype2::dg::ader::unittests::KernelTestSetup final {
   static constexpr double SourceStrength             = 0.5;
   static constexpr double DiffusiveSourceStrength    = 0.1;
 
-  using CellLayout = exahype2::dg::PaddedLayout<StubLayout>;
+  using CellLayout = exahype2::dg::PaddedLayout<StubLayout, double>;
 
   static constexpr int CellStateCardinality     = CellLayout::NodesPerCell * CellLayout::NumberOfData;
   static constexpr int FaceStateCardinality     = CellLayout::NodesPerFace * CellLayout::NumberOfData;

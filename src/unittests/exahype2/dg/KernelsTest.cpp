@@ -2901,7 +2901,7 @@ UNIT_TEST("The mean of a face keeps its bits under the reflection of a tangentia
     }
 
     WHEN("The face mean runs on the state, on its reflected copy and on its swapped copy") {
-      constexpr int Lanes = exahype2::dg::getPaddedCountOf(Data);
+      constexpr int Lanes = exahype2::dg::getPaddedCountOf<double>(Data);
       double        mean[Lanes];
       double        meanOfReflected[Lanes];
       double        meanOfSwapped[Lanes];

@@ -575,7 +575,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::averageFluxOv
         timeAveragedFlux[entry] = firstFlux[entry];
       }
     }
-    SIMD()
+    SIMD_FOR(ComputePrecision, FluxEntries)
     for (int entry = 0; entry < FluxEntries; entry++) {
       timeAveragedFlux[entry] += weight * (flux[entry] - firstFlux[entry]);
     }
@@ -658,7 +658,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::differentiate
       static_cast<ComputePrecision>(timeStepSize) * inverseCellSize(axis)
     );
     for (int node = 0; node < NodesPerAxis; node++) {
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NodeStride)
       for (int entry = 0; entry < NodeStride; entry++) {
         fluxDerivative[lineOffset + node * nodeStride + entry] = lineUpdate[node * NodeStride + entry];
       }
@@ -699,13 +699,13 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::subtractFluxD
   // A cell on one thread runs one contiguous loop over the entries of all its nodes. The compiler
   // then loads whole vectors of consecutive entries.
   if (workers.threads == 1) {
-    SIMD()
+    SIMD_FOR(ComputePrecision, FluxAxisStride)
     for (int nodeEntry = 0; nodeEntry < FluxAxisStride; nodeEntry++) {
       addDivergence(nodeEntry);
     }
   } else {
     for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NodeStride)
       for (int entry = 0; entry < NodeStride; entry++) {
         addDivergence(cellNode * NodeStride + entry);
       }
@@ -807,7 +807,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
         diffusiveSourceValues,
         parameters
       );
-      SIMD(aligned(diffusiveSourceValues : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns, aligned(diffusiveSourceValues : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         localSource[unknown] += diffusiveSourceValues[unknown];
       }
@@ -845,7 +845,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
           parameters
         );
       }
-      SIMD()
+      SIMD_FOR(ComputePrecision, SourceStride)
       for (int unknown = 0; unknown < SourceStride; unknown++) {
 #if DIMENSIONS == 2
         localSource[unknown] -= axisProducts[0][unknown] + axisProducts[1][unknown];
@@ -860,8 +860,8 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
       static_cast<TimePrecision>(quadratureWeights[timeNode] * cellQuadratureWeights[cellNode])
       * static_cast<TimePrecision>(timeStepSize)
     );
-    SIMD()
-    for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+    SIMD_FOR(ComputePrecision, SourceStride)
+    for (int unknown = 0; unknown < SourceStride; unknown++) {
       rightHandSide[unknown + spaceTimeNode * SourceStride] += updateSize * localSource[unknown];
     }
 
@@ -873,7 +873,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
         nodeAveragedSource[unknown] = localSource[unknown];
       }
     }
-    SIMD()
+    SIMD_FOR(ComputePrecision, SourceStride)
     for (int unknown = 0; unknown < SourceStride; unknown++) {
       nodeAveragedSource[unknown] += weight * (localSource[unknown] - nodeFirstSource[unknown]);
     }
@@ -946,7 +946,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::solvePicardSy
     for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
       ComputePrecision* NOALIAS const stateNode =
         spaceTimeState + CellLayout::PaddedNumberOfData * (cellNode + CellLayout::NodesPerCell * timeNode);
-      SIMD(reduction(+ : units, unboundedValues))
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, NodeStride, reduction(+ : units, unboundedValues))
       for (int unknown = 0; unknown < NodeStride; unknown++) {
         const bool   isUnknown  = unknown < CellLayout::NumberOfUnknowns;
         const auto   newValue   = nodeCellState[unknown] + updatedTimeSlice[unknown + NodeStride * timeNode];
@@ -965,7 +965,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::solvePicardSy
       for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
         ComputePrecision* NOALIAS const stateNode =
           spaceTimeState + CellLayout::PaddedNumberOfData * (cellNode + CellLayout::NodesPerCell * timeNode);
-        SIMD()
+        SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::NumberOfUnknowns)
         for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
           stateNode[unknown] = static_cast<ComputePrecision>(cellState[unknown + CellLayout::NumberOfData * cellNode]);
         }
@@ -992,7 +992,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::averageStateO
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
     ComputePrecision stateAverage[StateStride];
 
-    SIMD()
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, StateStride)
     for (int value = 0; value < StateStride; value++) {
       stateAverage[value] = spaceTimeState[cellNode * StateStride + value];
     }
@@ -1000,14 +1000,14 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::averageStateO
     for (int timeNode = 0; timeNode < CellLayout::NodesPerAxis; timeNode++) {
       const int              spaceTimeNode = timeNode * CellLayout::NodesPerCell + cellNode;
       const ComputePrecision weight        = quadratureWeights[timeNode];
-      SIMD()
+      SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, StateStride)
       for (int value = 0; value < StateStride; value++) {
         stateAverage[value] += weight
           * (spaceTimeState[spaceTimeNode * StateStride + value] - spaceTimeState[cellNode * StateStride + value]);
       }
     }
 
-    SIMD()
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, StateStride)
     for (int value = 0; value < StateStride; value++) {
       spaceTimeState[cellNode * StateStride + value] = stateAverage[value];
     }

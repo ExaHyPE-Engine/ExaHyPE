@@ -279,7 +279,7 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::subtractTimeAveragedVo
   // over nodes makes the compiler load the entries of four nodes with gather instructions.
   if constexpr (AccumulatesFlux) {
     if (workers.threads == 1) {
-      SIMD()
+      SIMD_FOR(ComputePrecision, AxisStride)
       for (int entry = 0; entry < AxisStride; entry++) {
         timeAveragedFlux[entry] = sumOfAxes(entry);
       }

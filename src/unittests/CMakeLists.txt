@@ -6,6 +6,7 @@ set(TARCH_TEST_SOURCES
   tarch/CPUFeatureDetectionTest.cpp
   tarch/MemoryUsageTest.cpp
   tarch/NonCriticalAssertionsTest.cpp
+  tarch/SimdTest.cpp
   tarch/SpanTest.cpp
 
   tarch/accelerator/BufferTest.cpp

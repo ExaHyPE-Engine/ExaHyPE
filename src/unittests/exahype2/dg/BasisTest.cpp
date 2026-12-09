@@ -23,6 +23,9 @@ namespace {
   constexpr int EntriesPerAxis             = CellNodes * NumberOfData;
   constexpr int PaddedNodeStride           = NumberOfData + 2;
 
+  // Doubles per vector of the padding: the SIMD lanes, or one in a build with a GPU backend.
+  constexpr int PaddingLanes = tarch::simd::lanesOf<tarch::getPaddingVectorBytes<double>(), double>();
+
   struct Order2Layout final {
     static constexpr int DGOrder                    = NodesPerAxis - 1;
     static constexpr int NumberOfUnknowns           = ::NumberOfUnknowns;
@@ -30,24 +33,24 @@ namespace {
   };
 
   /**
-   * A solver layout whose unknowns fill the vector width exactly.
+   * A solver layout whose unknowns fill the vector width of the padding exactly.
    */
   struct ExactWidthLayout final {
     static constexpr int DGOrder                    = NodesPerAxis - 1;
-    static constexpr int NumberOfUnknowns           = PEANO_WITH_SIMDLEN;
+    static constexpr int NumberOfUnknowns           = PaddingLanes;
     static constexpr int NumberOfAuxiliaryVariables = 0;
   };
 
   /**
-   * A solver layout whose unknowns exceed the vector width by one.
+   * A solver layout whose unknowns exceed the vector width of the padding by one.
    */
   struct OneAboveWidthLayout final {
     static constexpr int DGOrder                    = NodesPerAxis - 1;
-    static constexpr int NumberOfUnknowns           = PEANO_WITH_SIMDLEN + 1;
+    static constexpr int NumberOfUnknowns           = PaddingLanes + 1;
     static constexpr int NumberOfAuxiliaryVariables = 0;
   };
 
-  using PaddedCell = exahype2::dg::PaddedLayout<Order2Layout>;
+  using PaddedCell = exahype2::dg::PaddedLayout<Order2Layout, double>;
 
   constexpr int FluxAxisStride = CellNodes * PaddedCell::PaddedNumberOfUnknowns;
 
@@ -174,7 +177,7 @@ namespace {
   constexpr double WalkPoints[]     = {0.25, 0.75};
   constexpr double WalkWeights[]    = {0.5, 0.5};
 
-  constexpr int NumberOfEntries     = PEANO_WITH_SIMDLEN;
+  constexpr int NumberOfEntries     = tarch::SimdLanes<double>;
   constexpr int NumberOfTargetNodes = 4;
   constexpr int NumberOfSourceNodes = 2;
 
@@ -411,7 +414,7 @@ namespace {
    */
   template <int Nodes>
   int countReflectedDerivativeMismatches(const double* const operatorMatrix) {
-    constexpr int Entries    = PEANO_WITH_SIMDLEN;
+    constexpr int Entries    = tarch::SimdLanes<double>;
     int           mismatches = 0;
     for (const double sign : {1.0, -1.0}) {
       double values[Nodes * Entries];
@@ -609,7 +612,7 @@ namespace {
     double*       derivatives{nullptr};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int line) const {
-      constexpr int Entries = PEANO_WITH_SIMDLEN;
+      constexpr int Entries = tarch::SimdLanes<double>;
       exahype2::dg::differentiateAlongAxis<Entries, Nodes, true, double, double>(
         derivatives + line * Nodes * Entries,
         Entries,
@@ -629,7 +632,7 @@ namespace {
   template <int Nodes>
   std::pair<std::vector<double>, std::vector<double>> getDerivativesOfDispatchAndHost() {
     constexpr int       Lines   = 64;
-    constexpr int       Entries = PEANO_WITH_SIMDLEN;
+    constexpr int       Entries = tarch::SimdLanes<double>;
     std::vector<double> values(Lines * Nodes * Entries);
     for (std::size_t value = 0; value < values.size(); value++) {
       values[value] = 0.001 * static_cast<double>(value % 97) - 0.04;
@@ -682,40 +685,47 @@ UNIT_TEST("A cell stores one node per combination of the axis nodes and a face o
   }
 }
 
-UNIT_TEST("The padded layout pads the state and the unknowns of a node to the next multiple of the vector width") {
+UNIT_TEST("The padded layout pads the state and the unknowns of a node to whole vectors of its precision") {
   GIVEN("The padded layout of order two and those of unknowns that fill the vector width or exceed it by one") {
-    using ExactWidth    = exahype2::dg::PaddedLayout<ExactWidthLayout>;
-    using OneAboveWidth = exahype2::dg::PaddedLayout<OneAboveWidthLayout>;
+    using ExactWidth    = exahype2::dg::PaddedLayout<ExactWidthLayout, double>;
+    using OneAboveWidth = exahype2::dg::PaddedLayout<OneAboveWidthLayout, double>;
 
-    THEN("The layout of order two pads its unknowns and its data to the next multiple of the vector width") {
+    constexpr int Lanes      = PaddingLanes;
+    constexpr int FloatLanes = tarch::simd::lanesOf<tarch::getPaddingVectorBytes<float>(), float>();
+
+    // Every count pads to the next multiple of the lanes.
+    const auto padsToWholeVectors = [](const int count, const int padded) {
+      return padded >= count and padded % Lanes == 0 and padded - count < Lanes;
+    };
+
+    THEN("The layout of order two pads its unknowns and its data to whole vectors") {
       VALIDATE_EQUALS(PaddedCell::NodesPerAxis, NodesPerAxis);
       VALIDATE_EQUALS(PaddedCell::NumberOfUnknowns, NumberOfUnknowns);
       VALIDATE_EQUALS(PaddedCell::NumberOfData, NumberOfData);
-
-      VALIDATE_EQUALS(PaddedCell::PaddedNumberOfUnknowns % PEANO_WITH_SIMDLEN, 0);
-      VALIDATE(PaddedCell::PaddedNumberOfUnknowns >= NumberOfUnknowns);
-      VALIDATE(PaddedCell::PaddedNumberOfUnknowns - NumberOfUnknowns < PEANO_WITH_SIMDLEN);
-
-      VALIDATE_EQUALS(PaddedCell::PaddedNumberOfData % PEANO_WITH_SIMDLEN, 0);
-      VALIDATE(PaddedCell::PaddedNumberOfData >= NumberOfData);
-      VALIDATE(PaddedCell::PaddedNumberOfData - NumberOfData < PEANO_WITH_SIMDLEN);
+      VALIDATE(
+        padsToWholeVectors(NumberOfUnknowns, PaddedCell::PaddedNumberOfUnknowns),
+        PaddedCell::PaddedNumberOfUnknowns
+      );
+      VALIDATE(padsToWholeVectors(NumberOfData, PaddedCell::PaddedNumberOfData), PaddedCell::PaddedNumberOfData);
     }
 
     THEN("Unknowns that fill the vector width pad to one width and unknowns one above it pad to two widths") {
       VALIDATE_EQUALS(ExactWidth::NodesPerAxis, NodesPerAxis);
-      VALIDATE_EQUALS(ExactWidth::PaddedNumberOfUnknowns, PEANO_WITH_SIMDLEN);
-      VALIDATE_EQUALS(ExactWidth::PaddedNumberOfData, PEANO_WITH_SIMDLEN);
+      VALIDATE_EQUALS(ExactWidth::PaddedNumberOfUnknowns, Lanes);
+      VALIDATE_EQUALS(ExactWidth::PaddedNumberOfData, Lanes);
 
       VALIDATE_EQUALS(OneAboveWidth::NodesPerAxis, NodesPerAxis);
-      VALIDATE_EQUALS(OneAboveWidth::PaddedNumberOfUnknowns, 2 * PEANO_WITH_SIMDLEN);
-      VALIDATE_EQUALS(OneAboveWidth::PaddedNumberOfData, 2 * PEANO_WITH_SIMDLEN);
+      VALIDATE_EQUALS(OneAboveWidth::PaddedNumberOfUnknowns, 2 * Lanes);
+      VALIDATE_EQUALS(OneAboveWidth::PaddedNumberOfData, 2 * Lanes);
     }
 
-    THEN("A count pads to zero, to one vector width or to two widths if it exceeds one width") {
-      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf(0), 0);
-      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf(1), PEANO_WITH_SIMDLEN);
-      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf(PEANO_WITH_SIMDLEN), PEANO_WITH_SIMDLEN);
-      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf(PEANO_WITH_SIMDLEN + 1), 2 * PEANO_WITH_SIMDLEN);
+    THEN("A count pads to zero or to whole widths, also below one width") {
+      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf<double>(0), 0);
+      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf<double>(1), Lanes);
+      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf<double>(3), (3 + Lanes - 1) / Lanes * Lanes);
+      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf<double>(Lanes), Lanes);
+      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf<double>(Lanes + 1), 2 * Lanes);
+      VALIDATE_EQUALS(exahype2::dg::getPaddedCountOf<float>(FloatLanes + 1), 2 * FloatLanes);
     }
   }
 }

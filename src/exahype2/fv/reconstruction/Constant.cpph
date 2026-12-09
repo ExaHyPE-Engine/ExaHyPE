@@ -193,7 +193,7 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
   if constexpr (std::is_same_v<StoragePrecision, ComputePrecision>) {
     centreStateForCompute = centreState;
   } else {
-    SIMD(aligned(centreStateComputeBuffer : PEANO_WITH_ALIGNMENT))
+    SIMD_FOR(ComputePrecision, NumberOfData, aligned(centreStateComputeBuffer : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < NumberOfData; unknown++) {
       centreStateComputeBuffer[unknown] = static_cast<ComputePrecision>(centreState[unknown]);
     }
@@ -224,7 +224,7 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
         static_cast<GeometryPrecision>(NumberOfVolumesPerAxis)
         / (static_cast<GeometryPrecision>(HaloSize) * static_cast<GeometryPrecision>(patchSize(normal)))
       );
-      SIMD(aligned(stateGradient : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns, aligned(stateGradient : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         stateGradient[normal * NumberOfUnknowns + unknown] = inverseSpacing
           * (static_cast<ComputePrecision>(rightStateInStorage[unknown]) - centreStateForCompute[unknown]);
@@ -242,7 +242,7 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       diffusiveSources,
       parameters
     );
-    SIMD(aligned(diffusiveSources : PEANO_WITH_ALIGNMENT))
+    SIMD_FOR(ComputePrecision, NumberOfUnknowns, aligned(diffusiveSources : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       outputState[unknown] = static_cast<StoragePrecision>(
         static_cast<TimeUpdatePrecision>(outputState[unknown])
@@ -306,7 +306,11 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
     const ComputePrecision* NOALIAS leftState;
     const ComputePrecision* NOALIAS rightState;
 #if defined(PEANO_WITH_GPU_BACKEND)
-    SIMD(aligned(leftStateComputeBuffer, rightStateComputeBuffer : PEANO_WITH_ALIGNMENT))
+    SIMD_FOR(
+      ComputePrecision,
+      NumberOfData,
+      aligned(leftStateComputeBuffer, rightStateComputeBuffer : PEANO_WITH_ALIGNMENT)
+    )
     for (int unknown = 0; unknown < NumberOfData; unknown++) {
       leftStateComputeBuffer[unknown]  = static_cast<ComputePrecision>(leftStateInStorage[unknown]);
       rightStateComputeBuffer[unknown] = static_cast<ComputePrecision>(rightStateInStorage[unknown]);
@@ -318,7 +322,11 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       leftState  = leftStateInStorage;
       rightState = rightStateInStorage;
     } else {
-      SIMD(aligned(leftStateComputeBuffer, rightStateComputeBuffer : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(
+        ComputePrecision,
+        NumberOfData,
+        aligned(leftStateComputeBuffer, rightStateComputeBuffer : PEANO_WITH_ALIGNMENT)
+      )
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         leftStateComputeBuffer[unknown]  = static_cast<ComputePrecision>(leftStateInStorage[unknown]);
         rightStateComputeBuffer[unknown] = static_cast<ComputePrecision>(rightStateInStorage[unknown]);
@@ -388,7 +396,11 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       );
       // productRoundedOnce() rounds the term of the axis before it joins the sum. Both axis orders then
       // add the same rounded terms with and without fused multiply-adds.
-      SIMD(aligned(rightGoingFluxLeftFace, leftGoingFluxRightFace : PEANO_WITH_ALIGNMENT))
+      SIMD_FOR(
+        ComputePrecision,
+        NumberOfUnknowns,
+        aligned(rightGoingFluxLeftFace, leftGoingFluxRightFace : PEANO_WITH_ALIGNMENT)
+      )
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         const ComputePrecision fluxFromLeftInterface = rightGoingFluxLeftFace[unknown];
         const ComputePrecision fluxToRightInterface  = leftGoingFluxRightFace[unknown];
@@ -436,14 +448,14 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
         ComputePrecision leftAverageState[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
         ComputePrecision centreStateJump[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
         ComputePrecision leftStateJump[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-        SIMD(aligned(centreAverageState, leftAverageState : PEANO_WITH_ALIGNMENT))
+        SIMD_FOR(ComputePrecision, NumberOfData, aligned(centreAverageState, leftAverageState : PEANO_WITH_ALIGNMENT))
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           centreAverageState[unknown] =
             static_cast<ComputePrecision>(0.5) * (centreStateForCompute[unknown] + rightState[unknown]);
           leftAverageState[unknown] =
             static_cast<ComputePrecision>(0.5) * (leftState[unknown] + centreStateForCompute[unknown]);
         }
-        SIMD(aligned(centreStateJump, leftStateJump : PEANO_WITH_ALIGNMENT))
+        SIMD_FOR(ComputePrecision, NumberOfData, aligned(centreStateJump, leftStateJump : PEANO_WITH_ALIGNMENT))
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           centreStateJump[unknown] = rightState[unknown] - centreStateForCompute[unknown];
           leftStateJump[unknown]   = centreStateForCompute[unknown] - leftState[unknown];
@@ -530,21 +542,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
     }
   }
 
-  // A SIMD loop over fewer unknowns than PEANO_WITH_SIMDLEN cannot vectorise. The SIMD loop adds the
-  // unknowns of whole vectors. The second loop adds the remaining unknowns.
-  constexpr int UnknownsInVectors = NumberOfUnknowns - NumberOfUnknowns % PEANO_WITH_SIMDLEN;
-  SIMD()
-  for (int unknown = 0; unknown < UnknownsInVectors; unknown++) {
-#if DIMENSIONS == 2
-    const StateUpdatePrecision update = axisUpdates[0][unknown] + axisUpdates[1][unknown];
-#else
-    const StateUpdatePrecision update =
-      tarch::la::sumInOrderOfValue(axisUpdates[0][unknown], axisUpdates[1][unknown], axisUpdates[2][unknown]);
-#endif
-    outputState[unknown] =
-      static_cast<StoragePrecision>(static_cast<StateUpdatePrecision>(outputState[unknown]) + update);
-  }
-  for (int unknown = UnknownsInVectors; unknown < NumberOfUnknowns; unknown++) {
+  SIMD_FOR(StoragePrecision, NumberOfUnknowns)
+  for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
 #if DIMENSIONS == 2
     const StateUpdatePrecision update = axisUpdates[0][unknown] + axisUpdates[1][unknown];
 #else

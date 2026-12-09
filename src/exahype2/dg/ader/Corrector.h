@@ -28,7 +28,7 @@ TARGET_DECLARE
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::dg::ader::Corrector final {
 public:
-  using CellLayout = exahype2::dg::PaddedLayout<Derived>;
+  using CellLayout = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
 
   [[nodiscard]] static INLINE_METHOD int getTeamThreads();
   [[nodiscard]] static INLINE_METHOD int getNumberOfTeams(int cells);

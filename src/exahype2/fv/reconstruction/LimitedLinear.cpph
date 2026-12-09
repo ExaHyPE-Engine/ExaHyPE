@@ -105,7 +105,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
       );
     }
   } else {
-    SIMD()
+    SIMD_FOR(ComputePrecision, NumberOfData)
     for (int unknown = 0; unknown < NumberOfData; unknown++) {
       const ComputePrecision forwardDifference  = rightStateForCompute[unknown] - centreStateForCompute[unknown];
       const ComputePrecision backwardDifference = centreStateForCompute[unknown] - leftStateForCompute[unknown];
@@ -144,7 +144,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
       );
     }
   } else {
-    SIMD()
+    SIMD_FOR(ComputePrecision, NumberOfData)
     for (int unknown = 0; unknown < NumberOfData; unknown++) {
       evolvedMinusState[unknown] =
         centreStateForCompute[unknown] - static_cast<ComputePrecision>(0.5) * limitedDifferences[unknown];
@@ -155,7 +155,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
 
   if constexpr (EvaluateFlux or EvaluateNonconservativeProduct or EvaluateSource) {
     ComputePrecision predictorUpdate[NumberOfUnknowns] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-    SIMD()
+    SIMD_FOR(ComputePrecision, NumberOfUnknowns)
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       predictorUpdate[unknown] = ComputePrecision(0);
     }
@@ -183,7 +183,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
         plusFlux,
         parameters
       );
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns)
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         predictorUpdate[unknown] += minusFlux[unknown] - plusFlux[unknown];
       }
@@ -202,7 +202,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
         predictorNonconservativeProduct,
         parameters
       );
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns)
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         predictorUpdate[unknown] -= predictorNonconservativeProduct[unknown];
       }
@@ -215,7 +215,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
     // rounds the evolved states the same way.
     const GeometryPrecision halfStepFactor = static_cast<GeometryPrecision>(0.5)
       * static_cast<GeometryPrecision>(timeStepSize) * static_cast<GeometryPrecision>(inverseSize);
-    SIMD()
+    SIMD_FOR(ComputePrecision, NumberOfUnknowns)
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       const auto update          = static_cast<GeometryPrecision>(predictorUpdate[unknown]);
       evolvedMinusState[unknown] = static_cast<ComputePrecision>(
@@ -239,7 +239,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
       );
       const GeometryPrecision sourceFactor =
         static_cast<GeometryPrecision>(0.5) * static_cast<GeometryPrecision>(timeStepSize);
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns)
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         const auto source          = static_cast<GeometryPrecision>(sources[unknown]);
         evolvedMinusState[unknown] = static_cast<ComputePrecision>(
@@ -449,7 +449,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evaluateFaceTerms(
     if constexpr (EvaluateNonconservativeProduct) {
       ComputePrecision averageState[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
       ComputePrecision stateJump[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfData)
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         averageState[unknown] = static_cast<ComputePrecision>(0.5) * (lowerState[unknown] + upperState[unknown]);
         stateJump[unknown]    = upperState[unknown] - lowerState[unknown];
@@ -744,7 +744,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     if constexpr (EvaluateNonconservativeProduct) {
       ComputePrecision averageState[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
       ComputePrecision stateJump[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfData)
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         averageState[unknown] = static_cast<ComputePrecision>(0.5) * (centreMinus[unknown] + centrePlus[unknown]);
         stateJump[unknown]    = centrePlus[unknown] - centreMinus[unknown];
@@ -772,7 +772,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
 
       // productRoundedOnce() rounds the term of the axis before it joins the sum. Both axis orders then
       // add the same rounded terms with and without fused multiply-adds.
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns)
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         ComputePrecision divergence = leftFace->rightGoingFlux[unknown] - rightFace->leftGoingFlux[unknown];
         if constexpr (EvaluateNonconservativeProduct) {
@@ -785,17 +785,17 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
       [[maybe_unused]] ComputePrecision accumulatedNonconservativeProduct[NumberOfUnknowns]
         __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
       if constexpr (EvaluateNonconservativeProduct) {
-        SIMD()
+        SIMD_FOR(ComputePrecision, NumberOfUnknowns)
         for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
           accumulatedNonconservativeProduct[unknown] =
             static_cast<ComputePrecision>(0.5) * leftFace->nonconservativeProduct[unknown];
         }
-        SIMD()
+        SIMD_FOR(ComputePrecision, NumberOfUnknowns)
         for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
           accumulatedNonconservativeProduct[unknown] +=
             static_cast<ComputePrecision>(0.5) * rightFace->nonconservativeProduct[unknown];
         }
-        SIMD()
+        SIMD_FOR(ComputePrecision, NumberOfUnknowns)
         for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
           accumulatedNonconservativeProduct[unknown] += volumeNonconservativeProduct[unknown];
         }
@@ -803,7 +803,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
 
       // productRoundedOnce() rounds the term of the axis before it joins the sum. Both axis orders then
       // add the same rounded terms with and without fused multiply-adds.
-      SIMD()
+      SIMD_FOR(ComputePrecision, NumberOfUnknowns)
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         ComputePrecision divergence = leftFace->flux[unknown] - rightFace->flux[unknown];
         if constexpr (EvaluateNonconservativeProduct) {
@@ -816,21 +816,8 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     strideInVolumes *= NumberOfVolumesPerAxis;
   }
 
-  // A SIMD loop over fewer unknowns than PEANO_WITH_SIMDLEN cannot vectorise. The SIMD loop adds the
-  // unknowns of whole vectors. The second loop adds the remaining unknowns.
-  constexpr int UnknownsInVectors = NumberOfUnknowns - NumberOfUnknowns % PEANO_WITH_SIMDLEN;
-  SIMD()
-  for (int unknown = 0; unknown < UnknownsInVectors; unknown++) {
-#if DIMENSIONS == 2
-    const StateUpdatePrecision update = axisUpdates[0][unknown] + axisUpdates[1][unknown];
-#else
-    const StateUpdatePrecision update =
-      tarch::la::sumInOrderOfValue(axisUpdates[0][unknown], axisUpdates[1][unknown], axisUpdates[2][unknown]);
-#endif
-    outputState[unknown] =
-      static_cast<StoragePrecision>(static_cast<StateUpdatePrecision>(outputState[unknown]) + update);
-  }
-  for (int unknown = UnknownsInVectors; unknown < NumberOfUnknowns; unknown++) {
+  SIMD_FOR(StoragePrecision, NumberOfUnknowns)
+  for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
 #if DIMENSIONS == 2
     const StateUpdatePrecision update = axisUpdates[0][unknown] + axisUpdates[1][unknown];
 #else
