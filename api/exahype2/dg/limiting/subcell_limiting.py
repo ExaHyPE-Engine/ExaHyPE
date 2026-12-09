@@ -105,10 +105,6 @@ class SubcellLimiting:
             raise ValueError(
                 "A discrete maximum principle needs the dmp_observables PDE term."
             )
-        if isinstance(self._subcell_limiter_scheme, Weno) and self.pde_terms.is_set(
-            "diffusive_source"
-        ):
-            raise ValueError("The WENO subcell limiter does not support diffusive source terms.")
         if (
             isinstance(self._subcell_limiter_scheme, Weno)
             and self._subcell_limiter_scheme.scales_polynomials

@@ -50,9 +50,13 @@ def parse_arguments():
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=1)
     parser.add_argument(
         "--solver",
-        choices=["fv", "aderdg", "rkdg"],
+        choices=["fv", "ader-weno", "aderdg", "rkdg"],
         default="aderdg",
         help="Pick solver family.",
+    )
+    parser.add_argument(
+        "--weno-order", type=int, choices=[2, 3, 4, 5], default=3,
+        help="Polynomial degree of the ADER-WENO solver.",
     )
     args, _ = parser.parse_known_args()
     if args.grid_levels is not None:
@@ -107,6 +111,15 @@ if args.solver == "fv":
         time_stepping=exahype2.TimeStepping.Adaptive(0.1),
         scheme=exahype2.fv.Godunov(),
     )
+elif args.solver == "ader-weno":
+    solver = exahype2.fv.ader.Solver(
+        name="CCZ4Solver",
+        patch_size=args.degrees_of_freedom,
+        unknowns=unknowns,
+        auxiliary_variables=0,
+        time_stepping=exahype2.TimeStepping.Adaptive(0.1),
+        scheme=exahype2.fv.Weno(order=args.weno_order, fallback=None),
+    )
 elif args.solver == "aderdg":
     solver = exahype2.dg.ader.Solver(
         name="CCZ4Solver",
@@ -137,6 +150,8 @@ solver.postprocess_updated_patch = True
 
 if args.solver == "fv":
     solver.measure_error(file="Error_GaugeWave_FV", every=args.end_time / 100.0)
+elif args.solver == "ader-weno":
+    solver.measure_error(file="Error_GaugeWave_ADERWENO", every=args.end_time / 100.0)
 elif args.solver == "aderdg":
     solver.measure_error(file="Error_GaugeWave_ADERDG", every=args.end_time / 100.0)
 else:

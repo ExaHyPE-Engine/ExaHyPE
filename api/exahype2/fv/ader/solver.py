@@ -12,6 +12,8 @@ def _pde_terms():
     terms = pde_terms()
     terms.update(
         {
+            "diffusive_flux": exahype2.pde_terms.diffusive_flux(),
+            "diffusive_source": exahype2.pde_terms.diffusive_source(),
             "physical_admissibility": exahype2.pde_terms.physical_admissibility(),
             "dmp_observables": exahype2.pde_terms.dmp_observables(),
             "dmp_relaxation_parameter": exahype2.pde_terms.dmp_relaxation_parameter(),
@@ -89,6 +91,17 @@ class Solver(FiniteVolumeSolver):
 
     def _validate(self):
         super()._validate()
+        if self.pde_terms.is_set("flux") and self.pde_terms.is_set("diffusive_flux"):
+            raise ValueError(
+                "[{}] A solver takes either the flux or the diffusive_flux PDE term.".format(
+                    self._name
+                )
+            )
+        if self.pde_terms.is_set("diffusive_flux") and self.scheme.fallback is not None:
+            raise ValueError(
+                "[{}] The Godunov fallback does not support the diffusive_flux PDE term, so it "
+                "needs a scheme without a fallback.".format(self._name)
+            )
         if self.scheme.scales_polynomials and not self.pde_terms.is_set(
             "physical_admissibility"
         ):

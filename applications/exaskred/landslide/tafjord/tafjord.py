@@ -38,6 +38,16 @@ def parse_arguments():
         help="Kim et al. (2019) pressure drag coefficient.",
     )
     parser.add_argument(
+        "--solver",
+        choices=["aderdg", "ader-weno"],
+        default="aderdg",
+        help="ADER-DG with a Godunov subcell limiter, or a finite-volume ADER-WENO solver.",
+    )
+    parser.add_argument(
+        "--weno-order", type=int, choices=[2, 3, 4, 5], default=3,
+        help="Polynomial degree of the ADER-WENO solver.",
+    )
+    parser.add_argument(
         "--fjord-system",
         action="store_true",
         help="Simulate the fjord system on the 5 m elevation model in UTM zone 33N.",
@@ -103,39 +113,69 @@ project = exahype2.Project(
 if project.dimensions != 2:
     raise ValueError("The Tafjord landslide application is two-dimensional.")
 
-aderdg_solver = exahype2.dg.ader.Solver(
-    name="ADERDGSolver",
-    order=dg_order,
-    unknowns={"h": 1, "hu": project.dimensions, "z": 1},
-    auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.20),
-    basis=exahype2.dg.GaussLegendre,
-    linear=False,
-)
-aderdg_solver.set_pde_terms(
-    initial_condition=True,
-    boundary_conditions=True,
-    refinement_criterion=True,
-    flux=True,
-    max_eigenvalue=True,
-    ncp=True,
-    diffusive_source=True,
-    riemann_solver=True,
-)
-aderdg_solver.set_pde_terms(
-    subcell_riemann_solver=True,
-    dmp_observables=True,
-    dmp_relaxation_parameter=True,
-    physical_admissibility=True,
-)
-aderdg_solver.add_subcell_limiter(
-    exahype2.fv.Godunov(),
-    number_of_dmp_observables=3,
-    dmp_relaxation_parameter=0.0,
-    dmp_differences_scaling=1.0e-3,
-)
+if args.solver == "aderdg":
+    solver = exahype2.dg.ader.Solver(
+        name="ADERDGSolver",
+        order=dg_order,
+        unknowns={"h": 1, "hu": project.dimensions, "z": 1},
+        auxiliary_variables=0,
+        time_stepping=exahype2.TimeStepping.Adaptive(0.20),
+        basis=exahype2.dg.GaussLegendre,
+        linear=False,
+    )
+    solver.set_pde_terms(
+        initial_condition=True,
+        boundary_conditions=True,
+        refinement_criterion=True,
+        flux=True,
+        max_eigenvalue=True,
+        ncp=True,
+        diffusive_source=True,
+        riemann_solver=True,
+    )
+    solver.set_pde_terms(
+        subcell_riemann_solver=True,
+        dmp_observables=True,
+        dmp_relaxation_parameter=True,
+        physical_admissibility=True,
+    )
+    solver.add_subcell_limiter(
+        exahype2.fv.Godunov(),
+        number_of_dmp_observables=3,
+        dmp_relaxation_parameter=0.0,
+        dmp_differences_scaling=1.0e-3,
+    )
+    implementation = "ADERDGSolver.cpph"
+    max_friction_stiffness_ratio = 2.0 * args.degrees_of_freedom
+else:
+    solver = exahype2.fv.ader.Solver(
+        name="FVSolver",
+        patch_size=args.degrees_of_freedom,
+        unknowns={"h": 1, "hu": project.dimensions, "z": 1},
+        auxiliary_variables=0,
+        time_stepping=exahype2.TimeStepping.Adaptive(0.20),
+        scheme=exahype2.fv.Weno(order=args.weno_order),
+        number_of_dmp_observables=3,
+        dmp_relaxation_parameter=0.0,
+        dmp_differences_scaling=1.0e-3,
+    )
+    solver.set_pde_terms(
+        initial_condition=True,
+        boundary_conditions=True,
+        refinement_criterion=True,
+        flux=True,
+        max_eigenvalue=True,
+        ncp=True,
+        diffusive_source=True,
+        riemann_solver=True,
+        dmp_observables=True,
+        dmp_relaxation_parameter=True,
+        physical_admissibility=True,
+    )
+    implementation = "FVSolver.cpph"
+    max_friction_stiffness_ratio = 2.0
 
-project.add_solver(aderdg_solver)
+project.add_solver(solver)
 
 for name, kind, value in (
     ("bathymetryFile", "string", bathymetry[0]),
@@ -161,10 +201,10 @@ project.add_constant(
     "waterPressureDragCoefficient", args.water_pressure_drag_coefficient
 )
 project.add_constant("hThreshold", 1.0e-1)
-project.add_constant("maxFrictionStiffnessRatio", 2.0 * args.degrees_of_freedom)
+project.add_constant("maxFrictionStiffnessRatio", max_friction_stiffness_ratio)
 project.add_constant("maxHeightCurvatureRatio", 0.3)
 project.add_constant("mu", math.tan(math.pi / 180.0 * 25.0))
 
 project.output.makefile.add_include_directory("../../../..")
-project.output.makefile.add_h_file("ADERDGSolver.cpph")
+project.output.makefile.add_h_file(implementation)
 project.generate_and_build()

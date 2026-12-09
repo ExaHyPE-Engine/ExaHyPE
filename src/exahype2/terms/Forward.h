@@ -3,6 +3,7 @@
 #pragma once
 
 #include "exahype2/terms/BoundaryConditions.h"
+#include "exahype2/terms/DiffusiveFlux.h"
 #include "exahype2/terms/DiffusiveSourceTerm.h"
 #include "exahype2/terms/DmpObservables.h"
 #include "exahype2/terms/DmpRelaxationParameter.h"
@@ -58,6 +59,23 @@ struct exahype2::terms::Forward {
     requires exahype2::terms::HasFlux<Derived, Precision>
   {
     Derived::flux(Q, x, h, t, dt, normal, F, parameters);
+  }
+
+  template <typename Precision>
+  static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
+    const Precision*                             Q,
+    const Precision* const NOALIAS               gradient[DIMENSIONS],
+    const tarch::la::Vector<DIMENSIONS, double>& x,
+    const tarch::la::Vector<DIMENSIONS, double>& h,
+    double                                       t,
+    double                                       dt,
+    int                                          normal,
+    Precision*                                   F,
+    const typename Derived::RuntimeParameters&   parameters
+  )
+    requires exahype2::terms::HasDiffusiveFlux<Derived, Precision>
+  {
+    Derived::flux(Q, gradient, x, h, t, dt, normal, F, parameters);
   }
 
   template <typename Precision>

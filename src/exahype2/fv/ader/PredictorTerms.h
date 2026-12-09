@@ -31,6 +31,7 @@ public:
 
   using RuntimeParameters = typename SolverType::RuntimeParameters;
 
+  using ForwardTerms::diffusiveSourceTerm;
   using ForwardTerms::flux;
   using ForwardTerms::nonconservativeProduct;
   using ForwardTerms::sourceTerm;

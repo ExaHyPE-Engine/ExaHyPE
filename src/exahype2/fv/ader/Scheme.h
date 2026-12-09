@@ -286,6 +286,7 @@ private:
     double                                       timeStamp,
     double                                       timeStepSize,
     int                                          normal,
+    bool                                         insideIsLower,
     const typename Derived::RuntimeParameters&   parameters
   );
 };

@@ -2,6 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 #include "exahype2/terms/BoundaryConditions.h"
+#include "exahype2/terms/DiffusiveFlux.h"
 #include "exahype2/terms/Flux.h"
 #include "exahype2/terms/NonconservativeProduct.h"
 #include "exahype2/terms/RiemannSolver.h"
@@ -364,7 +365,9 @@ exahype2::fv::ader::Scheme<Derived, ComputePrecision>::solveRiemannProblemAtNode
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       ComputePrecision flux =
         -ComputePrecision(0.5) * static_cast<ComputePrecision>(eigenvalue) * (right[unknown] - left[unknown]);
-      if constexpr (exahype2::terms::HasFlux<Derived, ComputePrecision>) {
+      if constexpr (
+        exahype2::terms::HasFlux<Derived, ComputePrecision> or exahype2::terms::HasDiffusiveFlux<Derived, ComputePrecision>
+      ) {
         flux += ComputePrecision(0.5) * (leftFlux[unknown] + rightFlux[unknown]);
       }
       fluxLeft[unknown]  = flux;
@@ -399,7 +402,8 @@ exahype2::fv::ader::Scheme<Derived, ComputePrecision>::solveRiemannProblemAtNode
 
 /**
  * Writes the boundary state of the predicted state inside into outside and its flux into
- * outsideFlux.
+ * outsideFlux. A diffusive flux takes the jump from the lower to the upper state divided by the
+ * volume width as the derivative along normal and zero derivatives along the tangential axes.
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
@@ -413,6 +417,7 @@ exahype2::fv::ader::Scheme<Derived, ComputePrecision>::applyBoundaryConditionsAt
   const double                                 timeStamp,
   const double                                 timeStepSize,
   const int                                    normal,
+  const bool                                   insideIsLower,
   const typename Derived::RuntimeParameters&   parameters
 ) {
   if constexpr (not exahype2::terms::HasBoundaryConditions<Derived, StoragePrecision>) {
@@ -429,7 +434,20 @@ exahype2::fv::ader::Scheme<Derived, ComputePrecision>::applyBoundaryConditionsAt
     for (int entry = 0; entry < NumberOfData; entry++) {
       outside[entry] = static_cast<ComputePrecision>(outsideState[entry]);
     }
-    if constexpr (exahype2::terms::HasFlux<Derived, ComputePrecision>) {
+    if constexpr (exahype2::terms::HasDiffusiveFlux<Derived, ComputePrecision>) {
+      ComputePrecision                         normalGradient[NumberOfData];
+      const ComputePrecision                   zeroGradient[NumberOfData] = {};
+      const ComputePrecision* NOALIAS gradient[DIMENSIONS];
+      for (int axis = 0; axis < DIMENSIONS; axis++) {
+        gradient[axis] = zeroGradient;
+      }
+      gradient[normal] = normalGradient;
+      for (int entry = 0; entry < NumberOfData; entry++) {
+        const ComputePrecision jump = insideIsLower ? outside[entry] - inside[entry] : inside[entry] - outside[entry];
+        normalGradient[entry]       = jump / static_cast<ComputePrecision>(volumeSize(normal));
+      }
+      Derived::flux(outside, gradient, position, volumeSize, halfTime, timeStepSize, normal, outsideFlux, parameters);
+    } else if constexpr (exahype2::terms::HasFlux<Derived, ComputePrecision>) {
       Derived::flux(outside, position, volumeSize, halfTime, timeStepSize, normal, outsideFlux, parameters);
     } else {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
@@ -505,6 +523,7 @@ exahype2::fv::ader::Scheme<Derived, ComputePrecision>::solveRiemannProblemsOnFac
           timeStamp,
           timeStepSize,
           normal,
+          insideHalf == 0,
           parameters
         );
       }

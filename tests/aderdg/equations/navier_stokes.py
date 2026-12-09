@@ -168,10 +168,13 @@ class NavierStokes(Equation):
 
     def eigenvalues(self):
         return self.eigenvalue_functions() + """
-    // The ADER-DG solver takes the order factor from PNPM, the RKDG solver
-    // from the Cockburn-Shu bound of the Runge-Kutta order.
+    // The ADER-DG solver takes the order factor from PNPM, the ADER-WENO solver
+    // from the degree of its reconstruction and the RKDG solver from the
+    // Cockburn-Shu bound of the Runge-Kutta order.
     {% if SOLVER_FAMILY == "ader" %}
     constexpr double OrderFactor = PNPM;
+    {% elif SOLVER_FAMILY == "fv" %}
+    constexpr double OrderFactor = 1.0 / (2.0 * Reconstruction::Basis::NumberOfNodes - 1.0);
     {% else %}
     constexpr double OrderFactor = 1.0 / (2.0 * RungeKuttaOrder - 1.0);
     {% endif %}

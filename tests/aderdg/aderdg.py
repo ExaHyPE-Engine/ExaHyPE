@@ -50,6 +50,14 @@ def parse_arguments():
     parser.add_argument(
         "-s", "--scenario", choices=scenario_factories.keys(), default=None
     )
+    parser.add_argument(
+        "--solver",
+        choices=["aderdg", "ader-weno"],
+        default="aderdg",
+        help="ADER-DG, or a finite-volume ADER-WENO solver with a patch size of the degrees of "
+        "freedom and the Rusanov flux.",
+    )
+    parser.add_argument("--weno-order", type=int, choices=[2, 3, 4, 5], default=3)
     args, _ = parser.parse_known_args()
     if args.help:
         parser.print_help()
@@ -102,16 +110,29 @@ if project.dimensions != scenario._dimensions:
     )
 
 equation = scenario._equation
-solver = exahype2.dg.ader.Solver(
-    name="ADERDGSolver",
-    order=order,
-    unknowns=equation.num_unknowns,
-    auxiliary_variables=equation.num_auxiliary_variables,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
-    basis=exahype2.dg.GaussLegendre,
-    linear=equation.is_linear,
-    precision=args.precision,
-)
+if args.solver == "aderdg":
+    solver = exahype2.dg.ader.Solver(
+        name="ADERDGSolver",
+        order=order,
+        unknowns=equation.num_unknowns,
+        auxiliary_variables=equation.num_auxiliary_variables,
+        time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+        basis=exahype2.dg.GaussLegendre,
+        linear=equation.is_linear,
+        precision=args.precision,
+    )
+    riemann_solver = equation.riemann_solver()
+else:
+    solver = exahype2.fv.ader.Solver(
+        name="FVSolver",
+        patch_size=args.degrees_of_freedom,
+        unknowns=equation.num_unknowns,
+        auxiliary_variables=equation.num_auxiliary_variables,
+        time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+        scheme=exahype2.fv.Weno(order=args.weno_order, fallback=None),
+        precision=args.precision,
+    )
+    riemann_solver = None
 
 solver.set_pde_terms(
     initial_condition=scenario.initial_conditions(),
@@ -121,7 +142,7 @@ solver.set_pde_terms(
     diffusive_flux=equation.flux() if equation.use_diffusive_flux else None,
     ncp=equation.ncp(),
     source=equation.source(),
-    riemann_solver=equation.riemann_solver(),
+    riemann_solver=riemann_solver,
 )
 
 if scenario.analytical_solution() is not None:
