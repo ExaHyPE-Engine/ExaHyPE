@@ -187,7 +187,7 @@ namespace tarch {
     or defined(__SYCL_DEVICE_ONLY__) \
   )
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...) \
-  SIMD_FOR(T, TripCount, __VA_ARGS__) _PRAGMA(unroll ::tarch::SimdUnrollCountIfShort<T, TripCount>)
+  SIMD_FOR(T, TripCount, __VA_ARGS__) _PRAGMA(unroll::tarch::SimdUnrollCountIfShort<T, TripCount>)
 #else
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...) SIMD_FOR(T, TripCount, __VA_ARGS__)
 #endif
