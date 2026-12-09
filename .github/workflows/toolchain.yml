@@ -3,6 +3,9 @@ name: Toolchain
 on:
   workflow_call:
     inputs:
+      workflow:
+        type: string
+        required: true
       name:
         type: string
         required: true
@@ -38,7 +41,7 @@ on:
         required: true
 
 env:
-  GHCR_TOKEN: ${{ github.token }}
+  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   CI_COMMIT_REF_NAME: ${{ github.head_ref || github.ref_name }}
   PARALLEL_LAUNCH: env OMP_NUM_THREADS=2 mpirun --bind-to none -np 2
   IMAGE: ${{ inputs.image }}
@@ -65,8 +68,8 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .ccache
-          key: ccache-${{ github.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-${{ github.sha }}
-          restore-keys: ccache-${{ github.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-
+          key: ccache-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-${{ github.sha }}
+          restore-keys: ccache-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-
       - run: |
           bash .github/scripts/in-image.sh "${IMAGE}" '
             mkdir -p build && cd build
@@ -79,18 +82,18 @@ jobs:
             ccache --show-stats
             ninja install'
       - if: ${{ !inputs.build-only }}
-        run: tar -cf unit-tests.tar --exclude='*.o' --exclude='*.a' build
+        run: tar -cf UnitTests.tar --exclude='*.o' --exclude='*.a' build
       - if: ${{ !inputs.build-only }}
         uses: actions/upload-artifact@v7
         with:
-          name: unit-tests-${{ inputs.name }}-${{ inputs.mode }}
-          path: unit-tests.tar
-          retention-days: 1
+          name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
+          path: UnitTests.tar
+          retention-days: 35
       - uses: actions/upload-artifact@v7
         with:
-          name: install-${{ inputs.name }}-${{ inputs.mode }}
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
           path: install/
-          retention-days: 1
+          retention-days: 35
 
   Unit-Tests:
     name: Unit Tests
@@ -103,8 +106,8 @@ jobs:
       - run: bash .github/scripts/prepare-runner.sh
       - uses: actions/download-artifact@v8
         with:
-          name: unit-tests-${{ inputs.name }}-${{ inputs.mode }}
-      - run: tar -xf unit-tests.tar
+          name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
+      - run: tar -xf UnitTests.tar
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "cd build && env ${{ inputs.environment }} ctest --output-on-failure --timeout 1800"
@@ -119,7 +122,7 @@ jobs:
       - run: bash .github/scripts/prepare-runner.sh
       - uses: actions/download-artifact@v8
         with:
-          name: install-${{ inputs.name }}-${{ inputs.mode }}
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
           path: install/
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
@@ -137,7 +140,7 @@ jobs:
       - run: bash .github/scripts/prepare-runner.sh
       - uses: actions/download-artifact@v8
         with:
-          name: install-${{ inputs.name }}-${{ inputs.mode }}
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
           path: install/
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
@@ -151,16 +154,18 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache/restore@v6
+      - id: lfs
+        uses: actions/cache/restore@v6
         with:
           path: .git/lfs
           key: ${{ inputs.lfs-key }}
-          fail-on-cache-miss: true
+      - if: ${{ steps.lfs.outputs.cache-hit != 'true' }}
+        run: bash .github/scripts/retry.sh git lfs fetch
       - run: git lfs checkout
       - run: bash .github/scripts/prepare-runner.sh
       - uses: actions/download-artifact@v8
         with:
-          name: install-${{ inputs.name }}-${{ inputs.mode }}
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
           path: install/
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
