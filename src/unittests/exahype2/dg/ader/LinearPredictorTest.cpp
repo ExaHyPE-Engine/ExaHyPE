@@ -49,18 +49,19 @@ namespace {
   constexpr double LinearSourceRate   = 0.75;
 
   struct FluxTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-      const double* NOALIAS const                                   state,
+      const Precision* NOALIAS const                                state,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
       const int                                                     direction,
-      double* NOALIAS const                                         fluxValues,
+      Precision* NOALIAS const                                      fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        fluxValues[unknown] = (1.0 + direction) * state[unknown];
+        fluxValues[unknown] = static_cast<Precision>(1 + direction) * state[unknown];
       }
     }
   };
@@ -86,52 +87,55 @@ namespace {
   };
 
   struct ProductTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-      [[maybe_unused]] const double* NOALIAS const                  state,
-      const double* NOALIAS const                                   stateGradient,
+      [[maybe_unused]] const Precision* NOALIAS const               state,
+      const Precision* NOALIAS const                                stateGradient,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
       const int                                                     direction,
-      double* NOALIAS const                                         productValues,
+      Precision* NOALIAS const                                      productValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        productValues[unknown] += (1.0 + direction) * stateGradient[unknown];
+        productValues[unknown] += static_cast<Precision>(1 + direction) * stateGradient[unknown];
       }
     }
   };
 
   struct MaterialTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void multiplyMaterialParameterMatrix(
-      [[maybe_unused]] const double* NOALIAS const                  state,
+      [[maybe_unused]] const Precision* NOALIAS const               state,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
       const int                                                     direction,
-      double* NOALIAS const                                         values,
+      Precision* NOALIAS const                                      values,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        values[unknown] *= 2.0 + direction;
+        values[unknown] *= static_cast<Precision>(2 + direction);
       }
     }
   };
 
   struct SourceTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void sourceTerm(
-      const double* NOALIAS const                                   state,
+      const Precision* NOALIAS const                                state,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      double* NOALIAS const                                         sourceValues,
+      Precision* NOALIAS const                                      sourceValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        sourceValues[unknown] += SourceRate * state[unknown];
+        sourceValues[unknown] += static_cast<Precision>(SourceRate) * state[unknown];
       }
     }
   };
@@ -146,17 +150,19 @@ namespace {
   }
 
   struct PointSourceTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void pointSource(
-      const double* NOALIAS const                  state,
+      const Precision* NOALIAS const               state,
       [[maybe_unused]] const double* NOALIAS const nodePosition,
       const double                                 timeStamp,
       [[maybe_unused]] const double                timeStepSize,
-      double* NOALIAS const                        forceVector,
+      Precision* NOALIAS const                     forceVector,
       const int                                    pointSource,
       [[maybe_unused]] const RuntimeParameters&    parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        forceVector[unknown] = getPointSourceForce(unknown, pointSource, timeStamp, state[unknown]);
+        forceVector[unknown] =
+          static_cast<Precision>(getPointSourceForce(unknown, pointSource, timeStamp, state[unknown]));
       }
     }
   };
@@ -356,24 +362,27 @@ namespace {
     return Predictor<StubLayout>::selectPointSources(pointSourceIndices, table.getData(), cellCentre, cellSize);
   }
 
-  struct FaceBuffers final {
-    double  state[peano4::FacesPerCell][CellLayout::NodesPerFace * NumberOfData]{};
-    double  flux[peano4::FacesPerCell][CellLayout::NodesPerFace * NumberOfUnknowns]{};
-    double* statePointers[peano4::FacesPerCell]{};
-    double* fluxPointers[peano4::FacesPerCell]{};
+  template <typename Precision>
+  struct FaceBuffersOf final {
+    Precision  state[peano4::FacesPerCell][CellLayout::NodesPerFace * NumberOfData]{};
+    Precision  flux[peano4::FacesPerCell][CellLayout::NodesPerFace * NumberOfUnknowns]{};
+    Precision* statePointers[peano4::FacesPerCell]{};
+    Precision* fluxPointers[peano4::FacesPerCell]{};
 
-    FaceBuffers() {
+    FaceBuffersOf() {
       for (int face = 0; face < peano4::FacesPerCell; face++) {
         statePointers[face] = state[face];
         fluxPointers[face]  = flux[face];
       }
     }
-    FaceBuffers(const FaceBuffers& other)            = delete;
-    FaceBuffers(FaceBuffers&& other)                 = delete;
-    FaceBuffers& operator=(const FaceBuffers& other) = delete;
-    FaceBuffers& operator=(FaceBuffers&& other)      = delete;
-    ~FaceBuffers()                                   = default;
+    FaceBuffersOf(const FaceBuffersOf& other)            = delete;
+    FaceBuffersOf(FaceBuffersOf&& other)                 = delete;
+    FaceBuffersOf& operator=(const FaceBuffersOf& other) = delete;
+    FaceBuffersOf& operator=(FaceBuffersOf&& other)      = delete;
+    ~FaceBuffersOf()                                     = default;
   };
+
+  using FaceBuffers = FaceBuffersOf<double>;
 
   int getCellNodeOnFace(const int direction, const int faceNode, const int normalIndex) {
     auto nodeIndex       = peano4::dDelinearisedExclusive(faceNode, NodesPerAxis, direction);
@@ -457,7 +466,8 @@ namespace {
     double* const       scratch,
     const int* const    pointSourceIndices   = nullptr,
     const int           numberOfPointSources = 0,
-    const double* const pointSourceLocations = nullptr
+    const double* const pointSourceLocations = nullptr,
+    const double        timeStepSize         = TimeStepSize
   ) {
     Predictor<Solver>::predict(
       faces.statePointers,
@@ -471,7 +481,7 @@ namespace {
       getCellCentre(),
       getCellSize(),
       TimeStamp,
-      TimeStepSize,
+      timeStepSize,
       RuntimeParameters{}
     );
   }
@@ -1566,6 +1576,132 @@ UNIT_TEST("The scratch block of a solver reserves zero entries for a term that t
       VALIDATE_EQUALS(Bare::Scratch::PointSourceSize, 0);
       VALIDATE(Bare::Scratch::Size < Full::Scratch::Size);
       VALIDATE_EQUALS(Bare::Scratch::Size, Bare::Scratch::PointSourceOffset);
+    }
+  }
+}
+
+UNIT_TEST("The single-precision predictor of a solver with every term agrees with the double-precision predictor") {
+  GIVEN("A solver with every term, a varying cell state and two point sources inside the cell") {
+    using SinglePrecisionPredictor = exahype2::dg::ader::LinearPredictor<FullSolver, float>;
+    using SinglePrecisionLayout    = SinglePrecisionPredictor::CellLayout;
+    using Scratch                  = Predictor<FullSolver>::Scratch;
+    using SinglePrecisionScratch   = SinglePrecisionPredictor::Scratch;
+
+    // About ten of the 24 bits of single precision go to the roundings of the Taylor series and the
+    // quadratures, i.e. a tolerance of 2^-13.
+    constexpr double SinglePrecisionTolerance = 1024.0 * std::numeric_limits<float>::epsilon();
+    // FullSolver on the test cell needs a time step within its stability limit, as in a simulation.
+    // Beyond it, the faces come out of large terms that nearly cancel. A power of two is exact in
+    // single precision.
+    constexpr double ComparisonTimeStepSize = 1.0 / 32.0;
+    constexpr int SinglePrecisionAxisStride = CellLayout::NodesPerCell * SinglePrecisionLayout::PaddedNumberOfUnknowns;
+
+    const Tables                                                tables;
+    const exahype2::dg::unittests::SinglePrecisionBasisTableSet singlePrecisionTables(tables);
+    double                                                      cellState[CellStateSize];
+    fillVaryingCellState(cellState);
+    float singlePrecisionCellState[CellStateSize];
+    for (int entry = 0; entry < CellStateSize; entry++) {
+      singlePrecisionCellState[entry] = static_cast<float>(cellState[entry]);
+    }
+    PointSourceTable table;
+    table.placeInside(getCellCentre(), getCellSize());
+    const int pointSourceIndices[NumberOfPointSources] = {0, 1};
+
+    THEN("The single-precision predictor evaluates every term of the solver") {
+      VALIDATE(SinglePrecisionPredictor::EvaluateFlux);
+      VALIDATE(SinglePrecisionPredictor::EvaluateNonconservativeProduct);
+      VALIDATE(SinglePrecisionPredictor::EvaluateSource);
+      VALIDATE(SinglePrecisionPredictor::EvaluateMaterialParameters);
+      VALIDATE(SinglePrecisionPredictor::EvaluatePointSources);
+    }
+
+    WHEN("A double-precision and a single-precision predictor run") {
+      FaceBuffers         faces;
+      std::vector<double> scratch(Scratch::Size, 0.0);
+      predict<FullSolver>(
+        tables,
+        cellState,
+        faces,
+        scratch.data(),
+        pointSourceIndices,
+        NumberOfPointSources,
+        table.getData(),
+        ComparisonTimeStepSize
+      );
+
+      FaceBuffersOf<float> singlePrecisionFaces;
+      std::vector<float>   singlePrecisionScratch(SinglePrecisionScratch::Size, 0.0F);
+      SinglePrecisionPredictor::predict(
+        singlePrecisionFaces.statePointers,
+        singlePrecisionFaces.fluxPointers,
+        singlePrecisionCellState,
+        singlePrecisionScratch.data(),
+        pointSourceIndices,
+        NumberOfPointSources,
+        table.getData(),
+        singlePrecisionTables.getView(),
+        getCellCentre(),
+        getCellSize(),
+        TimeStamp,
+        ComparisonTimeStepSize,
+        RuntimeParameters{}
+      );
+
+      const auto agrees = [](const float singlePrecisionValue, const double doublePrecisionValue) {
+        return std::abs(singlePrecisionValue - doublePrecisionValue)
+          <= SinglePrecisionTolerance * std::max(1.0, std::abs(doublePrecisionValue));
+      };
+
+      THEN("The time-averaged state of every node and value agrees to single precision") {
+        for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
+          for (int value = 0; value < NumberOfData; value++) {
+            const double expected = scratch[Scratch::TimeAveragedStateOffset + cellNode * StateStride + value];
+            const float  actual   = singlePrecisionScratch
+              [SinglePrecisionScratch::TimeAveragedStateOffset + cellNode * SinglePrecisionLayout::PaddedNumberOfData
+               + value];
+            VALIDATE(agrees(actual, expected), cellNode, value, actual, expected);
+          }
+        }
+      }
+
+      THEN("The time-averaged flux of every axis, node and unknown agrees to single precision") {
+        for (int axis = 0; axis < DIMENSIONS; axis++) {
+          for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
+            for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+              const double expected =
+                scratch[Scratch::FluxOffset + axis * AxisStride + cellNode * UnknownStride + unknown];
+              const float actual = singlePrecisionScratch
+                [SinglePrecisionScratch::FluxOffset + axis * SinglePrecisionAxisStride
+                 + cellNode * SinglePrecisionLayout::PaddedNumberOfUnknowns + unknown];
+              VALIDATE(agrees(actual, expected), axis, cellNode, unknown, actual, expected);
+            }
+          }
+        }
+      }
+
+      THEN("The state and the flux on every face agree to single precision") {
+        for (int face = 0; face < peano4::FacesPerCell; face++) {
+          for (int entry = 0; entry < CellLayout::NodesPerFace * NumberOfData; entry++) {
+            VALIDATE(
+              agrees(singlePrecisionFaces.state[face][entry], faces.state[face][entry]),
+              face,
+              entry,
+              singlePrecisionFaces.state[face][entry],
+              faces.state[face][entry]
+            );
+          }
+          for (int entry = 0; entry < CellLayout::NodesPerFace * NumberOfUnknowns; entry++) {
+            VALIDATE(
+              agrees(singlePrecisionFaces.flux[face][entry], faces.flux[face][entry]),
+              face,
+              entry,
+              singlePrecisionFaces.flux[face][entry],
+              faces.flux[face][entry]
+            );
+          }
+        }
+      }
     }
   }
 }

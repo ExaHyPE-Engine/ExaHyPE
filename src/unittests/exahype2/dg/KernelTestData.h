@@ -19,6 +19,7 @@ namespace exahype2::dg::unittests {
   class DeviceBuffer;
   struct KernelOperators;
   struct BasisTableSet;
+  struct SinglePrecisionBasisTableSet;
   class DeviceBasisTables;
   struct CellChain;
 
@@ -222,6 +223,28 @@ struct exahype2::dg::unittests::BasisTableSet final {
   BasisTableSet();
 
   [[nodiscard]] exahype2::dg::BasisTables<double> getView() const;
+};
+
+/**
+ * Single-precision copies of the tables of a BasisTableSet, for the kernels of a single-precision
+ * solver.
+ */
+struct exahype2::dg::unittests::SinglePrecisionBasisTableSet final {
+  std::vector<float> quadraturePoints{};
+  std::vector<float> quadratureWeights{};
+  std::vector<float> inverseQuadratureWeights{};
+  std::vector<float> cellQuadratureWeights{};
+  std::vector<float> inverseCellQuadratureWeights{};
+  std::vector<float> stiffnessOperator{};
+  std::vector<float> stiffnessOperatorTransposed{};
+  std::vector<float> derivativeOperator{};
+  std::vector<float> inversePicardOperator{};
+  std::vector<float> leftFaceCoefficients{};
+  std::vector<float> rightFaceCoefficients{};
+
+  explicit SinglePrecisionBasisTableSet(const BasisTableSet& tables);
+
+  [[nodiscard]] exahype2::dg::BasisTables<float> getView() const;
 };
 
 /**

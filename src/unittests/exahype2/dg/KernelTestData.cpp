@@ -180,6 +180,46 @@ exahype2::dg::unittests::BasisTableSet::getView() const {
   };
 }
 
+namespace {
+  std::vector<float> getSinglePrecisionCopyOf(const std::vector<double>& values) {
+    std::vector<float> copy(values.size());
+    for (std::size_t entry = 0; entry < values.size(); entry++) {
+      copy[entry] = static_cast<float>(values[entry]);
+    }
+    return copy;
+  }
+} // namespace
+
+exahype2::dg::unittests::SinglePrecisionBasisTableSet::SinglePrecisionBasisTableSet(const BasisTableSet& tables) :
+  quadraturePoints(getSinglePrecisionCopyOf(tables.quadraturePoints)),
+  quadratureWeights(getSinglePrecisionCopyOf(tables.quadratureWeights)),
+  inverseQuadratureWeights(getSinglePrecisionCopyOf(tables.inverseQuadratureWeights)),
+  cellQuadratureWeights(getSinglePrecisionCopyOf(tables.cellQuadratureWeights)),
+  inverseCellQuadratureWeights(getSinglePrecisionCopyOf(tables.inverseCellQuadratureWeights)),
+  stiffnessOperator(getSinglePrecisionCopyOf(tables.stiffnessOperator)),
+  stiffnessOperatorTransposed(getSinglePrecisionCopyOf(tables.stiffnessOperatorTransposed)),
+  derivativeOperator(getSinglePrecisionCopyOf(tables.derivativeOperator)),
+  inversePicardOperator(getSinglePrecisionCopyOf(tables.inversePicardOperator)),
+  leftFaceCoefficients(getSinglePrecisionCopyOf(tables.leftFaceCoefficients)),
+  rightFaceCoefficients(getSinglePrecisionCopyOf(tables.rightFaceCoefficients)) {}
+
+exahype2::dg::BasisTables<float>
+exahype2::dg::unittests::SinglePrecisionBasisTableSet::getView() const {
+  return exahype2::dg::BasisTables<float>{
+    .quadraturePoints             = quadraturePoints.data(),
+    .quadratureWeights            = quadratureWeights.data(),
+    .inverseQuadratureWeights     = inverseQuadratureWeights.data(),
+    .cellQuadratureWeights        = cellQuadratureWeights.data(),
+    .inverseCellQuadratureWeights = inverseCellQuadratureWeights.data(),
+    .stiffnessOperator            = stiffnessOperator.data(),
+    .stiffnessOperatorTransposed  = stiffnessOperatorTransposed.data(),
+    .derivativeOperator           = derivativeOperator.data(),
+    .inversePicardOperator        = inversePicardOperator.data(),
+    .leftFaceCoefficients         = leftFaceCoefficients.data(),
+    .rightFaceCoefficients        = rightFaceCoefficients.data()
+  };
+}
+
 exahype2::dg::unittests::DeviceBasisTables::DeviceBasisTables(const BasisTableSet& tables) :
   _quadraturePoints(tables.quadraturePoints),
   _quadratureWeights(tables.quadratureWeights),

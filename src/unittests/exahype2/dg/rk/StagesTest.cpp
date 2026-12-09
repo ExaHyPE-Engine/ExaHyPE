@@ -58,69 +58,73 @@ namespace {
   constexpr double UniformCellExtent     = 0.5;
 
   struct FluxTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-      const double* NOALIAS const                                   state,
+      const Precision* NOALIAS const                                state,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& position,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
       const int                                                     direction,
-      double* NOALIAS const                                         fluxValues,
+      Precision* NOALIAS const                                      fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        fluxValues[unknown] = (1.0 + direction) * state[unknown];
+        fluxValues[unknown] = static_cast<Precision>(1 + direction) * state[unknown];
       }
     }
   };
 
   struct DiffusiveFluxTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-      [[maybe_unused]] const double* NOALIAS const                  state,
-      const double* const NOALIAS                                   stateGradients[DIMENSIONS],
+      [[maybe_unused]] const Precision* NOALIAS const               state,
+      const Precision* const NOALIAS                                stateGradients[DIMENSIONS],
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& position,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
       [[maybe_unused]] const int                                    direction,
-      double* NOALIAS const                                         fluxValues,
+      Precision* NOALIAS const                                      fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        fluxValues[unknown] = 0.0;
+        fluxValues[unknown] = static_cast<Precision>(0);
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          fluxValues[unknown] += (1.0 + axis) * stateGradients[axis][unknown];
+          fluxValues[unknown] += static_cast<Precision>(1 + axis) * stateGradients[axis][unknown];
         }
       }
     }
   };
 
   struct SourceTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void sourceTerm(
-      const double* NOALIAS const                                   state,
+      const Precision* NOALIAS const                                state,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& position,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      double* NOALIAS const                                         sourceValues,
+      Precision* NOALIAS const                                      sourceValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        sourceValues[unknown] = (1.0 + unknown) * state[unknown];
+        sourceValues[unknown] = static_cast<Precision>(1 + unknown) * state[unknown];
       }
     }
   };
 
   struct ProductTerm {
+    template <typename Precision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-      [[maybe_unused]] const double* NOALIAS const                  state,
-      const double* NOALIAS const                                   stateGradient,
+      [[maybe_unused]] const Precision* NOALIAS const               state,
+      const Precision* NOALIAS const                                stateGradient,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& position,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
       [[maybe_unused]] const int                                    direction,
-      double* NOALIAS const                                         productValues,
+      Precision* NOALIAS const                                      productValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
@@ -279,14 +283,14 @@ namespace {
     return weights;
   }
 
-  template <typename Solver>
+  template <typename Solver, typename Precision = double>
   struct FaceHalvesOf final {
-    using SolverLayout = exahype2::dg::PaddedLayout<Solver, double>;
+    using SolverLayout = exahype2::dg::PaddedLayout<Solver, Precision>;
 
-    double  states[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfData]{};
-    double  fluxes[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfUnknowns]{};
-    double* statePointers[peano4::FacesPerCell]{};
-    double* fluxPointers[peano4::FacesPerCell]{};
+    Precision  states[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfData]{};
+    Precision  fluxes[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfUnknowns]{};
+    Precision* statePointers[peano4::FacesPerCell]{};
+    Precision* fluxPointers[peano4::FacesPerCell]{};
 
     FaceHalvesOf() {
       for (int face = 0; face < peano4::FacesPerCell; face++) {
@@ -1304,6 +1308,133 @@ UNIT_TEST("The closed step of every cell of a device range reproduces the serial
       closeOnHost(geometry, weights, hostCellStates, estimates);
 
       THEN("Both give the same cell states") { VALIDATE_NUMERICAL_BUFFERS_EQUALS(deviceCellStates, hostCellStates); }
+    }
+  }
+}
+
+namespace {
+  /**
+   * Opens a stage and closes the step of Solver in double and in single precision on the same
+   * cell state and estimates, and validates that both agree to single precision.
+   */
+  template <typename Solver>
+  void validateSinglePrecisionStageOf(const Tables& tables) {
+    using SinglePrecisionStage = exahype2::dg::rk::Stage<Solver, float>;
+
+    // About ten of the 24 bits of single precision go to the roundings of the derivatives and the
+    // weighted sums, i.e. a tolerance of 2^-13.
+    constexpr double SinglePrecisionTolerance = 1024.0 * std::numeric_limits<float>::epsilon();
+
+    const exahype2::dg::unittests::SinglePrecisionBasisTableSet singlePrecisionTables(tables);
+    const tarch::la::Vector<DIMENSIONS, double>                 cellCentre(1.0);
+    const auto                                                  cellSize = getCellSize();
+    const auto openWeights  = StageOf<Solver>::Tableau::Matrix[static_cast<std::size_t>(OpenedStage)];
+    const auto closeWeights = StageOf<Solver>::Tableau::Weights;
+
+    std::vector<double> cellState = exahype2::dg::unittests::getRamp(StateValuesPerCell, 0.8, 0.021);
+    std::vector<double> estimates = exahype2::dg::unittests::getRamp(EstimateValuesPerCell, -0.5, 0.017);
+    std::vector<float>  singlePrecisionCellState(cellState.begin(), cellState.end());
+    std::vector<float>  singlePrecisionEstimates(estimates.begin(), estimates.end());
+    std::vector<double> stageState(StateValuesPerCell, 0.0);
+    std::vector<float>  singlePrecisionStageState(StateValuesPerCell, 0.0F);
+
+    const auto agrees = [](const float singlePrecisionValue, const double doublePrecisionValue) {
+      return std::abs(singlePrecisionValue - doublePrecisionValue)
+        <= SinglePrecisionTolerance * std::max(1.0, std::abs(doublePrecisionValue));
+    };
+
+    VALIDATE(SinglePrecisionStage::EvaluateFlux);
+    VALIDATE(SinglePrecisionStage::EvaluateSource);
+    VALIDATE(SinglePrecisionStage::EvaluateNonconservativeProduct);
+    VALIDATE(SinglePrecisionStage::EvaluateDiffusiveFlux == StageOf<Solver>::EvaluateDiffusiveFlux);
+
+    FaceHalvesOf<Solver> halves;
+    openStageOfCell<Solver>(
+      tables,
+      openWeights,
+      cellState.data(),
+      estimates.data(),
+      stageState.data(),
+      halves,
+      cellCentre,
+      cellSize
+    );
+    FaceHalvesOf<Solver, float> singlePrecisionHalves;
+    SinglePrecisionStage::open(
+      openWeights,
+      singlePrecisionCellState.data(),
+      singlePrecisionEstimates.data(),
+      singlePrecisionStageState.data(),
+      OpenedStage,
+      singlePrecisionHalves.statePointers,
+      singlePrecisionHalves.fluxPointers,
+      singlePrecisionTables.quadraturePoints.data(),
+      singlePrecisionTables.derivativeOperator.data(),
+      singlePrecisionTables.leftFaceCoefficients.data(),
+      singlePrecisionTables.rightFaceCoefficients.data(),
+      cellCentre,
+      cellSize,
+      TimeStamp,
+      TimeStepSize,
+      RuntimeParameters{}
+    );
+
+    for (int entry = 0; entry < EstimateValuesPerCell; entry++) {
+      const auto index = static_cast<std::size_t>(entry);
+      VALIDATE(agrees(singlePrecisionEstimates[index], estimates[index]), entry);
+    }
+    for (int entry = 0; entry < StateValuesPerCell; entry++) {
+      const auto index = static_cast<std::size_t>(entry);
+      VALIDATE(agrees(singlePrecisionStageState[index], stageState[index]), entry);
+    }
+    for (int face = 0; face < peano4::FacesPerCell; face++) {
+      for (int entry = 0; entry < StateValuesPerFace; entry++) {
+        VALIDATE(agrees(singlePrecisionHalves.states[face][entry], halves.states[face][entry]), face, entry);
+      }
+      for (int entry = 0; entry < FluxValuesPerFace; entry++) {
+        VALIDATE(agrees(singlePrecisionHalves.fluxes[face][entry], halves.fluxes[face][entry]), face, entry);
+      }
+    }
+
+    static_cast<void>(StageOf<Solver>::template close<false>(
+      closeWeights,
+      cellState.data(),
+      estimates.data(),
+      static_cast<const double*>(nullptr),
+      cellCentre,
+      cellSize,
+      TimeStamp,
+      TimeStepSize,
+      RuntimeParameters{}
+    ));
+    static_cast<void>(SinglePrecisionStage::template close<false>(
+      closeWeights,
+      singlePrecisionCellState.data(),
+      singlePrecisionEstimates.data(),
+      static_cast<const float*>(nullptr),
+      cellCentre,
+      cellSize,
+      TimeStamp,
+      TimeStepSize,
+      RuntimeParameters{}
+    ));
+    for (int entry = 0; entry < StateValuesPerCell; entry++) {
+      const auto index = static_cast<std::size_t>(entry);
+      VALIDATE(agrees(singlePrecisionCellState[index], cellState[index]), entry);
+    }
+  }
+} // namespace
+
+UNIT_TEST("The single-precision stages of the solvers with every term agree with the double-precision stages") {
+  GIVEN("A solver with a flux, a source and a product, and the same solver with a diffusive flux") {
+    const Tables tables;
+
+    THEN("The opened stage and the closed step of the solver with a flux agree to single precision") {
+      validateSinglePrecisionStageOf<FullSolver>(tables);
+    }
+
+    THEN("The opened stage and the closed step of the solver with a diffusive flux agree to single precision") {
+      validateSinglePrecisionStageOf<DiffusiveFullSolver>(tables);
     }
   }
 }
