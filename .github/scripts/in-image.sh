@@ -10,12 +10,14 @@ if [ "$#" -ne 2 ]; then
 fi
 
 image="$1"
+scripts="$(dirname "$0")"
 if ! docker image inspect "${image}" >/dev/null 2>&1; then
-  docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GHCR_TOKEN}" >/dev/null
-  docker pull --quiet "${image}"
+  bash "${scripts}/retry.sh" --stdin GHCR_TOKEN \
+    docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin >/dev/null
+  bash "${scripts}/retry.sh" docker pull --quiet "${image}"
 fi
 
-Variables=(
+variables=(
   CCACHE_BASEDIR
   CCACHE_DEPEND
   CCACHE_DIR
@@ -29,7 +31,7 @@ Variables=(
   PARALLEL_LAUNCH
 )
 environment=()
-for variable in "${Variables[@]}"; do
+for variable in "${variables[@]}"; do
   if [ -n "${!variable:-}" ]; then
     environment+=(--env "${variable}")
   fi
