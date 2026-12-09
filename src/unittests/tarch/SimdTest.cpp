@@ -4,8 +4,6 @@
 
 #include "tarch/testing/UnitTest.h"
 
-#include <cstdint>
-
 // The rules only depend on the vector width and on the size of the element type, so the tests pass
 // the vector width explicitly and cover 16, 32 and 64 bytes on every machine. std::int16_t stands in
 // for half precision, which not every compiler offers.
