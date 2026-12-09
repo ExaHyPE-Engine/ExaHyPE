@@ -186,10 +186,15 @@ function(peano_add_target)
     FILES "$<TARGET_PROPERTY:${target},SOURCES>"
   )
 
-  if(IPO_SUPPORTED AND NOT gpu_backend STREQUAL "kokkos")
+  if(IPO_SUPPORTED AND NOT mode_upper STREQUAL "DEBUG")
     set_target_properties(${target} PROPERTIES
       INTERPROCEDURAL_OPTIMIZATION TRUE
     )
+    foreach(_peano_flag ${PEANO_CXX_FLAGS_${mode_upper}})
+      if(_peano_flag MATCHES "^-O[0-9]")
+        target_link_options(${target} ${variant_scope} $<$<LINK_LANGUAGE:CXX,HIP>:${_peano_flag}>)
+      endif()
+    endforeach()
   endif()
 
   if(gpu_backend STREQUAL "cuda" AND CMAKE_CUDA_COMPILER)
