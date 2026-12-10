@@ -11,6 +11,18 @@ namespace exahype2 {
   template <typename Operation>
   struct ForEachLevelJump;
 
+  /**
+   * Holds for an operation that splits every level jump into ItemsPerLevelJump work items and
+   * takes the level jump and the item.
+   */
+  template <typename Operation>
+  concept SplitsLevelJumps = requires {
+    { Operation::ItemsPerLevelJump } -> std::convertible_to<int>;
+  };
+
+  template <typename Operation>
+  INLINE_METHOD constexpr int getItemsPerLevelJump();
+
   INLINE_METHOD bool containsIntermediateFace(
     const peano4::CellConnectivity& cellConnectivity,
     peano4::Adjacency               adjacency,

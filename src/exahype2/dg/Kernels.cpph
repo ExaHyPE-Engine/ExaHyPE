@@ -285,36 +285,48 @@ exahype2::dg::ProjectSolutionOntoPlane<Derived, StoragePrecision, ComputePrecisi
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::InterpolateFaceStateHalves<Derived, ComputePrecision>::operator()(
-  const peano4::LevelJump& levelJump
+  const peano4::LevelJump& levelJump,
+  const int                item
 ) const {
-  constexpr int                 StateElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
-  const ComputePrecision* const coarseState =
-    faceStates.getChunk(levelJump.coarseFace) + levelJump.coarseSide * StateElementsPerFace;
-  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
-    exahype2::dg::interpolateFace<NodesPerAxis, NumberOfData>(
-      coarseState,
-      faceStates.getChunk(levelJump.fineFaces[subface]) + levelJump.coarseSide * StateElementsPerFace,
+  constexpr int StateElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
+  ASSERTION(item >= 0 and item < ItemsPerLevelJump, item);
+  const int subface = item / StateElementsPerFace;
+  const int element = item % StateElementsPerFace;
+  const int half    = levelJump.coarseSide * StateElementsPerFace;
+  faceStates.getChunk(levelJump.fineFaces[subface])[half + element] =
+    exahype2::dg::interpolateFaceEntry<NodesPerAxis, NumberOfData>(
+      faceStates.getChunk(levelJump.coarseFace) + half,
       prolongationMatrix,
-      subface
+      subface,
+      element / NumberOfData,
+      element % NumberOfData
     );
-  }
 }
 
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::operator()(const peano4::LevelJump& levelJump) const {
-  constexpr int                 FluxElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
-  const ComputePrecision* const coarseFlux =
-    faceFluxes.getChunk(levelJump.coarseFace) + levelJump.coarseSide * FluxElementsPerFace;
-  InterpolateFaceStateHalves<Derived, ComputePrecision>{faceStates, prolongationMatrix}(levelJump);
-  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
-    const int fineFace = levelJump.fineFaces[subface];
-    exahype2::dg::interpolateFace<NodesPerAxis, NumberOfUnknowns>(
-      coarseFlux,
-      faceFluxes.getChunk(fineFace) + levelJump.coarseSide * FluxElementsPerFace,
-      prolongationMatrix,
-      subface
-    );
+exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::operator()(
+  const peano4::LevelJump& levelJump,
+  const int                item
+) const {
+  using StateHalves                 = InterpolateFaceStateHalves<Derived, ComputePrecision>;
+  constexpr int FluxElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
+  ASSERTION(item >= 0 and item < ItemsPerLevelJump, item);
+  if (item < StateHalves::ItemsPerLevelJump) {
+    StateHalves{faceStates, prolongationMatrix}(levelJump, item);
+  } else {
+    const int fluxItem = item - StateHalves::ItemsPerLevelJump;
+    const int subface  = fluxItem / FluxElementsPerFace;
+    const int element  = fluxItem % FluxElementsPerFace;
+    const int half     = levelJump.coarseSide * FluxElementsPerFace;
+    faceFluxes.getChunk(levelJump.fineFaces[subface])[half + element] =
+      exahype2::dg::interpolateFaceEntry<NodesPerAxis, NumberOfUnknowns>(
+        faceFluxes.getChunk(levelJump.coarseFace) + half,
+        prolongationMatrix,
+        subface,
+        element / NumberOfUnknowns,
+        element % NumberOfUnknowns
+      );
   }
 }
 
@@ -1110,44 +1122,56 @@ exahype2::dg::ApplyBoundaryConditions<Derived, ComputePrecision>::operator()(con
 
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>::operator()(const peano4::LevelJump& levelJump) const {
+exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>::operator()(
+  const peano4::LevelJump& levelJump,
+  const int                item
+) const {
   constexpr int           FluxElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
   const int               fineSide            = 1 - levelJump.coarseSide;
   const ComputePrecision* fine[peano4::SubfacesPerFace];
+  ASSERTION(item >= 0 and item < ItemsPerLevelJump, item);
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
     const int fineFace = levelJump.fineFaces[subface];
     const int half =
       cellConnectivity.getFaceKind(fineFace) == peano4::FaceKind::Hanging ? levelJump.coarseSide : fineSide;
     fine[subface] = faceFluxes.getChunk(fineFace) + half * FluxElementsPerFace;
   }
-  exahype2::dg::restrictFace<NodesPerAxis, NumberOfUnknowns>(
-    fine,
-    faceFluxes.getChunk(levelJump.coarseFace) + fineSide * FluxElementsPerFace,
-    restrictionMatrix
-  );
+  faceFluxes.getChunk(levelJump.coarseFace)[fineSide * FluxElementsPerFace + item] =
+    exahype2::dg::restrictFaceEntry<NodesPerAxis, NumberOfUnknowns>(
+      fine,
+      restrictionMatrix,
+      item / NumberOfUnknowns,
+      item % NumberOfUnknowns
+    );
 }
 
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::RestrictStateHalves<Derived, ComputePrecision>::operator()(const peano4::LevelJump& levelJump) const {
+exahype2::dg::RestrictStateHalves<Derived, ComputePrecision>::operator()(
+  const peano4::LevelJump& levelJump,
+  const int                item
+) const {
   constexpr int StateElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
   ASSERTION(levelJump.coarseSide == 0 or levelJump.coarseSide == 1, levelJump.coarseSide);
   ASSERTION(restrictionMatrix != nullptr);
+  ASSERTION(item >= 0 and item < ItemsPerLevelJump, item);
   const int               fineSide = 1 - levelJump.coarseSide;
   const ComputePrecision* fine[peano4::SubfacesPerFace];
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
     fine[subface] = faceStates.getChunk(levelJump.fineFaces[subface]) + fineSide * StateElementsPerFace;
   }
-  exahype2::dg::restrictFace<NodesPerAxis, NumberOfData>(
-    fine,
-    faceStates.getChunk(levelJump.coarseFace) + fineSide * StateElementsPerFace,
-    restrictionMatrix
-  );
+  faceStates.getChunk(levelJump.coarseFace)[fineSide * StateElementsPerFace + item] =
+    exahype2::dg::restrictFaceEntry<NodesPerAxis, NumberOfData>(
+      fine,
+      restrictionMatrix,
+      item / NumberOfData,
+      item % NumberOfData
+    );
 }
 
 template <typename Operation>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::ForLevelJumpOnPlane<Operation>::operator()(const peano4::LevelJump& levelJump) const {
+exahype2::dg::ForLevelJumpOnPlane<Operation>::operator()(const peano4::LevelJump& levelJump, const int item) const {
   constexpr double PlaneTolerance = 1.0e-8;
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
   const int face = levelJump.coarseFace;
@@ -1156,20 +1180,20 @@ exahype2::dg::ForLevelJumpOnPlane<Operation>::operator()(const peano4::LevelJump
     and std::abs(cellConnectivity.getFaceCentre(face, normal) - position)
       <= PlaneTolerance * cellConnectivity.getFaceWidth(face, normal)
   ) {
-    operation(levelJump);
+    operation(levelJump, item);
   }
 }
 
 template <typename Operation>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::ForOwnedLevelJump<Operation>::operator()(const peano4::LevelJump& levelJump) const {
+exahype2::dg::ForOwnedLevelJump<Operation>::operator()(const peano4::LevelJump& levelJump, const int item) const {
   ASSERTION(
     levelJump.coarseFace >= 0 and levelJump.coarseFace < ownsCoarseSideOfFace.size,
     levelJump.coarseFace,
     ownsCoarseSideOfFace.size
   );
   if (ownsCoarseSideOfFace[levelJump.coarseFace] != 0) {
-    operation(levelJump);
+    operation(levelJump, item);
   }
 }
 
