@@ -40,37 +40,20 @@
 #define STR(...) STR1(__VA_ARGS__)
 #define _PRAGMA(...) _Pragma(STR(__VA_ARGS__))
 
-// Clang compiles the floating-point operations of a build with PEANO_WITH_FPE as constrained
-// intrinsics. LLVM cannot vectorise a constrained intrinsic. The spir64 device pass of icpx rejects
-// the simdlen clause.
-#if defined(PEANO_WITH_FPE) or defined(__SPIR__) or defined(__SPIRV__)
-#define SIMD(...)
-// #elif defined(__clang__) and not defined(PEANO_WITH_GPU_BACKEND)
-// TODO: Is faster sometimes but Clang warns.
-// #define SIMD(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(PEANO_WITH_SIMDLEN)) _PRAGMA(unroll 1)
+#if defined(__SPIR__) or defined(__SPIRV__)
+#define SIMD(...) // The spir64 device pass of icpx rejects the simdlen clause.
+#elif defined(PEANO_WITH_FPE) and defined(__clang__) and not defined(__INTEL_LLVM_COMPILER)
+#define SIMD(...) // Clang cannot vectorise under the strict exception behaviour of PEANO_WITH_FPE and would warn.
+#elif defined(_MSC_VER) and not defined(__clang__)
+#define SIMD(...) // MSVC reads the pragma only with -openmp:experimental.
 #else
 #define SIMD(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(PEANO_WITH_SIMDLEN))
 #endif
 
-#if defined(__CUDA_ARCH__) or defined(__clang__) or defined(__INTEL_COMPILER) or defined(__INTEL_LLVM_COMPILER) \
-  or defined(__NVCOMPILER) or defined(__PGI)
+#if defined(__clang__) or defined(__NVCOMPILER) or defined(__CUDA_ARCH__)
 #define UNROLL(numberOfIterations) _PRAGMA(unroll numberOfIterations)
-#elif defined(__CUDACC__)
-#define UNROLL(numberOfIterations)
-#elif defined(__GNUC__) and (__GNUC__ >= 8)
-#define UNROLL(numberOfIterations) _PRAGMA(GCC unroll numberOfIterations)
-#elif defined(_MSC_VER)
-#define UNROLL(numberOfIterations) __pragma(loop(unroll(numberOfIterations)))
+#elif defined(__GNUC__) and not defined(__CUDACC__)
+#define UNROLL(numberOfIterations) _PRAGMA(GCC unroll numberOfIterations) // GCC spells the pragma "GCC unroll".
 #else
-#define UNROLL(numberOfIterations)
-#endif
-
-#if defined(__has_attribute)
-#if __has_attribute(force_align_arg_pointer)
-#define ALIGN_STACK_ON_ENTRY __attribute__((force_align_arg_pointer))
-#endif
-#endif
-
-#if not defined(ALIGN_STACK_ON_ENTRY)
-#define ALIGN_STACK_ON_ENTRY
+#define UNROLL(numberOfIterations) // The host pass of nvcc rejects both spellings. MSVC reads neither.
 #endif

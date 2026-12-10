@@ -599,6 +599,8 @@ namespace {
     }
   }
 
+  constexpr int EntriesPerDispatchedLine = 2 * PEANO_WITH_SIMDLEN;
+
   /**
    * Writes the derivative of the line with the dispatch index.
    */
@@ -609,7 +611,7 @@ namespace {
     double*       derivatives{nullptr};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int line) const {
-      constexpr int Entries = PEANO_WITH_SIMDLEN;
+      constexpr int Entries = EntriesPerDispatchedLine;
       exahype2::dg::differentiateAlongAxis<Entries, Nodes, true, double, double>(
         derivatives + line * Nodes * Entries,
         Entries,
@@ -629,7 +631,7 @@ namespace {
   template <int Nodes>
   std::pair<std::vector<double>, std::vector<double>> getDerivativesOfDispatchAndHost() {
     constexpr int       Lines   = 64;
-    constexpr int       Entries = PEANO_WITH_SIMDLEN;
+    constexpr int       Entries = EntriesPerDispatchedLine;
     std::vector<double> values(Lines * Nodes * Entries);
     for (std::size_t value = 0; value < values.size(); value++) {
       values[value] = 0.001 * static_cast<double>(value % 97) - 0.04;

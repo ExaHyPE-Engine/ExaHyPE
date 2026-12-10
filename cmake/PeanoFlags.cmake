@@ -116,7 +116,7 @@ function(peano_apply_flags)
     elseif(PEANO_WITH_SANITIZER STREQUAL "thread")
       set(_peano_sanitize_flag -fsanitize=thread)
     else()
-      message(FATAL_ERROR "PEANO_WITH_SANITIZER accepts none, address, undefined, address+undefined or thread only (got '${PEANO_WITH_SANITIZER}').")
+      message(FATAL_ERROR "PEANO_WITH_SANITIZER accepts none, address, undefined, address+undefined or thread only (got '${PEANO_WITH_SANITIZER}')")
     endif()
     # Frame pointers and line tables retain source locations in optimised sanitizer reports.
     set(PEANO_SANITIZER_FLAGS ${_peano_sanitize_flag} -g -fno-omit-frame-pointer)
@@ -139,12 +139,16 @@ function(peano_apply_flags)
       $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-ftrapping-math>
       $<$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,IntelLLVM>:-ffp-exception-behavior=strict>
       $<$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang,IntelLLVM>:-ffp-exception-behavior=strict>
-      $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-Ktrap=fp>
-      $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-Ktrap=fp>
+      $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-Ktrap=none>
+      $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-Ktrap=none>
       $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang,IntelLLVM>:-fno-omit-frame-pointer>
       $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-fno-omit-frame-pointer>
+      $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-Mframe>
+      $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-Mframe>
       $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang,IntelLLVM>:-g>
       $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-g>
+      $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-gopt>
+      $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-gopt>
     )
   endif()
 

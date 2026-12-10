@@ -52,16 +52,18 @@ the package manager. ExaHyPE writes its output in parallel. Pick the MPI-enabled
 (parallel) flavours of HDF5 and NetCDF:
 
 \verbatim
-# Ubuntu / Debian
+# Ubuntu / Debian. The parallel NetCDF lives beside the system libraries. Run
+# export NETCDF_DIR=/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/netcdf/mpi before cmake.
 sudo apt-get install build-essential cmake python3-venv libopenmpi-dev \
-                     libhdf5-openmpi-dev libnetcdf-mpi-dev libnetcdf-c++4-dev
+                     libhdf5-openmpi-dev libnetcdf-mpi-dev
 
 # Fedora / RHEL
 sudo dnf install gcc-c++ cmake openmpi-devel \
-                 hdf5-openmpi-devel netcdf-openmpi-devel netcdf-cxx4-openmpi-devel
+                 hdf5-openmpi-devel netcdf-openmpi-devel
 
-# macOS (Homebrew)
-brew install cmake open-mpi hdf5-mpi netcdf netcdf-cxx
+# macOS (Homebrew). Homebrew builds NetCDF against its serial HDF5 only. Pass
+# -DPEANO_WITH_NETCDF=OFF -DOpenMP_ROOT=$(brew --prefix libomp) to cmake in step 1.
+brew install cmake libomp open-mpi hdf5-mpi
 \endverbatim
 
 Then clone, build and launch:

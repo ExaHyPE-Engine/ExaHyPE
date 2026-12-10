@@ -1,7 +1,7 @@
 #!/bin/bash
 # Frees disk on a GitHub-hosted runner, moves the Docker storage to its larger second disk /mnt and adds a
 # swap file of 16 GiB there.
-# Usage: .github/scripts/prepare-runner.sh
+# Usage: .github/scripts/prepare-linux.sh
 
 set -euo pipefail
 
@@ -9,17 +9,17 @@ sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcac
   /usr/share/swift /usr/lib/jvm /usr/local/share/boost /opt/microsoft /opt/google /usr/local/share/chromium
 sudo docker image prune --all --force >/dev/null
 
-rootFree=$(df --output=avail -B1 / | tail -1)
-mntFree=$(df --output=avail -B1 /mnt | tail -1)
-if [ "${mntFree}" -gt "${rootFree}" ]; then
-  configuration=/etc/docker/daemon.json
-  if [ -s "${configuration}" ]; then
-    jq '. + {"data-root": "/mnt/docker"}' "${configuration}" >/tmp/daemon.json
+RootFree=$(df --output=avail -B1 / | tail -1)
+MntFree=$(df --output=avail -B1 /mnt | tail -1)
+if [ "${MntFree}" -gt "${RootFree}" ]; then
+  Configuration=/etc/docker/daemon.json
+  if [ -s "${Configuration}" ]; then
+    jq '. + {"data-root": "/mnt/docker"}' "${Configuration}" >/tmp/daemon.json
   else
     echo '{"data-root": "/mnt/docker"}' >/tmp/daemon.json
   fi
   sudo systemctl stop docker.socket docker
-  sudo install -m 644 /tmp/daemon.json "${configuration}"
+  sudo install -m 644 /tmp/daemon.json "${Configuration}"
   sudo systemctl start docker
 fi
 

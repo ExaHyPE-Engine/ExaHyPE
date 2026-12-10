@@ -15,6 +15,10 @@ Add `--platform linux/amd64` to the `docker run` command:
 ```shell
 docker run --platform linux/amd64 -it -v ${PWD}:/work --rm --privileged ghcr.io/exahype-engine/<compiler>
 ```
+The image `arm` targets `linux/arm64` and runs natively on M-series Macs:
+```shell
+docker run -it -v ${PWD}:/work --rm --privileged ghcr.io/exahype-engine/arm
+```
 </div>
 
 We recommend that users pull the prebuilt images from the [GitHub Container Registry](https://github.com/orgs/ExaHyPE-Engine/packages).
@@ -24,6 +28,8 @@ The `amd` image installs ROCm 7.2.3 from the package repository of AMD.
 Each image adds one compiler and one MPI library.
 Both support GPU offloading.
 Pull the image whose compiler fits your hardware.
+
+The image `arm` contains GCC 14, Clang 19, Open MPI, HDF5 and NetCDF from the packages of Debian 13.
 
 Only the image builds use the images `base` and `spack`.
 The image `exahype` contains the installed ExaHyPE engine and its Python API.

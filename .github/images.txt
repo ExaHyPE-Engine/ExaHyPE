@@ -1,6 +1,7 @@
 # Each image of utilities/docker with its parent and the files it is built from.
 #
 # Image        Parent    Files
+arm            -         utilities/docker/Dockerfile.arm requirements.txt
 base           -         utilities/docker/Dockerfile.base
 spack          base      utilities/docker/Dockerfile.spack
 amd            spack     utilities/docker/Dockerfile.amd utilities/spack/compilers/amd/ utilities/spack/repo.yaml utilities/spack/packages/ requirements.txt

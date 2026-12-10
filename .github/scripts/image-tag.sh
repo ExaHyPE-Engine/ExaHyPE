@@ -5,20 +5,20 @@
 
 set -euo pipefail
 
-reference="${2:-HEAD}"
-root="$(dirname "$0")/../.."
-entry=$(git -C "${root}" show "${reference}:.github/images.txt" | grep -E "^$1 " || true)
-if [ -z "${entry}" ]; then
-  echo "The image $1 is not listed in .github/images.txt of ${reference}" >&2
+Reference="${2:-HEAD}"
+Root="$(dirname "$0")/../.."
+Entry=$(git -C "${Root}" show "${Reference}:.github/images.txt" | grep -E "^$1 " || true)
+if [ -z "${Entry}" ]; then
+  echo "The image $1 is not listed in .github/images.txt of ${Reference}" >&2
   exit 2
 fi
-read -r _ parent files <<<"${entry}"
-read -r -a files <<<"${files}"
+read -r _ Parent Files <<<"${Entry}"
+read -r -a Files <<<"${Files}"
 
-hash=$({
-  if [ "${parent}" != - ]; then
-    bash "$0" "${parent}" "${reference}"
+Hash=$({
+  if [ "${Parent}" != - ]; then
+    bash "$0" "${Parent}" "${Reference}"
   fi
-  git -C "${root}" ls-tree -r "${reference}" -- "${files[@]}"
+  git -C "${Root}" ls-tree -r "${Reference}" -- "${Files[@]}"
 } | sha256sum | cut -c1-16)
-echo "sources-${hash}"
+echo "sources-${Hash}"
