@@ -46,6 +46,11 @@ tarch::accelerator::Device::isMPIGPUAware() const {
   return std::nullopt;
 }
 
+std::optional<bool>
+tarch::accelerator::Device::canAccessPeers() const {
+  return std::nullopt;
+}
+
 /**
  * Returns an empty string. A build without a GPU backend runs on the host only.
  */
