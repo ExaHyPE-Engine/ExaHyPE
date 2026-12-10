@@ -9,6 +9,8 @@ import tempfile
 
 from pathlib import Path
 
+from case_runner import run_case
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 
 NOTEBOOKS = [
@@ -52,13 +54,12 @@ if __name__ == "__main__":
                     script.write_text(
                         "\n\n".join(build_cells(path)) + "\n", encoding="utf-8"
                     )
-                subprocess.run(
+                run_case(
                     ["ipython", str(script), "--"] + notebook_arguments,
-                    cwd=path.parent,
-                    env=environment,
-                    check=True,
+                    path.parent,
+                    environment,
                 )
-        except (subprocess.CalledProcessError, OSError, ValueError) as error:
+        except (subprocess.SubprocessError, OSError, ValueError) as error:
             print(error, flush=True)
             failures.append(notebook)
     for notebook in failures:

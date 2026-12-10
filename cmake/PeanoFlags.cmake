@@ -113,6 +113,11 @@ function(peano_apply_flags)
   target_link_options(PeanoOptions INTERFACE
     ${PEANO_EXTRA_LINK_FLAGS}
   )
+  if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    # Without /DEBUG, the linker drops the debug information of /Z7.
+    # /OPT:REF and /OPT:ICF remove the unused and duplicate functions that /DEBUG keeps.
+    target_link_options(PeanoOptions INTERFACE /DEBUG /OPT:REF /OPT:ICF)
+  endif()
 
   if(NOT PEANO_WITH_SANITIZER STREQUAL "none")
     if(PEANO_WITH_SANITIZER STREQUAL "address")
