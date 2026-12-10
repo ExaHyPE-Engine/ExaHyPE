@@ -18,16 +18,19 @@ set(SOURCES
   database/GlobalTimeSeriesDatabase.cpp
 
   accelerator/accelerator.cpp
+  accelerator/AsyncTransfer.cpp
   accelerator/Device.cpp
   accelerator/MemoryBlocks.cpp
   accelerator/MemoryLocation.cpp
   accelerator/Scratch.cpp
   accelerator/cuda/accelerator.cpp
+  accelerator/cuda/AsyncTransfer.cpp
   accelerator/cuda/Device.cpp
   accelerator/cuda/DevicePropertiesCache.cpp
   accelerator/cuda/ErrorCheck.cpp
   accelerator/cuda/ExecutionPolicy.cpp
   accelerator/hip/accelerator.cpp
+  accelerator/hip/AsyncTransfer.cpp
   accelerator/hip/Device.cpp
   accelerator/hip/DevicePropertiesCache.cpp
   accelerator/hip/ErrorCheck.cpp

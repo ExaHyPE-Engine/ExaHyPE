@@ -4,6 +4,7 @@
 
 #include "peano4/CellConnectivity.h"
 #include "tarch/CompilerSpecificSettings.h"
+#include "tarch/accelerator/AsyncTransfer.h"
 #include "tarch/accelerator/Buffer.h"
 #include "tarch/accelerator/ChunkedMemoryPool.h"
 #include "tarch/accelerator/MemoryLocation.h"
@@ -49,7 +50,8 @@ private:
     int numberOfEntries{0};
   };
 
-  INLINE_METHOD void postMessages();
+  INLINE_METHOD void postReceives();
+  INLINE_METHOD void postSends();
   INLINE_METHOD bool pollMessages();
 
   Pool& _pool;
@@ -70,14 +72,17 @@ private:
   tarch::accelerator::Buffer<T>                     _receiveBuffer;
   tarch::accelerator::Buffer<T>                     _hostSendBuffer;
   tarch::accelerator::Buffer<T>                     _hostReceiveBuffer;
+  tarch::accelerator::AsyncTransfer                 _transfer{};
 
   std::vector<MPI_Request> _requests{};
 
+  int  _device{tarch::accelerator::Device::DefaultDevice};
   bool _stageOnHost{false};
 
   bool _inFlight{false};
 
-  bool _messagesPosted{true};
+  bool _receivesPosted{true};
+  bool _sendsPosted{true};
 
   std::atomic<bool> _messagesCompleted{true};
 };

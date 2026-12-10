@@ -41,6 +41,7 @@ INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool, const peano4::Fa
 template <typename T>
 INLINE_METHOD peano4::HaloExchange<T>::HaloExchange::~HaloExchange() noexcept {
   ASSERTION(not _inFlight, "A halo exchange ends only after its last messages arrive.");
+  _transfer.release();
 }
 
 /**
@@ -52,6 +53,7 @@ template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivity) {
   ASSERTION(not _inFlight);
+  _transfer.waitForAll();
   if (_tag == NoTag) {
     _tag = peano4::communication::CommunicationManager::getInstance().reserveTag();
   }
@@ -88,6 +90,7 @@ peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivit
   }
 
   const auto& device = tarch::accelerator::Device::getInstance();
+  _device            = tarch::accelerator::getCurrentDevice();
   _stageOnHost       = tarch::isGPUMemory(_sendBuffer.getLocation())
     and (device.canAccessPeers() == false or device.isMPIGPUAware() == false);
 
@@ -100,6 +103,7 @@ peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivit
     _hostSendBuffer.allocate(bufferSize);
     _hostReceiveBuffer.allocate(bufferSize);
   } else {
+    _transfer.release();
     _hostSendBuffer.release();
     _hostReceiveBuffer.release();
   }
@@ -113,6 +117,7 @@ template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::release() {
   ASSERTION(not _inFlight);
+  _transfer.release();
   _messages        = std::vector<Message>{};
   _requests        = std::vector<MPI_Request>{};
   _numberOfEntries = 0;
@@ -152,7 +157,12 @@ peano4::HaloExchange<T>::post() {
       }
     );
     if (_stageOnHost) {
-      _sendBuffer.copyToHost(_hostSendBuffer.getData(), _sendBuffer.getSize());
+      _transfer.copyFromDeviceAfterCompute(
+        _sendBuffer.getData(),
+        _hostSendBuffer.getData(),
+        _sendBuffer.getSizeInBytes(),
+        _device
+      );
     } else {
       // The sends read the send buffer without a copy. The gather has to be complete first.
       tarch::accelerator::waitForDevice();
@@ -163,10 +173,16 @@ peano4::HaloExchange<T>::post() {
   if (_messages.empty()) {
     return;
   }
-  _messagesPosted            = false;
+  _receivesPosted            = false;
+  _sendsPosted               = false;
   const bool postsGPUBuffers = tarch::isGPUMemory(_sendBuffer.getLocation()) and not _stageOnHost;
   if (postsGPUBuffers or not tarch::mpi::AbstractCommunicationManager::usesDedicatedThread()) {
-    postMessages();
+    if (not _stageOnHost or _transfer.isCopyToDeviceComplete()) {
+      postReceives();
+    }
+    if (not _stageOnHost or _transfer.isCopyFromDeviceComplete()) {
+      postSends();
+    }
   }
   _messagesCompleted.store(false, std::memory_order_release);
   peano4::communication::CommunicationManager::getInstance().registerInFlightTransfer([this]() {
@@ -174,16 +190,12 @@ peano4::HaloExchange<T>::post() {
   });
 }
 
-/**
- * Posts the receives and sends of every neighbour rank.
- */
 template <typename T>
 INLINE_METHOD void
-peano4::HaloExchange<T>::postMessages() {
-  ASSERTION(not _messagesPosted);
+peano4::HaloExchange<T>::postReceives() {
+  ASSERTION(not _receivesPosted);
   const MPI_Comm communicator = peano4::communication::CommunicationManager::getInstance().getCommunicator();
   T* const       receiveData  = _stageOnHost ? _hostReceiveBuffer.getData() : _receiveBuffer.getData();
-  T* const       sendData     = _stageOnHost ? _hostSendBuffer.getData() : _sendBuffer.getData();
   for (std::size_t messageNumber = 0; messageNumber < _messages.size(); messageNumber++) {
     const Message& message   = _messages[messageNumber];
     const int      byteCount = message.numberOfEntries * _halfSize * static_cast<int>(sizeof(T));
@@ -197,6 +209,20 @@ peano4::HaloExchange<T>::postMessages() {
       communicator,
       &_requests[2 * messageNumber]
     );
+  }
+  _receivesPosted = true;
+}
+
+template <typename T>
+INLINE_METHOD void
+peano4::HaloExchange<T>::postSends() {
+  ASSERTION(not _sendsPosted);
+  const MPI_Comm communicator = peano4::communication::CommunicationManager::getInstance().getCommunicator();
+  T* const       sendData     = _stageOnHost ? _hostSendBuffer.getData() : _sendBuffer.getData();
+  for (std::size_t messageNumber = 0; messageNumber < _messages.size(); messageNumber++) {
+    const Message& message   = _messages[messageNumber];
+    const int      byteCount = message.numberOfEntries * _halfSize * static_cast<int>(sizeof(T));
+    const auto     offset    = static_cast<std::size_t>(message.firstEntry) * static_cast<std::size_t>(_halfSize);
     tarch::mpi::isend(
       sendData + offset,
       byteCount,
@@ -207,7 +233,7 @@ peano4::HaloExchange<T>::postMessages() {
       &_requests[2 * messageNumber + 1]
     );
   }
-  _messagesPosted = true;
+  _sendsPosted = true;
 }
 
 /**
@@ -226,7 +252,7 @@ peano4::HaloExchange<T>::wait() {
 
   if (_numberOfEntries > 0) {
     if (_stageOnHost) {
-      _receiveBuffer.copyFromHost(_hostReceiveBuffer.getData(), _receiveBuffer.getSize());
+      _transfer.makeComputeWaitForCopyToDevice();
     }
     tarch::accelerator::parallelFor(
       tarch::accelerator::Range(_numberOfEntries * _halfSize),
@@ -249,8 +275,17 @@ peano4::HaloExchange<T>::wait() {
 template <typename T>
 INLINE_METHOD bool
 peano4::HaloExchange<T>::pollMessages() {
-  if (not _messagesPosted) {
-    postMessages();
+  if (not _receivesPosted) {
+    if (_stageOnHost and not _transfer.isCopyToDeviceComplete()) {
+      return false;
+    }
+    postReceives();
+  }
+  if (not _sendsPosted) {
+    if (_stageOnHost and not _transfer.isCopyFromDeviceComplete()) {
+      return false;
+    }
+    postSends();
   }
   bool allCompleted = true;
   for (auto& request : _requests) {
@@ -259,6 +294,14 @@ peano4::HaloExchange<T>::pollMessages() {
     allCompleted = allCompleted and flag != 0;
   }
   if (allCompleted) {
+    if (_stageOnHost) {
+      _transfer.copyToDevice(
+        _receiveBuffer.getData(),
+        _hostReceiveBuffer.getData(),
+        _receiveBuffer.getSizeInBytes(),
+        _device
+      );
+    }
     _messagesCompleted.store(true, std::memory_order_release);
   }
   return allCompleted;
