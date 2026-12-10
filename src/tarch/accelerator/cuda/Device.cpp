@@ -105,6 +105,25 @@ tarch::accelerator::Device::isMPIGPUAware() const {
 #endif
 }
 
+std::optional<bool>
+tarch::accelerator::Device::canAccessPeers() const {
+  if (numberOfDevices <= 1) {
+    return std::nullopt;
+  }
+  const int currentDevice = tarch::accelerator::getCurrentDevice();
+  for (int peer = 0; peer < numberOfDevices; peer++) {
+    if (peer == currentDevice) {
+      continue;
+    }
+    int canAccess = 0;
+    CHECK_CUDA_ERROR(cudaDeviceCanAccessPeer(&canAccess, currentDevice, peer));
+    if (canAccess == 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Returns the PCI bus address of the current device. The ranks of one node that use the same GPU
  * return the same address.

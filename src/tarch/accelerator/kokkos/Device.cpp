@@ -85,6 +85,46 @@ tarch::accelerator::Device::isMPIGPUAware() const {
 #endif
 }
 
+std::optional<bool>
+tarch::accelerator::Device::canAccessPeers() const {
+  if (numberOfDevices <= 1) {
+    return std::nullopt;
+  }
+#if defined(KOKKOS_ENABLE_CUDA)
+  const int currentDevice = Kokkos::device_id();
+  for (int peer = 0; peer < numberOfDevices; peer++) {
+    if (peer == currentDevice) {
+      continue;
+    }
+    int canAccess = 0;
+    if (cudaDeviceCanAccessPeer(&canAccess, currentDevice, peer) != cudaSuccess) {
+      return std::nullopt;
+    }
+    if (canAccess == 0) {
+      return false;
+    }
+  }
+  return true;
+#elif defined(KOKKOS_ENABLE_HIP)
+  const int currentDevice = Kokkos::device_id();
+  for (int peer = 0; peer < numberOfDevices; peer++) {
+    if (peer == currentDevice) {
+      continue;
+    }
+    int canAccess = 0;
+    if (hipDeviceCanAccessPeer(&canAccess, currentDevice, peer) != hipSuccess) {
+      return std::nullopt;
+    }
+    if (canAccess == 0) {
+      return false;
+    }
+  }
+  return true;
+#else
+  return std::nullopt;
+#endif
+}
+
 /**
  * Returns the PCI bus address of the CUDA or HIP device of Kokkos, or an empty string for another
  * device kind. The ranks of one node that use the same GPU return the same address.
