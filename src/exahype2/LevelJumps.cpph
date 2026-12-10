@@ -19,6 +19,29 @@ exahype2::containsIntermediateFace(
 }
 
 /**
+ * Runs operation on every level jump in levelJumps, launching one team per level jump when
+ * operation satisfies RunsLevelJumpInTeam and one work item per level jump otherwise.
+ */
+template <typename Operation>
+INLINE_METHOD void
+exahype2::dispatchLevelJumps(const tarch::Span<const peano4::LevelJump> levelJumps, const Operation& operation) {
+  if (levelJumps.isEmpty()) {
+    return;
+  }
+  if constexpr (exahype2::RunsLevelJumpInTeam<Operation>) {
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::TeamRange(levelJumps.size, Operation::getTeamThreads(), Operation::getTeamScratchBytes()),
+      exahype2::ForEachLevelJumpInTeam<Operation>{levelJumps, operation}
+    );
+  } else {
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::Range(levelJumps.size),
+      exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
+    );
+  }
+}
+
+/**
  * Runs operation on the level jumps of the given adjacency in one dispatch per run of levels from
  * the coarsest run down. A level with an intermediate face is the coarsest level of its run. The
  * level jumps of such a level read the intermediate faces that the level jumps one level coarser
@@ -38,15 +61,7 @@ exahype2::interpolateCoarseFaces(
       continue;
     }
     ASSERTION(firstLevel < level, firstLevel, level);
-    const auto levelJumps = cellConnectivity.onDevice().getLevelJumps(adjacency, firstLevel, level - 1);
-    if (not levelJumps.isEmpty()) {
-      constexpr int ItemsPerLevelJump = exahype2::getItemsPerLevelJump<Operation>();
-      ASSERTION(levelJumps.size <= std::numeric_limits<int>::max() / ItemsPerLevelJump, levelJumps.size);
-      tarch::accelerator::parallelFor(
-        tarch::accelerator::Range(levelJumps.size * ItemsPerLevelJump),
-        exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
-      );
-    }
+    exahype2::dispatchLevelJumps(cellConnectivity.onDevice().getLevelJumps(adjacency, firstLevel, level - 1), operation);
     firstLevel = level;
   }
 }
@@ -69,15 +84,7 @@ exahype2::restrictFineFaces(
       continue;
     }
     ASSERTION(level <= lastLevel, level, lastLevel);
-    const auto levelJumps = cellConnectivity.onDevice().getLevelJumps(adjacency, level, lastLevel);
-    if (not levelJumps.isEmpty()) {
-      constexpr int ItemsPerLevelJump = exahype2::getItemsPerLevelJump<Operation>();
-      ASSERTION(levelJumps.size <= std::numeric_limits<int>::max() / ItemsPerLevelJump, levelJumps.size);
-      tarch::accelerator::parallelFor(
-        tarch::accelerator::Range(levelJumps.size * ItemsPerLevelJump),
-        exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
-      );
-    }
+    exahype2::dispatchLevelJumps(cellConnectivity.onDevice().getLevelJumps(adjacency, level, lastLevel), operation);
     lastLevel = level - 1;
   }
 }
@@ -95,29 +102,19 @@ exahype2::restrictFineFaces(const peano4::CellConnectivity& cellConnectivity, co
   }
 }
 
-/**
- * Returns the number of work items per level jump: ItemsPerLevelJump of an operation that splits
- * level jumps and one for every other operation.
- */
-template <typename Operation>
-INLINE_METHOD constexpr int
-exahype2::getItemsPerLevelJump() {
-  if constexpr (exahype2::SplitsLevelJumps<Operation>) {
-    static_assert(Operation::ItemsPerLevelJump > 0);
-    return Operation::ItemsPerLevelJump;
-  } else {
-    return 1;
-  }
-}
-
 TARGET_DECLARE
 template <typename Operation>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::ForEachLevelJump<Operation>::operator()(const int entry) const {
-  if constexpr (exahype2::SplitsLevelJumps<Operation>) {
-    operation(levelJumps[entry / Operation::ItemsPerLevelJump], entry % Operation::ItemsPerLevelJump);
-  } else {
-    operation(levelJumps[entry]);
-  }
+  operation(levelJumps[entry]);
+}
+
+template <typename Operation>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::ForEachLevelJumpInTeam<Operation>::operator()(
+  const int                             entry,
+  const tarch::accelerator::TeamHandle& team
+) const {
+  operation(levelJumps[entry], team);
 }
 TARGET_DECLARE_END

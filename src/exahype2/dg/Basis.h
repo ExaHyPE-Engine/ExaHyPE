@@ -399,6 +399,7 @@ namespace exahype2::dg {
   INLINE_METHOD GPU_CALLABLE_METHOD T interpolateFaceEntry(
     const T* NOALIAS      coarseFace,
     const double* NOALIAS prolongationMatrix1D,
+    const double* NOALIAS referencesAndBounds,
     int                   subface,
     int                   fineNode,
     int                   value
@@ -466,6 +467,7 @@ namespace exahype2::dg {
   INLINE_METHOD GPU_CALLABLE_METHOD T restrictFaceEntry(
     const T* const NOALIAS fineFaces[peano4::SubfacesPerFace],
     const double* NOALIAS  restrictionMatrix1D,
+    const double* NOALIAS  referencesAndBounds,
     int                    coarseNode,
     int                    value
   );

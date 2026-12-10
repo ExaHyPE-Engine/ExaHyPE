@@ -3,6 +3,7 @@
 #pragma once
 
 #include "exahype2/ErrorMeasurement.h"
+#include "exahype2/LevelJumps.h"
 #include "exahype2/dg/Basis.h"
 #include "peano4/CellConnectivity.h"
 #include "peano4/Constants.h"
@@ -10,6 +11,7 @@
 #include "tarch/Span.h"
 #include "tarch/accelerator/ChunkedMemoryPool.h"
 #include "tarch/accelerator/CompileTarget.h"
+#include "tarch/accelerator/ParallelFor.h"
 #include "tarch/la/Vector.h"
 
 /**
@@ -391,35 +393,56 @@ struct exahype2::dg::ProjectSolutionOntoPlane final {
 
 /**
  * Interpolates the coarse-side state half of the coarse face into the same half of every fine
- * face of a level jump. Every item writes one entry of one fine face.
+ * face of a level jump. One team computes the bounds of the coarse face once into team scratch
+ * and then divides the fine-face entries among its threads.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::InterpolateFaceStateHalves final {
   static constexpr int NodesPerAxis = Derived::DGOrder + 1;
+  static constexpr int NodesPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis);
   static constexpr int NumberOfData = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
-  static constexpr int ItemsPerLevelJump =
-    peano4::SubfacesPerFace * exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
+  static constexpr int ScratchBytes =
+    (1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>) * static_cast<int>(sizeof(double));
+
+  static_assert(
+    ScratchBytes <= tarch::accelerator::TeamScratchBytes,
+    "The references and bounds of a face state interpolation must fit in team scratch."
+  );
 
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
   typename StatePool::View faceStates{};
   const double*            prolongationMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
+  [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+  [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes();
+
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
+    const peano4::LevelJump&              levelJump,
+    const tarch::accelerator::TeamHandle& team
+  ) const;
 };
 
 /**
  * Interpolates the coarse-side state and flux halves of the coarse face into the same halves of
- * every fine face of a level jump. The items of InterpolateFaceStateHalves come first, then one
- * item per flux entry of every fine face.
+ * every fine face of a level jump. One team computes the bounds of both halves once into team
+ * scratch and then interpolates the states and the fluxes in turn.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::InterpolateFaceHalves final {
-  static constexpr int NodesPerAxis      = Derived::DGOrder + 1;
-  static constexpr int NumberOfUnknowns  = Derived::NumberOfUnknowns;
-  static constexpr int NumberOfData      = NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
-  static constexpr int ItemsPerLevelJump = InterpolateFaceStateHalves<Derived, ComputePrecision>::ItemsPerLevelJump
-    + peano4::SubfacesPerFace * exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
+  static constexpr int NodesPerAxis     = Derived::DGOrder + 1;
+  static constexpr int NodesPerFace     = exahype2::dg::getNodesPerFace(NodesPerAxis);
+  static constexpr int NumberOfUnknowns = Derived::NumberOfUnknowns;
+  static constexpr int NumberOfData     = NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  static constexpr int ScratchBytes =
+    (1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>
+     + exahype2::dg::ReferencesAndBoundsEntries<NumberOfUnknowns>)
+    * static_cast<int>(sizeof(double));
+
+  static_assert(
+    ScratchBytes <= tarch::accelerator::TeamScratchBytes,
+    "The references and bounds of a face state and flux interpolation must fit in team scratch."
+  );
 
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
   using FluxPool  = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
@@ -428,7 +451,13 @@ struct exahype2::dg::InterpolateFaceHalves final {
   typename FluxPool::View  faceFluxes{};
   const double*            prolongationMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
+  [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+  [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes();
+
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
+    const peano4::LevelJump&              levelJump,
+    const tarch::accelerator::TeamHandle& team
+  ) const;
 };
 
 /**
@@ -474,13 +503,24 @@ struct exahype2::dg::SolveRiemannProblems final {
 /**
  * Restricts the fluxes of the fine faces of a level jump into the fine-side flux half of the
  * coarse face. A hanging fine face contributes its coarse-side half, every other fine face the
- * restricted flux in its fine-side half. Every item writes one entry of the coarse face.
+ * restricted flux in its fine-side half. One team computes the fine-face pointers and the bounds
+ * once into team scratch and then divides the coarse-face entries among its threads.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::RestrictFluxHalves final {
-  static constexpr int NodesPerAxis      = Derived::DGOrder + 1;
-  static constexpr int NumberOfUnknowns  = Derived::NumberOfUnknowns;
-  static constexpr int ItemsPerLevelJump = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
+  static constexpr int NodesPerAxis     = Derived::DGOrder + 1;
+  static constexpr int NodesPerFace     = exahype2::dg::getNodesPerFace(NodesPerAxis);
+  static constexpr int NumberOfUnknowns = Derived::NumberOfUnknowns;
+  static constexpr int ScratchDoubles   = 1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfUnknowns>;
+  static constexpr int ScratchBytes =
+    ScratchDoubles * static_cast<int>(sizeof(double))
+    + peano4::SubfacesPerFace * static_cast<int>(sizeof(const ComputePrecision*));
+
+  static_assert(sizeof(double) % alignof(const ComputePrecision*) == 0);
+  static_assert(
+    ScratchBytes <= tarch::accelerator::TeamScratchBytes,
+    "The references, bounds and fine-face pointers of a flux restriction must fit in team scratch."
+  );
 
   using FluxPool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
@@ -488,25 +528,48 @@ struct exahype2::dg::RestrictFluxHalves final {
   typename FluxPool::View  faceFluxes{};
   const double*            restrictionMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
+  [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+  [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes();
+
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
+    const peano4::LevelJump&              levelJump,
+    const tarch::accelerator::TeamHandle& team
+  ) const;
 };
 
 /**
  * Restricts the fine-side state halves of the fine faces of a level jump into the fine-side half
- * of the coarse face. Every item writes one entry of the coarse face.
+ * of the coarse face. One team computes the fine-face pointers and the bounds once into team
+ * scratch and then divides the coarse-face entries among its threads.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::RestrictStateHalves final {
-  static constexpr int NodesPerAxis      = Derived::DGOrder + 1;
-  static constexpr int NumberOfData      = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
-  static constexpr int ItemsPerLevelJump = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
+  static constexpr int NodesPerAxis   = Derived::DGOrder + 1;
+  static constexpr int NodesPerFace   = exahype2::dg::getNodesPerFace(NodesPerAxis);
+  static constexpr int NumberOfData   = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  static constexpr int ScratchDoubles = 1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>;
+  static constexpr int ScratchBytes =
+    ScratchDoubles * static_cast<int>(sizeof(double))
+    + peano4::SubfacesPerFace * static_cast<int>(sizeof(const ComputePrecision*));
+
+  static_assert(sizeof(double) % alignof(const ComputePrecision*) == 0);
+  static_assert(
+    ScratchBytes <= tarch::accelerator::TeamScratchBytes,
+    "The references, bounds and fine-face pointers of a state restriction must fit in team scratch."
+  );
 
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
   typename StatePool::View faceStates{};
   const double*            restrictionMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
+  [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+  [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes();
+
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
+    const peano4::LevelJump&              levelJump,
+    const tarch::accelerator::TeamHandle& team
+  ) const;
 };
 
 /**
@@ -514,14 +577,25 @@ struct exahype2::dg::RestrictStateHalves final {
  */
 template <typename Operation>
 struct exahype2::dg::ForLevelJumpOnPlane final {
-  static constexpr int ItemsPerLevelJump = Operation::ItemsPerLevelJump;
-
   peano4::CellConnectivity cellConnectivity{};
   int                      normal{0};
   double                   position{0.0};
   Operation                operation{};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
+  [[nodiscard]] static INLINE_METHOD int getTeamThreads()
+    requires exahype2::RunsLevelJumpInTeam<Operation>;
+  [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes()
+    requires exahype2::RunsLevelJumpInTeam<Operation>;
+
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD bool isOnPlane(const peano4::LevelJump& levelJump) const;
+
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const
+    requires(not exahype2::RunsLevelJumpInTeam<Operation>);
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
+    const peano4::LevelJump&              levelJump,
+    const tarch::accelerator::TeamHandle& team
+  ) const
+    requires exahype2::RunsLevelJumpInTeam<Operation>;
 };
 
 /**
@@ -529,12 +603,21 @@ struct exahype2::dg::ForLevelJumpOnPlane final {
  */
 template <typename Operation>
 struct exahype2::dg::ForOwnedLevelJump final {
-  static constexpr int ItemsPerLevelJump = Operation::ItemsPerLevelJump;
-
   tarch::Span<const char> ownsCoarseSideOfFace{};
   Operation               operation{};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
+  [[nodiscard]] static INLINE_METHOD int getTeamThreads()
+    requires exahype2::RunsLevelJumpInTeam<Operation>;
+  [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes()
+    requires exahype2::RunsLevelJumpInTeam<Operation>;
+
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const
+    requires(not exahype2::RunsLevelJumpInTeam<Operation>);
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
+    const peano4::LevelJump&              levelJump,
+    const tarch::accelerator::TeamHandle& team
+  ) const
+    requires exahype2::RunsLevelJumpInTeam<Operation>;
 };
 
 template <typename Derived, typename StoragePrecision>

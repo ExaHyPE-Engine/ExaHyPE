@@ -99,7 +99,57 @@ namespace {
       visits[visited]++;
     }
   };
+  /**
+   * Runs one team per level jump, fills team scratch across the team threads and records the visit
+   * and the sum of the filled scratch slots.
+   */
+  struct RecordTeamVisit final {
+    static constexpr int ItemsPerJump = 8;
+
+    tarch::Span<const peano4::LevelJump> levelJumps{};
+    const int*                           launched{nullptr};
+    int*                                 visits{nullptr};
+    int*                                 missedEarlierVisits{nullptr};
+    int*                                 itemsPerVisit{nullptr};
+    bool                                 readsCoarseFace{true};
+
+    [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+    [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes();
+
+    INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
+      const peano4::LevelJump&              levelJump,
+      const tarch::accelerator::TeamHandle& team
+    ) const {
+      const int  thread  = tarch::accelerator::getThreadOfTeam(team);
+      const int  threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+      int* const scratch = reinterpret_cast<int*>(tarch::accelerator::getTeamScratch(team));
+      for (int item = thread; item < ItemsPerJump; item += threads) {
+        scratch[item] = item + 1;
+      }
+      tarch::accelerator::teamBarrier(team);
+      if (thread == 0) {
+        const auto visited = static_cast<int>(&levelJump - levelJumps.data);
+        int        sum     = 0;
+        for (int item = 0; item < ItemsPerJump; item++) {
+          sum += scratch[item];
+        }
+        itemsPerVisit[visited] = sum;
+        RecordVisit{levelJumps, launched, visits, missedEarlierVisits, readsCoarseFace}(levelJump);
+      }
+    }
+  };
   TARGET_DECLARE_END
+
+  INLINE_METHOD int RecordTeamVisit::getTeamThreads() {
+    return tarch::accelerator::getTeamThreads(ItemsPerJump);
+  }
+
+  INLINE_METHOD int RecordTeamVisit::getTeamScratchBytes() {
+    return ItemsPerJump * static_cast<int>(sizeof(int));
+  }
+
+  static_assert(not exahype2::RunsLevelJumpInTeam<RecordVisit>);
+  static_assert(exahype2::RunsLevelJumpInTeam<RecordTeamVisit>);
 
   std::vector<int> getRemoteMarks(const peano4::CellConnectivity& cellConnectivity) {
     const auto       local  = cellConnectivity.getLevelJumps(peano4::Adjacency::Local);
@@ -255,6 +305,88 @@ UNIT_TEST("The remote and the local restriction visit every level jump once afte
           VALIDATE_EQUALS(visitsBeforeTheMessages[jump], remote[jump], jump);
           VALIDATE_EQUALS(visitsAfterTheMessages[jump], 1, jump);
           VALIDATE_EQUALS(missed[jump], 0, jump);
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("Team-based interpolation and restriction visit every level jump once with team scratch") {
+  GIVEN("A grid refined in the first cell of level one and team visit counters") {
+    const auto& cellConnectivity = buildCellConnectivityWithLevelJumps();
+    const auto  levelJumps       = getEveryLevelJump(cellConnectivity.onDevice());
+    const auto  count            = static_cast<std::size_t>(levelJumps.size);
+    const int   expectedItemSum  = RecordTeamVisit::ItemsPerJump * (RecordTeamVisit::ItemsPerJump + 1) / 2;
+
+    const std::vector<int> remote = getRemoteMarks(cellConnectivity);
+    std::vector<int>       local(count);
+    for (std::size_t jump = 0; jump < count; jump++) {
+      local[jump] = 1 - remote[jump];
+    }
+    const tarch::accelerator::Buffer<int> localOnDevice  = getDeviceCopyOf(local);
+    const tarch::accelerator::Buffer<int> remoteOnDevice = getDeviceCopyOf(remote);
+    const tarch::accelerator::Buffer<int> everyLevelJump = getDeviceCopyOf(std::vector<int>(count, 1));
+
+    tarch::accelerator::Buffer<int> interpVisits = getDeviceCopyOf(std::vector<int>(count, 0));
+    tarch::accelerator::Buffer<int> interpMissed = getDeviceCopyOf(std::vector<int>(count, 0));
+    tarch::accelerator::Buffer<int> interpItems  = getDeviceCopyOf(std::vector<int>(count, 0));
+
+    tarch::accelerator::Buffer<int> restrictVisits = getDeviceCopyOf(std::vector<int>(count, 0));
+    tarch::accelerator::Buffer<int> restrictMissed = getDeviceCopyOf(std::vector<int>(count, 0));
+    tarch::accelerator::Buffer<int> restrictItems  = getDeviceCopyOf(std::vector<int>(count, 0));
+
+    WHEN("Team operations run over the interpolation and restriction level jumps") {
+      exahype2::interpolateCoarseFaces(
+        cellConnectivity,
+        peano4::Adjacency::Local,
+        RecordTeamVisit{
+          levelJumps,
+          localOnDevice.getData(),
+          interpVisits.getData(),
+          interpMissed.getData(),
+          interpItems.getData(),
+          true
+        }
+      );
+      exahype2::interpolateCoarseFaces(
+        cellConnectivity,
+        peano4::Adjacency::Remote,
+        RecordTeamVisit{
+          levelJumps,
+          remoteOnDevice.getData(),
+          interpVisits.getData(),
+          interpMissed.getData(),
+          interpItems.getData(),
+          true
+        }
+      );
+      exahype2::restrictFineFaces(
+        cellConnectivity,
+        RecordTeamVisit{
+          levelJumps,
+          everyLevelJump.getData(),
+          restrictVisits.getData(),
+          restrictMissed.getData(),
+          restrictItems.getData(),
+          false
+        }
+      );
+
+      const std::vector<int> interpVisitCounts   = interpVisits.getValues();
+      const std::vector<int> interpMissedCounts  = interpMissed.getValues();
+      const std::vector<int> interpItemSums      = interpItems.getValues();
+      const std::vector<int> restrictVisitCounts = restrictVisits.getValues();
+      const std::vector<int> restrictMissedCounts = restrictMissed.getValues();
+      const std::vector<int> restrictItemSums    = restrictItems.getValues();
+
+      THEN("Every level jump runs in one team with intact team scratch and zero missed dependencies") {
+        for (std::size_t jump = 0; jump < count; jump++) {
+          VALIDATE_EQUALS(interpVisitCounts[jump], 1, jump);
+          VALIDATE_EQUALS(interpMissedCounts[jump], 0, jump);
+          VALIDATE_EQUALS(interpItemSums[jump], expectedItemSum, jump);
+          VALIDATE_EQUALS(restrictVisitCounts[jump], 1, jump);
+          VALIDATE_EQUALS(restrictMissedCounts[jump], 0, jump);
+          VALIDATE_EQUALS(restrictItemSums[jump], expectedItemSum, jump);
         }
       }
     }

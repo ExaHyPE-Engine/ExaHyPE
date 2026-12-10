@@ -170,6 +170,7 @@ exahype2::dg::computeReferencesAndBoundsOfTransferTerms(
   ASSERTION(numberOfArrays > 0, numberOfArrays);
   ASSERTION(nodesPerArray > 0, nodesPerArray);
   ASSERTION(std::isfinite(largestWeight) and largestWeight >= 0.0, largestWeight);
+  ASSERTION(arrays[0] != nullptr);
   double smallest[Values];
   double largest[Values];
   for (int value = 0; value < Values; value++) {
@@ -1309,13 +1310,42 @@ exahype2::dg::interpolateFace(
   const double* NOALIAS const prolongationMatrix1D,
   const int                   subface
 ) {
-  constexpr int NodesPerFace = peano4::power(NodesPerAxis, DIMENSIONS - 1);
+  static_assert(NodesPerAxis > 0 and Values > 0);
+  constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
+  constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
+  constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
+  ASSERTION(coarseFace != nullptr);
   ASSERTION(fineFace != nullptr);
+  ASSERTION(prolongationMatrix1D != nullptr);
+
+  const T* const coarseFaces[1] = {coarseFace};
+  double         reference[Values];
+  double         bound[Values];
+  bool           varies[Values];
+  exahype2::dg::computeReferencesAndBoundsOfTransferTerms<Values>(
+    reference,
+    bound,
+    varies,
+    coarseFaces,
+    1,
+    NodesPerFace,
+    exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
+      prolongationMatrix1D,
+      SubdivisionFactor * EntriesPerInterval
+    )
+  );
+  double referencesAndBounds[exahype2::dg::ReferencesAndBoundsEntries<Values>];
+  for (int value = 0; value < Values; value++) {
+    referencesAndBounds[value]              = reference[value];
+    referencesAndBounds[Values + value]     = bound[value];
+    referencesAndBounds[2 * Values + value] = varies[value] ? 1.0 : 0.0;
+  }
   for (int fineNode = 0; fineNode < NodesPerFace; fineNode++) {
     for (int value = 0; value < Values; value++) {
       fineFace[fineNode * Values + value] = exahype2::dg::interpolateFaceEntry<NodesPerAxis, Values>(
         coarseFace,
         prolongationMatrix1D,
+        referencesAndBounds,
         subface,
         fineNode,
         value
@@ -1326,13 +1356,15 @@ exahype2::dg::interpolateFace(
 
 /**
  * Returns entry value of node fineNode of the fine face that interpolateFace() writes at subface.
- * The entry scans the range of its value over the coarse face itself.
+ * referencesAndBounds stores the entries of storeReferenceAndBoundOfTransferTerm() for value over
+ * coarseFace.
  */
 template <int NodesPerAxis, int Values, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD T
 exahype2::dg::interpolateFaceEntry(
   const T* NOALIAS const      coarseFace,
   const double* NOALIAS const prolongationMatrix1D,
+  const double* NOALIAS const referencesAndBounds,
   const int                   subface,
   const int                   fineNode,
   const int                   value
@@ -1343,26 +1375,14 @@ exahype2::dg::interpolateFaceEntry(
   constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
   ASSERTION(coarseFace != nullptr);
   ASSERTION(prolongationMatrix1D != nullptr);
+  ASSERTION(referencesAndBounds != nullptr);
   ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
   ASSERTION(fineNode >= 0 and fineNode < NodesPerFace, fineNode);
+  ASSERTION(value >= 0 and value < Values, value);
 
-  const T* const coarseFaces[1] = {coarseFace};
-  double         reference      = 0.0;
-  double         bound          = 0.0;
-  bool           varies         = false;
-  exahype2::dg::computeReferenceAndBoundOfTransferTerm<Values>(
-    coarseFaces,
-    1,
-    NodesPerFace,
-    exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
-      prolongationMatrix1D,
-      SubdivisionFactor * EntriesPerInterval
-    ),
-    value,
-    reference,
-    bound,
-    varies
-  );
+  const double                               reference = referencesAndBounds[value];
+  const double                               bound     = referencesAndBounds[Values + value];
+  const bool                                 varies    = referencesAndBounds[2 * Values + value] != 0.0;
   tarch::la::FixedPointSum<NodesPerFace + 1> sum;
   sum.clear(bound);
   sum.add(reference);
@@ -1416,6 +1436,7 @@ exahype2::dg::computeReferenceAndBoundOfTransferTerm(
   ASSERTION(nodesPerArray > 0, nodesPerArray);
   ASSERTION(value >= 0 and value < Values, value);
   ASSERTION(std::isfinite(largestWeight) and largestWeight >= 0.0, largestWeight);
+  ASSERTION(arrays[0] != nullptr);
   double smallest = static_cast<double>(arrays[0][value]);
   double largest  = smallest;
   for (int array = 0; array < numberOfArrays; array++) {
@@ -1592,25 +1613,61 @@ exahype2::dg::restrictFace(
   T* NOALIAS const            coarseFace,
   const double* NOALIAS const restrictionMatrix1D
 ) {
-  constexpr int NodesPerFace = peano4::power(NodesPerAxis, DIMENSIONS - 1);
+  static_assert(NodesPerAxis > 0 and Values > 0);
+  constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
+  constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
+  constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
   ASSERTION(coarseFace != nullptr);
+  ASSERTION(restrictionMatrix1D != nullptr);
+  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
+    ASSERTION(fineFaces[subface] != nullptr, subface);
+  }
+
+  double reference[Values];
+  double bound[Values];
+  bool   varies[Values];
+  exahype2::dg::computeReferencesAndBoundsOfTransferTerms<Values>(
+    reference,
+    bound,
+    varies,
+    fineFaces,
+    peano4::SubfacesPerFace,
+    NodesPerFace,
+    exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
+      restrictionMatrix1D,
+      SubdivisionFactor * EntriesPerInterval
+    )
+  );
+  double referencesAndBounds[exahype2::dg::ReferencesAndBoundsEntries<Values>];
+  for (int value = 0; value < Values; value++) {
+    referencesAndBounds[value]              = reference[value];
+    referencesAndBounds[Values + value]     = bound[value];
+    referencesAndBounds[2 * Values + value] = varies[value] ? 1.0 : 0.0;
+  }
   for (int coarseNode = 0; coarseNode < NodesPerFace; coarseNode++) {
     for (int value = 0; value < Values; value++) {
-      coarseFace[coarseNode * Values + value] =
-        exahype2::dg::restrictFaceEntry<NodesPerAxis, Values>(fineFaces, restrictionMatrix1D, coarseNode, value);
+      coarseFace[coarseNode * Values + value] = exahype2::dg::restrictFaceEntry<NodesPerAxis, Values>(
+        fineFaces,
+        restrictionMatrix1D,
+        referencesAndBounds,
+        coarseNode,
+        value
+      );
     }
   }
 }
 
 /**
- * Returns entry value of node coarseNode of the coarse face that restrictFace() writes. The entry
- * scans the range of its value over the fine faces itself.
+ * Returns entry value of node coarseNode of the coarse face that restrictFace() writes.
+ * referencesAndBounds stores the entries of storeReferenceAndBoundOfTransferTerm() for value over
+ * fineFaces.
  */
 template <int NodesPerAxis, int Values, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD T
 exahype2::dg::restrictFaceEntry(
   const T* const NOALIAS      fineFaces[peano4::SubfacesPerFace],
   const double* NOALIAS const restrictionMatrix1D,
+  const double* NOALIAS const referencesAndBounds,
   const int                   coarseNode,
   const int                   value
 ) {
@@ -1619,24 +1676,16 @@ exahype2::dg::restrictFaceEntry(
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
   constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
   ASSERTION(restrictionMatrix1D != nullptr);
+  ASSERTION(referencesAndBounds != nullptr);
   ASSERTION(coarseNode >= 0 and coarseNode < NodesPerFace, coarseNode);
+  ASSERTION(value >= 0 and value < Values, value);
+  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
+    ASSERTION(fineFaces[subface] != nullptr, subface);
+  }
 
-  double reference = 0.0;
-  double bound     = 0.0;
-  bool   varies    = false;
-  exahype2::dg::computeReferenceAndBoundOfTransferTerm<Values>(
-    fineFaces,
-    peano4::SubfacesPerFace,
-    NodesPerFace,
-    exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
-      restrictionMatrix1D,
-      SubdivisionFactor * EntriesPerInterval
-    ),
-    value,
-    reference,
-    bound,
-    varies
-  );
+  const double                                                        reference = referencesAndBounds[value];
+  const double                                                        bound     = referencesAndBounds[Values + value];
+  const bool                                                          varies = referencesAndBounds[2 * Values + value] != 0.0;
   tarch::la::FixedPointSum<peano4::SubfacesPerFace * NodesPerFace + 1> sum;
   sum.clear(bound);
   sum.add(reference);
