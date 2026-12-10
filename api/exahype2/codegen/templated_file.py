@@ -62,7 +62,7 @@ class TemplatedFile:
             ):
                 rendered_texts.add(text)
                 text = render_jinja2_template(text, self.d, jinja2.DebugUndefined)
-        with open(target, "w") as output:
+        with open(target, "w", encoding="utf-8") as output:
             output.write(text)
 
     def generate(self, directory, protected_files):

@@ -49,7 +49,9 @@ if __name__ == "__main__":
                 script = path
                 if options.build_only:
                     script = Path(scratch) / "build.ipy"
-                    script.write_text("\n\n".join(build_cells(path)) + "\n")
+                    script.write_text(
+                        "\n\n".join(build_cells(path)) + "\n", encoding="utf-8"
+                    )
                 subprocess.run(
                     ["ipython", str(script), "--"] + notebook_arguments,
                     cwd=path.parent,

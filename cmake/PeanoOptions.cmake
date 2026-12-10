@@ -62,6 +62,10 @@ function(peano_create_options_target)
     # qualifier behind this macro lets clang-format align declarations.
     $<$<COMPILE_LANGUAGE:C,CXX,CUDA,HIP>:NOALIAS=__restrict__>
   )
+  if(WIN32)
+    # The C runtime of Windows defines M_PI and the other constants of math.h only with this macro.
+    target_compile_definitions(PeanoOptions INTERFACE _USE_MATH_DEFINES)
+  endif()
 
   target_include_directories(PeanoOptions INTERFACE
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/src>

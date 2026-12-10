@@ -3,6 +3,7 @@
 #include "Log.h"
 
 #include "tarch/Assertions.h"
+#include "tarch/EnvironmentVariables.h"
 #include "tarch/instrumentation/CommandLineSink.h"
 #include "tarch/instrumentation/FileSink.h"
 #include "tarch/mpi/Rank.h"
@@ -335,9 +336,9 @@ tarch::instrumentation::Log::configureDebugFilter() {
     bool                     debugEnabledByDefault = false;
     std::vector<std::string> debugScopePrefixes;
 
-    const char* rawFilter = std::getenv("PEANO_LOG_DEBUG");
-    if (rawFilter != nullptr) {
-      std::string_view remaining(rawFilter);
+    const std::optional<std::string> rawFilter = tarch::getEnvironmentVariable("PEANO_LOG_DEBUG");
+    if (rawFilter.has_value()) {
+      std::string_view remaining(*rawFilter);
       while (not remaining.empty()) {
         const std::size_t delimiter = remaining.find(',');
         const std::string token =

@@ -49,6 +49,26 @@ jobs:
           - { name: ARM GCC, runner: ubuntu-24.04-arm, image: arm, cc: gcc-14, cxx: g++-14, curve: Hilbert, arch: armv8.2-a, fpe: OFF }
           - { name: ARM LLVM, runner: ubuntu-24.04-arm, image: arm, cc: clang-19, cxx: clang++-19, curve: Peano, arch: armv8.2-a, fpe: OFF }
           - { name: macOS, runner: macos-15, image: "", cc: clang, cxx: clang++, curve: Peano, arch: armv8.2-a, fpe: OFF }
+          - name: Windows
+            runner: windows-2025
+            image: ""
+            cc: clang-cl
+            cxx: clang-cl
+            curve: Peano
+            arch: x86-64-v3
+            fpe: OFF
+            cmake-options: -DMPIEXEC_PREFLAGS=-localonly
+            environment: PARALLEL_LAUNCH='env OMP_NUM_THREADS=2 mpiexec -localonly -n 2'
+          - name: Windows FPE
+            runner: windows-2025
+            image: ""
+            cc: clang-cl
+            cxx: clang-cl
+            curve: Peano
+            arch: x86-64-v3
+            fpe: ON
+            cmake-options: -DMPIEXEC_PREFLAGS=-localonly
+            environment: PARALLEL_LAUNCH='env OMP_NUM_THREADS=2 mpiexec -localonly -n 2'
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
@@ -60,8 +80,10 @@ jobs:
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
       curve: ${{ matrix.toolchain.curve }}
-      cmake-options: -DPEANO_WITH_CPU_ARCH=${{ matrix.toolchain.arch }} -DPEANO_WITH_FPE=${{ matrix.toolchain.fpe }}
-      environment: ""
+      cmake-options: >-
+        -DPEANO_WITH_CPU_ARCH=${{ matrix.toolchain.arch }} -DPEANO_WITH_FPE=${{ matrix.toolchain.fpe }}
+        ${{ matrix.toolchain.cmake-options || '' }}
+      environment: ${{ matrix.toolchain.environment || '' }}
       build-only: false
       tutorials: true
       lfs-key: ${{ inputs.lfs-key }}

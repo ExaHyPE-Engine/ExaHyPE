@@ -7,13 +7,18 @@ set(PEANO_RELEASE_DEFINITIONS -DPEANO_ASSERTIONS=0 -DPEANO_DEBUG=0 -DNDEBUG CACH
 set(PEANO_ASSERTS_DEFINITIONS -DPEANO_ASSERTIONS=1 -DPEANO_DEBUG=0          CACHE INTERNAL "" FORCE)
 set(PEANO_DEBUG_DEFINITIONS   -DPEANO_ASSERTIONS=1 -DPEANO_DEBUG=1          CACHE INTERNAL "" FORCE)
 
-set(PEANO_C_FLAGS_RELEASE       -O3 -fomit-frame-pointer    CACHE INTERNAL "")
-set(PEANO_C_FLAGS_ASSERTS       -g -O2                      CACHE INTERNAL "")
-set(PEANO_C_FLAGS_DEBUG         -g -O0                      CACHE INTERNAL "")
-
-set(PEANO_CXX_FLAGS_RELEASE     -O3 -fomit-frame-pointer    CACHE INTERNAL "")
-set(PEANO_CXX_FLAGS_ASSERTS     -g -O2                      CACHE INTERNAL "")
-set(PEANO_CXX_FLAGS_DEBUG       -g -O0                      CACHE INTERNAL "")
+# cl, clang-cl and icx on Windows read the options of MSVC. clang-cl ignores -O3 and -fomit-frame-pointer.
+foreach(language C CXX)
+  if(CMAKE_${language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    set(PEANO_${language}_FLAGS_RELEASE /O2                       CACHE INTERNAL "")
+    set(PEANO_${language}_FLAGS_ASSERTS /Z7 /O2                   CACHE INTERNAL "")
+    set(PEANO_${language}_FLAGS_DEBUG   /Z7 /Od                   CACHE INTERNAL "")
+  else()
+    set(PEANO_${language}_FLAGS_RELEASE -O3 -fomit-frame-pointer  CACHE INTERNAL "")
+    set(PEANO_${language}_FLAGS_ASSERTS -g -O2                    CACHE INTERNAL "")
+    set(PEANO_${language}_FLAGS_DEBUG   -g -O0                    CACHE INTERNAL "")
+  endif()
+endforeach()
 
 set(PEANO_EXTRA_C_FLAGS       "" CACHE STRING "Extra C flags (semicolon-separated)")
 set(PEANO_EXTRA_CXX_FLAGS     "" CACHE STRING "Extra C++ flags (semicolon-separated)")
@@ -66,29 +71,32 @@ function(peano_apply_flags)
     -Xcompiler=-Wno-dtor-name
   )
 
+  foreach(language C CXX)
+    if(CMAKE_${language}_COMPILER_ID STREQUAL "MSVC")
+      set(_peano_options /W4 /WX /fp:precise)
+    elseif(CMAKE_${language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+      set(_peano_options ${PEANO_${language}_WARNINGS})
+      list(REMOVE_ITEM _peano_options -W -Wall -Wextra -Werror)
+      set(_peano_options /W4 ${_peano_options} /WX /fp:precise)
+    elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(NVHPC|PGI)$")
+      # NVHPC and PGI reject some of the GCC warning flags. They get a warning list of their own.
+      # NVHPC follows the IEEE 754 floating-point rules only with -Kieee.
+      # When NVHPC inlines functions on its own, it drops stores in the kernels that keep data in a
+      # lower precision than they compute in. -Mnoautoinline turns this inlining off.
+      set(_peano_options ${PEANO_NVHPC_WARNINGS} -Kieee -Mnoautoinline)
+    elseif(CMAKE_${language}_COMPILER_ID STREQUAL "IntelLLVM")
+      set(_peano_options ${PEANO_${language}_WARNINGS} -ffp-model=precise -ffp-contract=on)
+    elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(GNU|Clang)$")
+      set(_peano_options ${PEANO_${language}_WARNINGS} -ffp-contract=on)
+    else()
+      set(_peano_options ${PEANO_${language}_WARNINGS})
+    endif()
+    target_compile_options(PeanoOptions INTERFACE $<$<COMPILE_LANGUAGE:${language}>:${_peano_options}>)
+  endforeach()
+
   target_compile_options(PeanoOptions INTERFACE
-    # NVHPC and PGI reject some of the GCC warning flags.
-    $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:${PEANO_NVHPC_WARNINGS}>
-    $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:${PEANO_NVHPC_WARNINGS}>
-    $<$<AND:$<COMPILE_LANGUAGE:C>,$<NOT:$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>>>:${PEANO_C_WARNINGS}>
-    $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<NOT:$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>>>:${PEANO_CXX_WARNINGS}>
     $<$<COMPILE_LANGUAGE:HIP>:${PEANO_CXX_WARNINGS}>
     $<$<COMPILE_LANGUAGE:CUDA>:${PEANO_CUDA_WARNINGS}>
-    # NVHPC follows IEEE 754 only with -Kieee.
-    $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-Kieee>
-    $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-Kieee>
-    # NVHPC's automatic inlining drops stores of the kernels that stage a narrower storage
-    # precision through the compute precision.
-    $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-Mnoautoinline>
-    $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-Mnoautoinline>
-    $<$<COMPILE_LANG_AND_ID:C,IntelLLVM>:-ffp-model=precise>
-    $<$<COMPILE_LANG_AND_ID:C,IntelLLVM>:-ffp-contract=on>
-    $<$<COMPILE_LANG_AND_ID:CXX,IntelLLVM>:-ffp-model=precise>
-    $<$<COMPILE_LANG_AND_ID:CXX,IntelLLVM>:-ffp-contract=on>
-    $<$<COMPILE_LANG_AND_ID:C,GNU>:-ffp-contract=on>
-    $<$<COMPILE_LANG_AND_ID:C,Clang>:-ffp-contract=on>
-    $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-ffp-contract=on>
-    $<$<COMPILE_LANG_AND_ID:CXX,Clang>:-ffp-contract=on>
     $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=on>
     "$<$<COMPILE_LANG_AND_ID:HIP,Clang>:SHELL:-Xarch_host -ffp-contract=on>"
   )
@@ -134,22 +142,20 @@ function(peano_apply_flags)
     # Frame pointers and debug information keep fault locations in fatal reports. Strict exception
     # semantics forbid speculative operations. A trap would report the exceptions of such an
     # operation.
-    target_compile_options(PeanoOptions INTERFACE
-      $<$<COMPILE_LANG_AND_ID:C,GNU>:-ftrapping-math>
-      $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-ftrapping-math>
-      $<$<COMPILE_LANG_AND_ID:C,Clang,AppleClang,IntelLLVM>:-ffp-exception-behavior=strict>
-      $<$<COMPILE_LANG_AND_ID:CXX,Clang,AppleClang,IntelLLVM>:-ffp-exception-behavior=strict>
-      $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-Ktrap=none>
-      $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-Ktrap=none>
-      $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang,IntelLLVM>:-fno-omit-frame-pointer>
-      $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-fno-omit-frame-pointer>
-      $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-Mframe>
-      $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-Mframe>
-      $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang,IntelLLVM>:-g>
-      $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-g>
-      $<$<COMPILE_LANG_AND_ID:C,NVHPC,PGI>:-gopt>
-      $<$<COMPILE_LANG_AND_ID:CXX,NVHPC,PGI>:-gopt>
-    )
+    foreach(language C CXX)
+      if(CMAKE_${language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(_peano_options /fp:except /Z7)
+      elseif(CMAKE_${language}_COMPILER_ID STREQUAL "GNU")
+        set(_peano_options -ftrapping-math -fno-omit-frame-pointer -g)
+      elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(Clang|AppleClang|IntelLLVM)$")
+        set(_peano_options -ffp-exception-behavior=strict -fno-omit-frame-pointer -g)
+      elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(NVHPC|PGI)$")
+        set(_peano_options -Ktrap=none -Mframe -gopt)
+      else()
+        set(_peano_options "")
+      endif()
+      target_compile_options(PeanoOptions INTERFACE $<$<COMPILE_LANGUAGE:${language}>:${_peano_options}>)
+    endforeach()
   endif()
 
   if(PEANO_WITH_GPU_ARCH MATCHES "^sm_")

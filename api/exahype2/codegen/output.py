@@ -31,7 +31,9 @@ class Output:
         if generated_subdir:
             artefact_directory = os.path.join(directory, generated_subdir)
             os.makedirs(artefact_directory, exist_ok=True)
-            with open(os.path.join(artefact_directory, ".gitignore"), "w") as gitignore:
+            with open(
+                os.path.join(artefact_directory, ".gitignore"), "w", encoding="utf-8"
+            ) as gitignore:
                 gitignore.write("*\n")
         for artefact in self.artefacts:
             artefact.generate(artefact_directory, protected_files)

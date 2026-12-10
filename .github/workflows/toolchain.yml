@@ -51,6 +51,10 @@ env:
   CC: ${{ inputs.cc }}
   CXX: ${{ inputs.cxx }}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   Build:
     name: Build
@@ -71,6 +75,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/cache@v6
         with:
           path: .ccache
@@ -88,7 +94,7 @@ jobs:
             ccache --show-stats
             ninja install'
       - if: ${{ !inputs.build-only }}
-        run: tar -cf UnitTests.tar --exclude='*.o' --exclude='*.a' build
+        run: tar -cf UnitTests.tar --exclude='*.o' --exclude='*.a' --exclude='*.obj' --exclude='*.lib' build
       - if: ${{ !inputs.build-only }}
         uses: actions/upload-artifact@v7
         with:
@@ -113,6 +119,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -132,6 +140,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -153,6 +163,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -174,6 +186,7 @@ jobs:
         with:
           path: .git/lfs
           key: ${{ inputs.lfs-key }}
+          enableCrossOsArchive: true
       - if: ${{ steps.lfs.outputs.cache-hit != 'true' }}
         run: bash .github/scripts/retry.sh git lfs fetch
       - run: git lfs checkout
@@ -181,6 +194,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}

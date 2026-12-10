@@ -12,6 +12,10 @@
 #include "tarch/mpi/Rank.h"
 #include "tarch/tasking/Runtime.h"
 
+#ifdef PEANO_WITH_HDF5
+#include <hdf5.h>
+#endif
+
 void
 tarch::init(int* argc, char*** argv, const InitConfiguration& configuration) {
   if (tarch::mpi::Rank::getInstance().init(argc, argv)) {
@@ -38,6 +42,13 @@ tarch::init(int* argc, char*** argv, const InitConfiguration& configuration) {
   if (numberOfDevices > 0) {
     tarch::accelerator::setCurrentDevice(tarch::mpi::Rank::getInstance().getRankOnNode() % numberOfDevices);
   }
+
+#ifdef PEANO_WITH_HDF5
+  // HDF5 detects its floating-point types at its first call. The detection fails on Windows while a trap is armed.
+  if (H5open() < 0) {
+    tarch::terminateWithError("The HDF5 library cannot start.");
+  }
+#endif
 }
 
 void
