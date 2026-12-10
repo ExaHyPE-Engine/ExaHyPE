@@ -70,16 +70,15 @@ namespace {
   };
 
   /**
-   * Runs the program up to the terminal time one tenth with numberOfSnapshots snapshots and solvers whose time steps
-   * advance the time stamp by 1/128. Returns the calls of the callbacks and restores the number of snapshots.
+   * Runs the program up to terminalTime with numberOfSnapshots snapshots and solvers whose time steps advance the time
+   * stamp by 1/128. Returns the calls of the callbacks and restores the number of snapshots.
    */
-  TimeLoopCalls runWithFixedTimeSteps(const int numberOfSnapshots) {
-    constexpr double TerminalTime             = 0.1;
+  TimeLoopCalls runWithFixedTimeSteps(const double terminalTime, const int numberOfSnapshots) {
     constexpr double TimeStepSize             = 0.0078125;
     auto&            parameters               = exahype2::runner::RuntimeParameters::getInstance();
     const int        numberOfSnapshotsOnEntry = parameters.getNumberOfSnapshots();
     prepareGridForARun();
-    parameters.setGeneratedDefaults(TerminalTime, TerminalTime, Depth, Depth, "");
+    parameters.setGeneratedDefaults(terminalTime, terminalTime, Depth, Depth, "");
     setNumberOfSnapshots(numberOfSnapshots);
 
     const std::vector<peano4::RefinementRequest> requests;
@@ -254,7 +253,7 @@ UNIT_TEST("The grid initialisation of a run applies only the votes of the initia
 UNIT_TEST("The time loop plots before its first and after its last time step and records the last time stamp once") {
   GIVEN("Solvers whose time steps advance the time stamp by 1/128 up to the terminal time one tenth") {
     WHEN("Every rank runs the program with ten snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(10);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 10);
 
       THEN("More than two plots frame the time steps and the record of the last time stamp follows the last step") {
         VALIDATE(calls.timeSteps > 0, calls.timeSteps);
@@ -267,13 +266,37 @@ UNIT_TEST("The time loop plots before its first and after its last time step and
     }
 
     WHEN("Every rank runs the program with one snapshot") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(1);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 1);
 
       THEN("One plot of the initial condition and one of the last time stamp frame the steps and one record follows") {
         VALIDATE(calls.timeSteps > 0, calls.timeSteps);
         VALIDATE_EQUALS(calls.plots, 2);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheFirstPlot, 0);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
+        VALIDATE_EQUALS(calls.records, 1);
+      }
+    }
+  }
+}
+
+UNIT_TEST("A run that ends at the time stamp zero plots the initial condition once if plotting is on") {
+  GIVEN("Solvers whose time steps advance the time stamp by 1/128 and the terminal time zero") {
+    WHEN("Every rank runs the program with ten snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.0, 10);
+
+      THEN("One plot of the initial condition and one record of the last time stamp follow zero time steps") {
+        VALIDATE_EQUALS(calls.timeSteps, 0);
+        VALIDATE_EQUALS(calls.plots, 1);
+        VALIDATE_EQUALS(calls.records, 1);
+      }
+    }
+
+    WHEN("Every rank runs the program with zero snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.0, 0);
+
+      THEN("One record of the last time stamp follows zero time steps and zero plots") {
+        VALIDATE_EQUALS(calls.timeSteps, 0);
+        VALIDATE_EQUALS(calls.plots, 0);
         VALIDATE_EQUALS(calls.records, 1);
       }
     }
