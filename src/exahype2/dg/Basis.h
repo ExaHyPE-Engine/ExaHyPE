@@ -395,8 +395,29 @@ namespace exahype2::dg {
     int                   subface
   );
 
+  template <int NodesPerAxis, int Values, typename T>
+  INLINE_METHOD GPU_CALLABLE_METHOD T interpolateFaceEntry(
+    const T* NOALIAS      coarseFace,
+    const double* NOALIAS prolongationMatrix1D,
+    int                   subface,
+    int                   fineNode,
+    int                   value
+  );
+
   template <int Values>
   inline constexpr int ReferencesAndBoundsEntries = 3 * Values;
+
+  template <int Values, typename T>
+  INLINE_METHOD GPU_CALLABLE_METHOD void computeReferenceAndBoundOfTransferTerm(
+    const T* const NOALIAS arrays[],
+    int                    numberOfArrays,
+    int                    nodesPerArray,
+    double                 largestWeight,
+    int                    value,
+    double&                reference,
+    double&                bound,
+    bool&                  varies
+  );
 
   template <int Values, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void storeReferenceAndBoundOfTransferTerm(
@@ -439,6 +460,14 @@ namespace exahype2::dg {
     const T* const NOALIAS fineFaces[peano4::SubfacesPerFace],
     T* NOALIAS             coarseFace,
     const double* NOALIAS  restrictionMatrix1D
+  );
+
+  template <int NodesPerAxis, int Values, typename T>
+  INLINE_METHOD GPU_CALLABLE_METHOD T restrictFaceEntry(
+    const T* const NOALIAS fineFaces[peano4::SubfacesPerFace],
+    const double* NOALIAS  restrictionMatrix1D,
+    int                    coarseNode,
+    int                    value
   );
 
   template <int NodesPerAxis, int Values, typename T>

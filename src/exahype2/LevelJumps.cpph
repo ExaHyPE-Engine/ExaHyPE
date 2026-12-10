@@ -40,8 +40,10 @@ exahype2::interpolateCoarseFaces(
     ASSERTION(firstLevel < level, firstLevel, level);
     const auto levelJumps = cellConnectivity.onDevice().getLevelJumps(adjacency, firstLevel, level - 1);
     if (not levelJumps.isEmpty()) {
+      constexpr int ItemsPerLevelJump = exahype2::getItemsPerLevelJump<Operation>();
+      ASSERTION(levelJumps.size <= std::numeric_limits<int>::max() / ItemsPerLevelJump, levelJumps.size);
       tarch::accelerator::parallelFor(
-        tarch::accelerator::Range(levelJumps.size),
+        tarch::accelerator::Range(levelJumps.size * ItemsPerLevelJump),
         exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
       );
     }
@@ -69,8 +71,10 @@ exahype2::restrictFineFaces(
     ASSERTION(level <= lastLevel, level, lastLevel);
     const auto levelJumps = cellConnectivity.onDevice().getLevelJumps(adjacency, level, lastLevel);
     if (not levelJumps.isEmpty()) {
+      constexpr int ItemsPerLevelJump = exahype2::getItemsPerLevelJump<Operation>();
+      ASSERTION(levelJumps.size <= std::numeric_limits<int>::max() / ItemsPerLevelJump, levelJumps.size);
       tarch::accelerator::parallelFor(
-        tarch::accelerator::Range(levelJumps.size),
+        tarch::accelerator::Range(levelJumps.size * ItemsPerLevelJump),
         exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
       );
     }
@@ -91,10 +95,29 @@ exahype2::restrictFineFaces(const peano4::CellConnectivity& cellConnectivity, co
   }
 }
 
+/**
+ * Returns the number of work items per level jump: ItemsPerLevelJump of an operation that splits
+ * level jumps and one for every other operation.
+ */
+template <typename Operation>
+INLINE_METHOD constexpr int
+exahype2::getItemsPerLevelJump() {
+  if constexpr (exahype2::SplitsLevelJumps<Operation>) {
+    static_assert(Operation::ItemsPerLevelJump > 0);
+    return Operation::ItemsPerLevelJump;
+  } else {
+    return 1;
+  }
+}
+
 TARGET_DECLARE
 template <typename Operation>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::ForEachLevelJump<Operation>::operator()(const int entry) const {
-  operation(levelJumps[entry]);
+  if constexpr (exahype2::SplitsLevelJumps<Operation>) {
+    operation(levelJumps[entry / Operation::ItemsPerLevelJump], entry % Operation::ItemsPerLevelJump);
+  } else {
+    operation(levelJumps[entry]);
+  }
 }
 TARGET_DECLARE_END

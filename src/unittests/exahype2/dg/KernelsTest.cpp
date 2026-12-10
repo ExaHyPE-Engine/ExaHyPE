@@ -2992,9 +2992,13 @@ UNIT_TEST("The state interpolation of a level jump writes the coarse-side half o
     const exahype2::dg::unittests::TransferOperators operators;
 
     WHEN("The test interpolates the state of the level jump") {
-      exahype2::dg::InterpolateFaceStateHalves<TransferLayout, double>{faces.getView(), operators.prolongation.data()}(
-        levelJump
-      );
+      const exahype2::dg::InterpolateFaceStateHalves<TransferLayout, double> interpolate{
+        faces.getView(),
+        operators.prolongation.data()
+      };
+      for (int item = 0; item < interpolate.ItemsPerLevelJump; item++) {
+        interpolate(levelJump, item);
+      }
 
       THEN("The coarse side of every fine face contains the constant and the other side keeps the marker") {
         for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
@@ -3040,9 +3044,13 @@ UNIT_TEST("The state restriction of a level jump writes the fine-side half of th
     const exahype2::dg::unittests::TransferOperators operators;
 
     WHEN("The test restricts the state of the level jump") {
-      exahype2::dg::RestrictStateHalves<TransferLayout, double>{faces.getView(), operators.restriction.data()}(
-        levelJump
-      );
+      const exahype2::dg::RestrictStateHalves<TransferLayout, double> restriction{
+        faces.getView(),
+        operators.restriction.data()
+      };
+      for (int item = 0; item < restriction.ItemsPerLevelJump; item++) {
+        restriction(levelJump, item);
+      }
 
       THEN("The fine side of the coarse face contains the constant and its coarse side keeps the marker") {
         const double* const coarseFace = faces.getChunk(0);

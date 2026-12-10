@@ -391,30 +391,35 @@ struct exahype2::dg::ProjectSolutionOntoPlane final {
 
 /**
  * Interpolates the coarse-side state half of the coarse face into the same half of every fine
- * face of a level jump.
+ * face of a level jump. Every item writes one entry of one fine face.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::InterpolateFaceStateHalves final {
   static constexpr int NodesPerAxis = Derived::DGOrder + 1;
   static constexpr int NumberOfData = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  static constexpr int ItemsPerLevelJump =
+    peano4::SubfacesPerFace * exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
 
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
   typename StatePool::View faceStates{};
   const double*            prolongationMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
 };
 
 /**
  * Interpolates the coarse-side state and flux halves of the coarse face into the same halves of
- * every fine face of a level jump.
+ * every fine face of a level jump. The items of InterpolateFaceStateHalves come first, then one
+ * item per flux entry of every fine face.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::InterpolateFaceHalves final {
-  static constexpr int NodesPerAxis     = Derived::DGOrder + 1;
-  static constexpr int NumberOfUnknowns = Derived::NumberOfUnknowns;
-  static constexpr int NumberOfData     = NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  static constexpr int NodesPerAxis      = Derived::DGOrder + 1;
+  static constexpr int NumberOfUnknowns  = Derived::NumberOfUnknowns;
+  static constexpr int NumberOfData      = NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  static constexpr int ItemsPerLevelJump = InterpolateFaceStateHalves<Derived, ComputePrecision>::ItemsPerLevelJump
+    + peano4::SubfacesPerFace * exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
 
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
   using FluxPool  = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
@@ -423,7 +428,7 @@ struct exahype2::dg::InterpolateFaceHalves final {
   typename FluxPool::View  faceFluxes{};
   const double*            prolongationMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
 };
 
 /**
@@ -469,12 +474,13 @@ struct exahype2::dg::SolveRiemannProblems final {
 /**
  * Restricts the fluxes of the fine faces of a level jump into the fine-side flux half of the
  * coarse face. A hanging fine face contributes its coarse-side half, every other fine face the
- * restricted flux in its fine-side half.
+ * restricted flux in its fine-side half. Every item writes one entry of the coarse face.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::RestrictFluxHalves final {
-  static constexpr int NodesPerAxis     = Derived::DGOrder + 1;
-  static constexpr int NumberOfUnknowns = Derived::NumberOfUnknowns;
+  static constexpr int NodesPerAxis      = Derived::DGOrder + 1;
+  static constexpr int NumberOfUnknowns  = Derived::NumberOfUnknowns;
+  static constexpr int ItemsPerLevelJump = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
 
   using FluxPool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
@@ -482,24 +488,25 @@ struct exahype2::dg::RestrictFluxHalves final {
   typename FluxPool::View  faceFluxes{};
   const double*            restrictionMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
 };
 
 /**
  * Restricts the fine-side state halves of the fine faces of a level jump into the fine-side half
- * of the coarse face.
+ * of the coarse face. Every item writes one entry of the coarse face.
  */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::RestrictStateHalves final {
-  static constexpr int NodesPerAxis = Derived::DGOrder + 1;
-  static constexpr int NumberOfData = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  static constexpr int NodesPerAxis      = Derived::DGOrder + 1;
+  static constexpr int NumberOfData      = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
+  static constexpr int ItemsPerLevelJump = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
 
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
   typename StatePool::View faceStates{};
   const double*            restrictionMatrix{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
 };
 
 /**
@@ -507,12 +514,14 @@ struct exahype2::dg::RestrictStateHalves final {
  */
 template <typename Operation>
 struct exahype2::dg::ForLevelJumpOnPlane final {
+  static constexpr int ItemsPerLevelJump = Operation::ItemsPerLevelJump;
+
   peano4::CellConnectivity cellConnectivity{};
   int                      normal{0};
   double                   position{0.0};
   Operation                operation{};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
 };
 
 /**
@@ -520,10 +529,12 @@ struct exahype2::dg::ForLevelJumpOnPlane final {
  */
 template <typename Operation>
 struct exahype2::dg::ForOwnedLevelJump final {
+  static constexpr int ItemsPerLevelJump = Operation::ItemsPerLevelJump;
+
   tarch::Span<const char> ownsCoarseSideOfFace{};
   Operation               operation{};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump, int item) const;
 };
 
 template <typename Derived, typename StoragePrecision>
