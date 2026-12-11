@@ -64,9 +64,12 @@ public:
   template <int NumberOfPointSources>
   static INLINE_METHOD GPU_CALLABLE_METHOD int selectPointSources(
     int (&pointSourceIndices)[NumberOfPointSources],
+    double (&pointSourceFractions)[NumberOfPointSources],
     const double* NOALIAS                        pointSourceLocations,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-    const tarch::la::Vector<DIMENSIONS, double>& cellSize
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+    const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize
   );
 
   template <typename StoragePrecision>
@@ -76,6 +79,7 @@ public:
     const StoragePrecision* NOALIAS              cellState,
     ComputePrecision* NOALIAS                    scratch,
     const int* NOALIAS                           pointSourceIndices,
+    const double* NOALIAS                        pointSourceFractions,
     int                                          numberOfPointSources,
     const double* NOALIAS                        pointSourceLocations,
     const Tables&                                tables,
@@ -99,6 +103,7 @@ private:
     ComputePrecision* NOALIAS                              pointSourceValues,
     const ComputePrecision* NOALIAS                        state,
     const int* NOALIAS                                     pointSourceIndices,
+    const double* NOALIAS                                  pointSourceFractions,
     int                                                    numberOfPointSources,
     const double* NOALIAS                                  pointSourceLocations,
     const ComputePrecision* NOALIAS                        quadraturePoints,
