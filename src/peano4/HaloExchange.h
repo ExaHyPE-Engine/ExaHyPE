@@ -68,8 +68,12 @@ private:
   tarch::accelerator::Buffer<peano4::ExchangedFace> _entries;
   tarch::accelerator::Buffer<T>                     _sendBuffer;
   tarch::accelerator::Buffer<T>                     _receiveBuffer;
+  tarch::accelerator::Buffer<T>                     _hostSendBuffer;
+  tarch::accelerator::Buffer<T>                     _hostReceiveBuffer;
 
   std::vector<MPI_Request> _requests{};
+
+  bool _stageOnHost{false};
 
   bool _inFlight{false};
 
