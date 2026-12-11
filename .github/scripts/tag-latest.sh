@@ -1,0 +1,22 @@
+#!/bin/bash
+# Points the tag latest of every given image to its source tag.
+# Usage: GHCR_TOKEN=<token> .github/scripts/tag-latest.sh <image>...
+
+set -euo pipefail
+
+Scripts="$(dirname "$0")"
+Registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+
+Head=$(bash "${Scripts}/retry.sh" git ls-remote origin refs/heads/main | cut -f1)
+if [ "${Head}" != "${GITHUB_SHA}" ]; then
+  echo "The branch main has moved on from ${GITHUB_SHA} to ${Head}."
+  exit 0
+fi
+
+bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
+  docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin >/dev/null
+
+for Image in "$@"; do
+  Reference="${Registry}/${Image}:$(bash "${Scripts}/image-tag.sh" "${Image}")"
+  bash "${Scripts}/retry.sh" docker buildx imagetools create --tag "${Registry}/${Image}:latest" "${Reference}"
+done

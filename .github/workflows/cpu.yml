@@ -1,89 +1,67 @@
 name: CPU
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: cpu-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
+    inputs:
+      amd:
+        type: string
+        required: true
+      arm:
+        type: string
+        required: true
+      gcc:
+        type: string
+        required: true
+      intel:
+        type: string
+        required: true
+      llvm:
+        type: string
+        required: true
+      nvidia:
+        type: string
+        required: true
+      lfs-key:
+        type: string
+        required: true
 
 permissions:
   contents: read
   packages: read
 
-env:
-  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
 jobs:
-  Images:
-    name: Wait for Images
-    runs-on: ubuntu-24.04
-    outputs:
-      amd: ${{ steps.images.outputs.amd }}
-      gcc: ${{ steps.images.outputs.gcc }}
-      intel: ${{ steps.images.outputs.intel }}
-      llvm: ${{ steps.images.outputs.llvm }}
-      nvidia: ${{ steps.images.outputs.nvidia }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: images
-        run: >-
-          bash .github/scripts/wait-for-images.sh
-          ${{ github.event.pull_request.head.repo.fork && '--no-wait' || '' }} amd gcc intel llvm nvidia
-
-  LFS:
-    name: LFS
-    runs-on: ubuntu-24.04
-    outputs:
-      key: ${{ steps.key.outputs.key }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: key
-        run: echo "key=lfs-$(git lfs ls-files --long | sha256sum | cut -c1-16)" >>"${GITHUB_OUTPUT}"
-      - uses: actions/cache@v6
-        with:
-          path: .git/lfs
-          key: ${{ steps.key.outputs.key }}
-      - run: git lfs fetch
-
   Toolchains:
     name: ${{ matrix.toolchain.name }} ${{ matrix.mode }}
-    needs: [Images, LFS]
     strategy:
       fail-fast: false
       matrix:
         toolchain:
-          - { name: AMD, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano }
-          - { name: GCC, image: gcc, cc: gcc, cxx: g++, curve: Hilbert }
-          - { name: Intel, image: intel, cc: icx, cxx: icpx, curve: Peano }
-          - { name: LLVM, image: llvm, cc: clang, cxx: clang++, curve: Peano }
-          - { name: NVIDIA, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano }
+          - { name: AMD, runner: ubuntu-24.04, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: AMD FPE, runner: ubuntu-24.04, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: GCC, runner: ubuntu-24.04, image: gcc, cc: gcc, cxx: g++, curve: Hilbert, arch: x86-64-v3, fpe: OFF }
+          - { name: GCC FPE, runner: ubuntu-24.04, image: gcc, cc: gcc, cxx: g++, curve: Hilbert, arch: x86-64-v3, fpe: ON }
+          - { name: Intel, runner: ubuntu-24.04, image: intel, cc: icx, cxx: icpx, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: Intel FPE, runner: ubuntu-24.04, image: intel, cc: icx, cxx: icpx, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: LLVM, runner: ubuntu-24.04, image: llvm, cc: clang, cxx: clang++, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: LLVM FPE, runner: ubuntu-24.04, image: llvm, cc: clang, cxx: clang++, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: NVIDIA, runner: ubuntu-24.04, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, arch: x86-64-v3, fpe: OFF }
+          - { name: NVIDIA FPE, runner: ubuntu-24.04, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, arch: x86-64-v3, fpe: ON }
+          - { name: ARM GCC, runner: ubuntu-24.04-arm, image: arm, cc: gcc-14, cxx: g++-14, curve: Hilbert, arch: armv8.2-a, fpe: OFF }
+          - { name: ARM LLVM, runner: ubuntu-24.04-arm, image: arm, cc: clang-19, cxx: clang++-19, curve: Peano, arch: armv8.2-a, fpe: OFF }
+          - { name: macOS, runner: macos-15, image: "", cc: clang, cxx: clang++, curve: Peano, arch: armv8.2-a, fpe: OFF }
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
+      workflow: CPU
       name: ${{ matrix.toolchain.name }}
-      image: ${{ needs.Images.outputs[matrix.toolchain.image] }}
+      runner: ${{ matrix.toolchain.runner }}
+      image: ${{ matrix.toolchain.image && inputs[matrix.toolchain.image] || '' }}
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
       curve: ${{ matrix.toolchain.curve }}
-      cmake-options: -DPEANO_WITH_FPE=ON
+      cmake-options: -DPEANO_WITH_CPU_ARCH=${{ matrix.toolchain.arch }} -DPEANO_WITH_FPE=${{ matrix.toolchain.fpe }}
       environment: ""
       build-only: false
       tutorials: true
-      lfs-key: ${{ needs.LFS.outputs.key }}
-
-  CPU:
-    name: CPU
-    needs: [Images, LFS, Toolchains]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "Results: ${RESULTS}"
-          [[ " ${RESULTS} " != *" failure "* && " ${RESULTS} " != *" cancelled "* && " ${RESULTS} " != *" skipped "* ]]
+      lfs-key: ${{ inputs.lfs-key }}
