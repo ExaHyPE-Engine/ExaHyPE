@@ -180,11 +180,11 @@ private:
   static INLINE_METHOD GPU_CALLABLE_METHOD void differentiateFlux(
     ComputePrecision*                                      fluxDerivative,
     const ComputePrecision*                                flux,
-    const DerivativeWeights&                               stiffnessWeights,
-    const ComputePrecision* NOALIAS                        cellQuadratureWeights,
+    const CellDerivativeWeights&                           derivativeWeights,
+    const DerivativeWeights&                               lineDerivativeWeights,
     const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
+    ComputePrecision                                       timeWeight,
     double                                                 timeStepSize,
-    int                                                    timeNode,
     const TeamWorkers&                                     workers = TeamWorkers{}
   );
 
@@ -203,7 +203,6 @@ private:
     const ComputePrecision* NOALIAS              stateGradient,
     const ComputePrecision* NOALIAS              quadraturePoints,
     const ComputePrecision* NOALIAS              quadratureWeights,
-    const ComputePrecision* NOALIAS              cellQuadratureWeights,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
@@ -220,7 +219,6 @@ private:
     const ComputePrecision* NOALIAS rightHandSide,
     const StoragePrecision* NOALIAS cellState,
     const ComputePrecision* NOALIAS inversePicardOperator,
-    const ComputePrecision* NOALIAS inverseCellQuadratureWeights,
     double                          squaredTolerance,
     const TeamWorkers&              workers = TeamWorkers{}
   );

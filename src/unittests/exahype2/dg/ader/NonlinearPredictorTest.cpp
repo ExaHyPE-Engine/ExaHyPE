@@ -363,12 +363,11 @@ namespace {
   }
 
   /**
-   * Returns the factor with which the source of a space-time node enters the right-hand side.
+   * Returns the factor with which the source of a node of time node timeNode enters the right-hand side.
    */
-  double getUpdateSizeAt(const Tables& tables, const int timeNode, const int cellNode) {
+  double getUpdateSizeAt(const Tables& tables, const int timeNode) {
     ASSERTION(timeNode >= 0 and timeNode < NodesPerAxis, timeNode);
-    ASSERTION(cellNode >= 0 and cellNode < CellLayout::NodesPerCell, cellNode);
-    return tables.quadratureWeights[timeNode] * tables.cellQuadratureWeights[cellNode] * TimeStepSize;
+    return tables.quadratureWeights[timeNode] * TimeStepSize;
   }
 
   double getStateValueAt(const int cellNode, const int value) { return 1.0 + 0.5 * cellNode + value; }
@@ -512,21 +511,16 @@ namespace {
   }
 
   /**
-   * Returns the basis tables with the identity as inverse Picard operator and unit inverse cell weights.
-   * A Picard sweep on these tables adds the right-hand side to the cell state.
+   * Returns the basis tables with the identity as inverse Picard operator. A Picard sweep on these tables adds the
+   * right-hand side to the cell state.
    */
   exahype2::dg::BasisTables<double> getTablesWithIdentityPicardOperator(
     const Tables& tables,
-    double (&inversePicardOperator)[OperatorEntries],
-    double (&inverseCellQuadratureWeights)[CellLayout::NodesPerCell]
+    double (&inversePicardOperator)[OperatorEntries]
   ) {
     fillIdentity(inversePicardOperator);
-    for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-      inverseCellQuadratureWeights[cellNode] = 1.0;
-    }
-    auto view                         = tables.getView();
-    view.inversePicardOperator        = inversePicardOperator;
-    view.inverseCellQuadratureWeights = inverseCellQuadratureWeights;
+    auto view                  = tables.getView();
+    view.inversePicardOperator = inversePicardOperator;
     return view;
   }
 
@@ -550,7 +544,7 @@ namespace {
       return stateValue;
     }
     const double source        = (1.0 + value) * cellState[cellNode * NumberOfData + NumberOfUnknowns];
-    const double rightHandSide = getUpdateSizeAt(tables, timeNode, cellNode) * source;
+    const double rightHandSide = getUpdateSizeAt(tables, timeNode) * source;
     return stateValue + rightHandSide;
   }
 
@@ -583,8 +577,8 @@ namespace {
   using SinglePrecisionTables = exahype2::dg::unittests::SinglePrecisionBasisTableSet;
 
   /**
-   * Returns single-precision copies of the basis tables with the identity as inverse Picard operator and unit inverse
-   * cell weights, like getTablesWithIdentityPicardOperator().
+   * Returns single-precision copies of the basis tables with the identity as inverse Picard operator, like
+   * getTablesWithIdentityPicardOperator().
    */
   SinglePrecisionTables getSinglePrecisionTablesWithIdentityPicardOperator(const Tables& tables) {
     SinglePrecisionTables copies(tables);
@@ -705,7 +699,7 @@ namespace {
           averagedSource += tables.quadratureWeights[timeNode] * (source - firstSource);
           VALIDATE_NUMERICAL_EQUALS(
             scratch[Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride + unknown],
-            getUpdateSizeAt(tables, timeNode, cellNode) * source,
+            getUpdateSizeAt(tables, timeNode) * source,
             timeNode,
             cellNode,
             unknown
@@ -957,7 +951,7 @@ UNIT_TEST("Every time slice of the right-hand side starts from zero and keeps it
         PicardTolerance
       );
 
-      THEN("Every time slice stores the quadrature of its own source and every padding lane stores zero") {
+      THEN("Every time slice stores its own source times its time weight and every padding lane stores zero") {
         for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
             const int    spaceTimeNode     = timeNode * CellLayout::NodesPerCell + cellNode;
@@ -966,7 +960,7 @@ UNIT_TEST("Every time slice of the right-hand side starts from zero and keeps it
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(
                 scratch[firstEntry + unknown],
-                getUpdateSizeAt(tables, timeNode, cellNode) * (1.0 + unknown) * auxiliaryVariable,
+                getUpdateSizeAt(tables, timeNode) * (1.0 + unknown) * auxiliaryVariable,
                 timeNode,
                 cellNode,
                 unknown
@@ -1043,13 +1037,13 @@ UNIT_TEST("A flux that grows linearly subtracts its exact divergence from every 
         PicardTolerance
       );
 
-      THEN("Every time slice stores the weighted negated divergence and every padding lane stores zero") {
+      THEN("Every time slice stores the negated divergence times its time weight and every padding lane stores zero") {
         const auto inverseCellSize = getInverseCellSize();
         for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
             const int    spaceTimeNode = timeNode * CellLayout::NodesPerCell + cellNode;
             const int    firstEntry    = Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride;
-            const double weight        = tables.quadratureWeights[timeNode] * tables.cellQuadratureWeights[cellNode];
+            const double weight        = tables.quadratureWeights[timeNode];
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               double expected = 0.0;
               for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -1112,9 +1106,7 @@ UNIT_TEST("A Picard sweep measures the squared distance of the new from the prev
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
     double       inversePicardOperator[OperatorEntries];
-    double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
-    const auto   identityTables =
-      getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
+    const auto   identityTables = getTablesWithIdentityPicardOperator(tables, inversePicardOperator);
 
     double cellState[CellStateSize] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
@@ -1195,10 +1187,8 @@ UNIT_TEST("An iterate above the divergence bound reports a diverged Picard itera
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
     double       inversePicardOperator[OperatorEntries];
-    double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
-    const auto   identityTables =
-      getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
-    double cellState[CellStateSize] = {};
+    const auto   identityTables           = getTablesWithIdentityPicardOperator(tables, inversePicardOperator);
+    double       cellState[CellStateSize] = {};
 
     WHEN("The auxiliary variable of the first node is 1e30 and the predictor runs") {
       cellState[NumberOfUnknowns] = 1e30;
@@ -1226,10 +1216,8 @@ UNIT_TEST("An iterate that is not a number reports a diverged Picard iteration")
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
     double       inversePicardOperator[OperatorEntries];
-    double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
-    const auto   identityTables =
-      getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
-    double cellState[CellStateSize] = {};
+    const auto   identityTables           = getTablesWithIdentityPicardOperator(tables, inversePicardOperator);
+    double       cellState[CellStateSize] = {};
 
     WHEN("The auxiliary variable of the first node is not a number and the predictor runs") {
       cellState[NumberOfUnknowns] = std::numeric_limits<double>::quiet_NaN();
@@ -1257,11 +1245,9 @@ UNIT_TEST("An iterate whose squared change lies between the largest float and 1e
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     using SinglePrecisionPredictor =
       exahype2::dg::ader::NonlinearPredictor<SinglePrecisionAuxiliaryVariableSourceSolver, float>;
-    const Tables tables;
-    double       inversePicardOperator[OperatorEntries];
-    double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
-    const auto   identityTables =
-      getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
+    const Tables                tables;
+    double                      inversePicardOperator[OperatorEntries];
+    const auto                  identityTables = getTablesWithIdentityPicardOperator(tables, inversePicardOperator);
     const SinglePrecisionTables singlePrecisionTables = getSinglePrecisionTablesWithIdentityPicardOperator(tables);
 
     double unitCellState[CellStateSize] = {};
@@ -1519,7 +1505,7 @@ UNIT_TEST("The gradient and the source of every time node read the iterate of th
               averagedSource += tables.quadratureWeights[timeNode] * (source - firstSource);
               VALIDATE_NUMERICAL_EQUALS(
                 scratch[Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride + unknown],
-                getUpdateSizeAt(tables, timeNode, cellNode) * source,
+                getUpdateSizeAt(tables, timeNode) * source,
                 timeNode,
                 cellNode,
                 unknown
@@ -1663,9 +1649,7 @@ UNIT_TEST("The state average overwrites the first time slice and leaves the late
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
     double       inversePicardOperator[OperatorEntries];
-    double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
-    const auto   identityTables =
-      getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
+    const auto   identityTables = getTablesWithIdentityPicardOperator(tables, inversePicardOperator);
 
     double cellState[CellStateSize];
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
@@ -2114,9 +2098,7 @@ UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the
     constexpr int    LastNode             = CellLayout::NodesPerCell - 1;
     const Tables     tables;
     double           inversePicardOperator[OperatorEntries];
-    double           inverseCellQuadratureWeights[CellLayout::NodesPerCell];
-    const auto       identityTables =
-      getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
+    const auto       identityTables = getTablesWithIdentityPicardOperator(tables, inversePicardOperator);
 
     // An auxiliary variable of 1e-20 updates the unknowns by less than the rounding distance of
     // eight. One of 1e-10 updates them by more than that distance and by less than 1e-7.
@@ -2170,10 +2152,8 @@ UNIT_TEST("A tiny first update compares against a squared tolerance of its own s
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
     double       inversePicardOperator[OperatorEntries];
-    double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
-    const auto   identityTables =
-      getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
-    double cellState[CellStateSize] = {};
+    const auto   identityTables           = getTablesWithIdentityPicardOperator(tables, inversePicardOperator);
+    double       cellState[CellStateSize] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cellState[cellNode * NumberOfData + NumberOfUnknowns] = 0x1p-500;
     }
