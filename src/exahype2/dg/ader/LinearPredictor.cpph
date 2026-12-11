@@ -672,21 +672,21 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDe
     return;
   }
 
-  TimePrecision weights[NodesPerAxis];
+  TimePrecision basisDerivativesAtStart[NodesPerAxis];
   for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
-    weights[timeNode] = static_cast<TimePrecision>(leftFaceCoefficients[timeNode]);
+    basisDerivativesAtStart[timeNode] = static_cast<TimePrecision>(leftFaceCoefficients[timeNode]);
   }
   for (int derivative = 0; derivative < order; derivative++) {
-    TimePrecision nextWeights[NodesPerAxis];
+    TimePrecision nextBasisDerivatives[NodesPerAxis];
     for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
-      nextWeights[timeNode] = static_cast<TimePrecision>(0);
+      nextBasisDerivatives[timeNode] = static_cast<TimePrecision>(0);
       for (int node = 0; node < NodesPerAxis; node++) {
-        nextWeights[timeNode] +=
-          weights[node] * static_cast<TimePrecision>(derivativeOperator[node * NodesPerAxis + timeNode]);
+        nextBasisDerivatives[timeNode] += basisDerivativesAtStart[node]
+          * static_cast<TimePrecision>(derivativeOperator[node * NodesPerAxis + timeNode]);
       }
     }
     for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
-      weights[timeNode] = nextWeights[timeNode] / static_cast<TimePrecision>(timeStepSize);
+      basisDerivativesAtStart[timeNode] = nextBasisDerivatives[timeNode] / static_cast<TimePrecision>(timeStepSize);
     }
   }
 
@@ -698,7 +698,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDe
         const int entry = cellNode * CellLayout::PaddedNumberOfData + unknown;
         state[entry]    = static_cast<ComputePrecision>(
           static_cast<TimePrecision>(state[entry])
-          + weights[timeNode] * static_cast<TimePrecision>(pointSourceValues[sample + unknown])
+          + basisDerivativesAtStart[timeNode] * static_cast<TimePrecision>(pointSourceValues[sample + unknown])
         );
       }
     }
