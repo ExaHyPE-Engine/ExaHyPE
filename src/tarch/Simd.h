@@ -63,6 +63,15 @@ namespace tarch::simd {
   }
 
   /**
+   * Whether a loop of TripCount iterations over values of type T is shorter than one vector or has
+   * at most two iterations. Clang vectorises such a loop only if it may unroll it completely.
+   */
+  template <int VectorBytes, typename T, int TripCount>
+  constexpr bool isShortSimdLoop() {
+    return TripCount < lanesOf<VectorBytes, T>() or TripCount <= 2;
+  }
+
+  /**
    * The unroll count of SIMD_FOR_UNROLL_IF_SHORT. A count of at least the trip count unrolls
    * completely, a count of one forbids unrolling.
    *
@@ -75,12 +84,20 @@ namespace tarch::simd {
    */
   template <int VectorBytes, typename T, int TripCount>
   constexpr int unrollCountIfShortOf() {
-    constexpr int  Lanes = lanesOf<VectorBytes, T>();
-    constexpr bool Short = TripCount < Lanes or TripCount <= 2;
-    if (Short) {
+    constexpr int Lanes = lanesOf<VectorBytes, T>();
+    if (isShortSimdLoop<VectorBytes, T, TripCount>()) {
       return TripCount > 2 ? TripCount : 2;
     }
     return VectorBytes <= 16 ? (TripCount + Lanes - 1) / Lanes : 1;
+  }
+
+  /**
+   * The unroll count of SIMD_FOR_NO_UNROLL: a short loop unrolls completely as in
+   * unrollCountIfShortOf(), a longer loop does not unroll.
+   */
+  template <int VectorBytes, typename T, int TripCount>
+  constexpr int noUnrollCountOf() {
+    return isShortSimdLoop<VectorBytes, T, TripCount>() ? unrollCountIfShortOf<VectorBytes, T, TripCount>() : 1;
   }
 
   /**
@@ -139,6 +156,12 @@ namespace tarch {
   constexpr int SimdUnrollCountIfShort = simd::unrollCountIfShortOf<PEANO_VECTOR_BYTES, T, TripCount>();
 
   /**
+   * The unroll count of SIMD_FOR_NO_UNROLL() on the target.
+   */
+  template <typename T, int TripCount>
+  constexpr int SimdNoUnrollCount = simd::noUnrollCountOf<PEANO_VECTOR_BYTES, T, TripCount>();
+
+  /**
    * Whether count values of type T fill whole vectors of the padding of the target, see
    * simd::fitsTheLanes() and getPaddingVectorBytes(). Every count does in a build with a GPU backend.
    */
@@ -149,14 +172,16 @@ namespace tarch {
 } // namespace tarch
 
 /**
- * SIMD_FOR(T, TripCount, clauses...) and SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, clauses...)
- * annotate the loop that follows them as a SIMD loop, i.e. one we wish to vectorise.
- * T is the element type that sets the padding of the arrays of the loop, TripCount is the number
- * of iterations of the loop.
- * Further OpenMP clauses such as aligned() or reduction() follow.
+ * The following macros annotate the loop that follows them as a SIMD loop, i.e. one we wish to
+ * vectorise. They take (T, TripCount, clauses...): T is the element type that sets the padding of
+ * the arrays of the loop, TripCount is the number of iterations of the loop. Further OpenMP
+ * clauses such as aligned() or reduction() follow.
  *
- * Both macros request `omp simd` with simdlen tarch::SimdLength<T, TripCount>, i.e. the lanes of T
+ * All three request `omp simd` with simdlen tarch::SimdLength<T, TripCount>, i.e. the lanes of T
  * but never more than the loop has iterations. SIMD_FOR() leaves unrolling up to the compiler.
+ * SIMD_FOR_NO_UNROLL() forbids unrolling in Clang-based host compilers, so the loop reaches the
+ * vectoriser as a loop and keeps the independence of its iterations. A short loop still unrolls
+ * completely, as in SIMD_FOR_UNROLL_IF_SHORT().
  * SIMD_FOR_UNROLL_IF_SHORT() also fixes the unrolling in Clang-based host compilers, icpx
  * included: it unrolls a loop that is shorter than one vector of T or has at most two iterations
  * completely. A longer loop unrolls by its number of vector iterations with 16-byte vectors and
@@ -170,6 +195,8 @@ namespace tarch {
  *
  * Which macro to use:
  * - If an outer loop body holds little else than the inner loop: use SIMD_FOR_UNROLL_IF_SHORT().
+ * - If the loop reads and writes through pointers that may overlap, e.g. in place: use
+ *   SIMD_FOR_NO_UNROLL(). Unrolled, the compiler would have to prove that they do not overlap.
  * - If an outer loop also calls a function or writes into an array that the SIMD loop then reads:
  *   use SIMD_FOR(). The operation blocks vectorisation on the enclosing loop, and the compiler's
  *   own unrolling keeps the values written in registers instead of reloading them.
@@ -179,10 +206,11 @@ namespace tarch {
  * Use it on an outer loop if the inner loop should be the one vectorised. Arrays that every
  * iteration overwrites need private().
  *
- * All three macros are empty in a build with PEANO_WITH_FPE and in the spir64 device pass.
+ * All four macros are empty in a build with PEANO_WITH_FPE and in the spir64 device pass.
  */
 #if defined(PEANO_WITH_FPE) or defined(__SPIR__) or defined(__SPIRV__)
 #define SIMD_FOR(T, TripCount, ...)
+#define SIMD_FOR_NO_UNROLL(T, TripCount, ...)
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...)
 #define NO_SIMD_FOR(...)
 #else
@@ -198,9 +226,12 @@ namespace tarch {
     defined(__CUDA_ARCH__) or defined(__HIP_DEVICE_COMPILE__) or defined(__NVPTX__) or defined(__AMDGCN__) \
     or defined(__SYCL_DEVICE_ONLY__) \
   )
+#define SIMD_FOR_NO_UNROLL(T, TripCount, ...) \
+  SIMD_FOR(T, TripCount, __VA_ARGS__) _PRAGMA(unroll::tarch::SimdNoUnrollCount<T, TripCount>)
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...) \
   SIMD_FOR(T, TripCount, __VA_ARGS__) _PRAGMA(unroll::tarch::SimdUnrollCountIfShort<T, TripCount>)
 #else
+#define SIMD_FOR_NO_UNROLL(T, TripCount, ...) SIMD_FOR(T, TripCount, __VA_ARGS__)
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...) SIMD_FOR(T, TripCount, __VA_ARGS__)
 #endif
 #endif

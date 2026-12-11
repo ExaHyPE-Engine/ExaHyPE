@@ -424,7 +424,7 @@ exahype2::dg::differentiateAlongAxis(
   // registers. A compiler vectorises the innermost loop only. The unroll hints unroll the loops over
   // the nodes up to the node count of the highest ADER-DG order.
   constexpr int DifferenceSlots = NumberOfNodes > 1 ? NumberOfNodes - 1 : 1;
-  SIMD_FOR(ComputePrecision, NumberOfEntries)
+  SIMD_FOR_NO_UNROLL(ComputePrecision, NumberOfEntries)
   for (int entry = 0; entry < NumberOfEntries; entry++) {
     const ComputePrecision reference = values[entry];
     ComputePrecision       differences[DifferenceSlots];
