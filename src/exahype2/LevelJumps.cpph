@@ -19,6 +19,29 @@ exahype2::containsIntermediateFace(
 }
 
 /**
+ * Runs operation on every level jump in levelJumps, launching one team per level jump when
+ * operation satisfies RunsLevelJumpInTeam and one work item per level jump otherwise.
+ */
+template <typename Operation>
+INLINE_METHOD void
+exahype2::dispatchLevelJumps(const tarch::Span<const peano4::LevelJump> levelJumps, const Operation& operation) {
+  if (levelJumps.isEmpty()) {
+    return;
+  }
+  if constexpr (exahype2::RunsLevelJumpInTeam<Operation>) {
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::TeamRange(levelJumps.size, Operation::getTeamThreads(), Operation::getTeamScratchBytes()),
+      exahype2::ForEachLevelJumpInTeam<Operation>{levelJumps, operation}
+    );
+  } else {
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::Range(levelJumps.size),
+      exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
+    );
+  }
+}
+
+/**
  * Runs operation on the level jumps of the given adjacency in one dispatch per run of levels from
  * the coarsest run down. A level with an intermediate face is the coarsest level of its run. The
  * level jumps of such a level read the intermediate faces that the level jumps one level coarser
@@ -38,13 +61,7 @@ exahype2::interpolateCoarseFaces(
       continue;
     }
     ASSERTION(firstLevel < level, firstLevel, level);
-    const auto levelJumps = cellConnectivity.onDevice().getLevelJumps(adjacency, firstLevel, level - 1);
-    if (not levelJumps.isEmpty()) {
-      tarch::accelerator::parallelFor(
-        tarch::accelerator::Range(levelJumps.size),
-        exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
-      );
-    }
+    exahype2::dispatchLevelJumps(cellConnectivity.onDevice().getLevelJumps(adjacency, firstLevel, level - 1), operation);
     firstLevel = level;
   }
 }
@@ -67,13 +84,7 @@ exahype2::restrictFineFaces(
       continue;
     }
     ASSERTION(level <= lastLevel, level, lastLevel);
-    const auto levelJumps = cellConnectivity.onDevice().getLevelJumps(adjacency, level, lastLevel);
-    if (not levelJumps.isEmpty()) {
-      tarch::accelerator::parallelFor(
-        tarch::accelerator::Range(levelJumps.size),
-        exahype2::ForEachLevelJump<Operation>{levelJumps, operation}
-      );
-    }
+    exahype2::dispatchLevelJumps(cellConnectivity.onDevice().getLevelJumps(adjacency, level, lastLevel), operation);
     lastLevel = level - 1;
   }
 }
@@ -96,5 +107,14 @@ template <typename Operation>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::ForEachLevelJump<Operation>::operator()(const int entry) const {
   operation(levelJumps[entry]);
+}
+
+template <typename Operation>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::ForEachLevelJumpInTeam<Operation>::operator()(
+  const int                             entry,
+  const tarch::accelerator::TeamHandle& team
+) const {
+  operation(levelJumps[entry], team);
 }
 TARGET_DECLARE_END

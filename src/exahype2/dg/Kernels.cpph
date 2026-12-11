@@ -14,6 +14,86 @@
 #include "tarch/Assertions.h"
 #include "tarch/la/ScalarOperations.h"
 
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::InterpolateFaceStateHalves<Derived, ComputePrecision>::getTeamThreads() {
+  return tarch::accelerator::getTeamThreads(peano4::SubfacesPerFace * NodesPerFace * NumberOfData);
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::InterpolateFaceStateHalves<Derived, ComputePrecision>::getTeamScratchBytes() {
+  return ScratchBytes;
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::getTeamThreads() {
+  return tarch::accelerator::getTeamThreads(peano4::SubfacesPerFace * NodesPerFace * NumberOfData);
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::getTeamScratchBytes() {
+  return ScratchBytes;
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>::getTeamThreads() {
+  return tarch::accelerator::getTeamThreads(NodesPerFace * NumberOfUnknowns);
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>::getTeamScratchBytes() {
+  return ScratchBytes;
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::RestrictStateHalves<Derived, ComputePrecision>::getTeamThreads() {
+  return tarch::accelerator::getTeamThreads(NodesPerFace * NumberOfData);
+}
+
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD int
+exahype2::dg::RestrictStateHalves<Derived, ComputePrecision>::getTeamScratchBytes() {
+  return ScratchBytes;
+}
+
+template <typename Operation>
+INLINE_METHOD int
+exahype2::dg::ForLevelJumpOnPlane<Operation>::getTeamThreads()
+  requires exahype2::RunsLevelJumpInTeam<Operation>
+{
+  return Operation::getTeamThreads();
+}
+
+template <typename Operation>
+INLINE_METHOD int
+exahype2::dg::ForLevelJumpOnPlane<Operation>::getTeamScratchBytes()
+  requires exahype2::RunsLevelJumpInTeam<Operation>
+{
+  return Operation::getTeamScratchBytes();
+}
+
+template <typename Operation>
+INLINE_METHOD int
+exahype2::dg::ForOwnedLevelJump<Operation>::getTeamThreads()
+  requires exahype2::RunsLevelJumpInTeam<Operation>
+{
+  return Operation::getTeamThreads();
+}
+
+template <typename Operation>
+INLINE_METHOD int
+exahype2::dg::ForOwnedLevelJump<Operation>::getTeamScratchBytes()
+  requires exahype2::RunsLevelJumpInTeam<Operation>
+{
+  return Operation::getTeamScratchBytes();
+}
+
 TARGET_DECLARE
 /**
  * Returns the half a cell writes on its face faceNumber.
@@ -285,36 +365,130 @@ exahype2::dg::ProjectSolutionOntoPlane<Derived, StoragePrecision, ComputePrecisi
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::InterpolateFaceStateHalves<Derived, ComputePrecision>::operator()(
-  const peano4::LevelJump& levelJump
+  const peano4::LevelJump&              levelJump,
+  const tarch::accelerator::TeamHandle& team
 ) const {
-  constexpr int                 StateElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
-  const ComputePrecision* const coarseState =
-    faceStates.getChunk(levelJump.coarseFace) + levelJump.coarseSide * StateElementsPerFace;
-  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
-    exahype2::dg::interpolateFace<NodesPerAxis, NumberOfData>(
-      coarseState,
-      faceStates.getChunk(levelJump.fineFaces[subface]) + levelJump.coarseSide * StateElementsPerFace,
+  constexpr int StateElementsPerFace = NodesPerFace * NumberOfData;
+  constexpr int EntriesPerInterval   = NodesPerAxis * NodesPerAxis;
+  const int     thread               = tarch::accelerator::getThreadOfTeam(team);
+  const int     threads              = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int     half                 = levelJump.coarseSide * StateElementsPerFace;
+  const ComputePrecision* const coarseState    = faceStates.getChunk(levelJump.coarseFace) + half;
+  const ComputePrecision* const coarseFaces[1] = {coarseState};
+
+  double* const scratch             = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
+  double* const referencesAndBounds = scratch + 1;
+  if (thread == 0) {
+    scratch[0] = exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
       prolongationMatrix,
-      subface
+      peano4::SubdivisionFactor * EntriesPerInterval
     );
+  }
+  tarch::accelerator::teamBarrier(team);
+  const double largestWeight = scratch[0];
+  for (int value = thread; value < NumberOfData; value += threads) {
+    exahype2::dg::storeReferenceAndBoundOfTransferTerm<NumberOfData>(
+      coarseFaces,
+      1,
+      NodesPerFace,
+      largestWeight,
+      value,
+      referencesAndBounds
+    );
+  }
+  tarch::accelerator::teamBarrier(team);
+  for (int item = thread; item < peano4::SubfacesPerFace * StateElementsPerFace; item += threads) {
+    const int subface = item / StateElementsPerFace;
+    const int element = item % StateElementsPerFace;
+    faceStates.getChunk(levelJump.fineFaces[subface])[half + element] =
+      exahype2::dg::interpolateFaceEntry<NodesPerAxis, NumberOfData>(
+        coarseState,
+        prolongationMatrix,
+        referencesAndBounds,
+        subface,
+        element / NumberOfData,
+        element % NumberOfData
+      );
   }
 }
 
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::operator()(const peano4::LevelJump& levelJump) const {
-  constexpr int                 FluxElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
-  const ComputePrecision* const coarseFlux =
-    faceFluxes.getChunk(levelJump.coarseFace) + levelJump.coarseSide * FluxElementsPerFace;
-  InterpolateFaceStateHalves<Derived, ComputePrecision>{faceStates, prolongationMatrix}(levelJump);
-  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
-    const int fineFace = levelJump.fineFaces[subface];
-    exahype2::dg::interpolateFace<NodesPerAxis, NumberOfUnknowns>(
-      coarseFlux,
-      faceFluxes.getChunk(fineFace) + levelJump.coarseSide * FluxElementsPerFace,
+exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::operator()(
+  const peano4::LevelJump&              levelJump,
+  const tarch::accelerator::TeamHandle& team
+) const {
+  constexpr int StateElementsPerFace = NodesPerFace * NumberOfData;
+  constexpr int FluxElementsPerFace  = NodesPerFace * NumberOfUnknowns;
+  constexpr int EntriesPerInterval   = NodesPerAxis * NodesPerAxis;
+  const int     thread               = tarch::accelerator::getThreadOfTeam(team);
+  const int     threads              = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int     stateHalf            = levelJump.coarseSide * StateElementsPerFace;
+  const int     fluxHalf             = levelJump.coarseSide * FluxElementsPerFace;
+  const ComputePrecision* const coarseState     = faceStates.getChunk(levelJump.coarseFace) + stateHalf;
+  const ComputePrecision* const coarseFlux      = faceFluxes.getChunk(levelJump.coarseFace) + fluxHalf;
+  const ComputePrecision* const coarseStates[1] = {coarseState};
+  const ComputePrecision* const coarseFluxes[1] = {coarseFlux};
+
+  double* const scratch                  = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
+  double* const stateReferencesAndBounds = scratch + 1;
+  double* const fluxReferencesAndBounds =
+    stateReferencesAndBounds + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>;
+  if (thread == 0) {
+    scratch[0] = exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
       prolongationMatrix,
-      subface
+      peano4::SubdivisionFactor * EntriesPerInterval
     );
+  }
+  tarch::accelerator::teamBarrier(team);
+  const double largestWeight = scratch[0];
+  for (int index = thread; index < NumberOfData + NumberOfUnknowns; index += threads) {
+    if (index < NumberOfData) {
+      exahype2::dg::storeReferenceAndBoundOfTransferTerm<NumberOfData>(
+        coarseStates,
+        1,
+        NodesPerFace,
+        largestWeight,
+        index,
+        stateReferencesAndBounds
+      );
+    } else {
+      exahype2::dg::storeReferenceAndBoundOfTransferTerm<NumberOfUnknowns>(
+        coarseFluxes,
+        1,
+        NodesPerFace,
+        largestWeight,
+        index - NumberOfData,
+        fluxReferencesAndBounds
+      );
+    }
+  }
+  tarch::accelerator::teamBarrier(team);
+  for (int item = thread; item < peano4::SubfacesPerFace * StateElementsPerFace; item += threads) {
+    const int subface = item / StateElementsPerFace;
+    const int element = item % StateElementsPerFace;
+    faceStates.getChunk(levelJump.fineFaces[subface])[stateHalf + element] =
+      exahype2::dg::interpolateFaceEntry<NodesPerAxis, NumberOfData>(
+        coarseState,
+        prolongationMatrix,
+        stateReferencesAndBounds,
+        subface,
+        element / NumberOfData,
+        element % NumberOfData
+      );
+  }
+  for (int item = thread; item < peano4::SubfacesPerFace * FluxElementsPerFace; item += threads) {
+    const int subface = item / FluxElementsPerFace;
+    const int element = item % FluxElementsPerFace;
+    faceFluxes.getChunk(levelJump.fineFaces[subface])[fluxHalf + element] =
+      exahype2::dg::interpolateFaceEntry<NodesPerAxis, NumberOfUnknowns>(
+        coarseFlux,
+        prolongationMatrix,
+        fluxReferencesAndBounds,
+        subface,
+        element / NumberOfUnknowns,
+        element % NumberOfUnknowns
+      );
   }
 }
 
@@ -1110,59 +1284,146 @@ exahype2::dg::ApplyBoundaryConditions<Derived, ComputePrecision>::operator()(con
 
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>::operator()(const peano4::LevelJump& levelJump) const {
-  constexpr int           FluxElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
-  const int               fineSide            = 1 - levelJump.coarseSide;
-  const ComputePrecision* fine[peano4::SubfacesPerFace];
-  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
+exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>::operator()(
+  const peano4::LevelJump&              levelJump,
+  const tarch::accelerator::TeamHandle& team
+) const {
+  constexpr int FluxElementsPerFace = NodesPerFace * NumberOfUnknowns;
+  constexpr int EntriesPerInterval  = NodesPerAxis * NodesPerAxis;
+  const int     thread              = tarch::accelerator::getThreadOfTeam(team);
+  const int     threads             = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int     fineSide            = 1 - levelJump.coarseSide;
+
+  double* const                  scratch             = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
+  double* const                  referencesAndBounds = scratch + 1;
+  const ComputePrecision** const fine                = reinterpret_cast<const ComputePrecision**>(scratch + ScratchDoubles);
+  if (thread == 0) {
+    scratch[0] = exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
+      restrictionMatrix,
+      peano4::SubdivisionFactor * EntriesPerInterval
+    );
+  }
+  for (int subface = thread; subface < peano4::SubfacesPerFace; subface += threads) {
     const int fineFace = levelJump.fineFaces[subface];
     const int half =
       cellConnectivity.getFaceKind(fineFace) == peano4::FaceKind::Hanging ? levelJump.coarseSide : fineSide;
     fine[subface] = faceFluxes.getChunk(fineFace) + half * FluxElementsPerFace;
   }
-  exahype2::dg::restrictFace<NodesPerAxis, NumberOfUnknowns>(
-    fine,
-    faceFluxes.getChunk(levelJump.coarseFace) + fineSide * FluxElementsPerFace,
-    restrictionMatrix
-  );
+  tarch::accelerator::teamBarrier(team);
+  const double largestWeight = scratch[0];
+  for (int value = thread; value < NumberOfUnknowns; value += threads) {
+    exahype2::dg::storeReferenceAndBoundOfTransferTerm<NumberOfUnknowns>(
+      fine,
+      peano4::SubfacesPerFace,
+      NodesPerFace,
+      largestWeight,
+      value,
+      referencesAndBounds
+    );
+  }
+  tarch::accelerator::teamBarrier(team);
+  ComputePrecision* const coarseFlux = faceFluxes.getChunk(levelJump.coarseFace) + fineSide * FluxElementsPerFace;
+  for (int item = thread; item < FluxElementsPerFace; item += threads) {
+    coarseFlux[item] = exahype2::dg::restrictFaceEntry<NodesPerAxis, NumberOfUnknowns>(
+      fine,
+      restrictionMatrix,
+      referencesAndBounds,
+      item / NumberOfUnknowns,
+      item % NumberOfUnknowns
+    );
+  }
 }
 
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::RestrictStateHalves<Derived, ComputePrecision>::operator()(const peano4::LevelJump& levelJump) const {
-  constexpr int StateElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfData;
+exahype2::dg::RestrictStateHalves<Derived, ComputePrecision>::operator()(
+  const peano4::LevelJump&              levelJump,
+  const tarch::accelerator::TeamHandle& team
+) const {
+  constexpr int StateElementsPerFace = NodesPerFace * NumberOfData;
+  constexpr int EntriesPerInterval   = NodesPerAxis * NodesPerAxis;
   ASSERTION(levelJump.coarseSide == 0 or levelJump.coarseSide == 1, levelJump.coarseSide);
   ASSERTION(restrictionMatrix != nullptr);
-  const int               fineSide = 1 - levelJump.coarseSide;
-  const ComputePrecision* fine[peano4::SubfacesPerFace];
-  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
+  const int thread   = tarch::accelerator::getThreadOfTeam(team);
+  const int threads  = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int fineSide = 1 - levelJump.coarseSide;
+
+  double* const                  scratch             = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
+  double* const                  referencesAndBounds = scratch + 1;
+  const ComputePrecision** const fine                = reinterpret_cast<const ComputePrecision**>(scratch + ScratchDoubles);
+  if (thread == 0) {
+    scratch[0] = exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
+      restrictionMatrix,
+      peano4::SubdivisionFactor * EntriesPerInterval
+    );
+  }
+  for (int subface = thread; subface < peano4::SubfacesPerFace; subface += threads) {
     fine[subface] = faceStates.getChunk(levelJump.fineFaces[subface]) + fineSide * StateElementsPerFace;
   }
-  exahype2::dg::restrictFace<NodesPerAxis, NumberOfData>(
-    fine,
-    faceStates.getChunk(levelJump.coarseFace) + fineSide * StateElementsPerFace,
-    restrictionMatrix
-  );
+  tarch::accelerator::teamBarrier(team);
+  const double largestWeight = scratch[0];
+  for (int value = thread; value < NumberOfData; value += threads) {
+    exahype2::dg::storeReferenceAndBoundOfTransferTerm<NumberOfData>(
+      fine,
+      peano4::SubfacesPerFace,
+      NodesPerFace,
+      largestWeight,
+      value,
+      referencesAndBounds
+    );
+  }
+  tarch::accelerator::teamBarrier(team);
+  ComputePrecision* const coarseState = faceStates.getChunk(levelJump.coarseFace) + fineSide * StateElementsPerFace;
+  for (int item = thread; item < StateElementsPerFace; item += threads) {
+    coarseState[item] = exahype2::dg::restrictFaceEntry<NodesPerAxis, NumberOfData>(
+      fine,
+      restrictionMatrix,
+      referencesAndBounds,
+      item / NumberOfData,
+      item % NumberOfData
+    );
+  }
+}
+
+template <typename Operation>
+INLINE_METHOD GPU_CALLABLE_METHOD bool
+exahype2::dg::ForLevelJumpOnPlane<Operation>::isOnPlane(const peano4::LevelJump& levelJump) const {
+  constexpr double PlaneTolerance = 1.0e-8;
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+  const int face = levelJump.coarseFace;
+  return cellConnectivity.getFaceNormal(face) == normal
+    and std::abs(cellConnectivity.getFaceCentre(face, normal) - position)
+      <= PlaneTolerance * cellConnectivity.getFaceWidth(face, normal);
 }
 
 template <typename Operation>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::ForLevelJumpOnPlane<Operation>::operator()(const peano4::LevelJump& levelJump) const {
-  constexpr double PlaneTolerance = 1.0e-8;
-  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
-  const int face = levelJump.coarseFace;
-  if (
-    cellConnectivity.getFaceNormal(face) == normal
-    and std::abs(cellConnectivity.getFaceCentre(face, normal) - position)
-      <= PlaneTolerance * cellConnectivity.getFaceWidth(face, normal)
-  ) {
+exahype2::dg::ForLevelJumpOnPlane<Operation>::operator()(const peano4::LevelJump& levelJump) const
+  requires(not exahype2::RunsLevelJumpInTeam<Operation>)
+{
+  if (isOnPlane(levelJump)) {
     operation(levelJump);
   }
 }
 
 template <typename Operation>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::ForOwnedLevelJump<Operation>::operator()(const peano4::LevelJump& levelJump) const {
+exahype2::dg::ForLevelJumpOnPlane<Operation>::operator()(
+  const peano4::LevelJump&              levelJump,
+  const tarch::accelerator::TeamHandle& team
+) const
+  requires exahype2::RunsLevelJumpInTeam<Operation>
+{
+  if (isOnPlane(levelJump)) {
+    operation(levelJump, team);
+  }
+}
+
+template <typename Operation>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::dg::ForOwnedLevelJump<Operation>::operator()(const peano4::LevelJump& levelJump) const
+  requires(not exahype2::RunsLevelJumpInTeam<Operation>)
+{
   ASSERTION(
     levelJump.coarseFace >= 0 and levelJump.coarseFace < ownsCoarseSideOfFace.size,
     levelJump.coarseFace,
@@ -1170,6 +1431,24 @@ exahype2::dg::ForOwnedLevelJump<Operation>::operator()(const peano4::LevelJump& 
   );
   if (ownsCoarseSideOfFace[levelJump.coarseFace] != 0) {
     operation(levelJump);
+  }
+}
+
+template <typename Operation>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::dg::ForOwnedLevelJump<Operation>::operator()(
+  const peano4::LevelJump&              levelJump,
+  const tarch::accelerator::TeamHandle& team
+) const
+  requires exahype2::RunsLevelJumpInTeam<Operation>
+{
+  ASSERTION(
+    levelJump.coarseFace >= 0 and levelJump.coarseFace < ownsCoarseSideOfFace.size,
+    levelJump.coarseFace,
+    ownsCoarseSideOfFace.size
+  );
+  if (ownsCoarseSideOfFace[levelJump.coarseFace] != 0) {
+    operation(levelJump, team);
   }
 }
 

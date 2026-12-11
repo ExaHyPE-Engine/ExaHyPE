@@ -170,6 +170,7 @@ exahype2::dg::computeReferencesAndBoundsOfTransferTerms(
   ASSERTION(numberOfArrays > 0, numberOfArrays);
   ASSERTION(nodesPerArray > 0, nodesPerArray);
   ASSERTION(std::isfinite(largestWeight) and largestWeight >= 0.0, largestWeight);
+  ASSERTION(arrays[0] != nullptr);
   double smallest[Values];
   double largest[Values];
   for (int value = 0; value < Values; value++) {
@@ -1312,18 +1313,11 @@ exahype2::dg::interpolateFace(
   static_assert(NodesPerAxis > 0 and Values > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
+  constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
   ASSERTION(coarseFace != nullptr);
   ASSERTION(fineFace != nullptr);
   ASSERTION(prolongationMatrix1D != nullptr);
-  ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
 
-  const double* const firstMatrix =
-    prolongationMatrix1D + static_cast<std::ptrdiff_t>(subface % SubdivisionFactor) * EntriesPerInterval;
-#if DIMENSIONS == 3
-  const double* const secondMatrix =
-    prolongationMatrix1D + static_cast<std::ptrdiff_t>(subface / SubdivisionFactor) * EntriesPerInterval;
-#endif
-  constexpr int  NodesPerFace   = peano4::power(NodesPerAxis, DIMENSIONS - 1);
   const T* const coarseFaces[1] = {coarseFace};
   double         reference[Values];
   double         bound[Values];
@@ -1340,48 +1334,121 @@ exahype2::dg::interpolateFace(
       SubdivisionFactor * EntriesPerInterval
     )
   );
-  tarch::la::FixedPointSum<NodesPerFace + 1> emptySums[Values];
+  double referencesAndBounds[exahype2::dg::ReferencesAndBoundsEntries<Values>];
   for (int value = 0; value < Values; value++) {
-    emptySums[value].clear(bound[value]);
+    referencesAndBounds[value]              = reference[value];
+    referencesAndBounds[Values + value]     = bound[value];
+    referencesAndBounds[2 * Values + value] = varies[value] ? 1.0 : 0.0;
   }
-#if DIMENSIONS == 2
-  for (int fineNode = 0; fineNode < NodesPerAxis; fineNode++) {
+  for (int fineNode = 0; fineNode < NodesPerFace; fineNode++) {
     for (int value = 0; value < Values; value++) {
-      auto sum = emptySums[value];
-      sum.add(reference[value]);
-      if (varies[value]) {
-        for (int coarseNode = 0; coarseNode < NodesPerAxis; coarseNode++) {
-          sum.add(
-            firstMatrix[coarseNode * NodesPerAxis + fineNode]
-            * (static_cast<double>(coarseFace[coarseNode * Values + value]) - reference[value])
-          );
-        }
-      }
-      fineFace[fineNode * Values + value] = static_cast<T>(sum.round());
+      fineFace[fineNode * Values + value] = exahype2::dg::interpolateFaceEntry<NodesPerAxis, Values>(
+        coarseFace,
+        prolongationMatrix1D,
+        referencesAndBounds,
+        subface,
+        fineNode,
+        value
+      );
     }
   }
+}
+
+/**
+ * Returns entry value of node fineNode of the fine face that interpolateFace() writes at subface.
+ * referencesAndBounds stores the entries of storeReferenceAndBoundOfTransferTerm() for value over
+ * coarseFace.
+ */
+template <int NodesPerAxis, int Values, typename T>
+INLINE_METHOD GPU_CALLABLE_METHOD T
+exahype2::dg::interpolateFaceEntry(
+  const T* NOALIAS const      coarseFace,
+  const double* NOALIAS const prolongationMatrix1D,
+  const double* NOALIAS const referencesAndBounds,
+  const int                   subface,
+  const int                   fineNode,
+  const int                   value
+) {
+  static_assert(NodesPerAxis > 0 and Values > 0);
+  constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
+  constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
+  constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
+  ASSERTION(coarseFace != nullptr);
+  ASSERTION(prolongationMatrix1D != nullptr);
+  ASSERTION(referencesAndBounds != nullptr);
+  ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
+  ASSERTION(fineNode >= 0 and fineNode < NodesPerFace, fineNode);
+  ASSERTION(value >= 0 and value < Values, value);
+
+  const double                               reference = referencesAndBounds[value];
+  const double                               bound     = referencesAndBounds[Values + value];
+  const bool                                 varies    = referencesAndBounds[2 * Values + value] != 0.0;
+  tarch::la::FixedPointSum<NodesPerFace + 1> sum;
+  sum.clear(bound);
+  sum.add(reference);
+  if (varies) {
+    const double* const firstMatrix =
+      prolongationMatrix1D + static_cast<std::ptrdiff_t>(subface % SubdivisionFactor) * EntriesPerInterval;
+#if DIMENSIONS == 2
+    for (int coarseNode = 0; coarseNode < NodesPerAxis; coarseNode++) {
+      sum.add(
+        firstMatrix[coarseNode * NodesPerAxis + fineNode]
+        * (static_cast<double>(coarseFace[coarseNode * Values + value]) - reference)
+      );
+    }
 #else
-  for (int fineOuter = 0; fineOuter < NodesPerAxis; fineOuter++) {
-    for (int fineInner = 0; fineInner < NodesPerAxis; fineInner++) {
-      const int fineIndex = (fineOuter * NodesPerAxis + fineInner) * Values;
-      for (int value = 0; value < Values; value++) {
-        auto sum = emptySums[value];
-        sum.add(reference[value]);
-        if (varies[value]) {
-          for (int coarseOuter = 0; coarseOuter < NodesPerAxis; coarseOuter++) {
-            for (int coarseInner = 0; coarseInner < NodesPerAxis; coarseInner++) {
-              const double weight = firstMatrix[coarseInner * NodesPerAxis + fineInner]
-                * secondMatrix[coarseOuter * NodesPerAxis + fineOuter];
-              const int coarseIndex = (coarseOuter * NodesPerAxis + coarseInner) * Values;
-              sum.add(weight * (static_cast<double>(coarseFace[coarseIndex + value]) - reference[value]));
-            }
-          }
-        }
-        fineFace[fineIndex + value] = static_cast<T>(sum.round());
+    const double* const secondMatrix =
+      prolongationMatrix1D + static_cast<std::ptrdiff_t>(subface / SubdivisionFactor) * EntriesPerInterval;
+    const int fineOuter = fineNode / NodesPerAxis;
+    const int fineInner = fineNode % NodesPerAxis;
+    for (int coarseOuter = 0; coarseOuter < NodesPerAxis; coarseOuter++) {
+      for (int coarseInner = 0; coarseInner < NodesPerAxis; coarseInner++) {
+        const double weight =
+          firstMatrix[coarseInner * NodesPerAxis + fineInner] * secondMatrix[coarseOuter * NodesPerAxis + fineOuter];
+        const int coarseIndex = (coarseOuter * NodesPerAxis + coarseInner) * Values;
+        sum.add(weight * (static_cast<double>(coarseFace[coarseIndex + value]) - reference));
       }
     }
-  }
 #endif
+  }
+  return static_cast<T>(sum.round());
+}
+
+/**
+ * Writes the reference and the bound of computeReferencesAndBoundsOfTransferTerms() for value into
+ * reference and bound and whether its range is wider than zero into varies. The scan visits the
+ * nodes in the order of computeReferencesAndBoundsOfTransferTerms() and writes its bits.
+ */
+template <int Values, typename T>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype2::dg::computeReferenceAndBoundOfTransferTerm(
+  const T* const NOALIAS arrays[],
+  const int              numberOfArrays,
+  const int              nodesPerArray,
+  const double           largestWeight,
+  const int              value,
+  double&                reference,
+  double&                bound,
+  bool&                  varies
+) {
+  static_assert(Values > 0);
+  ASSERTION(numberOfArrays > 0, numberOfArrays);
+  ASSERTION(nodesPerArray > 0, nodesPerArray);
+  ASSERTION(value >= 0 and value < Values, value);
+  ASSERTION(std::isfinite(largestWeight) and largestWeight >= 0.0, largestWeight);
+  ASSERTION(arrays[0] != nullptr);
+  double smallest = static_cast<double>(arrays[0][value]);
+  double largest  = smallest;
+  for (int array = 0; array < numberOfArrays; array++) {
+    ASSERTION(arrays[array] != nullptr, array);
+    for (int node = 0; node < nodesPerArray; node++) {
+      const auto candidate = static_cast<double>(arrays[array][node * Values + value]);
+      ASSERTION(std::isfinite(candidate), array, node, value, candidate);
+      smallest = candidate < smallest ? candidate : smallest;
+      largest  = candidate > largest ? candidate : largest;
+    }
+  }
+  exahype2::dg::computeReferenceAndBound(smallest, largest, largestWeight, reference, bound, varies);
 }
 
 /**
@@ -1400,28 +1467,14 @@ exahype2::dg::storeReferenceAndBoundOfTransferTerm(
   const int              value,
   double* NOALIAS const  referencesAndBounds
 ) {
-  static_assert(Values > 0);
-  ASSERTION(numberOfArrays > 0, numberOfArrays);
-  ASSERTION(nodesPerArray > 0, nodesPerArray);
-  ASSERTION(value >= 0 and value < Values, value);
-  ASSERTION(std::isfinite(largestWeight) and largestWeight >= 0.0, largestWeight);
   ASSERTION(referencesAndBounds != nullptr);
-  double smallest = static_cast<double>(arrays[0][value]);
-  double largest  = smallest;
-  for (int array = 0; array < numberOfArrays; array++) {
-    ASSERTION(arrays[array] != nullptr, array);
-    for (int node = 0; node < nodesPerArray; node++) {
-      const auto candidate = static_cast<double>(arrays[array][node * Values + value]);
-      ASSERTION(std::isfinite(candidate), array, node, value, candidate);
-      smallest = candidate < smallest ? candidate : smallest;
-      largest  = candidate > largest ? candidate : largest;
-    }
-  }
   bool varies = false;
-  exahype2::dg::computeReferenceAndBound(
-    smallest,
-    largest,
+  exahype2::dg::computeReferenceAndBoundOfTransferTerm<Values>(
+    arrays,
+    numberOfArrays,
+    nodesPerArray,
     largestWeight,
+    value,
     referencesAndBounds[value],
     referencesAndBounds[Values + value],
     varies
@@ -1563,16 +1616,16 @@ exahype2::dg::restrictFace(
   static_assert(NodesPerAxis > 0 and Values > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
+  constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
   ASSERTION(coarseFace != nullptr);
   ASSERTION(restrictionMatrix1D != nullptr);
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
     ASSERTION(fineFaces[subface] != nullptr, subface);
   }
 
-  constexpr int NodesPerFace = peano4::power(NodesPerAxis, DIMENSIONS - 1);
-  double        reference[Values];
-  double        bound[Values];
-  bool          varies[Values];
+  double reference[Values];
+  double bound[Values];
+  bool   varies[Values];
   exahype2::dg::computeReferencesAndBoundsOfTransferTerms<Values>(
     reference,
     bound,
@@ -1585,60 +1638,91 @@ exahype2::dg::restrictFace(
       SubdivisionFactor * EntriesPerInterval
     )
   );
-  tarch::la::FixedPointSum<peano4::SubfacesPerFace * NodesPerFace + 1> emptySums[Values];
+  double referencesAndBounds[exahype2::dg::ReferencesAndBoundsEntries<Values>];
   for (int value = 0; value < Values; value++) {
-    emptySums[value].clear(bound[value]);
+    referencesAndBounds[value]              = reference[value];
+    referencesAndBounds[Values + value]     = bound[value];
+    referencesAndBounds[2 * Values + value] = varies[value] ? 1.0 : 0.0;
   }
-#if DIMENSIONS == 2
-  for (int coarseNode = 0; coarseNode < NodesPerAxis; coarseNode++) {
+  for (int coarseNode = 0; coarseNode < NodesPerFace; coarseNode++) {
     for (int value = 0; value < Values; value++) {
-      auto sum = emptySums[value];
-      sum.add(reference[value]);
-      if (varies[value]) {
-        for (int subface = 0; subface < SubdivisionFactor; subface++) {
-          const double* const matrix = restrictionMatrix1D + static_cast<std::ptrdiff_t>(subface) * EntriesPerInterval;
-          for (int fineNode = 0; fineNode < NodesPerAxis; fineNode++) {
-            sum.add(
-              matrix[fineNode * NodesPerAxis + coarseNode]
-              * (static_cast<double>(fineFaces[subface][fineNode * Values + value]) - reference[value])
-            );
-          }
-        }
-      }
-      coarseFace[coarseNode * Values + value] = static_cast<T>(sum.round());
+      coarseFace[coarseNode * Values + value] = exahype2::dg::restrictFaceEntry<NodesPerAxis, Values>(
+        fineFaces,
+        restrictionMatrix1D,
+        referencesAndBounds,
+        coarseNode,
+        value
+      );
     }
   }
+}
+
+/**
+ * Returns entry value of node coarseNode of the coarse face that restrictFace() writes.
+ * referencesAndBounds stores the entries of storeReferenceAndBoundOfTransferTerm() for value over
+ * fineFaces.
+ */
+template <int NodesPerAxis, int Values, typename T>
+INLINE_METHOD GPU_CALLABLE_METHOD T
+exahype2::dg::restrictFaceEntry(
+  const T* const NOALIAS      fineFaces[peano4::SubfacesPerFace],
+  const double* NOALIAS const restrictionMatrix1D,
+  const double* NOALIAS const referencesAndBounds,
+  const int                   coarseNode,
+  const int                   value
+) {
+  static_assert(NodesPerAxis > 0 and Values > 0);
+  constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
+  constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
+  constexpr int NodesPerFace       = peano4::power(NodesPerAxis, DIMENSIONS - 1);
+  ASSERTION(restrictionMatrix1D != nullptr);
+  ASSERTION(referencesAndBounds != nullptr);
+  ASSERTION(coarseNode >= 0 and coarseNode < NodesPerFace, coarseNode);
+  ASSERTION(value >= 0 and value < Values, value);
+  for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
+    ASSERTION(fineFaces[subface] != nullptr, subface);
+  }
+
+  const double                                                        reference = referencesAndBounds[value];
+  const double                                                        bound     = referencesAndBounds[Values + value];
+  const bool                                                          varies = referencesAndBounds[2 * Values + value] != 0.0;
+  tarch::la::FixedPointSum<peano4::SubfacesPerFace * NodesPerFace + 1> sum;
+  sum.clear(bound);
+  sum.add(reference);
+  if (varies) {
+#if DIMENSIONS == 2
+    for (int subface = 0; subface < SubdivisionFactor; subface++) {
+      const double* const matrix = restrictionMatrix1D + static_cast<std::ptrdiff_t>(subface) * EntriesPerInterval;
+      for (int fineNode = 0; fineNode < NodesPerAxis; fineNode++) {
+        sum.add(
+          matrix[fineNode * NodesPerAxis + coarseNode]
+          * (static_cast<double>(fineFaces[subface][fineNode * Values + value]) - reference)
+        );
+      }
+    }
 #else
-  for (int coarseOuter = 0; coarseOuter < NodesPerAxis; coarseOuter++) {
-    for (int coarseInner = 0; coarseInner < NodesPerAxis; coarseInner++) {
-      const int coarseIndex = (coarseOuter * NodesPerAxis + coarseInner) * Values;
-      for (int value = 0; value < Values; value++) {
-        auto sum = emptySums[value];
-        sum.add(reference[value]);
-        if (varies[value]) {
-          for (int subfaceOuter = 0; subfaceOuter < SubdivisionFactor; subfaceOuter++) {
-            for (int subfaceInner = 0; subfaceInner < SubdivisionFactor; subfaceInner++) {
-              const T* const      fineFace = fineFaces[subfaceOuter * SubdivisionFactor + subfaceInner];
-              const double* const innerMatrix =
-                restrictionMatrix1D + static_cast<std::ptrdiff_t>(subfaceInner) * EntriesPerInterval;
-              const double* const outerMatrix =
-                restrictionMatrix1D + static_cast<std::ptrdiff_t>(subfaceOuter) * EntriesPerInterval;
-              for (int fineOuter = 0; fineOuter < NodesPerAxis; fineOuter++) {
-                for (int fineInner = 0; fineInner < NodesPerAxis; fineInner++) {
-                  const double weight = innerMatrix[fineInner * NodesPerAxis + coarseInner]
-                    * outerMatrix[fineOuter * NodesPerAxis + coarseOuter];
-                  const int fineIndex = (fineOuter * NodesPerAxis + fineInner) * Values;
-                  sum.add(weight * (static_cast<double>(fineFace[fineIndex + value]) - reference[value]));
-                }
-              }
-            }
+    const int coarseOuter = coarseNode / NodesPerAxis;
+    const int coarseInner = coarseNode % NodesPerAxis;
+    for (int subfaceOuter = 0; subfaceOuter < SubdivisionFactor; subfaceOuter++) {
+      for (int subfaceInner = 0; subfaceInner < SubdivisionFactor; subfaceInner++) {
+        const T* const      fineFace = fineFaces[subfaceOuter * SubdivisionFactor + subfaceInner];
+        const double* const innerMatrix =
+          restrictionMatrix1D + static_cast<std::ptrdiff_t>(subfaceInner) * EntriesPerInterval;
+        const double* const outerMatrix =
+          restrictionMatrix1D + static_cast<std::ptrdiff_t>(subfaceOuter) * EntriesPerInterval;
+        for (int fineOuter = 0; fineOuter < NodesPerAxis; fineOuter++) {
+          for (int fineInner = 0; fineInner < NodesPerAxis; fineInner++) {
+            const double weight =
+              innerMatrix[fineInner * NodesPerAxis + coarseInner] * outerMatrix[fineOuter * NodesPerAxis + coarseOuter];
+            const int fineIndex = (fineOuter * NodesPerAxis + fineInner) * Values;
+            sum.add(weight * (static_cast<double>(fineFace[fineIndex + value]) - reference));
           }
         }
-        coarseFace[coarseIndex + value] = static_cast<T>(sum.round());
       }
     }
-  }
 #endif
+  }
+  return static_cast<T>(sum.round());
 }
 
 /**
