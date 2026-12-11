@@ -25,6 +25,7 @@
 #include "tarch/la/ScalarOperations.h"
 #include "tarch/mpi/AbstractCommunicationManager.h"
 #include "tarch/mpi/Collectives.h"
+#include "tarch/mpi/Handles.h"
 #include "tarch/mpi/Rank.h"
 #include "tarch/mpi/ReductionRecord.h"
 #include "tarch/plotter/FileWriter.h"
@@ -105,12 +106,18 @@ namespace {
 
     const auto& rank             = tarch::mpi::Rank::getInstance();
     MPI_Comm    nodeCommunicator = MPI_COMM_NULL;
-    MPI_Comm_split_type(rank.getCommunicator(), MPI_COMM_TYPE_SHARED, rank.getRank(), MPI_INFO_NULL, &nodeCommunicator);
+    tarch::mpi::splitCommunicatorByType(
+      rank.getCommunicator(),
+      MPI_COMM_TYPE_SHARED,
+      rank.getRank(),
+      MPI_INFO_NULL,
+      &nodeCommunicator
+    );
     int ranksOfNode = 0;
-    MPI_Comm_size(nodeCommunicator, &ranksOfNode);
+    tarch::mpi::getNumberOfRanks(nodeCommunicator, &ranksOfNode);
     std::vector<char> idsOfNode(static_cast<std::size_t>(ranksOfNode) * IdLength);
     tarch::mpi::allgather(idOfRank.data(), IdLength, MPI_CHAR, idsOfNode.data(), IdLength, MPI_CHAR, nodeCommunicator);
-    MPI_Comm_free(&nodeCommunicator);
+    tarch::mpi::freeCommunicator(&nodeCommunicator);
 
     std::set<std::string> devicesOfNode;
     for (std::size_t offset = 0; offset < idsOfNode.size(); offset += IdLength) {
@@ -314,6 +321,7 @@ exahype2::runner::Runner::launch(
   peano4::Spacetree::getInstance().enableDynamicLoadBalancing(not parameters.isLoadBalancingDisabled());
 
   const auto& outputDirectory = parameters.getOutputPath();
+  const auto  logFile         = outputDirectory + parameters.getExecutableName() + ".log";
   if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
     std::error_code outputDirectoryError;
     std::filesystem::create_directories(outputDirectory, outputDirectoryError);
@@ -338,9 +346,13 @@ exahype2::runner::Runner::launch(
       }
       gitignore << "*\n";
     }
+    tarch::instrumentation::Log::setOutputFile(logFile, true);
   }
+  // The global master empties the log file before another rank opens it.
   tarch::mpi::barrier(tarch::mpi::Rank::getInstance().getCommunicator());
-  tarch::instrumentation::Log::setOutputFile(outputDirectory + parameters.getExecutableName() + ".log");
+  if (not tarch::mpi::Rank::getInstance().isGlobalMaster()) {
+    tarch::instrumentation::Log::setOutputFile(logFile, false);
+  }
 
   peano4::init(domainOffset, domainSize, periodicBoundaries);
   // Every rank schedules the same plan. The first grid step builds the base grid with one contiguous

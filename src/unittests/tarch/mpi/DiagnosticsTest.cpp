@@ -112,3 +112,31 @@ UNIT_TEST("The table ends empty after two threads register, report and clear the
     }
   }
 }
+
+UNIT_TEST("A completion clears its request while another thread reports the same request") {
+  GIVEN("The pending-request table switched on and one fabricated request") {
+    const ScopedTracking tracking;
+    auto&                diagnostics = tarch::mpi::Diagnostics::getInstance();
+    const MPI_Request    request     = getFabricatedHandle<MPI_Request>();
+
+    WHEN("A waiting thread reports the request in a loop while the main thread posts and completes it 2000 times") {
+      constexpr int     Posts = 2000;
+      std::atomic<bool> postsAreDone{false};
+      std::thread       waitingThread([&diagnostics, &request, &postsAreDone]() {
+        while (not postsAreDone.load(std::memory_order_acquire)) {
+          diagnostics.reportRequest(&request, "tarch::mpi::waitUntil()", std::source_location::current());
+        }
+      });
+      for (int post = 0; post < Posts; post++) {
+        diagnostics.registerRequest(&request, "MPI_Irecv", 1, 2, std::source_location::current());
+        diagnostics.clearRequest(&request);
+      }
+      postsAreDone.store(true, std::memory_order_release);
+      waitingThread.join();
+
+      THEN("A report of the completed request returns false") {
+        VALIDATE(not diagnostics.reportRequest(&request, "MPI_Wait", std::source_location::current()));
+      }
+    }
+  }
+}

@@ -5,14 +5,28 @@
 #if defined(PEANO_WITH_GPU_BACKEND_OMPT)
 
 #include "tarch/Assertions.h"
+#include "tarch/Termination.h"
 
 #include <omp.h>
+
+namespace {
+  /**
+   * Ends the program when omp_target_memcpy() returns the code of a failed copy.
+   */
+  void checkCopy(const int result, const std::size_t sizeInBytes, const int device) {
+    if (result != 0) {
+      tarch::terminateWithError(
+        "The OpenMP runtime cannot copy " + std::to_string(sizeInBytes) + " bytes between the host and device "
+        + std::to_string(device) + "."
+      );
+    }
+  }
+} // namespace
 
 void*
 tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   void* data = omp_target_alloc(sizeInBytes, device);
-  ASSERTION(data);
   return data;
 }
 
@@ -20,7 +34,6 @@ void*
 tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, [[maybe_unused]] int device) {
   // The pinned host allocator llvm_omp_target_host_mem_alloc is an extension of the LLVM OpenMP runtime.
   void* data = omp_alloc(sizeInBytes, llvm_omp_target_host_mem_alloc);
-  ASSERTION(data);
   return data;
 }
 
@@ -41,7 +54,11 @@ tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::si
   constexpr std::size_t SourceOffset = 0;
   const int             hostDevice   = omp_get_initial_device();
   ASSERTION(device >= 0, device);
-  omp_target_memcpy(target, source, sizeInBytes, TargetOffset, SourceOffset, device, hostDevice);
+  checkCopy(
+    omp_target_memcpy(target, source, sizeInBytes, TargetOffset, SourceOffset, device, hostDevice),
+    sizeInBytes,
+    device
+  );
 }
 
 void
@@ -60,7 +77,11 @@ tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::
   constexpr std::size_t SourceOffset = 0;
   const int             hostDevice   = omp_get_initial_device();
   ASSERTION(device >= 0, device);
-  omp_target_memcpy(target, source, sizeInBytes, TargetOffset, SourceOffset, hostDevice, device);
+  checkCopy(
+    omp_target_memcpy(target, source, sizeInBytes, TargetOffset, SourceOffset, hostDevice, device),
+    sizeInBytes,
+    device
+  );
 }
 
 void

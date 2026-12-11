@@ -74,6 +74,27 @@ tarch::mpi::getAttribute(MPI_Comm communicator, const int key, void* value, int*
 }
 
 int
+tarch::mpi::setErrorHandler(MPI_Comm communicator, MPI_Errhandler errorHandler, std::source_location location) {
+  const int result = MPI_Comm_set_errhandler(communicator, errorHandler);
+  tarch::mpi::checkReturnValue(result, "MPI_Comm_set_errhandler", location);
+  return result;
+}
+
+int
+tarch::mpi::getErrorHandler(MPI_Comm communicator, MPI_Errhandler* errorHandler, std::source_location location) {
+  const int result = MPI_Comm_get_errhandler(communicator, errorHandler);
+  tarch::mpi::checkReturnValue(result, "MPI_Comm_get_errhandler", location);
+  return result;
+}
+
+int
+tarch::mpi::freeErrorHandler(MPI_Errhandler* errorHandler, std::source_location location) {
+  const int result = MPI_Errhandler_free(errorHandler);
+  tarch::mpi::checkReturnValue(result, "MPI_Errhandler_free", location);
+  return result;
+}
+
+int
 tarch::mpi::createInfo(MPI_Info* info, std::source_location location) {
   const int result = MPI_Info_create(info);
   tarch::mpi::checkReturnValue(result, "MPI_Info_create", location);

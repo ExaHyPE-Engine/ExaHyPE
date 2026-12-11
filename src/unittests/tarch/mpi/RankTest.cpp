@@ -2,6 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "tarch/mpi/Rank.h"
 
+#include "tarch/mpi/Collectives.h"
 #include "tarch/mpi/Handles.h"
 #include "tarch/testing/UnitTest.h"
 
@@ -29,6 +30,30 @@ UNIT_TEST("The rank on the node and the number of ranks on the node match a spli
       THEN("The node rank equals the rank in the node communicator and the ranks on the node equal its size") {
         VALIDATE_EQUALS(rank.getRankOnNode(), nodeRank);
         VALIDATE_EQUALS(rank.getNumberOfRanksOnNode(), ranksOnNode);
+      }
+    }
+  }
+}
+
+UNIT_TEST("The rank, the number of ranks and the number of nodes match the world communicator") {
+  GIVEN("The rank of this process") {
+    const auto& rank = tarch::mpi::Rank::getInstance();
+
+    WHEN("Every rank queries the world communicator and the node masters count themselves over all ranks") {
+      int rankInWorld{-1};
+      int ranksInWorld{-1};
+      tarch::mpi::getRank(MPI_COMM_WORLD, &rankInWorld);
+      tarch::mpi::getNumberOfRanks(MPI_COMM_WORLD, &ranksInWorld);
+      const int nodeMasterFlag = rank.isNodeMaster() ? 1 : 0;
+      int       nodeMasters{0};
+      tarch::mpi::allreduce(&nodeMasterFlag, &nodeMasters, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+
+      THEN("The rank object reports the same rank, the same number of ranks and one node per node master") {
+        constexpr int GlobalMasterRank = tarch::mpi::Rank::getGlobalMasterRank();
+        VALIDATE_EQUALS(rank.getRank(), rankInWorld);
+        VALIDATE_EQUALS(rank.getNumberOfRanks(), ranksInWorld);
+        VALIDATE_EQUALS(rank.getNumberOfNodes(), nodeMasters);
+        VALIDATE_EQUALS(rank.isGlobalMaster(), rankInWorld == GlobalMasterRank);
       }
     }
   }

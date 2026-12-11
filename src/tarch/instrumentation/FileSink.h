@@ -16,7 +16,7 @@ public:
 
   static FileSink& getInstance();
 
-  void setOutputFile(const std::string& outputLogFileName);
+  void setOutputFile(const std::string& outputLogFileName, bool emptiesTheFile);
   void write(const std::string_view message, const std::string_view outputLogFileName);
   void write(const std::string_view message);
   void close();
@@ -32,6 +32,6 @@ private:
 
   FileSink() = default;
 
-  void reopenOutputStream();
+  void reopenOutputStream(bool emptiesTheFile);
   void writeAndFlushPeriodically(const std::string_view message);
 };

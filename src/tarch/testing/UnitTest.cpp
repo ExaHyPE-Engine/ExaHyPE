@@ -4,7 +4,7 @@
 
 #include "tarch/Assertions.h"
 #include "tarch/mpi/Collectives.h"
-#include "tarch/mpi/Diagnostics.h"
+#include "tarch/mpi/Handles.h"
 #include "tarch/mpi/Rank.h"
 #include "tarch/tasking/Runtime.h"
 
@@ -499,8 +499,7 @@ namespace {
   TestRunner::TestRunner(CommandLine commandLine, const std::string_view programName) :
     _commandLine(std::move(commandLine)),
     _programName(programName) {
-    const int result = MPI_Comm_dup(tarch::mpi::Rank::getInstance().getCommunicator(), &_communicator);
-    tarch::mpi::checkReturnValue(result, "MPI_Comm_dup", std::source_location::current());
+    tarch::mpi::duplicateCommunicator(tarch::mpi::Rank::getInstance().getCommunicator(), &_communicator);
     _rank          = tarch::mpi::Rank::getInstance().getRank();
     _numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
     for (const RegisteredUnitTest& registeredUnitTest : getRegisteredUnitTests()) {
@@ -519,7 +518,7 @@ namespace {
     }
   }
 
-  TestRunner::~TestRunner() { MPI_Comm_free(&_communicator); }
+  TestRunner::~TestRunner() { tarch::mpi::freeCommunicator(&_communicator); }
 
   bool TestRunner::isSelected(const std::string_view fullName) const {
     return _commandLine.filters.empty()
