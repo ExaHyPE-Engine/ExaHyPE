@@ -97,6 +97,7 @@ ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesABCFl
 ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesABCFlow -pr double        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Static AMR | examples/aderdg-static-amr  | shallow-water-radial-dam-break.py                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Static AMR | examples/aderdg-static-amr  | acoustic-point-explosion.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Static AMR | examples/aderdg-static-amr  | acoustic-point-source.py                           | ./ExaHyPE      | -ns 2 -lmin 2 -lmax 3        | -ns 2 -lmin 3 -lmax 5        | AcousticPointSource.output/Error.csv 1e-2 --column l1-error
 ADERDG Limiting   | examples/aderdg-limiting    | euler-airfoil.py                                   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Limiting   | examples/aderdg-limiting    | euler-corner-blast.py                              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Limiting   | examples/aderdg-limiting    | euler-double-rarefaction.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
