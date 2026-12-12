@@ -174,7 +174,7 @@ class Makefile(object):
                     + "'."
                 )
 
-            with open(peano_config_file, "r") as input:
+            with open(peano_config_file, "r", encoding="utf-8") as input:
                 for line in input:
                     # Quoted CMake values can contain spaces and closing parentheses.
                     match = re.match(
@@ -297,16 +297,30 @@ class Makefile(object):
         )
         self.d["GENERATED_LINK_LIBRARIES"] = self._unique(self.d["LINK_LIBRARIES"])
         self.d["GENERATED_LINK_OPTIONS"] = self._unique(self.d["LINK_OPTIONS"])
+        for key in ("CMAKE_BUILD_DIR", "GENERATED_SUBDIR"):
+            self.d[key] = self.d[key].replace(os.sep, "/")
+        for key in (
+            "H_HEADERS",
+            "CXX_SOURCES",
+            "GENERATED_H_HEADERS",
+            "GENERATED_CXX_SOURCES",
+            "GENERATED_GPU_SOURCES",
+            "GENERATED_INCLUDE_DIRECTORIES",
+            "GENERATED_LINK_LIBRARIES",
+        ):
+            self.d[key] = [path.replace(os.sep, "/") for path in self.d[key]]
 
         def generate_output_file(input_file_path, output_file_path):
             log.debug("Write " + output_file_path)
             template = get_jinja2_template(input_file_path)
-            with open(output_file_path, "w") as output:
+            with open(output_file_path, "w", encoding="utf-8") as output:
                 output.write(template.render(self.d))
 
         file_dir = os.path.dirname(os.path.realpath(__file__))
 
-        with open(os.path.join(directory, ".gitignore"), "w") as gitignore:
+        with open(
+            os.path.join(directory, ".gitignore"), "w", encoding="utf-8"
+        ) as gitignore:
             gitignore.write(
                 self.executable_name() + "\n.gitignore\nCMakeLists.txt\nMakefile\n"
             )

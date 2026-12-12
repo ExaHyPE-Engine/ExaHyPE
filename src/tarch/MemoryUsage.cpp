@@ -9,6 +9,13 @@
 #endif
 #if defined(COMPILER_HAS_SYSINFO) // Linux
 #include <sys/sysinfo.h>
+#elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+// The header psapi.h needs the declarations of windows.h.
+#include <psapi.h>
 #else // macOS
 #include <mach/mach.h>
 #include <sys/sysctl.h>
@@ -85,7 +92,31 @@ tarch::getAvailableMemoryInBytes() {
   return (static_cast<std::uint64_t>(info.freeram) + info.bufferram) * info.mem_unit;
 }
 
-#else // defined(COMPILER_HAS_SYSINFO)
+#elif defined(_WIN32)
+
+namespace {
+  MEMORYSTATUSEX readMemoryStatus() {
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof(status);
+    GlobalMemoryStatusEx(&status);
+    return status;
+  }
+} // namespace
+
+std::uint64_t
+tarch::getTotalMemoryInBytes() {
+  return static_cast<std::uint64_t>(readMemoryStatus().ullTotalPhys);
+}
+
+/**
+ * Returns the physical bytes that a new allocation obtains without paging.
+ */
+std::uint64_t
+tarch::getAvailableMemoryInBytes() {
+  return static_cast<std::uint64_t>(readMemoryStatus().ullAvailPhys);
+}
+
+#else // macOS
 
 std::uint64_t
 tarch::getTotalMemoryInBytes() {
@@ -153,6 +184,13 @@ tarch::getMemoryUsageInBytes() {
     task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&taskInfo), &count) == KERN_SUCCESS
   ) {
     return static_cast<std::uint64_t>(taskInfo.resident_size);
+  }
+  return 0;
+#elif defined(_WIN32)
+  // The working set of a process consists of its resident pages.
+  PROCESS_MEMORY_COUNTERS counters{};
+  if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)) != 0) {
+    return static_cast<std::uint64_t>(counters.WorkingSetSize);
   }
   return 0;
 #else

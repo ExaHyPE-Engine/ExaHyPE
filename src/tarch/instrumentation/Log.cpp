@@ -3,6 +3,7 @@
 #include "Log.h"
 
 #include "tarch/Assertions.h"
+#include "tarch/EnvironmentVariables.h"
 #include "tarch/instrumentation/CommandLineSink.h"
 #include "tarch/instrumentation/FileSink.h"
 #include "tarch/mpi/Rank.h"
@@ -248,17 +249,17 @@ tarch::instrumentation::Log::appendMessageColumn(
 }
 
 std::string
-tarch::instrumentation::Log::getTimeStampHumanReadable(long int timestampNanoseconds) {
-  long int      timestampSeconds = timestampNanoseconds / 1000 / 1000 / 1000;
+tarch::instrumentation::Log::getTimeStampHumanReadable(std::int64_t timestampNanoseconds) {
+  std::int64_t  timestampSeconds = timestampNanoseconds / 1000 / 1000 / 1000;
   constexpr int SecondsPerHour   = 60 * 60;
-  long int      hours            = timestampSeconds / SecondsPerHour;
+  std::int64_t  hours            = timestampSeconds / SecondsPerHour;
   timestampSeconds               = timestampSeconds - SecondsPerHour * hours;
 
   constexpr int SecondsPerMinute = 60;
-  long int      minutes          = timestampSeconds / SecondsPerMinute;
+  std::int64_t  minutes          = timestampSeconds / SecondsPerMinute;
   timestampSeconds               = timestampSeconds - SecondsPerMinute * minutes;
 
-  const long int seconds = timestampSeconds;
+  const std::int64_t seconds = timestampSeconds;
 
   std::string result;
   result.reserve(8);
@@ -282,7 +283,7 @@ tarch::instrumentation::Log::getTimeStampHumanReadable(long int timestampNanosec
 std::string
 tarch::instrumentation::Log::constructMessageString(
   std::string_view     messageType,
-  long int             timestampNanoseconds,
+  std::int64_t         timestampNanoseconds,
   int                  rank,
   int                  threadId,
   std::string_view     scopeName,
@@ -335,9 +336,9 @@ tarch::instrumentation::Log::configureDebugFilter() {
     bool                     debugEnabledByDefault = false;
     std::vector<std::string> debugScopePrefixes;
 
-    const char* rawFilter = std::getenv("PEANO_LOG_DEBUG");
-    if (rawFilter != nullptr) {
-      std::string_view remaining(rawFilter);
+    const std::optional<std::string> rawFilter = tarch::getEnvironmentVariable("PEANO_LOG_DEBUG");
+    if (rawFilter.has_value()) {
+      std::string_view remaining(*rawFilter);
       while (not remaining.empty()) {
         const std::size_t delimiter = remaining.find(',');
         const std::string token =
@@ -433,7 +434,7 @@ tarch::instrumentation::Log::writeFormattedLine(
 void
 tarch::instrumentation::Log::writeMessage(
   std::string_view messageType,
-  long int         timestampNanoseconds,
+  std::int64_t     timestampNanoseconds,
   int              rank,
   int              threadId,
   std::string_view scopeName,
@@ -466,10 +467,10 @@ tarch::instrumentation::Log::flushBeforeAssertion() {
   FileSink::getInstance().close();
 }
 
-long int
+std::int64_t
 tarch::instrumentation::Log::getTimeStamp() {
-  const auto now    = std::chrono::steady_clock::now();
-  long int   result = std::chrono::duration_cast<std::chrono::nanoseconds>(now - _startupTime).count();
+  const auto   now    = std::chrono::steady_clock::now();
+  std::int64_t result = std::chrono::duration_cast<std::chrono::nanoseconds>(now - _startupTime).count();
   ASSERTION(result >= 0, result);
   return result;
 }

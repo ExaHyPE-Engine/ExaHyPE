@@ -8,7 +8,11 @@
 #include "tarch/mpi/Rank.h"
 #include "tarch/tasking/Runtime.h"
 
+#if defined(_WIN32)
+#include <process.h>
+#else
 #include <unistd.h>
+#endif
 
 namespace {
   /**
@@ -824,6 +828,14 @@ namespace {
     return failures.empty() ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
+  int processId() {
+#if defined(_WIN32)
+    return _getpid();
+#else
+    return ::getpid();
+#endif
+  }
+
   std::filesystem::path getFirstWritableDirectory() {
     std::error_code             errorCode;
     const std::filesystem::path candidates[] = {
@@ -836,7 +848,7 @@ namespace {
         continue;
       }
       // Each process probes a file of its own. Concurrent ranks do not race for the probe.
-      const std::filesystem::path probe = base / (".peano-write-probe-" + std::to_string(::getpid()));
+      const std::filesystem::path probe = base / (".peano-write-probe-" + std::to_string(processId()));
       std::ofstream               stream(probe);
       if (stream.good()) {
         stream.close();
