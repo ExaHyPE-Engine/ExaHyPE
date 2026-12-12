@@ -96,6 +96,48 @@ UNIT_TEST("The reader finds the keys of a file and returns its primitives, array
   }
 }
 
+UNIT_TEST("The reader returns an integer outside the range of int as a double") {
+  GIVEN("A reader of a file with the integers 2147483647 and 10000000000 and the integer array [1, -3000000000]") {
+    const std::string path = writeTempFile(
+      "peano-json-reader-large-integer",
+      R"({ "largestInteger": 2147483647, "endTime": 10000000000, "bounds": [1, -3000000000] })"
+    );
+    const tarch::reader::JSONReader reader(path);
+
+    WHEN("The reader reads largestInteger as an integer, endTime as a double and bounds as doubles") {
+      const int    largestInteger = reader.getInteger("largestInteger");
+      const double endTime        = reader.getDouble("endTime");
+      const auto   bounds         = reader.getDoubleArray("bounds");
+
+      THEN("The values equal the numbers of the file") {
+        VALIDATE_EQUALS(largestInteger, std::numeric_limits<int>::max());
+        VALIDATE_NUMERICAL_EQUALS(endTime, 1.0e10);
+        VALIDATE_EQUALS(bounds.size(), static_cast<std::size_t>(2));
+        VALIDATE_NUMERICAL_EQUALS(bounds[0], 1.0);
+        VALIDATE_NUMERICAL_EQUALS(bounds[1], -3.0e9);
+      }
+    }
+    std::filesystem::remove(path);
+  }
+}
+
+UNIT_TEST("The reader writes an escaped surrogate pair as the UTF-8 bytes of one character") {
+  GIVEN("A reader of a file with the escapes of U+00E9, U+20AC and the pair of U+1F600") {
+    const std::string path =
+      writeTempFile("peano-json-reader-surrogates", R"({ "text": "\u00e9 \u20ac \ud83d\ude00" })");
+    const tarch::reader::JSONReader reader(path);
+
+    WHEN("The reader reads text") {
+      const std::string text = reader.getString("text");
+
+      THEN("The string contains two, three and four UTF-8 bytes per character") {
+        VALIDATE_EQUALS(text, std::string("\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x98\x80"));
+      }
+    }
+    std::filesystem::remove(path);
+  }
+}
+
 UNIT_TEST("The unused keys are the top-level keys that the getters skipped") {
   GIVEN("A reader of a file with the top-level integers alpha, beta and gamma") {
     const std::string path = writeTempFile("peano-json-reader-unused", R"({ "alpha": 1, "beta": 2, "gamma": 3 })");

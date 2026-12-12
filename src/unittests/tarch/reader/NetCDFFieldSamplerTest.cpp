@@ -324,6 +324,32 @@ UNIT_TEST("A sampler without a domain samples at the coordinates of the file") {
   }
 }
 
+UNIT_TEST("A sampler without a domain samples a file axis with one coordinate at this coordinate only") {
+  GIVEN("A sampler without a domain of a file on [100, 110] x {200}") {
+    const std::string path =
+      writeTempNetCDFFile("peano-netcdf-sampler-one-coordinate", {100.0, 105.0, 110.0}, {200.0}, {10.0, 11.0, 12.0});
+    const RemoveFileOnReturn                                                  removal(path);
+    const std::vector<tarch::reader::NetCDFFieldSampler<2>::FieldDescription> fields{{"bathymetry", path}};
+    const tarch::reader::NetCDFFieldSampler<2>                                sampler(fields);
+
+    WHEN("The sampler samples (105, 200) piecewise constant, (107.5, 200) and (107.5, 210) bilinearly") {
+      const double atGridPoint       = sampler.samplePiecewiseConstant("bathymetry", {105.0, 200.0});
+      const double betweenGridPoints = sampler.sampleBilinear("bathymetry", {107.5, 200.0});
+      const double aboveTheFile      = sampler.sampleBilinear("bathymetry", {107.5, 210.0});
+      const bool   coversTheRow      = sampler.covers("bathymetry", {107.5, 200.0});
+      const bool   coversAboveTheRow = sampler.covers("bathymetry", {107.5, 210.0});
+
+      THEN("The samples are the stored value 11, the average 11.5 of the two values around and zero above the file") {
+        VALIDATE_NUMERICAL_EQUALS(atGridPoint, 11.0);
+        VALIDATE_NUMERICAL_EQUALS(betweenGridPoints, 11.5);
+        VALIDATE_NUMERICAL_EQUALS(aboveTheFile, 0.0);
+        VALIDATE(coversTheRow);
+        VALIDATE(not coversAboveTheRow);
+      }
+    }
+  }
+}
+
 UNIT_TEST("Bilinear sampling interpolates between the four surrounding grid points") {
   GIVEN("A sampler of the values 0, 10, 20 and 30 on the grid x = 0, 10 and y = 0, 10 of a ten by ten domain") {
     const std::string path =
