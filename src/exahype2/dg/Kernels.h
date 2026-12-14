@@ -402,7 +402,7 @@ struct exahype2::dg::InterpolateFaceStateHalves final {
   static constexpr int NodesPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis);
   static constexpr int NumberOfData = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
   static constexpr int ScratchBytes =
-    (1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>) * static_cast<int>(sizeof(double));
+    (1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>)*static_cast<int>(sizeof(double));
 
   static_assert(
     ScratchBytes <= tarch::accelerator::TeamScratchBytes,
@@ -436,8 +436,7 @@ struct exahype2::dg::InterpolateFaceHalves final {
   static constexpr int NumberOfData     = NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
   static constexpr int ScratchBytes =
     (1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>
-     + exahype2::dg::ReferencesAndBoundsEntries<NumberOfUnknowns>)
-    * static_cast<int>(sizeof(double));
+     + exahype2::dg::ReferencesAndBoundsEntries<NumberOfUnknowns>)*static_cast<int>(sizeof(double));
 
   static_assert(
     ScratchBytes <= tarch::accelerator::TeamScratchBytes,
@@ -512,8 +511,7 @@ struct exahype2::dg::RestrictFluxHalves final {
   static constexpr int NodesPerFace     = exahype2::dg::getNodesPerFace(NodesPerAxis);
   static constexpr int NumberOfUnknowns = Derived::NumberOfUnknowns;
   static constexpr int ScratchDoubles   = 1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfUnknowns>;
-  static constexpr int ScratchBytes =
-    ScratchDoubles * static_cast<int>(sizeof(double))
+  static constexpr int ScratchBytes     = ScratchDoubles * static_cast<int>(sizeof(double))
     + peano4::SubfacesPerFace * static_cast<int>(sizeof(const ComputePrecision*));
 
   static_assert(sizeof(double) % alignof(const ComputePrecision*) == 0);
@@ -548,8 +546,7 @@ struct exahype2::dg::RestrictStateHalves final {
   static constexpr int NodesPerFace   = exahype2::dg::getNodesPerFace(NodesPerAxis);
   static constexpr int NumberOfData   = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
   static constexpr int ScratchDoubles = 1 + exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>;
-  static constexpr int ScratchBytes =
-    ScratchDoubles * static_cast<int>(sizeof(double))
+  static constexpr int ScratchBytes   = ScratchDoubles * static_cast<int>(sizeof(double))
     + peano4::SubfacesPerFace * static_cast<int>(sizeof(const ComputePrecision*));
 
   static_assert(sizeof(double) % alignof(const ComputePrecision*) == 0);

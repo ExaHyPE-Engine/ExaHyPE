@@ -140,13 +140,9 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  INLINE_METHOD int RecordTeamVisit::getTeamThreads() {
-    return tarch::accelerator::getTeamThreads(ItemsPerJump);
-  }
+  INLINE_METHOD int RecordTeamVisit::getTeamThreads() { return tarch::accelerator::getTeamThreads(ItemsPerJump); }
 
-  INLINE_METHOD int RecordTeamVisit::getTeamScratchBytes() {
-    return ItemsPerJump * static_cast<int>(sizeof(int));
-  }
+  INLINE_METHOD int RecordTeamVisit::getTeamScratchBytes() { return ItemsPerJump * static_cast<int>(sizeof(int)); }
 
   static_assert(not exahype2::RunsLevelJumpInTeam<RecordVisit>);
   static_assert(exahype2::RunsLevelJumpInTeam<RecordTeamVisit>);
@@ -372,12 +368,12 @@ UNIT_TEST("Team-based interpolation and restriction visit every level jump once 
         }
       );
 
-      const std::vector<int> interpVisitCounts   = interpVisits.getValues();
-      const std::vector<int> interpMissedCounts  = interpMissed.getValues();
-      const std::vector<int> interpItemSums      = interpItems.getValues();
-      const std::vector<int> restrictVisitCounts = restrictVisits.getValues();
+      const std::vector<int> interpVisitCounts    = interpVisits.getValues();
+      const std::vector<int> interpMissedCounts   = interpMissed.getValues();
+      const std::vector<int> interpItemSums       = interpItems.getValues();
+      const std::vector<int> restrictVisitCounts  = restrictVisits.getValues();
       const std::vector<int> restrictMissedCounts = restrictMissed.getValues();
-      const std::vector<int> restrictItemSums    = restrictItems.getValues();
+      const std::vector<int> restrictItemSums     = restrictItems.getValues();
 
       THEN("Every level jump runs in one team with intact team scratch and zero missed dependencies") {
         for (std::size_t jump = 0; jump < count; jump++) {

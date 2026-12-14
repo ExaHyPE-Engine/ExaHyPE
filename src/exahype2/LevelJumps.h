@@ -8,8 +8,6 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/accelerator/ParallelFor.h"
 
-#include <concepts>
-
 namespace exahype2 {
   template <typename Operation>
   struct ForEachLevelJump;

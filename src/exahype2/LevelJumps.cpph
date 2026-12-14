@@ -61,7 +61,10 @@ exahype2::interpolateCoarseFaces(
       continue;
     }
     ASSERTION(firstLevel < level, firstLevel, level);
-    exahype2::dispatchLevelJumps(cellConnectivity.onDevice().getLevelJumps(adjacency, firstLevel, level - 1), operation);
+    exahype2::dispatchLevelJumps(
+      cellConnectivity.onDevice().getLevelJumps(adjacency, firstLevel, level - 1),
+      operation
+    );
     firstLevel = level;
   }
 }

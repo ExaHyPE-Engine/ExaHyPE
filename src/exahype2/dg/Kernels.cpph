@@ -368,13 +368,13 @@ exahype2::dg::InterpolateFaceStateHalves<Derived, ComputePrecision>::operator()(
   const peano4::LevelJump&              levelJump,
   const tarch::accelerator::TeamHandle& team
 ) const {
-  constexpr int StateElementsPerFace = NodesPerFace * NumberOfData;
-  constexpr int EntriesPerInterval   = NodesPerAxis * NodesPerAxis;
-  const int     thread               = tarch::accelerator::getThreadOfTeam(team);
-  const int     threads              = tarch::accelerator::getNumberOfThreadsPerTeam(team);
-  const int     half                 = levelJump.coarseSide * StateElementsPerFace;
-  const ComputePrecision* const coarseState    = faceStates.getChunk(levelJump.coarseFace) + half;
-  const ComputePrecision* const coarseFaces[1] = {coarseState};
+  constexpr int                 StateElementsPerFace = NodesPerFace * NumberOfData;
+  constexpr int                 EntriesPerInterval   = NodesPerAxis * NodesPerAxis;
+  const int                     thread               = tarch::accelerator::getThreadOfTeam(team);
+  const int                     threads              = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int                     half                 = levelJump.coarseSide * StateElementsPerFace;
+  const ComputePrecision* const coarseState          = faceStates.getChunk(levelJump.coarseFace) + half;
+  const ComputePrecision* const coarseFaces[1]       = {coarseState};
 
   double* const scratch             = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
   double* const referencesAndBounds = scratch + 1;
@@ -418,17 +418,17 @@ exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::operator()(
   const peano4::LevelJump&              levelJump,
   const tarch::accelerator::TeamHandle& team
 ) const {
-  constexpr int StateElementsPerFace = NodesPerFace * NumberOfData;
-  constexpr int FluxElementsPerFace  = NodesPerFace * NumberOfUnknowns;
-  constexpr int EntriesPerInterval   = NodesPerAxis * NodesPerAxis;
-  const int     thread               = tarch::accelerator::getThreadOfTeam(team);
-  const int     threads              = tarch::accelerator::getNumberOfThreadsPerTeam(team);
-  const int     stateHalf            = levelJump.coarseSide * StateElementsPerFace;
-  const int     fluxHalf             = levelJump.coarseSide * FluxElementsPerFace;
-  const ComputePrecision* const coarseState     = faceStates.getChunk(levelJump.coarseFace) + stateHalf;
-  const ComputePrecision* const coarseFlux      = faceFluxes.getChunk(levelJump.coarseFace) + fluxHalf;
-  const ComputePrecision* const coarseStates[1] = {coarseState};
-  const ComputePrecision* const coarseFluxes[1] = {coarseFlux};
+  constexpr int                 StateElementsPerFace = NodesPerFace * NumberOfData;
+  constexpr int                 FluxElementsPerFace  = NodesPerFace * NumberOfUnknowns;
+  constexpr int                 EntriesPerInterval   = NodesPerAxis * NodesPerAxis;
+  const int                     thread               = tarch::accelerator::getThreadOfTeam(team);
+  const int                     threads              = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int                     stateHalf            = levelJump.coarseSide * StateElementsPerFace;
+  const int                     fluxHalf             = levelJump.coarseSide * FluxElementsPerFace;
+  const ComputePrecision* const coarseState          = faceStates.getChunk(levelJump.coarseFace) + stateHalf;
+  const ComputePrecision* const coarseFlux           = faceFluxes.getChunk(levelJump.coarseFace) + fluxHalf;
+  const ComputePrecision* const coarseStates[1]      = {coarseState};
+  const ComputePrecision* const coarseFluxes[1]      = {coarseFlux};
 
   double* const scratch                  = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
   double* const stateReferencesAndBounds = scratch + 1;
@@ -1294,9 +1294,9 @@ exahype2::dg::RestrictFluxHalves<Derived, ComputePrecision>::operator()(
   const int     threads             = tarch::accelerator::getNumberOfThreadsPerTeam(team);
   const int     fineSide            = 1 - levelJump.coarseSide;
 
-  double* const                  scratch             = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
+  double* const                  scratch = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
   double* const                  referencesAndBounds = scratch + 1;
-  const ComputePrecision** const fine                = reinterpret_cast<const ComputePrecision**>(scratch + ScratchDoubles);
+  const ComputePrecision** const fine = reinterpret_cast<const ComputePrecision**>(scratch + ScratchDoubles);
   if (thread == 0) {
     scratch[0] = exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
       restrictionMatrix,
@@ -1348,9 +1348,9 @@ exahype2::dg::RestrictStateHalves<Derived, ComputePrecision>::operator()(
   const int threads  = tarch::accelerator::getNumberOfThreadsPerTeam(team);
   const int fineSide = 1 - levelJump.coarseSide;
 
-  double* const                  scratch             = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
+  double* const                  scratch = reinterpret_cast<double*>(tarch::accelerator::getTeamScratch(team));
   double* const                  referencesAndBounds = scratch + 1;
-  const ComputePrecision** const fine                = reinterpret_cast<const ComputePrecision**>(scratch + ScratchDoubles);
+  const ComputePrecision** const fine = reinterpret_cast<const ComputePrecision**>(scratch + ScratchDoubles);
   if (thread == 0) {
     scratch[0] = exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
       restrictionMatrix,
@@ -1393,7 +1393,7 @@ exahype2::dg::ForLevelJumpOnPlane<Operation>::isOnPlane(const peano4::LevelJump&
   const int face = levelJump.coarseFace;
   return cellConnectivity.getFaceNormal(face) == normal
     and std::abs(cellConnectivity.getFaceCentre(face, normal) - position)
-      <= PlaneTolerance * cellConnectivity.getFaceWidth(face, normal);
+    <= PlaneTolerance * cellConnectivity.getFaceWidth(face, normal);
 }
 
 template <typename Operation>

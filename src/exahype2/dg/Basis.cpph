@@ -1683,9 +1683,9 @@ exahype2::dg::restrictFaceEntry(
     ASSERTION(fineFaces[subface] != nullptr, subface);
   }
 
-  const double                                                        reference = referencesAndBounds[value];
-  const double                                                        bound     = referencesAndBounds[Values + value];
-  const bool                                                          varies = referencesAndBounds[2 * Values + value] != 0.0;
+  const double reference = referencesAndBounds[value];
+  const double bound     = referencesAndBounds[Values + value];
+  const bool   varies    = referencesAndBounds[2 * Values + value] != 0.0;
   tarch::la::FixedPointSum<peano4::SubfacesPerFace * NodesPerFace + 1> sum;
   sum.clear(bound);
   sum.add(reference);

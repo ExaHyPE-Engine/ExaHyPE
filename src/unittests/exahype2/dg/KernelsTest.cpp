@@ -668,14 +668,12 @@ namespace {
   static_assert(exahype2::RunsLevelJumpInTeam<exahype2::dg::InterpolateFaceHalves<TransferWithAuxLayout, double>>);
   static_assert(exahype2::RunsLevelJumpInTeam<exahype2::dg::RestrictFluxHalves<TransferLayout, double>>);
   static_assert(exahype2::RunsLevelJumpInTeam<exahype2::dg::RestrictStateHalves<TransferLayout, double>>);
-  static_assert(
-    exahype2::RunsLevelJumpInTeam<
-      exahype2::dg::ForOwnedLevelJump<exahype2::dg::InterpolateFaceStateHalves<TransferLayout, double>>>
-  );
-  static_assert(
-    exahype2::RunsLevelJumpInTeam<
-      exahype2::dg::ForLevelJumpOnPlane<exahype2::dg::InterpolateFaceStateHalves<TransferLayout, double>>>
-  );
+  static_assert(exahype2::RunsLevelJumpInTeam<
+                exahype2::dg::ForOwnedLevelJump<exahype2::dg::InterpolateFaceStateHalves<TransferLayout, double>>
+  >);
+  static_assert(exahype2::RunsLevelJumpInTeam<
+                exahype2::dg::ForLevelJumpOnPlane<exahype2::dg::InterpolateFaceStateHalves<TransferLayout, double>>
+  >);
   static_assert(not exahype2::RunsLevelJumpInTeam<exahype2::dg::ForOwnedLevelJump<MarkCoarseFace>>);
   static_assert(not exahype2::RunsLevelJumpInTeam<exahype2::dg::ForLevelJumpOnPlane<MarkCoarseFace>>);
 
@@ -3015,8 +3013,8 @@ UNIT_TEST("The state interpolation of a level jump writes the coarse-side half o
     constexpr double Marker               = -7.0;
     CellPool         deviceFaces(2 * StateElementsPerFace, tarch::MemoryLocation::Device);
     deviceFaces.reserve(1 + peano4::SubfacesPerFace);
-    CellPool hostCopy(2 * StateElementsPerFace, tarch::MemoryLocation::Heap);
-    auto&    hostFaces = deviceFaces.download(hostCopy);
+    CellPool          hostCopy(2 * StateElementsPerFace, tarch::MemoryLocation::Heap);
+    auto&             hostFaces = deviceFaces.download(hostCopy);
     peano4::LevelJump levelJump;
     levelJump.coarseFace = 0;
     levelJump.coarseSide = CoarseSide;
@@ -3028,8 +3026,8 @@ UNIT_TEST("The state interpolation of a level jump writes the coarse-side half o
       hostFaces.getChunk(0) + CoarseSide * StateElementsPerFace
     );
     deviceFaces.upload(hostFaces);
-    const exahype2::dg::unittests::TransferOperators             operators;
-    const exahype2::dg::unittests::DeviceBuffer<double>          deviceProlongation(
+    const exahype2::dg::unittests::TransferOperators    operators;
+    const exahype2::dg::unittests::DeviceBuffer<double> deviceProlongation(
       {operators.prolongation.begin(), operators.prolongation.end()}
     );
     const exahype2::dg::unittests::DeviceBuffer<peano4::LevelJump> deviceLevelJumps({levelJump});
@@ -3067,7 +3065,8 @@ UNIT_TEST("The state interpolation of a level jump writes the coarse-side half o
 
 UNIT_TEST("The state and flux interpolation of a level jump writes both coarse-side halves bitwise") {
   GIVEN("The transfer operators and a level jump with distinct state and flux value counts") {
-    constexpr int    StateValues          = TransferWithAuxLayout::NumberOfUnknowns + TransferWithAuxLayout::NumberOfAuxiliaryVariables;
+    constexpr int StateValues =
+      TransferWithAuxLayout::NumberOfUnknowns + TransferWithAuxLayout::NumberOfAuxiliaryVariables;
     constexpr int    FluxValues           = TransferWithAuxLayout::NumberOfUnknowns;
     constexpr int    StateElementsPerFace = TransferSetup::FaceNodes * StateValues;
     constexpr int    FluxElementsPerFace  = TransferSetup::FaceNodes * FluxValues;
@@ -3139,12 +3138,22 @@ UNIT_TEST("The state and flux interpolation of a level jump writes both coarse-s
           );
           const double* const fineState = states.getChunk(1 + subface);
           for (int element = 0; element < StateElementsPerFace; element++) {
-            VALIDATE_EQUALS(fineState[CoarseSide * StateElementsPerFace + element], expectedState[element], subface, element);
+            VALIDATE_EQUALS(
+              fineState[CoarseSide * StateElementsPerFace + element],
+              expectedState[element],
+              subface,
+              element
+            );
             VALIDATE_EQUALS(fineState[(1 - CoarseSide) * StateElementsPerFace + element], Marker, subface, element);
           }
           const double* const fineFlux = fluxes.getChunk(1 + subface);
           for (int element = 0; element < FluxElementsPerFace; element++) {
-            VALIDATE_EQUALS(fineFlux[CoarseSide * FluxElementsPerFace + element], expectedFlux[element], subface, element);
+            VALIDATE_EQUALS(
+              fineFlux[CoarseSide * FluxElementsPerFace + element],
+              expectedFlux[element],
+              subface,
+              element
+            );
             VALIDATE_EQUALS(fineFlux[(1 - CoarseSide) * FluxElementsPerFace + element], Marker, subface, element);
           }
         }
@@ -3175,8 +3184,8 @@ UNIT_TEST("The state restriction of a level jump writes the fine-side half of th
       );
     }
     deviceFaces.upload(hostFaces);
-    const exahype2::dg::unittests::TransferOperators             operators;
-    const exahype2::dg::unittests::DeviceBuffer<double>          deviceRestriction(
+    const exahype2::dg::unittests::TransferOperators    operators;
+    const exahype2::dg::unittests::DeviceBuffer<double> deviceRestriction(
       {operators.restriction.begin(), operators.restriction.end()}
     );
     const exahype2::dg::unittests::DeviceBuffer<peano4::LevelJump> deviceLevelJumps({levelJump});
@@ -3184,10 +3193,7 @@ UNIT_TEST("The state restriction of a level jump writes the fine-side half of th
     WHEN("The test restricts the state of the level jump") {
       exahype2::dispatchLevelJumps(
         {deviceLevelJumps.getData(), 1},
-        exahype2::dg::RestrictStateHalves<TransferLayout, double>{
-          deviceFaces.getView(),
-          deviceRestriction.getData()
-        }
+        exahype2::dg::RestrictStateHalves<TransferLayout, double>{deviceFaces.getView(), deviceRestriction.getData()}
       );
       const auto& faces = std::as_const(deviceFaces).download(hostCopy);
 
@@ -3218,8 +3224,8 @@ UNIT_TEST("ForOwnedLevelJump filters both team and non-team level-jump operation
 
     CellPool deviceFaces(2 * StateElementsPerFace, tarch::MemoryLocation::Device);
     deviceFaces.reserve(2 * FacesPerJump);
-    CellPool hostCopy(2 * StateElementsPerFace, tarch::MemoryLocation::Heap);
-    auto&    hostFaces = deviceFaces.download(hostCopy);
+    CellPool                       hostCopy(2 * StateElementsPerFace, tarch::MemoryLocation::Heap);
+    auto&                          hostFaces = deviceFaces.download(hostCopy);
     std::vector<peano4::LevelJump> levelJumps(2);
     for (int jump = 0; jump < 2; jump++) {
       const int base              = jump * FacesPerJump;
@@ -3238,13 +3244,13 @@ UNIT_TEST("ForOwnedLevelJump filters both team and non-team level-jump operation
     std::vector<char> owns(static_cast<std::size_t>(2 * FacesPerJump), 0);
     owns[static_cast<std::size_t>(FacesPerJump)] = 1;
 
-    const exahype2::dg::unittests::TransferOperators             operators;
-    const exahype2::dg::unittests::DeviceBuffer<double>          deviceProlongation(
+    const exahype2::dg::unittests::TransferOperators    operators;
+    const exahype2::dg::unittests::DeviceBuffer<double> deviceProlongation(
       {operators.prolongation.begin(), operators.prolongation.end()}
     );
     const exahype2::dg::unittests::DeviceBuffer<peano4::LevelJump> deviceLevelJumps(levelJumps);
     const exahype2::dg::unittests::DeviceBuffer<char>              deviceOwns(owns);
-    const exahype2::dg::unittests::DeviceBuffer<int> deviceVisits(std::vector<int>(owns.size(), 0));
+    const exahype2::dg::unittests::DeviceBuffer<int>               deviceVisits(std::vector<int>(owns.size(), 0));
 
     WHEN("ForOwnedLevelJump wraps a team interpolation and a non-team marker") {
       exahype2::dispatchLevelJumps(
