@@ -141,11 +141,13 @@ private:
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void computeSpaceTimeGradient(
-    ComputePrecision* NOALIAS       stateGradient,
-    const ComputePrecision* NOALIAS spaceTimeState,
-    const CellDerivativeWeights&    derivativeWeights,
-    int                             timeNode,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* NOALIAS                              stateGradient,
+    const ComputePrecision* NOALIAS                        spaceTimeState,
+    const CellDerivativeWeights&                           derivativeWeights,
+    const DerivativeWeights&                               lineDerivativeWeights,
+    const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
+    int                                                    timeNode,
+    const TeamWorkers&                                     workers = TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void evaluateSpaceTimeFlux(
@@ -180,15 +182,13 @@ private:
   static INLINE_METHOD GPU_CALLABLE_METHOD void differentiateFlux(
     ComputePrecision*                                      fluxDerivative,
     const ComputePrecision*                                flux,
-    const CellDerivativeWeights&                           derivativeWeights,
     const DerivativeWeights&                               lineDerivativeWeights,
     const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
-    ComputePrecision                                       timeWeight,
-    double                                                 timeStepSize,
+    ComputePrecision                                       scaling,
     const TeamWorkers&                                     workers = TeamWorkers{}
   );
 
-  static INLINE_METHOD GPU_CALLABLE_METHOD void subtractFluxDivergence(
+  static INLINE_METHOD GPU_CALLABLE_METHOD void writeFluxDivergence(
     ComputePrecision* NOALIAS       rightHandSide,
     const ComputePrecision* NOALIAS fluxDerivative,
     int                             timeNode,
