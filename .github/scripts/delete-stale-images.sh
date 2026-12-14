@@ -1,7 +1,5 @@
 #!/bin/bash
-# Deletes every image version on ghcr.io that is neither latest nor in use. A version is in use when one of its tags
-# is the source tag of a branch or an open pull request, or when the job Image Tags of an unfinished run of the
-# workflow CI listed it. A run whose job Image Tags has not started yet builds every image that is missing by then.
+# Deletes every image version on ghcr.io that is neither latest nor in use.
 # Usage: GH_TOKEN=<token> .github/scripts/delete-stale-images.sh [--dry-run]
 
 set -euo pipefail
@@ -27,11 +25,14 @@ for Reference in $(git for-each-ref --format='%(refname)' refs/remotes/origin re
   done
 done
 
-# The job Image Tags prints the image references of its run. The cleanup waits for a job Image Tags that is running.
 Runs=$(for Status in requested queued pending waiting in_progress; do
+  bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/workflows/rerun.yml/runs?status=${Status}" \
+    --jq '.workflow_runs[].display_title | capture("CI run (?<Id>[0-9]+)").Id'
+done
+for Status in requested queued pending waiting in_progress; do
   bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/workflows/ci.yml/runs?status=${Status}" \
     --jq '.workflow_runs[].id'
-done)
+done | sort -u)
 for Run in ${Runs}; do
   Job=$(bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/runs/${Run}/jobs?filter=latest" \
     --jq '.jobs[] | select(.name == "Image Tags") | .id')

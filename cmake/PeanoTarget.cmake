@@ -105,8 +105,15 @@ function(peano_add_target)
       "$<$<COMPILE_LANGUAGE:HIP>:SHELL:-include tarch/StdAfx.h>"
     )
   else()
+    foreach(language C CXX)
+      if(CMAKE_${language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:${language}>:/FItarch/StdAfx.h>")
+      else()
+        target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:${language}>:SHELL:-include tarch/StdAfx.h>")
+      endif()
+    endforeach()
     target_compile_options(${target} PRIVATE
-      "$<$<COMPILE_LANGUAGE:C,CXX,CUDA,HIP>:SHELL:-include tarch/StdAfx.h>"
+      "$<$<COMPILE_LANGUAGE:CUDA,HIP>:SHELL:-include tarch/StdAfx.h>"
     )
   endif()
 

@@ -51,9 +51,13 @@ env:
   CC: ${{ inputs.cc }}
   CXX: ${{ inputs.cxx }}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   Build:
-    name: Build
+    name: ${{ inputs.name }} ${{ inputs.mode }} / Build
     runs-on: ${{ inputs.runner }}
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -71,6 +75,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/cache@v6
         with:
           path: .ccache
@@ -88,7 +94,7 @@ jobs:
             ccache --show-stats
             ninja install'
       - if: ${{ !inputs.build-only }}
-        run: tar -cf UnitTests.tar --exclude='*.o' --exclude='*.a' build
+        run: tar -cf UnitTests.tar --exclude='*.o' --exclude='*.a' --exclude='*.obj' --exclude='*.lib' build
       - if: ${{ !inputs.build-only }}
         uses: actions/upload-artifact@v7
         with:
@@ -102,7 +108,7 @@ jobs:
           retention-days: 35
 
   Unit-Tests:
-    name: Unit Tests
+    name: ${{ inputs.name }} ${{ inputs.mode }} / Unit Tests
     needs: Build
     if: ${{ !inputs.build-only }}
     runs-on: ${{ inputs.runner }}
@@ -113,6 +119,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -122,7 +130,7 @@ jobs:
           "cd build && env ${{ inputs.environment }} ctest --output-on-failure --timeout 1800"
 
   Examples:
-    name: Examples
+    name: ${{ inputs.name }} ${{ inputs.mode }} / Examples
     needs: Build
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
@@ -132,6 +140,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -142,7 +152,7 @@ jobs:
           --curve ${{ inputs.curve }} ${{ inputs.build-only && '--build-only' || '' }}"
 
   Tutorials:
-    name: Tutorials
+    name: ${{ inputs.name }} ${{ inputs.mode }} / Tutorials
     needs: Build
     if: ${{ inputs.tutorials }}
     runs-on: ${{ inputs.runner }}
@@ -153,6 +163,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -163,7 +175,7 @@ jobs:
           ${{ inputs.build-only && '--build-only' || '' }}"
 
   Applications:
-    name: Applications
+    name: ${{ inputs.name }} ${{ inputs.mode }} / Applications
     needs: Build
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
@@ -174,6 +186,7 @@ jobs:
         with:
           path: .git/lfs
           key: ${{ inputs.lfs-key }}
+          enableCrossOsArchive: true
       - if: ${{ steps.lfs.outputs.cache-hit != 'true' }}
         run: bash .github/scripts/retry.sh git lfs fetch
       - run: git lfs checkout
@@ -181,6 +194,8 @@ jobs:
         run: bash .github/scripts/prepare-linux.sh
       - if: runner.os == 'macOS'
         run: bash .github/scripts/prepare-macos.sh
+      - if: runner.os == 'Windows'
+        run: bash .github/scripts/prepare-windows.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}

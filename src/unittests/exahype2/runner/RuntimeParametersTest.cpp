@@ -3,6 +3,7 @@
 #include "exahype2/runner/RuntimeParameters.h"
 
 #include "peano4/CellConnectivity.h"
+#include "tarch/EnvironmentVariables.h"
 #include "tarch/Termination.h"
 #include "tarch/la/Vector.h"
 #include "tarch/plotter/Format.h"
@@ -223,10 +224,10 @@ UNIT_TEST("A maximum terminal time from the command line or the environment lowe
     }
 
     WHEN("The environment bounds the maximum terminal time by one half") {
-      setenv("PEANO_MAX_TERMINAL_TIME", "0.5", 1); // NOLINT(concurrency-mt-unsafe)
+      tarch::setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
       Arguments arguments{"ExaHyPE"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      unsetenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
+      tarch::removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
       const double minTerminalTime = parameters.getMinTerminalTime();
       const double maxTerminalTime = parameters.getMaxTerminalTime();
 
@@ -242,10 +243,10 @@ UNIT_TEST("A maximum terminal time from the command line or the environment lowe
     parameters.setGeneratedDefaults(0.1, 0.1, -1, -1, "");
 
     WHEN("The environment bounds the maximum terminal time by one half") {
-      setenv("PEANO_MAX_TERMINAL_TIME", "0.5", 1); // NOLINT(concurrency-mt-unsafe)
+      tarch::setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
       Arguments arguments{"ExaHyPE"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      unsetenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
+      tarch::removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
       const double minTerminalTime = parameters.getMinTerminalTime();
       const double maxTerminalTime = parameters.getMaxTerminalTime();
 

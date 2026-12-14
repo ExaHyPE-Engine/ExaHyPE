@@ -9,7 +9,6 @@
 
 #if not defined(_WIN32)
 #include <sys/resource.h>
-#endif
 
 namespace {
   std::string formatMemorySize(unsigned long long bytes) {
@@ -24,6 +23,7 @@ namespace {
     return stackSizeLimit;
   }
 } // namespace
+#endif
 
 tarch::StackSizeLimit
 tarch::StackSizeLimit::detect() {
@@ -48,11 +48,12 @@ tarch::StackSizeLimit::detect() {
 
 std::string
 tarch::detectStackSizeLimit() {
-  const auto& stackSizeLimit = getCachedStackSizeLimit();
 #if defined(_WIN32)
   LOG_WARNING("The stack size check cannot read the limit on Windows.");
   return "Unknown";
 #else
+  const auto& stackSizeLimit = getCachedStackSizeLimit();
+
   constexpr unsigned long long RecommendedMinimumStackLimitInKiB = 0x200'000ULL;
   constexpr unsigned long long RecommendedMinimumStackLimit      = RecommendedMinimumStackLimitInKiB * KiB;
 
