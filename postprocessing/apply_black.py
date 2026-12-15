@@ -14,6 +14,7 @@ from postprocessing.source_tree import ToolError
 from postprocessing.source_tree import add_common_arguments
 from postprocessing.source_tree import counted
 from postprocessing.source_tree import diff_excerpt
+from postprocessing.source_tree import file_digests
 from postprocessing.source_tree import first_changed_line
 from postprocessing.source_tree import report
 from postprocessing.source_tree import require_tool
@@ -85,6 +86,7 @@ def main() -> None:
         sys.exit(2)
 
     files = source_files(root, PYTHON_SUFFIXES)
+    before = file_digests(files)
     [result] = run_commands([black_command(black, args.check, args.jobs, files)], 1)
     diffs = black_diffs(result.stdout)
     findings = []
@@ -103,7 +105,9 @@ def main() -> None:
         if findings:
             print(f"Run {FIX_COMMAND} to apply the formatting.")
         sys.exit(status)
-    print(f"Formatted {counted(len(files), 'Python file')}.")
+    formatted = sum(old != new for old, new in zip(before, file_digests(files)))
+    total = counted(len(files), "Python file")
+    print(f"Formatted {formatted} of {total}.")
 
 
 if __name__ == "__main__":

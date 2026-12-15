@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -66,6 +67,15 @@ class Finding:
 def counted(count: int, noun: str) -> str:
     """Returns the count and the noun, in the plural for every count except one."""
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def file_digests(paths: list[str]) -> list[bytes]:
+    """Returns the SHA-256 digest of every file in the order of the paths."""
+    digests = []
+    for path in paths:
+        with open(path, "rb") as source:
+            digests.append(hashlib.sha256(source.read()).digest())
+    return digests
 
 
 def first_changed_line(diff: list[str]) -> int:

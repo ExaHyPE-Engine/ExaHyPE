@@ -16,6 +16,7 @@ from postprocessing.source_tree import ToolError
 from postprocessing.source_tree import add_common_arguments
 from postprocessing.source_tree import counted
 from postprocessing.source_tree import diff_excerpt
+from postprocessing.source_tree import file_digests
 from postprocessing.source_tree import first_changed_line
 from postprocessing.source_tree import report
 from postprocessing.source_tree import require_tool
@@ -89,6 +90,7 @@ def main() -> None:
 
     style_file = os.path.join(root, STYLE_FILE)
     files = source_files(root, CPP_SUFFIXES)
+    before = file_digests(files)
     results = run_commands(
         [format_command(executable, style_file, args.check, path) for path in files],
         args.jobs,
@@ -110,8 +112,9 @@ def main() -> None:
         if findings:
             print(f"Run {FIX_COMMAND} to apply the formatting.")
         sys.exit(2 if errors else status)
+    formatted = sum(old != new for old, new in zip(before, file_digests(files)))
     total = counted(len(files), "C and C++ file")
-    print(f"Formatted {len(files) - len(errors)} of {total}.")
+    print(f"Formatted {formatted} of {total}.")
     sys.exit(2 if errors else 0)
 
 

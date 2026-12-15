@@ -69,6 +69,12 @@ class ApplyClangFormatTest(unittest.TestCase):
             self.repository.run("apply_clang_format", "--check").returncode, 0
         )
 
+    def test_formatting_counts_the_changed_files(self):
+        first = self.repository.run("apply_clang_format").stdout
+        second = self.repository.run("apply_clang_format").stdout
+        self.assertIn("Formatted 1 of 1 C and C++ file.", first)
+        self.assertIn("Formatted 0 of 1 C and C++ file.", second)
+
 
 if __name__ == "__main__":
     unittest.main()

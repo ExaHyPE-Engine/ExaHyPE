@@ -55,6 +55,12 @@ class ApplyBlackTest(unittest.TestCase):
             self.repository.read("scripts/values.py"), 'x = {"a": 37, "b": 42}\n'
         )
 
+    def test_formatting_counts_the_changed_files(self):
+        first = self.repository.run("apply_black").stdout
+        second = self.repository.run("apply_black").stdout
+        self.assertIn("Formatted 1 of 1 Python file.", first)
+        self.assertIn("Formatted 0 of 1 Python file.", second)
+
 
 if __name__ == "__main__":
     unittest.main()
