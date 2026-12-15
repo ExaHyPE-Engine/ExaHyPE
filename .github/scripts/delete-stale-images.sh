@@ -34,13 +34,15 @@ for Status in requested queued pending waiting in_progress; do
     --jq '.workflow_runs[].id'
 done | sort -u)
 for Run in ${Runs}; do
-  Job=$(bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/runs/${Run}/jobs?filter=latest" \
+  Job=$(bash "${Scripts}/retry.sh" gh api --paginate \
+    "${Repository}/actions/runs/${Run}/jobs?filter=latest&per_page=30" \
     --jq '.jobs[] | select(.name == "Image Tags") | .id')
   if [ -z "${Job}" ]; then
     continue
   fi
   Status=$(bash "${Scripts}/retry.sh" gh api "${Repository}/actions/jobs/${Job}" \
-    --jq 'if .status == "in_progress" then error("The job Image Tags of run \(.run_id) is running.") else .status end')
+    --jq 'if .status == "in_progress" then error("The job Image Tags of the run \(.run_id) is running.")
+      else .status end')
   if [ "${Status}" != completed ]; then
     continue
   fi
@@ -52,8 +54,9 @@ for Run in ${Runs}; do
 done
 
 for Image in ${Images}; do
+  # retry.sh exits with status 2 for a missing image.
   Versions=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
-    --jq '.[] | [.id, (.metadata.container.tags | join(","))] | @tsv' 2>/dev/null || true)
+    --jq '.[] | [.id, (.metadata.container.tags | join(","))] | @tsv') || [ $? -eq 2 ]
   while IFS=$'\t' read -r Id Tags; do
     if [ -z "${Id}" ]; then
       continue
@@ -65,7 +68,11 @@ for Image in ${Images}; do
       fi
     done
     if [ "${Keep}" = false ]; then
-      echo "Deleting ${Image} version ${Id} (tags: ${Tags:-none})."
+      if [ -n "${Tags}" ]; then
+        echo "Deleting the version ${Id} of the image ${Image}, tagged ${Tags//,/, }."
+      else
+        echo "Deleting the untagged version ${Id} of the image ${Image}."
+      fi
       if [ "${DryRun}" = false ]; then
         bash "${Scripts}/retry.sh" gh api --method DELETE "orgs/${Owner}/packages/container/${Image}/versions/${Id}"
       fi

@@ -83,7 +83,9 @@ def main() -> None:
         report(
             vulture_findings(result.stdout),
             root,
-            "{} unused code findings in " + str(len(files)) + " Python files.",
+            "unused code finding",
+            len(files),
+            "Python file",
         )
     )
 

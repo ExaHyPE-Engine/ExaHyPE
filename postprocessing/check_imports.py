@@ -71,7 +71,8 @@ def stale_submodule_imports(path: str, text: str) -> list[Finding]:
     try:
         tree = ast.parse(text, path)
     except SyntaxError as error:
-        return [Finding(path, error.lineno or 0, f"cannot parse the file: {error.msg}")]
+        message = f'Python cannot parse the file. The parser reports "{error.msg}".'
+        return [Finding(path, error.lineno or 0, message)]
     chains = attribute_chains(tree)
     findings = []
     for node in ast.walk(tree):
@@ -84,9 +85,8 @@ def stale_submodule_imports(path: str, text: str) -> list[Finding]:
                 chain == alias.name or chain.startswith(alias.name + ".")
                 for chain in chains
             ):
-                findings.append(
-                    Finding(path, node.lineno, f"import {alias.name} is unused")
-                )
+                message = f"The import of {alias.name} is unused."
+                findings.append(Finding(path, node.lineno, message))
     return findings
 
 
@@ -142,14 +142,14 @@ def import_findings(
     """Returns the finding of a failed import, or none when a module outside the repository is missing."""
     lines = output.strip().splitlines()
     if not lines:
-        return [Finding(path, 0, f"import {module} fails")]
+        return [Finding(path, 0, f"Importing {module} fails with empty output.")]
     missing = MISSING_MODULE.match(lines[-1])
     if (
         missing is not None
         and missing.group("module").split(".")[0] not in repository_modules
     ):
         return []
-    return [Finding(path, 0, f"import {module} fails with {lines[-1]}")]
+    return [Finding(path, 0, f'Importing {module} fails with "{lines[-1]}".')]
 
 
 def fresh_interpreter_findings(root: str, files: list[str], jobs: int) -> list[Finding]:
@@ -205,7 +205,9 @@ def main() -> None:
         report(
             findings,
             root,
-            "{} import findings in " + str(len(files)) + " Python files.",
+            "import finding",
+            len(files),
+            "Python file",
         )
     )
 

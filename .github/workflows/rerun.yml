@@ -1,5 +1,5 @@
 name: Rerun
-run-name: Rerun of CI run ${{ github.event.workflow_run.id }}
+run-name: "Rerun of CI attempt ${{ github.event.workflow_run.run_attempt }}: ${{ github.event.workflow_run.display_title }}"
 
 on:
   workflow_run:
@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v7
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUMMARY_JOBS: CPU Result,GPU Result,Sanitizers Result,Static Checks Result
           RUN: ${{ github.event.workflow_run.id }}
           EVENT: ${{ github.event.workflow_run.event }}
           HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}

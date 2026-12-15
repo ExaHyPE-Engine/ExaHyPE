@@ -38,6 +38,9 @@ SPACK_REPOSITORY_MARKER = "repo.yaml"
 
 PRECOMPILED_HEADER_ARGUMENTS = ("-Winvalid-pch", "-Werror")
 
+DIFF_LINE_LIMIT = 40
+HUNK_HEADER = re.compile(r"^@@ -(?P<line>\d+)")
+
 
 class ToolError(RuntimeError):
     """Raised when an external tool is missing or older than a script requires."""
@@ -58,6 +61,34 @@ class Finding:
             if self.line > 0
             else f"{location}: {self.message}"
         )
+
+
+def counted(count: int, noun: str) -> str:
+    """Returns the count and the noun, in the plural for every count except one."""
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def first_changed_line(diff: list[str]) -> int:
+    """Returns the first line of the original file that a unified diff changes."""
+    line = 0
+    for text in diff[2:]:
+        header = HUNK_HEADER.match(text)
+        if header is not None:
+            line = int(header.group("line"))
+        elif text.startswith(("-", "+")):
+            return max(line, 1)
+        elif text.startswith(" "):
+            line += 1
+    return 0
+
+
+def diff_excerpt(diff: list[str]) -> str:
+    """Returns the first DIFF_LINE_LIMIT lines of a unified diff and the count of the remaining lines."""
+    lines = [text.rstrip("\r\n") for text in diff]
+    if len(lines) > DIFF_LINE_LIMIT:
+        remaining = counted(len(lines) - DIFF_LINE_LIMIT, "more line")
+        lines = lines[:DIFF_LINE_LIMIT] + [f"The diff continues for {remaining}."]
+    return "\n".join(lines)
 
 
 def find_repository_root(start: str) -> str:
@@ -316,10 +347,10 @@ def ruff_command(
     return command + files
 
 
-def report(findings: list[Finding], root: str, summary: str) -> int:
-    """Prints the findings once each in path order, then the summary, and returns the exit status."""
+def report(findings: list[Finding], root: str, noun: str, total: int, unit: str) -> int:
+    """Prints the findings once each in path order, then their count, and returns the exit status."""
     unique = sorted(set(findings))
     for finding in unique:
         print(finding.render(root))
-    print(summary.format(len(unique)))
+    print(f"{counted(len(unique), noun)} in {counted(total, unit)}.")
     return 1 if unique else 0

@@ -18,8 +18,7 @@ set(PEANO_CMAKE_CXX_COMPILER_ID "@CMAKE_CXX_COMPILER_ID@")
 set(PEANO_CMAKE_CXX_COMPILER_VERSION "@CMAKE_CXX_COMPILER_VERSION@")
 set(PEANO_CMAKE_CXX_COMPILER_FRONTEND_VARIANT "@CMAKE_CXX_COMPILER_FRONTEND_VARIANT@")
 
-# A project must use the compilers that built Peano. Peano passes the options of these compilers on to
-# the project, and its libraries hold link-time code that only these compilers read.
+# A generated project must use the compilers that built the core.
 get_property(_peano_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
 foreach(_peano_language C CXX)
   if(_peano_language IN_LIST _peano_languages)
@@ -44,13 +43,15 @@ foreach(_peano_language C CXX)
 endforeach()
 
 include(CMakeFindDependencyMacro)
-include(CheckIPOSupported)
 include(PeanoEnableGPULanguage)
 include(PeanoTarget)
 include(PeanoHostDependencies)
+include(PeanoIPO)
 
-# Determine IPO support once because peano_add_target() reads the result.
-check_ipo_supported(RESULT IPO_SUPPORTED)
+# A generated project uses the link-time optimisation decision of the core build.
+set(IPO_SUPPORTED "@IPO_SUPPORTED@")
+set(PEANO_IPO_REASON [=[@PEANO_IPO_REASON@]=])
+peano_report_ipo()
 
 set(PEANO_WITH_FPE "@PEANO_WITH_FPE@")
 set(PEANO_WITH_HDF5 "@PEANO_WITH_HDF5@")

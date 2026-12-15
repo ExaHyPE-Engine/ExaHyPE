@@ -1,5 +1,5 @@
 #!/bin/bash
-# Points the tag latest of every given image to its source tag.
+# Points the tag latest of every given image to the manifest of its source tag.
 # Usage: GHCR_TOKEN=<token> .github/scripts/tag-latest.sh <image>...
 
 set -euo pipefail
@@ -18,5 +18,6 @@ bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
 
 for Image in "$@"; do
   Reference="${Registry}/${Image}:$(bash "${Scripts}/image-tag.sh" "${Image}")"
-  bash "${Scripts}/retry.sh" docker buildx imagetools create --tag "${Registry}/${Image}:latest" "${Reference}"
+  bash "${Scripts}/retry.sh" docker buildx imagetools create --prefer-index=false --tag "${Registry}/${Image}:latest" \
+    "${Reference}"
 done

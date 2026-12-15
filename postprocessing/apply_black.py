@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 
@@ -11,6 +12,9 @@ from postprocessing.source_tree import PYTHON_SUFFIXES
 from postprocessing.source_tree import Finding
 from postprocessing.source_tree import ToolError
 from postprocessing.source_tree import add_common_arguments
+from postprocessing.source_tree import counted
+from postprocessing.source_tree import diff_excerpt
+from postprocessing.source_tree import first_changed_line
 from postprocessing.source_tree import report
 from postprocessing.source_tree import require_tool
 from postprocessing.source_tree import resolve_root
@@ -18,6 +22,7 @@ from postprocessing.source_tree import run_commands
 from postprocessing.source_tree import source_files
 
 WOULD_REFORMAT = re.compile(r"^would reformat (?P<path>.+)$", re.MULTILINE)
+FIX_COMMAND = "python3 -m postprocessing.apply_black"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -28,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Lists the files black would change and changes none",
+        help="Shows the changes that black would make and leaves the files unchanged.",
     )
     return parser
 
@@ -36,9 +41,38 @@ def build_parser() -> argparse.ArgumentParser:
 def black_command(
     executable: str, check: bool, jobs: int, files: list[str]
 ) -> list[str]:
-    """Returns the black call that rewrites the files, or that lists the files it would change."""
-    mode = ["--check"] if check else ["--quiet"]
+    """Returns the black call that formats the files or shows its changes."""
+    mode = ["--check", "--diff"] if check else ["--quiet"]
     return [executable, *mode, "--workers", str(jobs), *files]
+
+
+def black_diffs(output: str) -> dict[str, list[str]]:
+    """Returns the unified diffs that black --diff prints, by file."""
+    diffs = {}
+    lines = output.splitlines(keepends=True)
+    path = None
+    for index, line in enumerate(lines):
+        if (
+            line.startswith("--- ")
+            and index + 1 < len(lines)
+            and lines[index + 1].startswith("+++ ")
+        ):
+            path = line[4:].split("\t")[0].rstrip("\r\n")
+            diffs[path] = []
+        if path is not None:
+            diffs[path].append(line)
+    return diffs
+
+
+def formatting_finding(path: str, diff: list[str], root: str) -> Finding:
+    """Returns the finding of a file that black would change."""
+    style = "the style of black"
+    if len(diff) < 3:
+        return Finding(path, 0, f"The formatting of the file differs from {style}.")
+    relative = os.path.relpath(path, root)
+    diff = [f"--- {relative}\n", f"+++ {relative} after black\n", *diff[2:]]
+    message = f"The formatting of this line differs from {style}.\n{diff_excerpt(diff)}"
+    return Finding(path, first_changed_line(diff), message)
 
 
 def main() -> None:
@@ -52,10 +86,11 @@ def main() -> None:
 
     files = source_files(root, PYTHON_SUFFIXES)
     [result] = run_commands([black_command(black, args.check, args.jobs, files)], 1)
-    findings = [
-        Finding(match.group("path"), 0, "black changes this file")
-        for match in WOULD_REFORMAT.finditer(result.stderr)
-    ]
+    diffs = black_diffs(result.stdout)
+    findings = []
+    for match in WOULD_REFORMAT.finditer(result.stderr):
+        path = match.group("path")
+        findings.append(formatting_finding(path, diffs.get(path, []), root))
     # Black also exits with status one when it crashes. A check counts as a finding only with listed
     # files.
     if result.returncode != 0 and not (
@@ -64,14 +99,11 @@ def main() -> None:
         print(result.stderr.strip())
         sys.exit(2)
     if args.check:
-        sys.exit(
-            report(
-                findings,
-                root,
-                "{} of " + str(len(files)) + " Python files need formatting.",
-            )
-        )
-    print(f"Formatted {len(files)} Python files.")
+        status = report(findings, root, "formatting finding", len(files), "Python file")
+        if findings:
+            print(f"Run {FIX_COMMAND} to apply the formatting.")
+        sys.exit(status)
+    print(f"Formatted {counted(len(files), 'Python file')}.")
 
 
 if __name__ == "__main__":

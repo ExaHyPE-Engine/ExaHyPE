@@ -14,7 +14,7 @@ class BlackCommandTest(unittest.TestCase):
     def test_a_check_lists_the_files_black_would_change(self):
         self.assertEqual(
             black_command("black", True, 4, ["a.py"]),
-            ["black", "--check", "--workers", "4", "a.py"],
+            ["black", "--check", "--diff", "--workers", "4", "a.py"],
         )
 
     def test_formatting_runs_quietly(self):
@@ -36,7 +36,17 @@ class ApplyBlackTest(unittest.TestCase):
     def test_a_check_lists_the_unformatted_file_and_leaves_it_alone(self):
         result = self.repository.run("apply_black", "--check")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("scripts/values.py: black changes this file", result.stdout)
+        finding = (
+            "scripts/values.py:1: The formatting of this line differs from the style of "
+            "black.\n"
+        )
+        summary = (
+            "1 formatting finding in 1 Python file.\n"
+            "Run python3 -m postprocessing.apply_black to apply the formatting.\n"
+        )
+        self.assertIn(finding, result.stdout)
+        self.assertIn("-x = {  'a':37,'b':42}", result.stdout)
+        self.assertTrue(result.stdout.endswith(summary), result.stdout)
         self.assertEqual(self.repository.read("scripts/values.py"), UNFORMATTED)
 
     def test_formatting_rewrites_the_file(self):
