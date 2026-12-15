@@ -26,6 +26,7 @@ class Project:
     """
 
     _arguments = None
+    _parser = None
 
     def __init__(
         self,
@@ -42,7 +43,7 @@ class Project:
         max_grid_levels=None,
         directory=".",
     ):
-        arguments = Project._parse_arguments()
+        arguments = Project.parse_arguments()
         setup_logging(level=logging.DEBUG if arguments.verbose else logging.INFO)
         if arguments.dimensions is not None:
             dimensions = arguments.dimensions
@@ -83,13 +84,15 @@ class Project:
         self.build_was_successful = False
 
     @staticmethod
-    def _parse_arguments():
-        """Parses the command-line arguments of every project once. A script parses its own
-        arguments with ``parse_known_args``."""
-        if Project._arguments is None:
+    def get_argument_parser():
+        """Returns the parser of the command line, with the options of the project. A script adds
+        its own options to it before it calls parse_arguments(). One parser for all options lets an
+        exact match such as -dofs win over -d, and an option defined twice fails at once.
+        """
+        if Project._parser is None:
             parser = argparse.ArgumentParser(
                 allow_abbrev=False,
-                description="ExaHyPE project code generation options.",
+                description="Options of the script and of the ExaHyPE project it generates.",
             )
             parser.add_argument(
                 "-d",
@@ -133,7 +136,15 @@ class Project:
                 default=False,
                 help="Enable verbose (debug) logging during code generation.",
             )
-            Project._arguments, _ = parser.parse_known_args()
+            Project._parser = parser
+        return Project._parser
+
+    @staticmethod
+    def parse_arguments():
+        """Parses the command line once and returns the options of the project and of the script.
+        Unknown arguments, such as those of a notebook kernel, are left alone."""
+        if Project._arguments is None:
+            Project._arguments, _ = Project.get_argument_parser().parse_known_args()
         return Project._arguments
 
     def __str__(self):
@@ -528,7 +539,7 @@ class Project:
             )
 
     def _build(self):
-        arguments = Project._parse_arguments()
+        arguments = Project.parse_arguments()
         jobs = arguments.jobs
         if jobs is None or jobs <= 0:
             jobs = multiprocessing.cpu_count()
@@ -610,7 +621,7 @@ class Project:
             os.path.abspath(self.directory),
         )
         self.is_built = False
-        arguments = Project._parse_arguments()
+        arguments = Project.parse_arguments()
         self._generate()
         if not arguments.generate_only:
             self._build()

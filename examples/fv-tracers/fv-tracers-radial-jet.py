@@ -4,7 +4,6 @@
 A convergence test of the particle tracing in a radial jet flow.
 """
 
-import argparse
 import math
 
 from pathlib import Path
@@ -58,13 +57,7 @@ integration_schemes = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help.",
-    )
+    parser = exahype2.Project.get_argument_parser()
     parser.add_argument(
         "-interp",
         "--interpolation",
@@ -77,10 +70,7 @@ def parse_arguments():
     parser.add_argument("-et", "--end-time", type=float, default=0.8)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = exahype2.Project.parse_arguments()
     return args
 
 
