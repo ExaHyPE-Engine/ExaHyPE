@@ -16,6 +16,7 @@ lets the driver switch into a diagnostic finalisation path.
 
 Typical applications check the non-critical assertion flag between solver steps.
 If it is set, they schedule a final plot or dump, then terminate deterministically.
+If plotting is activated, the application plots its final state.
 This keeps error handling separate from the local callback where the problem was
 detected.
 

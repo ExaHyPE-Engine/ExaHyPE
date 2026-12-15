@@ -28,7 +28,7 @@ tarch::triggerNonCriticalAssertion(const std::string& requirement, const std::st
 
   LOG_ERROR(requirement);
   LOG_ERROR(values);
-  LOG_ERROR("The rank writes its output and shuts down.");
+  LOG_ERROR("The rank shuts down.");
 }
 
 bool
@@ -53,4 +53,13 @@ void
 tarch::adoptNonCriticalAssertionRank(const int rank) {
   int expected = -1;
   rankWhichHasSetNonCriticalAssertion.compare_exchange_strong(expected, rank);
+}
+
+/**
+ * Clears the non-critical assertion of this rank. Tests call it after a run that they fail on
+ * purpose.
+ */
+void
+tarch::resetNonCriticalAssertion() {
+  rankWhichHasSetNonCriticalAssertion.store(-1);
 }

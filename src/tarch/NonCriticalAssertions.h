@@ -13,4 +13,5 @@ namespace tarch {
   bool hasNonCriticalAssertionBeenViolated();
   int getNonCriticalAssertionRank();
   void adoptNonCriticalAssertionRank(int rank);
+  void resetNonCriticalAssertion();
 } // namespace tarch
