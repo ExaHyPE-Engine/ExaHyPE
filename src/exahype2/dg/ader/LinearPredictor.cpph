@@ -683,9 +683,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::applyMaterialPar
  * times that coefficient to the time-averaged state. The next coefficient is the source of Derived
  * minus the flux divergence, or the negated divergence alone without a source term, plus the point
  * source samples times derivativeCoefficients if the cell holds point sources. The auxiliary
- * variables and the padding of state and of the time average keep their values. One sweep over the
- * nodes runs every step with the expressions of separate sweeps, so the results agree with them
- * bitwise.
+ * variables and the padding of state and of the time average keep their values.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -711,8 +709,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::advanceTaylorCoe
   [[maybe_unused]] ComputePrecision sourceValues[FluxStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
 
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
-    ComputePrecision* NOALIAS const nodeState   = state + cellNode * CellLayout::PaddedNumberOfData;
-    ComputePrecision* NOALIAS const nodeAverage = timeAveragedState + cellNode * CellLayout::PaddedNumberOfData;
+    ComputePrecision* NOALIAS const nodeState = state + cellNode * CellLayout::PaddedNumberOfData;
 
     // The source reads the current coefficient of the node before the node takes the next one.
     if constexpr (EvaluateSource) {
@@ -740,9 +737,12 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::advanceTaylorCoe
         nodeState[lane] = lane < CellLayout::NumberOfUnknowns ? derivative : nodeState[lane];
       }
     }
+  }
 
-    if constexpr (EvaluatePointSources) {
-      if (numberOfPointSources > 0) {
+  if constexpr (EvaluatePointSources) {
+    if (numberOfPointSources > 0) {
+      for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+        ComputePrecision* NOALIAS const nodeState = state + cellNode * CellLayout::PaddedNumberOfData;
         for (int timeNode = 0; timeNode < CellLayout::NodesPerAxis; timeNode++) {
           const int sample = (timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride;
           SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::NumberOfUnknowns)
@@ -752,8 +752,13 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::advanceTaylorCoe
         }
       }
     }
+  }
 
-    SIMD_FOR(ComputePrecision, CellLayout::NumberOfUnknowns)
+  NO_SIMD_FOR()
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+    const ComputePrecision* NOALIAS const nodeState   = state + cellNode * CellLayout::PaddedNumberOfData;
+    ComputePrecision* NOALIAS const       nodeAverage = timeAveragedState + cellNode * CellLayout::PaddedNumberOfData;
+    SIMD_FOR_UNROLL_IF_SHORT(ComputePrecision, CellLayout::NumberOfUnknowns)
     for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
       nodeAverage[unknown] += timeAverageFactor * nodeState[unknown];
     }
