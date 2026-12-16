@@ -48,6 +48,9 @@ namespace {
   constexpr double LinearProductSpeed = 0.25;
   constexpr double LinearSourceRate   = 0.75;
 
+  constexpr double DomainOffset = -9.0;
+  constexpr double DomainSize   = 27.0;
+
   struct FluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       const double* NOALIAS const                                   state,
@@ -347,13 +350,62 @@ namespace {
     [[nodiscard]] const double* getData() const { return &locations[0][0]; }
   };
 
+  /**
+   * The point sources of one cell and the fractions of them that the cell injects. An unset entry
+   * is -1.
+   */
+  struct Selection final {
+    int    count{0};
+    int    indices[NumberOfSelectableSources]{-1, -1, -1};
+    double fractions[NumberOfSelectableSources]{-1.0, -1.0, -1.0};
+  };
+
+  Selection select(
+    const PointSourceTable&                      table,
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+    const tarch::la::Vector<DIMENSIONS, double>& domainOffset = tarch::la::Vector<DIMENSIONS, double>(DomainOffset),
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize   = tarch::la::Vector<DIMENSIONS, double>(DomainSize)
+  ) {
+    Selection selection;
+    selection.count = Predictor<StubLayout>::selectPointSources(
+      selection.indices,
+      selection.fractions,
+      table.getData(),
+      cellCentre,
+      cellSize,
+      domainOffset,
+      domainSize
+    );
+    return selection;
+  }
+
   int selectInCellOfUnitSize(
     const PointSourceTable& table,
     int (&pointSourceIndices)[NumberOfSelectableSources],
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre
   ) {
-    const tarch::la::Vector<DIMENSIONS, double> cellSize(1.0);
-    return Predictor<StubLayout>::selectPointSources(pointSourceIndices, table.getData(), cellCentre, cellSize);
+    const Selection selection = select(table, cellCentre, tarch::la::Vector<DIMENSIONS, double>(1.0));
+    for (int entry = 0; entry < NumberOfSelectableSources; entry++) {
+      pointSourceIndices[entry] = selection.indices[entry];
+    }
+    return selection.count;
+  }
+
+  /**
+   * Returns the fraction of the point source at location that the cell of unit size around cellCentre
+   * injects, or zero for a cell that does not list the source.
+   */
+  double getFractionInCellOfUnitSize(
+    const tarch::la::Vector<DIMENSIONS, double>& location,
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre
+  ) {
+    PointSourceTable table;
+    table.place(0, location);
+    table.place(1, tarch::la::Vector<DIMENSIONS, double>(100.0));
+    table.place(2, tarch::la::Vector<DIMENSIONS, double>(100.0));
+    const Selection selection = select(table, cellCentre, tarch::la::Vector<DIMENSIONS, double>(1.0));
+    return selection.count == 1 ? selection.fractions[0] : 0.0;
   }
 
   struct FaceBuffers final {
@@ -457,14 +509,21 @@ namespace {
     double* const       scratch,
     const int* const    pointSourceIndices   = nullptr,
     const int           numberOfPointSources = 0,
-    const double* const pointSourceLocations = nullptr
+    const double* const pointSourceLocations = nullptr,
+    const double        pointSourceFraction  = 1.0
   ) {
+    const double pointSourceFractions[NumberOfSelectableSources] = {
+      pointSourceFraction,
+      pointSourceFraction,
+      pointSourceFraction
+    };
     Predictor<Solver>::predict(
       faces.statePointers,
       faces.fluxPointers,
       cellState,
       scratch,
       pointSourceIndices,
+      pointSourceFractions,
       numberOfPointSources,
       pointSourceLocations,
       tables.getView(),
@@ -651,19 +710,25 @@ namespace {
     const double* cellSizes{nullptr};
     int*          indices{nullptr};
     int*          counts{nullptr};
+    double        domainOffset{DomainOffset};
+    double        domainSize{DomainSize};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int cell) const {
       const int coordinateOffset = cell * DIMENSIONS;
       const int indexOffset      = cell * Setup::NumberOfPointSources;
       int       pointSourceIndices[Setup::NumberOfPointSources];
+      double    pointSourceFractions[Setup::NumberOfPointSources];
       for (int entry = 0; entry < Setup::NumberOfPointSources; entry++) {
         pointSourceIndices[entry] = -1;
       }
       counts[cell] = Predictor<exahype2::dg::ader::unittests::StubSolver>::selectPointSources(
         pointSourceIndices,
+        pointSourceFractions,
         locations,
         tarch::la::Vector<DIMENSIONS, double>(cellCentres + coordinateOffset),
-        tarch::la::Vector<DIMENSIONS, double>(cellSizes + coordinateOffset)
+        tarch::la::Vector<DIMENSIONS, double>(cellSizes + coordinateOffset),
+        tarch::la::Vector<DIMENSIONS, double>(domainOffset),
+        tarch::la::Vector<DIMENSIONS, double>(domainSize)
       );
       for (int entry = 0; entry < Setup::NumberOfPointSources; entry++) {
         indices[indexOffset + entry] = pointSourceIndices[entry];
@@ -686,6 +751,8 @@ namespace {
     const double*                     cellCentres{nullptr};
     const double*                     cellSizes{nullptr};
     int                               threadsPerCell{1};
+    double                            domainOffset{DomainOffset};
+    double                            domainSize{DomainSize};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
       const int                            team,
@@ -704,11 +771,15 @@ namespace {
       const int                                   stateOffset   = pointed * Setup::CellStateCardinality;
       const int                                   scratchOffset = pointed * StubScratch::Size;
       int                                         pointSourceIndices[Setup::NumberOfPointSources];
+      double                                      pointSourceFractions[Setup::NumberOfPointSources];
       const int numberOfPointSources = Predictor<exahype2::dg::ader::unittests::StubSolver>::selectPointSources(
         pointSourceIndices,
+        pointSourceFractions,
         locations,
         cellCentre,
-        cellSize
+        cellSize,
+        tarch::la::Vector<DIMENSIONS, double>(domainOffset),
+        tarch::la::Vector<DIMENSIONS, double>(domainSize)
       );
       Predictor<exahype2::dg::ader::unittests::StubSolver>::predict(
         faceState,
@@ -716,6 +787,7 @@ namespace {
         cellStates + stateOffset,
         scratch + scratchOffset,
         pointSourceIndices,
+        pointSourceFractions,
         numberOfPointSources,
         locations,
         tables,
@@ -820,11 +892,15 @@ namespace {
       const int                                   stateOffset   = cell * Setup::CellStateCardinality;
       const int                                   scratchOffset = cell * StubScratch::Size;
       int                                         pointSourceIndices[Setup::NumberOfPointSources];
+      double                                      pointSourceFractions[Setup::NumberOfPointSources];
       const int numberOfPointSources = Predictor<exahype2::dg::ader::unittests::StubSolver>::selectPointSources(
         pointSourceIndices,
+        pointSourceFractions,
         locations.data(),
         cellCentre,
-        cellSize
+        cellSize,
+        tarch::la::Vector<DIMENSIONS, double>(DomainOffset),
+        tarch::la::Vector<DIMENSIONS, double>(DomainSize)
       );
       Predictor<exahype2::dg::ader::unittests::StubSolver>::predict(
         faceState,
@@ -832,6 +908,7 @@ namespace {
         cellStates.data() + stateOffset,
         scratch.data() + scratchOffset,
         pointSourceIndices,
+        pointSourceFractions,
         numberOfPointSources,
         locations.data(),
         hostTables,
@@ -1199,7 +1276,45 @@ UNIT_TEST("A point source that leaves the cell along one axis keeps the count ze
   }
 }
 
-UNIT_TEST("A point source on a face of two cells appears in the list of both cells") {
+UNIT_TEST("The fractions of the cells around a point source on their faces add up to one") {
+  GIVEN("Point sources on the faces of the unit cell along zero, one and up to all of its axes") {
+    WHEN("The unit cell and the cells around it select each point source in turn") {
+      const tarch::la::Vector<DIMENSIONS, double> unitCellCentre(0.5);
+      double                                      fractionOfUnitCell[DIMENSIONS + 1];
+      double                                      sumOfFractions[DIMENSIONS + 1];
+      int                                         cellsWithSource[DIMENSIONS + 1];
+      for (int axesOnFace = 0; axesOnFace <= DIMENSIONS; axesOnFace++) {
+        tarch::la::Vector<DIMENSIONS, double> location(0.5);
+        for (int axis = 0; axis < axesOnFace; axis++) {
+          location(axis) = 1.0;
+        }
+        fractionOfUnitCell[axesOnFace] = getFractionInCellOfUnitSize(location, unitCellCentre);
+        sumOfFractions[axesOnFace]     = 0.0;
+        cellsWithSource[axesOnFace]    = 0;
+        for (int neighbourNumber = 0; neighbourNumber < peano4::power(3, DIMENSIONS); neighbourNumber++) {
+          const auto                            neighbour = peano4::dDelinearised(neighbourNumber, 3);
+          tarch::la::Vector<DIMENSIONS, double> cellCentre;
+          for (int axis = 0; axis < DIMENSIONS; axis++) {
+            cellCentre(axis) = neighbour(axis) - 0.5;
+          }
+          const double fraction = getFractionInCellOfUnitSize(location, cellCentre);
+          sumOfFractions[axesOnFace] += fraction;
+          cellsWithSource[axesOnFace] += fraction > 0.0 ? 1 : 0;
+        }
+      }
+
+      THEN("Every axis with the source on a face doubles the cells that list it and halves their fraction") {
+        for (int axesOnFace = 0; axesOnFace <= DIMENSIONS; axesOnFace++) {
+          VALIDATE_EQUALS(fractionOfUnitCell[axesOnFace], std::pow(0.5, axesOnFace), axesOnFace);
+          VALIDATE_EQUALS(cellsWithSource[axesOnFace], peano4::power(2, axesOnFace), axesOnFace);
+          VALIDATE_EQUALS(sumOfFractions[axesOnFace], 1.0, axesOnFace);
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("A point source on a corner of the unit cell appears in the list of every cell around the corner") {
   GIVEN("Point sources at the lower and at the upper corner of the unit cell and one far outside") {
     PointSourceTable table;
     table.place(0, tarch::la::Vector<DIMENSIONS, double>(0.0));
@@ -1207,17 +1322,196 @@ UNIT_TEST("A point source on a face of two cells appears in the list of both cel
     table.place(2, tarch::la::Vector<DIMENSIONS, double>(5.0));
 
     WHEN("The unit cell and the cell beyond its upper corner select their point sources") {
-      int       lowerIndices[NumberOfSelectableSources] = {-1, -1, -1};
-      const int lowerCount = selectInCellOfUnitSize(table, lowerIndices, tarch::la::Vector<DIMENSIONS, double>(0.5));
-      int       upperIndices[NumberOfSelectableSources] = {-1, -1, -1};
-      const int upperCount = selectInCellOfUnitSize(table, upperIndices, tarch::la::Vector<DIMENSIONS, double>(1.5));
+      const tarch::la::Vector<DIMENSIONS, double> cellSize(1.0);
+      const Selection lower = select(table, tarch::la::Vector<DIMENSIONS, double>(0.5), cellSize);
+      const Selection upper = select(table, tarch::la::Vector<DIMENSIONS, double>(1.5), cellSize);
 
-      THEN("The unit cell lists both corners and the cell beyond lists the upper corner that both cells touch") {
-        VALIDATE_EQUALS(lowerCount, 2);
-        VALIDATE_EQUALS(lowerIndices[0], 0);
-        VALIDATE_EQUALS(lowerIndices[1], 1);
-        VALIDATE_EQUALS(upperCount, 1);
-        VALIDATE_EQUALS(upperIndices[0], 1);
+      THEN("The unit cell lists both corners, the cell beyond lists the upper corner, each with one half per axis") {
+        const double fractionOfCorner = std::pow(0.5, DIMENSIONS);
+        VALIDATE_EQUALS(lower.count, 2);
+        VALIDATE_EQUALS(lower.indices[0], 0);
+        VALIDATE_EQUALS(lower.indices[1], 1);
+        VALIDATE_EQUALS(lower.fractions[0], fractionOfCorner);
+        VALIDATE_EQUALS(lower.fractions[1], fractionOfCorner);
+        VALIDATE_EQUALS(upper.count, 1);
+        VALIDATE_EQUALS(upper.indices[0], 1);
+        VALIDATE_EQUALS(upper.fractions[0], fractionOfCorner);
+      }
+    }
+  }
+}
+
+UNIT_TEST("A cell face on the domain boundary keeps a point source on it whole") {
+  GIVEN(
+    "Point sources on a lower boundary face, on the upper domain corner and on a boundary face next to an inner face"
+  ) {
+    tarch::la::Vector<DIMENSIONS, double> onLowerBoundary(0.5);
+    onLowerBoundary(0) = DomainOffset;
+    tarch::la::Vector<DIMENSIONS, double> onBoundaryAndInnerFace(DomainOffset);
+    onBoundaryAndInnerFace(DIMENSIONS - 1) = 5.0;
+    PointSourceTable table;
+    table.place(0, onLowerBoundary);
+    table.place(1, tarch::la::Vector<DIMENSIONS, double>(DomainOffset + DomainSize));
+    table.place(2, onBoundaryAndInnerFace);
+
+    WHEN("The cells that touch the point sources select them") {
+      const tarch::la::Vector<DIMENSIONS, double> cellSize(1.0);
+      tarch::la::Vector<DIMENSIONS, double>       besideLowerBoundary(0.5);
+      besideLowerBoundary(0) = DomainOffset + 0.5;
+      tarch::la::Vector<DIMENSIONS, double> belowInnerFace(DomainOffset + 0.5);
+      belowInnerFace(DIMENSIONS - 1) = 4.5;
+      tarch::la::Vector<DIMENSIONS, double> aboveInnerFace(DomainOffset + 0.5);
+      aboveInnerFace(DIMENSIONS - 1) = 5.5;
+
+      const Selection atLowerBoundary = select(table, besideLowerBoundary, cellSize);
+      const Selection atUpperCorner =
+        select(table, tarch::la::Vector<DIMENSIONS, double>(DomainOffset + DomainSize - 0.5), cellSize);
+      const Selection below = select(table, belowInnerFace, cellSize);
+      const Selection above = select(table, aboveInnerFace, cellSize);
+
+      THEN("The boundary faces keep the point sources whole and the inner face halves the third one") {
+        VALIDATE_EQUALS(atLowerBoundary.count, 1);
+        VALIDATE_EQUALS(atLowerBoundary.indices[0], 0);
+        VALIDATE_EQUALS(atLowerBoundary.fractions[0], 1.0);
+        VALIDATE_EQUALS(atUpperCorner.count, 1);
+        VALIDATE_EQUALS(atUpperCorner.indices[0], 1);
+        VALIDATE_EQUALS(atUpperCorner.fractions[0], 1.0);
+        VALIDATE_EQUALS(below.count, 1);
+        VALIDATE_EQUALS(below.indices[0], 2);
+        VALIDATE_EQUALS(below.fractions[0], 0.5);
+        VALIDATE_EQUALS(above.count, 1);
+        VALIDATE_EQUALS(above.indices[0], 2);
+        VALIDATE_EQUALS(above.fractions[0], 0.5);
+      }
+    }
+  }
+}
+
+UNIT_TEST("The fractions of the cells of a level jump add up to one for a point source on a fine corner") {
+  GIVEN("The unit cell, the cells of the next level beyond its upper face along axis zero and a point source there") {
+    constexpr double                      FineSize = 1.0 / peano4::SubdivisionFactor;
+    tarch::la::Vector<DIMENSIONS, double> location(0.5);
+    location(0) = 1.0;
+    location(1) = FineSize;
+    PointSourceTable table;
+    table.place(0, location);
+    table.place(1, tarch::la::Vector<DIMENSIONS, double>(100.0));
+    table.place(2, tarch::la::Vector<DIMENSIONS, double>(100.0));
+
+    WHEN("The coarse cell and the fine cells below and above the point source select it") {
+      tarch::la::Vector<DIMENSIONS, double> centreBelow(0.5);
+      centreBelow(0) = 1.0 + 0.5 * FineSize;
+      centreBelow(1) = 0.5 * FineSize;
+
+      tarch::la::Vector<DIMENSIONS, double> centreAbove(centreBelow);
+      centreAbove(1) = 1.5 * FineSize;
+
+      const tarch::la::Vector<DIMENSIONS, double> coarseSize(1.0);
+      const tarch::la::Vector<DIMENSIONS, double> fineSize(FineSize);
+
+      const Selection coarse    = select(table, tarch::la::Vector<DIMENSIONS, double>(0.5), coarseSize);
+      const Selection fineBelow = select(table, centreBelow, fineSize);
+      const Selection fineAbove = select(table, centreAbove, fineSize);
+
+      THEN("The coarse cell takes one half and each fine cell one quarter") {
+        VALIDATE_EQUALS(coarse.count, 1);
+        VALIDATE_EQUALS(coarse.fractions[0], 0.5);
+        VALIDATE_EQUALS(fineBelow.count, 1);
+        VALIDATE_EQUALS(fineBelow.fractions[0], 0.25);
+        VALIDATE_EQUALS(fineAbove.count, 1);
+        VALIDATE_EQUALS(fineAbove.fractions[0], 0.25);
+      }
+    }
+  }
+}
+
+UNIT_TEST("Two cells whose bounds round differently both take half of a point source on their face") {
+  GIVEN(
+    "The cells of levels one to seven of a domain as the mesh places them and a point source on a face of level two"
+  ) {
+    constexpr int    Levels       = 7;
+    constexpr int    Factor       = peano4::SubdivisionFactor;
+    constexpr double DomainWidth  = Factor * Factor;
+    constexpr double DomainCentre = 0.5 * DomainWidth;
+
+    const tarch::la::Vector<DIMENSIONS, double> domainOffset(0.0);
+    const tarch::la::Vector<DIMENSIONS, double> domainSize(DomainWidth);
+    tarch::la::Vector<DIMENSIONS, double>       location(DomainCentre);
+    location(0) = Factor - 1.0;
+    PointSourceTable table;
+    table.place(0, location);
+    table.place(1, tarch::la::Vector<DIMENSIONS, double>(100.0));
+    table.place(2, tarch::la::Vector<DIMENSIONS, double>(100.0));
+
+    WHEN("Every cell of the row through the point source selects it, level by level") {
+      int    cellsWithSource[Levels + 1] = {};
+      double sumOfFractions[Levels + 1]  = {};
+      for (int level = 1; level <= Levels; level++) {
+        const int    cellsPerAxis = peano4::power(Factor, level);
+        const double cellWidth    = DomainWidth / cellsPerAxis;
+        for (int cell = 0; cell < cellsPerAxis; cell++) {
+          // The source lies in the middle of the cell along the other axes.
+          tarch::la::Vector<DIMENSIONS, double> cellCentre(location);
+          cellCentre(0) = DomainCentre + (cell + 0.5 - 0.5 * cellsPerAxis) * cellWidth;
+          const Selection selection =
+            select(table, cellCentre, tarch::la::Vector<DIMENSIONS, double>(cellWidth), domainOffset, domainSize);
+          cellsWithSource[level] += selection.count;
+          sumOfFractions[level] += selection.count == 1 ? selection.fractions[0] : 0.0;
+        }
+      }
+
+      THEN("One cell of level one lists the source and two cells of every finer level take one half each") {
+        for (int level = 1; level <= Levels; level++) {
+          VALIDATE_EQUALS(cellsWithSource[level], level == 1 ? 1 : 2, level);
+          VALIDATE_EQUALS(sumOfFractions[level], 1.0, level);
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("The predictor multiplies the force of a point source by the fraction of the cell") {
+  GIVEN("Basis tables, a cell state of zeros and a point source inside the cell") {
+    const Tables     tables;
+    const double     cellState[CellStateSize] = {};
+    PointSourceTable table;
+    table.placeInside(getCellCentre(), getCellSize());
+    const int pointSourceIndices[1] = {0};
+
+    WHEN("The predictor runs with the whole point source and with a quarter of it") {
+      FaceBuffers         fullFaces;
+      std::vector<double> fullScratch(PointSourceScratch::Size, 0.0);
+      predict<PointSourceSolver>(
+        tables,
+        cellState,
+        fullFaces,
+        fullScratch.data(),
+        pointSourceIndices,
+        1,
+        table.getData()
+      );
+      FaceBuffers         quarterFaces;
+      std::vector<double> quarterScratch(PointSourceScratch::Size, 0.0);
+      predict<PointSourceSolver>(
+        tables,
+        cellState,
+        quarterFaces,
+        quarterScratch.data(),
+        pointSourceIndices,
+        1,
+        table.getData(),
+        0.25
+      );
+
+      THEN("Every sample of the quarter is a quarter of the sample of the whole source and some sample is not zero") {
+        double largestSample = 0.0;
+        for (int entry = 0; entry < PointSourceScratch::PointSourceSize; entry++) {
+          const double fullSample    = fullScratch[PointSourceScratch::PointSourceOffset + entry];
+          const double quarterSample = quarterScratch[PointSourceScratch::PointSourceOffset + entry];
+          VALIDATE_EQUALS(quarterSample, 0.25 * fullSample, entry);
+          largestSample = std::max(largestSample, std::abs(fullSample));
+        }
+        VALIDATE(largestSample > 0.0);
       }
     }
   }
@@ -1783,14 +2077,18 @@ UNIT_TEST("The point source selection of every cell of a device range reproduces
         const tarch::la::Vector<DIMENSIONS, double> cellCentre(geometry.cellCentres.data() + coordinateOffset);
         const tarch::la::Vector<DIMENSIONS, double> cellSize(geometry.cellSizes.data() + coordinateOffset);
         int                                         pointSourceIndices[Setup::NumberOfPointSources];
+        double                                      pointSourceFractions[Setup::NumberOfPointSources];
         for (int entry = 0; entry < Setup::NumberOfPointSources; entry++) {
           pointSourceIndices[entry] = -1;
         }
         hostCounts[cell] = Predictor<exahype2::dg::ader::unittests::StubSolver>::selectPointSources(
           pointSourceIndices,
+          pointSourceFractions,
           locations.data(),
           cellCentre,
-          cellSize
+          cellSize,
+          tarch::la::Vector<DIMENSIONS, double>(DomainOffset),
+          tarch::la::Vector<DIMENSIONS, double>(DomainSize)
         );
         selectedSources += hostCounts[cell];
         for (int entry = 0; entry < Setup::NumberOfPointSources; entry++) {

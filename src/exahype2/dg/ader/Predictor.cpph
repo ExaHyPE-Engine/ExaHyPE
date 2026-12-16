@@ -64,6 +64,8 @@ INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predict(
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize,
   ComputePrecision* const* const               faceStates,
   ComputePrecision* const* const               faceFluxes,
   StoragePrecision* NOALIAS const              cellState,
@@ -78,6 +80,8 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predict(
     TeamWorkers{},
     cellCentre,
     cellSize,
+    domainOffset,
+    domainSize,
     faceStates,
     faceFluxes,
     cellState,
@@ -103,6 +107,8 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
   const TeamWorkers&                           workers,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize,
   ComputePrecision* const* const               faceStates,
   ComputePrecision* const* const               faceFluxes,
   StoragePrecision* NOALIAS const              cellState,
@@ -130,14 +136,23 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
       );
       ASSERTION(pointSourceLocations != nullptr);
       int       pointSourceIndices[Derived::NumberOfPointSources];
-      const int numberOfPointSources =
-        Linear::selectPointSources(pointSourceIndices, pointSourceLocations, cellCentre, cellSize);
+      double    pointSourceFractions[Derived::NumberOfPointSources];
+      const int numberOfPointSources = Linear::selectPointSources(
+        pointSourceIndices,
+        pointSourceFractions,
+        pointSourceLocations,
+        cellCentre,
+        cellSize,
+        domainOffset,
+        domainSize
+      );
       Linear::predict(
         faceStates,
         faceFluxes,
         cellState,
         scratch,
         pointSourceIndices,
+        pointSourceFractions,
         numberOfPointSources,
         pointSourceLocations,
         tables,
@@ -149,13 +164,15 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
         workers
       );
     } else {
-      const int* const pointSourceIndices = nullptr;
+      const int* const    pointSourceIndices   = nullptr;
+      const double* const pointSourceFractions = nullptr;
       Linear::predict(
         faceStates,
         faceFluxes,
         cellState,
         scratch,
         pointSourceIndices,
+        pointSourceFractions,
         0,
         pointSourceLocations,
         tables,
@@ -327,6 +344,11 @@ exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, Di
   const bool       inGroup = workers.hasCell;
   const int        chunk = tarch::accelerator::getScratchChunk(entry) * workers.groups + (inGroup ? workers.group : 0);
   PredictionCounts counts;
+  // The cell of level zero spans the domain.
+  tarch::la::Vector<DIMENSIONS, double> domainSize(0.0);
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    domainSize(axis) = cellConnectivity.getWidthOfLevel(0, axis);
+  }
   for (int first = entry * workers.groups; first < cells.size; first += numberOfTeams * workers.groups) {
     workers.hasCell = inGroup and first + workers.group < cells.size;
     // A thread without a cell keeps the barriers of the team on the pointers of the first cell.
@@ -343,6 +365,8 @@ exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, Di
       workers,
       cellConnectivity.getCellCentre(slot),
       cellConnectivity.getCellWidth(slot),
+      cellConnectivity.getDomainOffset(),
+      domainSize,
       ownStateHalves,
       ownFluxHalves,
       solution.getChunk(slot),
