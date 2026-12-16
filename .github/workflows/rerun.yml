@@ -22,8 +22,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUMMARY_JOBS: CPU Result,GPU Result,Sanitizers Result,Static Checks Result
           RUN: ${{ github.event.workflow_run.id }}
-          EVENT: ${{ github.event.workflow_run.event }}
           HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: bash .github/scripts/rerun-dropped-jobs.sh "${RUN}" "${EVENT}" "${HEAD_REPOSITORY}" "${HEAD_BRANCH}" "${HEAD_SHA}"
+        run: bash .github/scripts/rerun-dropped-jobs.sh "${RUN}" "${HEAD_REPOSITORY}" "${HEAD_BRANCH}" "${HEAD_SHA}"

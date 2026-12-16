@@ -99,8 +99,12 @@ while IFS= read -r Line; do
     exportVariable "${Name}" "${Line#*=}"
   fi
 done < <(LC_ALL=C comm -13 "${Sources}/environment-before.txt" "${Sources}/environment-after.txt")
-if [ -z "${VCINSTALLDIR:-}" ] || [ -z "${I_MPI_ROOT:-}" ]; then
-  echo "The developer prompt of Visual Studio or the environment of Intel MPI failed." >&2
+if [ -z "${VCINSTALLDIR:-}" ]; then
+  echo "Stopping because the script vcvars64.bat of Visual Studio left VCINSTALLDIR unset." >&2
+  exit 1
+fi
+if [ -z "${I_MPI_ROOT:-}" ]; then
+  echo "Stopping because the script ${MPIVariables##*/} of Intel MPI left I_MPI_ROOT unset." >&2
   exit 1
 fi
 prependPath "${VCINSTALLDIR}Tools\\Llvm\\x64\\bin"

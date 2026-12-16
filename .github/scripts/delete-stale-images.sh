@@ -13,6 +13,20 @@ Repository="repos/${GITHUB_REPOSITORY}"
 Scripts="$(dirname "$0")"
 Images=$(grep -vE '^#|^$' .github/images.txt | awk '{print $1}')
 
+counted() {
+  if [ "$1" -eq 1 ]; then
+    echo "$1 $2"
+  else
+    echo "$1 $2s"
+  fi
+}
+
+echo "Keeping every image version that carries the tag latest or a tag that a branch, an open pull request" \
+  "or a running CI run uses, and deleting all other versions."
+if [ "${DryRun}" = true ]; then
+  echo "Printing the deletions of a real run without carrying them out, because of --dry-run."
+fi
+
 bash "${Scripts}/retry.sh" git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' \
   '+refs/pull/*/merge:refs/remotes/pull/*'
 
@@ -41,7 +55,8 @@ for Run in ${Runs}; do
     continue
   fi
   Status=$(bash "${Scripts}/retry.sh" gh api "${Repository}/actions/jobs/${Job}" \
-    --jq 'if .status == "in_progress" then error("The job Image Tags of the run \(.run_id) is running.")
+    --jq 'if .status == "in_progress"
+      then error("Waiting until the job Image Tags of the run \(.run_id) has written its image tags.")
       else .status end')
   if [ "${Status}" != completed ]; then
     continue
@@ -57,6 +72,8 @@ for Image in ${Images}; do
   # retry.sh exits with status 2 for a missing image.
   Versions=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
     --jq '.[] | [.id, (.metadata.container.tags | join(","))] | @tsv') || [ $? -eq 2 ]
+  Kept=0
+  Deleted=0
   while IFS=$'\t' read -r Id Tags; do
     if [ -z "${Id}" ]; then
       continue
@@ -67,7 +84,10 @@ for Image in ${Images}; do
         Keep=true
       fi
     done
-    if [ "${Keep}" = false ]; then
+    if [ "${Keep}" = true ]; then
+      Kept=$((Kept + 1))
+    else
+      Deleted=$((Deleted + 1))
       if [ -n "${Tags}" ]; then
         echo "Deleting the version ${Id} of the image ${Image}, tagged ${Tags//,/, }."
       else
@@ -78,4 +98,5 @@ for Image in ${Images}; do
       fi
     fi
   done <<<"${Versions}"
+  echo "Keeping $(counted "${Kept}" version) of the image ${Image} and deleting ${Deleted}."
 done

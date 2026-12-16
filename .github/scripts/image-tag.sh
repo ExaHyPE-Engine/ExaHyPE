@@ -9,7 +9,7 @@ Reference="${2:-HEAD}"
 Root="$(dirname "$0")/../.."
 Entry=$(git -C "${Root}" show "${Reference}:.github/images.txt" | grep -E "^$1 " || true)
 if [ -z "${Entry}" ]; then
-  echo "The image $1 is not listed in .github/images.txt of ${Reference}." >&2
+  echo "Stopping because .github/images.txt of ${Reference} lacks the image $1." >&2
   exit 2
 fi
 read -r _ Parent Files <<<"${Entry}"

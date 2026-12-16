@@ -43,5 +43,7 @@ jobs:
         ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 OMPI_MCA_pml=ob1
         OMPI_MCA_osc=^ucx OMPI_MCA_btl=self,sm,tcp OMPI_MCA_memory=^patcher UCX_TLS=tcp,sm
       build-only: false
+      examples: true
       tutorials: true
+      applications: true
       lfs-key: ${{ inputs.lfs-key }}

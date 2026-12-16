@@ -36,41 +36,77 @@ FindLayer='
       | "\(.digest) opt/software/.spack-db/index.json .database.installs"))
   | first // empty'
 
+counted() {
+  if [ "$1" -eq 1 ]; then
+    echo "$1 $2"
+  else
+    echo "$1 $2s"
+  fi
+}
+
+echo "Keeping every Spack build that an image contains."
+echo "Deleting every Spack build that the images have replaced with a newer build of the same package," \
+  "and every untagged version of the build cache."
+if [ "${DryRun}" = true ]; then
+  echo "Printing the deletions of a real run without carrying them out, because of --dry-run."
+fi
+
 declare -A Needed=()
-declare -A Read=()
+declare -A Builds=()
+declare -A FirstImage=()
 while read -r -u 3 Image _ Dockerfile _; do
   if [ -z "${Image}" ] || [[ "${Image}" == \#* ]]; then
     continue
   fi
   # retry.sh exits with status 2 for a missing image.
-  Digests=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
-    --jq '.[].name') || [ $? -eq 2 ]
-  for Digest in ${Digests}; do
-    Manifest=$(registry "${Image}" "manifests/${Digest}")
+  Versions=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
+    --jq '.[] | [.name, (.metadata.container.tags | join(", "))] | @tsv') || [ $? -eq 2 ]
+  # Tagged versions come first, so that a later line can refer to an image by its tag.
+  while IFS=$'\t' read -r -u 4 Digest Tags; do
+    if [ -z "${Digest}" ]; then
+      continue
+    fi
+    Label="${Image} (${Tags:-untagged, ${Digest:0:19}})"
+    # retry.sh exits with status 2 for a missing manifest.
+    Manifest=$(registry "${Image}" "manifests/${Digest}") || [ $? -eq 2 ]
     Platforms=$(jq -r 'if .manifests then .manifests[] | select(.platform.os != "unknown") | .digest
       else empty end' <<<"${Manifest}")
     for Platform in ${Platforms:-${Digest}}; do
-      Manifest=$(registry "${Image}" "manifests/${Platform}")
+      Manifest=$(registry "${Image}" "manifests/${Platform}") || [ $? -eq 2 ]
+      if [ -z "${Manifest}" ] && [ "${Platform}" = "${Digest}" ]; then
+        echo "Skipping the image ${Label} because it is missing from the registry (error 404)."
+        continue
+      elif [ -z "${Manifest}" ]; then
+        echo "Skipping the image ${Label} because the image ${Platform:0:19} that it points to is missing from" \
+          "the registry (error 404)."
+        continue
+      fi
       Config=$(registry "${Image}" "blobs/$(jq -r .config.digest <<<"${Manifest}")")
       Layer=$(jq -n -r --argjson Config "${Config}" --argjson Manifest "${Manifest}" "${FindLayer}")
       if [ -z "${Layer}" ]; then
         if grep -q 'spack install' "${Dockerfile}"; then
-          echo "The image ${Image}@${Platform} lacks a package list." >&2
+          echo "Stopping before any deletion because the image ${Label} lacks the Spack package list that" \
+            "${Dockerfile} creates." >&2
           exit 1
         fi
+        echo "Skipping the image ${Label} because it is built without Spack packages."
         continue
       fi
       read -r LayerDigest File Specs <<<"${Layer}"
-      if [ -z "${Read[${LayerDigest}]:-}" ]; then
-        Read["${LayerDigest}"]=true
-        Hashes=$(registry "${Image}" "blobs/${LayerDigest}" | tar -xzO "${File}" | jq -r "${Specs} | keys[]")
-        echo "The image ${Image}@${Platform} uses $(wc -w <<<"${Hashes}") Spack packages."
-        for Hash in ${Hashes}; do
-          Needed["${Hash}"]=true
-        done
+      if [ -n "${Builds[${LayerDigest}]:-}" ]; then
+        echo "Keeping the ${Builds[${LayerDigest}]} in the image ${Label}, the same builds as in the image" \
+          "${FirstImage[${LayerDigest}]}."
+        continue
       fi
+      Hashes=$(registry "${Image}" "blobs/${LayerDigest}" | tar -xzO "${File}" | jq -r "${Specs} | keys[]")
+      for Hash in ${Hashes}; do
+        Needed["${Hash}"]=true
+      done
+      Builds["${LayerDigest}"]=$(counted "$(wc -w <<<"${Hashes}")" "Spack build")
+      FirstImage["${LayerDigest}"]="${Label}"
+      echo "Keeping the ${Builds[${LayerDigest}]} in the image ${Label}."
     done
-  done
+  done 4< <(sort -t $'\t' -k 2,2r <<<"${Versions}")
 done 3<.github/images.txt
 
 # A tag contains the name of the package, its version and its hash.
@@ -86,25 +122,31 @@ while IFS=$'\t' read -r Id Created Tags; do
     fi
   fi
 done <<<"${Versions}"
+Kept=0
+Deleted=0
 while IFS=$'\t' read -r Id Created Tags; do
-  Delete=false
-  if [ -n "${Id}" ] && [ -z "${Tags}" ]; then
-    Delete=true
+  if [ -z "${Id}" ]; then
+    continue
+  fi
+  Reason=""
+  if [ -z "${Tags}" ]; then
+    Reason="Deleting the untagged version ${Id} of the build cache."
   elif [[ "${Tags}" =~ ${Pattern} ]]; then
     Name="${BASH_REMATCH[1]}"
     if [ -z "${Needed[${BASH_REMATCH[2]}]:-}" ] && [[ "${NewestUsed[${Name}]:-}" > "${Created}" ]]; then
-      Delete=true
+      Reason="Deleting the unused Spack build ${Tags} (version ${Id}) because an image contains a newer build"
+      Reason+=" of ${Name}."
     fi
   fi
-  if [ "${Delete}" = true ]; then
-    if [ -n "${Tags}" ]; then
-      echo "Deleting the version ${Id} of the build cache, tagged ${Tags//,/, }."
-    else
-      echo "Deleting the untagged version ${Id} of the build cache."
-    fi
-    if [ "${DryRun}" = false ]; then
-      bash "${Scripts}/retry.sh" gh api --method DELETE \
-        "orgs/${Owner}/packages/container/spack-buildcache/versions/${Id}"
-    fi
+  if [ -z "${Reason}" ]; then
+    Kept=$((Kept + 1))
+    continue
+  fi
+  Deleted=$((Deleted + 1))
+  echo "${Reason}"
+  if [ "${DryRun}" = false ]; then
+    bash "${Scripts}/retry.sh" gh api --method DELETE \
+      "orgs/${Owner}/packages/container/spack-buildcache/versions/${Id}"
   fi
 done <<<"${Versions}"
+echo "Keeping $(counted "${Kept}" version) of the build cache and deleting ${Deleted}."
