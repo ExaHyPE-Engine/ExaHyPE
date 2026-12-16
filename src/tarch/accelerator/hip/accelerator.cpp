@@ -23,7 +23,6 @@ tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
   CHECK_HIP_ERROR(hipMalloc(&data, sizeInBytes));
-  ASSERTION(data);
   return data;
 }
 
@@ -32,7 +31,6 @@ tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
   void* data = nullptr;
   ASSERTION(device >= 0, device);
   CHECK_HIP_ERROR(hipHostMalloc(&data, sizeInBytes));
-  ASSERTION(data);
   return data;
 }
 

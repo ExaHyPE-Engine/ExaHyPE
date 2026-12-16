@@ -19,7 +19,7 @@ public:
   Rank& operator=(const Rank&) = delete;
   Rank& operator=(Rank&&)      = delete;
 
-  static int getGlobalMasterRank();
+  static constexpr int getGlobalMasterRank() { return 0; }
 
   static int reserveFreeTag(const std::string& fullQualifiedMessageName, const int numberOfTags = 1);
 

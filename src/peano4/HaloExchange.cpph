@@ -196,9 +196,15 @@ peano4::HaloExchange<T>::wait() {
   ASSERTION(_inFlight);
 
   auto& progressManager = tarch::mpi::AbstractCommunicationManager::getInstance();
-  while (not _messagesCompleted.load(std::memory_order_acquire)) {
-    progressManager.progress();
-  }
+  tarch::mpi::waitUntil(
+    [this, &progressManager]() {
+      if (not _messagesCompleted.load(std::memory_order_acquire)) {
+        progressManager.progress();
+      }
+      return _messagesCompleted.load(std::memory_order_acquire);
+    },
+    _requests
+  );
 
   if (_numberOfEntries > 0) {
     tarch::accelerator::parallelFor(

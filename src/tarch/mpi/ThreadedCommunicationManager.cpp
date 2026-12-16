@@ -2,6 +2,8 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "ThreadedCommunicationManager.h"
 
+#include "tarch/mpi/Request.h"
+
 void
 tarch::mpi::ThreadedCommunicationManager::start() {
   _pollingThread.start();
@@ -28,13 +30,13 @@ tarch::mpi::ThreadedCommunicationManager::progress() {}
 void
 tarch::mpi::ThreadedCommunicationManager::finishPendingWork() {
   if (not _threadIsRunning) {
-    while (not runPollersOnce()) {
-    }
+    tarch::mpi::waitUntil([this]() { return runPollersOnce(); });
     return;
   }
 
   const auto passesOnEntry = _numberOfCompletedPasses.load(std::memory_order_acquire);
-  while (_numberOfCompletedPasses.load(std::memory_order_acquire) < passesOnEntry + 2
-         or not _allPollersIdle.load(std::memory_order_relaxed)) {
-  }
+  tarch::mpi::waitUntil([this, passesOnEntry]() {
+    return _numberOfCompletedPasses.load(std::memory_order_acquire) >= passesOnEntry + 2
+      and _allPollersIdle.load(std::memory_order_relaxed);
+  });
 }

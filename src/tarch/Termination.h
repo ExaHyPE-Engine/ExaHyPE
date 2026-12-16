@@ -8,4 +8,7 @@ namespace tarch {
     int                  errorCode = -1,
     std::source_location location  = std::source_location::current()
   );
+
+  std::string getDescriptionOfException(const std::exception_ptr& exception);
+  void installTerminateHandler();
 } // namespace tarch
