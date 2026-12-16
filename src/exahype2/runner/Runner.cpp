@@ -993,7 +993,8 @@ exahype2::runner::Runner::logPlot(
 /**
  * Alternates time steps, plots and regrids until the terminal time or the step budget. The
  * refinement requests of a time step change the grid before the next plot or time step. After a
- * non-critical assertion, the loop plots the final state on the current grid and stops.
+ * non-critical assertion, the loop plots the final state on the current grid, if the run writes
+ * snapshots, and stops.
  */
 void
 exahype2::runner::Runner::runTimeLoop() {
@@ -1061,10 +1062,14 @@ exahype2::runner::Runner::runTimeLoop() {
     if (tarch::hasNonCriticalAssertionBeenViolated()) {
       if (not _stoppedAfterNonCriticalAssertion) {
         _stoppedAfterNonCriticalAssertion = true;
-        if (isGlobalMaster) {
+        // Plot the final snapshot if required.
+        const bool writeFinalSnapshot = snapshots > 0;
+        if (isGlobalMaster and writeFinalSnapshot) {
           LOG_ERROR("Every rank writes the final snapshot and stops.");
+        } else if (isGlobalMaster) {
+          LOG_ERROR("Every rank stops.");
         }
-        action = Action::Plot;
+        action = writeFinalSnapshot ? Action::Plot : Action::Stop;
       } else {
         action = Action::Stop;
       }
@@ -1175,8 +1180,7 @@ exahype2::runner::Runner::runTimeLoop() {
     }
     ++completedTimeSteps;
 
-    // A step with a non-critical assertion leaves invalid data. The next iteration plots the final
-    // state without a report of the step.
+    // A step with a non-critical assertion leaves invalid data, so it isn't reported.
     const auto now = std::chrono::steady_clock::now();
     if (
       not tarch::hasNonCriticalAssertionBeenViolated()

@@ -9,6 +9,7 @@
 #include "peano4/Regrid.h"
 #include "peano4/Spacetree.h"
 #include "peano4/topology/Tree.h"
+#include "tarch/NonCriticalAssertions.h"
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/la/Vector.h"
 #include "tarch/mpi/Rank.h"
@@ -67,13 +68,15 @@ namespace {
     int timeStepsBeforeTheFirstPlot{0};
     int timeStepsBeforeTheLastPlot{0};
     int timeStepsBeforeTheRecord{0};
+    int exitCode{EXIT_SUCCESS};
   };
 
   /**
    * Runs the program up to the terminal time one tenth with numberOfSnapshots snapshots and solvers whose time steps
-   * advance the time stamp by 1/128. Returns the calls of the callbacks and restores the number of snapshots.
+   * advance the time stamp by 1/128. A positive failingTimeStep raises a non-critical assertion in that time step.
+   * Returns the calls of the callbacks and the exit code, and restores the number of snapshots and the assertion state.
    */
-  TimeLoopCalls runWithFixedTimeSteps(const int numberOfSnapshots) {
+  TimeLoopCalls runWithFixedTimeSteps(const int numberOfSnapshots, const int failingTimeStep = 0) {
     constexpr double TerminalTime             = 0.1;
     constexpr double TimeStepSize             = 0.0078125;
     auto&            parameters               = exahype2::runner::RuntimeParameters::getInstance();
@@ -86,9 +89,12 @@ namespace {
     double                                       timeStamp = 0.0;
     TimeLoopCalls                                calls;
     auto                                         callbacks = getIdleCallbacks(requests);
-    callbacks.performTimeStep                              = [&timeStamp, &calls] {
+    callbacks.performTimeStep                              = [&timeStamp, &calls, failingTimeStep] {
       timeStamp += TimeStepSize;
       calls.timeSteps++;
+      if (calls.timeSteps == failingTimeStep) {
+        tarch::triggerNonCriticalAssertion("The test fails this time step.", "");
+      }
     };
     callbacks.plot = [&calls] {
       if (calls.plots == 0) {
@@ -109,7 +115,8 @@ namespace {
       std::bitset<DIMENSIONS>(),
       callbacks
     );
-    runner.run();
+    calls.exitCode = runner.run();
+    tarch::resetNonCriticalAssertion();
     setNumberOfSnapshots(numberOfSnapshotsOnEntry);
     return calls;
   }
@@ -275,6 +282,33 @@ UNIT_TEST("The time loop plots before its first and after its last time step and
         VALIDATE_EQUALS(calls.timeStepsBeforeTheFirstPlot, 0);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
         VALIDATE_EQUALS(calls.records, 1);
+      }
+    }
+  }
+}
+
+UNIT_TEST("A run that fails writes its final snapshot only if it writes snapshots") {
+  GIVEN("Solvers whose third time step raises a non-critical assertion") {
+    constexpr int FailingTimeStep = 3;
+
+    WHEN("Every rank runs the program with one snapshot") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(1, FailingTimeStep);
+
+      THEN("The run stops after the third step with a plot of the initial condition and one of the final state") {
+        VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
+        VALIDATE_EQUALS(calls.plots, 2);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, FailingTimeStep);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+
+    WHEN("Every rank runs the program without snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0, FailingTimeStep);
+
+      THEN("The run stops after the third step without a plot") {
+        VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
+        VALIDATE_EQUALS(calls.plots, 0);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
       }
     }
   }
