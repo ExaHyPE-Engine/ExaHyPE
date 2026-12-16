@@ -36,16 +36,15 @@ FindLayer='
       | "\(.digest) opt/software/.spack-db/index.json .database.installs"))
   | first // empty'
 
-Packages=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages?package_type=container" \
-  --jq '.[].name')
 declare -A Needed=()
 declare -A Read=()
 while read -r -u 3 Image _ Dockerfile _; do
-  if [ -z "${Image}" ] || [[ "${Image}" == \#* ]] || ! grep -q -x -F "${Image}" <<<"${Packages}"; then
+  if [ -z "${Image}" ] || [[ "${Image}" == \#* ]]; then
     continue
   fi
+  # retry.sh exits with status 2 for a missing image.
   Digests=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
-    --jq '.[].name')
+    --jq '.[].name') || [ $? -eq 2 ]
   for Digest in ${Digests}; do
     Manifest=$(registry "${Image}" "manifests/${Digest}")
     Platforms=$(jq -r 'if .manifests then .manifests[] | select(.platform.os != "unknown") | .digest
@@ -98,7 +97,11 @@ while IFS=$'\t' read -r Id Created Tags; do
     fi
   fi
   if [ "${Delete}" = true ]; then
-    echo "Deleting build cache version ${Id} (${Tags:-untagged})."
+    if [ -n "${Tags}" ]; then
+      echo "Deleting the version ${Id} of the build cache, tagged ${Tags//,/, }."
+    else
+      echo "Deleting the untagged version ${Id} of the build cache."
+    fi
     if [ "${DryRun}" = false ]; then
       bash "${Scripts}/retry.sh" gh api --method DELETE \
         "orgs/${Owner}/packages/container/spack-buildcache/versions/${Id}"

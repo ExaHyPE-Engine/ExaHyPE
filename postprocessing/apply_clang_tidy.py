@@ -64,8 +64,13 @@ def analyse(
     for path, result in zip(units, results):
         unit_findings = clang_findings(result.stdout)
         if result.returncode != 0 and not unit_findings:
-            last_line = (result.stderr.strip().splitlines() or ["no output"])[-1]
-            unit_findings = [Finding(path, 0, f"clang-tidy fails: {last_line}")]
+            lines = result.stderr.strip().splitlines()
+            message = (
+                f'The clang-tidy run fails with "{lines[-1]}".'
+                if lines
+                else "The clang-tidy run fails with empty output."
+            )
+            unit_findings = [Finding(path, 0, message)]
         findings.extend(unit_findings)
     return findings, units
 
@@ -94,9 +99,9 @@ def main() -> None:
                 report(
                     findings,
                     root,
-                    "{} clang-tidy diagnostics in "
-                    + str(len(units))
-                    + " translation units.",
+                    "clang-tidy diagnostic",
+                    len(units),
+                    "translation unit",
                 )
             )
         applier = require_tool("clang-apply-replacements", MINIMUM_MAJOR_VERSION)

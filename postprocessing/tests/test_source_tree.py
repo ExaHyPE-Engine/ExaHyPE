@@ -17,7 +17,10 @@ from postprocessing.source_tree import Finding
 from postprocessing.source_tree import ToolError
 from postprocessing.source_tree import clang_findings
 from postprocessing.source_tree import compilation_arguments
+from postprocessing.source_tree import counted
+from postprocessing.source_tree import diff_excerpt
 from postprocessing.source_tree import find_repository_root
+from postprocessing.source_tree import first_changed_line
 from postprocessing.source_tree import is_excluded_directory
 from postprocessing.source_tree import is_source_path
 from postprocessing.source_tree import major_version
@@ -320,13 +323,47 @@ class OutputTest(unittest.TestCase):
         ]
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = report(findings, "/repo", "{} findings.")
+            status = report(findings, "/repo", "finding", 1, "Python file")
         self.assertEqual(status, 1)
-        self.assertEqual(output.getvalue(), "a.py:3: early\nb.py: late\n2 findings.\n")
+        expected = "a.py:3: early\nb.py: late\n2 findings in 1 Python file.\n"
+        self.assertEqual(output.getvalue(), expected)
 
     def test_the_report_passes_without_findings(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(report([], "/repo", "{} findings."), 0)
+            self.assertEqual(report([], "/repo", "finding", 2, "Python file"), 0)
+
+
+class DiffTest(unittest.TestCase):
+    def test_the_first_changed_line_follows_the_context_of_its_hunk(self):
+        diff = [
+            "--- a.cpp\n",
+            "+++ a.cpp after clang-format\n",
+            "@@ -41,3 +41,3 @@\n",
+            " int a;\n",
+            "-int    b;\n",
+            "+int b;\n",
+            " int c;\n",
+        ]
+        self.assertEqual(first_changed_line(diff), 42)
+
+    def test_an_insertion_into_an_empty_file_changes_its_first_line(self):
+        diff = ["--- a.py\n", "+++ a.py after Black\n", "@@ -0,0 +1 @@\n", "+x = 1\n"]
+        self.assertEqual(first_changed_line(diff), 1)
+
+    def test_the_first_changed_line_of_a_bare_header_is_zero(self):
+        self.assertEqual(first_changed_line(["--- a.py\n", "+++ a.py\n"]), 0)
+
+    def test_a_long_diff_ends_with_the_number_of_lines_it_leaves_out(self):
+        diff = [f"+line {index}\n" for index in range(45)]
+        lines = diff_excerpt(diff).split("\n")
+        self.assertEqual(len(lines), 41)
+        self.assertEqual(lines[39], "+line 39")
+        self.assertEqual(lines[40], "The diff continues for 5 more lines.")
+
+    def test_a_count_of_one_takes_the_singular(self):
+        self.assertEqual(counted(1, "C and C++ file"), "1 C and C++ file")
+        self.assertEqual(counted(0, "include finding"), "0 include findings")
+        self.assertEqual(counted(2, "more line"), "2 more lines")
 
 
 if __name__ == "__main__":
