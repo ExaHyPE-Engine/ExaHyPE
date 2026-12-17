@@ -115,6 +115,69 @@ UNIT_TEST("The faces of a plane plot once each with their nodes, both halves of 
   }
 }
 
+UNIT_TEST("A face with one node per axis plots as one cell with the node at every face corner") {
+  GIVEN("A regular grid over every rank, the values of one node on both sides of every face and a face plotter") {
+    const int rank = tarch::mpi::Rank::getInstance().getRank();
+    peano4::unittests::buildRegularGrid(Depth);
+    const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+
+    tarch::accelerator::ChunkedMemoryPool<double> values(2 * ValuesPerNode, tarch::MemoryLocation::Heap);
+    values.reserve(cellConnectivity.getNumberOfFaces());
+    for (int face = 0; face < cellConnectivity.getNumberOfFaces(); face++) {
+      double* const halves = values.getChunk(face);
+      for (int value = 0; value < 2 * ValuesPerNode; value++) {
+        halves[value] = 100.0 * face + value;
+      }
+    }
+
+    constexpr std::array<double, 1> Nodes{0.5};
+    int                             plottedFaces = 0;
+    const auto normalZero = [&](
+                              [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
+                              [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellWidth,
+                              const int                                                     normal
+                            ) {
+      plottedFaces += normal == 0 ? 1 : 0;
+      return normal == 0;
+    };
+
+    const std::string outputDirectory =
+      (tarch::testing::getWritableTestDirectory() / "FacePlotterSingleNodeTest").string() + "/";
+    std::filesystem::create_directories(outputDirectory + "face/");
+    exahype2::plotter::FacePlotter plotter("FacePlotterSingleNodeTest", {{"q", 1}, {"r", 1}});
+    const std::filesystem::path    vtuPath = std::filesystem::path(outputDirectory) / "face"
+      / ("FacePlotterSingleNodeTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
+
+    WHEN("The plotter writes the faces of the normal zero at the time one quarter and every rank reads its file") {
+      plotter.plot<1, ValuesPerNode, double>(
+        cellConnectivity,
+        values,
+        Nodes.data(),
+        0.25,
+        tarch::plotter::Format::VTU,
+        outputDirectory,
+        normalZero
+      );
+      const bool        fileExists = std::filesystem::exists(vtuPath);
+      const std::string content    = getFileContent(vtuPath);
+      deleteOutputDirectory(outputDirectory);
+
+      THEN("The file contains a cell per face and a point per face corner") {
+        VALIDATE(fileExists, vtuPath.string());
+        VALIDATE(
+          content.find("NumberOfCells=\"" + std::to_string(plottedFaces) + "\"") != std::string::npos,
+          vtuPath.string()
+        );
+        VALIDATE(
+          content.find("NumberOfPoints=\"" + std::to_string(plottedFaces * peano4::power(2, DIMENSIONS - 1)) + "\"")
+            != std::string::npos,
+          vtuPath.string()
+        );
+      }
+    }
+  }
+}
+
 UNIT_TEST("Exactly one rank writes every interior, boundary and hanging face of a grid with level jumps") {
   GIVEN("A grid over every rank refined around its centre, the faces the ranks own and a plotter of every face") {
     constexpr int AdaptiveDepth = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
