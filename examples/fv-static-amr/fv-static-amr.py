@@ -1,20 +1,12 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
     available_precisions = ["float", "double"]
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.Project.get_argument_parser()
     parser.add_argument(
         "-pr", "--precision", choices=available_precisions, default="double"
     )
@@ -24,13 +16,10 @@ def parse_arguments():
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=3)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=6)
-    args, _ = parser.parse_known_args()
+    args = exahype2.Project.parse_arguments()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 

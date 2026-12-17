@@ -18,13 +18,7 @@ available_scenarios = {"LOH1": Scenario.LOH1(), "Zugspitze": Scenario.Zugspitze(
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.Project.get_argument_parser()
     parser.add_argument(
         "-s", "--scenario", choices=available_scenarios.keys(), default="LOH1"
     )
@@ -35,10 +29,7 @@ def parse_arguments():
     parser.add_argument(
         "-ut", "--use-tracers", action=argparse.BooleanOptionalAction, default=True
     )
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = exahype2.Project.parse_arguments()
     return args
 
 

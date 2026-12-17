@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
@@ -12,7 +10,7 @@ def standard_arguments(
     max_grid_levels=3,
     limiter_modes=("active", "all-accepted", "all-limited"),
 ):
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser = exahype2.Project.get_argument_parser()
     parser.add_argument("-et", "--end-time", type=float, default=end_time)
     parser.add_argument("--degrees-of-freedom", type=int, default=degrees_of_freedom)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=min_grid_levels)
@@ -27,7 +25,7 @@ def standard_arguments(
         choices=limiter_modes,
         default="active",
     )
-    arguments, _ = parser.parse_known_args()
+    arguments = exahype2.Project.parse_arguments()
     return arguments
 
 
