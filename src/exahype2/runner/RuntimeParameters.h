@@ -90,6 +90,8 @@ public:
   [[nodiscard]] int getNumberOfTimeSteps() const;
   [[nodiscard]] double getFirstPlotTimeStamp() const;
   [[nodiscard]] int getNumberOfSnapshots() const;
+  [[nodiscard]] int getNumberOfVolumeSnapshots() const;
+  [[nodiscard]] int getNumberOfFaceSnapshots() const;
   [[nodiscard]] bool getPlotDoublePrecision() const;
   [[nodiscard]] tarch::plotter::Format getPlotFormat() const;
   [[nodiscard]] int getGridLevels() const;
@@ -119,6 +121,8 @@ private:
   int         _numberOfTimeSteps{-1};
   double      _firstPlotTimeStamp{0.0};
   int         _numberOfSnapshots{10};
+  int         _numberOfVolumeSnapshots{-1};
+  int         _numberOfFaceSnapshots{-1};
   std::string _outputPath{normaliseOutputPath("output")};
   bool        _outputPathConfigured{false};
   bool        _plotDoublePrecision{false};

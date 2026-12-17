@@ -101,16 +101,16 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::regrid(
 }
 
 /**
- * Writes a snapshot of the solver data and of every tracer set. Every rank calls this function at
- * the same time.
+ * Writes a volume snapshot of the solver data and a snapshot of every tracer set. Every rank calls
+ * this function at the same time.
  */
-void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::plot(
+void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::plotVolume(
   const peano4::CellConnectivity& cellConnectivity,
   const ::tarch::plotter::Format  format,
   const std::string&              outputDirectory,
   const RuntimeParameters&        parameters
 ) {
-  SolverFamily::plot(cellConnectivity, format, outputDirectory, parameters);
+  SolverFamily::plotVolume(cellConnectivity, format, outputDirectory, parameters);
 {%- for tracer in TRACERS %}
   _{{tracer.NAME}}Plotter.plot(_{{tracer.NAME}}, getTimeStepping().getTimeStamp(), format, outputDirectory);
 {%- endfor %}

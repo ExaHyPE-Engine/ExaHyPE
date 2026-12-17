@@ -216,13 +216,13 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
 }
 
 /**
- * Writes one snapshot of the solution. Every rank calls this at the same time. In a build with a
- * GPU backend the plot reads a copy of the solution in _solutionOnHost.
+ * Writes one volume snapshot of the solution. Every rank calls this at the same time. In a build
+ * with a GPU backend the plot reads a copy of the solution in _solutionOnHost.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
-exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotVolume(
   const peano4::CellConnectivity&           cellConnectivity,
   const tarch::plotter::Format              format,
   const std::string&                        outputDirectory,

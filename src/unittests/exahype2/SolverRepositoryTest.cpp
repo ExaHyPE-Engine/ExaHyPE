@@ -105,7 +105,7 @@ namespace {
       phaseCalls++;
       requests.merge(regridCommand, cellConnectivity.getCells());
     }
-    void plot(
+    void plotVolume(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const tarch::plotter::Format    format,
       [[maybe_unused]] const std::string&              outputDirectory,
@@ -194,7 +194,8 @@ UNIT_TEST("Every phase call reaches every solver once and the requests of an emp
       repository.initialise(cellConnectivity);
       repository.performTimeStep(cellConnectivity);
       repository.regrid(cellConnectivity, regrid);
-      repository.plot(cellConnectivity, tarch::plotter::Format::VTU, "");
+      repository.plotVolume(cellConnectivity, tarch::plotter::Format::VTU, "");
+      repository.plotFaces(cellConnectivity, tarch::plotter::Format::VTU, "");
       repository.recordLastTimeStamp(cellConnectivity);
       tarch::mpi::ReductionRecord record;
       repository.addLocalValuesToGlobalReduction(record);

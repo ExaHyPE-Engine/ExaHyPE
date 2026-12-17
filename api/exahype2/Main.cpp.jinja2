@@ -36,7 +36,10 @@ namespace {
     result.initialise                           = ::{{ project_namespace }}::initialise;
     result.performTimeStep                      = ::{{ project_namespace }}::performTimeStep;
     result.regrid                               = ::{{ project_namespace }}::regrid;
-    result.plot                                 = ::{{ project_namespace }}::plot;
+    result.plotVolume                           = ::{{ project_namespace }}::plotVolume;
+{%- if PLOTS_FACES %}
+    result.plotFaces                            = ::{{ project_namespace }}::plotFaces;
+{%- endif %}
     result.recordLastTimeStamp                  = ::{{ project_namespace }}::recordLastTimeStamp;
     result.addLocalValuesToGlobalReduction      = ::{{ project_namespace }}::addLocalValuesToGlobalReduction;
     result.readValuesFromGlobalReduction        = ::{{ project_namespace }}::readValuesFromGlobalReduction;

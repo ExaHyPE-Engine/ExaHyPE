@@ -10,6 +10,12 @@ and the file writers described in @ref tarch_plotting. The runtime option
 `--plotFormat` selects `vtu`, `vtkhdf`, `hdf5` or `netcdf`; the default is
 VTKHDF when the build includes HDF5 and VTU otherwise.
 
+`-ns` sets the number of snapshots. `-nsv` and `-nsf` override it for the
+volume snapshots, with the cells and the tracers, and for the face snapshots
+of solvers that plot faces. `-nsv 0 -nsf 50`, for example, writes 50 face
+snapshots and no volume. If not explicitly set, `-nsf` and `-nsv` both default to
+`-ns`.
+
 
 # Solution output
 

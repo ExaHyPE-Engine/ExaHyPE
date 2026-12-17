@@ -460,6 +460,9 @@ class Project:
                 "DEFAULT_MAX_GRID_LEVELS": self._optional_default(
                     self._max_grid_levels, "-1"
                 ),
+                "PLOTS_FACES": any(
+                    getattr(solver, "plots_faces", False) for solver in self._solvers
+                ),
             }
         )
 

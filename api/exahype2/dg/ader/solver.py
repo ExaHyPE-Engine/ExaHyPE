@@ -126,6 +126,10 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
     def owns_cells(self):
         return bool(self._owns_cell_predicate)
 
+    @property
+    def plots_faces(self):
+        return bool(self._plots_face_predicate)
+
     def plot_faces(self, predicate):
         """Writes the two traces of every face for which the C++ expression ``predicate`` is
         true into the snapshots ``<name>-face``. The expression reads the face centre ``x``, the

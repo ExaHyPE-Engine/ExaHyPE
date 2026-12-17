@@ -104,7 +104,15 @@ public:
   );
 
   template <typename RuntimeParameters>
-  INLINE_METHOD void plot(
+  INLINE_METHOD void plotVolume(
+    const peano4::CellConnectivity& cellConnectivity,
+    tarch::plotter::Format          format,
+    const std::string&              outputDirectory,
+    const RuntimeParameters&        parameters
+  );
+
+  template <typename RuntimeParameters>
+  INLINE_METHOD void plotFaces(
     const peano4::CellConnectivity& cellConnectivity,
     tarch::plotter::Format          format,
     const std::string&              outputDirectory,
@@ -211,14 +219,6 @@ protected:
   INLINE_METHOD void voteOnRefinement(
     const peano4::CellConnectivity& cellConnectivity,
     exahype2::RefinementRequests&   requests,
-    const RuntimeParameters&        parameters
-  );
-
-  template <typename RuntimeParameters>
-  INLINE_METHOD void plotFaces(
-    const peano4::CellConnectivity& cellConnectivity,
-    tarch::plotter::Format          format,
-    const std::string&              outputDirectory,
     const RuntimeParameters&        parameters
   );
 
