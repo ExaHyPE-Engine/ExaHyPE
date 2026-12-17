@@ -121,7 +121,7 @@ def point_source():
   for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
     forceVector[unknown] = 0.0;
   }
-  forceVector[Shortcuts::sigma + 4] = MomentMagnitude * t / (OnsetTime * OnsetTime) * std::exp(-t / OnsetTime);
+  forceVector[Shortcuts::sigma + 4] = -MomentMagnitude * t / (OnsetTime * OnsetTime) * std::exp(-t / OnsetTime);
 """
 
 
