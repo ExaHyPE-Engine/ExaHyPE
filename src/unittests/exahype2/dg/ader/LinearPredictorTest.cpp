@@ -525,6 +525,8 @@ namespace {
       tables.derivativeOperator.data(),
       inverseCellSize
     );
+    [[maybe_unused]] const auto lineDerivativeWeights =
+      exahype2::dg::getDerivativeWeights<CellLayout::NodesPerAxis>(tables.derivativeOperator.data());
     if constexpr (Predictor<Solver>::EvaluateFlux) {
       for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -540,7 +542,12 @@ namespace {
           );
         }
       }
-      exahype2::dg::differentiateFluxInPlace<Solver>(terms.data(), derivativeWeights);
+      exahype2::dg::differentiateFluxInPlace<Solver>(
+        terms.data(),
+        derivativeWeights,
+        lineDerivativeWeights,
+        inverseCellSize
+      );
     }
     if constexpr (Predictor<Solver>::EvaluateNonconservativeProduct) {
       std::vector<double> gradient(DIMENSIONS * AxisStride, 0.0);
@@ -552,7 +559,12 @@ namespace {
           }
         }
       }
-      exahype2::dg::differentiateFluxInPlace<Solver>(gradient.data(), derivativeWeights);
+      exahype2::dg::differentiateFluxInPlace<Solver>(
+        gradient.data(),
+        derivativeWeights,
+        lineDerivativeWeights,
+        inverseCellSize
+      );
       for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           double productValues[UnknownStride] = {};

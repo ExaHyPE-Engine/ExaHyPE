@@ -301,6 +301,8 @@ namespace exahype2::dg {
   INLINE_METHOD GPU_CALLABLE_METHOD void differentiateFluxInPlace(
     ComputePrecision* NOALIAS                                                    flux,
     const CellDerivativeWeights<Derived::DGOrder + 1, ComputePrecision>& NOALIAS derivativeWeights,
+    const DerivativeWeights<Derived::DGOrder + 1, ComputePrecision>& NOALIAS     lineDerivativeWeights,
+    const tarch::la::Vector<DIMENSIONS, ComputePrecision>&                       inverseCellSize,
     int                                                                          firstItem  = 0,
     int                                                                          itemStride = 1
   );

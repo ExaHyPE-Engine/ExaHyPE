@@ -1141,21 +1141,27 @@ exahype2::dg::projectTensorProduct(const Value* const input, Value* const output
 
 /**
  * Overwrites the flux of every axis with its derivative along that axis. flux stores one block
- * per axis with PaddedNumberOfUnknowns values per node. derivativeWeights holds the weights times
- * the inverse cell size of every axis (see getCellDerivativeWeights()). Item i of the DIMENSIONS
- * times NodesPerFace items differentiates line i % NodesPerFace of axis i / NodesPerFace. On a
- * device, the call runs the items firstItem, firstItem + itemStride and so on. Consecutive threads
- * take consecutive items across the axes, and the threads of a warp then follow one code path. A
- * host thread runs the lines firstItem, firstItem + itemStride and so on of every axis, axis by axis
- * with the node stride of every axis fixed at compile time.
+ * per axis with PaddedNumberOfUnknowns values per node. On the host, derivativeWeights holds the
+ * weights scaled with the inverse cell size of every axis (see getCellDerivativeWeights()). On the
+ * device, lineDerivativeWeights holds only the weights, which are scaled on the fly. Scaled tables on
+ * the device would need too much memory, as every thread would hold its own copy. Item i of the
+ * DIMENSIONS times NodesPerFace items differentiates line i % NodesPerFace of axis i / NodesPerFace.
+ * On a device, the call runs the items firstItem, firstItem + itemStride and so on. Consecutive
+ * threads take consecutive items across the axes, and the threads of a warp then follow one code
+ * path. A host thread runs the lines firstItem, firstItem + itemStride and so on of every axis, axis
+ * by axis.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::differentiateFluxInPlace(
-  ComputePrecision* NOALIAS const                                                            flux,
-  const exahype2::dg::CellDerivativeWeights<Derived::DGOrder + 1, ComputePrecision>& NOALIAS derivativeWeights,
-  const int                                                                                  firstItem,
-  const int                                                                                  itemStride
+  ComputePrecision* NOALIAS const flux,
+  [[maybe_unused]] const exahype2::dg::CellDerivativeWeights<Derived::DGOrder + 1, ComputePrecision>& NOALIAS
+    derivativeWeights,
+  [[maybe_unused]] const exahype2::dg::DerivativeWeights<Derived::DGOrder + 1, ComputePrecision>& NOALIAS
+                                                                          lineDerivativeWeights,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
+  const int                                                               firstItem,
+  const int                                                               itemStride
 ) {
   using CellLayout           = exahype2::dg::PaddedLayout<Derived, ComputePrecision>;
   constexpr int NodesPerAxis = CellLayout::NodesPerAxis;
@@ -1165,13 +1171,17 @@ exahype2::dg::differentiateFluxInPlace(
 
   ASSERTION(firstItem >= 0 and itemStride > 0, firstItem, itemStride);
 
-  // Differentiates the lines firstLine, firstLine + lineStride and so on of one axis.
-  // Host: one call per axis with the axis as a std::integral_constant, so the node stride and the
-  // division in getFirstNodeOfLine() are compile-time constants. Each call runs the lines firstItem,
-  // firstItem + itemStride and so on.
-  // Device: one call per item with the axis as a run-time int. The line stride NodesPerFace makes the
-  // loop run the one line of the item.
-  const auto differentiateLines = [&](const auto axis, const int firstLine, const int lineStride) {
+  // Differentiates the lines firstLine, firstLine + lineStride and so on of one axis. The host passes
+  // the axis as a std::integral_constant, so the node stride and the division in getFirstNodeOfLine()
+  // are compile-time constants. The device passes the line stride NodesPerFace, so the loop runs the
+  // one line of the item.
+  const auto differentiateLines = [&](
+                                    const auto                                                             axis,
+                                    const exahype2::dg::DerivativeWeights<NodesPerAxis, ComputePrecision>& weights,
+                                    const int                                                              firstLine,
+                                    const int                                                              lineStride,
+                                    const auto... scalings
+                                  ) {
     const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis) * FluxStride;
     for (int line = firstLine; line < NodesPerFace; line += lineStride) {
       const int                       firstNode = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, line);
@@ -1181,18 +1191,22 @@ exahype2::dg::differentiateFluxInPlace(
         nodeStride,
         fluxLine,
         nodeStride,
-        derivativeWeights.axes[axis]
+        weights,
+        scalings...
       );
     }
   };
 
-  COMPILE_IF_ON_HOST(differentiateLines(std::integral_constant<int, 0>{}, firstItem, itemStride);
-                     differentiateLines(std::integral_constant<int, 1>{}, firstItem, itemStride);
-                     if constexpr (DIMENSIONS == 3) {
-                       differentiateLines(std::integral_constant<int, 2>{}, firstItem, itemStride);
-                     })
+  COMPILE_IF_ON_HOST(
+    differentiateLines(std::integral_constant<int, 0>{}, derivativeWeights.axes[0], firstItem, itemStride);
+    differentiateLines(std::integral_constant<int, 1>{}, derivativeWeights.axes[1], firstItem, itemStride);
+    if constexpr (DIMENSIONS == 3) {
+      differentiateLines(std::integral_constant<int, 2>{}, derivativeWeights.axes[2], firstItem, itemStride);
+    }
+  )
   COMPILE_IF_ON_DEVICE(for (int item = firstItem; item < DIMENSIONS * NodesPerFace; item += itemStride) {
-    differentiateLines(item / NodesPerFace, item % NodesPerFace, NodesPerFace);
+    const int axis = item / NodesPerFace;
+    differentiateLines(axis, lineDerivativeWeights, item % NodesPerFace, NodesPerFace, inverseCellSize(axis));
   })
 }
 TARGET_DECLARE_END

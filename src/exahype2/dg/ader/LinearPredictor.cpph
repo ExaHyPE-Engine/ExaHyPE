@@ -75,9 +75,12 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
   ComputePrecision* NOALIAS const pointSourceValues = scratch + Scratch::PointSourceOffset;
 
   const auto inverseCellSize = tarch::la::convertScalar<ComputePrecision>(tarch::la::invertEntries(cellSize));
-  // The derivatives of all passes share one table of weights times the inverse cell size per axis.
+  // The derivatives on the host use one table per axis of weights times the inverse cell size.
   [[maybe_unused]] const auto derivativeWeights =
     exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(tables.derivativeOperator, inverseCellSize);
+  // The derivatives on the device use one table for all axes and scale by the inverse cell size.
+  [[maybe_unused]] const auto lineDerivativeWeights =
+    exahype2::dg::getDerivativeWeights<NodesPerAxis>(tables.derivativeOperator);
 
   if (workers.hasCell) {
     initialiseState(state, timeAveragedState, cellState, workers);
@@ -159,7 +162,14 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
         exahype2::dg::ader::teamBarrier(workers);
       }
       if (workers.hasCell) {
-        exahype2::dg::differentiateFluxInPlace<Derived>(flux, derivativeWeights, workers.thread, workers.threads);
+        exahype2::dg::differentiateFluxInPlace<Derived>(
+          flux,
+          derivativeWeights,
+          lineDerivativeWeights,
+          inverseCellSize,
+          workers.thread,
+          workers.threads
+        );
       }
     }
 
@@ -170,6 +180,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
           flux,
           values,
           derivativeWeights,
+          lineDerivativeWeights,
+          inverseCellSize,
           cellCentre,
           cellSize,
           timeStamp,
@@ -509,23 +521,30 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluateFlux(
 
 /**
  * Adds the nonconservative product of Derived to the flux of every axis, or overwrites the flux with
- * it without a flux of Derived. Every thread differentiates a block of lines into a gradient buffer
- * before it adds the products of the nodes of the block. Keeping the products out of the loop over
- * the derivatives lets the compiler set up the derivative weights once per block instead of once per
- * line. The lines of an axis cover every node once, so the overwrite reaches every lane of the flux.
+ * it without a flux of Derived. On the host, derivativeWeights holds the weights scaled with the
+ * inverse cell size of every axis. On the device, lineDerivativeWeights holds only the weights, which
+ * are scaled on the fly. Scaled tables on the device would need too much memory, as every thread
+ * would hold its own copy. Every thread differentiates a block of lines into a gradient buffer before
+ * it adds the products of the nodes of the block. Keeping the products out of the loop over the
+ * derivatives lets the compiler set up the derivative weights once per block instead of once per line.
+ * The lines of an axis cover every node once, so the overwrite reaches every lane of the flux.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservativeProduct(
-  ComputePrecision* NOALIAS const                                                        flux,
-  const ComputePrecision* NOALIAS const                                                  state,
-  const exahype2::dg::CellDerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>& derivativeWeights,
-  const tarch::la::Vector<DIMENSIONS, double>&                                           cellCentre,
-  const tarch::la::Vector<DIMENSIONS, double>&                                           cellSize,
-  const double                                                                           timeStamp,
-  const double                                                                           timeStepSize,
-  const typename Derived::RuntimeParameters&                                             parameters,
-  const TeamWorkers&                                                                     workers
+  ComputePrecision* NOALIAS const       flux,
+  const ComputePrecision* NOALIAS const state,
+  [[maybe_unused]] const exahype2::dg::CellDerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>&
+    derivativeWeights,
+  [[maybe_unused]] const exahype2::dg::DerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>&
+                                                                          lineDerivativeWeights,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
+  const tarch::la::Vector<DIMENSIONS, double>&                            cellCentre,
+  const tarch::la::Vector<DIMENSIONS, double>&                            cellSize,
+  const double                                                            timeStamp,
+  const double                                                            timeStepSize,
+  const typename Derived::RuntimeParameters&                              parameters,
+  const TeamWorkers&                                                      workers
 ) {
   constexpr int NodesPerAxis = CellLayout::NodesPerAxis;
   constexpr int StateStride  = CellLayout::PaddedNumberOfData;
@@ -554,7 +573,9 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
                                     const auto                      linesPerBlock,
                                     const int                       firstBlock,
                                     const int                       blockStride,
-                                    ComputePrecision* NOALIAS const gradient
+                                    ComputePrecision* NOALIAS const gradient,
+                                    const exahype2::dg::DerivativeWeights<NodesPerAxis, ComputePrecision>& weights,
+                                    const auto... scalings
                                   ) {
     const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis);
     for (int block = firstBlock; block * linesPerBlock < CellLayout::NodesPerFace; block += blockStride) {
@@ -566,7 +587,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
           FluxStride,
           state + firstNode * StateStride,
           nodeStride * StateStride,
-          derivativeWeights.axes[axis]
+          weights,
+          scalings...
         );
       }
       for (int lineOfBlock = 0; lineOfBlock < linesPerBlock; lineOfBlock++) {
@@ -611,14 +633,16 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
       std::integral_constant<int, NodesPerAxis>{},
       workers.thread,
       workers.threads,
-      planeGradient
+      planeGradient,
+      derivativeWeights.axes[0]
     );
     addProductOfBlocks(
       std::integral_constant<int, 1>{},
       std::integral_constant<int, NodesPerAxis>{},
       workers.thread,
       workers.threads,
-      planeGradient
+      planeGradient,
+      derivativeWeights.axes[1]
     );
     if constexpr (DIMENSIONS == 3) {
       addProductOfBlocks(
@@ -626,19 +650,23 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
         std::integral_constant<int, NodesPerAxis>{},
         workers.thread,
         workers.threads,
-        planeGradient
+        planeGradient,
+        derivativeWeights.axes[2]
       );
     }
   )
   COMPILE_IF_ON_DEVICE(
     ComputePrecision lineGradient[LineSize] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
     for (int item = workers.thread; item < DIMENSIONS * CellLayout::NodesPerFace; item += workers.threads) {
+      const int axis = item / CellLayout::NodesPerFace;
       addProductOfBlocks(
-        item / CellLayout::NodesPerFace,
+        axis,
         std::integral_constant<int, 1>{},
         item % CellLayout::NodesPerFace,
         CellLayout::NodesPerFace,
-        lineGradient
+        lineGradient,
+        lineDerivativeWeights,
+        inverseCellSize(axis)
       );
     }
   )

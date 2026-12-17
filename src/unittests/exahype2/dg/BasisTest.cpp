@@ -1702,7 +1702,9 @@ UNIT_TEST("A flux that is linear along its own axis differentiates to its consta
     WHEN("The test differentiates the flux in place") {
       exahype2::dg::differentiateFluxInPlace<Order2Layout>(
         flux,
-        exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize)
+        exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize),
+        exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator.entries),
+        inverseCellSize
       );
 
       THEN("Every unknown equals its slope times the inverse extent and every padding entry equals zero") {
@@ -1751,7 +1753,9 @@ UNIT_TEST("A flux that is constant along every axis differentiates to zeros bitw
     WHEN("The test differentiates the flux in place") {
       exahype2::dg::differentiateFluxInPlace<Order2Layout>(
         flux,
-        exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize)
+        exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize),
+        exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator.entries),
+        inverseCellSize
       );
 
       THEN("Every entry of the flux is zero") {
@@ -1788,9 +1792,22 @@ UNIT_TEST("Two calls over alternate lines differentiate the flux bitwise like on
     WHEN("One call differentiates the first copy and two calls over alternate lines differentiate the second") {
       const auto derivativeWeights =
         exahype2::dg::getCellDerivativeWeights<NodesPerAxis>(derivativeOperator.entries, inverseCellSize);
-      exahype2::dg::differentiateFluxInPlace<Order2Layout>(wholeFlux, derivativeWeights);
+      const auto lineDerivativeWeights = exahype2::dg::getDerivativeWeights<NodesPerAxis>(derivativeOperator.entries);
+      exahype2::dg::differentiateFluxInPlace<Order2Layout>(
+        wholeFlux,
+        derivativeWeights,
+        lineDerivativeWeights,
+        inverseCellSize
+      );
       for (int firstItem = 0; firstItem < 2; firstItem++) {
-        exahype2::dg::differentiateFluxInPlace<Order2Layout>(alternateFlux, derivativeWeights, firstItem, 2);
+        exahype2::dg::differentiateFluxInPlace<Order2Layout>(
+          alternateFlux,
+          derivativeWeights,
+          lineDerivativeWeights,
+          inverseCellSize,
+          firstItem,
+          2
+        );
       }
 
       THEN("Both copies store the same bits") {

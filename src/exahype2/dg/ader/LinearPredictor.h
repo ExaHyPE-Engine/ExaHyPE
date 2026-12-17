@@ -150,6 +150,8 @@ private:
     ComputePrecision* NOALIAS                                                              flux,
     const ComputePrecision* NOALIAS                                                        state,
     const exahype2::dg::CellDerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>& derivativeWeights,
+    const exahype2::dg::DerivativeWeights<CellLayout::NodesPerAxis, ComputePrecision>&     lineDerivativeWeights,
+    const tarch::la::Vector<DIMENSIONS, ComputePrecision>&                                 inverseCellSize,
     const tarch::la::Vector<DIMENSIONS, double>&                                           cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>&                                           cellSize,
     double                                                                                 timeStamp,
