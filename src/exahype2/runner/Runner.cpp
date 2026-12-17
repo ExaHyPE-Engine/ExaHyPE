@@ -175,6 +175,19 @@ namespace {
 #endif
   }
 
+  std::string getGPUPeerAccessLabel() {
+#if defined(PEANO_WITH_GPU_BACKEND)
+    const auto& device = tarch::accelerator::Device::getInstance();
+    if (device.getNumberOfDevices() <= 1) {
+      return "Not Used";
+    }
+    const auto canAccessPeers = device.canAccessPeers();
+    return canAccessPeers.has_value() ? getOnOff(*canAccessPeers) : "Unknown";
+#else
+    return "Not Used";
+#endif
+  }
+
   std::string renderStatistics(const std::vector<exahype2::runner::SolverStatistic>& statistics) {
     std::ostringstream out;
     for (const auto& statistic : statistics) {
@@ -558,6 +571,7 @@ exahype2::runner::Runner::reportConfiguration() {
   report.add("Build", "Stack Size", Format::getNumber(tarch::detectStackSizeLimit()));
   report.add("Build", "GPU Backend", getGPUBackendLabel());
   report.add("Build", "GPU-Aware MPI", getGPUAwareMPILabel());
+  report.add("Build", "GPU Peer Access", getGPUPeerAccessLabel());
   report.add("Build", "Diagnostics", "Assertions=" + getOnOff(PEANO_ASSERTIONS) + " · Debug=" + getOnOff(PEANO_DEBUG));
   report.add("Build", "Git Branch", peano4::version::GitBranch);
   report.add("Build", "Git Commit", peano4::version::GitCommitHash);
