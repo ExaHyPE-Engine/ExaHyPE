@@ -429,3 +429,46 @@ UNIT_TEST("A configuration file sets the engine parameters and its MPI timeout s
     }
   }
 }
+
+UNIT_TEST("The volume and face snapshots of the command line and the configuration file override -ns unless negative") {
+  GIVEN("The runtime parameters") {
+    auto&      parameters       = RuntimeParameters::getInstance();
+    const auto snapshotsOnEntry = parameters.getNumberOfSnapshots();
+
+    WHEN(
+      "The command line sets -ns, the short volume option and the long face option, a file sets both, then the "
+      "command line sets both to -1 before -ns restores its value on entry"
+    ) {
+      Arguments commandLine{"ExaHyPE", "-ns", "6", "-nsv", "2", "--numberOfFaceSnapshots", "0"};
+      parameters.configure(commandLine.argc, commandLine.argv.data());
+      const int         snapshots       = parameters.getNumberOfSnapshots();
+      const int         volumeSnapshots = parameters.getNumberOfVolumeSnapshots();
+      const int         faceSnapshots   = parameters.getNumberOfFaceSnapshots();
+      const std::string configuration =
+        writeConfiguration(R"({"numberOfVolumeSnapshots": 3, "numberOfFaceSnapshots": 4})");
+      Arguments withFile{"ExaHyPE", "--configFile", configuration};
+      parameters.configure(withFile.argc, withFile.argv.data());
+      const int volumeSnapshotsOfTheFile = parameters.getNumberOfVolumeSnapshots();
+      const int faceSnapshotsOfTheFile   = parameters.getNumberOfFaceSnapshots();
+      deleteConfigurationFile(configuration);
+      Arguments negative{"ExaHyPE", "-nsf", "-1", "-nsv", "-1", "-ns", std::to_string(snapshotsOnEntry)};
+      parameters.configure(negative.argc, negative.argv.data());
+      const int volumeSnapshotsOfNegative = parameters.getNumberOfVolumeSnapshots();
+      const int faceSnapshotsOfNegative   = parameters.getNumberOfFaceSnapshots();
+
+      THEN(
+        "The command line gives six, two and zero snapshots and leaves the command line, the file gives three and four, "
+        "and -1 gives the value of -ns"
+      ) {
+        VALIDATE_EQUALS(snapshots, 6);
+        VALIDATE_EQUALS(volumeSnapshots, 2);
+        VALIDATE_EQUALS(faceSnapshots, 0);
+        VALIDATE_EQUALS(commandLine.argc, 1);
+        VALIDATE_EQUALS(volumeSnapshotsOfTheFile, 3);
+        VALIDATE_EQUALS(faceSnapshotsOfTheFile, 4);
+        VALIDATE_EQUALS(volumeSnapshotsOfNegative, snapshotsOnEntry);
+        VALIDATE_EQUALS(faceSnapshotsOfNegative, snapshotsOnEntry);
+      }
+    }
+  }
+}

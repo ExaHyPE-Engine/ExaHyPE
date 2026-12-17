@@ -681,7 +681,7 @@ UNIT_TEST("A plot writes the file of every rank and allocates a host copy of the
 
     WHEN("The solver plots its patches and every rank downloads its solution and looks for its file") {
       const tarch::AllocatedBytes bytesBeforeThePlot = solver.getAllocatedBytes();
-      solver.plot(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotVolume(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
       const tarch::AllocatedBytes bytesAfterThePlot = solver.getAllocatedBytes();
       const auto&                 solution          = solver.getSolution();
       LinearSolver::Patches       solutionCopy(solution.getChunkSize(), tarch::MemoryLocation::Heap);

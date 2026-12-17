@@ -101,7 +101,7 @@ public:
   );
 
   template <typename RuntimeParameters>
-  INLINE_METHOD void plot(
+  INLINE_METHOD void plotVolume(
     const peano4::CellConnectivity& cellConnectivity,
     tarch::plotter::Format          format,
     const std::string&              outputDirectory,

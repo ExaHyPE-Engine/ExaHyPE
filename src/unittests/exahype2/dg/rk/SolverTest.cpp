@@ -837,7 +837,8 @@ UNIT_TEST("A plot writes the node and the face file and allocates host copies on
 
     WHEN("The solver plots its nodes and faces and every rank downloads the solution and the face states") {
       const tarch::AllocatedBytes bytesBeforeThePlot = solver.getAllocatedBytes();
-      solver.plot(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotVolume(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotFaces(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
       const tarch::AllocatedBytes bytesAfterThePlot = solver.getAllocatedBytes();
 
       const auto&                            solution   = solver.getSolution();

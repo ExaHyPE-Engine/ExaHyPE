@@ -31,7 +31,8 @@ namespace exahype2::runner {
 
 /**
  * Entry points of the generated solver repository. Every rank calls every phase callback
- * collectively. Each callback reads the cell connectivity of the spacetree.
+ * collectively. Each callback reads the cell connectivity of the spacetree. Without plotFaces, the
+ * run writes no face snapshots.
  */
 struct exahype2::runner::SolverRepositoryCallbacks {
   std::function<std::string()> getCopyrightBanner{};
@@ -49,7 +50,8 @@ struct exahype2::runner::SolverRepositoryCallbacks {
   std::function<void()>                             initialise{};
   std::function<void()>                             performTimeStep{};
   std::function<void(const peano4::Regrid& regrid)> regrid{};
-  std::function<void()>                             plot{};
+  std::function<void()>                             plotVolume{};
+  std::function<void()>                             plotFaces{};
   std::function<void()>                             recordLastTimeStamp{};
 
   std::function<void(tarch::mpi::ReductionRecord& record)>       addLocalValuesToGlobalReduction{};
@@ -73,7 +75,7 @@ struct exahype2::runner::SolverRepositoryCallbacks {
  */
 class exahype2::runner::Runner final {
 public:
-  enum class Step : int { CreateGrid = 0, AllocateMemory, InitGrid, PlotSolution, TimeStep, DynamicAMR };
+  enum class Step : int { CreateGrid = 0, AllocateMemory, InitGrid, PlotVolume, PlotFaces, TimeStep, DynamicAMR };
 
   static int launch(
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
@@ -176,7 +178,7 @@ private:
     int           maximumSteps
   );
 
-  void logPlot(int snapshot, int numberOfSnapshots, double timeStamp, double wallClockSeconds);
+  void logPlot(const std::string& label, double timeStamp, double wallClockSeconds);
   void openSection(Section section);
   [[nodiscard]] std::string formatETA(double fraction) const;
   void widenValueColumn(std::size_t indentation, const std::string& label);

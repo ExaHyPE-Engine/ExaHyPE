@@ -40,7 +40,7 @@ namespace {
     callbacks.initialise                           = [] {};
     callbacks.performTimeStep                      = [] {};
     callbacks.regrid                               = []([[maybe_unused]] const peano4::Regrid& regrid) {};
-    callbacks.plot                                 = [] {};
+    callbacks.plotVolume                           = [] {};
     callbacks.getRefinementRequests                = [&requests]() -> const std::vector<peano4::RefinementRequest>& {
       return requests;
     };
@@ -50,40 +50,49 @@ namespace {
   }
 
   /**
-   * Passes the number of snapshots to the runtime parameters as a command line does.
+   * Passes the options to the runtime parameters as a command line does.
    */
-  void setNumberOfSnapshots(const int numberOfSnapshots) {
-    std::string executable        = "UnitTests";
-    std::string option            = "-ns";
-    std::string value             = std::to_string(numberOfSnapshots);
-    char*       arguments[]       = {executable.data(), option.data(), value.data(), nullptr};
-    int         numberOfArguments = 3;
-    exahype2::runner::RuntimeParameters::getInstance().configure(numberOfArguments, arguments);
+  void configureParameters(std::vector<std::string> options) {
+    options.insert(options.begin(), "UnitTests");
+    std::vector<char*> arguments;
+    for (auto& option : options) {
+      arguments.push_back(option.data());
+    }
+    arguments.push_back(nullptr);
+    int numberOfArguments = static_cast<int>(options.size());
+    exahype2::runner::RuntimeParameters::getInstance().configure(numberOfArguments, arguments.data());
   }
 
   struct TimeLoopCalls final {
     int timeSteps{0};
-    int plots{0};
+    int volumePlots{0};
+    int facePlots{0};
     int records{0};
     int timeStepsBeforeTheFirstPlot{0};
     int timeStepsBeforeTheLastPlot{0};
+    int timeStepsBeforeTheLastFacePlot{0};
     int timeStepsBeforeTheRecord{0};
     int exitCode{EXIT_SUCCESS};
   };
 
   /**
-   * Runs the program up to the terminal time one tenth with numberOfSnapshots snapshots and solvers whose time steps
-   * advance the time stamp by 1/128. A positive failingTimeStep raises a non-critical assertion in that time step.
-   * Returns the calls of the callbacks and the exit code, and restores the number of snapshots and the assertion state.
+   * Runs the program up to the terminal time one tenth with the snapshot options and solvers whose time steps advance
+   * the time stamp by 1/128. A positive failingTimeStep raises a non-critical assertion in that time step. Without
+   * withFacePlots, the callbacks have no face plot. Returns the calls of the callbacks and the exit code, and restores
+   * the number of snapshots and the assertion state. The volume and face snapshots take the value of -ns again.
    */
-  TimeLoopCalls runWithFixedTimeSteps(const int numberOfSnapshots, const int failingTimeStep = 0) {
-    constexpr double TerminalTime             = 0.1;
-    constexpr double TimeStepSize             = 0.0078125;
-    auto&            parameters               = exahype2::runner::RuntimeParameters::getInstance();
-    const int        numberOfSnapshotsOnEntry = parameters.getNumberOfSnapshots();
+  TimeLoopCalls runWithFixedTimeSteps(
+    const std::vector<std::string>& snapshotOptions,
+    const int                       failingTimeStep = 0,
+    const bool                      withFacePlots   = true
+  ) {
+    constexpr double TerminalTime     = 0.1;
+    constexpr double TimeStepSize     = 0.0078125;
+    auto&            parameters       = exahype2::runner::RuntimeParameters::getInstance();
+    const auto       snapshotsOnEntry = std::to_string(parameters.getNumberOfSnapshots());
     prepareGridForARun();
     parameters.setGeneratedDefaults(TerminalTime, TerminalTime, Depth, Depth, "");
-    setNumberOfSnapshots(numberOfSnapshots);
+    configureParameters(snapshotOptions);
 
     const std::vector<peano4::RefinementRequest> requests;
     double                                       timeStamp = 0.0;
@@ -96,13 +105,19 @@ namespace {
         tarch::triggerNonCriticalAssertion("The test fails this time step.", "");
       }
     };
-    callbacks.plot = [&calls] {
-      if (calls.plots == 0) {
+    callbacks.plotVolume = [&calls] {
+      if (calls.volumePlots == 0) {
         calls.timeStepsBeforeTheFirstPlot = calls.timeSteps;
       }
-      calls.plots++;
+      calls.volumePlots++;
       calls.timeStepsBeforeTheLastPlot = calls.timeSteps;
     };
+    if (withFacePlots) {
+      callbacks.plotFaces = [&calls] {
+        calls.facePlots++;
+        calls.timeStepsBeforeTheLastFacePlot = calls.timeSteps;
+      };
+    }
     callbacks.recordLastTimeStamp = [&calls] {
       calls.records++;
       calls.timeStepsBeforeTheRecord = calls.timeSteps;
@@ -117,7 +132,7 @@ namespace {
     );
     calls.exitCode = runner.run();
     tarch::resetNonCriticalAssertion();
-    setNumberOfSnapshots(numberOfSnapshotsOnEntry);
+    configureParameters({"-ns", snapshotsOnEntry, "-nsv", "-1", "-nsf", "-1"});
     return calls;
   }
 } // namespace
@@ -261,11 +276,12 @@ UNIT_TEST("The grid initialisation of a run applies only the votes of the initia
 UNIT_TEST("The time loop plots before its first and after its last time step and records the last time stamp once") {
   GIVEN("Solvers whose time steps advance the time stamp by 1/128 up to the terminal time one tenth") {
     WHEN("Every rank runs the program with ten snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(10);
+      const TimeLoopCalls calls = runWithFixedTimeSteps({"-ns", "10"});
 
-      THEN("More than two plots frame the time steps and the record of the last time stamp follows the last step") {
+      THEN("More than two plots frame the time steps, the faces plot with the volume and one record follows") {
         VALIDATE(calls.timeSteps > 0, calls.timeSteps);
-        VALIDATE(calls.plots > 2, calls.plots);
+        VALIDATE(calls.volumePlots > 2, calls.volumePlots);
+        VALIDATE_EQUALS(calls.facePlots, calls.volumePlots);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheFirstPlot, 0);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
         VALIDATE_EQUALS(calls.records, 1);
@@ -274,11 +290,12 @@ UNIT_TEST("The time loop plots before its first and after its last time step and
     }
 
     WHEN("Every rank runs the program with one snapshot") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(1);
+      const TimeLoopCalls calls = runWithFixedTimeSteps({"-ns", "1"});
 
       THEN("One plot of the initial condition and one of the last time stamp frame the steps and one record follows") {
         VALIDATE(calls.timeSteps > 0, calls.timeSteps);
-        VALIDATE_EQUALS(calls.plots, 2);
+        VALIDATE_EQUALS(calls.volumePlots, 2);
+        VALIDATE_EQUALS(calls.facePlots, 2);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheFirstPlot, 0);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
         VALIDATE_EQUALS(calls.records, 1);
@@ -292,23 +309,61 @@ UNIT_TEST("A run that fails writes its final snapshot only if it writes snapshot
     constexpr int FailingTimeStep = 3;
 
     WHEN("Every rank runs the program with one snapshot") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(1, FailingTimeStep);
+      const TimeLoopCalls calls = runWithFixedTimeSteps({"-ns", "1"}, FailingTimeStep);
 
       THEN("The run stops after the third step with a plot of the initial condition and one of the final state") {
         VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
-        VALIDATE_EQUALS(calls.plots, 2);
+        VALIDATE_EQUALS(calls.volumePlots, 2);
+        VALIDATE_EQUALS(calls.facePlots, 2);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, FailingTimeStep);
         VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
       }
     }
 
     WHEN("Every rank runs the program without snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0, FailingTimeStep);
+      const TimeLoopCalls calls = runWithFixedTimeSteps({"-ns", "0"}, FailingTimeStep);
 
       THEN("The run stops after the third step without a plot") {
         VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
-        VALIDATE_EQUALS(calls.plots, 0);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 0);
         VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+  }
+}
+
+UNIT_TEST("Volume and face snapshots follow their own numbers of snapshots") {
+  GIVEN("Solvers whose time steps advance the time stamp by 1/128 up to the terminal time one tenth") {
+    WHEN("Every rank runs the program with two volume and five face snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps({"-ns", "10", "-nsv", "2", "-nsf", "5"});
+
+      THEN("The initial plot and two volume and five face snapshots follow and both end after the last step") {
+        VALIDATE_EQUALS(calls.volumePlots, 3);
+        VALIDATE_EQUALS(calls.facePlots, 6);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastFacePlot, calls.timeSteps);
+        VALIDATE_EQUALS(calls.records, 1);
+      }
+    }
+
+    WHEN("Every rank runs the program without volume snapshots and with one face snapshot") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps({"-ns", "10", "-nsv", "0", "-nsf", "1"});
+
+      THEN("No volume plot runs and the faces plot the initial condition and the last time stamp") {
+        VALIDATE(calls.timeSteps > 0, calls.timeSteps);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 2);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastFacePlot, calls.timeSteps);
+      }
+    }
+
+    WHEN("Every rank runs the program with face snapshots but without a face plot") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps({"-ns", "10", "-nsv", "1", "-nsf", "5"}, 0, false);
+
+      THEN("Only the two volume plots run") {
+        VALIDATE_EQUALS(calls.volumePlots, 2);
+        VALIDATE_EQUALS(calls.facePlots, 0);
       }
     }
   }

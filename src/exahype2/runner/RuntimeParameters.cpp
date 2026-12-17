@@ -343,6 +343,14 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
     "Number of plot snapshots; use a non-positive value to disable plotting (default: "
       + formatDefault(_numberOfSnapshots) + ")."
   );
+  addOption(
+    "-nsv, --numberOfVolumeSnapshots <n>",
+    "Number of snapshots of the cells and the tracers; 0 disables them (default: the value of -ns)."
+  );
+  addOption(
+    "-nsf, --numberOfFaceSnapshots <n>",
+    "Number of snapshots of the plotted faces; 0 disables them (default: the value of -ns)."
+  );
   addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ").");
   addOption("-pdp, --plotDoublePrecision", "Write plot files in double precision (default: Off, single precision).");
   addOption(
@@ -493,13 +501,15 @@ exahype2::runner::RuntimeParameters::readJSONConfiguration() {
   if (reader.hasKey("timeoutWarning") or reader.hasKey("deadlockTimeout")) {
     _MPITimeoutConfigured = true;
   }
-  _MPITimeoutWarning   = configuredTimeoutWarning;
-  _MPIDeadlockTimeout  = configuredDeadlockTimeout;
-  _verbose             = reader.getBoolean("verbose", _verbose);
-  _numberOfTimeSteps   = reader.getInteger("numberOfTimeSteps", _numberOfTimeSteps);
-  _firstPlotTimeStamp  = reader.getDouble("firstPlotTimeStamp", _firstPlotTimeStamp);
-  _numberOfSnapshots   = reader.getInteger("numberOfSnapshots", _numberOfSnapshots);
-  _timeStepLogInterval = reader.getDouble("timeStepLogInterval", _timeStepLogInterval);
+  _MPITimeoutWarning       = configuredTimeoutWarning;
+  _MPIDeadlockTimeout      = configuredDeadlockTimeout;
+  _verbose                 = reader.getBoolean("verbose", _verbose);
+  _numberOfTimeSteps       = reader.getInteger("numberOfTimeSteps", _numberOfTimeSteps);
+  _firstPlotTimeStamp      = reader.getDouble("firstPlotTimeStamp", _firstPlotTimeStamp);
+  _numberOfSnapshots       = reader.getInteger("numberOfSnapshots", _numberOfSnapshots);
+  _numberOfVolumeSnapshots = reader.getInteger("numberOfVolumeSnapshots", _numberOfVolumeSnapshots);
+  _numberOfFaceSnapshots   = reader.getInteger("numberOfFaceSnapshots", _numberOfFaceSnapshots);
+  _timeStepLogInterval     = reader.getDouble("timeStepLogInterval", _timeStepLogInterval);
   if (reader.hasKey("endTime")) {
     _minTerminalTime = reader.getDouble("endTime");
     _maxTerminalTime = std::numeric_limits<double>::max();
@@ -559,6 +569,10 @@ exahype2::runner::RuntimeParameters::applyCommandLineConfiguration(int& argc, ch
       _firstPlotTimeStamp = parseDouble(consumeValue(readIndex, argc, argv, argument), argument);
     } else if (argument == "--numberOfSnapshots" or argument == "-ns") {
       _numberOfSnapshots = parseInteger(consumeValue(readIndex, argc, argv, argument), argument);
+    } else if (argument == "--numberOfVolumeSnapshots" or argument == "-nsv") {
+      _numberOfVolumeSnapshots = parseInteger(consumeValue(readIndex, argc, argv, argument), argument);
+    } else if (argument == "--numberOfFaceSnapshots" or argument == "-nsf") {
+      _numberOfFaceSnapshots = parseInteger(consumeValue(readIndex, argc, argv, argument), argument);
     } else if (argument == "--outputPath" or argument == "-o") {
       _outputPath           = normaliseOutputPath(consumeValue(readIndex, argc, argv, argument));
       _outputPathConfigured = true;
@@ -735,6 +749,16 @@ exahype2::runner::RuntimeParameters::getFirstPlotTimeStamp() const {
 int
 exahype2::runner::RuntimeParameters::getNumberOfSnapshots() const {
   return _numberOfSnapshots;
+}
+
+int
+exahype2::runner::RuntimeParameters::getNumberOfVolumeSnapshots() const {
+  return _numberOfVolumeSnapshots < 0 ? _numberOfSnapshots : _numberOfVolumeSnapshots;
+}
+
+int
+exahype2::runner::RuntimeParameters::getNumberOfFaceSnapshots() const {
+  return _numberOfFaceSnapshots < 0 ? _numberOfSnapshots : _numberOfFaceSnapshots;
 }
 
 bool

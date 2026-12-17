@@ -43,7 +43,7 @@ rank runs the same phase; the global master decides the next step and
 
 A phase calls one method of every solver through the generated
 `SolverRepository`: `allocate()`, `initialise()`, `performTimeStep()`,
-`regrid()`, `plot()`, `startSimulation()` and `finishSimulation()`. A solver
+`regrid()`, `plotVolume()`, `plotFaces()`, `startSimulation()` and `finishSimulation()`. A solver
 family implements a phase as a sequence of dispatches over the cell
 connectivity.
 

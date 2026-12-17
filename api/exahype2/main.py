@@ -27,6 +27,7 @@ class Main:
         )
         self.template_dictionary.setdefault("DEFAULT_MIN_TERMINAL_TIME", "-1.0")
         self.template_dictionary.setdefault("DEFAULT_MAX_TERMINAL_TIME", "-1.0")
+        self.template_dictionary.setdefault("PLOTS_FACES", False)
 
     def construct_output(self, output, main_name):
         """Adds the header and the source file of the main function to ``output``.

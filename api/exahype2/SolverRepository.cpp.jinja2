@@ -67,8 +67,16 @@ void {{ NAMESPACE | join("::") }}::performTimeStep() { solverRepository.performT
 
 void {{ NAMESPACE | join("::") }}::regrid(const peano4::Regrid& regrid) { solverRepository.regrid(getCellConnectivity(), regrid); }
 
-void {{ NAMESPACE | join("::") }}::plot() {
-  solverRepository.plot(
+void {{ NAMESPACE | join("::") }}::plotVolume() {
+  solverRepository.plotVolume(
+    getCellConnectivity(),
+    ::exahype2::runner::RuntimeParameters::getInstance().getPlotFormat(),
+    ::exahype2::runner::RuntimeParameters::getInstance().getOutputPath()
+  );
+}
+
+void {{ NAMESPACE | join("::") }}::plotFaces() {
+  solverRepository.plotFaces(
     getCellConnectivity(),
     ::exahype2::runner::RuntimeParameters::getInstance().getPlotFormat(),
     ::exahype2::runner::RuntimeParameters::getInstance().getOutputPath()

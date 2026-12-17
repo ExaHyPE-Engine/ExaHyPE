@@ -19,7 +19,8 @@ result.allocate        = ::project::allocate;
 result.initialise      = ::project::initialise;
 result.performTimeStep = ::project::performTimeStep;
 result.migrate         = ::project::migrate;
-result.plot            = ::project::plot;
+result.plotVolume      = ::project::plotVolume;
+result.plotFaces       = ::project::plotFaces;
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The record also lists the parameter loading, the help text, the memory

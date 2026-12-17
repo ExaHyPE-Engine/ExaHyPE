@@ -673,7 +673,7 @@ UNIT_TEST("A plot of cells on the subcell scheme writes every file and allocates
 
     WHEN("The solver plots its cells and every rank looks for its file") {
       const tarch::AllocatedBytes bytesBeforeThePlot = solver.getAllocatedBytes();
-      solver.plot(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotVolume(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
       const tarch::AllocatedBytes bytesAfterThePlot = solver.getAllocatedBytes();
       const bool                  fileExists        = std::filesystem::exists(vtuPath);
       tarch::mpi::barrier(rank.getCommunicator());
