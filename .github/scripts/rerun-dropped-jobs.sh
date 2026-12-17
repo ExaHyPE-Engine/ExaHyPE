@@ -35,16 +35,28 @@ jq --raw-output --slurp '[.[].jobs[]] | group_by(.name)[] | ([.[].completed_at] 
     | "\(.id) \($Runs) \($First.id) \(.conclusion) \($Label | join(" / "))"' \
     "${RUNNER_TEMP}/jobs.json" >"${RUNNER_TEMP}/unsuccessful-jobs.txt"
 declare -A Annotations=()
+Message=""
+Cancelled=0
 while read -r Job Runs First _ Name; do
   Annotations[${Job}]=$(bash "${Scripts}/retry.sh" gh api "${Repository}/check-runs/${First}/annotations" \
     --jq '.[].message')
-  Message=$(grep -m 1 -i cancel <<<"${Annotations[${Job}]}" || true)
-  if [ -n "${Message}" ]; then
-    echo "Leaving the run ${Run} as it is because it was cancelled, according to GitHub's message" \
-      "\"${Message%.}\" for the job \"${Name}\"."
-    exit 0
+  if [ -z "${Message}" ]; then
+    Message=$(grep -m 1 -i cancel <<<"${Annotations[${Job}]}" || true)
+    CancelledJob="${Name}"
+  fi
+  if [ -n "${Message}" ] && grep -q -x -F "${Message}" <<<"${Annotations[${Job}]}"; then
+    Cancelled=$((Cancelled + 1))
   fi
 done <"${RUNNER_TEMP}/unsuccessful-jobs.txt"
+if [ "${Cancelled}" -eq 1 ]; then
+  echo "Leaving the run ${Run} as it is because GitHub cancelled the job \"${CancelledJob}\" with the message" \
+    "\"${Message%.}\"."
+  exit 0
+elif [ "${Cancelled}" -gt 1 ]; then
+  echo "Leaving the run ${Run} as it is because GitHub cancelled it, according to the message \"${Message%.}\"" \
+    "in ${Cancelled} of its jobs."
+  exit 0
+fi
 Reports=()
 Stop=""
 while read -r Job Runs _ Conclusion Name; do
