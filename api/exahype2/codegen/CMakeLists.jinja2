@@ -1,7 +1,7 @@
 # This file is part of the Peano project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
-cmake_minimum_required(VERSION 3.27)
+cmake_minimum_required(VERSION 3.31)
 
 {% if CMAKE_C_COMPILER is defined and CMAKE_C_COMPILER != "" -%}
 if(NOT DEFINED CMAKE_C_COMPILER)
@@ -33,6 +33,7 @@ find_package(Peano CONFIG REQUIRED)
 
 set(CMAKE_BUILD_TYPE "" CACHE INTERNAL "")
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 list(APPEND H_HEADERS
 {% for item in H_HEADERS %}

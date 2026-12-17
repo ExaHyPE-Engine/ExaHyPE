@@ -58,5 +58,7 @@ jobs:
       cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=OFF -DPEANO_WITH_GPU_BACKEND=${{ matrix.toolchain.backend }} -DPEANO_WITH_GPU_ARCH=${{ matrix.toolchain.arch }}
       environment: ${{ matrix.toolchain.cpu-device || '' }}
       build-only: ${{ !matrix.toolchain.cpu-device || matrix.mode != 'Release' }}
+      examples: true
       tutorials: false
+      applications: true
       lfs-key: ${{ inputs.lfs-key }}

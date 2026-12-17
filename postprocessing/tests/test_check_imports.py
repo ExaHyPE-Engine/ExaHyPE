@@ -28,7 +28,7 @@ class StaleImportTest(unittest.TestCase):
         )
         self.assertEqual(
             [(finding.line, finding.message) for finding in findings],
-            [(1, "import os.path is unused")],
+            [(1, "The import of os.path is unused.")],
         )
 
     def test_aliased_and_plain_imports_are_left_to_ruff(self):
@@ -39,7 +39,7 @@ class StaleImportTest(unittest.TestCase):
     def test_a_file_that_does_not_parse_is_reported(self):
         findings = stale_submodule_imports("a.py", "import (\n")
         self.assertEqual(len(findings), 1)
-        self.assertIn("cannot parse the file", findings[0].message)
+        self.assertIn("Python cannot parse the file.", findings[0].message)
 
 
 class PackageTest(unittest.TestCase):

@@ -46,11 +46,7 @@ def main() -> None:
     except (FileNotFoundError, ToolError) as error:
         print(error)
         sys.exit(2)
-    sys.exit(
-        report(
-            findings, root, "{} lint findings in " + str(len(files)) + " Python files."
-        )
-    )
+    sys.exit(report(findings, root, "lint finding", len(files), "Python file"))
 
 
 if __name__ == "__main__":
