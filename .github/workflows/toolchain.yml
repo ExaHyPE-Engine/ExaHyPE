@@ -36,7 +36,13 @@ on:
       build-only:
         type: boolean
         required: true
+      examples:
+        type: boolean
+        required: true
       tutorials:
+        type: boolean
+        required: true
+      applications:
         type: boolean
         required: true
       lfs-key:
@@ -101,7 +107,8 @@ jobs:
           name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
           path: UnitTests.tar
           retention-days: 35
-      - uses: actions/upload-artifact@v7
+      - if: ${{ inputs.examples || inputs.tutorials || inputs.applications }}
+        uses: actions/upload-artifact@v7
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
           path: install/
@@ -132,6 +139,7 @@ jobs:
   Examples:
     name: ${{ inputs.name }} ${{ inputs.mode }} Examples
     needs: Build
+    if: ${{ inputs.examples }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
@@ -177,6 +185,7 @@ jobs:
   Applications:
     name: ${{ inputs.name }} ${{ inputs.mode }} Applications
     needs: Build
+    if: ${{ inputs.applications }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:

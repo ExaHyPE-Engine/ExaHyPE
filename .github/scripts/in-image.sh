@@ -6,7 +6,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <image reference> <command>" >&2
+  echo "Stopping because $0 expects the two arguments <image reference> and <command>." >&2
   exit 2
 fi
 

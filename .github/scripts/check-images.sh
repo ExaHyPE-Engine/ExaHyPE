@@ -19,15 +19,17 @@ bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
 Missing=()
 for Image in "$@"; do
   Reference="${Registry}/${Image}:$(bash "${Scripts}/image-tag.sh" "${Image}")"
-  if ! bash "${Scripts}/retry.sh" docker buildx imagetools inspect "${Reference}" >/dev/null; then
-    if [ "${Build}" = false ]; then
-      echo "::error::The image ${Reference} is missing. Only a branch of this repository can build images."
-      exit 1
-    fi
-    echo "The image ${Reference} is missing."
+  if bash "${Scripts}/retry.sh" docker buildx imagetools inspect "${Reference}" >/dev/null; then
+    echo "Using the existing image ${Reference}."
+  elif [ "${Build}" = false ]; then
+    echo "::error::Stopping because the image ${Reference} is missing and a pull request from a fork cannot" \
+      "build images."
+    exit 1
+  else
+    echo "Building the missing image ${Reference} in a later job of this run."
     Missing+=("\"${Image}\"")
   fi
-  echo "${Image}=${Reference}" | tee -a "${GITHUB_OUTPUT}"
+  echo "${Image}=${Reference}" >>"${GITHUB_OUTPUT}"
 done
 List=$(IFS=, && echo "${Missing[*]}")
-echo "Missing=[${List}]" | tee -a "${GITHUB_OUTPUT}"
+echo "Missing=[${List}]" >>"${GITHUB_OUTPUT}"

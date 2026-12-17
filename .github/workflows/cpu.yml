@@ -85,5 +85,7 @@ jobs:
         ${{ matrix.toolchain.cmake-options || '' }}
       environment: ${{ matrix.toolchain.environment || '' }}
       build-only: false
-      tutorials: true
+      examples: ${{ matrix.toolchain.name != 'macOS' }}
+      tutorials: ${{ matrix.toolchain.name != 'macOS' }}
+      applications: ${{ matrix.toolchain.name != 'macOS' }}
       lfs-key: ${{ inputs.lfs-key }}
