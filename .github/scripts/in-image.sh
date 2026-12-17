@@ -6,7 +6,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <image reference> <command>" >&2
+  echo "Stopping because $0 expects the two arguments <image reference> and <command>." >&2
   exit 2
 fi
 
@@ -49,5 +49,7 @@ for Variable in CC CXX; do
   fi
 done
 
-docker run --rm --ipc=host --network=host --volume "${PWD}:${PWD}" --workdir "${PWD}" "${Environment[@]}" \
+# Debuggers need SYS_PTRACE to attach to a process in the container.
+docker run --rm --ipc=host --network=host --cap-add=SYS_PTRACE --volume "${PWD}:${PWD}" --workdir "${PWD}" \
+  "${Environment[@]}" \
   "${Image}" env "${Compilers[@]}" bash -c "$2"

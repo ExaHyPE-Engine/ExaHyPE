@@ -13,8 +13,10 @@ bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
   docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin >/dev/null
 
 if bash "${Scripts}/retry.sh" docker buildx imagetools inspect "${Reference}" >/dev/null; then
-  echo "The image ${Reference} exists."
+  echo "Skipping the build because another run or an earlier attempt of this run pushed the image ${Reference}" \
+    "after the job Image Tags checked the images."
 else
+  echo "Building the image ${Reference}."
   bash "${Scripts}/prepare-linux.sh"
   # A registry error stops docker build at once. After these pulls, docker build takes the parent images from the
   # local store.

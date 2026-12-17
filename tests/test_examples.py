@@ -8,6 +8,8 @@ import sys
 
 from pathlib import Path
 
+from case_runner import run_case
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 LAUNCHER = shlex.split(os.environ.get("PARALLEL_LAUNCH", ""))
 
@@ -175,13 +177,8 @@ if __name__ == "__main__":
         print("=== " + title, flush=True)
         try:
             for command in commands(scenario, options, generator_arguments):
-                subprocess.run(
-                    command,
-                    cwd=REPOSITORY / scenario["Folder"],
-                    env=environment,
-                    check=True,
-                )
-        except (subprocess.CalledProcessError, OSError) as error:
+                run_case(command, REPOSITORY / scenario["Folder"], environment)
+        except (subprocess.SubprocessError, OSError) as error:
             print(error, flush=True)
             failures.append(title)
     for title in failures:

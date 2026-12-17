@@ -55,7 +55,8 @@ exahype2::particles::TrajectoryDatabase::writeRow(
   for (const double value : snapshot.data) {
     file << ", " << value;
   }
-  file << std::endl;
+  // dumpCSVFile() flushes the file once after the last row.
+  file << '\n';
 }
 
 void
@@ -234,13 +235,17 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
   addParticleSnapshot(std::pair<int, int>(number0, number1), timestamp, x);
 }
 
+/**
+ * Stores the snapshot of one particle and, with dump, appends it to the file.
+ */
 void
 exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
   const std::pair<int, int>&                   number,
   double                                       timestamp,
   const tarch::la::Vector<DIMENSIONS, double>& x,
   int                                          numberOfDataEntries,
-  const double*                                data
+  const double*                                data,
+  const bool                                   dump
 ) {
   {
     const std::scoped_lock lock(_mutex);
@@ -270,7 +275,9 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
     }
   }
 
-  dumpCSVFile();
+  if (dump) {
+    dumpCSVFile();
+  }
 }
 
 void

@@ -1,7 +1,5 @@
 #!/bin/bash
-# Deletes every image version on ghcr.io that is neither latest nor in use. A version is in use when one of its tags
-# is the source tag of a branch or an open pull request, or when the job Image Tags of an unfinished run of the
-# workflow CI listed it. A run whose job Image Tags has not started yet builds every image that is missing by then.
+# Deletes every image version on ghcr.io that is neither latest nor in use.
 # Usage: GH_TOKEN=<token> .github/scripts/delete-stale-images.sh [--dry-run]
 
 set -euo pipefail
@@ -15,6 +13,20 @@ Repository="repos/${GITHUB_REPOSITORY}"
 Scripts="$(dirname "$0")"
 Images=$(grep -vE '^#|^$' .github/images.txt | awk '{print $1}')
 
+counted() {
+  if [ "$1" -eq 1 ]; then
+    echo "$1 $2"
+  else
+    echo "$1 $2s"
+  fi
+}
+
+echo "Keeping every image version that carries the tag latest or a tag that a branch, an open pull request" \
+  "or a running CI run uses, and deleting all other versions."
+if [ "${DryRun}" = true ]; then
+  echo "Printing the deletions of a real run without carrying them out, because of --dry-run."
+fi
+
 bash "${Scripts}/retry.sh" git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' \
   '+refs/pull/*/merge:refs/remotes/pull/*'
 
@@ -27,19 +39,25 @@ for Reference in $(git for-each-ref --format='%(refname)' refs/remotes/origin re
   done
 done
 
-# The job Image Tags prints the image references of its run. The cleanup waits for a job Image Tags that is running.
 Runs=$(for Status in requested queued pending waiting in_progress; do
+  bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/workflows/rerun.yml/runs?status=${Status}" \
+    --jq '.workflow_runs[].display_title | capture("CI run (?<Id>[0-9]+)").Id'
+done
+for Status in requested queued pending waiting in_progress; do
   bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/workflows/ci.yml/runs?status=${Status}" \
     --jq '.workflow_runs[].id'
-done)
+done | sort -u)
 for Run in ${Runs}; do
-  Job=$(bash "${Scripts}/retry.sh" gh api --paginate "${Repository}/actions/runs/${Run}/jobs?filter=latest" \
+  Job=$(bash "${Scripts}/retry.sh" gh api --paginate \
+    "${Repository}/actions/runs/${Run}/jobs?filter=latest&per_page=30" \
     --jq '.jobs[] | select(.name == "Image Tags") | .id')
   if [ -z "${Job}" ]; then
     continue
   fi
   Status=$(bash "${Scripts}/retry.sh" gh api "${Repository}/actions/jobs/${Job}" \
-    --jq 'if .status == "in_progress" then error("The job Image Tags of run \(.run_id) is running.") else .status end')
+    --jq 'if .status == "in_progress"
+      then error("Waiting until the job Image Tags of the run \(.run_id) has written its image tags.")
+      else .status end')
   if [ "${Status}" != completed ]; then
     continue
   fi
@@ -51,8 +69,11 @@ for Run in ${Runs}; do
 done
 
 for Image in ${Images}; do
+  # retry.sh exits with status 2 for a missing image.
   Versions=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
-    --jq '.[] | [.id, (.metadata.container.tags | join(","))] | @tsv' 2>/dev/null || true)
+    --jq '.[] | [.id, (.metadata.container.tags | join(","))] | @tsv') || [ $? -eq 2 ]
+  Kept=0
+  Deleted=0
   while IFS=$'\t' read -r Id Tags; do
     if [ -z "${Id}" ]; then
       continue
@@ -63,11 +84,19 @@ for Image in ${Images}; do
         Keep=true
       fi
     done
-    if [ "${Keep}" = false ]; then
-      echo "Deleting ${Image} version ${Id} (tags: ${Tags:-none})."
+    if [ "${Keep}" = true ]; then
+      Kept=$((Kept + 1))
+    else
+      Deleted=$((Deleted + 1))
+      if [ -n "${Tags}" ]; then
+        echo "Deleting the version ${Id} of the image ${Image}, tagged ${Tags//,/, }."
+      else
+        echo "Deleting the untagged version ${Id} of the image ${Image}."
+      fi
       if [ "${DryRun}" = false ]; then
         bash "${Scripts}/retry.sh" gh api --method DELETE "orgs/${Owner}/packages/container/${Image}/versions/${Id}"
       fi
     fi
   done <<<"${Versions}"
+  echo "Keeping $(counted "${Kept}" version) of the image ${Image} and deleting ${Deleted}."
 done

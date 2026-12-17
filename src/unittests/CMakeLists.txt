@@ -4,6 +4,7 @@
 set(TARCH_TEST_SOURCES
   tarch/AssertionsTest.cpp
   tarch/CPUFeatureDetectionTest.cpp
+  tarch/EnvironmentVariablesTest.cpp
   tarch/MemoryUsageTest.cpp
   tarch/NonCriticalAssertionsTest.cpp
   tarch/SpanTest.cpp

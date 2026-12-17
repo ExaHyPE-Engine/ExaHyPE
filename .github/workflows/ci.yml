@@ -6,10 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Each run on main has its own group. One group for all of them would cancel a waiting run when a newer one arrives.
+# A newer run of the same branch or pull request cancels the older one. A re-run waits for a run in progress instead
+# of cancelling it.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 
 permissions:
   contents: read
@@ -161,6 +162,10 @@ jobs:
     needs: [ARM-Image, Base-Image, Spack-Image, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image,
       ExaHyPE-Image, Tutorials-Image, Applications-Image]
     if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' }}
+    # Tagging jobs run one at a time.
+    concurrency:
+      group: latest-tags
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -233,11 +238,10 @@ jobs:
     if: ${{ always() && needs.CPU.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "CPU" "${RESULT}"
+        env:
           RESULT: ${{ needs.CPU.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]
 
   GPU-Result:
     name: GPU Result
@@ -245,11 +249,10 @@ jobs:
     if: ${{ always() && needs.GPU.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "GPU" "${RESULT}"
+        env:
           RESULT: ${{ needs.GPU.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]
 
   Sanitizers-Result:
     name: Sanitizers Result
@@ -257,11 +260,10 @@ jobs:
     if: ${{ always() && needs.Sanitizers.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "Sanitizers" "${RESULT}"
+        env:
           RESULT: ${{ needs.Sanitizers.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]
 
   Static-Checks-Result:
     name: Static Checks Result
@@ -269,8 +271,7 @@ jobs:
     if: ${{ always() && needs.Static-Checks.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "Static Checks" "${RESULT}"
+        env:
           RESULT: ${{ needs.Static-Checks.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]

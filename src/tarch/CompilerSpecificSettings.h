@@ -2,7 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 
-#if not defined(__APPLE__)
+#if defined(__linux__)
 #define COMPILER_HAS_SYSINFO
 #define COMPILER_HAS_PROC_STAT
 #endif
