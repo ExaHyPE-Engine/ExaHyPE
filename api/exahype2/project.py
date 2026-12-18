@@ -89,7 +89,7 @@ class Project:
         if Project._arguments is None:
             parser = argparse.ArgumentParser(
                 allow_abbrev=False,
-                description="ExaHyPE project code generation options.",
+                description="Generates the code of an ExaHyPE project and builds it.",
             )
             parser.add_argument(
                 "-d",
@@ -97,41 +97,42 @@ class Project:
                 type=int,
                 choices=(2, 3),
                 default=None,
-                help="Code generation dimensions; overrides the value set by the application.",
+                help="Dimensions of the generated code, set by the application if omitted (default: auto)",
             )
             parser.add_argument(
                 "-m",
                 "--build-mode",
                 choices=[mode.name for mode in exahype2.codegen.Makefile.Mode],
                 default=None,
-                help="Build mode; overrides the application default (usually Release).",
+                help="Build mode, set by the application if omitted (default: auto)",
             )
             parser.add_argument(
                 "--generate-only",
                 "--no-build",
                 action="store_true",
                 default=False,
-                help="Generate source files but skip compilation.",
+                help="Generates the source files and skips the compilation",
             )
             parser.add_argument(
                 "-j",
                 "--jobs",
                 type=int,
                 default=None,
-                help="Parallel build jobs. Values <= 0 use the detected CPU count.",
+                help="Number of parallel build jobs, 0 or less for the detected CPU count "
+                "(default: auto)",
             )
             parser.add_argument(
                 "--clean-first",
                 action=argparse.BooleanOptionalAction,
                 default=None,
-                help="Wipe CMake's incremental build state before compiling.",
+                help="Wipes the incremental build state of CMake before the compilation",
             )
             parser.add_argument(
                 "-v",
                 "--verbose",
                 action="store_true",
                 default=False,
-                help="Enable verbose (debug) logging during code generation.",
+                help="Enables verbose (debug) logging during the code generation",
             )
             Project._arguments, _ = parser.parse_known_args()
         return Project._arguments
@@ -416,6 +417,38 @@ class Project:
             ),
         }
 
+    def further_user_term_files(self):
+        """Returns the inline files of the application that define user terms apart from the main solver files."""
+        solver_files = [solver.name + ".cpph" for solver in self._solvers]
+        return [
+            file
+            for file in self.output.makefile.hfiles
+            if file.endswith(".cpph") and file not in solver_files
+        ]
+
+    def _generate_user_terms(self):
+        """Writes the header that includes the further inline files of the application after the
+        classes of all solvers.
+        """
+        if not self.further_user_term_files():
+            return
+        self.output.add(
+            exahype2.codegen.TemplatedFile(
+                os.path.join(
+                    os.path.dirname(os.path.realpath(__file__)), "UserTerms.h.jinja2"
+                ),
+                None,
+                "UserTerms",
+                self.namespace,
+                "",
+                {
+                    "SOLVER_HEADERS": [solver.name + ".h" for solver in self._solvers],
+                    "USER_TERM_FILES": self.further_user_term_files(),
+                },
+            )
+        )
+        self.output.makefile.add_h_file("UserTerms.h", generated=True)
+
     def _generate_solver_repository(self):
         template_directory = os.path.dirname(os.path.realpath(__file__))
         self.output.add(
@@ -491,6 +524,7 @@ class Project:
             )
 
             self._generate_constants()
+            self._generate_user_terms()
             self._generate_solver_repository()
             self._configure_main()
             self._generate_runtime_parameters()

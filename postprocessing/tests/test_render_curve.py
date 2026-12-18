@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import tempfile
 import unittest
 
@@ -11,6 +10,7 @@ import numpy as np
 
 from postprocessing.render_curve import cell_polygons
 from postprocessing.render_curve import label_colours
+from postprocessing.render_curve import patch_boxes
 from postprocessing.render_curve import patch_centres_along_curve
 from postprocessing.render_curve import render_curve
 from postprocessing.solution_io import MeshSnapshot
@@ -19,11 +19,7 @@ from postprocessing.solution_io import MeshSnapshot
 def make_grid_snapshot(
     cells_per_axis: int, subdomains, curve_indices=None
 ) -> MeshSnapshot:
-    """Builds a unit-square grid whose cells are written row by row along x.
-
-    Every cell is its own patch with its position in the file as curve index unless
-    curve_indices sets the curve index of every cell.
-    """
+    """Builds a unit-square grid whose cells are written row by row along x."""
     axis = np.linspace(0.0, 1.0, cells_per_axis + 1)
     points = np.asarray([[x, y] for y in axis for x in axis])
     cells = []
@@ -101,6 +97,60 @@ class RenderCurveTest(unittest.TestCase):
                 plot.assert_called_once()
                 np.testing.assert_allclose(plot.call_args.args[0], centres[:, 0])
                 np.testing.assert_allclose(plot.call_args.args[1], centres[:, 1])
+
+    def test_render_curve_marks_the_first_and_the_last_patch_of_the_curve(self):
+        snapshot = make_grid_snapshot(2, [0, 0, 1, 1], curve_indices=[1, 0, 2, 3])
+        centres = patch_centres_along_curve(snapshot, cell_polygons(snapshot))
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("matplotlib.axes.Axes.scatter") as scatter:
+                render_curve(snapshot, "unit test", Path(directory) / "curve.png")
+        self.assertEqual(scatter.call_count, 2)
+        np.testing.assert_allclose(scatter.call_args_list[0].args, centres[0])
+        np.testing.assert_allclose(scatter.call_args_list[1].args, centres[-1])
+
+    def test_render_curve_lists_every_rank_in_the_legend(self):
+        snapshot = make_grid_snapshot(2, [3, 3, 1, 1])
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("matplotlib.axes.Axes.legend") as legend:
+                render_curve(snapshot, "unit test", Path(directory) / "curve.png")
+        entries = [handle.get_label() for handle in legend.call_args.kwargs["handles"]]
+        self.assertEqual(entries, ["Rank 1", "Rank 3"])
+
+    def test_the_box_of_a_finite_volume_patch_is_the_box_of_its_cells(self):
+        snapshot = make_grid_snapshot(2, [0, 0, 0, 0], curve_indices=[0, 0, 0, 0])
+        low, size, first_cells = patch_boxes(snapshot, cell_polygons(snapshot))
+        np.testing.assert_allclose(low, [[0.0, 0.0]])
+        np.testing.assert_allclose(size, [[1.0, 1.0]])
+        np.testing.assert_array_equal(first_cells, [0])
+
+    def test_the_box_of_a_patch_between_gauss_legendre_nodes_grows_to_the_grid_cell(
+        self,
+    ):
+        nodes, _ = np.polynomial.legendre.leggauss(4)
+        axis = 2.0 + 0.5 * (0.5 * (nodes + 1.0))
+        points = np.asarray([[x, y] for y in axis for x in axis])
+        cells = [
+            [
+                row * 4 + column,
+                row * 4 + column + 1,
+                row * 4 + column + 5,
+                row * 4 + column + 4,
+            ]
+            for row in range(3)
+            for column in range(3)
+        ]
+        snapshot = MeshSnapshot(
+            name="test",
+            time=0.0,
+            points=points,
+            cells=np.asarray(cells),
+            node_data={},
+            cell_data={"Subdomain": np.zeros(9), "CurveIndex": np.zeros(9)},
+            field_order=[("Subdomain", "cell"), ("CurveIndex", "cell")],
+        )
+        low, size, _ = patch_boxes(snapshot, cell_polygons(snapshot))
+        np.testing.assert_allclose(low, [[2.0, 2.0]])
+        np.testing.assert_allclose(size, [[0.5, 0.5]])
 
     def test_render_curve_rejects_an_empty_snapshot(self):
         snapshot = make_grid_snapshot(1, [])

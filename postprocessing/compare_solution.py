@@ -23,7 +23,7 @@ except ImportError:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Compare two solution outputs (any plotter format) and report the first mismatch."
+        description="Compares two solution outputs (any plotter format) and reports the first mismatch."
     )
     parser.add_argument(
         "left",
@@ -34,12 +34,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Second solution (solver name, index/snapshot file, or output directory)",
     )
     parser.add_argument(
-        "--rtol", type=float, default=0.0, help="Relative tolerance (default: 0, exact)"
+        "--rtol",
+        type=float,
+        default=0.0,
+        help="Relative tolerance, 0 for an exact match (default: 0)",
     )
     parser.add_argument(
-        "--atol", type=float, default=0.0, help="Absolute tolerance (default: 0, exact)"
+        "--atol",
+        type=float,
+        default=0.0,
+        help="Absolute tolerance, 0 for an exact match (default: 0)",
     )
-    parser.add_argument("--field", help="Compare only this field (default: All fields)")
+    parser.add_argument("--field", help="Field to compare (default: all)")
     parser.add_argument(
         "--skip-fields",
         nargs="+",
@@ -49,8 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--unordered",
         action="store_true",
-        help="Match cells and points by location before comparing, for outputs whose "
-        "ordering differs (e.g. across formats or runs).",
+        help="Matches cells and points by location before the comparison, for outputs whose order differs, such as across formats or runs",
     )
     return parser
 

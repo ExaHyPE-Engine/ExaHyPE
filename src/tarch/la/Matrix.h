@@ -13,7 +13,7 @@ namespace tarch::la {
   class Matrix;
 
   template <int Rows, int Cols, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Matrix<Rows, Cols, Scalar> buildMatrix(const Scalar* values);
+  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar> buildMatrix(const Scalar* values);
 } // namespace tarch::la
 
 template <int Rows, int Cols, typename Scalar>

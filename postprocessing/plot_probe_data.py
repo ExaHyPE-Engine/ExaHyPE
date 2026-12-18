@@ -50,60 +50,60 @@ PROBE_STYLES = (
 
 def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Parse a probe CSV file and create a plot over time."
+        description="Plots the probe data of a CSV file over time."
     )
-    parser.add_argument("csv_path", help="Input CSV file to plot.")
+    parser.add_argument("csv_path", help="Input CSV file")
     parser.add_argument(
         "-o",
         "--output",
-        help="Output PNG file path. Defaults to the input path with a .png suffix.",
+        help="Output PNG file, the input path with the suffix .png if omitted (default: auto)",
     )
     parser.add_argument(
         "--pgf",
         action="store_true",
-        help="Also export a matching PGF file next to the PNG output.",
+        help="Exports a matching PGF file next to the PNG file",
     )
     parser.add_argument(
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI}).",
+        help=f"PNG output DPI (default: {DEFAULT_DPI})",
     )
     parser.add_argument(
         "--title",
-        help="Override the default plot title. Defaults to the input file stem.",
+        help="Plot title, the stem of the input file if omitted (default: auto)",
     )
     parser.add_argument(
         "--no-title",
         action="store_true",
-        help="Suppress the plot title.",
+        help="Hides the plot title",
     )
     parser.add_argument(
         "--xlim",
         nargs=2,
         type=float,
         metavar=("XMIN", "XMAX"),
-        help="Optional x-axis limits.",
+        help="Limits of the x-axis, the range of the data if omitted (default: auto)",
     )
     parser.add_argument(
         "--ylim",
         nargs=2,
         type=float,
         metavar=("YMIN", "YMAX"),
-        help="Optional y-axis limits.",
+        help="Limits of the y-axis, the range of the data if omitted (default: auto)",
     )
     parser.add_argument(
         "--probe",
         nargs=2,
         type=int,
         metavar=("NUMBER0", "NUMBER1"),
-        help="Optional probe identifier pair to plot.",
+        help="Identifier pair of the probe to plot (default: all)",
     )
     parser.add_argument(
         "--data-columns",
         nargs="+",
         metavar="COLUMN",
-        help="Optional list of data(*) columns to plot.",
+        help="data(*) columns to plot (default: all)",
     )
     return parser
 

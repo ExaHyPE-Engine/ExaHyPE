@@ -16,12 +16,12 @@ namespace exahype2::runner {
 
   using SolverStatistics = std::vector<std::pair<std::string, std::vector<SolverStatistic>>>;
 
-  INLINE_METHOD SolverStatistic makeValueStatistic(const char* label, double value);
-  INLINE_METHOD SolverStatistic makeRangeStatistic(const char* label, double minimum, double maximum);
-  INLINE_METHOD SolverStatistic makeCountStatistic(const char* label, long value);
+  INLINE_METHOD exahype2::runner::SolverStatistic makeValueStatistic(const char* label, double value);
+  INLINE_METHOD exahype2::runner::SolverStatistic makeRangeStatistic(const char* label, double minimum, double maximum);
+  INLINE_METHOD exahype2::runner::SolverStatistic makeCountStatistic(const char* label, long value);
 
   template <typename Solver, typename AppendAdditionalStatistics>
-  INLINE_METHOD std::pair<std::string, std::vector<SolverStatistic>> makeSolverStatistics(
+  INLINE_METHOD std::pair<std::string, std::vector<exahype2::runner::SolverStatistic>> makeSolverStatistics(
     const char*                       solverName,
     const Solver&                     solver,
     const AppendAdditionalStatistics& appendAdditionalStatistics

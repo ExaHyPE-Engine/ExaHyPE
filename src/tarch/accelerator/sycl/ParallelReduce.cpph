@@ -1,6 +1,8 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#if defined(PEANO_WITH_GPU_BACKEND_SYCL)
+
 namespace tarch::accelerator {
   template <typename T>
   INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const Max<T> reducer) {
@@ -272,3 +274,5 @@ tarch::accelerator::reduceTeamValue(
   ::sycl::group_barrier(group);
   return result;
 }
+
+#endif // defined(PEANO_WITH_GPU_BACKEND_SYCL)

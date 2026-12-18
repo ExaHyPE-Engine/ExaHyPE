@@ -83,10 +83,12 @@ tarch::accelerator::ChunkedMemoryPool<T>::operator=(tarch::accelerator::ChunkedM
   return *this;
 }
 
-template <typename T>
-INLINE_METHOD tarch::accelerator::ChunkedMemoryPool<T>::ChunkedMemoryPool::~ChunkedMemoryPool() noexcept {
-  release();
-}
+namespace tarch::accelerator {
+  template <typename T>
+  INLINE_METHOD ChunkedMemoryPool<T>::~ChunkedMemoryPool() noexcept {
+    release();
+  }
+} // namespace tarch::accelerator
 
 /**
  * Grows the capacity without moving existing chunks. The first reservation fixes the segment size.

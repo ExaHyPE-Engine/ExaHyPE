@@ -132,11 +132,11 @@ namespace exahype2::dg {
   );
 
   template <int NodesPerAxis, typename ComputePrecision>
-  INLINE_METHOD GPU_CALLABLE_METHOD DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
   getDerivativeWeightsOfNodePairs(const ComputePrecision* NOALIAS derivativeOperator);
 
   template <int InputDofs, int OutputDofs, typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>
   getProjectionWeightsOfDofPairs(const Value* NOALIAS matrix);
 
   template <
@@ -367,22 +367,24 @@ namespace exahype2::dg {
     std::array<double, static_cast<std::size_t>(peano4::SubdivisionFactor * NodesPerAxis * NodesPerAxis)>;
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> getInterpolationMatrix1D(const double* nodes);
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> getInterpolationMatrix1D(const double* nodes);
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> getRestrictionMatrix1D(const double* nodes);
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> getRestrictionMatrix1D(const double* nodes);
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> getWeightedRestrictionMatrix1D(
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> getWeightedRestrictionMatrix1D(
     const double* nodes,
     const double* weights
   );
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr void averageMirrorPairs(AMRMatrices1D<NodesPerAxis>& matrices);
+  INLINE_METHOD constexpr void averageMirrorPairs(exahype2::dg::AMRMatrices1D<NodesPerAxis>& matrices);
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> transposePerChild(const AMRMatrices1D<NodesPerAxis>& matrices);
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> transposePerChild(
+    const exahype2::dg::AMRMatrices1D<NodesPerAxis>& matrices
+  );
 } // namespace exahype2::dg
 
 TARGET_DECLARE
