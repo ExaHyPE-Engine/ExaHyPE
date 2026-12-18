@@ -14,11 +14,11 @@ from case_runner import run_case
 REPOSITORY = Path(__file__).resolve().parents[1]
 
 NOTEBOOKS = [
-    "tutorials/01_acoustic/AcousticWaves.ipynb",
-    "tutorials/02_shallow-water/ShallowWater.ipynb",
-    "tutorials/03_euler/Euler.ipynb",
-    "tutorials/04_limiting/EulerShock.ipynb",
-    "tutorials/05_elastic/ElasticWaves.ipynb",
+    "tutorials/01-acoustic/AcousticWaves.ipynb",
+    "tutorials/02-shallow-water/ShallowWater.ipynb",
+    "tutorials/03-euler/Euler.ipynb",
+    "tutorials/04-limiting/EulerShock.ipynb",
+    "tutorials/05-elastic/ElasticWaves.ipynb",
 ]
 
 
@@ -38,7 +38,7 @@ if __name__ == "__main__":
         epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--build-only", action="store_true", help="Run the cells up to the build"
+        "--build-only", action="store_true", help="Runs the cells up to the build"
     )
     options, notebook_arguments = parser.parse_known_args()
     environment = dict(os.environ, PYTHONPATH=str(REPOSITORY / "api"), MPLBACKEND="Agg")

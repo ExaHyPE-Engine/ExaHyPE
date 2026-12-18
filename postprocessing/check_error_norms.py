@@ -24,9 +24,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Checks an error-norm database against a threshold."
     )
-    parser.add_argument("database", help="The CSV file an error measurement writes")
+    parser.add_argument("database", help="CSV file that an error measurement writes")
     parser.add_argument(
-        "threshold", type=parse_threshold, help="The largest admissible value"
+        "threshold", type=parse_threshold, help="Largest admissible value"
     )
     parser.add_argument(
         "--column",

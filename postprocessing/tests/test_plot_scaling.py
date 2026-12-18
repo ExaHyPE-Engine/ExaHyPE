@@ -1,21 +1,26 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import pathlib
 import tempfile
 import unittest
 
+import matplotlib
+
+from postprocessing.plot_scaling import THEMES
 from postprocessing.plot_scaling import Run
-from postprocessing.plot_scaling import _create_efficiency_plot
-from postprocessing.plot_scaling import _create_strong_scaling_plot
+from postprocessing.plot_scaling import Series
+from postprocessing.plot_scaling import _create_figure
 from postprocessing.plot_scaling import _grid_label
 from postprocessing.plot_scaling import _parallel_efficiency
 from postprocessing.plot_scaling import _read_run
 from postprocessing.plot_scaling import _read_runs
+from postprocessing.plot_scaling import _series_label
 
 LOG = """
 Rank:0 Info │     Dimensions              3                                    │
 Rank:0 Info │     MPI                     512 Ranks on 256 Nodes                │
+Rank:0 Info │     OpenMP                  45 Threads                            │
+Rank:0 Info │     Communication Thread    On                                    │
 Rank:0 Info │     Cells                531,441  (Refined 20,440)               │
 Rank:0 Info │     Load Balance         99.85 %  (1,026 .. 1,053 Cells/Rank)     │
 Rank:0 Info │     Average Time Step    0.0404 s  (49 Steps)                   │
@@ -63,15 +68,42 @@ class PlotScalingTest(unittest.TestCase):
             runs = _read_runs([str(folder / "*.log")])
         self.assertEqual([run.nodes for run in runs], [4, 256])
 
-    def test_two_logs_of_one_node_count_stop_the_script(self):
+    def test_repetitions_give_their_median_and_the_fastest_layout_wins(self):
+        def log_with(rate, threads, communication_thread):
+            return (
+                LOG.replace("1.1501e+11", rate)
+                .replace("45 Threads", f"{threads} Threads")
+                .replace("Thread    On", f"Thread    {communication_thread}")
+            )
+
         with tempfile.TemporaryDirectory() as directory:
             folder = pathlib.Path(directory)
-            (folder / "round-1.log").write_text(LOG, encoding="utf-8")
-            (folder / "round-2.log").write_text(LOG, encoding="utf-8")
-            with self.assertRaises(SystemExit):
-                _read_runs([str(folder / "round-*.log")])
+            for index, rate in enumerate(["1.0e+11", "3.0e+11", "2.0e+11"]):
+                (folder / f"ct-{index}.log").write_text(
+                    log_with(rate, 45, "On"), encoding="utf-8"
+                )
+            for index, rate in enumerate(["1.5e+11", "1.6e+11"]):
+                (folder / f"plain-{index}.log").write_text(
+                    log_with(rate, 48, "Off"), encoding="utf-8"
+                )
+            runs = _read_runs([str(folder / "*.log")])
+        self.assertEqual(len(runs), 1)
+        self.assertAlmostEqual(runs[0].degrees_of_freedom_per_second, 2.0e11)
+        self.assertEqual(
+            runs[0].layout, "2 ranks per node x 45 threads + communication thread"
+        )
 
-    def test_a_label_names_the_cells_per_axis_of_the_logged_dimension(self):
+    def test_two_grids_in_one_series_stop_the_script(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = pathlib.Path(directory)
+            (folder / "a.log").write_text(LOG, encoding="utf-8")
+            (folder / "b.log").write_text(
+                LOG.replace("531,441", "14,348,907"), encoding="utf-8"
+            )
+            with self.assertRaises(SystemExit):
+                _read_runs([str(folder / "*.log")])
+
+    def test_a_label_shows_the_cells_per_axis_of_the_logged_dimension(self):
         self.assertEqual(_grid_label(run_of(2, 1.0, 729, dimensions=2)), "$27^2$")
         self.assertEqual(_grid_label(run_of(2, 1.0, 729, dimensions=3)), "$9^3$")
         self.assertEqual(_grid_label(run_of(2, 1.0, 1000, dimensions=2)), "1,000 cells")
@@ -84,23 +116,35 @@ class PlotScalingTest(unittest.TestCase):
         for value, expected in zip(efficiency, [1.0, 1.0, 0.8]):
             self.assertAlmostEqual(value, expected)
 
-    def test_the_strong_scaling_plot_draws_the_run_and_the_ideal_line(self):
-        figure = _create_strong_scaling_plot(RUNS, ("Number of Cores", 48.0))
-        axis = figure.axes[0]
-        self.assertEqual(axis.get_yscale(), "log")
-        self.assertEqual(len(axis.child_axes), 1)
-        self.assertEqual(axis.child_axes[0].get_xlabel(), "Number of Cores")
-        labels = [text.get_text() for text in axis.get_legend().get_texts()]
-        self.assertEqual(labels, ["$81^3$", "Ideal"])
-        self.assertEqual(list(axis.get_lines()[0].get_xdata()), [2, 4, 8])
+    def test_a_power_label_becomes_math_text(self):
+        self.assertEqual(_series_label("81^3"), "$81^3$")
+        self.assertEqual(_series_label("LUMI"), "LUMI")
 
-    def test_the_efficiency_plot_draws_the_run_and_the_ideal(self):
-        figure = _create_efficiency_plot(RUNS, None)
-        axis = figure.axes[0]
-        self.assertEqual(axis.get_yscale(), "linear")
-        self.assertEqual(len(axis.child_axes), 0)
-        labels = [text.get_text() for text in axis.get_legend().get_texts()]
-        self.assertEqual(labels, ["$81^3$", "Ideal"])
+    def test_the_figure_shows_scaling_and_efficiency_side_by_side(self):
+        later = [run_of(8, 1.0, 14348907), run_of(16, 0.55, 14348907)]
+        figure = _create_figure(
+            [Series("81^3", RUNS), Series("243^3", later)],
+            ("Number of Cores", 48.0),
+            None,
+        )
+        throughput_axis, efficiency_axis = figure.axes[0], figure.axes[1]
+        self.assertEqual(throughput_axis.get_yscale(), "log")
+        self.assertEqual(efficiency_axis.get_yscale(), "linear")
+        self.assertEqual(throughput_axis.child_axes[0].get_xlabel(), "Number of Cores")
+        labels = [text.get_text() for text in figure.legends[0].get_texts()]
+        self.assertEqual(labels, ["$81^3$", "$243^3$", "Ideal"])
+        efficiency = efficiency_axis.get_lines()[1].get_ydata()
+        self.assertAlmostEqual(efficiency[0], 100.0)
+
+    def test_the_dark_theme_colours_the_background_and_the_text(self):
+        figure = _create_figure([Series("81^3", RUNS)], None, "LUMI", "dark")
+        self.assertEqual(
+            matplotlib.colors.to_hex(figure.get_facecolor()),
+            THEMES["dark"]["background"],
+        )
+        self.assertEqual(figure.texts[0].get_color(), THEMES["dark"]["text"])
+        series = figure.axes[0].get_lines()[1]
+        self.assertEqual(series.get_color(), THEMES["dark"]["series"][0])
 
 
 if __name__ == "__main__":

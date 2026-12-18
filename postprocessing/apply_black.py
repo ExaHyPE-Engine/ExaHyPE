@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Shows the changes that black would make and leaves the files unchanged.",
+        help="Shows the changes that black would make and leaves the files unchanged",
     )
     return parser
 

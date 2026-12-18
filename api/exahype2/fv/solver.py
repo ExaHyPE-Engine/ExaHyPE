@@ -44,10 +44,7 @@ def _pde_terms():
 
 
 class Solver(exahype2.solver.Solver):
-    """A finite-volume solver on patches of ``patch_size``^d volumes per cell.
-
-    ``scheme`` is :class:`exahype2.fv.Godunov` or :class:`exahype2.fv.MusclHancock`.
-    """
+    """Configures a finite-volume solver on patches of volumes."""
 
     SOLVER_FAMILY = "fv"
     SOLVER_FAMILY_INCLUDE = "exahype2/fv/Solver.h"

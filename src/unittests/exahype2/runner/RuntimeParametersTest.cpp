@@ -383,12 +383,12 @@ UNIT_TEST("The table usage lists every entry with its default") {
       const std::string emptyUsage = exahype2::runner::ParameterTable{}.getUsage();
 
       THEN("The usage lists every entry with type and default and explains arrays and the empty usage reads <none>") {
-        VALIDATE(usage.find("--speed <double> (default: 1.5).") != std::string::npos);
-        VALIDATE(usage.find("--count <int> (default: 2).") != std::string::npos);
-        VALIDATE(usage.find("--verbose <bool> (default: false).") != std::string::npos);
-        VALIDATE(usage.find("--name <string> (default: <none>).") != std::string::npos);
-        VALIDATE(usage.find("--offset <double[2]> (default: 0,0).") != std::string::npos);
-        VALIDATE(usage.find("--flags <bool[3]> (default: false,false,false).") != std::string::npos);
+        VALIDATE(usage.find("--speed <double> (default: 1.5)") != std::string::npos);
+        VALIDATE(usage.find("--count <int> (default: 2)") != std::string::npos);
+        VALIDATE(usage.find("--verbose <bool> (default: false)") != std::string::npos);
+        VALIDATE(usage.find("--name <string> (default: <none>)") != std::string::npos);
+        VALIDATE(usage.find("--offset <double[2]> (default: 0,0)") != std::string::npos);
+        VALIDATE(usage.find("--flags <bool[3]> (default: false,false,false)") != std::string::npos);
         VALIDATE(usage.find("Array values are comma-separated.") != std::string::npos);
         VALIDATE(emptyUsage.find("<none>") != std::string::npos);
       }

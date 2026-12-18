@@ -154,16 +154,18 @@ if __name__ == "__main__":
         epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--group", nargs="+", choices=groups, help="Groups to run, all by default"
+        "--group", nargs="+", choices=groups, help="Groups to run (default: all)"
     )
     parser.add_argument(
-        "--build-only", action="store_true", help="Generate and build without running"
+        "--build-only",
+        action="store_true",
+        help="Generates and builds the scenarios without running them",
     )
     parser.add_argument(
         "--curve",
         choices=["Peano", "Hilbert"],
         default="Peano",
-        help="Space-filling curve of the engine build",
+        help="Space-filling curve of the engine build (default: Peano)",
     )
     options, generator_arguments = parser.parse_known_args()
     environment = dict(

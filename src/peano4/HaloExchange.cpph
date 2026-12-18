@@ -33,10 +33,12 @@ INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool, const peano4::Fa
   ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values.", pool.getChunkSize());
 }
 
-template <typename T>
-INLINE_METHOD peano4::HaloExchange<T>::HaloExchange::~HaloExchange() noexcept {
-  ASSERTION(not _inFlight, "A halo exchange ends only after its last messages arrive.");
-}
+namespace peano4 {
+  template <typename T>
+  INLINE_METHOD HaloExchange<T>::~HaloExchange() noexcept {
+    ASSERTION(not _inFlight, "Expected the last messages of a halo exchange to arrive before the exchange ends.");
+  }
+} // namespace peano4
 
 /**
  * Copies the exchanged faces of the cell connectivity into one entry table and sizes the buffers. A

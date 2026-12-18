@@ -1,8 +1,8 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./documentation/logos/ExaHyPE-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="./documentation/logos/ExaHyPE-light.png">
-    <img src="./documentation/logos/ExaHyPE-light.png" alt="ExaHyPE" width="600">
+    <source media="(prefers-color-scheme: dark)" srcset="./documentation/branding/exahype-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="./documentation/branding/exahype-logo-light.png">
+    <img src="./documentation/branding/exahype-logo-light.png" alt="ExaHyPE" width="600">
   </picture>
 </div>
 
@@ -17,67 +17,105 @@
   <a href="https://api.eu.badgr.io/public/assertions/uhyUShBWT1Wfd0Vx3EoMrQ" title="SQAaaS silver badge achieved"><img src="https://github.com/EOSC-synergy/SQAaaS/raw/master/badges/badges_150x116/badge_software_silver.png" alt="SQAaaS badge" height="20"><img src="https://img.shields.io/badge/sqaaas%20software-silver-lightgrey" alt="SQAaaS badge shields.io"></a>
 </p>
 
-# Overview
+<p align="center">
+  <b>An open-source engine for adaptive, high-order simulations of hyperbolic PDEs on CPUs and GPUs</b>
+</p>
 
-ExaHyPE is an open-source simulation engine for high-performance, dynamically adaptive simulations
-of hyperbolic partial differential equations (PDEs).
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#showcases-and-results">Showcases and Results</a> ·
+  <a href="#get-help">Get Help</a> ·
+  <a href="#citation">Citation</a>
+</p>
 
-It solves systems of the form
+## Overview
 
-$$
-\frac{\partial Q}{\partial t} + \nabla \cdot F(Q, \nabla Q) + B(Q) \cdot \nabla Q = S(Q) + \sum_{i=1}^{n_{ps}} \delta_i
-$$
+ExaHyPE is an open-source engine for solving hyperbolic partial differential equations with
+high-order methods on dynamically adaptive meshes. You describe your model in a short Python script
+and get optimised C++ code that runs on anything from a laptop to a GPU supercomputer.
 
-Designed to bridge the gap between advanced numerical methods and large-scale scientific computing,
-ExaHyPE provides a flexible and efficient basis for simulation applications across a wide range of
-scientific disciplines.
+Find more information on the [ExaHyPE Website](https://exahype.org).
 
-At its core, ExaHyPE combines high-order numerical methods, including ADER discontinuous Galerkin
-(ADER-DG), Runge-Kutta discontinuous Galerkin and finite-volume schemes with a-posteriori subcell
-limiting, with dynamic adaptive mesh refinement and parallel computing. This enables accurate and
-stable simulations of complex physical phenomena, from seismic wave propagation and tsunamis to
-compressible flows and numerical relativity.
+## Features
 
-ExaHyPE separates application-specific physics from the numerical algorithms and the computational
-infrastructure. Researchers describe their physical model in a short Python script, and ExaHyPE
-generates optimised C++ code from it, with scalable parallel execution through MPI, OpenMP and GPU
-backends.
+- High-order ADER discontinuous Galerkin, Runge-Kutta discontinuous Galerkin and finite-volume solvers
+- A posteriori subcell limiting for solutions with shocks
+- Static and dynamic adaptive mesh refinement on a spacetree
+- Dynamic load balancing
+- Hybrid parallel execution with MPI and OpenMP
+- One application code for CPUs and for NVIDIA, AMD and Intel GPUs
+- Native GPU backends (CUDA, HIP, SYCL) and portable backends (Kokkos, AdaptiveCpp, OpenMP target)
+- Support for particle tracers and point sources
+- Parallel solution output in VTKHDF, HDF5, NetCDF and VTU
+- A Python API that generates, builds and configures an application
 
-Whether running on a workstation or on thousands of CPU cores and GPUs of a supercomputer, ExaHyPE
-provides the computational foundation for tackling challenging scientific problems at scale. The
-same application code runs on CPUs and on NVIDIA, AMD and Intel GPUs, through the native backends
-CUDA, HIP and SYCL or through the performance-portable backends Kokkos, AdaptiveCpp and OpenMP
-target offloading.
+## Quick Start
 
-# Availability
+New to ExaHyPE? Start here:
 
-The source code is open source at <https://github.com/ExaHyPE-Engine/ExaHyPE>.
+- [Installation](https://exahype.readthedocs.io/en/latest/getting-started/installation.html): Build ExaHyPE from source.
+- [Containers and Spack](https://exahype.readthedocs.io/en/latest/getting-started/containers.html): Use a ready-made environment with all dependencies.
+- [First Simulation](https://exahype.readthedocs.io/en/latest/getting-started/first-simulation.html): Generate, build and run your first example.
+- [Running the Tutorials](https://exahype.readthedocs.io/en/latest/tutorials/setup.html): Learn the solvers and features step by step in Jupyter notebooks.
+- [Examples](examples): Browse further scenarios for each solver.
+- [User Guide](https://exahype.readthedocs.io/en/latest/user-guide/project.html): Read about solvers, meshes and features in depth.
+- [Python API](https://exahype.readthedocs.io/en/latest/reference/python-api.html) and [C++ API](https://exahype.readthedocs.io/en/latest/reference/cpp-api.html): Look up the API.
 
-# Installation (Dependencies and Prerequisites)
+## Showcases and Results
 
-Get started with ExaHyPE following our [Installation Guide](documentation/installation.dox).
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://exahype.readthedocs.io/en/latest/showcases/loh1.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./documentation/results/loh1/loh1-card-play-dark.jpg">
+          <source media="(prefers-color-scheme: light)" srcset="./documentation/results/loh1/loh1-card-play-light.jpg">
+          <img src="./documentation/results/loh1/loh1-card-play-light.jpg" alt="Seismic waves of the LOH.1 benchmark in a block of layered ground" width="100%">
+        </picture>
+      </a>
+      <br>
+      <b>Seismic Waves</b>
+      <br>
+      Seismic waves from a point source in layered ground (LOH.1 benchmark), scaled across four HPC systems.
+      <br>
+      <a href="https://exahype.readthedocs.io/en/latest/showcases/loh1.html">Watch the video</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://exahype.readthedocs.io/en/latest/showcases/tafjord.html">
+        <img src="./documentation/results/tafjord/tafjord-card-play.jpg" alt="Free-surface elevation of the tsunami in the Tafjord" width="100%">
+      </a>
+      <br>
+      <b>Landslide and Tsunami</b>
+      <br>
+      The 1934 Tafjord landslide and the tsunami it triggered, in one coupled simulation.
+      <br>
+      <a href="https://exahype.readthedocs.io/en/latest/showcases/tafjord.html">Watch the video</a>
+    </td>
+  </tr>
+</table>
 
-# Environments
+## Get Help
 
-We maintain packaged [environments](utilities)
-for Docker and [Spack](https://github.com/spack/spack/wiki) to simplify
-setup on workstations and HPC systems.
+Have a question or found a bug? Open an [issue](https://github.com/ExaHyPE-Engine/ExaHyPE/issues).
+For common setup problems, see [Troubleshooting](https://exahype.readthedocs.io/en/latest/getting-started/troubleshooting.html).
 
-# Contributing
+## Contribute
 
-Contributions are **welcome and very much appreciated**.
-Please refer [to our Contribution Guide](CONTRIBUTING.md) for more details.
+Want to contribute? Read [Contributing to ExaHyPE](CONTRIBUTING.md) and the
+[Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md) first.
 
-# Code of Conduct
+## Citation
 
-We follow a [Code of Conduct](CODE_OF_CONDUCT.md).
-Please follow the rules when participating in our community.
+If you use ExaHyPE in your research, please cite it. Find the citation data in
+[`CITATION.cff`](CITATION.cff).
 
-# License
+## License
 
-Modified BSD License, see [LICENSE](LICENSE).
+ExaHyPE is available under the Modified BSD License. Find the terms in [LICENSE](LICENSE).
 
-# Funding
+## Funding
 
 ExaHyPE received funding from the European Union's Horizon 2020 research and innovation programme
 under grant agreement No 671698 (ExaHyPE). Further development received funding from the ExCALIBUR
@@ -85,7 +123,5 @@ programme of the UK and from the European High Performance Computing Joint Under
 grant agreement No 101093038 (ChEESE-2P).
 
 <p>
-  <img src="./documentation/logos/EU.png" alt="EU" height="60">
-  <img src="./documentation/logos/ExCALIBUR.png" alt="ExCALIBUR" height="60">
-  <img src="./documentation/logos/ChEESE.png" alt="ChEESE" height="60">
+  <img src="./documentation/branding/funding-logos.png" alt="Logos of the European Union, ExCALIBUR and ChEESE" height="90">
 </p>

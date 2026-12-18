@@ -341,6 +341,7 @@ class Solver:
         )
 
         d.update(self.pde_terms.flags())
+        d["FURTHER_USER_TERM_FILES"] = bool(self._project.further_user_term_files())
         d["USER_TERMS_INLINE"] = self._user_terms_inline()
         d["SOLVER_PDE_TERM_DECLARATIONS"] = self.pde_terms.render_declarations(
             d, d["USER_TERMS_INLINE"], True
@@ -453,19 +454,6 @@ class Solver:
                 ]
             )
         )
-        if d["USER_TERMS_INLINE"] and (
-            d["SOLVER_INLINE_DEFINITIONS"] or d["SOLVER_HOST_INLINE_DEFINITIONS"]
-        ):
-            raise ValueError(
-                "The solver {} defines its terms in {}.cpph. Set {} to True and define them there.".format(
-                    self._name,
-                    self._name,
-                    ", ".join(
-                        self.pde_terms.names_with_inline_bodies()
-                        + [term.cpp for term, body in hooks if body is not True]
-                    ),
-                )
-            )
 
     def _solver_family_class(self):
         """Returns the instantiation of the solver family's C++ solver class template."""

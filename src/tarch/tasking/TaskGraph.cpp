@@ -69,10 +69,10 @@ namespace {
  */
 void
 tarch::tasking::spawnTask(
-  tarch::tasking::Task* const     task,
-  const std::span<void* const>    inDependencies,
-  const std::span<void* const>    outDependencies,
-  const tarch::tasking::RunSerial runSerial
+  tarch::tasking::Task* const            task,
+  const tarch::tasking::DependencyTokens inDependencies,
+  const tarch::tasking::DependencyTokens outDependencies,
+  const tarch::tasking::RunSerial        runSerial
 ) {
   ASSERTION(task != nullptr);
 
@@ -256,7 +256,7 @@ tarch::tasking::waitForDependency(void* const dependency) {
  * support for dependent task waits, the function waits for every child task of the caller.
  */
 void
-tarch::tasking::waitForDependencies(const std::span<void* const> dependencies) {
+tarch::tasking::waitForDependencies(const tarch::tasking::DependencyTokens dependencies) {
 #if defined(PEANO_OPENMP_TASKWAIT_DEPEND_SUPPORTED)
   DependencyList filteredDependencies(dependencies.size());
   for (void* const dependency : dependencies) {

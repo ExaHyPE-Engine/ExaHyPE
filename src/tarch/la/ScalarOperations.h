@@ -37,10 +37,10 @@ namespace tarch::la {
   using BitPatternOf = std::conditional_t<sizeof(Value) == sizeof(std::uint64_t), std::uint64_t, std::uint32_t>;
 
   template <typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD BitPatternOf<Value> getOrderKeyOf(Value value);
+  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::BitPatternOf<Value> getOrderKeyOf(Value value);
 
   template <typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD BitPatternOf<Value> getMagnitudeKeyOf(Value value);
+  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::BitPatternOf<Value> getMagnitudeKeyOf(Value value);
 
   template <typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isBelow(Value lhs, Value rhs);

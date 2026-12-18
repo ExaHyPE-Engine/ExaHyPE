@@ -272,7 +272,7 @@ exahype2::runner::ParameterTable::getUsage() const {
       entry.values
     );
     result += "  --" + entry.name + " <" + type + (entry.isArray ? "[" + std::to_string(entry.size) + "]" : "") + ">"
-      + " (default: " + entry.defaultText + ").\n";
+      + " (default: " + entry.defaultText + ")\n";
     hasArrays = hasArrays or entry.isArray;
   }
   if (hasArrays) {
@@ -315,77 +315,79 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
   const auto addOption = [&options](const std::string& argument, const std::string& description) {
     options.emplace_back(argument, description);
   };
-  addOption("-cf, --configFile <path>", "Read runtime settings from JSON (default: auto-detect ./config.json).");
+  const std::string maxTerminalTime = formatTerminalTime(_maxTerminalTime);
+  addOption(
+    "-cf, --configFile <path>",
+    "JSON file of the runtime settings, read if it exists (default: ./config.json)"
+  );
   addOption(
     "-et, --endTime <t>",
-    "Advance the whole domain to time t and remove the maximum terminal time (default: not set)."
+    "End time of the whole domain, with an unbounded maximum terminal time (default: unset)"
   );
-  addOption(
-    "-tmin, --minTerminalTime <t>",
-    "Minimum terminal time (default: " + formatDefault(_minTerminalTime) + ")."
-  );
+  addOption("-tmin, --minTerminalTime <t>", "Minimum terminal time (default: " + formatDefault(_minTerminalTime) + ")");
   addOption(
     "-tmax, --maxTerminalTime <t>",
-    "Maximum terminal time; it lowers a larger minimum terminal time (default: " + formatTerminalTime(_maxTerminalTime)
-      + ")."
+    "Maximum terminal time and upper bound of the minimum terminal time (default: "
+      + (maxTerminalTime == "Unbounded" ? std::string("unbounded") : maxTerminalTime) + ")"
   );
   addOption(
     "-fpt, --firstPlotTimeStamp <t>",
-    "First plot time stamp (default: " + formatDefault(_firstPlotTimeStamp) + ")."
+    "First plot time stamp (default: " + formatDefault(_firstPlotTimeStamp) + ")"
   );
   addOption(
     "-nt, --numberOfTimeSteps <n>",
-    "Maximum number of time steps; use a non-positive value for unbounded (default: "
-      + (_numberOfTimeSteps > 0 ? formatDefault(_numberOfTimeSteps) : std::string("Unbounded")) + ")."
+    "Maximum number of time steps, unbounded for a value of 0 or below (default: "
+      + (_numberOfTimeSteps > 0 ? formatDefault(_numberOfTimeSteps) : std::string("unbounded")) + ")"
   );
   addOption(
     "-ns, --numberOfSnapshots <n>",
-    "Number of plot snapshots; use a non-positive value to disable plotting (default: "
-      + formatDefault(_numberOfSnapshots) + ")."
+    "Number of plot snapshots, with plotting turned off for a value of 0 or below (default: "
+      + formatDefault(_numberOfSnapshots) + ")"
   );
-  addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ").");
-  addOption("-pdp, --plotDoublePrecision", "Write plot files in double precision (default: Off, single precision).");
+  addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ")");
+  addOption(
+    "-pdp, --plotDoublePrecision",
+    "Writes the plot files in double precision, in single precision if omitted (default: off)"
+  );
   addOption(
     "-pf, --plotFormat <vtu|hdf5|netcdf|vtkhdf>",
-    "File format of the plot files (default: " + _plotFormat + ")."
+    "File format of the plot files (default: " + _plotFormat + ")"
   );
   addOption(
     "-li, --timeStepLogInterval <seconds>",
-    "Minimum wall-clock seconds between time step reports (default: " + formatDefault(_timeStepLogInterval) + ")."
+    "Minimum wall-clock seconds between time step reports (default: " + formatDefault(_timeStepLogInterval) + ")"
   );
-  addOption(
-    "-l, --gridLevels <n>",
-    "Set coarsest and finest grid level to n (default: " + formatDefault(_gridLevels) + ")."
-  );
-  addOption("-lmin, --minGridLevels <n>", "Coarsest grid level (default: " + formatDefault(_gridLevels) + ").");
-  addOption("-lmax, --maxGridLevels <n>", "Finest grid level (default: " + formatDefault(_maxGridLevels) + ").");
+  addOption("-l, --gridLevels <n>", "Coarsest and finest grid level (default: " + formatDefault(_gridLevels) + ")");
+  addOption("-lmin, --minGridLevels <n>", "Coarsest grid level (default: " + formatDefault(_gridLevels) + ")");
+  addOption("-lmax, --maxGridLevels <n>", "Finest grid level (default: " + formatDefault(_maxGridLevels) + ")");
   addOption(
     "--timeoutWarning <seconds>",
-    "Warn after this many seconds waiting for MPI progress; fractional values such as 0.1 are "
-    "allowed, 0 disables. Setting it also records the origin, partner and tag of every request, and "
-    "the warning prints them for the request that hangs (default: "
-      + formatDefault(_MPITimeoutWarning) + ")."
+    "Seconds of waiting for MPI progress before a warning, fractions such as 0.1 included. A value of 0 "
+    "turns the warning off. Setting the option records the origin, the partner and the tag of every "
+    "request. The warning prints them for the request that hangs (default: "
+      + formatDefault(_MPITimeoutWarning) + ")"
   );
   addOption(
     "--deadlockTimeout <seconds>",
-    "Terminate after this many seconds waiting for MPI progress; fractional values such as 0.1 are "
-    "allowed, 0 disables. Records requests in the same detail as --timeoutWarning (default: "
-      + formatDefault(_MPIDeadlockTimeout) + ")."
+    "Seconds of waiting for MPI progress before the run terminates, fractions such as 0.1 included. A "
+    "value of 0 turns the termination off. Setting the option records the requests in the same detail "
+    "as --timeoutWarning (default: "
+      + formatDefault(_MPIDeadlockTimeout) + ")"
   );
   addOption(
     "-ct, --communicationThread",
-    "Drive the outstanding MPI communication on a thread of its own. The thread needs a CPU of its own. "
-    "Set OMP_NUM_THREADS below the number of CPUs of a rank. The thread only runs where a job has more "
-    "than one rank (default: Off)."
+    "Drives the outstanding MPI communication on a thread of its own. Keep one CPU free for the thread: "
+    "Set OMP_NUM_THREADS below the number of CPUs of a rank. The thread runs only in a job with more "
+    "than one rank (default: off)"
   );
   addOption(
     "-dlb, --disableLoadBalancing",
-    "Keep the rank partition of the grid construction across regrids. A regrid still repartitions "
+    "Keeps the rank partition of the grid construction across regrids. A regrid still repartitions "
     "when the kept partition would spread a coarse cell's children, one of them unrefined, over "
-    "several ranks; those children have to stay on one rank (default: Off)."
+    "several ranks (default: off)"
   );
-  addOption("-v, --verbose", "Show the full log line prefix (timestamp, core, scope) (default: Off).");
-  addOption("-h, --help", "Print this help and exit.");
+  addOption("-v, --verbose", "Shows the full log line prefix (time stamp, core, scope) (default: off)");
+  addOption("-h, --help", "Prints this help and exits");
 
   auto argumentColumnWidth = std::size_t{0};
   for (const auto& option : options) {

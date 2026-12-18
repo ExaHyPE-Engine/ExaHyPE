@@ -36,49 +36,47 @@ SERIES_STYLES = (
 )
 
 
-def _build_argument_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Parse a CSV file with error norms and create a plot."
-    )
-    parser.add_argument("csv_path", help="Input CSV file to plot.")
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Plots the error norms of a CSV file.")
+    parser.add_argument("csv_path", help="Input CSV file")
     parser.add_argument(
         "-o",
         "--output",
-        help="Output PNG file path. Defaults to the input path with a .png suffix.",
+        help="Output PNG file, the input path with the suffix .png if omitted (default: auto)",
     )
     parser.add_argument(
         "--pgf",
         action="store_true",
-        help="Also export a matching PGF file next to the PNG output.",
+        help="Exports a matching PGF file next to the PNG file",
     )
     parser.add_argument(
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI}).",
+        help=f"PNG output DPI (default: {DEFAULT_DPI})",
     )
     parser.add_argument(
         "--title",
-        help="Override the default plot title. Defaults to the input file stem.",
+        help="Plot title, the stem of the input file if omitted (default: auto)",
     )
     parser.add_argument(
         "--no-title",
         action="store_true",
-        help="Suppress the plot title.",
+        help="Hides the plot title",
     )
     parser.add_argument(
         "--xlim",
         nargs=2,
         type=float,
         metavar=("XMIN", "XMAX"),
-        help="Optional x-axis limits.",
+        help="Limits of the x-axis, the range of the data if omitted (default: auto)",
     )
     parser.add_argument(
         "--ylim",
         nargs=2,
         type=float,
         metavar=("YMIN", "YMAX"),
-        help="Optional y-axis limits.",
+        help="Limits of the y-axis, the range of the data if omitted (default: auto)",
     )
     return parser
 
@@ -238,7 +236,7 @@ def _write_outputs(
 
 
 def main():
-    args = _build_argument_parser().parse_args()
+    args = build_parser().parse_args()
 
     csv_path = Path(args.csv_path)
     if not csv_path.is_file():

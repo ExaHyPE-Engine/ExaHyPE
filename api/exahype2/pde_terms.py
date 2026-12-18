@@ -571,14 +571,6 @@ class PDETerms:
             return [dictionary["STORAGE_PRECISION"]]
         return list(dictionary["COMPUTATION_PRECISIONS"])
 
-    def names_with_inline_bodies(self):
-        """Returns the declared terms whose body comes from the script or the table's default."""
-        return [
-            name
-            for name in self._table
-            if self.is_declared(name) and not self.is_user_defined(name)
-        ]
-
     def render_declarations(self, dictionary, user_terms_inline, on_device):
         """Returns the declarations in ``<Name>.h`` of the declared terms that run on the device
         for ``on_device`` and of the host-only terms otherwise. With ``user_terms_inline``, the

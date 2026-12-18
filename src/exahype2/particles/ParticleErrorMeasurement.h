@@ -8,12 +8,12 @@
 
 namespace exahype2::particles {
   template <typename SolverType, int NumberOfData>
-  INLINE_METHOD std::array<double, ErrorMeasurement::NumberOfNorms> measurePositionErrors(
-    ParticleSet<NumberOfData>&                    particles,
-    double                                        timeStamp,
-    double                                        timeStepSize,
-    ErrorMeasurement&                             measurement,
-    const typename SolverType::RuntimeParameters& parameters
+  INLINE_METHOD std::array<double, exahype2::ErrorMeasurement::NumberOfNorms> measurePositionErrors(
+    exahype2::particles::ParticleSet<NumberOfData>& particles,
+    double                                          timeStamp,
+    double                                          timeStepSize,
+    ErrorMeasurement&                               measurement,
+    const typename SolverType::RuntimeParameters&   parameters
   );
 } // namespace exahype2::particles
 
