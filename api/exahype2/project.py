@@ -609,7 +609,14 @@ class Project:
                 if makefile_dictionary.get(key):
                     configure += [flag, makefile_dictionary[key]]
 
+            # Configure from scratch if the user points to another build directory of the libraries.
+            library_build_dir = makefile_dictionary.get("CMAKE_BUILD_DIR", "")
             configure_required = not os.path.exists(cache) or not os.path.exists(stamp)
+            if not configure_required:
+                with open(stamp) as file:
+                    if file.read() != library_build_dir:
+                        configure.append("--fresh")
+                        configure_required = True
             if not configure_required:
                 stamp_time = os.path.getmtime(stamp)
                 for dependency in ("CMakeLists.txt", "Makefile"):
@@ -617,9 +624,9 @@ class Project:
                     if os.path.exists(path) and os.path.getmtime(path) > stamp_time:
                         configure_required = True
             if configure_required:
-                self._run_cmake(configure, environment, "CMake configure")
-                with open(stamp, "a"):
-                    os.utime(stamp, None)
+                self._run_cmake(configure, environment, "CMake configuration")
+                with open(stamp, "w") as file:
+                    file.write(library_build_dir)
 
             self._run_cmake(
                 ["cmake", "--build", build_dir, "--parallel", str(jobs)],
