@@ -1,6 +1,6 @@
 #!/bin/bash
-# Points the tag latest of every given image to the manifest of its source tag.
-# Usage: GHCR_TOKEN=<token> .github/scripts/tag-latest.sh <image>...
+# Points the tag latest of every image to the build of the newest commit on main, because Docker pulls this tag by default.
+# Usage: GHCR_TOKEN=<token> bash .github/scripts/tag-latest.sh <image>...
 
 set -euo pipefail
 
