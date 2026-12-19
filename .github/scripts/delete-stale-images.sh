@@ -1,6 +1,6 @@
 #!/bin/bash
-# Deletes every image version on ghcr.io that is neither latest nor in use.
-# Usage: GH_TOKEN=<token> .github/scripts/delete-stale-images.sh [--dry-run]
+# Deletes every image version that is neither latest nor in use, because the registry keeps all versions forever.
+# Usage: GH_TOKEN=<token> bash .github/scripts/delete-stale-images.sh [--dry-run]
 
 set -euo pipefail
 
@@ -21,10 +21,9 @@ counted() {
   fi
 }
 
-echo "Keeping every image version that carries the tag latest or a tag that a branch, an open pull request" \
-  "or a running CI run uses, and deleting all other versions."
+echo "Keeping every image version that has the tag latest or a tag that a branch, an open pull request or a running CI run uses, and deleting all other versions."
 if [ "${DryRun}" = true ]; then
-  echo "Printing the deletions of a real run without carrying them out, because of --dry-run."
+  echo "Listing the versions that a run without --dry-run would delete."
 fi
 
 bash "${Scripts}/retry.sh" git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' \
@@ -69,7 +68,7 @@ for Run in ${Runs}; do
 done
 
 for Image in ${Images}; do
-  # retry.sh exits with status 2 for a missing image.
+  # Accepts the status 2 of a missing image because a new image reaches the registry only after its first build.
   Versions=$(bash "${Scripts}/retry.sh" gh api --paginate "orgs/${Owner}/packages/container/${Image}/versions" \
     --jq '.[] | [.id, (.metadata.container.tags | join(","))] | @tsv') || [ $? -eq 2 ]
   Kept=0

@@ -1,5 +1,6 @@
 name: Rerun
-run-name: "Rerun of CI attempt ${{ github.event.workflow_run.run_attempt }}: ${{ github.event.workflow_run.display_title }}"
+# Puts the run number before the name because the image cleanup reads the number and GitHub cuts off the end of a long title.
+run-name: "Rerun of CI run ${{ github.event.workflow_run.id }}, attempt ${{ github.event.workflow_run.run_attempt }}: ${{ github.event.workflow_run.display_title }}"
 
 on:
   workflow_run:
@@ -22,7 +23,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUMMARY_JOBS: CPU Result,GPU Result,Sanitizers Result,Static Checks Result
           RUN: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: bash .github/scripts/rerun-dropped-jobs.sh "${RUN}" "${HEAD_REPOSITORY}" "${HEAD_BRANCH}" "${HEAD_SHA}"
+        run: bash .github/scripts/rerun-dropped-jobs.sh "${RUN}" "${RUN_ATTEMPT}" "${HEAD_REPOSITORY}" "${HEAD_BRANCH}" "${HEAD_SHA}"

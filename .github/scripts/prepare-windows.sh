@@ -1,8 +1,6 @@
 #!/bin/bash
-# Installs the build tools, Intel MPI, libraries and Python packages of the CI jobs on a GitHub-hosted Windows runner.
-# The later steps of the job inherit the environment of the Visual Studio developer prompt and of Intel MPI, with the
-# clang-cl of Visual Studio first in the path.
-# Usage: .github/scripts/prepare-windows.sh
+# Installs the build tools, Intel MPI, libraries and Python packages of the CI jobs on a Windows runner, because these jobs run outside our images.
+# Usage: bash .github/scripts/prepare-windows.sh
 
 set -euo pipefail
 
@@ -19,19 +17,18 @@ Sources="${Temporary}/sources"
 Prefix="${Temporary}/dependencies"
 mkdir -p "${Sources}"
 
-# Sets a variable in this script and in the later steps of the job.
+# Sets a variable twice because the environment file of GitHub reaches only the later steps of the job.
 exportVariable() {
   export "$1=$2"
   echo "$1=$2" >>"${GITHUB_ENV}"
 }
 
-# Puts a folder first in the path of this script and of the later steps of the job.
+# Extends the path twice because the path file of GitHub reaches only the later steps of the job.
 prependPath() {
   PATH="$(cygpath --unix "$1"):${PATH}"
   cygpath --windows "$1" >>"${GITHUB_PATH}"
 }
 
-# Downloads a file into the source folder and unpacks it there if it is an archive.
 fetch() {
   local File="${Sources}/${1##*/}"
   bash "${Scripts}/retry.sh" curl --fail --silent --show-error --location --output "${File}" "$1"
@@ -41,7 +38,6 @@ fetch() {
   esac
 }
 
-# Configures, builds and installs a CMake project with cl into the dependency prefix.
 buildDependency() {
   local Source
   Source=$(cygpath --mixed "$1")
@@ -53,7 +49,7 @@ buildDependency() {
   cmake --install "${Source}/build"
 }
 
-# The dialog of the just-in-time debugger would stop a crashing program until the job reaches its time limit.
+# Removes the just-in-time debugger because its dialog would stop a crashing program until the job reaches its time limit.
 for Key in 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug' \
   'HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\AeDebug'; do
   if reg query "${Key}" //v Debugger; then
@@ -75,7 +71,7 @@ cmd //c set | tr -d '\r' | LC_ALL=C sort >"${Sources}/environment-before.txt"
 cmd //c "$(cygpath --windows "${Sources}/environment.bat")" | tr -d '\r' | LC_ALL=C sort \
   >"${Sources}/environment-after.txt"
 
-# Windows compares variable names and folders without regard to case.
+# Ignores the case because Windows treats upper and lower case in variable names and folders alike.
 pathEntries() {
   grep --ignore-case --max-count=1 '^path=' "$1" | cut -d= -f2- | tr ';' '\n' | sed '/^$/d'
 }
@@ -100,11 +96,11 @@ while IFS= read -r Line; do
   fi
 done < <(LC_ALL=C comm -13 "${Sources}/environment-before.txt" "${Sources}/environment-after.txt")
 if [ -z "${VCINSTALLDIR:-}" ]; then
-  echo "Stopping because the script vcvars64.bat of Visual Studio left VCINSTALLDIR unset." >&2
+  echo "::error::Terminated because the script vcvars64.bat of Visual Studio left VCINSTALLDIR unset." >&2
   exit 1
 fi
 if [ -z "${I_MPI_ROOT:-}" ]; then
-  echo "Stopping because the script ${MPIVariables##*/} of Intel MPI left I_MPI_ROOT unset." >&2
+  echo "::error::Terminated because the script ${MPIVariables##*/} of Intel MPI left I_MPI_ROOT unset." >&2
   exit 1
 fi
 prependPath "${VCINSTALLDIR}Tools\\Llvm\\x64\\bin"
@@ -112,7 +108,7 @@ prependPath "${VCINSTALLDIR}Tools\\Llvm\\x64\\bin"
 fetch "https://github.com/ccache/ccache/releases/download/v${CcacheVersion}/ccache-${CcacheVersion}-windows-x86_64.zip"
 prependPath "${Sources}/ccache-${CcacheVersion}-windows-x86_64"
 
-# The dependencies stay out of the compiler cache of the job.
+# Switches the compiler cache off, so the dependencies leave its limited space to our own code.
 unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER
 fetch "https://github.com/madler/zlib/releases/download/v${ZlibVersion}/zlib-${ZlibVersion}.tar.gz"
 buildDependency "${Sources}/zlib-${ZlibVersion}" -DZLIB_BUILD_EXAMPLES=OFF
@@ -132,6 +128,6 @@ Pythons=("$(cygpath --unix "${RUNNER_TOOL_CACHE}")/Python/${PythonVersion}."*/x6
 Python=$(printf '%s\n' "${Pythons[@]}" | sort --version-sort | tail -1)
 "${Python}" -m venv "$(cygpath --windows "${Temporary}/venv")"
 bash "${Scripts}/retry.sh" "${Temporary}/venv/Scripts/python.exe" -m pip install --quiet --requirement requirements.txt
-# The CI scripts start the interpreter as python3. A Windows installation provides python.exe only.
+# Adds the command python3 because the CI jobs call it and Windows installs the interpreter as python.exe.
 printf '#!/bin/bash\nexec python "$@"\n' >"${Temporary}/venv/Scripts/python3"
 prependPath "${Temporary}/venv/Scripts"
