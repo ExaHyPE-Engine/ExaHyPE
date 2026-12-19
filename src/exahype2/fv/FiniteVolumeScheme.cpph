@@ -1279,9 +1279,8 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::measureErrors(
   double* NOALIAS const                        errors,
   const RuntimeParameters&                     parameters
 ) {
-  // The static member lives in host memory. The kernel reads a constant copy.
-  constexpr auto MeasuredUnknowns = Derived::MeasuredUnknowns;
-  double         sums[exahype2::ErrorMeasurement::NumberOfNorms]{};
+  static constexpr auto MeasuredUnknowns = Derived::MeasuredUnknowns;
+  double                sums[exahype2::ErrorMeasurement::NumberOfNorms]{};
   forEachVolume(
     cellCentre,
     cellSize,
