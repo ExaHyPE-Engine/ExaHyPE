@@ -1,7 +1,6 @@
 #!/bin/bash
-# Writes <image>=<reference> for every given image and Missing=<JSON list of the images to build> to GITHUB_OUTPUT.
-# With --no-build, a missing image fails at once.
-# Usage: GHCR_TOKEN=<token> .github/scripts/check-images.sh [--no-build] <image>...
+# Passes the references of all images and the list of images to build to the later jobs, so a run builds only the images whose sources have changed.
+# Usage: GHCR_TOKEN=<token> bash .github/scripts/check-images.sh [--no-build] <image>...
 
 set -euo pipefail
 
@@ -21,9 +20,11 @@ for Image in "$@"; do
   Reference="${Registry}/${Image}:$(bash "${Scripts}/image-tag.sh" "${Image}")"
   if bash "${Scripts}/retry.sh" docker buildx imagetools inspect "${Reference}" >/dev/null; then
     echo "Using the existing image ${Reference}."
+  elif [ $? -ne 2 ]; then
+    # Treating an unreachable registry as a missing image would start a needless build.
+    exit 1
   elif [ "${Build}" = false ]; then
-    echo "::error::Stopping because the image ${Reference} is missing and a pull request from a fork cannot" \
-      "build images."
+    echo "::error::Terminated because the image ${Reference} cannot be found and a pull request from a fork cannot build it. Ask a maintainer to open the pull request from a branch of this repository."
     exit 1
   else
     echo "Building the missing image ${Reference} in a later job of this run."
