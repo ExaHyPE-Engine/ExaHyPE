@@ -54,6 +54,8 @@ public:
   static INLINE_METHOD GPU_CALLABLE_METHOD int predict(
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+    const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize,
     ComputePrecision* const*                     faceStates,
     ComputePrecision* const*                     faceFluxes,
     StoragePrecision* NOALIAS                    cellState,
@@ -70,6 +72,8 @@ public:
     const TeamWorkers&                           workers,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+    const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize,
     ComputePrecision* const*                     faceStates,
     ComputePrecision* const*                     faceFluxes,
     StoragePrecision* NOALIAS                    cellState,
