@@ -13,17 +13,17 @@ scheme. Reduce the time step factor or add a limiter.
 # The simulation is unstable
 
 An adaptive solver ends the run with a non-critical assertion when its time
-step size drops to 1e-10 or below and writes the last solution. The message
-states the maximum eigenvalue that leads to this time step size. Check the PDE
-terms, the initial condition and the boundary conditions. An ADER-DG solver
-needs a subcell limiter for a solution with shocks.
+step size drops to 1e-10 or below. A run with snapshots (`-ns` above 0) writes
+the last solution. The message states the maximum eigenvalue that leads to this
+time step size. Check the PDE terms, the initial condition and the boundary
+conditions. An ADER-DG solver needs a subcell limiter for a solution with shocks.
 
 # The maximum eigenvalue is not finite
 
 An adaptive solver ends the run with a non-critical assertion when a cell
-reports an infinite or negative wave speed and writes the last solution. The
-plotted snapshot shows the cell; check the initial condition and the
-boundary conditions of that cell.
+reports an infinite or negative wave speed. A run with snapshots (`-ns` above 0)
+writes the last solution, and its plot shows the cell. Check the initial
+condition and the boundary conditions of that cell.
 
 # The solver memory grows in segments
 

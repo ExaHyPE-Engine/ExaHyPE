@@ -9,6 +9,7 @@
 #include "peano4/Regrid.h"
 #include "peano4/Spacetree.h"
 #include "peano4/topology/Tree.h"
+#include "tarch/NonCriticalAssertions.h"
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/la/Vector.h"
 #include "tarch/mpi/Rank.h"
@@ -20,8 +21,7 @@ namespace {
   constexpr int Depth = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
 
   /**
-   * Builds the regular grid of Depth levels and sets the runtime parameters to Depth levels and the terminal time zero.
-   * The grid construction of a run then keeps this grid. Solvers at the time stamp zero have reached the terminal time.
+   * Builds the grid on the levels that the runtime parameters request, so the grid construction of a run keeps it.
    */
   void prepareGridForARun() {
     peano4::unittests::buildRegularGrid(Depth);
@@ -29,8 +29,7 @@ namespace {
   }
 
   /**
-   * Returns callbacks with empty phases and solvers that stay at the time stamp zero. The callbacks
-   * return requests as their refinement requests. The caller keeps requests alive as long as the callbacks.
+   * Returns callbacks that refer to the given refinement requests, so the caller has to keep the requests alive.
    */
   exahype2::runner::SolverRepositoryCallbacks getIdleCallbacks(const std::vector<peano4::RefinementRequest>& requests) {
     exahype2::runner::SolverRepositoryCallbacks callbacks;
@@ -48,9 +47,6 @@ namespace {
     return callbacks;
   }
 
-  /**
-   * Passes the number of snapshots to the runtime parameters as a command line does.
-   */
   void setNumberOfSnapshots(const int numberOfSnapshots) {
     std::string executable        = "UnitTests";
     std::string option            = "-ns";
@@ -67,16 +63,22 @@ namespace {
     int timeStepsBeforeTheFirstPlot{0};
     int timeStepsBeforeTheLastPlot{0};
     int timeStepsBeforeTheRecord{0};
+    int exitCode{EXIT_SUCCESS};
   };
 
   /**
-   * Runs the program up to terminalTime with numberOfSnapshots snapshots and solvers whose time steps advance the time
-   * stamp by 1/128. Returns the calls of the callbacks and restores the number of snapshots.
+   * Returns the callback calls of a run and restores the global state, so the next unit test starts unaffected.
    */
-  TimeLoopCalls runWithFixedTimeSteps(const double terminalTime, const int numberOfSnapshots) {
+  TimeLoopCalls runWithFixedTimeSteps(
+    const double terminalTime,
+    const int    numberOfSnapshots,
+    const int    failingTimeStep = 0
+  ) {
     constexpr double TimeStepSize             = 0.0078125;
     auto&            parameters               = exahype2::runner::RuntimeParameters::getInstance();
     const int        numberOfSnapshotsOnEntry = parameters.getNumberOfSnapshots();
+    const auto&      rank                     = tarch::mpi::Rank::getInstance();
+    const bool       isLastRank               = rank.getRank() == rank.getNumberOfRanks() - 1;
     prepareGridForARun();
     parameters.setGeneratedDefaults(terminalTime, terminalTime, Depth, Depth, "");
     setNumberOfSnapshots(numberOfSnapshots);
@@ -85,9 +87,16 @@ namespace {
     double                                       timeStamp = 0.0;
     TimeLoopCalls                                calls;
     auto                                         callbacks = getIdleCallbacks(requests);
-    callbacks.performTimeStep                              = [&timeStamp, &calls] {
+    callbacks.performTimeStep                              = [&timeStamp, &calls, failingTimeStep, isLastRank] {
       timeStamp += TimeStepSize;
       calls.timeSteps++;
+      // Fails on a single rank, so the test covers the reduction that stops the other ranks.
+      if (isLastRank and calls.timeSteps == failingTimeStep) {
+        tarch::triggerNonCriticalAssertion(
+          "Terminated because a unit test fails this time step on purpose.",
+          "Received the time step " + std::to_string(failingTimeStep) + "."
+        );
+      }
     };
     callbacks.plot = [&calls] {
       if (calls.plots == 0) {
@@ -108,7 +117,10 @@ namespace {
       std::bitset<DIMENSIONS>(),
       callbacks
     );
-    runner.run();
+    calls.exitCode = runner.run();
+    if (failingTimeStep > 0) {
+      tarch::resetNonCriticalAssertion();
+    }
     setNumberOfSnapshots(numberOfSnapshotsOnEntry);
     return calls;
   }
@@ -298,6 +310,46 @@ UNIT_TEST("A run that ends at the time stamp zero plots the initial condition on
         VALIDATE_EQUALS(calls.timeSteps, 0);
         VALIDATE_EQUALS(calls.plots, 0);
         VALIDATE_EQUALS(calls.records, 1);
+      }
+    }
+  }
+}
+
+UNIT_TEST("A failed run plots its final state once if plotting is on") {
+  GIVEN("Solvers whose third time step raises a non-critical assertion on the last rank") {
+    constexpr int FailingTimeStep = 3;
+
+    WHEN("Every rank runs the program with one snapshot") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 1, FailingTimeStep);
+
+      THEN("One plot of the initial condition and one of the final state frame three time steps on every rank") {
+        VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
+        VALIDATE_EQUALS(calls.plots, 2);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, FailingTimeStep);
+        VALIDATE_EQUALS(calls.records, 1);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+
+    WHEN("Every rank runs the program with zero snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 0, FailingTimeStep);
+
+      THEN("Every rank stops after three time steps and zero plots") {
+        VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
+        VALIDATE_EQUALS(calls.plots, 0);
+        VALIDATE_EQUALS(calls.records, 1);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+
+    WHEN("Every rank runs the program with a negative number of snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, -1, FailingTimeStep);
+
+      THEN("Every rank stops after three time steps and zero plots") {
+        VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
+        VALIDATE_EQUALS(calls.plots, 0);
+        VALIDATE_EQUALS(calls.records, 1);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
       }
     }
   }

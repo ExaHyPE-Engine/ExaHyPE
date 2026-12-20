@@ -15,7 +15,8 @@ non-critical assertion, propagates this information to the global driver, and
 lets the driver switch into a diagnostic finalisation path.
 
 Typical applications check the non-critical assertion flag between solver steps.
-If it is set, they schedule a final plot or dump, then terminate deterministically.
+If it is set, they terminate deterministically. A run with plotting switched on
+writes a final plot or dump first.
 This keeps error handling separate from the local callback where the problem was
 detected.
 
