@@ -198,6 +198,14 @@ namespace {
       error("A unicode escape needs four hexadecimal digits");
     }
 
+    unsigned int parseCodeUnit() {
+      unsigned int codeUnit = 0;
+      for (int digit = 0; digit < 4; ++digit) {
+        codeUnit = (codeUnit << 4) | parseHexDigit();
+      }
+      return codeUnit;
+    }
+
     std::string parseString() {
       expect('"');
 
@@ -233,9 +241,18 @@ namespace {
             result.push_back('\t');
             break;
           case 'u': {
-            unsigned int codePoint = 0;
-            for (int digit = 0; digit < 4; ++digit) {
-              codePoint = (codePoint << 4) | parseHexDigit();
+            unsigned int codePoint = parseCodeUnit();
+            if (codePoint >= 0xD800 and codePoint <= 0xDBFF) {
+              if (advance() != '\\' or advance() != 'u') {
+                error("A high surrogate needs a low surrogate after it");
+              }
+              const unsigned int lowSurrogate = parseCodeUnit();
+              if (lowSurrogate < 0xDC00 or lowSurrogate > 0xDFFF) {
+                error("A high surrogate needs a low surrogate after it");
+              }
+              codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (lowSurrogate - 0xDC00);
+            } else if (codePoint >= 0xDC00 and codePoint <= 0xDFFF) {
+              error("A low surrogate needs a high surrogate before it");
             }
             appendUtf8(result, codePoint);
             break;
@@ -299,20 +316,20 @@ namespace {
       const std::string token = _input.substr(start, _position - start);
       const char* const end   = token.data() + token.size();
 
-      if (isFloatingPoint) {
-        const auto result = tarch::reader::parseDouble(token);
-        if (not result.has_value()) {
-          error("A floating-point number must fit into a double-precision value");
+      // An integer outside the range of int becomes a double.
+      if (not isFloatingPoint) {
+        auto       result = 0;
+        const auto parsed = std::from_chars(token.data(), end, result);
+        if (parsed.ec == std::errc{} and parsed.ptr == end) {
+          return JSONValue{result};
         }
-        return JSONValue{*result};
       }
 
-      auto       result = 0;
-      const auto parsed = std::from_chars(token.data(), end, result);
-      if (parsed.ec != std::errc{} or parsed.ptr != end) {
-        error("An integer must fit into 32 bits");
+      const auto result = tarch::reader::parseDouble(token);
+      if (not result.has_value()) {
+        error("A number must fit into a double-precision value");
       }
-      return JSONValue{result};
+      return JSONValue{*result};
     }
   };
 
