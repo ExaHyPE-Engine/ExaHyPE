@@ -123,4 +123,5 @@ Update the pages together with your changes.
 - [Python Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/python-conventions.html): Write the code generator and the scripts.
 - [Jinja2 Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/jinja2-conventions.html): Write C++ in Jinja2 templates.
 - [Text Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/text-conventions.html): Write documentation strings, comments and messages.
+- [Logging and Assertions](https://exahype.readthedocs.io/en/latest/developer-guide/logging-and-assertions.html): Log, assert and stop a run.
 - [Unit Tests](https://exahype.readthedocs.io/en/latest/developer-guide/unit-tests.html): Write and run the tests of your change.

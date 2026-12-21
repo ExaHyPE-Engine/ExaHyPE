@@ -1,7 +1,7 @@
 # Python Conventions
 
 Follow [PEP 8](https://peps.python.org/pep-0008/): Modules and functions in lowercase with
-underscores, classes in CamelCase.
+underscores, classes in PascalCase.
 
 - Start every file with the licence header and continue directly below it, without a blank line:
   With the module docstring if the file has one, otherwise with the first import or statement.

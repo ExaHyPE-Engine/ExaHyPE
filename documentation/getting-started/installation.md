@@ -17,8 +17,8 @@ application, you then generate C++ code with Python and compile it against the l
 | zlib | Any | Optional and on by default. Compresses the VTU snapshots |
 | Git LFS | Any | Downloads the scenario data of some applications |
 
-We test ExaHyPE on Linux (x86 and ARM) and on macOS. To skip the setup of the dependencies, use one of our images:
-[Containers and Spack](containers.md).
+We test ExaHyPE on Linux (x86 and ARM), macOS and Windows. To skip the setup of the dependencies, use
+one of our images: [Containers and Spack](containers.md).
 
 ## Get the Code
 
@@ -97,11 +97,12 @@ We build all of these in our CI, in all three build modes. You find the Linux to
 |---|---|---|---|
 | GCC | `gcc` | `g++` | `native` (CUDA); `kokkos` (with `CXX=nvcc_wrapper`) |
 | LLVM | `clang` | `clang++` | `native` (CUDA); `ompt`; `kokkos`; `acpp` |
-| Intel oneAPI | `icx` | `icpx` | `native` (SYCL); `ompt`; `kokkos`; `acpp` |
+| Intel oneAPI | `icx` | `icpx` | `native` (SYCL); `ompt`; `kokkos`; `acpp` (with the Clang of AdaptiveCpp) |
 | NVIDIA HPC SDK | `nvc` | `nvc++` | CPU only |
 | GCC 14 on ARM Linux | `gcc-14` | `g++-14` | CPU only |
 | Clang 19 on ARM Linux | `clang-19` | `clang++-19` | CPU only |
 | Apple Clang on macOS | `clang` | `clang++` | CPU only |
+| LLVM Clang on Windows | `clang-cl` | `clang-cl` | CPU only |
 | AMD ROCm | `amdclang` | `amdclang++` | `native` (HIP); `ompt`; `kokkos` (with `CXX=hipcc`); `acpp` |
 
 ### Backends
@@ -175,7 +176,7 @@ take effect right away.
 
 Place your application inside the checkout, and its Python script finds the build directory of the
 libraries on its own. It searches the folder you run it in and all parent folders, each with its
-subfolders.
+direct subfolders.
 
 If you have several build directories, for example one for the CPU and one for a GPU, pick one with
 `PEANO_BUILD_DIR`. You also need this when your application is outside the checkout:

@@ -46,7 +46,7 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 - Use `using` only for a type alias. Avoid `using namespace` and namespaces called `internal` or
   `detail`. Put the helpers of one translation unit into an anonymous namespace of its `.cpp`.
 - Declare a class inside its namespace block in the header. Define it outside the block with its
-  full name, as `struct peano4::grid::GridControlEvent {`. Treat free functions in the same way. In a
+  full name, as `struct peano4::RefinementRequest {`. Treat free functions in the same way. In a
   `.cpp`, open only an anonymous namespace block.
 - Declare an inline function in the `.h` and define it in the matching `.cpph`. Mark both with
   `INLINE_METHOD`, and with `GPU_CALLABLE_METHOD` when a kernel calls the function. This includes
@@ -164,7 +164,7 @@ Use these macros where compilers differ. They depend on the predefined macros of
 | Macro | Effect |
 |---|---|
 | `INLINE_METHOD` | Forces the inlining of a function |
-| `SIMD(...)` | `omp simd` with the vector length `PEANO_WITH_SIMDLEN`; empty with floating-point traps and on SPIR-V devices |
+| `SIMD(...)` | `omp simd` with the vector length `PEANO_WITH_SIMDLEN`; empty for Clang with floating-point traps and on SPIR-V devices |
 | `UNROLL(n)` | The unroll pragma of the compiler |
 | `PEANO_ASSERTIONS`, `PEANO_DEBUG` | 0 unless the build mode defines them |
 
