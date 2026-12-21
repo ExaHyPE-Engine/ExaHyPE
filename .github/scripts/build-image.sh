@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds utilities/docker/Dockerfile.<image> and pushes it to ghcr.io under its source tag if that tag is missing.
-# Usage: GHCR_TOKEN=<token> .github/scripts/build-image.sh <image>
+# Builds an image and pushes it under a tag of its source files, so later runs with the same sources reuse it.
+# Usage: GHCR_TOKEN=<token> bash .github/scripts/build-image.sh <image>
 
 set -euo pipefail
 
@@ -13,13 +13,14 @@ bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
   docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin >/dev/null
 
 if bash "${Scripts}/retry.sh" docker buildx imagetools inspect "${Reference}" >/dev/null; then
-  echo "Skipping the build because another run or an earlier attempt of this run pushed the image ${Reference}" \
-    "after the job Image Tags checked the images."
+  echo "Skipping the build because another run or an earlier attempt of this run pushed the image ${Reference} after the job Image Tags checked the images."
+elif [ $? -ne 2 ]; then
+  # Treating an unreachable registry as a missing image would start a needless build.
+  exit 1
 else
   echo "Building the image ${Reference}."
   bash "${Scripts}/prepare-linux.sh"
-  # A registry error stops docker build at once. After these pulls, docker build takes the parent images from the
-  # local store.
+  # Pulls the parent images with retries because a registry error during the build would stop it at once.
   while read -r Parent; do
     if [[ "${Parent}" == "\${IMAGE_PREFIX}/"* ]]; then
       Parent="${Parent#*/}"

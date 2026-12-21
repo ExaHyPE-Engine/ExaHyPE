@@ -18,7 +18,6 @@
 #include "tarch/StackSizeLimitDetection.h"
 #include "tarch/Termination.h"
 #include "tarch/accelerator/Device.h"
-#include "tarch/instrumentation/Error.h"
 #include "tarch/instrumentation/Log.h"
 #include "tarch/instrumentation/ScoreP.h"
 #include "tarch/instrumentation/Warning.h"
@@ -36,10 +35,6 @@
 #include <mpi.h>
 
 namespace {
-  /**
-   * PhaseName lists the names of the program steps and the time loop in the reports and the Score-P
-   * regions.
-   */
   struct PhaseName final {
     static constexpr const char* GridConstruction   = "Grid Construction";
     static constexpr const char* AllocateMemory     = "Allocate Memory";
@@ -60,10 +55,6 @@ namespace {
     return false;
   }
 
-  /**
-   * Returns the point-to-point layer and the byte transports that the environment selects. Returns
-   * the library default for a layer that the environment leaves unset.
-   */
   std::string getMPITransport() {
     const std::optional<std::string> pointToPointLayer = tarch::getEnvironmentVariable("OMPI_MCA_pml");
     const std::optional<std::string> byteTransport     = tarch::getEnvironmentVariable("OMPI_MCA_btl");
@@ -78,8 +69,8 @@ namespace {
   }
 
   /**
-   * Returns the total and the free space of /dev/shm. The OpenMP runtime and the byte transports of
-   * one node map their segments into /dev/shm.
+   * Returns the free and the total space of the shared memory file system, because the OpenMP runtime and the MPI
+   * transports of a node map their segments into it.
    */
   std::string getMemoryFilesystemHeadroom() {
     std::error_code error;
@@ -93,8 +84,8 @@ namespace {
 
 #if defined(PEANO_WITH_GPU_BACKEND)
   /**
-   * Returns the smallest and the largest number of GPUs that the ranks of one node use. Returns
-   * std::nullopt when the device id of some rank is empty. Every rank calls this function.
+   * Returns the smallest and the largest number of GPUs per node through collective MPI calls, so a call on a single
+   * rank would wait forever for the other ranks.
    */
   std::optional<std::pair<int, int>> countDevicesPerNode() {
     constexpr int              IdLength = 64;
@@ -128,8 +119,8 @@ namespace {
 #endif
 
   /**
-   * Returns the GPU backend of the build and the number of GPUs that the ranks of one node use.
-   * Every rank calls this function.
+   * Returns the GPU backend and the number of GPUs per node through collective MPI calls, so a call on a single rank
+   * would wait forever for the other ranks.
    */
   std::string getGPUBackendLabel() {
 #if defined(PEANO_WITH_GPU_BACKEND_SYCL)
@@ -163,9 +154,6 @@ namespace {
 
   std::string getOnOff(const bool value) { return value ? "On" : "Off"; }
 
-  /**
-   * Returns whether the MPI library sends and receives the device buffers of the GPU backend.
-   */
   std::string getGPUAwareMPILabel() {
 #if defined(PEANO_WITH_GPU_BACKEND)
     const auto isGPUAware = tarch::accelerator::Device::getInstance().isMPIGPUAware();
@@ -200,10 +188,6 @@ namespace {
     return result.str();
   }
 
-  /**
-   * Renders the rate of the cell updates. Adds the rate of the degree-of-freedom updates when the
-   * solvers count any.
-   */
   std::string getPerformanceOf(const double cellUpdates, const double dofUpdates, const double seconds) {
     ASSERTION(seconds > 0.0 and cellUpdates >= 0.0 and dofUpdates >= 0.0, seconds, cellUpdates, dofUpdates);
     std::ostringstream performance;
@@ -231,21 +215,17 @@ exahype2::runner::Runner::getStepName(const Step step) {
   case Step::DynamicAMR:
     return PhaseName::DynamicAMR;
   }
-  tarch::terminateWithError("Each step of a run needs a phase name in the statistics.");
+  tarch::terminateWithError("Terminated because the run reached an undefined step.");
 }
 
-/**
- * Parses the merged runtime configuration and initialises tarch and Peano. Runs the program on
- * every rank. Shuts Peano and tarch down.
- */
 int
 exahype2::runner::Runner::launch(
-  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-  const tarch::la::Vector<DIMENSIONS, double>& domainSize,
-  const std::bitset<DIMENSIONS>&               periodicBoundaries,
-  const SolverRepositoryCallbacks&             callbacks,
-  int&                                         argc,
-  char**                                       argv
+  const tarch::la::Vector<DIMENSIONS, double>&       domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>&       domainSize,
+  const std::bitset<DIMENSIONS>&                     periodicBoundaries,
+  const exahype2::runner::SolverRepositoryCallbacks& callbacks,
+  int&                                               argc,
+  char**                                             argv
 ) {
   auto& parameters = exahype2::runner::RuntimeParameters::getInstance();
   if (isHelpRequested(argc, argv)) {
@@ -256,15 +236,15 @@ exahype2::runner::Runner::launch(
     return EXIT_SUCCESS;
   }
 
-  // A configuration error stops the process before MPI starts.
+  // Parses the configuration first, so a configuration error stops the process before MPI starts.
   parameters.configure(argc, argv);
 
-  // The runtime and the application parser read one file. A key outside both parsers is unrecognised.
   auto* const configReader         = parameters.getConfigReader();
   const auto  applicationParserRan = static_cast<bool>(callbacks.loadApplicationParameters);
   if (applicationParserRan) {
     callbacks.loadApplicationParameters(configReader, argc, argv);
   }
+  // Checks the keys after the application has read its own, because both parsers read the same file.
   if (configReader != nullptr and applicationParserRan) {
     const auto unrecognisedKeys = configReader->getUnusedKeys();
     if (not unrecognisedKeys.empty()) {
@@ -274,12 +254,12 @@ exahype2::runner::Runner::launch(
         joined += key;
       }
       tarch::terminateWithError(
-        "The configuration file '" + parameters.getConfigFilePath()
-        + "' accepts the runtime options of --help only (got " + joined + ")."
+        "Terminated because the configuration file '" + parameters.getConfigFilePath() + "' contains unknown keys ("
+        + joined + "). Use the options that --help lists."
       );
     }
   }
-  // Every parser keeps the arguments it does not consume. The arguments left are unknown.
+  // Treats every remaining argument as unknown, because each parser removes the arguments that it reads.
   if (argc > 1) {
     std::string unrecognised;
     for (int index = 1; index < argc; ++index) {
@@ -289,7 +269,8 @@ exahype2::runner::Runner::launch(
       unrecognised += argv[index];
     }
     tarch::terminateWithError(
-      "The command line accepts the runtime options of --help only (got " + unrecognised + ")."
+      "Terminated because the command line contains unknown arguments (" + unrecognised
+      + "). Use the options that --help lists."
     );
   }
 
@@ -319,8 +300,8 @@ exahype2::runner::Runner::launch(
     std::filesystem::create_directories(outputDirectory, outputDirectoryError);
     if (outputDirectoryError) {
       tarch::terminateWithError(
-        "The runner cannot create the output directory '" + outputDirectory + "' (" + outputDirectoryError.message()
-        + ")."
+        "Terminated because the output directory '" + outputDirectory + "' cannot be created ("
+        + outputDirectoryError.message() + "). Choose another directory with --outputPath."
       );
     }
     const auto      outputGitignore = std::filesystem::path(outputDirectory) / ".gitignore";
@@ -328,13 +309,17 @@ exahype2::runner::Runner::launch(
     const bool      outputGitignoreExists = std::filesystem::exists(outputGitignore, outputGitignoreError);
     if (outputGitignoreError) {
       tarch::terminateWithError(
-        "The runner cannot check the file '" + outputGitignore.string() + "' (" + outputGitignoreError.message() + ")."
+        "Terminated because the file '" + outputGitignore.string() + "' cannot be checked ("
+        + outputGitignoreError.message() + "). Choose another directory with --outputPath."
       );
     }
     if (not outputGitignoreExists) {
       std::ofstream gitignore(outputGitignore);
       if (not gitignore) {
-        tarch::terminateWithError("The runner cannot create the file '" + outputGitignore.string() + "'.");
+        tarch::terminateWithError(
+          "Terminated because the file '" + outputGitignore.string()
+          + "' cannot be created. Choose another directory with --outputPath."
+        );
       }
       gitignore << "*\n";
     }
@@ -343,20 +328,18 @@ exahype2::runner::Runner::launch(
   tarch::instrumentation::Log::setOutputFile(outputDirectory + parameters.getExecutableName() + ".log");
 
   peano4::init(domainOffset, domainSize, periodicBoundaries);
-  // Every rank schedules the same plan. The first grid step builds the base grid with one contiguous
-  // curve segment per rank.
+  // Schedules the same base grid on every rank, because each rank derives its part without communication.
   peano4::Spacetree::getInstance().scheduleRegularGridConstruction(parameters.getGridLevels());
 
   if (callbacks.startSimulation) {
     callbacks.startSimulation();
   }
 
-  Runner runner(domainOffset, domainSize, periodicBoundaries, callbacks);
-  int    returnCode = EXIT_SUCCESS;
+  exahype2::runner::Runner runner(domainOffset, domainSize, periodicBoundaries, callbacks);
+  int                      returnCode = EXIT_SUCCESS;
 #pragma omp parallel default(none) shared(runner, returnCode)
   {
-    // The floating-point environment is a per-thread state. Every thread that runs a dispatch
-    // enables its own trap.
+    // Enables the traps in every thread, because each thread has a floating-point environment of its own.
     const tarch::FloatingPointExceptions::ScopedTrap threadTrap(__FILE__, __LINE__);
 #pragma omp barrier
     if (tarch::tasking::Runtime::getInstance().getThreadNumber() == 0) {
@@ -378,7 +361,7 @@ exahype2::runner::Runner::Runner(
   const tarch::la::Vector<DIMENSIONS, double> domainOffset,
   const tarch::la::Vector<DIMENSIONS, double> domainSize,
   const std::bitset<DIMENSIONS>               periodicBoundaries,
-  SolverRepositoryCallbacks                   callbacks
+  exahype2::runner::SolverRepositoryCallbacks callbacks
 ) :
   _domainOffset(domainOffset),
   _domainSize(domainSize),
@@ -393,10 +376,6 @@ exahype2::runner::Runner::Runner(
   ASSERTION(static_cast<bool>(_callbacks.getRefinementRequests));
 }
 
-/**
- * Applies the refinement requests of the solvers to the grid. With dataLive, the solvers move their
- * data to a changed grid before the regrid finishes.
- */
 void
 exahype2::runner::Runner::regrid(const bool dataLive) {
   auto&          spacetree = peano4::Spacetree::getInstance();
@@ -404,13 +383,11 @@ exahype2::runner::Runner::regrid(const bool dataLive) {
   const bool     changed = spacetree.regrid(_callbacks.getRefinementRequests(), regrid);
   if (changed and dataLive) {
     _callbacks.regrid(regrid);
+    // Releases the storage of the old cells last, because the solvers have just read their data from it.
     spacetree.finishRegrid();
   }
 }
 
-/**
- * Runs the body of one step on this rank.
- */
 void
 exahype2::runner::Runner::executeStep(const Step step) {
   const tarch::FloatingPointExceptions::ScopedTrap scopedTrap(__FILE__, __LINE__);
@@ -438,9 +415,7 @@ exahype2::runner::Runner::executeStep(const Step step) {
 }
 
 /**
- * Reduces the global statistics, the values of the solvers and the rank of a non-critical assertion
- * of the step in one allreduce. Every rank calls this function collectively after every step. Every
- * step except a time step refreshes the memory figures.
+ * Reduces the values of the step on every rank, so all ranks take the same decision on the next step.
  */
 void
 exahype2::runner::Runner::finishStep(const Step step) {
@@ -452,10 +427,9 @@ exahype2::runner::Runner::finishStep(const Step step) {
     _callbacks.getNumberOfCellDOFs ? _callbacks.getNumberOfCellDOFs() : 0
   );
 
-  // getNonCriticalAssertionRank() returns -1 on a rank without a non-critical assertion. The shifted
-  // rank keeps the order of the unsigned maximum.
   const int assertionRank = tarch::getNonCriticalAssertionRank();
   ASSERTION(assertionRank >= -1, assertionRank);
+  // Shifts the rank by one, because the reduction takes unsigned values and -1 stands for a rank that passed the step.
   const int                   shiftedAssertionRank = assertionRank + 1;
   tarch::mpi::ReductionRecord record;
   statistics.addLocalValuesToGlobalReduction(record, step != Step::TimeStep);
@@ -472,10 +446,6 @@ exahype2::runner::Runner::finishStep(const Step step) {
   }
 }
 
-/**
- * Executes and reduces one step. Returns its wall time in seconds. Every rank calls this function
- * collectively.
- */
 double
 exahype2::runner::Runner::runStep(const Step step) {
   tarch::instrumentation::Watch watch("exahype2::runner::Runner", "runStep", false, false);
@@ -498,10 +468,6 @@ exahype2::runner::Runner::runStep(const Step step) {
   return elapsed;
 }
 
-/**
- * Returns the exit code of the run. A run that ended on a non-critical assertion fails. Every rank
- * runs the same steps and only the global master writes the report.
- */
 int
 exahype2::runner::Runner::run() {
   reportConfiguration();
@@ -512,23 +478,21 @@ exahype2::runner::Runner::run() {
   }
   initialiseGrid();
   runTimeLoop();
-  if (not _stoppedAfterNonCriticalAssertion) {
+  const bool failed = tarch::hasNonCriticalAssertionBeenViolated();
+  if (not failed) {
     reportSummary();
   }
   _report.rule();
-  _report.line(_stoppedAfterNonCriticalAssertion ? "Run terminated after an error" : "Run terminated successfully");
+  _report.line(failed ? "Run terminated after an error" : "Run terminated successfully");
   _report.line("Goodbye");
   _report.close();
-  return _stoppedAfterNonCriticalAssertion ? EXIT_FAILURE : EXIT_SUCCESS;
+  return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
-/**
- * Writes the banners and the configuration report.
- */
 void
 exahype2::runner::Runner::reportConfiguration() {
-  const auto& parameters = exahype2::runner::RuntimeParameters::getInstance();
-  Table       report;
+  const auto&             parameters = exahype2::runner::RuntimeParameters::getInstance();
+  exahype2::runner::Table report;
   if (not parameters.getProjectName().empty()) {
     report.add("Application", "Project", parameters.getProjectName());
   }
@@ -536,11 +500,11 @@ exahype2::runner::Runner::reportConfiguration() {
     report.add("Application", "Executable", parameters.getExecutableName());
   }
 
-  report.add("Build", "Dimensions", Format::getNumber(DIMENSIONS));
+  report.add("Build", "Dimensions", exahype2::runner::Format::getNumber(DIMENSIONS));
   report.add(
     "Build",
     "Space-Filling Curve",
-    std::string(peano4::sfc::ActiveCurve::Name) + " (" + Format::getNumber(peano4::SubdivisionFactor)
+    std::string(peano4::sfc::ActiveCurve::Name) + " (" + exahype2::runner::Format::getNumber(peano4::SubdivisionFactor)
       + " Children per Axis)"
   );
   const auto& rank          = tarch::mpi::Rank::getInstance();
@@ -549,13 +513,17 @@ exahype2::runner::Runner::reportConfiguration() {
   report.add(
     "Build",
     "MPI",
-    Format::getNumber(numberOfRanks) + (numberOfRanks == 1 ? " Rank on " : " Ranks on ")
-      + Format::getNumber(numberOfNodes) + (numberOfNodes == 1 ? " Node" : " Nodes")
+    exahype2::runner::Format::getNumber(numberOfRanks) + (numberOfRanks == 1 ? " Rank on " : " Ranks on ")
+      + exahype2::runner::Format::getNumber(numberOfNodes) + (numberOfNodes == 1 ? " Node" : " Nodes")
   );
   const auto numberOfThreads = tarch::tasking::Runtime::getInstance().getNumberOfThreads();
-  report.add("Build", "OpenMP", Format::getNumber(numberOfThreads) + (numberOfThreads == 1 ? " Thread" : " Threads"));
-  report.add("Build", "CPU Features", Format::getNumber(tarch::detectCPUFeatures()));
-  report.add("Build", "Stack Size", Format::getNumber(tarch::detectStackSizeLimit()));
+  report.add(
+    "Build",
+    "OpenMP",
+    exahype2::runner::Format::getNumber(numberOfThreads) + (numberOfThreads == 1 ? " Thread" : " Threads")
+  );
+  report.add("Build", "CPU Features", exahype2::runner::Format::getNumber(tarch::detectCPUFeatures()));
+  report.add("Build", "Stack Size", exahype2::runner::Format::getNumber(tarch::detectStackSizeLimit()));
   report.add("Build", "GPU Backend", getGPUBackendLabel());
   report.add("Build", "GPU-Aware MPI", getGPUAwareMPILabel());
   report.add("Build", "Diagnostics", "Assertions=" + getOnOff(PEANO_ASSERTIONS) + " · Debug=" + getOnOff(PEANO_DEBUG));
@@ -570,9 +538,9 @@ exahype2::runner::Runner::reportConfiguration() {
     domain << (dimension == 0 ? "" : " x ") << "[" << _domainOffset[dimension] << ", "
            << (_domainOffset[dimension] + _domainSize[dimension]) << "]";
   }
-  std::ostringstream periodic;
-  constexpr char     AxisNames[]         = "XYZ";
-  bool               hasPeriodicBoundary = false;
+  std::ostringstream    periodic;
+  static constexpr char AxisNames[]         = "XYZ";
+  bool                  hasPeriodicBoundary = false;
   for (int dimension = 0; dimension < DIMENSIONS; ++dimension) {
     if (_periodicBoundaries[dimension]) {
       periodic << (hasPeriodicBoundary ? ", " : "") << AxisNames[dimension];
@@ -583,8 +551,8 @@ exahype2::runner::Runner::reportConfiguration() {
   std::ostringstream gridLevels;
   gridLevels << parameters.getGridLevels() << " .. " << parameters.getMaxGridLevels();
   std::ostringstream patchSizes;
-  patchSizes << Format::getNumber(parameters.getMinAdmissiblePatchSize(_domainSize)) << " .. "
-             << Format::getNumber(parameters.getMaxAdmissiblePatchSize(_domainSize));
+  patchSizes << exahype2::runner::Format::getNumber(parameters.getMinAdmissiblePatchSize(_domainSize)) << " .. "
+             << exahype2::runner::Format::getNumber(parameters.getMaxAdmissiblePatchSize(_domainSize));
   report.add("Domain & Grid", "Domain", domain.str());
   report.add("Domain & Grid", "Periodic Boundaries", periodicAxes.empty() ? "None" : periodicAxes);
   report.add("Domain & Grid", "Grid Levels", gridLevels.str());
@@ -593,26 +561,30 @@ exahype2::runner::Runner::reportConfiguration() {
   report.add(
     "Time Stepping",
     "Terminal Time",
-    RuntimeParameters::formatTerminalTime(parameters.getMinTerminalTime()) + " .. "
-      + RuntimeParameters::formatTerminalTime(parameters.getMaxTerminalTime())
+    exahype2::runner::RuntimeParameters::formatTerminalTime(parameters.getMinTerminalTime()) + " .. "
+      + exahype2::runner::RuntimeParameters::formatTerminalTime(parameters.getMaxTerminalTime())
   );
   report.add(
     "Time Stepping",
     "Time Step Limit",
-    parameters.getNumberOfTimeSteps() > 0 ? Format::getNumber(parameters.getNumberOfTimeSteps())
+    parameters.getNumberOfTimeSteps() > 0 ? exahype2::runner::Format::getNumber(parameters.getNumberOfTimeSteps())
                                           : std::string("Unbounded")
   );
-  report.add("Time Stepping", "First Plot", Format::getNumber(parameters.getFirstPlotTimeStamp()));
-  report.add("Time Stepping", "Snapshots", Format::getNumber(parameters.getNumberOfSnapshots()));
+  report.add("Time Stepping", "First Plot", exahype2::runner::Format::getNumber(parameters.getFirstPlotTimeStamp()));
+  report.add("Time Stepping", "Snapshots", exahype2::runner::Format::getNumber(parameters.getNumberOfSnapshots()));
   report.add("Time Stepping", "Plot Format", tarch::plotter::toString(parameters.getPlotFormat()));
   report.add("Time Stepping", "Output", parameters.getOutputPath());
-  report.add("Time Stepping", "Log Interval", Format::getNumber(parameters.getTimeStepLogInterval()) + " s");
+  report.add(
+    "Time Stepping",
+    "Log Interval",
+    exahype2::runner::Format::getNumber(parameters.getTimeStepLogInterval()) + " s"
+  );
 
   report.add("MPI", "Transport", getMPITransport());
   report.add("MPI", "Memory Filesystem", getMemoryFilesystemHeadroom());
   report.add("MPI", "Communication Thread", getOnOff(tarch::mpi::AbstractCommunicationManager::usesDedicatedThread()));
-  report.add("MPI", "Timeout Warning", Format::getNumber(parameters.getMPITimeoutWarning()) + " s");
-  report.add("MPI", "Deadlock Timeout", Format::getNumber(parameters.getMPIDeadlockTimeout()) + " s");
+  report.add("MPI", "Timeout Warning", exahype2::runner::Format::getNumber(parameters.getMPITimeoutWarning()) + " s");
+  report.add("MPI", "Deadlock Timeout", exahype2::runner::Format::getNumber(parameters.getMPIDeadlockTimeout()) + " s");
   report.add("MPI", "Request Tracking", getOnOff(parameters.isMPIRequestTrackingEnabled()));
   report.add("MPI", "Dynamic Load Balancing", getOnOff(not parameters.isLoadBalancingDisabled()));
 
@@ -635,10 +607,6 @@ exahype2::runner::Runner::reportConfiguration() {
   _report.rule();
 }
 
-/**
- * Builds the base grid in the first step and the adaptive levels that the refinement criterion
- * asks for in further steps.
- */
 void
 exahype2::runner::Runner::constructGrid() {
   const auto& parameters = exahype2::runner::RuntimeParameters::getInstance();
@@ -662,8 +630,6 @@ exahype2::runner::Runner::constructGrid() {
       currentMinimumPatchSize     = statistics.getGlobalMinimumCellWidth();
       finishConditionSeenLastStep = false;
     }
-    // The construction settles when on two consecutive steps the finest cell reaches the coarsest
-    // admissible size and the last regrid keeps the grid.
     const bool converged = tarch::la::smallerEquals(currentMinimumPatchSize, coarsestAdmissiblePatchSize)
       and statistics.getGlobalNumberOfStationaryRegrids() >= 1;
     settled                     = converged and finishConditionSeenLastStep;
@@ -671,26 +637,25 @@ exahype2::runner::Runner::constructGrid() {
   }
   if (not settled) {
     tarch::terminateWithError(
-      "The refinement criterion must stop changing the grid within " + std::to_string(MaximumMeshUpdateSteps)
-      + " construction steps."
+      "Terminated because the grid still changes after " + std::to_string(MaximumMeshUpdateSteps)
+      + " construction steps. Check the refinement criterion of the solvers."
     );
   }
   constructionWatch.stop();
-  const std::string summary = "Grid Constructed " + Format::getWallClock(constructionWatch.getCalendarTime()) + " · "
+  const std::string summary = "Grid Constructed "
+    + exahype2::runner::Format::getWallClock(constructionWatch.getCalendarTime()) + " · "
     + describeRepetitions(PhaseName::GridConstruction, steps, 0);
-  _report.line(std::string(BlockIndent, ' ') + summary);
+  _report.line(std::string(exahype2::runner::BlockIndent, ' ') + summary);
 }
 
 /**
- * Initialises the solution and adapts the mesh before the time loop. Every round applies the
- * refinement votes in one regrid step and initialises the new grid again. Every cell then votes on
- * the analytic initial condition.
+ * Initialises the solution again after every regrid, so every cell refines by the analytic initial condition.
  */
 void
 exahype2::runner::Runner::initialiseGrid() {
   SCOREP_USER_REGION(PhaseName::GridInitialisation, SCOREP_USER_REGION_TYPE_PHASE)
   double elapsedSeconds = runStep(Step::InitGrid);
-  // From the first initialisation on, a regrid keeps the solver data.
+  // Marks the solver data after the first initialisation, so every later regrid keeps it.
   peano4::Spacetree::getInstance().markPersistentDataLive();
   int rounds = 1;
   while (hasPendingMeshUpdates() and rounds < MaximumInitialisationRounds) {
@@ -703,50 +668,42 @@ exahype2::runner::Runner::initialiseGrid() {
   }
   if (hasPendingMeshUpdates()) {
     tarch::terminateWithError(
-      "The refinement criterion must stop changing the grid within " + std::to_string(MaximumInitialisationRounds)
-      + " initialisation rounds. It must not refine and erase the same cells in turn. It must ask for levels "
-        "between -lmin and -lmax only."
+      "Terminated because the grid still changes after " + std::to_string(MaximumInitialisationRounds)
+      + " initialisation rounds. Check that the refinement criterion never refines and erases the same cells in turn "
+        "and that it requests levels between -lmin and -lmax."
     );
   }
-  const std::string summary = "Grid Initialised " + Format::getWallClock(elapsedSeconds) + " · "
+  const std::string summary = "Grid Initialised " + exahype2::runner::Format::getWallClock(elapsedSeconds) + " · "
     + describeRepetitions(PhaseName::GridInitialisation, rounds, 0);
-  _report.line(std::string(BlockIndent, ' ') + summary);
+  _report.line(std::string(exahype2::runner::BlockIndent, ' ') + summary);
   if (_meshUpdates.steps > 0) {
-    _report.line(std::string(BlockIndent, ' ') + PhaseName::DynamicAMR + " " + describeMeshUpdates(_meshUpdates));
+    _report.line(
+      std::string(exahype2::runner::BlockIndent, ' ') + PhaseName::DynamicAMR + " " + describeMeshUpdates(_meshUpdates)
+    );
   }
   startMeshUpdates();
   exahype2::runner::writeGridSnapshot(_report);
   _report.rule();
 }
 
-/**
- * Returns whether the refinement requests of the solvers change the refinement plan. Every rank
- * returns the same answer.
- */
 bool
 exahype2::runner::Runner::hasPendingMeshUpdates() const {
   return peano4::Spacetree::getInstance().requestsChangePlan(_callbacks.getRefinementRequests());
 }
 
-/**
- * Renders the wall clock, the regrids and their steps since the previous report.
- */
 std::string
 exahype2::runner::Runner::describeMeshUpdates(const MeshUpdates& updates) {
   ASSERTION(updates.regrids >= 0 and updates.steps >= updates.regrids, updates.regrids, updates.steps);
-  return Format::getWallClock(updates.wallClock) + " · "
+  return exahype2::runner::Format::getWallClock(updates.wallClock) + " · "
     + describeRepetitions(PhaseName::DynamicAMR, updates.steps, updates.regrids);
 }
 
-/**
- * Renders how often a phase ran in the unit of the phase. The unit is the plot, the regrid with its
- * steps, the round or the step.
- */
 std::string
 exahype2::runner::Runner::describeRepetitions(const std::string& phaseName, const int count, const int regrids) {
   ASSERTION(count >= 0 and regrids >= 0, count, regrids);
   const auto getCountOf = [](const int number, const std::string& singular) {
-    return Format::getGroupedNumber(static_cast<unsigned long>(number)) + " " + singular + (number == 1 ? "" : "s");
+    return exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(number)) + " " + singular
+      + (number == 1 ? "" : "s");
   };
   if (phaseName == PhaseName::Plot) {
     return getCountOf(count, "Plot");
@@ -760,9 +717,6 @@ exahype2::runner::Runner::describeRepetitions(const std::string& phaseName, cons
   return getCountOf(count, "Step");
 }
 
-/**
- * Deletes the collected regrids and records the grid that the next report starts from.
- */
 void
 exahype2::runner::Runner::startMeshUpdates() {
   _meshUpdates        = MeshUpdates{};
@@ -770,10 +724,6 @@ exahype2::runner::Runner::startMeshUpdates() {
   _meshUpdatesStarted = true;
 }
 
-/**
- * Writes the collected regrids behind a rule, followed by the grid and memory rows. Every arrow
- * runs from the value before the first regrid to the value after the last.
- */
 void
 exahype2::runner::Runner::reportMeshUpdates() {
   if (_meshUpdates.steps == 0) {
@@ -781,18 +731,13 @@ exahype2::runner::Runner::reportMeshUpdates() {
   }
   _meshUpdates.after = exahype2::runner::collectGridSnapshot();
   openSection(Section::MeshUpdates);
-  writeLabelled(BlockIndent, PhaseName::DynamicAMR, describeMeshUpdates(_meshUpdates));
+  writeLabelled(exahype2::runner::BlockIndent, PhaseName::DynamicAMR, describeMeshUpdates(_meshUpdates));
   for (const auto& line : exahype2::runner::describeGridTransition(_meshUpdates.before, _meshUpdates.after)) {
-    _report.line(std::string(BlockIndent, ' ') + line);
+    _report.line(std::string(exahype2::runner::BlockIndent, ' ') + line);
   }
   startMeshUpdates();
 }
 
-/**
- * Applies the refinement requests of the solvers in one regrid. Its steps run until the requests
- * leave the refinement plan unchanged. A regrid reports the collected regrids every
- * SecondsBetweenMeshUpdateReports and before it stops the run.
- */
 void
 exahype2::runner::Runner::applyMeshUpdates() {
   SCOREP_USER_REGION(PhaseName::DynamicAMR, SCOREP_USER_REGION_TYPE_PHASE)
@@ -812,22 +757,19 @@ exahype2::runner::Runner::applyMeshUpdates() {
   if (hasPendingMeshUpdates()) {
     reportMeshUpdates();
     tarch::terminateWithError(
-      "The grid still changes after " + std::to_string(MaximumMeshUpdateSteps) + " regrid steps at t = "
-      + Format::getScientific(_callbacks.getMinTimeStamp()) + ". Check the refinement criterion of the solvers."
+      "Terminated because the grid still changes after " + std::to_string(MaximumMeshUpdateSteps)
+      + " regrid steps at t = " + exahype2::runner::Format::getScientific(_callbacks.getMinTimeStamp())
+      + ". Check the refinement criterion of the solvers."
     );
   }
 }
 
-/**
- * Runs one regrid step and adds it to the collected mesh updates. Returns its wall clock in
- * seconds. With startsRegrid, the step also counts a regrid. The first step after a report counts
- * the running regrid in the new collection.
- */
 double
 exahype2::runner::Runner::runMeshUpdateStep(const bool startsRegrid) {
   if (startsRegrid) {
     _numberOfRegrids++;
   }
+  // Counts a running regrid again after a report, because the report clears the collected regrids.
   if (startsRegrid or _meshUpdates.steps == 0) {
     _meshUpdates.regrids++;
   }
@@ -850,18 +792,14 @@ exahype2::runner::Runner::formatETA(const double fraction) const {
   if (remainingSeconds >= std::numeric_limits<double>::max() / 10.0) {
     return "";
   }
-  return Format::getDuration(remainingSeconds);
+  return exahype2::runner::Format::getDuration(remainingSeconds);
 }
 
 void
 exahype2::runner::Runner::widenValueColumn(const std::size_t indentation, const std::string& label) {
-  _valueColumn = std::max(_valueColumn, indentation + getDisplayWidth(label) + 2);
+  _valueColumn = std::max(_valueColumn, indentation + exahype2::runner::getDisplayWidth(label) + 2);
 }
 
-/**
- * Writes the label at the indentation and the value at the value column. A broken value continues
- * at the value column.
- */
 void
 exahype2::runner::Runner::writeLabelled(
   const std::size_t  indentation,
@@ -869,13 +807,9 @@ exahype2::runner::Runner::writeLabelled(
   const std::string& value
 ) {
   widenValueColumn(indentation, label);
-  _report.line(padToWidth(std::string(indentation, ' ') + label, _valueColumn) + value, _valueColumn);
+  _report.line(exahype2::runner::padToWidth(std::string(indentation, ' ') + label, _valueColumn) + value, _valueColumn);
 }
 
-/**
- * Writes the time step report with the average step time, one line per solver and the throughput
- * since the previous report. The value column widens for every label before the first line.
- */
 void
 exahype2::runner::Runner::logTimeStep(
   const double        minimumTimeStamp,
@@ -894,35 +828,37 @@ exahype2::runner::Runner::logTimeStep(
   if (maximumSteps > 0) {
     fraction = std::clamp(static_cast<double>(completedSteps) / maximumSteps, 0.0, 1.0);
   } else if (timeBounded) {
-    // The minimum stamp is the time the whole domain has reached.
+    // Uses the minimum time stamp, because every cell has reached at least this time.
     fraction = std::clamp(minimumTimeStamp / terminalTime, 0.0, 1.0);
   }
   const std::string estimatedTimeRemaining = fraction > 0.0 ? formatETA(fraction) : "";
 
-  SolverStatistics solvers;
+  exahype2::runner::SolverStatistics solvers;
   if (_callbacks.getSolverStatistics) {
     solvers = _callbacks.getSolverStatistics();
   }
 
-  std::string label = std::string(PhaseName::TimeStep) + " " + Format::getGroupedNumber(completedSteps);
+  std::string label =
+    std::string(PhaseName::TimeStep) + " " + exahype2::runner::Format::getGroupedNumber(completedSteps);
   if (maximumSteps > 0) {
-    label += "/" + Format::getGroupedNumber(static_cast<unsigned long>(maximumSteps));
+    label += "/" + exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(maximumSteps));
   }
-  widenValueColumn(BlockIndent, label);
-  widenValueColumn(2 * BlockIndent, "Performance");
+  // Widens the column for every label first, so all values of the report start in the same column.
+  widenValueColumn(exahype2::runner::BlockIndent, label);
+  widenValueColumn(2 * exahype2::runner::BlockIndent, "Performance");
   for (const auto& [name, statistics] : solvers) {
-    widenValueColumn(2 * BlockIndent, name);
+    widenValueColumn(2 * exahype2::runner::BlockIndent, name);
   }
 
   std::ostringstream timeStep;
-  timeStep << Format::getWallClock(_stepSecondsSinceReport / static_cast<double>(_stepsSinceReport))
-           << " · t = " << Format::getScientific(minimumTimeStamp);
-  // Local time stepping spans a range of stamps. Global time stepping gives every cell one stamp.
+  timeStep << exahype2::runner::Format::getWallClock(_stepSecondsSinceReport / static_cast<double>(_stepsSinceReport))
+           << " · t = " << exahype2::runner::Format::getScientific(minimumTimeStamp);
+  // Prints a range for local time stepping, because the cells then have different time stamps.
   if (maximumTimeStamp > minimumTimeStamp) {
-    timeStep << " .. " << Format::getScientific(maximumTimeStamp);
+    timeStep << " .. " << exahype2::runner::Format::getScientific(maximumTimeStamp);
   }
   if (timeBounded) {
-    timeStep << " / " << Format::getScientific(terminalTime);
+    timeStep << " / " << exahype2::runner::Format::getScientific(terminalTime);
   }
   if (fraction >= 0.0) {
     timeStep << " · " << std::lround(fraction * 100.0) << " %";
@@ -932,13 +868,13 @@ exahype2::runner::Runner::logTimeStep(
   }
 
   openSection(Section::TimeStep);
-  writeLabelled(BlockIndent, label, timeStep.str());
+  writeLabelled(exahype2::runner::BlockIndent, label, timeStep.str());
   for (const auto& [name, statistics] : solvers) {
-    writeLabelled(2 * BlockIndent, name, renderStatistics(statistics));
+    writeLabelled(2 * exahype2::runner::BlockIndent, name, renderStatistics(statistics));
   }
   if (_measuredSecondsSinceReport > 0.0) {
     writeLabelled(
-      2 * BlockIndent,
+      2 * exahype2::runner::BlockIndent,
       "Performance",
       getPerformanceOf(_cellUpdatesSinceReport, _dofUpdatesSinceReport, _measuredSecondsSinceReport)
     );
@@ -950,9 +886,6 @@ exahype2::runner::Runner::logTimeStep(
   _measuredSecondsSinceReport = 0.0;
 }
 
-/**
- * Opens a section of the report behind a rule. A plot after a plot continues the open section.
- */
 void
 exahype2::runner::Runner::openSection(const Section section) {
   if (section != Section::Plot or _openSection != Section::Plot) {
@@ -961,9 +894,6 @@ exahype2::runner::Runner::openSection(const Section section) {
   _openSection = section;
 }
 
-/**
- * Writes the report line of one plot. The line of the initial condition omits the snapshot number.
- */
 void
 exahype2::runner::Runner::logPlot(
   const int    snapshot,
@@ -984,17 +914,13 @@ exahype2::runner::Runner::logPlot(
   }
   openSection(Section::Plot);
   writeLabelled(
-    BlockIndent,
+    exahype2::runner::BlockIndent,
     label.str(),
-    Format::getWallClock(wallClockSeconds) + " · t = " + Format::getScientific(timeStamp)
+    exahype2::runner::Format::getWallClock(wallClockSeconds)
+      + " · t = " + exahype2::runner::Format::getScientific(timeStamp)
   );
 }
 
-/**
- * Alternates time steps, plots and regrids until the terminal time or the step budget. The
- * refinement requests of a time step change the grid before the next plot or time step. After a
- * non-critical assertion, the loop plots the final state on the current grid and stops.
- */
 void
 exahype2::runner::Runner::runTimeLoop() {
   SCOREP_USER_REGION(PhaseName::TimeLoop, SCOREP_USER_REGION_TYPE_PHASE)
@@ -1009,33 +935,33 @@ exahype2::runner::Runner::runTimeLoop() {
   double        nextPlotAtStep     = 0.0;
   unsigned long completedTimeSteps = 0;
   int           completedPlots     = 0;
-  // lastLoggedStep stores the last reported step. The shutdown reports it once.
-  unsigned long lastLoggedStep    = 0;
-  bool          justWroteSnapshot = false;
-  auto          lastReport        = std::chrono::steady_clock::now();
+  unsigned long lastLoggedStep     = 0;
+  bool          justWroteSnapshot  = false;
+  auto          lastReport         = std::chrono::steady_clock::now();
 
   const int  maxTimeSteps = parameters.getNumberOfTimeSteps();
   const bool stepLimited  = maxTimeSteps > 0;
 
-  // The value column leaves room for step labels up to ReservedSteps. It moves in longer runs only.
+  // Reserves room for step numbers of six digits, so the value column moves only in longer runs.
   constexpr unsigned long ReservedSteps = 999999;
   widenValueColumn(
-    BlockIndent,
+    exahype2::runner::BlockIndent,
     std::string(PhaseName::TimeStep) + " "
-      + Format::getGroupedNumber(stepLimited ? static_cast<unsigned long>(maxTimeSteps) : ReservedSteps)
-      + (stepLimited ? "/" + Format::getGroupedNumber(static_cast<unsigned long>(maxTimeSteps)) : "")
+      + exahype2::runner::Format::getGroupedNumber(
+        stepLimited ? static_cast<unsigned long>(maxTimeSteps) : ReservedSteps
+      )
+      + (stepLimited ? "/" + exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(maxTimeSteps)) : "")
   );
-  widenValueColumn(BlockIndent, PhaseName::DynamicAMR);
+  widenValueColumn(exahype2::runner::BlockIndent, PhaseName::DynamicAMR);
   if (_callbacks.getSolverStatistics) {
     for (const auto& [name, statistics] : _callbacks.getSolverStatistics()) {
-      widenValueColumn(2 * BlockIndent, name);
+      widenValueColumn(2 * exahype2::runner::BlockIndent, name);
     }
   }
 
   enum class Action { TimeStep, Plot, Stop };
   while (true) {
-    // Every decision of the loop reads values that the last step reduced. Every rank then takes the
-    // same action.
+    // Decides from values that the last step has reduced, so every rank takes the same action.
     if (hasPendingMeshUpdates() and not tarch::hasNonCriticalAssertionBeenViolated()) {
       applyMeshUpdates();
     }
@@ -1044,7 +970,6 @@ exahype2::runner::Runner::runTimeLoop() {
     const double plotEnd          = maxTerminal < std::numeric_limits<double>::max() / 10.0 ? maxTerminal : minTerminal;
     const int    snapshots        = parameters.getNumberOfSnapshots();
     const double snapshotInterval = snapshots <= 0 ? 0.0 : plotEnd / snapshots;
-    // With a step budget, the snapshots spread evenly over the steps.
     const double stepPlotInterval =
       (stepLimited and snapshots > 0) ? static_cast<double>(maxTimeSteps) / snapshots : 0.0;
 
@@ -1054,28 +979,20 @@ exahype2::runner::Runner::runTimeLoop() {
     if (stepLimited and not firstPlotTimeReached) {
       nextPlotAtStep = static_cast<double>(completedTimeSteps) + 1.0;
     }
-    const bool keepTimeStepping = stepLimited ? completedTimeSteps < static_cast<unsigned long>(maxTimeSteps)
+    const bool failed           = tarch::hasNonCriticalAssertionBeenViolated();
+    const bool isBeforeTheEnd   = stepLimited ? completedTimeSteps < static_cast<unsigned long>(maxTimeSteps)
                                               : (minStamp < minTerminal and maxStamp < maxTerminal);
+    const bool keepTimeStepping = isBeforeTheEnd and not failed;
 
     Action action;
-    if (tarch::hasNonCriticalAssertionBeenViolated()) {
-      if (not _stoppedAfterNonCriticalAssertion) {
-        _stoppedAfterNonCriticalAssertion = true;
-        if (isGlobalMaster) {
-          LOG_ERROR("Every rank writes the final snapshot and stops.");
-        }
-        action = Action::Plot;
-      } else {
-        action = Action::Stop;
-      }
-    } else if (
+    if (
       stepLimited and stepPlotInterval > 0.0 and keepTimeStepping and firstPlotTimeReached
       and static_cast<double>(completedTimeSteps) >= nextPlotAtStep
     ) {
       nextPlotAtStep += stepPlotInterval;
       if (nextPlotAtStep <= static_cast<double>(completedTimeSteps)) {
         if (isGlobalMaster) {
-          LOG_WARNING("The runner writes at most one snapshot per time step.");
+          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step.");
         }
         nextPlotAtStep = static_cast<double>(completedTimeSteps) + 1.0;
       }
@@ -1086,18 +1003,17 @@ exahype2::runner::Runner::runTimeLoop() {
       and (completedTimeSteps == 0 or completedPlots < snapshots - 1)
       and (minStamp >= nextMinPlot or maxStamp >= nextMaxPlot)
     ) {
-      // The interval trigger stops one short of the numbered snapshots and the final plot at
-      // termination completes them. minStamp belongs to the slowest solver and maxStamp to the fastest.
+      // Stops one snapshot early, because the end of the run writes the last one.
       nextMinPlot += snapshotInterval;
       nextMaxPlot += snapshotInterval;
       if (nextMinPlot < minStamp) {
         if (isGlobalMaster) {
-          LOG_WARNING("The runner writes at most one snapshot per time step.");
+          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step.");
         }
         nextMinPlot = minStamp + snapshotInterval;
       } else if (nextMaxPlot < maxStamp) {
         if (isGlobalMaster) {
-          LOG_WARNING("The runner writes at most one snapshot per time step.");
+          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step.");
         }
         nextMaxPlot = maxStamp + snapshotInterval;
       }
@@ -1121,8 +1037,8 @@ exahype2::runner::Runner::runTimeLoop() {
       if (_callbacks.recordLastTimeStamp) {
         _callbacks.recordLastTimeStamp();
       }
-      // After a non-critical assertion, the final plot ends the report.
-      if (not _stoppedAfterNonCriticalAssertion and completedTimeSteps > 0 and completedTimeSteps != lastLoggedStep) {
+      // Skips the report of a failed time step, because the step leaves invalid data.
+      if (not failed and completedTimeSteps > 0 and completedTimeSteps != lastLoggedStep) {
         logTimeStep(
           _callbacks.getMinTimeStamp(),
           _callbacks.getMaxTimeStamp(),
@@ -1143,7 +1059,7 @@ exahype2::runner::Runner::runTimeLoop() {
         elapsedSeconds = runStep(Step::PlotSolution);
       }
       _plotMeasurement.setValue(elapsedSeconds);
-      // The plot of the initial condition precedes every step. It is not one of the numbered snapshots.
+      // Counting the plot of the initial condition would drop one of the requested snapshots.
       if (completedTimeSteps == 0) {
         logPlot(0, 0, _callbacks.getMinTimeStamp(), elapsedSeconds);
       } else {
@@ -1161,7 +1077,7 @@ exahype2::runner::Runner::runTimeLoop() {
     _timeSteppingSeconds += elapsedSeconds;
     _stepsSinceReport++;
     _stepSecondsSinceReport += elapsedSeconds;
-    // The first step warms the caches and the runtime. The throughput excludes it.
+    // Leaves the first step out of the throughput, because it warms the caches and the runtime.
     if (completedTimeSteps > 0) {
       const auto& statistics = exahype2::runner::getGlobalStatistics();
       const auto  cells      = static_cast<double>(statistics.getGlobalNumberOfSolverCells());
@@ -1175,9 +1091,8 @@ exahype2::runner::Runner::runTimeLoop() {
     }
     ++completedTimeSteps;
 
-    // A step with a non-critical assertion leaves invalid data. The next iteration plots the final
-    // state without a report of the step.
     const auto now = std::chrono::steady_clock::now();
+    // Skips the report of a failed time step, because the step leaves invalid data.
     if (
       not tarch::hasNonCriticalAssertionBeenViolated()
       and (lastLoggedStep == 0 or std::chrono::duration<double>(now - lastReport).count() >= parameters.getTimeStepLogInterval())
@@ -1195,16 +1110,12 @@ exahype2::runner::Runner::runTimeLoop() {
   }
 }
 
-/**
- * Writes the grid snapshot behind a rule. Writes the wall clock of every step kind and the
- * throughput of the time steps below it.
- */
 void
 exahype2::runner::Runner::reportSummary() {
   openSection(Section::Summary);
   exahype2::runner::writeGridSnapshot(_report);
 
-  constexpr std::array<const char*, 6> StepOrder = {
+  static constexpr std::array<const char*, 6> StepOrder = {
     PhaseName::GridConstruction,
     PhaseName::AllocateMemory,
     PhaseName::GridInitialisation,
@@ -1212,7 +1123,7 @@ exahype2::runner::Runner::reportSummary() {
     PhaseName::DynamicAMR,
     PhaseName::TimeStep
   };
-  const auto stepPosition = [&StepOrder](const std::string& name) {
+  const auto stepPosition = [](const std::string& name) {
     const auto position = std::find(StepOrder.begin(), StepOrder.end(), name);
     return std::distance(StepOrder.begin(), position);
   };
@@ -1221,8 +1132,8 @@ exahype2::runner::Runner::reportSummary() {
     return stepPosition(left.name) < stepPosition(right.name);
   });
 
-  constexpr const char* TimeSpent = "Time Spent";
-  Table                 timeSpent;
+  constexpr const char*   TimeSpent = "Time Spent";
+  exahype2::runner::Table timeSpent;
   for (const auto& [name, measurement] : stepTimes) {
     std::ostringstream value;
     value << getSeconds(measurement.getAccumulatedValue());
@@ -1232,16 +1143,14 @@ exahype2::runner::Runner::reportSummary() {
     timeSpent.add(TimeSpent, name, value.str());
   }
   if (_timeStepMeasurement.getNumberOfMeasurements() > 0) {
-    // The averages leave out the first time step. The first step warms the caches and the runtime.
     timeSpent.add(
       TimeSpent,
       "Average Time Step",
       getSeconds(_timeStepMeasurement.getAverageValue()) + "  ("
         + describeRepetitions(PhaseName::TimeStep, _timeStepMeasurement.getNumberOfMeasurements(), 0) + ")"
     );
-    // The grid grows and shrinks. The rates divide the cells and the degrees of freedom of every
-    // measured step by their time.
     const auto measuredSeconds = _timeStepMeasurement.getAccumulatedValue();
+    // Divides the summed updates by the summed time, because the number of cells changes during the run.
     if (measuredSeconds > 0.0) {
       timeSpent.add(TimeSpent, "Average Performance", getPerformanceOf(_cellUpdates, _dofUpdates, measuredSeconds));
     }

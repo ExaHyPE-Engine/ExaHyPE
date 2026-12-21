@@ -1,12 +1,11 @@
 #!/bin/bash
-# Runs a command in the checkout inside an image. The first call of a job pulls the image.
-# An empty image reference runs the command on the runner itself.
-# Usage: GHCR_TOKEN=<token> .github/scripts/in-image.sh <image reference> <command>
+# Runs a command inside an image, or on the runner itself for an empty image reference, because the macOS and Windows jobs run outside our images.
+# Usage: GHCR_TOKEN=<token> bash .github/scripts/in-image.sh <image reference> <command>
 
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-  echo "Stopping because $0 expects the two arguments <image reference> and <command>." >&2
+  echo "::error::Terminated because the number of arguments of $0 is $#. Pass the two arguments <image reference> and <command>." >&2
   exit 2
 fi
 
@@ -41,7 +40,7 @@ for Variable in "${Variables[@]}"; do
   fi
 done
 
-# The entrypoint of an image sets CC, CXX and FC to the compilers of the image.
+# Sets the compilers after the start of the container because the entrypoint of an image overwrites them.
 Compilers=()
 for Variable in CC CXX; do
   if [ -n "${!Variable:-}" ]; then
@@ -49,7 +48,7 @@ for Variable in CC CXX; do
   fi
 done
 
-# Debuggers need SYS_PTRACE to attach to a process in the container.
+# Grants the right to trace processes, so a debugger can attach to a process in the container.
 docker run --rm --ipc=host --network=host --cap-add=SYS_PTRACE --volume "${PWD}:${PWD}" --workdir "${PWD}" \
   "${Environment[@]}" \
   "${Image}" env "${Compilers[@]}" bash -c "$2"

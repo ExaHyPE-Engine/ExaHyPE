@@ -128,8 +128,8 @@ OMP_NUM_THREADS=4 mpirun --bind-to none -np 2 ./ExaHyPE
 **The run stops with `Terminated because the simulation is unstable: The time step size is not finite or at most 1e-10`.**
 
 Your solution blew up. The next line, `Received the time step size ...`, shows the time step size, the
-maximum eigenvalue and the time. Open the final snapshot to find the cells where it happened, then
-check these points:
+maximum eigenvalue and the time. A run with snapshots (`-ns` above 0) also writes a final snapshot.
+Open it to find the cells where it happened, then check these points:
 
 - Does your maximum eigenvalue bound every wave speed of your PDE?
 - Does your initial condition set every variable, the auxiliary variables included?

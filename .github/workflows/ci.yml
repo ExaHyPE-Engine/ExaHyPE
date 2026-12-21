@@ -6,10 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
-# A newer run of the same branch or pull request cancels the older one. A re-run waits for a run in progress instead
-# of cancelling it.
 concurrency:
   group: ci-${{ github.ref }}
+  # Lets a re-run wait for the run in progress because it would otherwise cancel the run of a newer commit.
   cancel-in-progress: ${{ github.run_attempt == 1 }}
 
 permissions:
@@ -33,7 +32,7 @@ jobs:
       Missing: ${{ steps.images.outputs.Missing }}
     steps:
       - uses: actions/checkout@v7
-      # A pull request from a fork cannot push images. Its tests use the images that already exist.
+      # Tests a pull request from a fork with the existing images because a fork cannot push images.
       - id: images
         env:
           FORK: ${{ github.event.pull_request.head.repo.fork }}
@@ -162,7 +161,7 @@ jobs:
     needs: [ARM-Image, Base-Image, Spack-Image, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image,
       ExaHyPE-Image, Tutorials-Image, Applications-Image]
     if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' }}
-    # Tagging jobs run one at a time.
+    # Runs one tagging job at a time, so an older run cannot overwrite the tags of a newer one.
     concurrency:
       group: latest-tags
       cancel-in-progress: false
@@ -230,8 +229,7 @@ jobs:
     with:
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
 
-  # GitHub reports a skipped job as a success without waiting for a runner. A result job runs and fails whenever its
-  # group did not succeed, also when a job reached the time limit or a failed image build skipped the group.
+  # Fails whenever a group did not succeed, because GitHub counts the jobs that it skips after a failed image build as a success.
   CPU-Result:
     name: CPU Result
     needs: CPU

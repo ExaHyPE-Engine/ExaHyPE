@@ -1,7 +1,6 @@
 #!/bin/bash
-# Frees disk on a GitHub-hosted runner, moves the Docker storage to its larger second disk /mnt and adds a
-# swap file of 16 GiB there.
-# Usage: .github/scripts/prepare-linux.sh
+# Frees disk space and adds swap space on a Linux runner, so the images and the builds fit on it.
+# Usage: bash .github/scripts/prepare-linux.sh
 
 set -euo pipefail
 

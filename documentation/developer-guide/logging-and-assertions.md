@@ -58,4 +58,5 @@ the message together with the function that called it.
 
 Use a non-critical assertion when the application should still write its state before it stops.
 Call `tarch::triggerNonCriticalAssertion(requirement, values)` from `tarch/NonCriticalAssertions.h`.
-After a violation, every rank writes a final snapshot and stops, and the run returns a non-zero exit code.
+After a violation, every rank stops, and the run returns a non-zero exit code. A run with snapshots
+(`-ns` above 0) writes a final snapshot first.
