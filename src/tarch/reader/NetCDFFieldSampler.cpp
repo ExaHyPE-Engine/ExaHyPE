@@ -288,7 +288,8 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::getField(const std::string& 
 
 /**
  * Maps the simulation domain along one axis linearly onto the netCDF coordinate range from
- * firstElement to lastElement and returns the image of coordinate.
+ * firstElement to lastElement and returns the image of coordinate. A domain of length zero, such as
+ * the extent of an axis with one coordinate, maps by translation.
  */
 template <int FieldDimensions>
 double
@@ -300,7 +301,9 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::transformSimulationCoordinat
   const double offsetOfSimulationDomain
 ) {
   const double endOfSimulationDomain = lengthOfSimulationDomain + offsetOfSimulationDomain;
-  ASSERTION(endOfSimulationDomain != offsetOfSimulationDomain, lengthOfSimulationDomain, offsetOfSimulationDomain);
+  if (endOfSimulationDomain == offsetOfSimulationDomain) {
+    return coordinate - offsetOfSimulationDomain + firstElement;
+  }
 
   const double slope     = ((lastElement - firstElement) / (endOfSimulationDomain - offsetOfSimulationDomain));
   const double intercept = firstElement - slope * offsetOfSimulationDomain;
