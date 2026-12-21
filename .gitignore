@@ -43,7 +43,6 @@ documentation/_build/
 *.nc
 *.series
 *.dat
-*.log
 
 # Profiling
 scorep*/

@@ -18,4 +18,3 @@ python3 documentation/build.py
 ```
 
 Open `documentation/_build/html/index.html` to see the result.
-Pages with only a title are left out until you write something.

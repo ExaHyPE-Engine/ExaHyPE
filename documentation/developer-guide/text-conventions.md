@@ -6,16 +6,8 @@ Dockerfiles. The wording rules also apply to pages and pull requests.
 
 ## Wording
 
-Write the way you would explain it to a colleague:
+Write the way you would explain it to a colleague: Short, clear and concrete.
 
-- Say what goes wrong or what somebody wants to do, then what happens now, then stop.
-- Write about the thing in front of you, never about its kind: "The tolerance accepted any two numbers",
-  not "A tolerance accepts any two numbers".
-- After the first mention, write "it" or "this". Cut what the reader can fill in, and keep what they need.
-- Ask "so what?" after each sentence. If the next one has to answer, merge the two or delete the first.
-- Write "This cell has zero particles", not "This cell has no particles".
-- Describe what the code does, never what it thinks: A function "receives" or "reads" a value and never
-  "sees", "knows" or "wants" it.
 - Use plain words in place of the names of the code in documentation strings, comments and messages.
 - Use full stops as usual in full sentences, documentation strings and comments, but never write one at
   the end of a [message](#messages), whatever the language of the code. A message is any text that the

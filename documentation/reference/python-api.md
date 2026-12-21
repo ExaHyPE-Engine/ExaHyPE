@@ -1,9 +1,5 @@
 # Python API
 
-Describe an application and generate its C++ code with the Python package `exahype2` in
-`api/exahype2`. Use the project, the solvers, the time stepping and the tracers in your application
-script. The other modules generate the code. Open an entry to see its classes and functions.
-
 ```{eval-rst}
 .. autosummary::
    :toctree: _python
