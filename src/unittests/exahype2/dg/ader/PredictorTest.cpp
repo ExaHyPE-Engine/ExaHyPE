@@ -236,9 +236,6 @@ namespace {
     }
   };
 
-  /**
-   * One point source with the force 1 + unknown + t.
-   */
   struct PointSourceSolver final : LinearStub {
     static constexpr int NumberOfPointSources = 1;
 
@@ -372,6 +369,8 @@ namespace {
     return exahype2::dg::ader::Predictor<Derived, double>::predict(
       cellCentre,
       getCellSize(),
+      tarch::la::Vector<DIMENSIONS, double>(-9.0),
+      tarch::la::Vector<DIMENSIONS, double>(27.0),
       faces.statePointers,
       faces.fluxPointers,
       cellState,
@@ -384,10 +383,6 @@ namespace {
     );
   }
 
-  /**
-   * Runs the prediction of one cell of Derived on cellState with face buffers and a scratch block of its own.
-   * pointSourceLocations lists the location of every point source of Derived.
-   */
   template <typename Derived>
   void predictCellState(
     const Tables& tables,
