@@ -22,27 +22,27 @@
 #endif
 
 std::string
-tarch::toString(const MemoryUsageFormat format) {
+tarch::toString(const tarch::MemoryUsageFormat format) {
   switch (format) {
-  case MemoryUsageFormat::KiB:
+  case tarch::MemoryUsageFormat::KiB:
     return "KiB";
-  case MemoryUsageFormat::MiB:
+  case tarch::MemoryUsageFormat::MiB:
     return "MiB";
-  case MemoryUsageFormat::GiB:
+  case tarch::MemoryUsageFormat::GiB:
     return "GiB";
   }
   return "<undef>";
 }
 
 double
-tarch::convertMemorySize(const unsigned long long bytes, const MemoryUsageFormat format) {
+tarch::convertMemorySize(const unsigned long long bytes, const tarch::MemoryUsageFormat format) {
   switch (format) {
-  case MemoryUsageFormat::KiB:
-    return static_cast<double>(bytes) / KiB;
-  case MemoryUsageFormat::MiB:
-    return static_cast<double>(bytes) / MiB;
-  case MemoryUsageFormat::GiB:
-    return static_cast<double>(bytes) / GiB;
+  case tarch::MemoryUsageFormat::KiB:
+    return static_cast<double>(bytes) / tarch::KiB;
+  case tarch::MemoryUsageFormat::MiB:
+    return static_cast<double>(bytes) / tarch::MiB;
+  case tarch::MemoryUsageFormat::GiB:
+    return static_cast<double>(bytes) / tarch::GiB;
   }
   return 0.0;
 }
@@ -84,7 +84,7 @@ namespace {
 std::uint64_t
 tarch::getAvailableMemoryInBytes() {
   if (const auto kibibytes = readMemoryInformationInKiB("MemAvailable")) {
-    return *kibibytes * static_cast<std::uint64_t>(KiB);
+    return *kibibytes * static_cast<std::uint64_t>(tarch::KiB);
   }
   struct sysinfo info;
   sysinfo(&info);

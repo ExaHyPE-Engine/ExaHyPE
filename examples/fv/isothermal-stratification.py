@@ -297,7 +297,7 @@ fv_solver = exahype2.fv.Solver(
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.MusclHancock(),
+    scheme=exahype2.fv.MUSCLHancock(),
 )
 
 # The f-wave face solver includes gravity. MUSCL-Hancock also needs the

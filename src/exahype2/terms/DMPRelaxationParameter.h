@@ -4,7 +4,7 @@
 
 namespace exahype2::terms {
   template <typename SolverType, typename Precision>
-  concept HasDmpRelaxationParameter = requires(
+  concept HasDMPRelaxationParameter = requires(
     const int                                     observable,
     const Precision                               specifiedRelaxationParameter,
     const typename SolverType::RuntimeParameters& parameters

@@ -78,7 +78,7 @@ tarch::tasking::getNumberOfUnmaskedThreads() {
  */
 bool
 tarch::tasking::oversubscribesNode() {
-  const int unmaskedThreads = getNumberOfUnmaskedThreads();
+  const int unmaskedThreads = tarch::tasking::getNumberOfUnmaskedThreads();
   int       threadsPerRank  = unmaskedThreads;
   if (const auto variable = tarch::getEnvironmentVariable("OMP_NUM_THREADS"); variable.has_value()) {
     const std::string_view value(*variable);
@@ -110,7 +110,7 @@ tarch::tasking::Runtime::init() {
 #endif
   // On an oversubscribed node a team thread that spins at a barrier takes the core of another rank.
   // The teams of such a node sleep while they wait, unless the user has set the variable.
-  if (oversubscribesNode() and not tarch::getEnvironmentVariable("OMP_WAIT_POLICY").has_value()) {
+  if (tarch::tasking::oversubscribesNode() and not tarch::getEnvironmentVariable("OMP_WAIT_POLICY").has_value()) {
     tarch::setEnvironmentVariable("OMP_WAIT_POLICY", "passive");
 #ifdef KMP_VERSION_MAJOR
     // The LLVM runtime also takes the policy after it has started. These two calls set it for a

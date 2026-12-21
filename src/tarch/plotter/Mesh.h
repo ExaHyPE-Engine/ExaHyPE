@@ -10,7 +10,7 @@ namespace tarch::plotter {
   class DefaultInitialisingAllocator;
 
   template <typename T>
-  using MeshArray = std::vector<T, DefaultInitialisingAllocator<T>>;
+  using MeshArray = std::vector<T, tarch::plotter::DefaultInitialisingAllocator<T>>;
 
   struct Mesh;
 } // namespace tarch::plotter
@@ -44,17 +44,17 @@ public:
  */
 struct tarch::plotter::Mesh final {
   struct Field final {
-    std::string       name{};
-    int               components{1};
-    MeshArray<double> values{};
+    std::string                       name{};
+    int                               components{1};
+    tarch::plotter::MeshArray<double> values{};
   };
 
-  MeshArray<double>       pointsXYZ{};
-  MeshArray<std::int32_t> connectivity{};
-  MeshArray<std::int32_t> offsets{};
-  MeshArray<std::uint8_t> types{};
-  std::vector<Field>      pointFields{};
-  std::vector<Field>      cellFields{};
+  tarch::plotter::MeshArray<double>       pointsXYZ{};
+  tarch::plotter::MeshArray<std::int32_t> connectivity{};
+  tarch::plotter::MeshArray<std::int32_t> offsets{};
+  tarch::plotter::MeshArray<std::uint8_t> types{};
+  std::vector<Field>                      pointFields{};
+  std::vector<Field>                      cellFields{};
 };
 
 #include "tarch/plotter/Mesh.cpph"

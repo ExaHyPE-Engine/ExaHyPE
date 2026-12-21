@@ -119,7 +119,7 @@ tarch::plotter::FileWriter::getDoublePrecisionOutput() {
  * Terminates for a field name that a file format cannot store.
  */
 void
-tarch::plotter::FileWriter::validateMesh(const Mesh& mesh) {
+tarch::plotter::FileWriter::validateMesh(const tarch::plotter::Mesh& mesh) {
   validateFieldNames(mesh.pointFields);
   validateFieldNames(mesh.cellFields);
 

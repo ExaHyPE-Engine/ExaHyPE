@@ -18,5 +18,4 @@ python3 documentation/build.py
 ```
 
 Open `documentation/_build/html/index.html` to see the result.
-A page that consists only of its title without further content stays out of the site.
-Add text to the page to make it visible.
+Pages with only a title are left out until you write something.

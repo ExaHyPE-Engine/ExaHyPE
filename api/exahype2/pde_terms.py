@@ -391,8 +391,8 @@ def physical_admissibility():
 
 def dmp_observables():
     return PDETerm(
-        cpp="mapDmpObservables",
-        concept="HasDmpObservables",
+        cpp="mapDMPObservables",
+        concept="HasDMPObservables",
         parameters=(
             "{P}* const NOALIAS observables // [NumberOfObservables]",
             "const {P}* const NOALIAS Q // [{N} + {A}]",
@@ -405,7 +405,7 @@ def dmp_observables():
 def dmp_relaxation_parameter():
     return PDETerm(
         cpp="dmpRelaxationParameter",
-        concept="HasDmpRelaxationParameter",
+        concept="HasDMPRelaxationParameter",
         parameters=(
             "const int observable",
             "const {P} specifiedRelaxationParameter",

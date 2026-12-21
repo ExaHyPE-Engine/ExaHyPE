@@ -30,20 +30,20 @@ jobs:
       fail-fast: false
       matrix:
         toolchain:
-          - { name: AMD AdaptiveCpp, image: amd, cc: amdclang, cxx: amdclang++, backend: acpp, arch: gfx90a }
-          - { name: AMD HIP, image: amd, cc: amdclang, cxx: amdclang++, backend: native, arch: gfx90a }
-          - { name: AMD Kokkos, image: amd, cc: amdclang, cxx: hipcc, backend: kokkos, arch: gfx90a }
-          - { name: AMD OpenMP Target, image: amd, cc: amdclang, cxx: amdclang++, backend: ompt, arch: gfx90a }
-          - { name: GCC CUDA, image: gcc, cc: gcc, cxx: g++, backend: native, arch: sm_75 }
-          - { name: GCC Kokkos, image: gcc, cc: gcc, cxx: nvcc_wrapper, backend: kokkos, arch: sm_75 }
-          - { name: Intel AdaptiveCpp, image: intel, cc: /opt/views/acpp/bin/clang, cxx: /opt/views/acpp/bin/clang++, backend: acpp, arch: spir64 }
-          - { name: Intel Kokkos, image: intel, cc: icx, cxx: icpx, backend: kokkos, arch: spir64 }
-          - { name: Intel OpenMP Target, image: intel, cc: icx, cxx: icpx, backend: ompt, arch: spir64, cpu-device: LIBOMPTARGET_PLUGIN=OPENCL LIBOMPTARGET_DEVICETYPE=CPU }
-          - { name: Intel SYCL, image: intel, cc: icx, cxx: icpx, backend: native, arch: spir64, cpu-device: SYCL_CACHE_PERSISTENT=1 }
-          - { name: LLVM AdaptiveCpp, image: llvm, cc: clang, cxx: clang++, backend: acpp, arch: sm_75 }
-          - { name: LLVM CUDA, image: llvm, cc: clang, cxx: clang++, backend: native, arch: sm_75 }
-          - { name: LLVM Kokkos, image: llvm, cc: clang, cxx: clang++, backend: kokkos, arch: sm_75 }
-          - { name: LLVM OpenMP Target, image: llvm, cc: clang, cxx: clang++, backend: ompt, arch: sm_75 }
+          - { name: AMD AdaptiveCpp, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, backend: acpp, arch: gfx90a }
+          - { name: AMD HIP, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, backend: native, arch: gfx90a }
+          - { name: AMD Kokkos, image: amd, cc: amdclang, cxx: hipcc, curve: Peano, backend: kokkos, arch: gfx90a }
+          - { name: AMD OpenMP Target, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, backend: ompt, arch: gfx90a }
+          - { name: GCC CUDA, image: gcc, cc: gcc, cxx: g++, curve: Peano, backend: native, arch: sm_75 }
+          - { name: GCC Kokkos, image: gcc, cc: gcc, cxx: nvcc_wrapper, curve: Peano, backend: kokkos, arch: sm_75 }
+          - { name: Intel AdaptiveCpp, image: intel, cc: /opt/views/acpp/bin/clang, cxx: /opt/views/acpp/bin/clang++, curve: Peano, backend: acpp, arch: spir64 }
+          - { name: Intel Kokkos, image: intel, cc: icx, cxx: icpx, curve: Peano, backend: kokkos, arch: spir64 }
+          - { name: Intel OpenMP Target, image: intel, cc: icx, cxx: icpx, curve: Peano, backend: ompt, arch: spir64, cpu-device: LIBOMPTARGET_PLUGIN=OPENCL LIBOMPTARGET_DEVICETYPE=CPU }
+          - { name: Intel SYCL, image: intel, cc: icx, cxx: icpx, curve: Hilbert, backend: native, arch: spir64, cpu-device: SYCL_CACHE_PERSISTENT=1 }
+          - { name: LLVM AdaptiveCpp, image: llvm, cc: clang, cxx: clang++, curve: Peano, backend: acpp, arch: sm_75 }
+          - { name: LLVM CUDA, image: llvm, cc: clang, cxx: clang++, curve: Peano, backend: native, arch: sm_75 }
+          - { name: LLVM Kokkos, image: llvm, cc: clang, cxx: clang++, curve: Peano, backend: kokkos, arch: sm_75 }
+          - { name: LLVM OpenMP Target, image: llvm, cc: clang, cxx: clang++, curve: Peano, backend: ompt, arch: sm_75 }
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
@@ -54,7 +54,7 @@ jobs:
       cc: ${{ matrix.toolchain.cc }}
       cxx: ${{ matrix.toolchain.cxx }}
       mode: ${{ matrix.mode }}
-      curve: Peano
+      curve: ${{ matrix.toolchain.curve }}
       cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=OFF -DPEANO_WITH_GPU_BACKEND=${{ matrix.toolchain.backend }} -DPEANO_WITH_GPU_ARCH=${{ matrix.toolchain.arch }}
       environment: ${{ matrix.toolchain.cpu-device || '' }}
       build-only: ${{ !matrix.toolchain.cpu-device || matrix.mode != 'Release' }}

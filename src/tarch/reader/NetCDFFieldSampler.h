@@ -74,7 +74,7 @@ private:
     };
   };
 
-  NetCDFFileReader                       _netCDFFileReader{};
+  tarch::reader::NetCDFFileReader        _netCDFFileReader{};
   std::unordered_map<std::string, Field> _fields{};
 
   std::optional<tarch::la::Vector<FieldDimensions, double>> _lengthOfSimulationDomain{};

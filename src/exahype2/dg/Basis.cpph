@@ -330,19 +330,19 @@ exahype2::dg::getDerivativeWeightsOfNodePairs(const ComputePrecision* NOALIAS co
   return weights;
 }
 
-template <int InputDofs, int OutputDofs, typename Value>
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>
-exahype2::dg::getProjectionWeightsOfDofPairs(const Value* NOALIAS const matrix) {
-  using Weights = exahype2::dg::ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>;
+template <int InputDOFs, int OutputDOFs, typename Value>
+INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>
+exahype2::dg::getProjectionWeightsOfDOFPairs(const Value* NOALIAS const matrix) {
+  using Weights = exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>;
   ASSERTION(matrix != nullptr);
 #if PEANO_ASSERTIONS
-  for (int inputDof = 0; inputDof < InputDofs; inputDof++) {
-    for (int outputDof = 0; outputDof < OutputDofs; outputDof++) {
+  for (int inputDOF = 0; inputDOF < InputDOFs; inputDOF++) {
+    for (int outputDOF = 0; outputDOF < OutputDOFs; outputDOF++) {
       ASSERTION(
-        matrix[inputDof * OutputDofs + outputDof]
-          == matrix[(InputDofs - 1 - inputDof) * OutputDofs + OutputDofs - 1 - outputDof],
-        inputDof,
-        outputDof
+        matrix[inputDOF * OutputDOFs + outputDOF]
+          == matrix[(InputDOFs - 1 - inputDOF) * OutputDOFs + OutputDOFs - 1 - outputDOF],
+        inputDOF,
+        outputDOF
       );
     }
   }
@@ -350,11 +350,11 @@ exahype2::dg::getProjectionWeightsOfDofPairs(const Value* NOALIAS const matrix) 
 
   Weights weights{};
   for (int pair = 0; pair < Weights::Pairs; pair++) {
-    for (int lowerDof = 0; lowerDof < Weights::LowerDofs; lowerDof++) {
-      const Value lowerWeight                   = matrix[pair * OutputDofs + lowerDof];
-      const Value upperWeight                   = matrix[(InputDofs - 1 - pair) * OutputDofs + lowerDof];
-      weights.sumWeights[pair][lowerDof]        = Value{0.5} * (lowerWeight + upperWeight);
-      weights.differenceWeights[pair][lowerDof] = Value{0.5} * (lowerWeight - upperWeight);
+    for (int lowerDOF = 0; lowerDOF < Weights::LowerDOFs; lowerDOF++) {
+      const Value lowerWeight                   = matrix[pair * OutputDOFs + lowerDOF];
+      const Value upperWeight                   = matrix[(InputDOFs - 1 - pair) * OutputDOFs + lowerDOF];
+      weights.sumWeights[pair][lowerDOF]        = Value{0.5} * (lowerWeight + upperWeight);
+      weights.differenceWeights[pair][lowerDOF] = Value{0.5} * (lowerWeight - upperWeight);
     }
   }
   return weights;
@@ -689,17 +689,17 @@ exahype2::dg::extrapolateNodalFieldToFaces(
  * combine(targetValue, projected) for every degree of freedom of these items in the projection.
  * Item makes a line or one value of a line an item. targetValue is the index of the first value of
  * the item at that degree of freedom, and projected contains the values of the item. Every axis of
- * source in the bit mask ProjectedAxes has OutputDofs degrees of freedom and every other axis
- * InputDofs. The entry of inputDof and outputDof is matrix[inputDof * OutputDofs + outputDof].
+ * source in the bit mask ProjectedAxes has OutputDOFs degrees of freedom and every other axis
+ * InputDOFs. The entry of inputDOF and outputDOF is matrix[inputDOF * OutputDOFs + outputDOF].
  * A reflection of Axis reflects the projection bitwise when matrix is its own mirror image.
  * Butterfly forms the sums and the differences of an item once for all its output degrees of
- * freedom and multiplies them with weights, the pair weights of matrix from getProjectionWeightsOfDofPairs().
+ * freedom and multiplies them with weights, the pair weights of matrix from getProjectionWeightsOfDOFPairs().
  */
 template <
   int                          Dimensions,
-  int                          InputDofs,
-  int                          OutputDofs,
-  int                          ValuesPerDof,
+  int                          InputDOFs,
+  int                          OutputDOFs,
+  int                          ValuesPerDOF,
   exahype2::dg::ProjectionRule Rule,
   exahype2::dg::ProjectionItem Item,
   int                          ProjectedAxes,
@@ -711,14 +711,14 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::projectLinesAlongAxis(
   const Value* NOALIAS const                                                                      source,
   const Value* NOALIAS const                                                                      matrix,
-  [[maybe_unused]] const exahype2::dg::ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>& weights,
+  [[maybe_unused]] const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>& weights,
   const Combine&                                                                                  combine,
   const int                                                                                       firstItem,
   const int                                                                                       itemStride
 ) {
-  constexpr int Pairs         = InputDofs / 2;
-  constexpr int ValuesPerItem = Item == exahype2::dg::ProjectionItem::Line ? ValuesPerDof : 1;
-  constexpr int ItemsPerLine  = ValuesPerDof / ValuesPerItem;
+  constexpr int Pairs         = InputDOFs / 2;
+  constexpr int ValuesPerItem = Item == exahype2::dg::ProjectionItem::Line ? ValuesPerDOF : 1;
+  constexpr int ItemsPerLine  = ValuesPerDOF / ValuesPerItem;
   static_assert(Axis >= 0 and Axis < Dimensions, "A projection runs along an axis of the field.");
   static_assert(((ProjectedAxes >> Axis) & 1) == 0, "A projection runs along every axis at most once.");
   ASSERTION(source != nullptr and matrix != nullptr);
@@ -727,10 +727,10 @@ exahype2::dg::projectLinesAlongAxis(
   int sourceStrides[Dimensions];
   int targetStrides[Dimensions];
   int lines = 1;
-  for (int axis = 0, sourceStride = ValuesPerDof, targetStride = ValuesPerDof; axis < Dimensions; axis++) {
+  for (int axis = 0, sourceStride = ValuesPerDOF, targetStride = ValuesPerDOF; axis < Dimensions; axis++) {
     const bool sourceIsProjected = ((ProjectedAxes >> axis) & 1) != 0;
-    const int  sourceExtent      = sourceIsProjected ? OutputDofs : InputDofs;
-    const int  targetExtent      = sourceIsProjected or axis == Axis ? OutputDofs : InputDofs;
+    const int  sourceExtent      = sourceIsProjected ? OutputDOFs : InputDOFs;
+    const int  targetExtent      = sourceIsProjected or axis == Axis ? OutputDOFs : InputDOFs;
     sourceStrides[axis]          = sourceStride;
     targetStrides[axis]          = targetStride;
     sourceStride *= sourceExtent;
@@ -744,7 +744,7 @@ exahype2::dg::projectLinesAlongAxis(
     targetOffset = sourceOffset;
     for (int other = 0; other < Dimensions; other++) {
       if (other != Axis) {
-        const int extent = ((ProjectedAxes >> other) & 1) != 0 ? OutputDofs : InputDofs;
+        const int extent = ((ProjectedAxes >> other) & 1) != 0 ? OutputDOFs : InputDOFs;
         sourceOffset += (rest % extent) * sourceStrides[other];
         targetOffset += (rest % extent) * targetStrides[other];
         rest /= extent;
@@ -762,15 +762,15 @@ exahype2::dg::projectLinesAlongAxis(
       int targetOffset = 0;
       getOffsetsOfItem(item, sourceOffset, targetOffset);
       const Value* NOALIAS const lineValues = source + sourceOffset;
-      for (int outputDof = 0; outputDof < OutputDofs; outputDof++) {
+      for (int outputDOF = 0; outputDOF < OutputDOFs; outputDOF++) {
         Value projected[ValuesPerItem];
         for (int entry = 0; entry < ValuesPerItem; entry++) {
           projected[entry] = Value{0};
         }
         for (int pair = 0; pair < Pairs; pair++) {
-          const int   mirroredPair = InputDofs - 1 - pair;
-          const Value lowerWeight  = matrix[pair * OutputDofs + outputDof];
-          const Value upperWeight  = matrix[mirroredPair * OutputDofs + outputDof];
+          const int   mirroredPair = InputDOFs - 1 - pair;
+          const Value lowerWeight  = matrix[pair * OutputDOFs + outputDOF];
+          const Value upperWeight  = matrix[mirroredPair * OutputDOFs + outputDOF];
           for (int entry = 0; entry < ValuesPerItem; entry++) {
             const Value lowerTerm = tarch::la::productRoundedOnce(lowerWeight, lineValues[pair * lineStride + entry]);
             const Value upperTerm =
@@ -778,17 +778,17 @@ exahype2::dg::projectLinesAlongAxis(
             projected[entry] += lowerTerm + upperTerm;
           }
         }
-        if constexpr (InputDofs % 2 == 1) {
-          const Value centreWeight = matrix[Pairs * OutputDofs + outputDof];
+        if constexpr (InputDOFs % 2 == 1) {
+          const Value centreWeight = matrix[Pairs * OutputDOFs + outputDOF];
           for (int entry = 0; entry < ValuesPerItem; entry++) {
             projected[entry] = std::fma(centreWeight, lineValues[Pairs * lineStride + entry], projected[entry]);
           }
         }
-        combine(targetOffset + outputDof * targetStrides[Axis], projected);
+        combine(targetOffset + outputDOF * targetStrides[Axis], projected);
       }
     }
   } else {
-    constexpr int LowerDofs = (OutputDofs + 1) / 2;
+    constexpr int LowerDOFs = (OutputDOFs + 1) / 2;
     for (int item = firstItem; item < lines * ItemsPerLine; item += itemStride) {
       int sourceOffset = 0;
       int targetOffset = 0;
@@ -800,35 +800,35 @@ exahype2::dg::projectLinesAlongAxis(
       for (int pair = 0; pair < Pairs; pair++) {
         for (int entry = 0; entry < ValuesPerItem; entry++) {
           const Value lowerValue   = lineValues[pair * lineStride + entry];
-          const Value upperValue   = lineValues[(InputDofs - 1 - pair) * lineStride + entry];
+          const Value upperValue   = lineValues[(InputDOFs - 1 - pair) * lineStride + entry];
           sums[pair][entry]        = lowerValue + upperValue;
           differences[pair][entry] = lowerValue - upperValue;
         }
       }
-      for (int lowerDof = 0; lowerDof < LowerDofs; lowerDof++) {
+      for (int lowerDOF = 0; lowerDOF < LowerDOFs; lowerDOF++) {
         Value lowerProjection[ValuesPerItem];
         Value upperProjection[ValuesPerItem];
         for (int entry = 0; entry < ValuesPerItem; entry++) {
           Value evenPart{0};
           Value oddPart{0};
           for (int pair = 0; pair < Pairs; pair++) {
-            evenPart = std::fma(weights.sumWeights[pair][lowerDof], sums[pair][entry], evenPart);
-            oddPart  = std::fma(weights.differenceWeights[pair][lowerDof], differences[pair][entry], oddPart);
+            evenPart = std::fma(weights.sumWeights[pair][lowerDOF], sums[pair][entry], evenPart);
+            oddPart  = std::fma(weights.differenceWeights[pair][lowerDOF], differences[pair][entry], oddPart);
           }
-          if constexpr (InputDofs % 2 == 1) {
+          if constexpr (InputDOFs % 2 == 1) {
             evenPart =
-              std::fma(matrix[Pairs * OutputDofs + lowerDof], lineValues[Pairs * lineStride + entry], evenPart);
+              std::fma(matrix[Pairs * OutputDOFs + lowerDOF], lineValues[Pairs * lineStride + entry], evenPart);
           }
           lowerProjection[entry] = evenPart + oddPart;
           upperProjection[entry] = evenPart - oddPart;
-          if (OutputDofs % 2 == 1 and lowerDof == LowerDofs - 1) {
+          if (OutputDOFs % 2 == 1 and lowerDOF == LowerDOFs - 1) {
             lowerProjection[entry] = evenPart;
           }
         }
-        const int upperDof = OutputDofs - 1 - lowerDof;
-        combine(targetOffset + lowerDof * targetStrides[Axis], lowerProjection);
-        if (upperDof != lowerDof) {
-          combine(targetOffset + upperDof * targetStrides[Axis], upperProjection);
+        const int upperDOF = OutputDOFs - 1 - lowerDOF;
+        combine(targetOffset + lowerDOF * targetStrides[Axis], lowerProjection);
+        if (upperDOF != lowerDOF) {
+          combine(targetOffset + upperDOF * targetStrides[Axis], upperProjection);
         }
       }
     }
@@ -838,12 +838,12 @@ exahype2::dg::projectLinesAlongAxis(
 /**
  * Returns the number of values that projectTensorProductStage() writes into its scratch.
  */
-template <int Dimensions, int InputDofs, int OutputDofs, int ValuesPerDof>
+template <int Dimensions, int InputDOFs, int OutputDOFs, int ValuesPerDOF>
 INLINE_METHOD constexpr int
 exahype2::dg::getScratchValuesOfTensorProduct() {
-  const int firstStageValues = Dimensions * peano4::power(InputDofs, Dimensions - 1) * OutputDofs * ValuesPerDof;
-  const int lastStageValues  = Dimensions == 3 ? peano4::power(OutputDofs, 3) * ValuesPerDof : 0;
-  const int remainingValues  = Dimensions == 3 ? 3 * InputDofs * OutputDofs * OutputDofs * ValuesPerDof : 0;
+  const int firstStageValues = Dimensions * peano4::power(InputDOFs, Dimensions - 1) * OutputDOFs * ValuesPerDOF;
+  const int lastStageValues  = Dimensions == 3 ? peano4::power(OutputDOFs, 3) * ValuesPerDOF : 0;
+  const int remainingValues  = Dimensions == 3 ? 3 * InputDOFs * OutputDOFs * OutputDOFs * ValuesPerDOF : 0;
   return Dimensions == 1 ? 0
                          : (firstStageValues > lastStageValues ? firstStageValues : lastStageValues) + remainingValues;
 }
@@ -860,15 +860,15 @@ exahype2::dg::getStagesOfTensorProduct() {
 /**
  * Writes the items firstItem, firstItem + itemStride and so on of every projection of one stage
  * of projectTensorProduct(). Item makes a line or one value of a line an item. weights contains the
- * pair weights of matrix from getProjectionWeightsOfDofPairs(). The projections of one stage write
+ * pair weights of matrix from getProjectionWeightsOfDOFPairs(). The projections of one stage write
  * disjoint values. A stage reads the values that the stages before it write. The last stage writes
  * into output.
  */
 template <
   int                          Dimensions,
-  int                          InputDofs,
-  int                          OutputDofs,
-  int                          ValuesPerDof,
+  int                          InputDOFs,
+  int                          OutputDOFs,
+  int                          ValuesPerDOF,
   exahype2::dg::ProjectionRule Rule,
   exahype2::dg::ProjectionItem Item,
   typename Value
@@ -879,17 +879,17 @@ exahype2::dg::projectTensorProductStage(
   const Value* NOALIAS const                                                     input,
   Value* NOALIAS const                                                           output,
   const Value* NOALIAS const                                                     matrix,
-  const exahype2::dg::ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>& weights,
+  const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>& weights,
   Value* NOALIAS const                                                           scratch,
   const int                                                                      firstItem,
   const int                                                                      itemStride
 ) {
   static_assert(Dimensions >= 1 and Dimensions <= 3, "The projection of nodal values supports 1D, 2D and 3D only.");
-  constexpr int In            = InputDofs;
-  constexpr int Out           = OutputDofs;
-  constexpr int Values        = ValuesPerDof;
-  constexpr int ValuesPerItem = Item == exahype2::dg::ProjectionItem::Line ? ValuesPerDof : 1;
-  constexpr int ItemsPerLine  = ValuesPerDof / ValuesPerItem;
+  constexpr int In            = InputDOFs;
+  constexpr int Out           = OutputDOFs;
+  constexpr int Values        = ValuesPerDOF;
+  constexpr int ValuesPerItem = Item == exahype2::dg::ProjectionItem::Line ? ValuesPerDOF : 1;
+  constexpr int ItemsPerLine  = ValuesPerDOF / ValuesPerItem;
   ASSERTION(stage >= 0 and stage < exahype2::dg::getStagesOfTensorProduct<Dimensions>(), stage);
   ASSERTION(firstItem >= 0 and firstItem < itemStride, firstItem, itemStride);
   ASSERTION(input != nullptr and output != nullptr and matrix != nullptr);
@@ -1092,8 +1092,8 @@ exahype2::dg::projectTensorProductStage(
 }
 
 /**
- * Applies matrix along every axis of a tensor-product field with ValuesPerDof values per degree
- * of freedom. The entry of inputDof and outputDof is matrix[inputDof * OutputDofs + outputDof]. In 2D the result
+ * Applies matrix along every axis of a tensor-product field with ValuesPerDOF values per degree
+ * of freedom. The entry of inputDOF and outputDOF is matrix[inputDOF * OutputDOFs + outputDOF]. In 2D the result
  * is the mean of both orders of the axes. In 3D every axis acts last once on the mean of both
  * orders of the two other axes. tarch::la::meanInOrderOfValue() averages the three results. A swap
  * of two axes of input then swaps the result bitwise. A reflection of an axis reflects it bitwise
@@ -1101,25 +1101,25 @@ exahype2::dg::projectTensorProductStage(
  */
 template <
   int                          Dimensions,
-  int                          InputDofs,
-  int                          OutputDofs,
-  int                          ValuesPerDof,
+  int                          InputDOFs,
+  int                          OutputDOFs,
+  int                          ValuesPerDOF,
   exahype2::dg::ProjectionRule Rule,
   typename Value
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::projectTensorProduct(const Value* const input, Value* const output, const Value* const matrix) {
-  using Weights = exahype2::dg::ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>;
+  using Weights = exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>;
   constexpr int ScratchValues =
-    exahype2::dg::getScratchValuesOfTensorProduct<Dimensions, InputDofs, OutputDofs, ValuesPerDof>();
+    exahype2::dg::getScratchValuesOfTensorProduct<Dimensions, InputDOFs, OutputDOFs, ValuesPerDOF>();
   ASSERTION(input != nullptr and output != nullptr and matrix != nullptr);
   Value          scratch[ScratchValues > 0 ? ScratchValues : 1];
   const Weights  weights    = Rule == exahype2::dg::ProjectionRule::Butterfly
-    ? exahype2::dg::getProjectionWeightsOfDofPairs<InputDofs, OutputDofs>(matrix)
+    ? exahype2::dg::getProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs>(matrix)
     : Weights{};
   constexpr auto WholeLines = exahype2::dg::ProjectionItem::Line;
   for (int stage = 0; stage < exahype2::dg::getStagesOfTensorProduct<Dimensions>(); stage++) {
-    exahype2::dg::projectTensorProductStage<Dimensions, InputDofs, OutputDofs, ValuesPerDof, Rule, WholeLines>(
+    exahype2::dg::projectTensorProductStage<Dimensions, InputDOFs, OutputDOFs, ValuesPerDOF, Rule, WholeLines>(
       stage,
       input,
       output,

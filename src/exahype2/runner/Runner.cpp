@@ -449,7 +449,7 @@ exahype2::runner::Runner::finishStep(const Step step) {
   statistics.setLocalSolverBytes(bytes.host, bytes.device);
   statistics.setLocalCellUpdates(
     _callbacks.getNumberOfSolverCells ? _callbacks.getNumberOfSolverCells() : 0,
-    _callbacks.getNumberOfCellDoFs ? _callbacks.getNumberOfCellDoFs() : 0
+    _callbacks.getNumberOfCellDOFs ? _callbacks.getNumberOfCellDOFs() : 0
   );
 
   // getNonCriticalAssertionRank() returns -1 on a rank without a non-critical assertion. The shifted
@@ -1165,12 +1165,12 @@ exahype2::runner::Runner::runTimeLoop() {
     if (completedTimeSteps > 0) {
       const auto& statistics = exahype2::runner::getGlobalStatistics();
       const auto  cells      = static_cast<double>(statistics.getGlobalNumberOfSolverCells());
-      const auto  cellDoFs   = static_cast<double>(statistics.getGlobalNumberOfCellDoFs());
+      const auto  cellDOFs   = static_cast<double>(statistics.getGlobalNumberOfCellDOFs());
       _timeStepMeasurement.setValue(elapsedSeconds);
       _cellUpdates += cells;
-      _dofUpdates += cellDoFs;
+      _dofUpdates += cellDOFs;
       _cellUpdatesSinceReport += cells;
-      _dofUpdatesSinceReport += cellDoFs;
+      _dofUpdatesSinceReport += cellDOFs;
       _measuredSecondsSinceReport += elapsedSeconds;
     }
     ++completedTimeSteps;

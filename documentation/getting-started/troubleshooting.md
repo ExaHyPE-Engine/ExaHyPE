@@ -7,9 +7,8 @@ problem? Open an [issue](https://github.com/ExaHyPE-Engine/ExaHyPE/issues).
 
 **CMake warns `Disabling PEANO_WITH_HDF5 because CMake cannot find an HDF5 installation`.**
 
-You get libraries without HDF5 support, and CMake has switched `PEANO_WITH_HDF5` off in its cache.
-Install an HDF5 library with parallel I/O, pass its location to CMake and switch the option on
-again:
+You can still build, but without HDF5 output, and the option stays off in the CMake cache. Install
+HDF5 with parallel I/O, tell CMake where it is and switch the option on again:
 
 ```bash
 cmake .. -DPEANO_WITH_HDF5=ON -DHDF5_ROOT=/path/to/hdf5
@@ -22,8 +21,8 @@ Use Clang, the NVIDIA HPC SDK or the Intel compiler for the OpenMP target backen
 
 **`make` or `ninja` runs for a very long time.**
 
-Without a target, you build the libraries of six configurations: `Release`, `Debug` and `Asserts`,
-each in 2D and 3D. Build only the library that your application links:
+Without a target, you build everything six times: `Release`, `Debug` and `Asserts`, each in 2D and 3D.
+Build only the library that your application links:
 
 ```bash
 cmake --build . --target ExaHyPERelease2D --parallel 8
@@ -33,8 +32,8 @@ cmake --build . --target ExaHyPERelease2D --parallel 8
 
 **Clang picks an old standard library.**
 
-Clang-based compilers, the Intel and AMD ones included, use the standard library of a GCC
-installation. Run `clang++ -v` to see which GCC yours selects. To select a newer one, add
+Clang takes the standard library from a GCC installation, and so do the Intel and AMD compilers. Run
+`clang++ -v` to see which one. To pick a newer one, add
 `--gcc-install-dir=/path/to/gcc/lib/gcc/x86_64-linux-gnu/14` to `PEANO_EXTRA_CXX_FLAGS` and
 `PEANO_EXTRA_LINK_FLAGS`. On a module system, load the newer GCC module after the compiler module.
 
@@ -73,7 +72,7 @@ aborts under ExaHyPE's task graph.
 
 **AdaptiveCpp does not build with an LLVM release archive.**
 
-The release archives of LLVM ship neither `libLLVM.so` nor `LLVMgold.so`. Build AdaptiveCpp with
+The archive ships neither `libLLVM.so` nor `LLVMgold.so`. Build AdaptiveCpp with
 `ACPP_COMPILER_FEATURE_PROFILE=minimal` and link ExaHyPE with
 `-DPEANO_EXTRA_LINK_FLAGS=-fuse-ld=lld`.
 
@@ -119,9 +118,8 @@ cmake --build . --target ExaHyPEAsserts2D --parallel 8
 
 **A rank starts fewer threads than `OMP_NUM_THREADS`.**
 
-Check the line `OpenMP` at the start of the output for the thread count of a rank. Open MPI
-binds every rank to a few cores by default, and the rank then starts one thread per core. Switch the
-binding off:
+Open MPI binds every rank to a few cores by default, and you then get only one thread per core. Switch
+the binding off and check the thread count in the line `OpenMP` at the start of the output:
 
 ```bash
 OMP_NUM_THREADS=4 mpirun --bind-to none -np 2 ./ExaHyPE
@@ -129,10 +127,9 @@ OMP_NUM_THREADS=4 mpirun --bind-to none -np 2 ./ExaHyPE
 
 **The run stops with `Terminated because the simulation is unstable: The time step size is not finite or at most 1e-10`.**
 
-Your solution has grown until the time step size is not finite or at most $10^{-10}$.
-Read the time step size, the maximum eigenvalue and the time in the next line
-`Received the time step size ...`. Every rank writes a final snapshot and stops. Open that snapshot
-to find the cells where the solution has grown. Then check these points:
+Your solution blew up. The next line, `Received the time step size ...`, shows the time step size, the
+maximum eigenvalue and the time. Open the final snapshot to find the cells where it happened, then
+check these points:
 
 - Does your maximum eigenvalue bound every wave speed of your PDE?
 - Does your initial condition set every variable, the auxiliary variables included?
@@ -149,14 +146,14 @@ solver.set_pde_terms(physical_admissibility=True, dmp_observables=True)
 ```
 
 You then write two more functions in C++: `isPhysicallyAdmissible` rejects a state, for example
-one with a negative density. `mapDmpObservables` selects the quantities that the limiter checks for
+one with a negative density. `mapDMPObservables` selects the quantities that the limiter checks for
 new extrema. Work through a complete example in the tutorial
 [Part 4 - A 2D Euler Shock with A Posteriori Limiting](../tutorials/04-limiting/EulerShock.ipynb).
 
 **Where are the debug messages?**
 
-You get debug messages only from a `Debug` build, and only on request. Build your application
-with `--build-mode Debug` and switch the messages on at run time:
+You only get them from a `Debug` build, and only if you ask for them. Build your application with
+`--build-mode Debug` and switch them on at run time:
 
 ```bash
 PEANO_LOG_DEBUG=1 ./ExaHyPE

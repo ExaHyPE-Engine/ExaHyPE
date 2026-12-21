@@ -82,7 +82,7 @@ class Godunov:
         return "Godunov()"
 
 
-class MusclHancock:
+class MUSCLHancock:
     """Second-order MUSCL-Hancock: Limited linear reconstruction with two halo volumes.
 
     ``limiter`` is a policy type of :class:`Limiter`; a solver that sets the
@@ -118,4 +118,4 @@ class MusclHancock:
         )
 
     def __repr__(self):
-        return "MusclHancock(limiter={})".format(self.limiter)
+        return "MUSCLHancock(limiter={})".format(self.limiter)

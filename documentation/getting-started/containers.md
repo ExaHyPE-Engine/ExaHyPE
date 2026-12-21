@@ -1,8 +1,8 @@
 # Containers and Spack
 
 Use a ready-made environment with all dependencies: A Docker image or a Spack installation. Both
-give you the same software stack. In each compiler image you find one compiler toolchain with its MPI
-library, the I/O libraries, the Python packages and the GPU libraries of
+give you the same software stack. Each compiler image comes with the compiler, its MPI, the I/O
+libraries, the Python packages and the GPU libraries of
 [Compilers and GPU Backends](installation.md#compilers-and-gpu-backends). You find the recipes in
 the folder `utilities` of the repository.
 
@@ -40,17 +40,16 @@ docker run -it -v ${PWD}:/exahype --rm --privileged --gpus=all ghcr.io/exahype-e
 docker run -it -v ${PWD}:/exahype --rm --privileged -p 8888:8888 ghcr.io/exahype-engine/<compiler>
 ```
 
-Use the second line to pass your GPUs into the container. Use the third line for JupyterLab: It
-forwards port 8888. Start JupyterLab inside the container with
+The second line passes your GPUs into the container. The third one forwards port 8888 for JupyterLab.
+Start it inside the container with
 `jupyter lab --allow-root --port=8888 --no-browser --ip=0.0.0.0`.
 
 The compiler images target `linux/amd64`. On a Mac with Apple silicon, use the native image
-`arm`. To run a compiler image there, add `--platform linux/amd64`. Docker Desktop then emulates the
-image.
+`arm`. To run a compiler image there, add `--platform linux/amd64`, and Docker Desktop emulates it.
 
 ### Build the Images
 
-You rarely need this: A build takes hours and needs root rights. Run the commands in the root of the
+You rarely need this. It takes hours and needs root rights. Run the commands in the root of the
 checkout:
 
 ```bash
@@ -67,13 +66,13 @@ docker build -t ghcr.io/exahype-engine/tutorials -f utilities/docker/Dockerfile.
 docker build -t ghcr.io/exahype-engine/applications -f utilities/docker/Dockerfile.applications .
 ```
 
-Keep this order. Build `base` first and `spack` second. The compiler images and `exahype` build on
-`spack`. `arm` builds on Debian 13 alone. `tutorials` and `applications` build on `exahype`.
+Keep this order, because the images build on each other: `base`, `spack`, the compiler images and
+`exahype`, then `tutorials` and `applications`. Only `arm` is independent.
 
 ## Spack
 
-Install ExaHyPE with Spack if you cannot use Docker. Spack builds every package from source and
-works without root rights. In the Spack repository `utilities/spack` (namespace `Peano`) you
+Install ExaHyPE with Spack if you cannot use Docker. It builds everything from source and works without
+root rights. In the Spack repository `utilities/spack` (namespace `Peano`) you
 find:
 
 - The package `exahype2`.
@@ -91,7 +90,7 @@ spack repo add .
 spack list exahype2
 ```
 
-If the last command prints `exahype2`, Spack has found the repository.
+If the last command prints `exahype2`, it worked.
 
 ### Install ExaHyPE
 
@@ -102,7 +101,7 @@ spack install exahype2 +cuda cuda_arch=80 gpu_backend=native
 ```
 
 You get the branch `main` and the Python packages of `requirements.txt`. Run `spack load exahype2`
-before you build an application: The command sets `PEANO_BUILD_DIR` to the installation and puts the
+before you build an application: This sets `PEANO_BUILD_DIR` to the installation and puts the
 Python API on the `PYTHONPATH`.
 
 | Variant | Default | Effect |

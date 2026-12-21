@@ -66,9 +66,8 @@ is the shoreline.
 
 ## Strong Scaling on LUMI
 
-A first strong-scaling test on LUMI-G with the native HIP backend. The left panel shows the
-simulation throughput compared with ideal scaling (dashed). The right panel shows the parallel
-efficiency.
+This is a first strong-scaling test on LUMI-G with the native HIP backend. You see the throughput against
+ideal scaling (dashed) on the left and the parallel efficiency on the right.
 
 ```{figure} ../results/tafjord/tafjord-scaling-lumi-g-light.png
 :name: fig-tafjord-scaling-lumi-g

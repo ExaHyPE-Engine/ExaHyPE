@@ -126,8 +126,6 @@ getting-started/installation
 getting-started/first-simulation
 getting-started/containers
 getting-started/troubleshooting
-getting-started/conventions
-getting-started/contributing
 ```
 
 ```{toctree}
@@ -184,6 +182,21 @@ machines/beast
 machines/leonardo
 machines/lumi
 machines/supermuc
+```
+
+```{toctree}
+:caption: Developer Guide
+:maxdepth: 1
+:hidden:
+
+developer-guide/contributing
+developer-guide/general-conventions
+developer-guide/cpp-conventions
+developer-guide/python-conventions
+developer-guide/jinja2-conventions
+developer-guide/text-conventions
+developer-guide/logging-and-assertions
+developer-guide/unit-tests
 ```
 
 ```{toctree}

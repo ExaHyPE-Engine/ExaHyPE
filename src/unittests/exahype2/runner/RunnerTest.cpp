@@ -121,7 +121,7 @@ UNIT_TEST("A run sums the bytes, the cells and the cell degrees of freedom of th
     auto                                         callbacks = getIdleCallbacks(requests);
     callbacks.getAllocatedBytes                            = [] { return tarch::AllocatedBytes{300, 20}; };
     callbacks.getNumberOfSolverCells                       = [] { return std::uint64_t{10}; };
-    callbacks.getNumberOfCellDoFs                          = [] { return std::uint64_t{640}; };
+    callbacks.getNumberOfCellDOFs                          = [] { return std::uint64_t{640}; };
     exahype2::runner::Runner runner(
       tarch::la::Vector<DIMENSIONS, double>(0.0),
       tarch::la::Vector<DIMENSIONS, double>(1.0),
@@ -136,13 +136,13 @@ UNIT_TEST("A run sums the bytes, the cells and the cell degrees of freedom of th
       const std::uint64_t solverHostBytes   = statistics.getGlobalSolverHostBytes();
       const std::uint64_t solverDeviceBytes = statistics.getGlobalSolverDeviceBytes();
       const std::uint64_t solverCells       = statistics.getGlobalNumberOfSolverCells();
-      const std::uint64_t cellDoFs          = statistics.getGlobalNumberOfCellDoFs();
+      const std::uint64_t cellDOFs          = statistics.getGlobalNumberOfCellDOFs();
 
       THEN("The statistics count 300 host bytes, 20 device bytes, 10 cells and 640 degrees of freedom per rank") {
         VALIDATE_EQUALS(solverHostBytes, 300 * numberOfRanks);
         VALIDATE_EQUALS(solverDeviceBytes, 20 * numberOfRanks);
         VALIDATE_EQUALS(solverCells, 10 * numberOfRanks);
-        VALIDATE_EQUALS(cellDoFs, 640 * numberOfRanks);
+        VALIDATE_EQUALS(cellDOFs, 640 * numberOfRanks);
       }
     }
   }

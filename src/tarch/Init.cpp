@@ -17,7 +17,7 @@
 #endif
 
 void
-tarch::init(int* argc, char*** argv, const InitConfiguration& configuration) {
+tarch::init(int* argc, char*** argv, const tarch::InitConfiguration& configuration) {
   if (tarch::mpi::Rank::getInstance().init(argc, argv)) {
     tarch::mpi::Diagnostics::getInstance().setTimeoutWarning(configuration.mpiTimeoutWarning);
     tarch::mpi::Diagnostics::getInstance().setDeadlockTimeout(configuration.mpiDeadlockTimeout);

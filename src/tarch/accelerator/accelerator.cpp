@@ -109,10 +109,13 @@ tarch::accelerator::getNumberOfHostTasks(
   ASSERTION(numberOfItems >= 0, numberOfItems);
   ASSERTION(numberOfThreads > 0, numberOfThreads);
   ASSERTION(std::isfinite(secondsPerItem) and secondsPerItem >= 0.0, secondsPerItem);
-  const int    fewestTasks = std::max(1, std::min(numberOfItems, numberOfThreads));
-  const int    mostTasks   = std::max(1, std::min(numberOfItems, MaximumHostTasksPerThread * numberOfThreads));
-  const double tasksOfMinimumWork =
-    std::min(numberOfItems * secondsPerItem / MinimumSecondsPerHostTask, static_cast<double>(mostTasks));
+  const int fewestTasks = std::max(1, std::min(numberOfItems, numberOfThreads));
+  const int mostTasks =
+    std::max(1, std::min(numberOfItems, tarch::accelerator::MaximumHostTasksPerThread * numberOfThreads));
+  const double tasksOfMinimumWork = std::min(
+    numberOfItems * secondsPerItem / tarch::accelerator::MinimumSecondsPerHostTask,
+    static_cast<double>(mostTasks)
+  );
   return std::clamp(static_cast<int>(std::lround(tasksOfMinimumWork)), fewestTasks, mostTasks);
 }
 
@@ -144,105 +147,109 @@ tarch::accelerator::copyFromHeapMemory(const void* const source, void* const tar
 }
 
 void
-tarch::freeMemory(void* const memoryPtr, const MemoryLocation location, const int device) {
-  accelerator::freeRawData(memoryPtr, location, device);
+tarch::freeMemory(void* const memoryPtr, const tarch::MemoryLocation location, const int device) {
+  tarch::accelerator::freeRawData(memoryPtr, location, device);
 }
 
 void*
-tarch::accelerator::allocateRawData(const std::size_t sizeInBytes, const MemoryLocation location, const int device) {
-  ASSERTION(sizeInBytes > 0, sizeInBytes, toString(location));
+tarch::accelerator::allocateRawData(
+  const std::size_t           sizeInBytes,
+  const tarch::MemoryLocation location,
+  const int                   device
+) {
+  ASSERTION(sizeInBytes > 0, sizeInBytes, tarch::toString(location));
 
   void* data = nullptr;
   switch (location) {
-  case MemoryLocation::Heap:
-    data = allocateHeapMemory(sizeInBytes);
+  case tarch::MemoryLocation::Heap:
+    data = tarch::accelerator::allocateHeapMemory(sizeInBytes);
     break;
-  case MemoryLocation::Pinned:
-    data = allocatePinnedMemory(sizeInBytes, device);
+  case tarch::MemoryLocation::Pinned:
+    data = tarch::accelerator::allocatePinnedMemory(sizeInBytes, device);
     break;
-  case MemoryLocation::Device:
-    data = allocateDeviceMemory(sizeInBytes, device);
+  case tarch::MemoryLocation::Device:
+    data = tarch::accelerator::allocateDeviceMemory(sizeInBytes, device);
     break;
   }
   ASSERTION(data);
 
-  MemoryBlocks::getInstance().bookmarkMemoryBlock(data, sizeInBytes);
+  tarch::accelerator::MemoryBlocks::getInstance().bookmarkMemoryBlock(data, sizeInBytes);
   return data;
 }
 
 void
-tarch::accelerator::freeRawData(void* const data, const MemoryLocation location, const int device) {
+tarch::accelerator::freeRawData(void* const data, const tarch::MemoryLocation location, const int device) {
   if (data == nullptr) {
     return;
   }
 
-  MemoryBlocks::getInstance().removeMemoryBlock(data);
+  tarch::accelerator::MemoryBlocks::getInstance().removeMemoryBlock(data);
 
   switch (location) {
-  case MemoryLocation::Heap:
-    freeHeapMemory(data);
+  case tarch::MemoryLocation::Heap:
+    tarch::accelerator::freeHeapMemory(data);
     break;
-  case MemoryLocation::Pinned:
-    freePinnedMemory(data, device);
+  case tarch::MemoryLocation::Pinned:
+    tarch::accelerator::freePinnedMemory(data, device);
     break;
-  case MemoryLocation::Device:
-    freeDeviceMemory(data, device);
+  case tarch::MemoryLocation::Device:
+    tarch::accelerator::freeDeviceMemory(data, device);
     break;
   }
 }
 
 void
 tarch::accelerator::copyTo(
-  void* const          target,
-  const void* const    source,
-  const std::size_t    sizeInBytes,
-  const MemoryLocation location,
-  const int            device
+  void* const                 target,
+  const void* const           source,
+  const std::size_t           sizeInBytes,
+  const tarch::MemoryLocation location,
+  const int                   device
 ) {
-  ASSERTION(target, sizeInBytes, toString(location));
-  ASSERTION(source, sizeInBytes, toString(location));
-  ASSERTION(sizeInBytes > 0, sizeInBytes, toString(location));
+  ASSERTION(target, sizeInBytes, tarch::toString(location));
+  ASSERTION(source, sizeInBytes, tarch::toString(location));
+  ASSERTION(sizeInBytes > 0, sizeInBytes, tarch::toString(location));
 
   switch (location) {
-  case MemoryLocation::Heap:
+  case tarch::MemoryLocation::Heap:
     LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to host");
-    copyToHeapMemory(target, source, sizeInBytes);
+    tarch::accelerator::copyToHeapMemory(target, source, sizeInBytes);
     break;
-  case MemoryLocation::Device:
+  case tarch::MemoryLocation::Device:
     LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to device");
-    copyToDeviceMemory(target, source, sizeInBytes, device);
+    tarch::accelerator::copyToDeviceMemory(target, source, sizeInBytes, device);
     break;
-  case MemoryLocation::Pinned:
+  case tarch::MemoryLocation::Pinned:
     LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to pinned host memory");
-    copyToPinnedMemory(target, source, sizeInBytes, device);
+    tarch::accelerator::copyToPinnedMemory(target, source, sizeInBytes, device);
     break;
   }
 }
 
 void
 tarch::accelerator::copyFrom(
-  const void* const    source,
-  void* const          target,
-  const std::size_t    sizeInBytes,
-  const MemoryLocation location,
-  const int            device
+  const void* const           source,
+  void* const                 target,
+  const std::size_t           sizeInBytes,
+  const tarch::MemoryLocation location,
+  const int                   device
 ) {
-  ASSERTION(target, sizeInBytes, toString(location));
-  ASSERTION(source, sizeInBytes, toString(location));
-  ASSERTION(sizeInBytes > 0, sizeInBytes, toString(location));
+  ASSERTION(target, sizeInBytes, tarch::toString(location));
+  ASSERTION(source, sizeInBytes, tarch::toString(location));
+  ASSERTION(sizeInBytes > 0, sizeInBytes, tarch::toString(location));
 
   switch (location) {
-  case MemoryLocation::Heap:
+  case tarch::MemoryLocation::Heap:
     LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to host");
-    copyFromHeapMemory(source, target, sizeInBytes);
+    tarch::accelerator::copyFromHeapMemory(source, target, sizeInBytes);
     break;
-  case MemoryLocation::Device:
+  case tarch::MemoryLocation::Device:
     LOG_DEBUG("Copy " << sizeInBytes << " bytes from device to host");
-    copyFromDeviceMemory(source, target, sizeInBytes, device);
+    tarch::accelerator::copyFromDeviceMemory(source, target, sizeInBytes, device);
     break;
-  case MemoryLocation::Pinned:
+  case tarch::MemoryLocation::Pinned:
     LOG_DEBUG("Copy " << sizeInBytes << " bytes from pinned host memory to host");
-    copyFromPinnedMemory(source, target, sizeInBytes, device);
+    tarch::accelerator::copyFromPinnedMemory(source, target, sizeInBytes, device);
     break;
   }
 }
@@ -269,22 +276,22 @@ tarch::accelerator::getCurrentDevice() {
 #if not defined(PEANO_WITH_GPU_BACKEND)
 void*
 tarch::accelerator::allocateDeviceMemory(const std::size_t sizeInBytes, [[maybe_unused]] const int device) {
-  return allocateHeapMemory(sizeInBytes);
+  return tarch::accelerator::allocateHeapMemory(sizeInBytes);
 }
 
 void*
 tarch::accelerator::allocatePinnedMemory(const std::size_t sizeInBytes, [[maybe_unused]] const int device) {
-  return allocateHeapMemory(sizeInBytes);
+  return tarch::accelerator::allocateHeapMemory(sizeInBytes);
 }
 
 void
 tarch::accelerator::freeDeviceMemory(void* const data, [[maybe_unused]] const int device) {
-  freeHeapMemory(data);
+  tarch::accelerator::freeHeapMemory(data);
 }
 
 void
 tarch::accelerator::freePinnedMemory(void* const data, [[maybe_unused]] const int device) {
-  freeHeapMemory(data);
+  tarch::accelerator::freeHeapMemory(data);
 }
 
 void
@@ -294,7 +301,7 @@ tarch::accelerator::copyToDeviceMemory(
   const std::size_t          sizeInBytes,
   [[maybe_unused]] const int device
 ) {
-  copyToHeapMemory(target, source, sizeInBytes);
+  tarch::accelerator::copyToHeapMemory(target, source, sizeInBytes);
 }
 
 void
@@ -304,7 +311,7 @@ tarch::accelerator::copyToPinnedMemory(
   const std::size_t          sizeInBytes,
   [[maybe_unused]] const int device
 ) {
-  copyToHeapMemory(target, source, sizeInBytes);
+  tarch::accelerator::copyToHeapMemory(target, source, sizeInBytes);
 }
 
 void
@@ -314,7 +321,7 @@ tarch::accelerator::copyFromDeviceMemory(
   const std::size_t          sizeInBytes,
   [[maybe_unused]] const int device
 ) {
-  copyFromHeapMemory(source, target, sizeInBytes);
+  tarch::accelerator::copyFromHeapMemory(source, target, sizeInBytes);
 }
 
 void
@@ -324,7 +331,7 @@ tarch::accelerator::copyFromPinnedMemory(
   const std::size_t          sizeInBytes,
   [[maybe_unused]] const int device
 ) {
-  copyFromHeapMemory(source, target, sizeInBytes);
+  tarch::accelerator::copyFromHeapMemory(source, target, sizeInBytes);
 }
 
 void

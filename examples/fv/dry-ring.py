@@ -114,7 +114,7 @@ fv_solver = exahype2.fv.Solver(
     unknowns={"h": 1, "v": 2, "b": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.4),
-    scheme=exahype2.fv.MusclHancock(limiter=exahype2.fv.Limiter.minmod),
+    scheme=exahype2.fv.MUSCLHancock(limiter=exahype2.fv.Limiter.minmod),
 )
 
 fv_solver.set_pde_terms(

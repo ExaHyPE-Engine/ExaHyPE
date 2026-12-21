@@ -3,7 +3,7 @@
 from exahype2.dg.operator_tables import flatten
 from exahype2.dg.operator_tables import table
 from exahype2.fv.scheme import Godunov
-from exahype2.fv.scheme import MusclHancock
+from exahype2.fv.scheme import MUSCLHancock
 
 from .projection_matrices import create_dmp_sampling_matrices
 from .projection_matrices import create_subcell_projection_matrices
@@ -36,10 +36,10 @@ class SubcellLimiting:
         """
         if self.subcell_limiter_is_enabled:
             raise RuntimeError("A solver takes one subcell limiter only.")
-        if not isinstance(scheme, (Godunov, MusclHancock)):
+        if not isinstance(scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
                 "The subcell limiter supports the schemes exahype2.fv.Godunov() and "
-                "exahype2.fv.MusclHancock() only."
+                "exahype2.fv.MUSCLHancock() only."
             )
         if self.precision.storage not in ("float", "double"):
             raise ValueError(

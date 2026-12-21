@@ -48,9 +48,9 @@ tarch::la::equals(const double lhs, const double rhs, const double tolerance) {
  */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 tarch::la::sign(const double value, const double tolerance) {
-  if (greater(value, 0.0, tolerance)) {
+  if (tarch::la::greater(value, 0.0, tolerance)) {
     return 1;
-  } else if (smaller(value, 0.0, tolerance)) {
+  } else if (tarch::la::smaller(value, 0.0, tolerance)) {
     return -1;
   }
   return 0;

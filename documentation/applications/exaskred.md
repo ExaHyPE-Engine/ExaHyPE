@@ -6,8 +6,8 @@ Centre of Excellence ChEESE-2P.
 
 ## Structure
 
-Every ExaSkred application builds on one model and adds its own physics to it. Read the layers from
-the three kinds of applications at the top down to the engine:
+All ExaSkred applications use the same model and add their own physics. Read from the three kinds of
+applications at the top down to the engine:
 
 ::::{grid} 1 3 3 3
 :gutter: 2

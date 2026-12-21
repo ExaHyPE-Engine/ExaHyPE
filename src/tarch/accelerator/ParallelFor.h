@@ -34,20 +34,20 @@
 
 namespace tarch::accelerator {
   template <typename Functor>
-  INLINE_METHOD void parallelForOnHost(const Range& range, Functor functor);
+  INLINE_METHOD void parallelForOnHost(const tarch::accelerator::Range& range, Functor functor);
 
 #if (defined(PEANO_WITH_GPU_BACKEND_CUDA) and not defined(__CUDACC__)) \
   or (defined(PEANO_WITH_GPU_BACKEND_HIP) and not defined(__HIPCC__))
   // The CUDA and HIP backends define these launch templates in their device translation units
   // only. A host translation unit calls them through declarations that are not inline.
   template <typename Functor>
-  void parallelFor(const Range& range, Functor functor);
+  void parallelFor(const tarch::accelerator::Range& range, Functor functor);
   template <typename Functor>
-  void parallelFor(const RangeMD<2>& range, Functor functor);
+  void parallelFor(const tarch::accelerator::RangeMD<2>& range, Functor functor);
   template <typename Functor>
-  void parallelFor(const RangeMD<3>& range, Functor functor);
+  void parallelFor(const tarch::accelerator::RangeMD<3>& range, Functor functor);
   template <typename Functor>
-  void parallelFor(const TeamRange& range, Functor functor);
+  void parallelFor(const tarch::accelerator::TeamRange& range, Functor functor);
 #endif
 
   INLINE_METHOD int getTeamThreads(int requested);
@@ -56,12 +56,20 @@ namespace tarch::accelerator {
   // Every translation unit of every backend calls the team functions. A host translation unit of
   // the CUDA and HIP backends runs a team on one thread.
   TARGET_DECLARE
-  INLINE_METHOD GPU_CALLABLE_METHOD int getThreadOfTeam(const TeamHandle& team);
-  INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfThreadsPerTeam(const TeamHandle& team);
-  INLINE_METHOD GPU_CALLABLE_METHOD unsigned char* getTeamScratch(const TeamHandle& team);
-  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier(const TeamHandle& team);
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInEveryThreadOfTeam(const TeamHandle& team, bool condition);
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInAnyThreadOfTeam(const TeamHandle& team, bool condition);
+  INLINE_METHOD GPU_CALLABLE_METHOD int getThreadOfTeam(const tarch::accelerator::TeamHandle& team);
+  INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfThreadsPerTeam(const tarch::accelerator::TeamHandle& team);
+  INLINE_METHOD GPU_CALLABLE_METHOD unsigned char* getTeamScratch(const tarch::accelerator::TeamHandle& team);
+  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier(const tarch::accelerator::TeamHandle& team);
+
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInEveryThreadOfTeam(
+    const tarch::accelerator::TeamHandle& team,
+    bool                                  condition
+  );
+
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInAnyThreadOfTeam(
+    const tarch::accelerator::TeamHandle& team,
+    bool                                  condition
+  );
   TARGET_DECLARE_END
 #if not defined(PEANO_WITH_GPU_BACKEND)
   INLINE_METHOD unsigned char* getTeamScratchOfThread();

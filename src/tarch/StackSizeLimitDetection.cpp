@@ -55,7 +55,7 @@ tarch::detectStackSizeLimit() {
   const auto& stackSizeLimit = getCachedStackSizeLimit();
 
   constexpr unsigned long long RecommendedMinimumStackLimitInKiB = 0x200'000ULL;
-  constexpr unsigned long long RecommendedMinimumStackLimit      = RecommendedMinimumStackLimitInKiB * KiB;
+  constexpr unsigned long long RecommendedMinimumStackLimit      = RecommendedMinimumStackLimitInKiB * tarch::KiB;
 
   if (not stackSizeLimit.detected) {
     LOG_ERROR("The stack size check cannot read the limit.");
@@ -66,7 +66,7 @@ tarch::detectStackSizeLimit() {
     return "Unlimited";
   }
 
-  const auto currentLimitInKiB = stackSizeLimit.bytes / KiB;
+  const auto currentLimitInKiB = stackSizeLimit.bytes / tarch::KiB;
   if (stackSizeLimit.bytes < RecommendedMinimumStackLimit) {
     LOG_DEBUG(
       "Stack size of " << currentLimitInKiB << " KiB (=" << formatMemorySize(stackSizeLimit.bytes)

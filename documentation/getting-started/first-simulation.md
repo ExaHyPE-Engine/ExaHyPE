@@ -1,7 +1,7 @@
 # First Simulation
 
-Run your first example: A Gaussian density bell that the compressible Euler equations move through
-a periodic unit square. You need the libraries and the Python API from
+Run your first example: A Gaussian density bell moves through a periodic unit square, computed with the
+compressible Euler equations. You need the libraries and the Python API from
 [Installation](installation.md).
 
 ## Generate and Build
@@ -76,20 +76,20 @@ of your application.
 | `-v, --verbose` | Prints the time stamp, the core and the scope in front of every log line |
 | `-h, --help` | Prints all options and exits |
 
-Add options of your own with `add_runtime_parameter` in the Python script. You find them in the
-same help text.
+Add options of your own with `add_runtime_parameter` in the Python script. They show up in the same
+help text.
 
 ### Debug Messages
 
-Build your application with `--build-mode Debug` to get debug messages. Select the messages you want
-to see at run time with the environment variable `PEANO_LOG_DEBUG`:
+Build your application with `--build-mode Debug` to get debug messages. Pick the ones you want to see
+at run time with the environment variable `PEANO_LOG_DEBUG`:
 
 ```bash
 PEANO_LOG_DEBUG=exahype2::dg,tarch::mpi ./ExaHyPE
 ```
 
-The scope of a message is the namespace, the class and the function that write it. You see
-the scopes when you run with `--verbose`.
+You select them by scope: The namespace, the class and the function that the message comes from. Run
+with `--verbose` to see it.
 
 | Value | Effect |
 |---|---|

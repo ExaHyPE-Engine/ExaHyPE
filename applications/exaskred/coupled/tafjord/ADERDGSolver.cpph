@@ -182,7 +182,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
     t,
     dt,
     normal,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     F
   );
@@ -205,7 +205,7 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     t,
     dt,
     normal,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     PNPM / static_cast<double>(DIMENSIONS)
   );
@@ -231,7 +231,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     BTimesDeltaQ
   );
@@ -252,7 +252,7 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
-  >(Q, deltaQ, x, h, t, dt, getSlidePhysics(), hThresholdWater, S);
+  >(Q, deltaQ, x, h, t, dt, applications::exahype2::exaskred::getSlidePhysics(), hThresholdWater, S);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -275,7 +275,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables,
     DGOrder
-  >(QL, QR, x, h, t, dt, normal, getSlidePhysics(), hThresholdWater, FL, FR);
+  >(QL, QR, x, h, t, dt, normal, applications::exahype2::exaskred::getSlidePhysics(), hThresholdWater, FL, FR);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -297,7 +297,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
-  >(QL, QR, x, h, t, dt, normal, getSlidePhysics(), hThresholdWater, FL, FR);
+  >(QL, QR, x, h, t, dt, normal, applications::exahype2::exaskred::getSlidePhysics(), hThresholdWater, FL, FR);
 }
 
 /**
@@ -317,14 +317,14 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
         Shortcuts,
         NumberOfUnknowns,
         NumberOfAuxiliaryVariables
-      >(Q, numberOfStates, h, getWaterAdmissibilityPhysics(), 0.0)) {
+      >(Q, numberOfStates, h, applications::exahype2::exaskred::getWaterAdmissibilityPhysics(), 0.0)) {
     return false;
   }
   if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell<
         SlideLayer,
         NumberOfUnknowns,
         NumberOfAuxiliaryVariables
-      >(Q, numberOfStates, h, getSlidePhysics(), maxFrictionStiffnessRatio)) {
+      >(Q, numberOfStates, h, applications::exahype2::exaskred::getSlidePhysics(), maxFrictionStiffnessRatio)) {
     return false;
   }
   const int nodesPerAxis = static_cast<int>(std::sqrt(static_cast<double>(numberOfStates)) + 0.5);
@@ -333,13 +333,13 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
       SlideLayer,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables
-    >(Q, nodesPerAxis, getSlidePhysics(), maxHeightCurvatureRatio);
+    >(Q, nodesPerAxis, applications::exahype2::exaskred::getSlidePhysics(), maxHeightCurvatureRatio);
   }
   return true;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::mapDmpObservables(
+applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   double* const NOALIAS                     observables,
   const double* const NOALIAS               Q,
   [[maybe_unused]] const RuntimeParameters& parameters
@@ -354,7 +354,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDmpObservables(
 }
 
 /**
- * Returns at least waterDmpRelaxation for the water observables.
+ * Returns at least waterDMPRelaxation for the water observables.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
@@ -363,12 +363,12 @@ applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
   if (observable < 3) {
-    return std::max(specifiedRelaxationParameter, waterDmpRelaxation);
+    return std::max(specifiedRelaxationParameter, waterDMPRelaxation);
   }
   return applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
     observable - 3,
     specifiedRelaxationParameter,
-    getSlidePhysics()
+    applications::exahype2::exaskred::getSlidePhysics()
   );
 }
 TARGET_DECLARE_END

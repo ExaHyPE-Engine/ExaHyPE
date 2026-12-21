@@ -259,7 +259,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::mapDmpObservables(
+applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   double* const NOALIAS                     observables,
   const double* const NOALIAS               Q,
   [[maybe_unused]] const RuntimeParameters& parameters

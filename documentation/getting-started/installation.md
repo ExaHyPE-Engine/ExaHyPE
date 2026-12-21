@@ -86,13 +86,11 @@ CC=clang CXX=clang++ cmake .. -DPEANO_WITH_GPU_BACKEND=ompt -DPEANO_WITH_GPU_ARC
 - `PEANO_WITH_GPU_ARCH` is an NVIDIA architecture (`sm_75` to `sm_121`), an AMD architecture
   (`gfx906` to `gfx950`) or `spir64` for Intel GPUs.
 
-These two options are all you set. CMake derives every offloading flag from them and passes the
-flags on to your applications.
+That is all you set. CMake works out the offloading flags and passes them on to your applications.
 
 ### Tested Combinations
 
-Our continuous integration builds every combination below in the three build modes.
-You find the Linux toolchains in our images:
+We build all of these in our CI, in all three build modes. You find the Linux toolchains in our images:
 [Containers and Spack](containers.md).
 
 | Toolchain | `CC` | `CXX` | GPU backends |
@@ -132,8 +130,8 @@ access, install the library first and point CMake to it.
 
 ### Host Architecture
 
-By default, ExaHyPE optimises the host code for the CPU that compiles it. If you compile on one node
-and run on another, set the target yourself, for example with `-DPEANO_WITH_CPU_ARCH=znver3`.
+By default, ExaHyPE optimises the host code for the CPU you compile on. If you run on a different one,
+set the target yourself, for example with `-DPEANO_WITH_CPU_ARCH=znver3`.
 
 ### Further Compiler Flags
 
@@ -170,20 +168,17 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-You get the packages `exahype2` and `postprocessing` in editable mode:
-If you change the checkout, the change takes effect in your installation as well.
+You get the packages `exahype2` and `postprocessing` in editable mode, so your changes in the checkout
+take effect right away.
 
 ## Select a Build Directory
 
-Your application links the libraries of one build directory.
-
-Place your application inside the checkout. Its Python script then finds the build directory
-automatically. It searches the folder in which you run it and every parent folder, each with its
+Place your application inside the checkout, and its Python script finds the build directory of the
+libraries on its own. It searches the folder you run it in and all parent folders, each with its
 subfolders.
 
-You can keep several build directories side by side, for example one for the CPU and one for a GPU.
-Point your application to one of them with `PEANO_BUILD_DIR`. Set the variable as well when your
-application is outside the checkout:
+If you have several build directories, for example one for the CPU and one for a GPU, pick one with
+`PEANO_BUILD_DIR`. You also need this when your application is outside the checkout:
 
 ```bash
 export PEANO_BUILD_DIR=/path/to/ExaHyPE/build-cuda

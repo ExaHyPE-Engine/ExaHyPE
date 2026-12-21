@@ -16,7 +16,7 @@ tarch::la::identity() {
 
 template <int Rows, int Cols, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::frobeniusNorm(const Matrix<Rows, Cols, Scalar>& matrix) {
+tarch::la::frobeniusNorm(const tarch::la::Matrix<Rows, Cols, Scalar>& matrix) {
   Scalar result(0);
 
   for (int row = 0; row < Rows; row++) {
@@ -30,14 +30,14 @@ tarch::la::frobeniusNorm(const Matrix<Rows, Cols, Scalar>& matrix) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::frobeniusNorm(const Matrix<2, 2, Scalar>& matrix) {
+tarch::la::frobeniusNorm(const tarch::la::Matrix<2, 2, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   return std::sqrt(values[0] * values[0] + values[1] * values[1] + values[2] * values[2] + values[3] * values[3]);
 }
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::frobeniusNorm(const Matrix<3, 3, Scalar>& matrix) {
+tarch::la::frobeniusNorm(const tarch::la::Matrix<3, 3, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   Scalar        result = 0;
   for (int i = 0; i < 9; i++) {
@@ -48,7 +48,7 @@ tarch::la::frobeniusNorm(const Matrix<3, 3, Scalar>& matrix) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::frobeniusNorm(const Matrix<4, 4, Scalar>& matrix) {
+tarch::la::frobeniusNorm(const tarch::la::Matrix<4, 4, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   Scalar        result = 0;
   for (int i = 0; i < 16; i++) {
@@ -62,7 +62,7 @@ tarch::la::frobeniusNorm(const Matrix<4, 4, Scalar>& matrix) {
  */
 template <int Rows, int Cols, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::elementMax(const Matrix<Rows, Cols, Scalar>& matrix) {
+tarch::la::elementMax(const tarch::la::Matrix<Rows, Cols, Scalar>& matrix) {
   Scalar result(0);
 
   for (int row = 0; row < Rows; row++) {
@@ -76,7 +76,7 @@ tarch::la::elementMax(const Matrix<Rows, Cols, Scalar>& matrix) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::elementMax(const Matrix<2, 2, Scalar>& matrix) {
+tarch::la::elementMax(const tarch::la::Matrix<2, 2, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   return std::max(
     std::max(std::abs(values[0]), std::abs(values[1])),
@@ -86,7 +86,7 @@ tarch::la::elementMax(const Matrix<2, 2, Scalar>& matrix) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::elementMax(const Matrix<3, 3, Scalar>& matrix) {
+tarch::la::elementMax(const tarch::la::Matrix<3, 3, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   Scalar        result = 0;
   for (int i = 0; i < 9; i++) {
@@ -97,7 +97,7 @@ tarch::la::elementMax(const Matrix<3, 3, Scalar>& matrix) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::elementMax(const Matrix<4, 4, Scalar>& matrix) {
+tarch::la::elementMax(const tarch::la::Matrix<4, 4, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   Scalar        result = 0;
   for (int i = 0; i < 16; i++) {
@@ -173,7 +173,7 @@ tarch::la::invertEntries(const tarch::la::Matrix<4, 4, Scalar>& matrix) {
 
 template <int Rows, int Cols, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Cols, Scalar>
-tarch::la::getRow(const Matrix<Rows, Cols, Scalar>& matrix, int whichRow) {
+tarch::la::getRow(const tarch::la::Matrix<Rows, Cols, Scalar>& matrix, int whichRow) {
   tarch::la::Vector<Cols, Scalar> result;
 
   for (int i = 0; i < Cols; i++) {
@@ -185,7 +185,7 @@ tarch::la::getRow(const Matrix<Rows, Cols, Scalar>& matrix, int whichRow) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
-tarch::la::getRow(const Matrix<2, 2, Scalar>& matrix, int whichRow) {
+tarch::la::getRow(const tarch::la::Matrix<2, 2, Scalar>& matrix, int whichRow) {
   const Scalar* values = matrix.getData();
   return whichRow == 0 ? tarch::la::Vector<2, Scalar>{values[0], values[1]}
                        : tarch::la::Vector<2, Scalar>{values[2], values[3]};
@@ -193,21 +193,21 @@ tarch::la::getRow(const Matrix<2, 2, Scalar>& matrix, int whichRow) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
-tarch::la::getRow(const Matrix<3, 3, Scalar>& matrix, int whichRow) {
+tarch::la::getRow(const tarch::la::Matrix<3, 3, Scalar>& matrix, int whichRow) {
   const Scalar* values = matrix.getData() + whichRow * 3;
   return tarch::la::Vector<3, Scalar>{values[0], values[1], values[2]};
 }
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
-tarch::la::getRow(const Matrix<4, 4, Scalar>& matrix, int whichRow) {
+tarch::la::getRow(const tarch::la::Matrix<4, 4, Scalar>& matrix, int whichRow) {
   const Scalar* values = matrix.getData() + whichRow * 4;
   return tarch::la::Vector<4, Scalar>{values[0], values[1], values[2], values[3]};
 }
 
 template <int Rows, int Cols, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Rows, Scalar>
-tarch::la::getColumn(const Matrix<Rows, Cols, Scalar>& matrix, int whichColumn) {
+tarch::la::getColumn(const tarch::la::Matrix<Rows, Cols, Scalar>& matrix, int whichColumn) {
   tarch::la::Vector<Rows, Scalar> result;
 
   for (int i = 0; i < Rows; i++) {
@@ -219,21 +219,21 @@ tarch::la::getColumn(const Matrix<Rows, Cols, Scalar>& matrix, int whichColumn) 
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
-tarch::la::getColumn(const Matrix<2, 2, Scalar>& matrix, int whichColumn) {
+tarch::la::getColumn(const tarch::la::Matrix<2, 2, Scalar>& matrix, int whichColumn) {
   const Scalar* values = matrix.getData();
   return tarch::la::Vector<2, Scalar>{values[whichColumn], values[2 + whichColumn]};
 }
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
-tarch::la::getColumn(const Matrix<3, 3, Scalar>& matrix, int whichColumn) {
+tarch::la::getColumn(const tarch::la::Matrix<3, 3, Scalar>& matrix, int whichColumn) {
   const Scalar* values = matrix.getData();
   return tarch::la::Vector<3, Scalar>{values[whichColumn], values[3 + whichColumn], values[6 + whichColumn]};
 }
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
-tarch::la::getColumn(const Matrix<4, 4, Scalar>& matrix, int whichColumn) {
+tarch::la::getColumn(const tarch::la::Matrix<4, 4, Scalar>& matrix, int whichColumn) {
   const Scalar* values = matrix.getData();
   return tarch::la::Vector<4, Scalar>{
     values[whichColumn],
@@ -353,7 +353,7 @@ operator<<(std::ostream& os, const tarch::la::Matrix<Rows, Cols, Scalar>& matrix
 
 template <int Rows, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Rows, Scalar>
-tarch::la::getDiagonal(const Matrix<Rows, Rows, Scalar>& matrix) {
+tarch::la::getDiagonal(const tarch::la::Matrix<Rows, Rows, Scalar>& matrix) {
   tarch::la::Vector<Rows, Scalar> result;
   for (int i = 0; i < Rows; i++) {
     result(i) = matrix(i, i);
@@ -363,21 +363,21 @@ tarch::la::getDiagonal(const Matrix<Rows, Rows, Scalar>& matrix) {
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
-tarch::la::getDiagonal(const Matrix<2, 2, Scalar>& matrix) {
+tarch::la::getDiagonal(const tarch::la::Matrix<2, 2, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   return tarch::la::Vector<2, Scalar>{values[0], values[3]};
 }
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
-tarch::la::getDiagonal(const Matrix<3, 3, Scalar>& matrix) {
+tarch::la::getDiagonal(const tarch::la::Matrix<3, 3, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   return tarch::la::Vector<3, Scalar>{values[0], values[4], values[8]};
 }
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
-tarch::la::getDiagonal(const Matrix<4, 4, Scalar>& matrix) {
+tarch::la::getDiagonal(const tarch::la::Matrix<4, 4, Scalar>& matrix) {
   const Scalar* values = matrix.getData();
   return tarch::la::Vector<4, Scalar>{values[0], values[5], values[10], values[15]};
 }

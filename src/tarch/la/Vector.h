@@ -63,7 +63,7 @@ private:
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
 tarch::la::makeVector(const Scalar& value0, const Scalar& value1) {
-  Vector<2, Scalar> result;
+  tarch::la::Vector<2, Scalar> result;
   result._values[0] = value0;
   result._values[1] = value1;
   return result;
@@ -72,7 +72,7 @@ tarch::la::makeVector(const Scalar& value0, const Scalar& value1) {
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
 tarch::la::makeVector(const Scalar& value0, const Scalar& value1, const Scalar& value2) {
-  Vector<3, Scalar> result;
+  tarch::la::Vector<3, Scalar> result;
   result._values[0] = value0;
   result._values[1] = value1;
   result._values[2] = value2;
@@ -82,7 +82,7 @@ tarch::la::makeVector(const Scalar& value0, const Scalar& value1, const Scalar& 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
 tarch::la::makeVector(const Scalar& value0, const Scalar& value1, const Scalar& value2, const Scalar& value3) {
-  Vector<4, Scalar> result;
+  tarch::la::Vector<4, Scalar> result;
   result._values[0] = value0;
   result._values[1] = value1;
   result._values[2] = value2;

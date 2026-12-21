@@ -53,9 +53,11 @@ void
 tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
-  CHECK_HIP_ERROR(hipMemcpyAsync(target, source, sizeInBytes, hipMemcpyHostToDevice, getDeviceStream()));
+  CHECK_HIP_ERROR(
+    hipMemcpyAsync(target, source, sizeInBytes, hipMemcpyHostToDevice, tarch::accelerator::getDeviceStream())
+  );
   // A copy from pinned host memory returns before the transfer ends. The caller could then overwrite its source.
-  CHECK_HIP_ERROR(hipStreamSynchronize(getDeviceStream()));
+  CHECK_HIP_ERROR(hipStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 void
@@ -72,9 +74,11 @@ void
 tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
-  CHECK_HIP_ERROR(hipMemcpyAsync(target, source, sizeInBytes, hipMemcpyDeviceToHost, getDeviceStream()));
+  CHECK_HIP_ERROR(
+    hipMemcpyAsync(target, source, sizeInBytes, hipMemcpyDeviceToHost, tarch::accelerator::getDeviceStream())
+  );
   // A copy into pinned host memory returns before the transfer ends. The caller could then read stale values.
-  CHECK_HIP_ERROR(hipStreamSynchronize(getDeviceStream()));
+  CHECK_HIP_ERROR(hipStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 void
@@ -94,7 +98,7 @@ tarch::accelerator::copyFromPinnedMemory(
  */
 void
 tarch::accelerator::waitForDevice() {
-  CHECK_HIP_ERROR(hipStreamSynchronize(getDeviceStream()));
+  CHECK_HIP_ERROR(hipStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 #endif // defined(PEANO_WITH_GPU_BACKEND_HIP)

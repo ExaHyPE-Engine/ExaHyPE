@@ -14,7 +14,6 @@
   <br>
   <a href="https://doi.org/10.5281/zenodo.14536563"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.14536563.svg" alt="DOI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Modified%20BSD-blue.svg" alt="License: Modified BSD"></a>
-  <a href="https://api.eu.badgr.io/public/assertions/uhyUShBWT1Wfd0Vx3EoMrQ" title="SQAaaS silver badge achieved"><img src="https://github.com/EOSC-synergy/SQAaaS/raw/master/badges/badges_150x116/badge_software_silver.png" alt="SQAaaS badge" height="20"><img src="https://img.shields.io/badge/sqaaas%20software-silver-lightgrey" alt="SQAaaS badge shields.io"></a>
 </p>
 
 <p align="center">
@@ -124,4 +123,12 @@ grant agreement No 101093038 (ChEESE-2P).
 
 <p>
   <img src="./documentation/branding/funding-logos.png" alt="Logos of the European Union, ExCALIBUR and ChEESE" height="90">
+</p>
+
+## Software Quality
+
+ExaHyPE achieved the silver badge of Software Quality Assurance as a Service (SQAaaS).
+
+<p>
+  <a href="https://api.eu.badgr.io/public/assertions/uhyUShBWT1Wfd0Vx3EoMrQ" title="SQAaaS silver badge achieved"><img src="https://github.com/EOSC-synergy/SQAaaS/raw/master/badges/badges_150x116/badge_software_silver.png" alt="SQAaaS silver badge" height="116"></a>
 </p>

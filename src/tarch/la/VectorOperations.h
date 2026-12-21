@@ -172,13 +172,13 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> floor(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNan(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNan(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNan(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNan(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD int isEntryFinite(const tarch::la::Vector<Size, Scalar>& vector);

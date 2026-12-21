@@ -60,7 +60,7 @@ struct exahype2::runner::SolverRepositoryCallbacks {
   std::function<double()>           getMinTimeStamp{};
   std::function<double()>           getMaxTimeStamp{};
   std::function<std::uint64_t()>    getNumberOfSolverCells{};
-  std::function<std::uint64_t()>    getNumberOfCellDoFs{};
+  std::function<std::uint64_t()>    getNumberOfCellDOFs{};
   std::function<SolverStatistics()> getSolverStatistics{};
 
   std::function<ConfigurationSummary()> getConfigurationSummary{};

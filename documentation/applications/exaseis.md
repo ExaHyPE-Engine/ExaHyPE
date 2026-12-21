@@ -39,8 +39,8 @@ Find the scenario descriptions in `scenario` and the elastic and the dynamic rup
 in `riemann-solvers`. Dynamic rupture places the faults through the curvilinear mapping and aligns
 them with the cell faces. Its Riemann solvers model friction laws, cohesion and the build-up and
 release of stress. Perfectly matched layers damp the outgoing waves in the outer region of the
-domain and approximate the radiation into an unbounded Earth. Some scenarios read their material
-data from Git LFS files. Download these files with `git lfs pull`.
+domain and approximate the radiation into an unbounded Earth. Some scenarios need material data
+from Git LFS. Download it with `git lfs pull`.
 
 ## ExaSeis on a Cartesian Grid
 
@@ -58,8 +58,8 @@ $$
 
 with the mass density $\rho$, the velocity $v$, the stress tensor
 $\sigma = (\sigma_{xx}, \sigma_{yy}, \sigma_{zz}, \sigma_{xy}, \sigma_{xz}, \sigma_{yz})$ and the
-material matrix $E(\lambda, \mu)$ of the two Lamé parameters. These equations describe seismic
-waves, such as those that earthquakes radiate.
+material matrix $E(\lambda, \mu)$ of the two Lamé parameters. This describes seismic waves, such as
+those of earthquakes.
 
 Run the layer over halfspace benchmark LOH.1 of Day et al. with `cartesian.py`. LOH.1 is a reference
 benchmark for seismic wave propagation codes. A hexahedral domain contains two materials stacked on

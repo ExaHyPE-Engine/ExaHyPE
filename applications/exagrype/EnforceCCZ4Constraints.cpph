@@ -10,14 +10,14 @@ template <class Shortcuts>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exagrype::enforceCCZ4Constraints(
   double* const NOALIAS Q,
-  const int             numberOfDofs,
-  const int             strideBetweenDofs
+  const int             numberOfDOFs,
+  const int             strideBetweenDOFs
 ) {
   ASSERTION(Q != nullptr);
-  ASSERTION(numberOfDofs >= 0, numberOfDofs);
-  ASSERTION(strideBetweenDofs >= Shortcuts::grad_phi + 3, strideBetweenDofs);
-  for (int dof = 0; dof < numberOfDofs; dof++) {
-    double* const NOALIAS luh = Q + dof * strideBetweenDofs;
+  ASSERTION(numberOfDOFs >= 0, numberOfDOFs);
+  ASSERTION(strideBetweenDOFs >= Shortcuts::grad_phi + 3, strideBetweenDOFs);
+  for (int dof = 0; dof < numberOfDOFs; dof++) {
+    double* const NOALIAS luh = Q + dof * strideBetweenDOFs;
 
     double g_cov[3][3] = {
       {luh[Shortcuts::gamma_tilde + 0], luh[Shortcuts::gamma_tilde + 1], luh[Shortcuts::gamma_tilde + 2]},

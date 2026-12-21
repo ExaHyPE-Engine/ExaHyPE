@@ -47,7 +47,7 @@ tarch::plotter::parseFormat(const std::string& name) {
 }
 
 std::string
-tarch::plotter::toString(const Format format) {
+tarch::plotter::toString(const tarch::plotter::Format format) {
   for (const auto& [knownFormat, name] : FormatNames) {
     if (knownFormat == format) {
       return name;
@@ -60,18 +60,18 @@ tarch::plotter::toString(const Format format) {
  * Returns whether the build links the library the format writes with.
  */
 bool
-tarch::plotter::isAvailable(const Format format) {
+tarch::plotter::isAvailable(const tarch::plotter::Format format) {
   switch (format) {
-  case Format::VTU:
+  case tarch::plotter::Format::VTU:
     return true;
-  case Format::HDF5:
-  case Format::VTKHDF:
+  case tarch::plotter::Format::HDF5:
+  case tarch::plotter::Format::VTKHDF:
 #if defined(PEANO_WITH_HDF5)
     return true;
 #else
     return false;
 #endif
-  case Format::NetCDF:
+  case tarch::plotter::Format::NetCDF:
 #if defined(PEANO_WITH_NETCDF)
     return true;
 #else
@@ -86,28 +86,30 @@ tarch::plotter::isAvailable(const Format format) {
  */
 tarch::plotter::Format
 tarch::plotter::getDefaultFormat() {
-  return isAvailable(Format::VTKHDF) ? Format::VTKHDF : Format::VTU;
+  return tarch::plotter::isAvailable(tarch::plotter::Format::VTKHDF) ? tarch::plotter::Format::VTKHDF
+                                                                     : tarch::plotter::Format::VTU;
 }
 
 std::unique_ptr<tarch::plotter::FileWriter>
-tarch::plotter::createFileWriter(const Format format) {
+tarch::plotter::createFileWriter(const tarch::plotter::Format format) {
   switch (format) {
-  case Format::VTU:
-    return std::make_unique<VTUFileWriter>();
+  case tarch::plotter::Format::VTU:
+    return std::make_unique<tarch::plotter::VTUFileWriter>();
 #if defined(PEANO_WITH_HDF5)
-  case Format::HDF5:
-    return std::make_unique<HDF5FileWriter>();
-  case Format::VTKHDF:
-    return std::make_unique<VTKHDFFileWriter>();
+  case tarch::plotter::Format::HDF5:
+    return std::make_unique<tarch::plotter::HDF5FileWriter>();
+  case tarch::plotter::Format::VTKHDF:
+    return std::make_unique<tarch::plotter::VTKHDFFileWriter>();
 #endif
 #if defined(PEANO_WITH_NETCDF)
-  case Format::NetCDF:
-    return std::make_unique<NetCDFFileWriter>();
+  case tarch::plotter::Format::NetCDF:
+    return std::make_unique<tarch::plotter::NetCDFFileWriter>();
 #endif
   default:
     break;
   }
   tarch::terminateWithError(
-    "This build cannot write the plot format \"" + toString(format) + "\". Rebuild with the library of this format."
+    "This build cannot write the plot format \"" + tarch::plotter::toString(format)
+    + "\". Rebuild with the library of this format."
   );
 }

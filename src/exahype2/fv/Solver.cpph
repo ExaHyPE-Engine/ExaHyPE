@@ -316,7 +316,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedB
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
-exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDoFs() const {
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDOFs() const {
   return _solution.getChunkSize();
 }
 

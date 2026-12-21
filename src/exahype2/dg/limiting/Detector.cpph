@@ -2,7 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 #include "exahype2/dg/limiting/LimiterStatus.h"
-#include "exahype2/terms/DmpRelaxationParameter.h"
+#include "exahype2/terms/DMPRelaxationParameter.h"
 #include "exahype2/terms/PhysicalAdmissibility.h"
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/Device.h"
@@ -700,7 +700,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceObservableExt
   static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable.");
   StoragePrecision observables[NumberOfObservables];
   for (int state = 0; state < numberOfStates; state++) {
-    Derived::mapDmpObservables(
+    Derived::mapDMPObservables(
       observables,
       states + static_cast<std::ptrdiff_t>(state) * Scheme::NumberOfData,
       parameters
@@ -806,7 +806,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::projectInTeam(
   const int  thread  = tarch::accelerator::getThreadOfTeam(team);
   const int  threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
   const auto weights =
-    exahype2::dg::getProjectionWeightsOfDofPairs<Scheme::NodesPerAxis, OutputsPerAxis>(samplingMatrix);
+    exahype2::dg::getProjectionWeightsOfDOFPairs<Scheme::NodesPerAxis, OutputsPerAxis>(samplingMatrix);
   for (int stage = 0; stage < exahype2::dg::getStagesOfTensorProduct<DIMENSIONS>(); stage++) {
     exahype2::dg::projectTensorProductStage<
       DIMENSIONS,
@@ -1116,7 +1116,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getRelaxationParame
   const StoragePrecision                                      relaxationParameter,
   [[maybe_unused]] const typename Derived::RuntimeParameters& parameters
 ) {
-  if constexpr (exahype2::terms::HasDmpRelaxationParameter<Derived, StoragePrecision>) {
+  if constexpr (exahype2::terms::HasDMPRelaxationParameter<Derived, StoragePrecision>) {
     return Derived::dmpRelaxationParameter(observable, relaxationParameter, parameters);
   } else {
     return relaxationParameter;

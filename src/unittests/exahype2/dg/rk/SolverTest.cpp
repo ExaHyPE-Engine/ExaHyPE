@@ -578,7 +578,7 @@ UNIT_TEST("The initialisation writes the initial condition into every node") {
 
         THEN("Every node stores the profile, the grid stays regular and the refinement requests stay empty") {
           VALIDATE_EQUALS(mismatches, 0);
-          VALIDATE_EQUALS(solver.getNumberOfDoFs(), NodesInCell);
+          VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesInCell);
           VALIDATE_EQUALS(cells, RegularCells);
           VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshWidth(), CoarseWidth);
           VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth);
@@ -847,12 +847,12 @@ UNIT_TEST("A plot writes the node and the face file and allocates host copies on
       static_cast<void>(solution.download(solutionCopy));
       const auto&                 faceStatesOnHost = faceStates.download(faceStatesCopy);
       const std::string           vtuSuffix        = "-0_000000-rank-" + std::to_string(rank.getRank()) + ".vtu";
-      const std::filesystem::path nodeVtuPath =
+      const std::filesystem::path nodeVTUPath =
         std::filesystem::path(outputDirectory) / "patch" / ("FixedRuleSolver" + vtuSuffix);
-      const std::filesystem::path faceVtuPath =
+      const std::filesystem::path faceVTUPath =
         std::filesystem::path(outputDirectory) / "face" / ("FixedRuleSolver-face" + vtuSuffix);
-      const bool nodeFileExists = std::filesystem::exists(nodeVtuPath);
-      const bool faceFileExists = std::filesystem::exists(faceVtuPath);
+      const bool nodeFileExists = std::filesystem::exists(nodeVTUPath);
+      const bool faceFileExists = std::filesystem::exists(faceVTUPath);
       tarch::mpi::barrier(rank.getCommunicator());
       if (rank.isGlobalMaster()) {
         std::filesystem::remove_all(outputDirectory);
@@ -864,8 +864,8 @@ UNIT_TEST("A plot writes the node and the face file and allocates host copies on
           bytesBeforeThePlot.host + solutionCopy.getAllocatedBytes().host + faceStatesCopy.getAllocatedBytes().host
         );
         VALIDATE_EQUALS(bytesAfterThePlot.device, bytesBeforeThePlot.device);
-        VALIDATE(nodeFileExists, nodeVtuPath.string());
-        VALIDATE(faceFileExists, faceVtuPath.string());
+        VALIDATE(nodeFileExists, nodeVTUPath.string());
+        VALIDATE(faceFileExists, faceVTUPath.string());
         constexpr int NodesPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis);
         for (const int face : cellConnectivity.getFaces(peano4::Adjacency::Local, peano4::FaceKind::Boundary)) {
           const double* const halves = faceStatesOnHost.getChunk(face);

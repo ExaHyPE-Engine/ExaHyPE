@@ -192,7 +192,7 @@ def dmp_observables(gamma):
 
 def subcell_scheme(limiter_solver_name):
     if limiter_solver_name == "muscl-hancock":
-        return exahype2.fv.MusclHancock()
+        return exahype2.fv.MUSCLHancock()
     return exahype2.fv.Godunov()
 
 

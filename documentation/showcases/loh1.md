@@ -19,14 +19,12 @@ equations of linear elasticity for this setup.
 </figure>
 ```
 
-In the video, you see the speed of the ground in colour. The surface rises and falls with the ground
-motion, exaggerated. The block is cut open to show the waves inside. The wave fronts glow in the
-open corner. The run used ExaHyPE on one GPU, with finer cells around the source.
+The colour shows the speed of the ground, and the motion of the surface is exaggerated. We cut the block
+open so you can see the waves inside. The run used one GPU, with finer cells around the source.
 
 The scaling runs solve LOH.1 with ADER-DG of order 7 in double precision on a small grid of $81^3$
-cells and a large grid of $243^3$ cells. The problem stays fixed while the number of nodes grows. In every
-plot, the left panel shows the simulation throughput compared with ideal scaling (dashed). The right
-panel shows the parallel efficiency.
+cells and a large grid of $243^3$ cells. The problem stays the same while we add nodes. In every plot, you
+see the throughput against ideal scaling (dashed) on the left and the parallel efficiency on the right.
 
 ## CPUs: SuperMUC-NG Phase 1
 

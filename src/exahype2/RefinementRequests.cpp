@@ -159,7 +159,7 @@ exahype2::RefinementRequests::getLocalRefinementRequests(const peano4::CellConne
 
   std::vector<peano4::RefinementRequest> requests;
   for (const int slot : cellConnectivity.getCells()) {
-    if (_votes[static_cast<std::size_t>(slot)] == static_cast<std::uint8_t>(RefinementCommand::Refine)) {
+    if (_votes[static_cast<std::size_t>(slot)] == static_cast<std::uint8_t>(exahype2::RefinementCommand::Refine)) {
       peano4::RefinementRequest request{};
       request.setRefinementControl(Control::Refine);
       request.level        = cellConnectivity.getCellLevel(slot);

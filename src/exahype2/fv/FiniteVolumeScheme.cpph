@@ -372,9 +372,12 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateHalo(
     if (left == right) {
       return static_cast<StoragePrecision>(0.0);
     }
-    return (coarseFace[getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, right, coarseJ) * NumberOfData + unknown]
+    return (coarseFace
+              [exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, right, coarseJ) * NumberOfData
+               + unknown]
             - coarseFace
-              [getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, left, coarseJ) * NumberOfData + unknown])
+              [exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, left, coarseJ) * NumberOfData
+               + unknown])
       / static_cast<StoragePrecision>(SubdivisionFactor * (right - left));
   };
   const auto slopeAlongSecondAxis =
@@ -384,9 +387,12 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateHalo(
     if (left == right) {
       return static_cast<StoragePrecision>(0.0);
     }
-    return (coarseFace[getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, right) * NumberOfData + unknown]
+    return (coarseFace
+              [exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, right) * NumberOfData
+               + unknown]
             - coarseFace
-              [getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, left) * NumberOfData + unknown])
+              [exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, left) * NumberOfData
+               + unknown])
       / static_cast<StoragePrecision>(SubdivisionFactor * (right - left));
   };
 
@@ -400,8 +406,9 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateHalo(
         const int iGlobal      = i + PatchSize * firstSubface;
         const int iCell        = iGlobal / SubdivisionFactor;
         const int iSubPosition = iGlobal % SubdivisionFactor;
-        const int fineIndex    = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, i, j) * NumberOfData;
-        const int coarseIndex  = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, iCell, jCell) * NumberOfData;
+        const int fineIndex = exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, i, j) * NumberOfData;
+        const int coarseIndex =
+          exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, iCell, jCell) * NumberOfData;
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           const StoragePrecision iTerm = (static_cast<StoragePrecision>(iSubPosition) - SubVolumeCentre)
             * slopeAlongFirstAxis(layer, iCell, jCell, unknown);
@@ -450,9 +457,10 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::injectHalo(
     for (int j = 0; j < SecondExtent; j++) {
       const int jCell = DIMENSIONS == 3 ? (j + PatchSize * secondSubface) / SubdivisionFactor : 0;
       for (int i = 0; i < PatchSize; i++) {
-        const int iCell       = (i + PatchSize * firstSubface) / SubdivisionFactor;
-        const int fineIndex   = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, i, j) * NumberOfData;
-        const int coarseIndex = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, iCell, jCell) * NumberOfData;
+        const int iCell     = (i + PatchSize * firstSubface) / SubdivisionFactor;
+        const int fineIndex = exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, i, j) * NumberOfData;
+        const int coarseIndex =
+          exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, iCell, jCell) * NumberOfData;
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           fineFace[fineIndex + unknown] = coarseFace[coarseIndex + unknown];
         }
@@ -490,7 +498,8 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictHalo(
     const int layer = side * HaloSize + layerInHalf;
     for (int coarseJ = 0; coarseJ < SecondExtent; coarseJ++) {
       for (int coarseI = 0; coarseI < PatchSize; coarseI++) {
-        const int coarseIndex = getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, coarseJ) * NumberOfData;
+        const int coarseIndex =
+          exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, coarseI, coarseJ) * NumberOfData;
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           double fineValues[peano4::SubfacesPerFace];
           for (int offsetJ = 0; offsetJ < SecondSubdivision; offsetJ++) {
@@ -503,7 +512,9 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictHalo(
               const int fineI                                   = globalI % PatchSize;
               fineValues[offsetJ * SubdivisionFactor + offsetI] = static_cast<double>(
                 fineFaces[subfaceJ * SubdivisionFactor + subfaceI]
-                         [getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, fineI, fineJ) * NumberOfData + unknown]
+                         [exahype2::fv::getFaceVolumeIndex<PatchSize, HaloSize>(normal, layer, fineI, fineJ)
+                            * NumberOfData
+                          + unknown]
               );
             }
           }

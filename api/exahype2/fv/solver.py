@@ -4,7 +4,7 @@ import exahype2.pde_terms
 import exahype2.solver
 
 from .scheme import Godunov
-from .scheme import MusclHancock
+from .scheme import MUSCLHancock
 
 
 def _pde_terms():
@@ -64,10 +64,10 @@ class Solver(exahype2.solver.Solver):
     ):
         super().__init__(name, unknowns, auxiliary_variables, time_stepping, precision)
         self.scheme = Godunov() if scheme is None else scheme
-        if not isinstance(self.scheme, (Godunov, MusclHancock)):
+        if not isinstance(self.scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
                 "The finite-volume solver supports the schemes exahype2.fv.Godunov() and "
-                "exahype2.fv.MusclHancock(...) only."
+                "exahype2.fv.MUSCLHancock(...) only."
             )
         if (
             isinstance(patch_size, bool)
@@ -100,7 +100,7 @@ class Solver(exahype2.solver.Solver):
                     self._name
                 )
             )
-        if isinstance(self.scheme, MusclHancock) and self.pde_terms.is_set(
+        if isinstance(self.scheme, MUSCLHancock) and self.pde_terms.is_set(
             "diffusive_source"
         ):
             raise ValueError(

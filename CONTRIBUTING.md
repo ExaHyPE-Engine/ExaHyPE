@@ -117,5 +117,10 @@ Update the pages together with your changes.
 
 ## Styleguides
 
-- [Conventions](https://exahype.readthedocs.io/en/latest/getting-started/conventions.html): Follow the rules of the code.
-- [Contributing](https://exahype.readthedocs.io/en/latest/getting-started/contributing.html): Check, test and submit your change.
+- [Contributing](https://exahype.readthedocs.io/en/latest/developer-guide/contributing.html): Check and submit your change.
+- [General Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/general-conventions.html): Name, place and start your files.
+- [C++ Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/cpp-conventions.html): Write the code of the libraries and the applications.
+- [Python Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/python-conventions.html): Write the code generator and the scripts.
+- [Jinja2 Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/jinja2-conventions.html): Write C++ in Jinja2 templates.
+- [Text Conventions](https://exahype.readthedocs.io/en/latest/developer-guide/text-conventions.html): Write documentation strings, comments and messages.
+- [Unit Tests](https://exahype.readthedocs.io/en/latest/developer-guide/unit-tests.html): Write and run the tests of your change.

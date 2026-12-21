@@ -41,15 +41,15 @@ namespace {
 
 tarch::plotter::Format
 tarch::plotter::HDF5FileWriter::getFormat() const {
-  return Format::HDF5;
+  return tarch::plotter::Format::HDF5;
 }
 
 void
 tarch::plotter::HDF5FileWriter::write(
-  const Mesh&        mesh,
-  const std::string& outputDirectory,
-  const std::string& filename,
-  const double       time
+  const tarch::plotter::Mesh& mesh,
+  const std::string&          outputDirectory,
+  const std::string&          filename,
+  const double                time
 ) {
   validateMesh(mesh);
   createOutputDirectory(outputDirectory);
@@ -157,7 +157,7 @@ tarch::plotter::HDF5FileWriter::write(
       localNumberOfCells * classifyField(field.components).writtenComponents * realBytes
     );
   }
-  MeshArray<std::byte> scratch(scratchBytes);
+  tarch::plotter::MeshArray<std::byte> scratch(scratchBytes);
 
   // Every rank writes its rows at data to a dataset at offset. A dataset of zero rows stays absent.
   const auto writeDataset = [&](
@@ -303,11 +303,11 @@ tarch::plotter::HDF5FileWriter::write(
   }
 
   const auto writeFields = [&](
-                             const std::vector<Mesh::Field>& fields,
-                             const std::string&              group,
-                             const unsigned long long        localEntities,
-                             const unsigned long long        totalEntities,
-                             const unsigned long long        offsetEntities
+                             const std::vector<tarch::plotter::Mesh::Field>& fields,
+                             const std::string&                              group,
+                             const unsigned long long                        localEntities,
+                             const unsigned long long                        totalEntities,
+                             const unsigned long long                        offsetEntities
                            ) {
     for (const auto& field : fields) {
       const int     written                 = classifyField(field.components).writtenComponents;
@@ -360,10 +360,10 @@ tarch::plotter::HDF5FileWriter::write(
   }
   grid << "   </Geometry>\n";
   const auto writeAttributes = [&](
-                                 const std::vector<Mesh::Field>& fields,
-                                 const std::string&              centre,
-                                 const std::string&              group,
-                                 const unsigned long long        totalEntities
+                                 const std::vector<tarch::plotter::Mesh::Field>& fields,
+                                 const std::string&                              centre,
+                                 const std::string&                              group,
+                                 const unsigned long long                        totalEntities
                                ) {
     for (const auto& field : fields) {
       const FieldLayout layout = classifyField(field.components);
@@ -436,7 +436,7 @@ tarch::plotter::HDF5FileWriter::writeSeries(const std::filesystem::path& filePat
       << " <Domain>\n"
       << "  <Grid Name=\"TimeSeries\" GridType=\"Collection\" CollectionType=\"Temporal\">\n";
   for (const auto& snapshot : _snapshots) {
-    const std::string timeStamp = getExactTimeStamp(snapshot.time);
+    const std::string timeStamp = tarch::plotter::getExactTimeStamp(snapshot.time);
     out << "   <Grid Name=\"Step_" << timeStamp << "\" GridType=\"Uniform\">\n"
         << "    <Time Value=\"" << timeStamp << "\"/>\n"
         << snapshot.grid << "   </Grid>\n";

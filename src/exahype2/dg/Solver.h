@@ -128,7 +128,7 @@ public:
   [[nodiscard]] INLINE_METHOD const StatePool& getFaceStates() const;
   [[nodiscard]] INLINE_METHOD const FluxPool& getFaceFluxes() const;
   [[nodiscard]] INLINE_METHOD tarch::AllocatedBytes getAllocatedBytes() const;
-  [[nodiscard]] INLINE_METHOD int getNumberOfDoFs() const;
+  [[nodiscard]] INLINE_METHOD int getNumberOfDOFs() const;
   [[nodiscard]] INLINE_METHOD int getNumberOfCells(const peano4::CellConnectivity& cellConnectivity) const;
 
 protected:

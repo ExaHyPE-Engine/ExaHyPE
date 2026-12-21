@@ -12,7 +12,7 @@ namespace exahype2::particles {
     exahype2::particles::ParticleSet<NumberOfData>& particles,
     double                                          timeStamp,
     double                                          timeStepSize,
-    ErrorMeasurement&                               measurement,
+    exahype2::ErrorMeasurement&                     measurement,
     const typename SolverType::RuntimeParameters&   parameters
   );
 } // namespace exahype2::particles
