@@ -32,8 +32,8 @@ UNIT_TEST("The power of a scalar raises its base to the exponent") {
 - Check the results in a `THEN` block.
 - Continue a sequence of actions and checks with `AND_WHEN` and `AND_THEN`.
 
-Write every description as a sentence with a capital first letter. The report prints it after
-"Given:", "When:" and "Then:". Test only the public interface of the code.
+The report prints the descriptions after "Given:", "When:" and "Then:". For their wording, see
+[Text Conventions](text-conventions.md#messages).
 
 The test starts from the top again for every innermost block, so blocks next to each other never
 affect each other.
@@ -86,7 +86,7 @@ Rank 0 prints the report:
 
 ## Test Conventions
 
-- Call the public functions that an application calls.
+- Test only the public interface of the code: Call the public functions that an application calls.
 - Describe a grid through `peano4::sfc::ActiveCurve::SubdivisionFactor`. Your change also has to pass
   the tests of a build with `-DPEANO_WITH_SPACE_FILLING_CURVE=Hilbert`.
 - Compare host and device results with `VALIDATE_NUMERICAL_BUFFERS_EQUALS`.

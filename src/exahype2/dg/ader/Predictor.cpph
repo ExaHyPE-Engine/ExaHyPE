@@ -126,7 +126,7 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
     if constexpr (Linear::EvaluatePointSources) {
       static_assert(
         Derived::NumberOfPointSources > 0,
-        "A solver that evaluates point sources needs at least one point source."
+        "A solver that evaluates point sources needs at least one point source"
       );
       ASSERTION(pointSourceLocations != nullptr);
       int       pointSourceIndices[Derived::NumberOfPointSources];

@@ -19,7 +19,7 @@ INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool) :
   _entries(pool.getLocation()),
   _sendBuffer(pool.getLocation()),
   _receiveBuffer(pool.getLocation()) {
-  ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values.", pool.getChunkSize());
+  ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values", pool.getChunkSize());
 }
 
 template <typename T>
@@ -30,13 +30,13 @@ INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool, const peano4::Fa
   _entries(pool.getLocation()),
   _sendBuffer(pool.getLocation()),
   _receiveBuffer(pool.getLocation()) {
-  ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values.", pool.getChunkSize());
+  ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values", pool.getChunkSize());
 }
 
 namespace peano4 {
   template <typename T>
   INLINE_METHOD HaloExchange<T>::~HaloExchange() noexcept {
-    ASSERTION(not _inFlight, "Expected the last messages of a halo exchange to arrive before the exchange ends.");
+    ASSERTION(not _inFlight, "Expected the last messages of a halo exchange to arrive before the exchange ends");
   }
 } // namespace peano4
 
@@ -78,7 +78,7 @@ peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivit
       static_cast<std::size_t>(numberOfEntries) * static_cast<std::size_t>(_halfSize) * sizeof(T);
     if (bytes > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
       tarch::terminateWithError(
-        "The halo message to rank " + std::to_string(neighbour.rank) + " must fit into one MPI message."
+        "The halo message to rank " + std::to_string(neighbour.rank) + " must fit into one MPI message"
       );
     }
     _messages.push_back({neighbour.rank, firstEntry, numberOfEntries});
@@ -116,7 +116,7 @@ template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::post() {
   ASSERTION(not _inFlight);
-  ASSERTION(_tag != NoTag, "A halo exchange starts only after the grid lists its faces.");
+  ASSERTION(_tag != NoTag, "A halo exchange starts only after the grid lists its faces");
   ASSERTION(_messagesCompleted.load(std::memory_order_acquire));
   ASSERTION(_requests.size() == 2 * _messages.size(), _requests.size(), _messages.size());
   ASSERTION(

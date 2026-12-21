@@ -101,7 +101,7 @@ template <std::int64_t MaximumNumberOfTerms>
 template <int Divisor>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::roundQuotient() const {
-  static_assert(Divisor > 0, "A fixed-point quotient divides by a positive integer.");
+  static_assert(Divisor > 0, "A fixed-point quotient divides by a positive integer");
   constexpr std::uint64_t WideDivisor = Divisor;
   const bool              negative    = (_high >> 63) != 0;
   std::uint64_t           high        = _high;

@@ -103,7 +103,7 @@ peano4::MigrationExchange<T>::getNumberOfWorkItems(const std::size_t chunks, con
   const auto largestNumberOfChunks = static_cast<std::size_t>(std::numeric_limits<int>::max() / workItemsPerChunk);
   if (chunks > largestNumberOfChunks) {
     tarch::terminateWithError(
-      "A regrid fills at most " + std::to_string(largestNumberOfChunks) + " new cells per rank at once."
+      "A regrid fills at most " + std::to_string(largestNumberOfChunks) + " new cells per rank at once"
     );
   }
   return static_cast<int>(chunks) * workItemsPerChunk;
@@ -184,7 +184,7 @@ peano4::MigrationExchange<T>::postTransfers(
     constexpr auto    LargestMessage = static_cast<std::size_t>(std::numeric_limits<int>::max());
     if (sentValues * sizeof(T) > LargestMessage or receivedValues * sizeof(T) > LargestMessage) {
       tarch::terminateWithError(
-        "The migration message to rank " + std::to_string(rankTransfer.rank) + " must fit into one MPI message."
+        "The migration message to rank " + std::to_string(rankTransfer.rank) + " must fit into one MPI message"
       );
     }
     if (receivedValues > 0) {

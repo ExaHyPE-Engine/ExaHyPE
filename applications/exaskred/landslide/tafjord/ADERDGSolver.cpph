@@ -65,7 +65,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   if (not bathymetrySampler.covers("bathymetry", {x(0), x(1)})) {
     tarch::terminateWithError(
       "The bathymetry file '" + std::string(parameters.bathymetryFile) + "' has to cover the point ("
-      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain."
+      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain"
     );
   }
 

@@ -66,9 +66,9 @@ def analyse(
         if result.returncode != 0 and not unit_findings:
             lines = result.stderr.strip().splitlines()
             message = (
-                f'The clang-tidy run fails with "{lines[-1]}".'
+                f'The clang-tidy run fails with "{lines[-1]}"'
                 if lines
-                else "The clang-tidy run fails with empty output."
+                else "The clang-tidy run fails with empty output"
             )
             unit_findings = [Finding(path, 0, message)]
         findings.extend(unit_findings)
@@ -78,7 +78,7 @@ def analyse(
 def main() -> None:
     parser = build_parser(
         "Runs clang-tidy with the repository configuration on every translation unit of a CMake "
-        "build and on the headers it includes."
+        "build and on the headers it includes"
     )
     parser.add_argument(
         "--fix",
@@ -123,7 +123,7 @@ def main() -> None:
         print(error)
         sys.exit(2)
     print(
-        f"Applied the fixes of {len(set(findings))} diagnostics in {len(units)} translation units."
+        f"Applied the fixes of {len(set(findings))} diagnostics in {len(units)} translation units"
     )
 
 

@@ -50,7 +50,7 @@ PROBE_STYLES = (
 
 def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Plots the probe data of a CSV file over time."
+        description="Plots the probe data of a CSV file over time"
     )
     parser.add_argument("csv_path", help="Input CSV file")
     parser.add_argument(
@@ -127,7 +127,7 @@ def _validate_base_columns(
     data_columns = [column for column in header if column.startswith("data(")]
     if not data_columns:
         raise SystemExit(
-            f"ERROR: The CSV file {path} needs at least one data(*) column."
+            f"ERROR: The CSV file {path} needs at least one data(*) column"
         )
 
     if header[: len(BASE_COLUMNS_3D)] == list(BASE_COLUMNS_3D):
@@ -139,7 +139,7 @@ def _validate_base_columns(
     raise SystemExit(
         "ERROR: Unexpected CSV header in "
         f"{path}. Expected a probe header beginning with {BASE_COLUMNS_2D} "
-        f"or {BASE_COLUMNS_3D}, got {tuple(header)}."
+        f"or {BASE_COLUMNS_3D}, got {tuple(header)}"
     )
 
 
@@ -157,12 +157,12 @@ def _load_csv(path: Path) -> tuple[pd.DataFrame, list[str], list[str]]:
     if list(frame.columns) != expected_columns:
         raise SystemExit(
             "ERROR: Unexpected CSV columns in "
-            f"{path}. Expected {tuple(expected_columns)}, got {tuple(frame.columns)}."
+            f"{path}. Expected {tuple(expected_columns)}, got {tuple(frame.columns)}"
         )
 
     frame = frame.dropna(how="all")
     if frame.empty:
-        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row.")
+        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row")
 
     numeric_columns = expected_columns
     try:
@@ -206,7 +206,7 @@ def _select_probe(frame: pd.DataFrame, probe: tuple[int, int] | None) -> pd.Data
     ]
     if selected.empty:
         raise SystemExit(
-            f"ERROR: Probe ({probe[0]}, {probe[1]}) does not exist in the CSV file."
+            f"ERROR: Probe ({probe[0]}, {probe[1]}) does not exist in the CSV file"
         )
     return selected
 
@@ -320,7 +320,7 @@ def _configure_pgf():
 
     raise SystemExit(
         "ERROR: The PGF export needs a supported TeX engine. "
-        "Install one of xelatex, lualatex, or pdflatex."
+        "Install one of xelatex, lualatex, or pdflatex"
     )
 
 
@@ -358,7 +358,7 @@ def main():
         raise SystemExit(f"ERROR: Input CSV file not found: {csv_path}")
 
     if args.dpi <= 0:
-        raise SystemExit("ERROR: --dpi must be a positive integer.")
+        raise SystemExit("ERROR: --dpi must be a positive integer")
 
     frame, _base_columns, available_data_columns = _load_csv(csv_path)
     probe = tuple(args.probe) if args.probe is not None else None

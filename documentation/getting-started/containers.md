@@ -36,13 +36,25 @@ at `/exahype`:
 
 ```bash
 docker run -it -v ${PWD}:/exahype --rm --privileged ghcr.io/exahype-engine/<compiler>
+```
+
+To pass your GPUs into the container, add `--gpus=all`:
+
+```bash
 docker run -it -v ${PWD}:/exahype --rm --privileged --gpus=all ghcr.io/exahype-engine/<compiler>
+```
+
+To use JupyterLab, forward port 8888:
+
+```bash
 docker run -it -v ${PWD}:/exahype --rm --privileged -p 8888:8888 ghcr.io/exahype-engine/<compiler>
 ```
 
-The second line passes your GPUs into the container. The third one forwards port 8888 for JupyterLab.
-Start it inside the container with
-`jupyter lab --allow-root --port=8888 --no-browser --ip=0.0.0.0`.
+Then start JupyterLab inside the container:
+
+```bash
+jupyter lab --allow-root --port=8888 --no-browser --ip=0.0.0.0
+```
 
 The compiler images target `linux/amd64`. On a Mac with Apple silicon, use the native image
 `arm`. To run a compiler image there, add `--platform linux/amd64`, and Docker Desktop emulates it.
@@ -50,24 +62,19 @@ The compiler images target `linux/amd64`. On a Mac with Apple silicon, use the n
 ### Build the Images
 
 You rarely need this. It takes hours and needs root rights. Run the commands in the root of the
-checkout:
+checkout. Start with `base` and `spack`, because every image except `arm` builds on them:
 
 ```bash
 docker build -t ghcr.io/exahype-engine/base -f utilities/docker/Dockerfile.base .
 docker build -t ghcr.io/exahype-engine/spack -f utilities/docker/Dockerfile.spack .
-docker build -t ghcr.io/exahype-engine/gcc -f utilities/docker/Dockerfile.gcc .
-docker build -t ghcr.io/exahype-engine/intel -f utilities/docker/Dockerfile.intel .
-docker build -t ghcr.io/exahype-engine/nvidia -f utilities/docker/Dockerfile.nvidia .
-docker build -t ghcr.io/exahype-engine/amd -f utilities/docker/Dockerfile.amd .
-docker build -t ghcr.io/exahype-engine/llvm -f utilities/docker/Dockerfile.llvm .
-docker build -t ghcr.io/exahype-engine/arm -f utilities/docker/Dockerfile.arm .
-docker build -t ghcr.io/exahype-engine/exahype -f utilities/docker/Dockerfile.exahype .
-docker build -t ghcr.io/exahype-engine/tutorials -f utilities/docker/Dockerfile.tutorials .
-docker build -t ghcr.io/exahype-engine/applications -f utilities/docker/Dockerfile.applications .
 ```
 
-Keep this order, because the images build on each other: `base`, `spack`, the compiler images and
-`exahype`, then `tutorials` and `applications`. Only `arm` is independent.
+Then build the image that you need from the table above, such as `gcc`. Build `exahype` before
+`tutorials` or `applications`:
+
+```bash
+docker build -t ghcr.io/exahype-engine/<image> -f utilities/docker/Dockerfile.<image> .
+```
 
 ## Spack
 
@@ -94,11 +101,19 @@ If the last command prints `exahype2`, it worked.
 
 ### Install ExaHyPE
 
+Install ExaHyPE for the CPU:
+
 ```bash
-spack info exahype2
 spack install exahype2
+```
+
+Or install it for an NVIDIA GPU, here with the architecture `sm_80`:
+
+```bash
 spack install exahype2 +cuda cuda_arch=80 gpu_backend=native
 ```
+
+To see every version and variant first, run `spack info exahype2`.
 
 You get the branch `main` and the Python packages of `requirements.txt`. Run `spack load exahype2`
 before you build an application: This sets `PEANO_BUILD_DIR` to the installation and puts the
@@ -116,6 +131,17 @@ Python API on the `PYTHONPATH`.
 ```bash
 spack uninstall -y exahype2
 spack repo remove Peano
+```
+
+To free more disk space, remove all packages of your Spack installation that you did not install
+yourself and that nothing needs any more:
+
+```bash
 spack gc -y
+```
+
+Delete the downloads, build folders and caches of Spack as well:
+
+```bash
 spack clean -a
 ```

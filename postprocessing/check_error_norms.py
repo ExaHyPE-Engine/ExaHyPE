@@ -16,13 +16,13 @@ def parse_threshold(value: str) -> float:
     """Returns a non-negative threshold. An infinite threshold admits any finite value."""
     threshold = float(value)
     if math.isnan(threshold) or threshold < 0.0:
-        raise argparse.ArgumentTypeError("The threshold has to be non-negative.")
+        raise argparse.ArgumentTypeError("The threshold has to be non-negative")
     return threshold
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Checks an error-norm database against a threshold."
+        description="Checks an error-norm database against a threshold"
     )
     parser.add_argument("database", help="CSV file that an error measurement writes")
     parser.add_argument(
@@ -68,19 +68,19 @@ def main() -> None:
         print(f"Cannot read {args.database}: {error}")
         sys.exit(2)
     if not rows:
-        print(f"The database {args.database} must contain a measurement.")
+        print(f"The database {args.database} must contain a measurement")
         sys.exit(2)
     if args.column not in header:
         print(
             f"The column {args.column} must be one of the columns "
-            f"{', '.join(header)} of {args.database}."
+            f"{', '.join(header)} of {args.database}"
         )
         sys.exit(2)
 
     try:
         time, worst = worst_measurement(header, rows, args.column)
     except IndexError:
-        print(f"{args.database} has a row with a missing field.")
+        print(f"{args.database} has a row with a missing field")
         sys.exit(2)
     except ValueError as error:
         print(f"Cannot read {args.database}: {error}")
@@ -90,7 +90,7 @@ def main() -> None:
         f"threshold {args.threshold:e}"
     )
     if not worst <= args.threshold:
-        print(f"The {args.column} does not stay within the threshold.")
+        print(f"The {args.column} does not stay within the threshold")
         sys.exit(1)
 
 

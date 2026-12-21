@@ -1,7 +1,8 @@
 # Text Conventions
 
-Follow these conventions when you write a documentation string, a comment or a message in C++ or
-Python. The wording rules also apply to pages and pull requests.
+Follow these conventions when you write a documentation string, a comment or a message. They apply to
+all code in this repository: C++, Python, CMake, Jinja2 templates, shell scripts, CI workflows and
+Dockerfiles. The wording rules also apply to pages and pull requests.
 
 ## Wording
 
@@ -13,6 +14,13 @@ Write the way you would explain it to a colleague:
 - After the first mention, write "it" or "this". Cut what the reader can fill in, and keep what they need.
 - Ask "so what?" after each sentence. If the next one has to answer, merge the two or delete the first.
 - Write "This cell has zero particles", not "This cell has no particles".
+- Describe what the code does, never what it thinks: A function "receives" or "reads" a value and never
+  "sees", "knows" or "wants" it.
+- Use plain words in place of the names of the code in documentation strings, comments and messages.
+- Use full stops as usual in full sentences, documentation strings and comments, but never write one at
+  the end of a [message](#messages), whatever the language of the code. A message is any text that the
+  code prints or reports, such as a log line, an assertion, an exception, a help text or an `echo`.
+- Write dimensions as `2D` and `3D`.
 
 ## Documentation Strings
 
@@ -22,13 +30,10 @@ implements it differently. Delete a documentation string that repeats the code b
 getter or a setter only if you can say what it does beyond its name, and why.
 
 1. Describe the class or the function directly below.
-2. Write one sentence and end it with a full stop.
+2. Write one sentence.
 3. Start with a verb in the third person: `Returns` for a result, `Returns whether` for a yes-or-no
    result, the verb of the effect or of the task for everything else.
 4. Give the reason in the same sentence.
-5. Use plain words in place of the names of the code.
-6. Describe what the code does, never what it thinks: A function "receives" or "reads" a value and
-   never "sees", "knows" or "wants" it.
 
 | You Describe | Example |
 |---|---|
@@ -58,9 +63,7 @@ comment only if you find an answer. Say why the code does something or what brea
 | A reason | `Waits for every thread because the next cell of the team overwrites the scratch memory.` |
 | What breaks after a change | `Computing both halves separately would break the bitwise symmetry.` |
 
-Write one sentence, start it with a verb and put it directly above the code that it describes. Use plain
-words in place of the names of the code, and end the sentence with a full stop. Describe what the
-code does, never what it thinks, as in a documentation string.
+Write one sentence, start it with a verb and put it directly above the code that it describes.
 
 ## Messages
 
@@ -68,12 +71,12 @@ The place of a message decides how it starts:
 
 | Place | Opening | Example |
 |---|---|---|
-| `static_assert`, `#error` and the text of an assertion | `Expected` | `Expected an ADER-DG order from 0 to 15.` |
-| `tarch::terminateWithError`, a non-critical assertion and a Python exception | `Terminated because` | `Terminated because line 7 of the file 'particles.dat' contains 2 numbers. Write 3 numbers per line.` |
-| `LOG_ERROR`: An operation failed and the run continues | `Cannot` | `Cannot write the file 'trace.log'.` |
-| `LOG_WARNING`: The run continues in a different way than expected | `Detected` | `Detected more snapshots than time steps. The run writes one snapshot per time step.` |
-| `LOG_INFO` and `LOG_DEBUG`: A finished step | Past tense | `Read 12 particle positions from the file 'particles.dat'.` |
-| `LOG_INFO` and `LOG_DEBUG`: A step that starts now | The -ing form | `Writing the final snapshot.` |
+| `static_assert`, `#error` and the text of an assertion | `Expected` | `Expected an ADER-DG order from 0 to 15` |
+| `tarch::terminateWithError`, a non-critical assertion and a Python exception | `Terminated because` | `Terminated because line 7 of the file 'particles.dat' contains 2 numbers. Write 3 numbers per line` |
+| `LOG_ERROR`: An operation failed and the run continues | `Cannot` | `Cannot write the file 'trace.log'` |
+| `LOG_WARNING`: The run continues in a different way than expected | `Detected` | `Detected more snapshots than time steps. The run writes one snapshot per time step` |
+| `LOG_INFO` and `LOG_DEBUG`: A finished step | Past tense | `Read 12 particle positions from the file 'particles.dat'` |
+| `LOG_INFO` and `LOG_DEBUG`: A step that starts now | The -ing form | `Writing the final snapshot` |
 
 Build a message that stops the run from two sentences:
 
@@ -81,13 +84,12 @@ Build a message that stops the run from two sentences:
 2. The remedy: Say what the person has to change. Leave this sentence out if the person cannot
    change anything.
 
-Write for a person who sees only the terminal. Use plain words in place of the names of the code. Use
-full sentences, end them with a full stop and write dimensions as `2D` and `3D`. A log message of a
-Python script starts like the C++ message of the same severity.
+Write full sentences for a person who sees only the terminal. A log message of a Python script starts
+like the C++ message of the same severity.
 
-Four kinds of text end without a full stop:
+Four kinds of messages have a form of their own:
 
-| Text | Form | Example |
+| Message | Form | Example |
 |---|---|---|
 | A value with its label | `label: value` | `Cells: 71,953` |
 | A CMake message | The wording of CMake | `Using OpenMP offloading flags: ...` |

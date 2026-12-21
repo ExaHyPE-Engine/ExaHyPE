@@ -267,7 +267,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid.");
+      tarch::terminateWithError("The regrid of the test grid must change the grid");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());

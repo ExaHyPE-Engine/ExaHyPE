@@ -63,7 +63,7 @@ def tracer_extractor(
 
     if z is not None and len(positionIndexes) < 3:
         raise SystemExit(
-            'Command line argument "--z" expects three-dimensional data in {}.'.format(
+            'Command line argument "--z" expects three-dimensional data in {}'.format(
                 file_name
             )
         )
@@ -125,7 +125,7 @@ def plot_time_frequency_misfits(argv=None):
 
     parser = argparse.ArgumentParser(
         description="Plots the time-frequency misfits of one variable between two tracer CSV "
-        "databases."
+        "databases"
     )
     parser.add_argument(
         "--f1",
@@ -191,7 +191,7 @@ def plot_time_frequency_misfits(argv=None):
     if (min(dt2) < min(dt1)) or (max(dt2) > max(dt1)):
         warnings.warn(
             "The misfit uses only the time stamps of the second file inside the time "
-            "interval of the first file.",
+            "interval of the first file",
             UserWarning,
         )
         dt2, vx2 = zip(

@@ -91,7 +91,7 @@ missed. This PR fixes this.
 ### Commits
 
 Your commits disappear in the squash, but the reviewer still reads them. Write their messages like the
-title of a pull request: One line, imperative, without a full stop.
+title of a pull request.
 
 ### Continuous Integration
 

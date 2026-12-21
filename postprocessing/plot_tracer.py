@@ -17,7 +17,7 @@ def PlotTracer(argv=None):
     import matplotlib.pyplot as plt
 
     parser = argparse.ArgumentParser(
-        description="Plots one variable of one tracer over time from a tracer CSV database."
+        description="Plots one variable of one tracer over time from a tracer CSV database"
     )
     parser.add_argument(
         "--f",
@@ -91,7 +91,7 @@ def PlotTracer(argv=None):
 
     if args.z is not None and len(positionIndexes) < 3:
         raise SystemExit(
-            'Command line argument "--z" expects three-dimensional data in {}.'.format(
+            'Command line argument "--z" expects three-dimensional data in {}'.format(
                 args.file_name
             )
         )

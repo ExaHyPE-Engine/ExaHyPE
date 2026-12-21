@@ -31,7 +31,7 @@ FIX_COMMAND = "python3 -m postprocessing.apply_clang_format"
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Formats every C and C++ source file of the repository with clang-format."
+        description="Formats every C and C++ source file of the repository with clang-format"
     )
     add_common_arguments(parser)
     parser.add_argument(
@@ -64,7 +64,7 @@ def formatting_finding(
     formatted = result.stdout.decode("utf-8", errors="replace")
     style = f"the style in {os.path.basename(style_file)}"
     if result.returncode != 0 or formatted == original:
-        return Finding(path, 0, f"The formatting of the file differs from {style}.")
+        return Finding(path, 0, f"The formatting of the file differs from {style}")
     relative = os.path.relpath(path, root)
     diff = list(
         difflib.unified_diff(
@@ -75,7 +75,7 @@ def formatting_finding(
             n=1,
         )
     )
-    message = f"The formatting of this line differs from {style}.\n{diff_excerpt(diff)}"
+    message = f"The formatting of this line differs from {style}\n{diff_excerpt(diff)}"
     return Finding(path, first_changed_line(diff), message)
 
 
@@ -110,11 +110,11 @@ def main() -> None:
             findings, root, "formatting finding", len(files), "C and C++ file"
         )
         if findings:
-            print(f"Run {FIX_COMMAND} to apply the formatting.")
+            print(f"Run {FIX_COMMAND} to apply the formatting")
         sys.exit(2 if errors else status)
     formatted = sum(old != new for old, new in zip(before, file_digests(files)))
     total = counted(len(files), "C and C++ file")
-    print(f"Formatted {formatted} of {total}.")
+    print(f"Formatted {formatted} of {total}")
     sys.exit(2 if errors else 0)
 
 

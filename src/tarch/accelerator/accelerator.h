@@ -84,7 +84,7 @@ namespace tarch {
     tarch::MemoryLocation location,
     int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(To) == sizeof(From), "The source and the target of a copy need values of equal size.");
+    static_assert(sizeof(To) == sizeof(From), "The source and the target of a copy need values of equal size");
     tarch::accelerator::copyTo(to, from, count * sizeof(To), location, device);
   }
 
@@ -96,7 +96,7 @@ namespace tarch {
     tarch::MemoryLocation location,
     int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(From) == sizeof(To), "The source and the target of a copy need values of equal size.");
+    static_assert(sizeof(From) == sizeof(To), "The source and the target of a copy need values of equal size");
     tarch::accelerator::copyFrom(from, to, count * sizeof(From), location, device);
   }
 } // namespace tarch

@@ -510,7 +510,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
   [[maybe_unused]] Terms&                       terms,
   const typename SolverType::RuntimeParameters& parameters
 ) {
-  static_assert(not EvaluateDiffusiveSource, "The limited linear reconstruction cannot add a diffusive source term.");
+  static_assert(not EvaluateDiffusiveSource, "The limited linear reconstruction cannot add a diffusive source term");
 
   constexpr int  NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   constexpr bool StoresTerms  = Terms::Lookahead > 0;

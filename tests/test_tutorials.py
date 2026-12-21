@@ -30,7 +30,7 @@ def build_cells(notebook):
             cells.append("".join(cell["source"]))
             if "generate_and_build(" in cells[-1]:
                 return cells
-    raise ValueError(f"{notebook} calls generate_and_build() in none of its cells.")
+    raise ValueError(f"{notebook} calls generate_and_build() in none of its cells")
 
 
 if __name__ == "__main__":

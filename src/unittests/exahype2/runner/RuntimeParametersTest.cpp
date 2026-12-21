@@ -46,7 +46,7 @@ namespace {
       / std::filesystem::path("parameter-table-" + testRunIdentifier + "-" + std::to_string(counter++) + ".json");
     std::ofstream output(path);
     if (not output.is_open()) {
-      tarch::terminateWithError("The test cannot create the temporary file '" + path.string() + "'.");
+      tarch::terminateWithError("The test cannot create the temporary file '" + path.string() + "'");
     }
     output << content;
     return path.string();
@@ -389,7 +389,7 @@ UNIT_TEST("The table usage lists every entry with its default") {
         VALIDATE(usage.find("--name <string> (default: <none>)") != std::string::npos);
         VALIDATE(usage.find("--offset <double[2]> (default: 0,0)") != std::string::npos);
         VALIDATE(usage.find("--flags <bool[3]> (default: false,false,false)") != std::string::npos);
-        VALIDATE(usage.find("Array values are comma-separated.") != std::string::npos);
+        VALIDATE(usage.find("Array values are comma-separated") != std::string::npos);
         VALIDATE(emptyUsage.find("<none>") != std::string::npos);
       }
     }

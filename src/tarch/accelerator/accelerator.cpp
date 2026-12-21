@@ -122,7 +122,7 @@ tarch::accelerator::getNumberOfHostTasks(
 void
 tarch::accelerator::reportMissingTaskloopSupportOnce() {
   if (not loggedMissingTaskloopSupport.exchange(true, std::memory_order_relaxed)) {
-    LOG_WARNING("The compiler does not support OpenMP taskloops. The parallel loops run slower.");
+    LOG_WARNING("The compiler does not support OpenMP taskloops. The parallel loops run slower");
   }
 }
 

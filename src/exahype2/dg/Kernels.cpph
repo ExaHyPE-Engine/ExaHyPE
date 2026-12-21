@@ -340,7 +340,7 @@ exahype2::dg::applyBoundaryConditions(
   ASSERTION(faceNumber >= 0 and faceNumber < 2 * DIMENSIONS, faceNumber);
 
   if constexpr (not exahype2::terms::HasBoundaryConditions<Derived, ComputePrecision>) {
-    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis.", faceNumber);
+    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis", faceNumber);
   } else {
     const int direction = faceNumber % DIMENSIONS;
 

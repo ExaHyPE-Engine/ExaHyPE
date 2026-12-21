@@ -136,6 +136,9 @@ Open it to find the cells where it happened, then check these points:
 - Do your boundary conditions set every variable of the outer state?
 - Is the factor of `exahype2.TimeStepping.Adaptive` too large? Most finite-volume examples use 0.5.
 
+Do you see `Terminated because the maximum eigenvalue is not finite or negative in a cell` instead? Then
+your solution or your maximum eigenvalue became invalid, for example NaN. Check the same points.
+
 Does your ADER-DG solver fail at a shock or a steep front? Add the subcell limiter. It finds the
 cells where the new solution is unphysical or oscillates, and recomputes them with a finite-volume
 scheme on subcells:

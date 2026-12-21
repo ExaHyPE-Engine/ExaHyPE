@@ -513,7 +513,7 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::advanceSubcell
 ) {
   static_assert(
     Reconstruct::HaloSize == Derived::Reconstruction::HaloSize,
-    "The fallback reconstruction of the limiter needs the halo width of the primary reconstruction."
+    "The fallback reconstruction of the limiter needs the halo width of the primary reconstruction"
   );
   static_cast<void>(SubgridScheme<Reconstruct>::update(
     subcells,

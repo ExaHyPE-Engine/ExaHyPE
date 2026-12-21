@@ -95,7 +95,7 @@ def render_stub_definition(term, precision, dictionary):
         precision,
         dictionary,
         "",
-        'tarch::terminateWithError("The solver {} must define the PDE term {}.");'.format(
+        'tarch::terminateWithError("The solver {} must define the PDE term {}");'.format(
             dictionary["SOLVER_NAME"], term.cpp
         ),
     )
@@ -502,7 +502,7 @@ class PDETerms:
         for name, value in pde_terms.items():
             if name not in self._table:
                 raise ValueError(
-                    "The solver family supports the PDE terms {} only (got '{}').".format(
+                    "The solver family supports the PDE terms {} only (got '{}')".format(
                         ", ".join(sorted(self._table)), name
                     )
                 )
@@ -512,7 +512,7 @@ class PDETerms:
                 self._values[name] = value
             else:
                 raise TypeError(
-                    "The PDE term '{}' expects True, False, None or a C++ body (got {!r}).".format(
+                    "The PDE term '{}' expects True, False, None or a C++ body (got {!r})".format(
                         name, value
                     )
                 )
@@ -646,7 +646,7 @@ class PDETerms:
                     for argument in term.concept_arguments
                 )
                 blocks.append(
-                    'static_assert(\n  ::exahype2::terms::{}<{}{}>,\n  "The solver {} must define the PDE term {} as a static function with the expected signature."\n);'.format(
+                    'static_assert(\n  ::exahype2::terms::{}<{}{}>,\n  "The solver {} must define the PDE term {} as a static function with the expected signature"\n);'.format(
                         term.concept,
                         solver,
                         arguments,

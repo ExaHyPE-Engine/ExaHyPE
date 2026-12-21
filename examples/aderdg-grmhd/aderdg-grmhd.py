@@ -18,7 +18,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="Show this help message and continue with project help.",
+        help="Show this help message and continue with project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=None)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=6)
@@ -102,7 +102,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != dimensions:
-    raise ValueError(f"The scenario {args.scenario} runs in {dimensions}D only.")
+    raise ValueError(f"The scenario {args.scenario} runs in {dimensions}D only")
 
 solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

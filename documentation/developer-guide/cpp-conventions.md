@@ -20,13 +20,13 @@ and folders, see [General Conventions](general-conventions.md). For comments and
   documentation.
 - Give every formal parameter a name, also in declarations, lambdas, function-pointer types and
   template parameter lists.
-- Write dimensions as `2D` and `3D` in prose, identifiers and targets, as in `ExaHyPERelease3D`.
+- Write dimensions as `2D` and `3D` in identifiers and targets as well, as in `ExaHyPERelease3D`.
 
 ## Layout
 
 - Format every file with the repository's `.clang-format`. It indents with two spaces and ends a
-  line at 120 characters. Use the clang-format version that `requirements.txt` pins:
-  `pip install -r requirements.txt` installs it into your virtual environment.
+  line at 120 characters. For the script, see
+  [Contributing](contributing.md#formatting-and-static-analysis).
 - Put every body of an `if`, an `else` and a loop in braces. Open the brace on the line of the
   statement. Put a space after `if`, `for`, `while` and `switch`.
 - Write `not`, `and` and `or` in place of `!`, `&&` and `||`, also in preprocessor lines.
@@ -48,9 +48,9 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 - Declare a class inside its namespace block in the header. Define it outside the block with its
   full name, as `struct peano4::RefinementRequest {`. Treat free functions in the same way. In a
   `.cpp`, open only an anonymous namespace block.
-- Declare an inline function in the `.h` and define it in the matching `.cpph`. Mark both with
-  `INLINE_METHOD`, and with `GPU_CALLABLE_METHOD` when a kernel calls the function. This includes
-  functions that launch `parallelFor` or `parallelReduce`.
+- Mark the declaration and the definition of an inline function with `INLINE_METHOD`, and with
+  `GPU_CALLABLE_METHOD` when a kernel calls it. This includes functions that launch `parallelFor` or
+  `parallelReduce`.
 - Create a `.cpp` only when it defines something.
 - Start an include path at `src`, and never use `../`. Only a `.cpp` includes its own header without
   a path.
@@ -95,13 +95,12 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 
 ## Failures and Assertions
 
-- Call `tarch::terminateWithError()` from `tarch/Termination.h` on an unrecoverable failure, in place
-  of a C++ exception.
-- Check every precondition, invariant and postcondition with `ASSERTION` from `tarch/Assertions.h`:
-  Index ranges, matching sizes, caller states and finite or non-negative values.
+- Call `tarch::terminateWithError()` on an unrecoverable failure, in place of a C++ exception.
+- Check every precondition, invariant and postcondition with `ASSERTION`: Index ranges, matching
+  sizes, caller states and finite or non-negative values.
 - Run every test and every application in all three build modes. All of them have to pass.
 
-For the macros and the build modes, see [Logging and Assertions](logging-and-assertions.md).
+For the headers, the macros and the build modes, see [Logging and Assertions](logging-and-assertions.md).
 
 ## Layers, Backends and Solver Families
 

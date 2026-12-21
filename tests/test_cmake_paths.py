@@ -39,10 +39,10 @@ def main():
     backslashes = count_backslashes()
     if backslashes:
         print(
-            f"The CMakeLists.txt of a Windows project contains {backslashes} backslashes."
+            f"The CMakeLists.txt of a Windows project contains {backslashes} backslashes"
         )
         sys.exit(1)
-    print("The CMakeLists.txt of a Windows project contains forward slashes only.")
+    print("The CMakeLists.txt of a Windows project contains forward slashes only")
 
 
 if __name__ == "__main__":

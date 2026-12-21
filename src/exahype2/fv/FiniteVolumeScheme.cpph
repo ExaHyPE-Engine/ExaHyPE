@@ -154,7 +154,7 @@ exahype2::fv::solveRiemannProblemOnVolumeFace(
   const int  faceIndex        = isBoundaryFace ? patchFace : normal;
   static_assert(
     exahype2::terms::HasRiemannSolver<SolverType, ComputePrecision>,
-    "The finite-volume solver expects a Riemann solver."
+    "The finite-volume solver expects a Riemann solver"
   );
   return SolverType::solveRiemannProblem(
     QL,
@@ -223,7 +223,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::applyBoundaryCondit
   ASSERTION(faceNumber >= 0 and faceNumber < peano4::FacesPerCell, faceNumber);
   ASSERTION(tangentialVolume >= 0 and tangentialVolume < VolumesPerLayer, tangentialVolume, faceNumber);
   if constexpr (not exahype2::terms::HasBoundaryConditions<Derived, StoragePrecision>) {
-    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis.", faceNumber);
+    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis", faceNumber);
   } else {
     const int  normal     = faceNumber % DIMENSIONS;
     const auto volumeSize = exahype2::fv::getVolumeSize(cellSize, PatchSize);
@@ -354,7 +354,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateHalo(
 ) {
   static_assert(
     std::is_floating_point_v<StoragePrecision>,
-    "The finite-volume solver supports floating-point values only."
+    "The finite-volume solver supports floating-point values only"
   );
   ASSERTION(side == 0 or side == 1, side);
   ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
@@ -486,7 +486,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictHalo(
 ) {
   static_assert(
     std::is_floating_point_v<StoragePrecision>,
-    "The finite-volume solver supports floating-point values only."
+    "The finite-volume solver supports floating-point values only"
   );
   ASSERTION(side == 0 or side == 1, side);
 
@@ -569,7 +569,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictVolume(
 ) {
   static_assert(
     std::is_floating_point_v<StoragePrecision>,
-    "The finite-volume solver supports floating-point values only."
+    "The finite-volume solver supports floating-point values only"
   );
   constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
   constexpr int ChildrenPerCell   = peano4::ChildrenPerCell;
@@ -863,7 +863,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::sweep(
   constexpr int Values    = VolumesPerPatch * NumberOfData;
   static_assert(
     Terms::Lookahead == 0 or Terms::Lookahead == Lookahead,
-    "The finite-volume terms read ahead by one layer of volumes or not at all."
+    "The finite-volume terms read ahead by one layer of volumes or not at all"
   );
   // The ring and the scratch live on the stack while they fit SweepStackBytes and on the heap
   // otherwise. Two objects keep them apart and a store into one never aliases a load from the other.

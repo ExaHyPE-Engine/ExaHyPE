@@ -63,12 +63,12 @@ class Solver(exahype2.solver.Solver):
         if basis not in (GaussLegendreBasis, GaussLobattoBasis):
             raise ValueError(
                 "The Runge-Kutta DG solver supports the bases exahype2.dg.GaussLegendre and "
-                "exahype2.dg.GaussLobatto only."
+                "exahype2.dg.GaussLobatto only"
             )
         if isinstance(dg_order, bool) or not isinstance(dg_order, int) or dg_order < 0:
             raise ValueError(
                 "The Runge-Kutta DG solver expects a non-negative integer dg_order "
-                "(got {!r}).".format(dg_order)
+                "(got {!r})".format(dg_order)
             )
         if (
             isinstance(rk_order, bool)
@@ -78,7 +78,7 @@ class Solver(exahype2.solver.Solver):
         ):
             raise ValueError(
                 "The Runge-Kutta DG solver expects an integer rk_order from {} to {} "
-                "(got {!r}).".format(
+                "(got {!r})".format(
                     MIN_RUNGE_KUTTA_ORDER, MAX_RUNGE_KUTTA_ORDER, rk_order
                 )
             )
@@ -112,22 +112,22 @@ class Solver(exahype2.solver.Solver):
         super()._validate()
         if self._is_linear and self.pde_terms.is_set("diffusive_flux"):
             raise ValueError(
-                "The linear Runge-Kutta DG solver cannot add a diffusive flux."
+                "The linear Runge-Kutta DG solver cannot add a diffusive flux"
             )
         if not self._is_linear and self.pde_terms.is_set("material_parameters"):
             raise ValueError(
                 "The Runge-Kutta DG solver supports material parameters with linear kernels "
-                "only."
+                "only"
             )
         if self.pde_terms.is_set("flux") and self.pde_terms.is_set("diffusive_flux"):
             raise ValueError(
-                "A solver takes either the flux or the diffusive_flux PDE term."
+                "A solver takes either the flux or the diffusive_flux PDE term"
             )
         if not self.pde_terms.is_set("riemann_solver") and not self.pde_terms.is_set(
             "max_eigenvalue"
         ):
             raise ValueError(
-                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term.".format(
+                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term".format(
                     self._name
                 )
             )

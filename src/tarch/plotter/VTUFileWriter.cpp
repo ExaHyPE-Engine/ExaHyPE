@@ -69,7 +69,7 @@ namespace {
           Z_DEFAULT_COMPRESSION
         );
         if (status != Z_OK) {
-          tarch::terminateWithError("Zlib cannot compress the plot data '" + array.name + "'.");
+          tarch::terminateWithError("Zlib cannot compress the plot data '" + array.name + "'");
         }
         compressedBlock.resize(compressedBytes);
         compressedBlock.shrink_to_fit();
@@ -121,7 +121,7 @@ void
 tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const std::filesystem::path& filePath) {
   std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   const bool        writeDouble = getDoublePrecisionOutput();
@@ -266,7 +266,7 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }
 
@@ -278,7 +278,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
 ) {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   const std::string realTypeName = getDoublePrecisionOutput() ? "Float64" : "Float32";
@@ -318,7 +318,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }
 
@@ -326,7 +326,7 @@ void
 tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   out << "<?xml version=\"1.0\"?>\n"
@@ -342,6 +342,6 @@ tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) c
       << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }

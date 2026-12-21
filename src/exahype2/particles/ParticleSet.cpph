@@ -609,7 +609,7 @@ exahype2::particles::ParticleSet<NumberOfData>::placeParticles(
     if (globalPlaced != totalLeaving) {
       tarch::terminateWithError(
         "Particles must stay inside the domain. " + std::to_string(totalLeaving - globalPlaced) + " of "
-        + std::to_string(totalLeaving) + " moving particles leave it."
+        + std::to_string(totalLeaving) + " moving particles leave it"
       );
     }
   }

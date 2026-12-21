@@ -391,7 +391,7 @@ exahype2::dg::differentiateAlongAxis(
 
   static_assert(
     NumberOfEntries % PEANO_WITH_SIMDLEN == 0,
-    "A derivative along an axis runs over a number of entries that fills whole vectors."
+    "A derivative along an axis runs over a number of entries that fills whole vectors"
   );
   ASSERTION(resultStride >= NumberOfEntries and valueStride >= NumberOfEntries, resultStride, valueStride);
   ASSERTION(
@@ -719,8 +719,8 @@ exahype2::dg::projectLinesAlongAxis(
   constexpr int Pairs         = InputDOFs / 2;
   constexpr int ValuesPerItem = Item == exahype2::dg::ProjectionItem::Line ? ValuesPerDOF : 1;
   constexpr int ItemsPerLine  = ValuesPerDOF / ValuesPerItem;
-  static_assert(Axis >= 0 and Axis < Dimensions, "A projection runs along an axis of the field.");
-  static_assert(((ProjectedAxes >> Axis) & 1) == 0, "A projection runs along every axis at most once.");
+  static_assert(Axis >= 0 and Axis < Dimensions, "A projection runs along an axis of the field");
+  static_assert(((ProjectedAxes >> Axis) & 1) == 0, "A projection runs along every axis at most once");
   ASSERTION(source != nullptr and matrix != nullptr);
   ASSERTION(firstItem >= 0 and itemStride > 0, firstItem, itemStride);
 
@@ -884,7 +884,7 @@ exahype2::dg::projectTensorProductStage(
   const int                                                                      firstItem,
   const int                                                                      itemStride
 ) {
-  static_assert(Dimensions >= 1 and Dimensions <= 3, "The projection of nodal values supports 1D, 2D and 3D only.");
+  static_assert(Dimensions >= 1 and Dimensions <= 3, "The projection of nodal values supports 1D, 2D and 3D only");
   constexpr int In            = InputDOFs;
   constexpr int Out           = OutputDOFs;
   constexpr int Values        = ValuesPerDOF;

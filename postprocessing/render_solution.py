@@ -522,7 +522,7 @@ def build_parser() -> argparse.ArgumentParser:
     default_jobs = max(1, os.cpu_count() or 1)
     parser = argparse.ArgumentParser(
         description="Renders ExaHyPE 2 / Peano 4 plotter output (VTKHDF, HDF5/XDMF, "
-        "NetCDF/UGRID or VTU) to image files."
+        "NetCDF/UGRID or VTU) to image files"
     )
     parser.add_argument(
         "input",
@@ -902,12 +902,12 @@ def show_solution(
     first = source.snapshot(0)
     if first.points.shape[1] >= 3 and regular_grid(first) is None:
         raise ValueError(
-            "This looks like a 3D mesh. Use show_solution_3D() to slice through it."
+            "This looks like a 3D mesh. Use show_solution_3D() to slice through it"
         )
     if show_edges and regular_grid(first) is None and first.num_cells > LARGE_MESH:
         raise ValueError(
             f"The plot draws an irregular mesh of at most {LARGE_MESH:,} cells. This mesh "
-            f"has {first.num_cells:,} cells. Use a coarser mesh or fewer snapshots."
+            f"has {first.num_cells:,} cells. Use a coarser mesh or fewer snapshots"
         )
 
     cache: dict[tuple[str, int], bytes] = {}

@@ -73,19 +73,19 @@ namespace {
     for (std::size_t field = 0; field < fields.size(); field++) {
       const std::string& name = fields[field].name;
       if (name.empty()) {
-        tarch::terminateWithError("A plot field needs a name.");
+        tarch::terminateWithError("A plot field needs a name");
       }
 
       const std::size_t illegalPosition = name.find_first_of(IllegalCharacters);
       if (illegalPosition != std::string::npos) {
         tarch::terminateWithError(
-          "A plot field name cannot contain whitespace, quotes, '<', '>', '&', '/' or '\\' (got '" + name + "')."
+          "A plot field name cannot contain whitespace, quotes, '<', '>', '&', '/' or '\\' (got '" + name + "')"
         );
       }
 
       for (std::size_t otherField = 0; otherField < field; otherField++) {
         if (fields[otherField].name == name) {
-          tarch::terminateWithError("The plot field name '" + name + "' may appear once only.");
+          tarch::terminateWithError("The plot field name '" + name + "' may appear once only");
         }
       }
     }
@@ -156,7 +156,7 @@ tarch::plotter::FileWriter::createOutputDirectory(const std::string& outputDirec
     std::filesystem::create_directories(outputDirectory, filesystemError);
     if (filesystemError) {
       tarch::terminateWithError(
-        "The plotter cannot create the output directory '" + outputDirectory + "'. " + filesystemError.message() + "."
+        "The plotter cannot create the output directory '" + outputDirectory + "'. " + filesystemError.message()
       );
     }
   }

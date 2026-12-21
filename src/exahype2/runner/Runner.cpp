@@ -215,7 +215,7 @@ exahype2::runner::Runner::getStepName(const Step step) {
   case Step::DynamicAMR:
     return PhaseName::DynamicAMR;
   }
-  tarch::terminateWithError("Terminated because the run reached an undefined step.");
+  tarch::terminateWithError("Terminated because the run reached an undefined step");
 }
 
 int
@@ -255,7 +255,7 @@ exahype2::runner::Runner::launch(
       }
       tarch::terminateWithError(
         "Terminated because the configuration file '" + parameters.getConfigFilePath() + "' contains unknown keys ("
-        + joined + "). Use the options that --help lists."
+        + joined + "). Use the options that --help lists"
       );
     }
   }
@@ -270,7 +270,7 @@ exahype2::runner::Runner::launch(
     }
     tarch::terminateWithError(
       "Terminated because the command line contains unknown arguments (" + unrecognised
-      + "). Use the options that --help lists."
+      + "). Use the options that --help lists"
     );
   }
 
@@ -301,7 +301,7 @@ exahype2::runner::Runner::launch(
     if (outputDirectoryError) {
       tarch::terminateWithError(
         "Terminated because the output directory '" + outputDirectory + "' cannot be created ("
-        + outputDirectoryError.message() + "). Choose another directory with --outputPath."
+        + outputDirectoryError.message() + "). Choose another directory with --outputPath"
       );
     }
     const auto      outputGitignore = std::filesystem::path(outputDirectory) / ".gitignore";
@@ -310,7 +310,7 @@ exahype2::runner::Runner::launch(
     if (outputGitignoreError) {
       tarch::terminateWithError(
         "Terminated because the file '" + outputGitignore.string() + "' cannot be checked ("
-        + outputGitignoreError.message() + "). Choose another directory with --outputPath."
+        + outputGitignoreError.message() + "). Choose another directory with --outputPath"
       );
     }
     if (not outputGitignoreExists) {
@@ -318,7 +318,7 @@ exahype2::runner::Runner::launch(
       if (not gitignore) {
         tarch::terminateWithError(
           "Terminated because the file '" + outputGitignore.string()
-          + "' cannot be created. Choose another directory with --outputPath."
+          + "' cannot be created. Choose another directory with --outputPath"
         );
       }
       gitignore << "*\n";
@@ -638,7 +638,7 @@ exahype2::runner::Runner::constructGrid() {
   if (not settled) {
     tarch::terminateWithError(
       "Terminated because the grid still changes after " + std::to_string(MaximumMeshUpdateSteps)
-      + " construction steps. Check the refinement criterion of the solvers."
+      + " construction steps. Check the refinement criterion of the solvers"
     );
   }
   constructionWatch.stop();
@@ -670,7 +670,7 @@ exahype2::runner::Runner::initialiseGrid() {
     tarch::terminateWithError(
       "Terminated because the grid still changes after " + std::to_string(MaximumInitialisationRounds)
       + " initialisation rounds. Check that the refinement criterion never refines and erases the same cells in turn "
-        "and that it requests levels between -lmin and -lmax."
+        "and that it requests levels between -lmin and -lmax"
     );
   }
   const std::string summary = "Grid Initialised " + exahype2::runner::Format::getWallClock(elapsedSeconds) + " · "
@@ -759,7 +759,7 @@ exahype2::runner::Runner::applyMeshUpdates() {
     tarch::terminateWithError(
       "Terminated because the grid still changes after " + std::to_string(MaximumMeshUpdateSteps)
       + " regrid steps at t = " + exahype2::runner::Format::getScientific(_callbacks.getMinTimeStamp())
-      + ". Check the refinement criterion of the solvers."
+      + ". Check the refinement criterion of the solvers"
     );
   }
 }
@@ -992,7 +992,7 @@ exahype2::runner::Runner::runTimeLoop() {
       nextPlotAtStep += stepPlotInterval;
       if (nextPlotAtStep <= static_cast<double>(completedTimeSteps)) {
         if (isGlobalMaster) {
-          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step.");
+          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step");
         }
         nextPlotAtStep = static_cast<double>(completedTimeSteps) + 1.0;
       }
@@ -1008,12 +1008,12 @@ exahype2::runner::Runner::runTimeLoop() {
       nextMaxPlot += snapshotInterval;
       if (nextMinPlot < minStamp) {
         if (isGlobalMaster) {
-          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step.");
+          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step");
         }
         nextMinPlot = minStamp + snapshotInterval;
       } else if (nextMaxPlot < maxStamp) {
         if (isGlobalMaster) {
-          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step.");
+          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step");
         }
         nextMaxPlot = maxStamp + snapshotInterval;
       }

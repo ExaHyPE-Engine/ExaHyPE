@@ -56,7 +56,7 @@ tutorials::exahype2::limiting::ADERDGSolver::mapDMPObservables(
 ) {
   static_assert(
     NumberOfObservables == Pressure + 1,
-    "Expected 4 observables for the discrete maximum principle in 2D and 5 in 3D."
+    "Expected 4 observables for the discrete maximum principle in 2D and 5 in 3D"
   );
 
   const double inverseDensity = flooredInverseDensity(Q);

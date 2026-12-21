@@ -26,7 +26,7 @@ NOT_A_PAGE = {
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(description="Builds the ExaHyPE documentation.")
+    parser = argparse.ArgumentParser(description="Builds the ExaHyPE documentation")
     parser.add_argument(
         "--output",
         type=Path,
@@ -70,7 +70,7 @@ def run_doxygen():
     doxygen = shutil.which("doxygen")
     if doxygen is None:
         print(
-            "Cannot find Doxygen. Building the site without the C++ reference.",
+            "Cannot find Doxygen. Building the site without the C++ reference",
             flush=True,
         )
         return 0
@@ -83,13 +83,13 @@ def run_doxygen():
     if warnings > 0:
         print(
             f"Terminated because Doxygen reported {warnings} warnings. "
-            f"Fix the warnings in the file '{log}'.",
+            f"Fix the warnings in the file '{log}'",
             flush=True,
         )
     elif status != 0:
         print(
             f"Terminated because Doxygen failed with the exit status {status}. "
-            "Read the Doxygen output above.",
+            "Read the Doxygen output above",
             flush=True,
         )
     return status

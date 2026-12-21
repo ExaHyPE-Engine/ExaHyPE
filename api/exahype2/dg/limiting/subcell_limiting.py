@@ -35,32 +35,32 @@ class SubcellLimiting:
         equation 23).
         """
         if self.subcell_limiter_is_enabled:
-            raise RuntimeError("A solver takes one subcell limiter only.")
+            raise RuntimeError("A solver takes one subcell limiter only")
         if not isinstance(scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
                 "The subcell limiter supports the schemes exahype2.fv.Godunov() and "
-                "exahype2.fv.MUSCLHancock() only."
+                "exahype2.fv.MUSCLHancock() only"
             )
         if self.precision.storage not in ("float", "double"):
             raise ValueError(
-                "The subcell limiter supports float and double solution storage only."
+                "The subcell limiter supports float and double solution storage only"
             )
         subcells_per_axis = 2 * self._order + 1
         if scheme.halo_width > subcells_per_axis:
             raise ValueError(
                 "The subcell scheme's halo width ({}) must not exceed the {} "
                 "subcells per axis. Increase the order or choose a scheme with a narrower "
-                "stencil.".format(scheme.halo_width, subcells_per_axis)
+                "stencil".format(scheme.halo_width, subcells_per_axis)
             )
         if number_of_dmp_observables < 0:
             raise ValueError(
                 "The subcell limiter expects a non-negative number of "
-                "discrete-maximum-principle observables."
+                "discrete-maximum-principle observables"
             )
         if dmp_relaxation_parameter < 0.0 or dmp_differences_scaling < 0.0:
             raise ValueError(
                 "The subcell limiter expects non-negative relaxation parameters of the "
-                "discrete maximum principle."
+                "discrete maximum principle"
             )
 
         self._subcell_limiter_scheme = scheme
@@ -81,18 +81,18 @@ class SubcellLimiting:
         ):
             raise ValueError(
                 "The subcell limiter needs the physical_admissibility PDE term or a positive "
-                "number of DMP observables."
+                "number of DMP observables"
             )
         if self._subcell_limiter_uses_dmp and not self.pde_terms.is_set(
             "dmp_observables"
         ):
             raise ValueError(
-                "A discrete maximum principle needs the dmp_observables PDE term."
+                "A discrete maximum principle needs the dmp_observables PDE term"
             )
         if getattr(self, "_initialise_patches", False):
             raise ValueError(
                 "The subcell limiter needs the pointwise initial condition and cannot work "
-                "with initialise_patches=True."
+                "with initialise_patches=True"
             )
 
     def _subcell_limiter_includes(self):

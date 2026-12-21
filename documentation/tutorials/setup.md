@@ -31,22 +31,31 @@ with Apple silicon, run the image through emulation with
 ## Route B: A Build from Source
 
 You need a C++20 compiler, CMake 3.31 or newer, Python 3.11 or newer, MPI and a parallel HDF5.
-Install them with the package manager of your system:
+Install them with the package manager of your system.
+
+On Ubuntu and Debian, the parallel NetCDF lives beside the system libraries, so CMake needs its path:
 
 ```bash
-# Ubuntu and Debian. The parallel NetCDF lives beside the system libraries. Run
-# export NETCDF_DIR=/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/netcdf/mpi before cmake.
 sudo apt-get install build-essential cmake python3-venv libopenmpi-dev libhdf5-openmpi-dev libnetcdf-mpi-dev
+export NETCDF_DIR=/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/netcdf/mpi
+```
 
-# Fedora and RHEL
+On Fedora and RHEL:
+
+```bash
 sudo dnf install gcc-c++ cmake openmpi-devel hdf5-openmpi-devel netcdf-openmpi-devel
+```
 
-# macOS with Homebrew. Homebrew builds NetCDF against its serial HDF5. Pass
-# -DPEANO_WITH_NETCDF=OFF -DOpenMP_ROOT=$(brew --prefix libomp) to cmake.
+On macOS with Homebrew:
+
+```bash
 brew install cmake libomp open-mpi hdf5-mpi
 ```
 
-Then clone, build and start JupyterLab:
+Homebrew builds NetCDF against its serial HDF5. On macOS, replace `cmake ..` below with
+`cmake .. -DPEANO_WITH_NETCDF=OFF -DOpenMP_ROOT=$(brew --prefix libomp)`.
+
+Then clone, build and start JupyterLab in the same terminal:
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/ExaHyPE-Engine/ExaHyPE.git

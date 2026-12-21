@@ -223,9 +223,7 @@ tarch::tasking::spawnTask(
     runAndDelete(task);
   } else {
     if (not loggedConservativeSpawnTaskFallback.exchange(true, std::memory_order_relaxed)) {
-      LOG_WARNING(
-        "The compiler does not support OpenMP iterator dependencies. The tasks with dependencies run slower."
-      );
+      LOG_WARNING("The compiler does not support OpenMP iterator dependencies. The tasks with dependencies run slower");
     }
 
     for (int dependencyIndex = 0; dependencyIndex < filteredInDependencies.getSize(); dependencyIndex++) {
@@ -281,7 +279,7 @@ tarch::tasking::waitForDependencies(const tarch::tasking::DependencyTokens depen
   }
 
   if (not loggedConservativeDependencyWaitFallback.exchange(true, std::memory_order_relaxed)) {
-    LOG_WARNING("The compiler does not support OpenMP task waits with dependencies. The task waits run slower.");
+    LOG_WARNING("The compiler does not support OpenMP task waits with dependencies. The task waits run slower");
   }
 
 #pragma omp taskwait

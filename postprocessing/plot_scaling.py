@@ -73,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Plots the strong scaling and the parallel efficiency of ExaHyPE runs from "
         "their logs side by side. Several logs of one node count are repetitions: The plot "
-        "takes the median per thread layout and the fastest layout per node count."
+        "takes the median per thread layout and the fastest layout per node count"
     )
     parser.add_argument(
         "logs",
@@ -161,7 +161,7 @@ def _read_runs(patterns: list[str]) -> list[Run]:
             text = Path(path).read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
             raise SystemExit(
-                f"Terminated because the file '{path}' cannot be opened ({exc})."
+                f"Terminated because the file '{path}' cannot be opened ({exc})"
             ) from exc
         run = _read_run(text)
         if run is not None:
@@ -172,7 +172,7 @@ def _read_runs(patterns: list[str]) -> list[Run]:
         if len(cells) > 1:
             raise SystemExit(
                 f"Terminated because the runs of a series on {nodes} nodes have {', '.join(f'{count:,}' for count in sorted(cells))} cells. "
-                "Pass logs of one grid per series."
+                "Pass logs of one grid per series"
             )
         median = Run(
             nodes,
@@ -353,7 +353,7 @@ def _save(figure, output: Path, dpi: int) -> None:
     figure.savefig(
         output.with_suffix(".png"), dpi=dpi, facecolor=figure.get_facecolor()
     )
-    print(f"Wrote {output.with_suffix('.pdf')}, .svg and .png.")
+    print(f"Wrote {output.with_suffix('.pdf')}, .svg and .png")
 
 
 def main() -> None:
@@ -364,20 +364,20 @@ def main() -> None:
     if not requests:
         raise SystemExit(
             "Terminated because the command line contains 0 log files. "
-            "Pass the logs of at least one series."
+            "Pass the logs of at least one series"
         )
     series = []
     for label, patterns in requests:
         if not patterns:
             raise SystemExit(
                 f"Terminated because the series {label} has 0 log files. "
-                "Pass at least one log for it."
+                "Pass at least one log for it"
             )
         runs = _read_runs(patterns)
         if not runs:
             raise SystemExit(
                 "Terminated because 0 logs of a series report a time per step and a "
-                "performance. Pass a log of a complete run."
+                "performance. Pass a log of a complete run"
             )
         series.append(
             Series(label if label is not None else _grid_label(runs[0]), runs)
@@ -398,7 +398,7 @@ def main() -> None:
         except ValueError as exc:
             raise SystemExit(
                 f"Terminated because the count per node of --top-axis is '{per_node}'. "
-                "Pass a number."
+                "Pass a number"
             ) from exc
     _save(
         _create_figure(series, top_axis, args.title, args.theme),

@@ -73,9 +73,7 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError(
-        "The PML dynamic rupture ExaSeis application is three-dimensional."
-    )
+    raise ValueError("The PML dynamic rupture ExaSeis application is three-dimensional")
 DynamicRuptureElastic.add_runtime_parameters(project)
 
 theSolver = exahype2.dg.ader.Solver(

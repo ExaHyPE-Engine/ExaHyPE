@@ -383,7 +383,7 @@ peano4::Spacetree::votePersistentDataLive() {
  */
 bool
 peano4::Spacetree::regrid(const std::vector<peano4::RefinementRequest>& requests, peano4::Regrid& regrid) {
-  ASSERTION(not _regridPending, "A regrid starts only after the previous regrid finishes.");
+  ASSERTION(not _regridPending, "A regrid starts only after the previous regrid finishes");
   votePersistentDataLive();
 
   if (_tree == nullptr) {
@@ -607,7 +607,7 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
     return result;
   };
   const auto beyondOneLevel = []() {
-    tarch::terminateWithError("A regrid changes the level of a cell by at most one level.");
+    tarch::terminateWithError("A regrid changes the level of a cell by at most one level");
   };
 
   std::map<int, std::vector<std::pair<TransferKey, peano4::TransferredCell>>> sent;

@@ -42,7 +42,7 @@ tarch::plotter::parseFormat(const std::string& name) {
     }
   }
   tarch::terminateWithError(
-    "The plotter supports the formats " + getKnownFormatNames() + " only (got \"" + name + "\")."
+    "The plotter supports the formats " + getKnownFormatNames() + " only (got \"" + name + "\")"
   );
 }
 
@@ -53,7 +53,7 @@ tarch::plotter::toString(const tarch::plotter::Format format) {
       return name;
     }
   }
-  tarch::terminateWithError("The plotter supports the formats " + getKnownFormatNames() + " only.");
+  tarch::terminateWithError("The plotter supports the formats " + getKnownFormatNames() + " only");
 }
 
 /**
@@ -78,7 +78,7 @@ tarch::plotter::isAvailable(const tarch::plotter::Format format) {
     return false;
 #endif
   }
-  tarch::terminateWithError("The plotter supports the formats " + getKnownFormatNames() + " only.");
+  tarch::terminateWithError("The plotter supports the formats " + getKnownFormatNames() + " only");
 }
 
 /**
@@ -110,6 +110,6 @@ tarch::plotter::createFileWriter(const tarch::plotter::Format format) {
   }
   tarch::terminateWithError(
     "This build cannot write the plot format \"" + tarch::plotter::toString(format)
-    + "\". Rebuild with the library of this format."
+    + "\". Rebuild with the library of this format"
   );
 }

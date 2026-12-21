@@ -30,10 +30,10 @@ SYMMETRIC_TENSOR_COMPONENTS = ("xx", "xy", "xz", "yy", "yz", "zz")
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Checks a solution output (any plotter format) for mirror symmetry.",
+        description="Checks a solution output (any plotter format) for mirror symmetry",
         epilog="Cell centres and node positions mirror bitwise about a domain centre at the "
         "origin. A PDE term that subtracts a point from a position stays bitwise symmetric "
-        "only in such a domain.",
+        "only in such a domain",
     )
     parser.add_argument(
         "input", help="Solver name, index or snapshot file, or output directory"
@@ -422,9 +422,9 @@ def main(argv: list[str] | None = None) -> None:
             )
 
     if failed:
-        print("The solution is not mirror-symmetric.")
+        print("The solution is not mirror-symmetric")
         sys.exit(1)
-    print(f"{source.describe()} is mirror-symmetric under {', '.join(mirrors)}.")
+    print(f"{source.describe()} is mirror-symmetric under {', '.join(mirrors)}")
 
 
 if __name__ == "__main__":

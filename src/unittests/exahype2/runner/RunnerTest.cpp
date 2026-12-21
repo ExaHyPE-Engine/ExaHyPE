@@ -93,8 +93,8 @@ namespace {
       // Fails on a single rank, so the test covers the reduction that stops the other ranks.
       if (isLastRank and calls.timeSteps == failingTimeStep) {
         tarch::triggerNonCriticalAssertion(
-          "Terminated because a unit test fails this time step on purpose.",
-          "Received the time step " + std::to_string(failingTimeStep) + "."
+          "Terminated because a unit test fails this time step on purpose",
+          "Received the time step " + std::to_string(failingTimeStep)
         );
       }
     };

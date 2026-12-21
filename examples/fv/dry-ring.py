@@ -11,7 +11,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="Show this help message and continue with project help.",
+        help="Show this help message and continue with project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=0.15)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
@@ -106,7 +106,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The dry ring test runs in 2D only.")
+    raise ValueError("The dry ring test runs in 2D only")
 
 fv_solver = exahype2.fv.Solver(
     name="SWESolver",

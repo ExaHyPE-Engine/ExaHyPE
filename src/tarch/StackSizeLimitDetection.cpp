@@ -49,7 +49,7 @@ tarch::StackSizeLimit::detect() {
 std::string
 tarch::detectStackSizeLimit() {
 #if defined(_WIN32)
-  LOG_WARNING("The stack size check cannot read the limit on Windows.");
+  LOG_WARNING("The stack size check cannot read the limit on Windows");
   return "Unknown";
 #else
   const auto& stackSizeLimit = getCachedStackSizeLimit();
@@ -58,7 +58,7 @@ tarch::detectStackSizeLimit() {
   constexpr unsigned long long RecommendedMinimumStackLimit      = RecommendedMinimumStackLimitInKiB * tarch::KiB;
 
   if (not stackSizeLimit.detected) {
-    LOG_ERROR("The stack size check cannot read the limit.");
+    LOG_ERROR("The stack size check cannot read the limit");
     return "Unknown";
   }
 

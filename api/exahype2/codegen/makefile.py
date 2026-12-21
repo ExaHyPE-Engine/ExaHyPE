@@ -62,7 +62,7 @@ class Makefile(object):
     def _append_unique(self, key, value, force=False):
         if value in self.d[key] and not force:
             log.warning(
-                "The Makefile skips the duplicate %s entry %s.",
+                "The Makefile skips the duplicate %s entry %s",
                 key,
                 value,
             )
@@ -102,7 +102,7 @@ class Makefile(object):
         """Sets the build type, a :class:`Makefile.Mode`."""
         if not isinstance(mode, Makefile.Mode):
             raise TypeError(
-                "The build mode expects a Makefile.Mode value (got {!r}).".format(mode)
+                "The build mode expects a Makefile.Mode value (got {!r})".format(mode)
             )
         self.d["MODE"] = mode.name
 
@@ -168,10 +168,10 @@ class Makefile(object):
                 self.d["CMAKE_BUILD_DIR"], "PeanoConfig.cmake"
             )
             if not os.path.isfile(peano_config_file):
-                raise Exception(
-                    "The code generator cannot find the file '"
-                    + peano_config_file
-                    + "'."
+                raise FileNotFoundError(
+                    f"Terminated because the file '{peano_config_file}' cannot be found. "
+                    "Set the environment variable PEANO_BUILD_DIR to a build directory that "
+                    "CMake has configured"
                 )
 
             with open(peano_config_file, "r", encoding="utf-8") as input:
@@ -218,12 +218,10 @@ class Makefile(object):
                     self.available_plot_formats.add(plot_format)
 
         else:
-            raise Exception(
-                "The code generator cannot find a CMake build directory with the file "
-                "PeanoConfig.cmake in '"
-                + search_start
-                + "' or its parent directories. Run CMake first or set the environment "
-                "variable PEANO_BUILD_DIR or PEANO_CMAKE_BUILD_DIR."
+            raise FileNotFoundError(
+                "Terminated because a CMake build directory with the file 'PeanoConfig.cmake' "
+                f"cannot be found in '{search_start}' or its parent directories. Run CMake "
+                "first or set the environment variable PEANO_BUILD_DIR"
             )
 
     def add_h_file(self, filename, generated=False):

@@ -116,7 +116,7 @@ INLINE_METHOD void
 tarch::accelerator::ChunkedMemoryPool<T>::appendSegment() {
   constexpr auto MaximumNumberOfSlots = static_cast<std::size_t>(std::numeric_limits<int>::max());
   if (static_cast<std::size_t>(getCapacity()) + static_cast<std::size_t>(getSegmentSize()) > MaximumNumberOfSlots) {
-    tarch::terminateWithError("A memory pool must fit its slots into the 32-bit range of a parallel loop.");
+    tarch::terminateWithError("A memory pool must fit its slots into the 32-bit range of a parallel loop");
   }
   auto& segment = _segments.emplace_back(_location);
   segment.allocate(static_cast<std::size_t>(getSegmentSize()) * static_cast<std::size_t>(_paddedChunkSize));

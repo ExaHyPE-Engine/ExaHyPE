@@ -36,13 +36,13 @@ def cell_polygons(snapshot: MeshSnapshot) -> np.ndarray:
     if snapshot.points.shape[1] != 2:
         raise ValueError(
             f"Terminated because the snapshot is {snapshot.points.shape[1]}D. "
-            "Pass a 2D snapshot."
+            "Pass a 2D snapshot"
         )
     cells = np.asarray(snapshot.cells)
     if cells.ndim != 2 or cells.shape[1] < 4:
         raise ValueError(
             "Terminated because the mesh contains cells with fewer than four corners or cells of "
-            "several types. Pass a mesh whose cells have four corners or more."
+            "several types. Pass a mesh whose cells have four corners or more"
         )
     return snapshot.points[cells[:, :4]]
 
@@ -122,7 +122,7 @@ def render_curve(
     if len(polygons) == 0:
         raise ValueError(
             "Terminated because the snapshot contains 0 cells. "
-            "Pass a snapshot with at least one cell."
+            "Pass a snapshot with at least one cell"
         )
     centres = patch_centres_along_curve(snapshot, polygons)
     labels = np.asarray(snapshot.cell_data[LABEL_FIELD]).reshape(len(polygons), -1)[
@@ -184,7 +184,7 @@ def render_curve(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Renders the domain decomposition of a 2D snapshot along the space-filling curve."
+        description="Renders the domain decomposition of a 2D snapshot along the space-filling curve"
     )
     parser.add_argument(
         "input",
@@ -212,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(
             f"Terminated because the cell fields {', '.join(missing)} cannot be found in "
             f"{source.describe()}. The snapshot contains the cell fields "
-            f"{', '.join(sorted(snapshot.cell_data))}."
+            f"{', '.join(sorted(snapshot.cell_data))}"
         )
     output_dir = Path(arguments.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

@@ -16,6 +16,8 @@ namespace {
 
   constexpr int SignificantDigitsOfMessages{6};
 
+  constexpr const char* Remedy{" Check the PDE terms, the initial condition and the boundary conditions"};
+
   [[nodiscard]] bool isPositiveEigenvalue(const double eigenvalue) {
     return exahype2::MaxEigenvalueReduction::isPhysicalValue(eigenvalue) and eigenvalue > 0.0;
   }
@@ -29,9 +31,9 @@ namespace {
   void raiseMaximum(double& target, const double eigenvalue, const double timeStamp, const char* const quantity) {
     if (not exahype2::MaxEigenvalueReduction::isPhysicalValue(eigenvalue)) {
       tarch::triggerNonCriticalAssertion(
-        std::string("The ") + quantity + " has to be finite and non-negative in every cell.",
-        std::string("The ") + quantity + " is " + formatValue(eigenvalue)
-          + " in a cell at t = " + formatValue(timeStamp) + "."
+        std::string("Terminated because the ") + quantity + " is not finite or negative in a cell." + Remedy,
+        std::string("Received the ") + quantity + " " + formatValue(eigenvalue) + " and the time "
+          + formatValue(timeStamp)
       );
     }
     target = exahype2::MaxEigenvalueReduction::combine(target, eigenvalue);
@@ -40,9 +42,9 @@ namespace {
   void reportNonPositiveEigenvalue(const double eigenvalue, const double timeStamp, const char* const quantity) {
     if (not isPositiveEigenvalue(eigenvalue)) {
       tarch::triggerNonCriticalAssertion(
-        std::string("The ") + quantity + " has to be finite in every cell and positive in at least one cell.",
-        std::string("The ") + quantity + " over all cells is " + formatValue(eigenvalue)
-          + " at t = " + formatValue(timeStamp) + "."
+        std::string("Terminated because the ") + quantity + " over all cells is not finite or not positive." + Remedy,
+        std::string("Received the ") + quantity + " " + formatValue(eigenvalue) + " and the time "
+          + formatValue(timeStamp)
       );
     }
   }
@@ -184,10 +186,10 @@ exahype2::TimeStepping::setAdmissibleTimeStepSize(const double timeStepSizeFromC
   _admissibleTimeStepSizeOfNextStep = timeStepSizeFromCFL;
   if (not std::isfinite(timeStepSizeFromCFL) or timeStepSizeFromCFL <= NumericalZero) {
     tarch::triggerNonCriticalAssertion(
-      "The simulation is unstable at t = " + formatValue(_timeStamp) + ": The maximum eigenvalue is "
-        + formatValue(_maxEigenvalue) + " and the time step size is " + formatValue(timeStepSizeFromCFL) + " (minimum "
-        + formatValue(NumericalZero) + ").",
-      "Check the PDE terms, the initial condition and the boundary conditions."
+      "Terminated because the simulation is unstable: The time step size is not finite or at most "
+        + formatValue(NumericalZero) + "." + Remedy,
+      "Received the time step size " + formatValue(timeStepSizeFromCFL) + ", the maximum eigenvalue "
+        + formatValue(_maxEigenvalue) + " and the time " + formatValue(_timeStamp)
     );
     return;
   }
@@ -207,8 +209,8 @@ exahype2::TimeStepping::setFixedTimeStepSize(const double timeStepSize) {
   _timeStepSize = timeStepSize;
   if (not std::isfinite(timeStepSize) or timeStepSize <= 0.0) {
     tarch::triggerNonCriticalAssertion(
-      "The fixed time step size has to be finite and positive.",
-      "The fixed time step size is " + formatValue(timeStepSize) + " at t = " + formatValue(_timeStamp) + "."
+      "Terminated because the fixed time step size is not finite or not positive. Set a positive time step size",
+      "Received the time step size " + formatValue(timeStepSize) + " and the time " + formatValue(_timeStamp)
     );
   }
 }

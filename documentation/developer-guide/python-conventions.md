@@ -1,12 +1,12 @@
 # Python Conventions
 
 Follow [PEP 8](https://peps.python.org/pep-0008/): Modules and functions in lowercase with
-underscores, classes in PascalCase.
+underscores, classes in PascalCase. For the licence header and the names of folders, see
+[General Conventions](general-conventions.md).
 
-- Start every file with the licence header and continue directly below it, without a blank line:
-  With the module docstring if the file has one, otherwise with the first import or statement.
-  Leave one blank line after the docstring. Keep two blank lines only where a function or a class
-  follows the header.
+- Continue directly below the licence header, without a blank line: With the module docstring if the
+  file has one, otherwise with the first import or statement. Leave one blank line after the
+  docstring. Keep two blank lines only where a function or a class follows the header.
 - Give the scripts of examples and applications snake_case names, such as `free_stream.py`, also
   when they build a C++ class of another name.
 - In a tool of `postprocessing`, call the entry point `main` and return its argument parser from

@@ -31,7 +31,7 @@ tarch::plotter::VTKHDFFileWriter::write(
 
   const auto check = [&filePath](const herr_t status) {
     if (status < 0) {
-      tarch::terminateWithError("The plotter cannot write the file '" + filePath + "'.");
+      tarch::terminateWithError("The plotter cannot write the file '" + filePath + "'");
     }
   };
 
@@ -86,7 +86,7 @@ tarch::plotter::VTKHDFFileWriter::write(
     H5Pclose(fileAccessProperties);
   }
   if (fileId < 0) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath + "'");
   }
   const hid_t linkCreationProperties = H5Pcreate(H5P_LINK_CREATE);
   H5Pset_create_intermediate_group(linkCreationProperties, 1);
@@ -127,7 +127,7 @@ tarch::plotter::VTKHDFFileWriter::write(
     H5Pclose(datasetCreationProperties);
     H5Sclose(dataSpace);
     if (dataset < 0) {
-      tarch::terminateWithError("The plotter cannot create the dataset '" + name + "' in the file '" + filePath + "'.");
+      tarch::terminateWithError("The plotter cannot create the dataset '" + name + "' in the file '" + filePath + "'");
     }
     H5Dclose(dataset);
   };

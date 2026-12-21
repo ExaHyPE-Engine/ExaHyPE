@@ -190,7 +190,7 @@ namespace tarch::accelerator {
     using ValueType = typename Reducer::ValueType;
     static_assert(
       std::is_trivially_copyable_v<Functor>,
-      "The SYCL backend supports team reductions with trivially copyable functors only."
+      "The SYCL backend supports team reductions with trivially copyable functors only"
     );
     auto& queue =
       *static_cast<::sycl::queue*>(tarch::accelerator::getSYCLQueue(tarch::accelerator::getCurrentDevice()));
@@ -269,9 +269,9 @@ tarch::accelerator::reduceTeamValue(
   using ValueType = typename Op::ValueType;
   static_assert(
     sizeof(ValueType) * tarch::accelerator::SYCLLocalSize <= tarch::accelerator::TeamScratchBytes,
-    "A team reduction of the SYCL backend supports values of at most 64 bytes."
+    "A team reduction of the SYCL backend supports values of at most 64 bytes"
   );
-  static_assert(alignof(ValueType) <= alignof(std::uint64_t), "A reduction value must align to 8 bytes or less.");
+  static_assert(alignof(ValueType) <= alignof(std::uint64_t), "A reduction value must align to 8 bytes or less");
   ValueType* const partials   = reinterpret_cast<ValueType*>(team.scratch);
   const auto       group      = team.item.get_group();
   const int        localIndex = static_cast<int>(team.item.get_local_id(0));

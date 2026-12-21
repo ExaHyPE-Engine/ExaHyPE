@@ -43,7 +43,7 @@ tarch::plotter::NetCDFFileWriter::write(
   const auto check = [&filePath](const int status) {
     if (status != NC_NOERR) {
       tarch::terminateWithError(
-        "The plotter cannot write the file '" + filePath.string() + "'. NetCDF reports \"" + nc_strerror(status) + "\"."
+        "The plotter cannot write the file '" + filePath.string() + "'. NetCDF reports \"" + nc_strerror(status) + "\""
       );
     }
   };
@@ -77,7 +77,7 @@ tarch::plotter::NetCDFFileWriter::write(
   if (unsupportedType.load() >= 0) {
     tarch::terminateWithError(
       "The NetCDF plotter writes quadrangles and hexahedra only (got the VTK cell type "
-      + std::to_string(unsupportedType.load()) + ")."
+      + std::to_string(unsupportedType.load()) + ")"
     );
   }
 
@@ -92,7 +92,7 @@ tarch::plotter::NetCDFFileWriter::write(
     tarch::mpi::allreduce(localFound, found, 3, MPI_INT, MPI_MAX, comm);
   }
   if (found[0] != 0 and found[1] != 0) {
-    tarch::terminateWithError("The plotter cannot write 2D faces and 3D volumes to one NetCDF file.");
+    tarch::terminateWithError("The plotter cannot write 2D faces and 3D volumes to one NetCDF file");
   }
 
   const bool is3DTopology     = found[1] != 0;
@@ -118,7 +118,7 @@ tarch::plotter::NetCDFFileWriter::write(
   constexpr auto LargestIndex = static_cast<unsigned long long>(std::numeric_limits<int>::max());
   if (totalNodes > LargestIndex or totalElements > LargestIndex) {
     tarch::terminateWithError(
-      "The NetCDF plotter numbers the points and the cells of a plot with 32-bit integers only."
+      "The NetCDF plotter numbers the points and the cells of a plot with 32-bit integers only"
     );
   }
 
@@ -495,7 +495,7 @@ void
 tarch::plotter::NetCDFFileWriter::writeSeries(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   out << "{\n"
@@ -513,7 +513,7 @@ tarch::plotter::NetCDFFileWriter::writeSeries(const std::filesystem::path& fileP
       << "}\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }
 

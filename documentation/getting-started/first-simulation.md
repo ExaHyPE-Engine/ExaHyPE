@@ -40,11 +40,15 @@ then one report per time step and a summary at the end.
 Without options, you get the defaults of the script: End time 0.5, six grid levels and ten
 snapshots.
 
-Change the end time and the number of snapshots on the command line, or start several ranks with
-`mpirun`:
+Change the end time and the number of snapshots on the command line:
 
 ```bash
 ./ExaHyPE --gridLevels 3 --endTime 1 --numberOfSnapshots 20
+```
+
+Start several ranks with `mpirun`, here two ranks with four threads each:
+
+```bash
 OMP_NUM_THREADS=4 mpirun --bind-to none -np 2 ./ExaHyPE --gridLevels 3
 ```
 

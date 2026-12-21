@@ -37,7 +37,7 @@ namespace {
     auto              result = 0;
     const auto        parsed = std::from_chars(value.data(), end, result);
     if (parsed.ec != std::errc{} or parsed.ptr != end) {
-      tarch::terminateWithError("Runtime parameter \"" + key + "\" expects an integer (got \"" + value + "\").");
+      tarch::terminateWithError("Runtime parameter \"" + key + "\" expects an integer (got \"" + value + "\")");
     }
     return result;
   }
@@ -46,7 +46,7 @@ namespace {
     const auto result = tarch::reader::parseDouble(value);
     if (not result.has_value()) {
       tarch::terminateWithError(
-        "Runtime parameter \"" + key + "\" expects a floating-point number (got \"" + value + "\")."
+        "Runtime parameter \"" + key + "\" expects a floating-point number (got \"" + value + "\")"
       );
     }
     return *result;
@@ -54,7 +54,7 @@ namespace {
 
   std::string consumeValue(int& index, const int argc, char** const argv, const std::string& argument) {
     if (index + 1 >= argc) {
-      tarch::terminateWithError("Command line argument \"" + argument + "\" expects a value.");
+      tarch::terminateWithError("Command line argument \"" + argument + "\" expects a value");
     }
     ++index;
     return argv[index];
@@ -101,7 +101,7 @@ namespace {
     if (value == "false" or value == "0" or value == "no" or value == "off") {
       return false;
     }
-    tarch::terminateWithError("Runtime parameter \"" + key + "\" expects a boolean (got \"" + value + "\").");
+    tarch::terminateWithError("Runtime parameter \"" + key + "\" expects a boolean (got \"" + value + "\")");
   }
 
   template <typename Scalar>
@@ -148,7 +148,7 @@ namespace {
     if (source.size() < static_cast<std::size_t>(size)) {
       tarch::terminateWithError(
         "Runtime parameter \"" + name + "\" expects " + std::to_string(size) + " entries (got "
-        + std::to_string(source.size()) + ")."
+        + std::to_string(source.size()) + ")"
       );
     }
     std::copy_n(source.begin(), size, values);
@@ -276,7 +276,7 @@ exahype2::runner::ParameterTable::getUsage() const {
     hasArrays = hasArrays or entry.isArray;
   }
   if (hasArrays) {
-    result += "  Array values are comma-separated.\n";
+    result += "  Array values are comma-separated\n";
   }
   return result;
 }
@@ -397,7 +397,7 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
   for (const auto& [argument, description] : options) {
     std::cout << "  " << argument << std::string(argumentColumnWidth - argument.size() + 2, ' ') << description << "\n";
   }
-  std::cout << "\nThe environment variable PEANO_MAX_TERMINAL_TIME bounds the maximum terminal time.\n";
+  std::cout << "\nThe environment variable PEANO_MAX_TERMINAL_TIME bounds the maximum terminal time\n";
 }
 
 void
@@ -409,16 +409,16 @@ exahype2::runner::RuntimeParameters::normaliseGridLevels() {
   }
   if (_gridLevels < 1) {
     tarch::terminateWithError(
-      "Runtime parameter \"minGridLevels\" expects at least 1 (got " + std::to_string(_gridLevels) + ")."
+      "Runtime parameter \"minGridLevels\" expects at least 1 (got " + std::to_string(_gridLevels) + ")"
     );
   }
   if (_maxGridLevels < 1) {
     tarch::terminateWithError(
-      "Runtime parameter \"maxGridLevels\" expects at least 1 (got " + std::to_string(_maxGridLevels) + ")."
+      "Runtime parameter \"maxGridLevels\" expects at least 1 (got " + std::to_string(_maxGridLevels) + ")"
     );
   }
   if (_maxGridLevels < _gridLevels) {
-    tarch::terminateWithError("Runtime parameter \"maxGridLevels\" expects at least the value of \"minGridLevels\".");
+    tarch::terminateWithError("Runtime parameter \"maxGridLevels\" expects at least the value of \"minGridLevels\"");
   }
 }
 
@@ -440,34 +440,34 @@ exahype2::runner::RuntimeParameters::validateParameterRanges() const {
   if (not std::isfinite(_minTerminalTime) or _minTerminalTime < 0.0) {
     tarch::terminateWithError(
       "Runtime parameters \"endTime\" and \"minTerminalTime\" expect a finite non-negative time (got "
-      + formatDefault(_minTerminalTime) + ")."
+      + formatDefault(_minTerminalTime) + ")"
     );
   }
   if (not std::isfinite(_maxTerminalTime)) {
-    tarch::terminateWithError("Runtime parameter \"maxTerminalTime\" expects a finite time.");
+    tarch::terminateWithError("Runtime parameter \"maxTerminalTime\" expects a finite time");
   }
   if (not std::isfinite(_firstPlotTimeStamp) or _firstPlotTimeStamp < 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"firstPlotTimeStamp\" expects a finite non-negative time (got "
-      + formatDefault(_firstPlotTimeStamp) + ")."
+      + formatDefault(_firstPlotTimeStamp) + ")"
     );
   }
   if (not std::isfinite(_timeStepLogInterval) or _timeStepLogInterval <= 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"timeStepLogInterval\" expects a finite positive number of seconds (got "
-      + formatDefault(_timeStepLogInterval) + ")."
+      + formatDefault(_timeStepLogInterval) + ")"
     );
   }
   if (not std::isfinite(_MPITimeoutWarning) or _MPITimeoutWarning < 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"timeoutWarning\" expects a finite non-negative number of seconds (got "
-      + formatDefault(_MPITimeoutWarning) + ")."
+      + formatDefault(_MPITimeoutWarning) + ")"
     );
   }
   if (not std::isfinite(_MPIDeadlockTimeout) or _MPIDeadlockTimeout < 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"deadlockTimeout\" expects a finite non-negative number of seconds (got "
-      + formatDefault(_MPIDeadlockTimeout) + ")."
+      + formatDefault(_MPIDeadlockTimeout) + ")"
     );
   }
 }

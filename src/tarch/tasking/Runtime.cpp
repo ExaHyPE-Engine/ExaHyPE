@@ -105,7 +105,7 @@ tarch::tasking::Runtime::init() {
   // A large top padding moves the arena growth of glibc and its serialised mprotect calls out of the
   // first parallel sweep. A sanitizer or a replaced allocator rejects every mallopt() option.
   if (mallopt(M_TOP_PAD, 128 * 1024 * 1024) == 0) {
-    LOG_DEBUG("The allocator rejected the requested top padding.");
+    LOG_DEBUG("The allocator rejected the requested top padding");
   }
 #endif
   // On an oversubscribed node a team thread that spins at a barrier takes the core of another rank.
@@ -127,9 +127,9 @@ tarch::tasking::Runtime::init() {
     LOG_DEBUG(
       "The number of configured threads (" << _numberOfThreads
                                            << ") is greater than the number of available unmasked threads ("
-                                           << tarch::tasking::getNumberOfUnmaskedThreads() << ")."
+                                           << tarch::tasking::getNumberOfUnmaskedThreads() << ")"
     );
-    LOG_DEBUG("Unmasked threads: " << tarch::tasking::printUnmaskedThreads() << ".");
+    LOG_DEBUG("Unmasked threads: " << tarch::tasking::printUnmaskedThreads());
   }
 
   return tarch::tasking::Runtime::isInitialised();

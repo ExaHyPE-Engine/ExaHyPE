@@ -28,14 +28,14 @@ VULTURE_DIAGNOSTIC = re.compile(
 def confidence(value: str) -> int:
     number = int(value)
     if not 0 <= number <= 100:
-        raise argparse.ArgumentTypeError("The confidence is a percentage.")
+        raise argparse.ArgumentTypeError("The confidence is a percentage")
     return number
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Reports unused functions, classes, variables, imports and unreachable code in "
-        "every Python file of the repository with vulture."
+        "every Python file of the repository with vulture"
     )
     add_common_arguments(parser)
     parser.add_argument(

@@ -1,8 +1,7 @@
 # General Conventions
 
-Follow these conventions when you add a file to ExaHyPE. Run
-`python3 -m postprocessing.check_conventions` to find violations.
-To submit your change, see [Contributing](contributing.md).
+Follow these conventions when you add a file to ExaHyPE. To check and submit your change, see
+[Contributing](contributing.md).
 
 ## Files and Namespaces
 

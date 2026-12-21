@@ -19,15 +19,15 @@ Missing=()
 for Image in "$@"; do
   Reference="${Registry}/${Image}:$(bash "${Scripts}/image-tag.sh" "${Image}")"
   if bash "${Scripts}/retry.sh" docker buildx imagetools inspect "${Reference}" >/dev/null; then
-    echo "Using the existing image ${Reference}."
+    echo "Using the existing image ${Reference}"
   elif [ $? -ne 2 ]; then
     # Treating an unreachable registry as a missing image would start a needless build.
     exit 1
   elif [ "${Build}" = false ]; then
-    echo "::error::Terminated because the image ${Reference} cannot be found and a pull request from a fork cannot build it. Ask a maintainer to open the pull request from a branch of this repository."
+    echo "::error::Terminated because the image ${Reference} cannot be found and a pull request from a fork cannot build it. Ask a maintainer to open the pull request from a branch of this repository"
     exit 1
   else
-    echo "Building the missing image ${Reference} in a later job of this run."
+    echo "Building the missing image ${Reference} in a later job of this run"
     Missing+=("\"${Image}\"")
   fi
   echo "${Image}=${Reference}" >>"${GITHUB_OUTPUT}"

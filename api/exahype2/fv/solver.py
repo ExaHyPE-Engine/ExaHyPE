@@ -67,7 +67,7 @@ class Solver(exahype2.solver.Solver):
         if not isinstance(self.scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
                 "The finite-volume solver supports the schemes exahype2.fv.Godunov() and "
-                "exahype2.fv.MUSCLHancock(...) only."
+                "exahype2.fv.MUSCLHancock(...) only"
             )
         if (
             isinstance(patch_size, bool)
@@ -76,7 +76,7 @@ class Solver(exahype2.solver.Solver):
         ):
             raise ValueError(
                 "The finite-volume solver expects a positive integer patch_size "
-                "(got {!r}).".format(patch_size)
+                "(got {!r})".format(patch_size)
             )
         self._patch_size = patch_size
 
@@ -96,7 +96,7 @@ class Solver(exahype2.solver.Solver):
             "max_eigenvalue"
         ):
             raise ValueError(
-                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term.".format(
+                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term".format(
                     self._name
                 )
             )
@@ -104,7 +104,7 @@ class Solver(exahype2.solver.Solver):
             "diffusive_source"
         ):
             raise ValueError(
-                "The MUSCL-Hancock scheme cannot add diffusive source terms."
+                "The MUSCL-Hancock scheme cannot add diffusive source terms"
             )
 
     def _solver_family_includes(self):

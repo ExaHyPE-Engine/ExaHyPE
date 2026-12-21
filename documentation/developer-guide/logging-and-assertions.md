@@ -23,8 +23,8 @@ Information, warnings and errors appear in every mode.
 #include "tarch/instrumentation/Info.h"
 #include "tarch/instrumentation/Warning.h"
 
-LOG_INFO("Refined the grid to " << numberOfCells << " cells.");
-LOG_WARNING("Detected a message that rank " << partner << " still has to send.");
+LOG_INFO("Refined the grid to " << numberOfCells << " cells");
+LOG_WARNING("Detected a message that rank " << partner << " still has to send");
 ```
 
 | Macro | Header | Output |
@@ -52,9 +52,9 @@ ASSERTION(index >= 0 and index < size, index, size);
 
 ## Termination and Non-Critical Assertions
 
-Stop a run on an unrecoverable failure with `tarch::terminateWithError(message)` from
-`tarch/Termination.h`. Use it in place of a C++ exception. It stops all ranks and prints
-the message together with the function that called it.
+Stop a run with `tarch::terminateWithError(message)` from `tarch/Termination.h`. It stops all ranks and
+prints the message together with the function that called it. For the cases in which you assert or
+stop, see [C++ Conventions](cpp-conventions.md#failures-and-assertions).
 
 Use a non-critical assertion when the application should still write its state before it stops.
 Call `tarch::triggerNonCriticalAssertion(requirement, values)` from `tarch/NonCriticalAssertions.h`.

@@ -46,11 +46,8 @@ The name follows the C++ rules even if all other files in the folder are Python 
 
 ## Start a Template
 
-Start a template with the same lines as the C++ file that it writes:
-
-1. Write the licence header.
-2. Continue a `.h` with `#pragma once`, a `.cpp` with the include of its own header and a `.cpph` with
-   one blank line.
+Start a template with the same lines as the C++ file that it writes, see
+[General Conventions](general-conventions.md#files-and-namespaces).
 
 Define a variable with `{% set %}` or a reusable block with `{% macro %}` directly before you use it for
 the first time.

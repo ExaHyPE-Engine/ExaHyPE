@@ -37,7 +37,7 @@ SERIES_STYLES = (
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Plots the error norms of a CSV file.")
+    parser = argparse.ArgumentParser(description="Plots the error norms of a CSV file")
     parser.add_argument("csv_path", help="Input CSV file")
     parser.add_argument(
         "-o",
@@ -89,12 +89,12 @@ def _load_csv(path: Path) -> dict[str, np.ndarray]:
     if tuple(header) != COLUMNS:
         raise SystemExit(
             "ERROR: Unexpected CSV header in "
-            f"{path}. Expected {COLUMNS}, got {tuple(header)}."
+            f"{path}. Expected {COLUMNS}, got {tuple(header)}"
         )
 
     measurements = [row for row in rows if any(field.strip() for field in row)]
     if not measurements:
-        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row.")
+        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row")
     if any(len(row) != len(COLUMNS) for row in measurements):
         raise SystemExit(f"ERROR: CSV file contains malformed rows: {path}")
 
@@ -132,7 +132,7 @@ def _positive_series(values: np.ndarray, label: str) -> np.ndarray:
     if positive_values.size == 0:
         raise SystemExit(
             f"ERROR: Cannot plot {label} on a logarithmic axis because all values are "
-            "non-positive."
+            "non-positive"
         )
 
     floor = max(np.finfo(float).tiny, positive_values.min() * 0.5)
@@ -205,7 +205,7 @@ def _configure_pgf():
 
     raise SystemExit(
         "ERROR: The PGF export needs a supported TeX engine. "
-        "Install one of xelatex, lualatex, or pdflatex."
+        "Install one of xelatex, lualatex, or pdflatex"
     )
 
 
@@ -243,7 +243,7 @@ def main():
         raise SystemExit(f"ERROR: Input CSV file not found: {csv_path}")
 
     if args.dpi <= 0:
-        raise SystemExit("ERROR: --dpi must be a positive integer.")
+        raise SystemExit("ERROR: --dpi must be a positive integer")
 
     data = _load_csv(csv_path)
     png_path = _resolve_output_path(csv_path, args.output)

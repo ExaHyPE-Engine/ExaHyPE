@@ -13,12 +13,12 @@ bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
   docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin >/dev/null
 
 if bash "${Scripts}/retry.sh" docker buildx imagetools inspect "${Reference}" >/dev/null; then
-  echo "Skipping the build because another run or an earlier attempt of this run pushed the image ${Reference} after the job Image Tags checked the images."
+  echo "Skipping the build because another run or an earlier attempt of this run pushed the image ${Reference} after the job Image Tags checked the images"
 elif [ $? -ne 2 ]; then
   # Treating an unreachable registry as a missing image would start a needless build.
   exit 1
 else
-  echo "Building the image ${Reference}."
+  echo "Building the image ${Reference}"
   bash "${Scripts}/prepare-linux.sh"
   # Pulls the parent images with retries because a registry error during the build would stop it at once.
   while read -r Parent; do

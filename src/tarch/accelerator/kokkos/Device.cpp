@@ -96,13 +96,13 @@ tarch::accelerator::Device::getIdOfCurrentDevice() const {
   if (
     cudaDeviceGetPCIBusId(busAddress.data(), static_cast<int>(busAddress.size()), Kokkos::device_id()) != cudaSuccess
   ) {
-    tarch::terminateWithError("The CUDA runtime cannot report the PCI bus address of the GPU.");
+    tarch::terminateWithError("The CUDA runtime cannot report the PCI bus address of the GPU");
   }
   return busAddress.data();
 #elif defined(KOKKOS_ENABLE_HIP)
   std::array<char, 32> busAddress{};
   if (hipDeviceGetPCIBusId(busAddress.data(), static_cast<int>(busAddress.size()), Kokkos::device_id()) != hipSuccess) {
-    tarch::terminateWithError("The HIP runtime cannot report the PCI bus address of the GPU.");
+    tarch::terminateWithError("The HIP runtime cannot report the PCI bus address of the GPU");
   }
   return busAddress.data();
 #else

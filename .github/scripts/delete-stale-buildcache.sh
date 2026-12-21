@@ -44,10 +44,10 @@ counted() {
   fi
 }
 
-echo "Keeping every Spack build that an image contains."
-echo "Deleting every Spack build that the images have replaced with a newer build of the same package, and every untagged version of the build cache."
+echo "Keeping every Spack build that an image contains"
+echo "Deleting every Spack build that the images have replaced with a newer build of the same package, and every untagged version of the build cache"
 if [ "${DryRun}" = true ]; then
-  echo "Listing the versions that a run without --dry-run would delete."
+  echo "Listing the versions that a run without --dry-run would delete"
 fi
 
 declare -A Needed=()
@@ -73,25 +73,25 @@ while read -r -u 3 Image _ Dockerfile _; do
     for Platform in ${Platforms:-${Digest}}; do
       Manifest=$(registry "${Image}" "manifests/${Platform}") || [ $? -eq 2 ]
       if [ -z "${Manifest}" ] && [ "${Platform}" = "${Digest}" ]; then
-        echo "Skipping the image ${Label} because the registry answers with error 404."
+        echo "Skipping the image ${Label} because the registry answers with error 404"
         continue
       elif [ -z "${Manifest}" ]; then
-        echo "Skipping the image ${Label} because the registry answers with error 404 for the image ${Platform:0:19} that it points to."
+        echo "Skipping the image ${Label} because the registry answers with error 404 for the image ${Platform:0:19} that it points to"
         continue
       fi
       Config=$(registry "${Image}" "blobs/$(jq -r .config.digest <<<"${Manifest}")")
       Layer=$(jq -n -r --argjson Config "${Config}" --argjson Manifest "${Manifest}" "${FindLayer}")
       if [ -z "${Layer}" ]; then
         if grep -q 'spack install' "${Dockerfile}"; then
-          echo "::error::Terminated because the Spack package list that ${Dockerfile} creates cannot be found in the image ${Label}. Adapt the search of this script to the Dockerfile before you delete any version." >&2
+          echo "::error::Terminated because the Spack package list that ${Dockerfile} creates cannot be found in the image ${Label}. Adapt the search of this script to the Dockerfile before you delete any version" >&2
           exit 1
         fi
-        echo "Skipping the image ${Label} because it is built without Spack packages."
+        echo "Skipping the image ${Label} because it is built without Spack packages"
         continue
       fi
       read -r LayerDigest File Specs <<<"${Layer}"
       if [ -n "${Builds[${LayerDigest}]:-}" ]; then
-        echo "Keeping the ${Builds[${LayerDigest}]} in the image ${Label}, the same builds as in the image ${FirstImage[${LayerDigest}]}."
+        echo "Keeping the ${Builds[${LayerDigest}]} in the image ${Label}, the same builds as in the image ${FirstImage[${LayerDigest}]}"
         continue
       fi
       Hashes=$(registry "${Image}" "blobs/${LayerDigest}" | tar -xzO "${File}" | jq -r "${Specs} | keys[]")
@@ -100,7 +100,7 @@ while read -r -u 3 Image _ Dockerfile _; do
       done
       Builds["${LayerDigest}"]=$(counted "$(wc -w <<<"${Hashes}")" "Spack build")
       FirstImage["${LayerDigest}"]="${Label}"
-      echo "Keeping the ${Builds[${LayerDigest}]} in the image ${Label}."
+      echo "Keeping the ${Builds[${LayerDigest}]} in the image ${Label}"
     done
   done 4< <(sort -t $'\t' -k 2,2r <<<"${Versions}")
 done 3<.github/images.txt
@@ -126,11 +126,11 @@ while IFS=$'\t' read -r Id Created Tags; do
   fi
   Reason=""
   if [ -z "${Tags}" ]; then
-    Reason="Deleting the untagged version ${Id} of the build cache."
+    Reason="Deleting the untagged version ${Id} of the build cache"
   elif [[ "${Tags}" =~ ${Pattern} ]]; then
     Name="${BASH_REMATCH[1]}"
     if [ -z "${Needed[${BASH_REMATCH[2]}]:-}" ] && [[ "${NewestUsed[${Name}]:-}" > "${Created}" ]]; then
-      Reason="Deleting the unused Spack build ${Tags} (version ${Id}) because an image contains a newer build of ${Name}."
+      Reason="Deleting the unused Spack build ${Tags} (version ${Id}) because an image contains a newer build of ${Name}"
     fi
   fi
   if [ -z "${Reason}" ]; then
@@ -144,4 +144,4 @@ while IFS=$'\t' read -r Id Created Tags; do
       "orgs/${Owner}/packages/container/spack-buildcache/versions/${Id}"
   fi
 done <<<"${Versions}"
-echo "Keeping $(counted "${Kept}" version) of the build cache and deleting ${Deleted}."
+echo "Keeping $(counted "${Kept}" version) of the build cache and deleting ${Deleted}"

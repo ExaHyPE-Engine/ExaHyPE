@@ -14,7 +14,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   const RuntimeParameters&                                      parameters
 ) {
-  static_assert(NumberOfAuxiliaryVariables == 0, "The oscillating lake expects zero auxiliary variables.");
+  static_assert(NumberOfAuxiliaryVariables == 0, "The oscillating lake expects zero auxiliary variables");
   const auto radiusSquared = x[0] * x[0] + x[1] * x[1];
   Q[Shortcuts::b]          = -ReferenceDepth * (1.0 - radiusSquared / (LakeRadius * LakeRadius));
   analyticalSolution(x, 0.0, 0.0, Q, Q, parameters);

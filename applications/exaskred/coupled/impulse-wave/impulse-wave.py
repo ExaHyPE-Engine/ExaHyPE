@@ -23,7 +23,7 @@ def parse_arguments():
         "--friction",
         type=float,
         default=200.0,
-        help="Voellmy-Salm turbulent friction length.",
+        help="Voellmy-Salm turbulent friction length",
     )
     args, _ = parser.parse_known_args()
     if args.grid_levels is not None:
@@ -52,7 +52,7 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The coupled landslide-tsunami application is two-dimensional.")
+    raise ValueError("The coupled landslide-tsunami application is two-dimensional")
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

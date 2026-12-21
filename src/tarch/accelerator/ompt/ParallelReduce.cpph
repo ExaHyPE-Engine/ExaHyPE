@@ -27,7 +27,7 @@ namespace tarch::accelerator {
     using ValueType = typename Reducer::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
     ValueType* const partials      = reinterpret_cast<ValueType*>(team.scratch);
     partials[omp_get_thread_num()] = threadValue;
@@ -108,7 +108,7 @@ namespace tarch::accelerator {
     using ValueType = typename Op::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
     ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for nowait
@@ -200,7 +200,7 @@ namespace tarch::accelerator {
     using ValueType = typename Op::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
     ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for collapse(2) nowait
@@ -300,7 +300,7 @@ namespace tarch::accelerator {
     using ValueType = typename Op::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
     ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for collapse(3) nowait
