@@ -23,12 +23,12 @@ def parse_arguments():
         "--friction",
         type=float,
         default=200.0,
-        help="Voellmy-Salm turbulent friction length.",
+        help="Voellmy-Salm turbulent friction length",
     )
     parser.add_argument(
         "--fjord-system",
         action="store_true",
-        help="Simulate the fjord system on the 5 m elevation model in UTM zone 33N.",
+        help="Simulate the fjord system on the 5 m elevation model in UTM zone 33N",
     )
     args, _ = parser.parse_known_args()
     if args.grid_levels is not None:
@@ -95,7 +95,7 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The coupled Tafjord application is two-dimensional.")
+    raise ValueError("The coupled Tafjord application is two-dimensional")
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",
@@ -158,7 +158,7 @@ project.add_constant("waterPressureDragCoefficient", 1.0)
 project.add_constant("hThresholdSlide", 3.0e-1)
 project.add_constant("hThresholdWater", 0.5)
 project.add_constant("shoreHeight", 100.0)
-project.add_constant("waterDmpRelaxation", 0.1)
+project.add_constant("waterDMPRelaxation", 0.1)
 project.add_constant("maxFrictionStiffnessRatio", 2.0 * args.degrees_of_freedom)
 project.add_constant("maxHeightCurvatureRatio", 0.3)
 project.add_constant("mu", math.tan(math.pi / 180.0 * 25.0))

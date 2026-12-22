@@ -8,7 +8,7 @@ namespace tarch::accelerator {
    * with this functor type sets the number of tasks.
    */
   template <typename Functor>
-  INLINE_METHOD void parallelForOnHost(const Range& range, const Functor functor) {
+  INLINE_METHOD void parallelForOnHost(const tarch::accelerator::Range& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n == 0) {
       return;
@@ -17,11 +17,14 @@ namespace tarch::accelerator {
       static std::atomic<double> secondsPerItem{0.0};
       const auto                 startTime       = std::chrono::steady_clock::now();
       const int                  numberOfThreads = omp_get_num_threads();
-      const int                  numberOfTasks =
-        getNumberOfHostTasks(range.n, numberOfThreads, secondsPerItem.load(std::memory_order_relaxed));
+      const int                  numberOfTasks   = tarch::accelerator::getNumberOfHostTasks(
+        range.n,
+        numberOfThreads,
+        secondsPerItem.load(std::memory_order_relaxed)
+      );
       // GCC and icpx fail to compile a task body that inherits always_inline from the enclosing
       // function. The tasks start in a lambda.
-      [](const Range& range, const Functor& functor, const int numberOfTasks) {
+      [](const tarch::accelerator::Range& range, const Functor& functor, const int numberOfTasks) {
         const int rangeSize = range.n;
 #if defined(PEANO_OPENMP_TASKLOOP_SUPPORTED)
         const auto numberOfTaskItems = static_cast<unsigned long>(numberOfTasks);

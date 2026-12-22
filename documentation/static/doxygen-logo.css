@@ -1,0 +1,32 @@
+#projectlogo img {
+  height: 56px;
+  width: auto;
+}
+
+#projectname {
+  font-size: 0;
+}
+
+#projectname::before {
+  content: "C++ API";
+  font-size: 28px;
+}
+
+#nav-tree-contents > ul > li > .item .label a[href="index.html"] {
+  font-size: 0;
+}
+
+#nav-tree-contents > ul > li > .item .label a[href="index.html"]::before {
+  content: "C++ API";
+  font-size: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light-mode) #projectlogo img {
+    content: url("exahype-logo-dark.png");
+  }
+}
+
+html.dark-mode #projectlogo img {
+  content: url("exahype-logo-dark.png");
+}

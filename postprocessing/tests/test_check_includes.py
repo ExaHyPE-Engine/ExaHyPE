@@ -30,7 +30,7 @@ class IncludeConventionTest(unittest.TestCase):
         text = '#pragma once\n#include "tarch/A.h"\n#include "tarch/A.h"\n'
         self.assertEqual(
             messages("/repo/src/tarch/Foo.h", text),
-            [(3, 'The file includes "tarch/A.h" a second time.')],
+            [(3, 'The file includes "tarch/A.h" a second time')],
         )
 
     def test_a_parent_directory_include_is_reported_everywhere(self):
@@ -41,7 +41,7 @@ class IncludeConventionTest(unittest.TestCase):
                 (
                     1,
                     'The file includes "../riemannSolvers/Routines.h" through a parent '
-                    "directory.",
+                    "directory",
                 )
             ],
         )
@@ -50,7 +50,7 @@ class IncludeConventionTest(unittest.TestCase):
         text = '#include "tarch/A.h"\n#include "A.h"\n'
         self.assertEqual(
             messages("/repo/src/tarch/Foo.cpph", text),
-            [(2, 'The file includes "A.h" without its path from src.')],
+            [(2, 'The file includes "A.h" without its path from src')],
         )
 
     def test_a_pragma_once_in_an_inline_definition_file_is_reported(self):
@@ -60,7 +60,7 @@ class IncludeConventionTest(unittest.TestCase):
             [
                 (
                     0,
-                    "The file contains #pragma once. A .cpph file must not contain it.",
+                    "The file contains #pragma once. A .cpph file must not contain it",
                 )
             ],
         )
@@ -68,7 +68,7 @@ class IncludeConventionTest(unittest.TestCase):
     def test_a_header_without_pragma_once_is_reported(self):
         self.assertEqual(
             messages("/repo/tests/fv/PDE.h", "int f();\n"),
-            [(0, "The header needs a #pragma once.")],
+            [(0, "The header needs a #pragma once")],
         )
 
     def test_a_standard_header_below_src_belongs_to_the_precompiled_header(self):
@@ -78,7 +78,7 @@ class IncludeConventionTest(unittest.TestCase):
                 (
                     1,
                     "The file includes the standard header <vector>. Only src/tarch/StdAfx.h "
-                    "includes standard headers. Move the include there.",
+                    "includes standard headers. Move the include there",
                 )
             ],
         )
@@ -96,7 +96,7 @@ class IncludeConventionTest(unittest.TestCase):
                 "/repo/src/tarch/plotter/CellTypes.h",
                 '#pragma once\n#include "CellTypes.cpph"\n',
             ),
-            [(2, 'The file includes "CellTypes.cpph" without its path from src.')],
+            [(2, 'The file includes "CellTypes.cpph" without its path from src')],
         )
 
 
@@ -133,9 +133,7 @@ class CheckIncludesScriptTest(unittest.TestCase):
         self.repository.write("src/tarch/Foo.h", '#include "../Bar.h"\n')
         result = self.repository.run("check_includes", "--conventions-only")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn(
-            "src/tarch/Foo.h: The header needs a #pragma once.", result.stdout
-        )
+        self.assertIn("src/tarch/Foo.h: The header needs a #pragma once", result.stdout)
 
     def test_a_clean_repository_passes(self):
         self.repository.write(

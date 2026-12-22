@@ -180,7 +180,7 @@ exahype2::particles::TrajectoryDatabase::prepareSnapshot(
   if (action == AddSnapshotAction::Replace) {
     LOG_WARNING(
       "Particle " << number.first << "x" << number.second << " must stay at one location per time stamp (got " << x
-                  << " and " << snapshots.front().x << " at time " << timestamp << ")."
+                  << " and " << snapshots.front().x << " at time " << timestamp << ")"
     );
   }
   return action;
@@ -252,7 +252,7 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
     if (not _data.empty() and _numberOfDataPointsPerParticle != numberOfDataEntries) {
       std::ostringstream message;
       message << "The trajectory database expects " << _numberOfDataPointsPerParticle
-              << " data entries per particle (got " << numberOfDataEntries << ").";
+              << " data entries per particle (got " << numberOfDataEntries << ")";
       tarch::terminateWithError(message.str());
     }
     ASSERTION(_numberOfDataPointsPerParticle == numberOfDataEntries or _data.empty());

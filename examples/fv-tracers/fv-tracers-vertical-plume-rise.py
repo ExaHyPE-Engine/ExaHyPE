@@ -54,7 +54,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="Show this help message and continue with project help.",
+        help="Show this help message and continue with project help",
     )
     parser.add_argument(
         "-interp",
@@ -94,7 +94,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The vertical plume tracer test runs in 2D only.")
+    raise ValueError("The vertical plume tracer test runs in 2D only")
 
 initial_conditions = """
   Q[Shortcuts::rho]       = 1.0;

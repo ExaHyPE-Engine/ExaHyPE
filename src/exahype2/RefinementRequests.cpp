@@ -159,7 +159,7 @@ exahype2::RefinementRequests::getLocalRefinementRequests(const peano4::CellConne
 
   std::vector<peano4::RefinementRequest> requests;
   for (const int slot : cellConnectivity.getCells()) {
-    if (_votes[static_cast<std::size_t>(slot)] == static_cast<std::uint8_t>(RefinementCommand::Refine)) {
+    if (_votes[static_cast<std::size_t>(slot)] == static_cast<std::uint8_t>(exahype2::RefinementCommand::Refine)) {
       peano4::RefinementRequest request{};
       request.setRefinementControl(Control::Refine);
       request.level        = cellConnectivity.getCellLevel(slot);
@@ -192,7 +192,7 @@ exahype2::RefinementRequests::gatherRefinementRequests(std::vector<peano4::Refin
     constexpr auto RequestSize = static_cast<int>(sizeof(peano4::RefinementRequest));
     const auto     localBytes  = static_cast<std::size_t>(requests.size()) * RequestSize;
     if (localBytes > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-      tarch::terminateWithError("The refinement requests of one rank must fit into one MPI message.");
+      tarch::terminateWithError("The refinement requests of one rank must fit into one MPI message");
     }
     std::vector<int> byteCounts(static_cast<std::size_t>(numberOfRanks), 0);
     const int        localByteCount = static_cast<int>(localBytes);
@@ -204,7 +204,7 @@ exahype2::RefinementRequests::gatherRefinementRequests(std::vector<peano4::Refin
       totalBytes += static_cast<std::size_t>(byteCounts[static_cast<std::size_t>(other)]);
     }
     if (totalBytes > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-      tarch::terminateWithError("The refinement requests of all ranks must fit into one MPI message.");
+      tarch::terminateWithError("The refinement requests of all ranks must fit into one MPI message");
     }
     std::vector<peano4::RefinementRequest> gathered(totalBytes / RequestSize);
     tarch::mpi::allgatherv(

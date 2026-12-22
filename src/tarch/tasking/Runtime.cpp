@@ -78,7 +78,7 @@ tarch::tasking::getNumberOfUnmaskedThreads() {
  */
 bool
 tarch::tasking::oversubscribesNode() {
-  const int unmaskedThreads = getNumberOfUnmaskedThreads();
+  const int unmaskedThreads = tarch::tasking::getNumberOfUnmaskedThreads();
   int       threadsPerRank  = unmaskedThreads;
   if (const auto variable = tarch::getEnvironmentVariable("OMP_NUM_THREADS"); variable.has_value()) {
     const std::string_view value(*variable);
@@ -105,12 +105,12 @@ tarch::tasking::Runtime::init() {
   // A large top padding moves the arena growth of glibc and its serialised mprotect calls out of the
   // first parallel sweep. A sanitizer or a replaced allocator rejects every mallopt() option.
   if (mallopt(M_TOP_PAD, 128 * 1024 * 1024) == 0) {
-    LOG_DEBUG("The allocator rejected the requested top padding.");
+    LOG_DEBUG("The allocator rejected the requested top padding");
   }
 #endif
   // On an oversubscribed node a team thread that spins at a barrier takes the core of another rank.
   // The teams of such a node sleep while they wait, unless the user has set the variable.
-  if (oversubscribesNode() and not tarch::getEnvironmentVariable("OMP_WAIT_POLICY").has_value()) {
+  if (tarch::tasking::oversubscribesNode() and not tarch::getEnvironmentVariable("OMP_WAIT_POLICY").has_value()) {
     tarch::setEnvironmentVariable("OMP_WAIT_POLICY", "passive");
 #ifdef KMP_VERSION_MAJOR
     // The LLVM runtime also takes the policy after it has started. These two calls set it for a
@@ -127,9 +127,9 @@ tarch::tasking::Runtime::init() {
     LOG_DEBUG(
       "The number of configured threads (" << _numberOfThreads
                                            << ") is greater than the number of available unmasked threads ("
-                                           << tarch::tasking::getNumberOfUnmaskedThreads() << ")."
+                                           << tarch::tasking::getNumberOfUnmaskedThreads() << ")"
     );
-    LOG_DEBUG("Unmasked threads: " << tarch::tasking::printUnmaskedThreads() << ".");
+    LOG_DEBUG("Unmasked threads: " << tarch::tasking::printUnmaskedThreads());
   }
 
   return tarch::tasking::Runtime::isInitialised();

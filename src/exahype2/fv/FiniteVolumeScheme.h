@@ -112,8 +112,8 @@ class exahype2::fv::TermRing final {
 public:
   static constexpr int Lookahead = LookaheadOfRing;
   static constexpr int RingSize  = std::bit_ceil(static_cast<unsigned>(2 * Lookahead + 1));
-  static_assert(Lookahead > 0, "The finite-volume update must read at least one volume ahead of its sweep.");
-  static_assert(RingSize > 2 * Lookahead, "The ring buffer of the finite-volume update must cover its window.");
+  static_assert(Lookahead > 0, "The finite-volume update must read at least one volume ahead of its sweep");
+  static_assert(RingSize > 2 * Lookahead, "The ring buffer of the finite-volume update must cover its window");
 
   [[nodiscard]] INLINE_METHOD Entry& at(int state);
   [[nodiscard]] INLINE_METHOD const Entry& at(int state) const;

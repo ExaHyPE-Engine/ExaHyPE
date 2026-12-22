@@ -178,6 +178,45 @@ def _grid_image(
     return image[::step, ::step] if step > 1 else image
 
 
+def _rectangle_image(
+    snapshot: MeshSnapshot, values: np.ndarray, target_px: int
+) -> tuple[np.ndarray, list[float]] | None:
+    cells = snapshot.cells
+    if not isinstance(cells, np.ndarray) or cells.shape[1] != 4:
+        return None
+    corners = snapshot.points[:, :2][cells]
+    lower = corners.min(axis=1)
+    upper = corners.max(axis=1)
+    # Accepts corners within a fraction of the cell size, because single-precision files move them.
+    slack = 1.0e-3 * (upper - lower)[:, None, :]
+    on_lower = corners - lower[:, None, :] <= slack
+    on_upper = upper[:, None, :] - corners <= slack
+    if not np.all(on_lower | on_upper):
+        return None
+    return _paint_rectangles(lower, upper, values, target_px)
+
+
+def _paint_rectangles(
+    lower: np.ndarray, upper: np.ndarray, values: np.ndarray, target_px: int
+) -> tuple[np.ndarray, list[float]]:
+    origin = lower.min(axis=0)
+    size = upper.max(axis=0) - origin
+    pixel = max((upper - lower).min(), size.max() / max(1, target_px))
+    shape = np.maximum(1, np.rint(size / pixel).astype(int))
+    first = np.minimum(np.rint((lower - origin) / pixel).astype(int), shape - 1)
+    last = np.minimum(np.rint((upper - origin) / pixel).astype(int), shape)
+    width = np.maximum(1, last - first)
+    image = np.full((shape[1], shape[0]), np.nan)
+    # Paints the large cells first, so a fine cell covers the coarse cell below it.
+    for wx, wy in sorted(set(map(tuple, width)), reverse=True):
+        chosen = (width[:, 0] == wx) & (width[:, 1] == wy)
+        for dy in range(wy):
+            for dx in range(wx):
+                image[first[chosen, 1] + dy, first[chosen, 0] + dx] = values[chosen]
+    extent = [origin[0], origin[0] + size[0], origin[1], origin[1] + size[1]]
+    return image, [float(value) for value in extent]
+
+
 # --------------------------------------------------------------------------- #
 # Polygon path (unstructured / adaptively refined / 3D slice)
 # --------------------------------------------------------------------------- #
@@ -331,12 +370,16 @@ def render_field_figure(
     cbar_axes = figure.add_axes(cbar_rect)
 
     grid = regular_grid(snapshot) if drop_axis is None else None
+    raster = None
     if grid is not None:
-        image = _grid_image(snapshot, values, grid, target_px)
+        raster = (_grid_image(snapshot, values, grid, target_px), grid["extent"])
+    elif drop_axis is None and not show_edges:
+        raster = _rectangle_image(snapshot, values, target_px)
+    if raster is not None:
         artist = axes.imshow(
-            image,
+            raster[0],
             origin="lower",
-            extent=grid["extent"],
+            extent=raster[1],
             aspect="equal",
             cmap=cmap,
             interpolation="nearest",
@@ -422,20 +465,23 @@ def render_slice_figure(
     title: str | None = None,
     figsize: tuple[float, float] = (6.4, 4.8),
     dpi: int = 150,
+    target_px: int = 2400,
 ):
     a = AXIS_TO_INDEX[axis]
     b0, b1 = [index for index in (0, 1, 2) if index != a]
     layers = slice_layers(snapshot, axis)
     layer_index = int(np.clip(layer_index, 0, len(layers) - 1))
-    centres = _cell_centres_3D(snapshot)
-    mask = np.round(centres[:, a], 9) == layers[layer_index]
+    corners = snapshot.points[snapshot.cells]
+    lower = corners.min(axis=1)
+    upper = corners.max(axis=1)
+    # Moves the plane off the cell faces, because a plane on a face cuts the cells of both sides.
+    plane = layers[layer_index] + 1.0e-3 * (upper[:, a] - lower[:, a]).min()
+    # Selects every cell that the plane cuts, because a plane through fine cells also cuts coarse cells.
+    mask = (lower[:, a] < plane) & (plane < upper[:, a])
     values = cell_scalar(snapshot, field, component)[mask]
-    p0 = np.round(centres[mask, b0], 9)
-    p1 = np.round(centres[mask, b1], 9)
-    xs, ys = np.unique(p0), np.unique(p1)
-    image = np.full((len(ys), len(xs)), np.nan)
-    image[np.searchsorted(ys, p1), np.searchsorted(xs, p0)] = values
-    extent = [float(xs.min()), float(xs.max()), float(ys.min()), float(ys.max())]
+    image, extent = _paint_rectangles(
+        lower[mask][:, [b0, b1]], upper[mask][:, [b0, b1]], values, target_px
+    )
 
     if clim is not None:
         vmin, vmax = clim
@@ -475,47 +521,79 @@ def render_slice_figure(
 def build_parser() -> argparse.ArgumentParser:
     default_jobs = max(1, os.cpu_count() or 1)
     parser = argparse.ArgumentParser(
-        description="Render ExaHyPE 2 / Peano 4 plotter output (VTKHDF, HDF5/XDMF, "
-        "NetCDF/UGRID or VTU) to image files."
+        description="Renders ExaHyPE 2 / Peano 4 plotter output (VTKHDF, HDF5/XDMF, "
+        "NetCDF/UGRID or VTU) to image files"
     )
     parser.add_argument(
         "input",
-        help="A solver name (discovered under ./ and its sub-folders), an index/snapshot file, "
-        "or an output directory",
-    )
-    parser.add_argument("--output-dir", default=".", help="Where to write images")
-    parser.add_argument(
-        "--format", choices=IMAGE_FORMATS, default="png", help="Image format"
+        help="Solver name (searched below the working directory), index or snapshot file, or output directory",
     )
     parser.add_argument(
-        "--field", help="Field to render (default: First non-housekeeping)"
+        "--output-dir", default=".", help="Output directory of the images (default: .)"
     )
-    parser.add_argument("--component", type=int, help="Component of a vector field")
-    parser.add_argument("--colormap", default="viridis", help="Matplotlib colormap")
-    parser.add_argument("--vmin", type=float, help="Lower colour limit")
-    parser.add_argument("--vmax", type=float, help="Upper colour limit")
+    parser.add_argument(
+        "--format",
+        choices=IMAGE_FORMATS,
+        default="png",
+        help="Image format (default: png)",
+    )
+    parser.add_argument(
+        "--field",
+        help="Field to render, the first field other than Subdomain, RefinementLevel and "
+        "CurveIndex if omitted (default: first)",
+    )
+    parser.add_argument(
+        "--component",
+        type=int,
+        help="Component of a vector field, the magnitude of the vector if omitted (default: magnitude)",
+    )
+    parser.add_argument(
+        "--colormap", default="viridis", help="Matplotlib colormap (default: viridis)"
+    )
+    parser.add_argument(
+        "--vmin",
+        type=float,
+        help="Lower colour limit, the smallest value of each frame if omitted (default: auto)",
+    )
+    parser.add_argument(
+        "--vmax",
+        type=float,
+        help="Upper colour limit, the largest value of each frame if omitted (default: auto)",
+    )
     parser.add_argument(
         "--clip-outliers",
         action="store_true",
-        help="Clip colours to the 2-98th percentile",
+        help="Clips the colours to the 2nd to 98th percentile",
     )
-    parser.add_argument("--dpi", type=int, default=300, help="DPI for raster outputs")
     parser.add_argument(
-        "--no-edges", dest="show_edges", action="store_false", help="Hide mesh edges"
+        "--dpi", type=int, default=300, help="DPI of raster outputs (default: 300)"
+    )
+    parser.add_argument(
+        "--no-edges",
+        dest="show_edges",
+        action="store_false",
+        help="Hides the mesh edges",
     )
     parser.add_argument(
         "--slice-axis",
         choices=tuple(AXIS_TO_INDEX),
-        help="Slice a 3D mesh along an axis",
+        help="Axis along which a 3D mesh is sliced, if omitted the flat axis of a planar mesh "
+        "and otherwise z (default: auto)",
     )
     parser.add_argument(
-        "--slice-position", type=float, help="Slice position along the slice axis"
+        "--slice-position",
+        type=float,
+        help="Slice position along the slice axis, the centre of the mesh along this axis if "
+        "omitted (default: centre)",
     )
     parser.add_argument(
-        "--slice-width", type=float, default=0.0, help="Slice band width"
+        "--slice-width",
+        type=float,
+        default=0.0,
+        help="Width of the slice band (default: 0)",
     )
     parser.add_argument(
-        "--frame", type=int, help="Render only this frame index (default: All frames)"
+        "--frame", type=int, help="Frame index to render (default: all)"
     )
     parser.add_argument(
         "-j",
@@ -524,12 +602,13 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         const=default_jobs,
         default=1,
-        help="Worker processes for multi-frame inputs (bare -j uses all cores)",
+        help="Number of worker processes for inputs with several frames, or one per core for "
+        "a bare -j (default: 1)",
     )
     parser.add_argument(
         "--animation",
         choices=("gif", "mp4"),
-        help="Assemble PNG frames into an animation",
+        help="Format of an animation that is assembled from the PNG frames (default: none)",
     )
     return parser
 
@@ -823,12 +902,12 @@ def show_solution(
     first = source.snapshot(0)
     if first.points.shape[1] >= 3 and regular_grid(first) is None:
         raise ValueError(
-            "This looks like a 3D mesh. Use show_solution_3D() to slice through it."
+            "This looks like a 3D mesh. Use show_solution_3D() to slice through it"
         )
-    if regular_grid(first) is None and first.num_cells > LARGE_MESH:
+    if show_edges and regular_grid(first) is None and first.num_cells > LARGE_MESH:
         raise ValueError(
             f"The plot draws an irregular mesh of at most {LARGE_MESH:,} cells. This mesh "
-            f"has {first.num_cells:,} cells. Use a coarser mesh or fewer snapshots."
+            f"has {first.num_cells:,} cells. Use a coarser mesh or fewer snapshots"
         )
 
     cache: dict[tuple[str, int], bytes] = {}

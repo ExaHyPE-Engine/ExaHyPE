@@ -37,7 +37,7 @@ foreach(_peano_language C CXX)
         "Peano was built with the ${_peano_language} compiler ${_peano_built_with} "
         "(${PEANO_CMAKE_${_peano_language}_COMPILER}). This project uses ${_peano_project_uses} "
         "(${CMAKE_${_peano_language}_COMPILER}). Build the project with the compiler of Peano, or "
-        "build Peano again with the compiler of the project.")
+        "build Peano again with the compiler of the project")
     endif()
   endif()
 endforeach()

@@ -11,24 +11,37 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD double abs(double value);
   INLINE_METHOD GPU_CALLABLE_METHOD int abs(int value);
 
-  INLINE_METHOD GPU_CALLABLE_METHOD bool greater(double lhs, double rhs, double tolerance = NUMERICAL_ZERO_DIFFERENCE);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool greater(
+    double lhs,
+    double rhs,
+    double tolerance = tarch::la::NUMERICAL_ZERO_DIFFERENCE
+  );
 
   INLINE_METHOD GPU_CALLABLE_METHOD bool greaterEquals(
     double lhs,
     double rhs,
-    double tolerance = NUMERICAL_ZERO_DIFFERENCE
+    double tolerance = tarch::la::NUMERICAL_ZERO_DIFFERENCE
   );
 
-  INLINE_METHOD GPU_CALLABLE_METHOD bool equals(double lhs, double rhs, double tolerance = NUMERICAL_ZERO_DIFFERENCE);
-  INLINE_METHOD GPU_CALLABLE_METHOD bool smaller(double lhs, double rhs, double tolerance = NUMERICAL_ZERO_DIFFERENCE);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool equals(
+    double lhs,
+    double rhs,
+    double tolerance = tarch::la::NUMERICAL_ZERO_DIFFERENCE
+  );
+
+  INLINE_METHOD GPU_CALLABLE_METHOD bool smaller(
+    double lhs,
+    double rhs,
+    double tolerance = tarch::la::NUMERICAL_ZERO_DIFFERENCE
+  );
 
   INLINE_METHOD GPU_CALLABLE_METHOD bool smallerEquals(
     double lhs,
     double rhs,
-    double tolerance = NUMERICAL_ZERO_DIFFERENCE
+    double tolerance = tarch::la::NUMERICAL_ZERO_DIFFERENCE
   );
 
-  INLINE_METHOD GPU_CALLABLE_METHOD int sign(double value, double tolerance = NUMERICAL_ZERO_DIFFERENCE);
+  INLINE_METHOD GPU_CALLABLE_METHOD int sign(double value, double tolerance = tarch::la::NUMERICAL_ZERO_DIFFERENCE);
 
   INLINE_METHOD GPU_CALLABLE_METHOD int round(double value);
   INLINE_METHOD GPU_CALLABLE_METHOD int round(float value);
@@ -37,10 +50,10 @@ namespace tarch::la {
   using BitPatternOf = std::conditional_t<sizeof(Value) == sizeof(std::uint64_t), std::uint64_t, std::uint32_t>;
 
   template <typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD BitPatternOf<Value> getOrderKeyOf(Value value);
+  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::BitPatternOf<Value> getOrderKeyOf(Value value);
 
   template <typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD BitPatternOf<Value> getMagnitudeKeyOf(Value value);
+  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::BitPatternOf<Value> getMagnitudeKeyOf(Value value);
 
   template <typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isBelow(Value lhs, Value rhs);

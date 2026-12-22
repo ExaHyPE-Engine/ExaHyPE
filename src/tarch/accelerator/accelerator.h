@@ -34,19 +34,19 @@ namespace tarch::accelerator {
   void* allocateHeapMemory(std::size_t sizeInBytes);
   void* allocateDeviceMemory(std::size_t sizeInBytes, int device);
   void* allocatePinnedMemory(std::size_t sizeInBytes, int device);
-  void* allocateRawData(std::size_t sizeInBytes, MemoryLocation location, int device);
+  void* allocateRawData(std::size_t sizeInBytes, tarch::MemoryLocation location, int device);
   void freeHeapMemory(void* data);
   void freeDeviceMemory(void* data, int device);
   void freePinnedMemory(void* data, int device);
-  void freeRawData(void* data, MemoryLocation location, int device);
+  void freeRawData(void* data, tarch::MemoryLocation location, int device);
   void copyToHeapMemory(void* target, const void* source, std::size_t sizeInBytes);
   void copyToDeviceMemory(void* target, const void* source, std::size_t sizeInBytes, int device);
   void copyToPinnedMemory(void* target, const void* source, std::size_t sizeInBytes, int device);
-  void copyTo(void* target, const void* source, std::size_t sizeInBytes, MemoryLocation location, int device);
+  void copyTo(void* target, const void* source, std::size_t sizeInBytes, tarch::MemoryLocation location, int device);
   void copyFromHeapMemory(const void* source, void* target, std::size_t sizeInBytes);
   void copyFromDeviceMemory(const void* source, void* target, std::size_t sizeInBytes, int device);
   void copyFromPinnedMemory(const void* source, void* target, std::size_t sizeInBytes, int device);
-  void copyFrom(const void* source, void* target, std::size_t sizeInBytes, MemoryLocation location, int device);
+  void copyFrom(const void* source, void* target, std::size_t sizeInBytes, tarch::MemoryLocation location, int device);
 
   void setCurrentDevice(int device);
   int getCurrentDevice();
@@ -66,33 +66,37 @@ namespace tarch::accelerator {
 
 namespace tarch {
   template <class T>
-  T* allocateMemory(std::size_t count, MemoryLocation location, int device = accelerator::getCurrentDevice()) {
-    return reinterpret_cast<T*>(accelerator::allocateRawData(count * sizeof(T), location, device));
+  T* allocateMemory(
+    std::size_t           count,
+    tarch::MemoryLocation location,
+    int                   device = tarch::accelerator::getCurrentDevice()
+  ) {
+    return reinterpret_cast<T*>(tarch::accelerator::allocateRawData(count * sizeof(T), location, device));
   }
 
-  void freeMemory(void* memoryPtr, MemoryLocation location, int device = accelerator::getCurrentDevice());
+  void freeMemory(void* memoryPtr, tarch::MemoryLocation location, int device = tarch::accelerator::getCurrentDevice());
 
   template <class To, class From>
   void copyTo(
-    To*            to,
-    const From*    from,
-    std::size_t    count,
-    MemoryLocation location,
-    int            device = accelerator::getCurrentDevice()
+    To*                   to,
+    const From*           from,
+    std::size_t           count,
+    tarch::MemoryLocation location,
+    int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(To) == sizeof(From), "The source and the target of a copy need values of equal size.");
-    accelerator::copyTo(to, from, count * sizeof(To), location, device);
+    static_assert(sizeof(To) == sizeof(From), "The source and the target of a copy need values of equal size");
+    tarch::accelerator::copyTo(to, from, count * sizeof(To), location, device);
   }
 
   template <class From, class To>
   void copyFrom(
-    const From*    from,
-    To*            to,
-    std::size_t    count,
-    MemoryLocation location,
-    int            device = accelerator::getCurrentDevice()
+    const From*           from,
+    To*                   to,
+    std::size_t           count,
+    tarch::MemoryLocation location,
+    int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(From) == sizeof(To), "The source and the target of a copy need values of equal size.");
-    accelerator::copyFrom(from, to, count * sizeof(From), location, device);
+    static_assert(sizeof(From) == sizeof(To), "The source and the target of a copy need values of equal size");
+    tarch::accelerator::copyFrom(from, to, count * sizeof(From), location, device);
   }
 } // namespace tarch

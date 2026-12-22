@@ -41,7 +41,7 @@ namespace {
   constexpr int    NumberOfAuxiliaryVariables = 0;
   constexpr int    NumberOfData               = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   constexpr double AdvectionSpeed             = 0.7;
-  constexpr double NcpAdvectionSpeed          = 0.3;
+  constexpr double NCPAdvectionSpeed          = 0.3;
   constexpr double SourceRate                 = 0.05;
   constexpr double Diffusivity                = 0.01;
   constexpr double PostprocessedValue         = 5.0;
@@ -65,7 +65,7 @@ namespace {
 
   /**
    * Advection with AdvectionSpeed along every axis. maxEigenvalue() also bounds the non-conservative advection of
-   * NcpTerm.
+   * NCPTerm.
    */
   template <int Unknowns>
   struct AdvectionTerms {
@@ -95,12 +95,12 @@ namespace {
       [[maybe_unused]] const int                                    normal,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
-      return AdvectionSpeed + NcpAdvectionSpeed;
+      return AdvectionSpeed + NCPAdvectionSpeed;
     }
   };
 
   template <int Unknowns>
-  struct NcpTerm {
+  struct NCPTerm {
     template <typename ComputePrecision>
     static INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
       [[maybe_unused]] const ComputePrecision* NOALIAS const        averageState,
@@ -114,7 +114,7 @@ namespace {
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < Unknowns; unknown++) {
-        result[unknown] = static_cast<ComputePrecision>(NcpAdvectionSpeed) * stateJump[unknown];
+        result[unknown] = static_cast<ComputePrecision>(NCPAdvectionSpeed) * stateJump[unknown];
       }
     }
   };
@@ -164,7 +164,7 @@ namespace {
    * A Riemann solver whose fluxes include the non-conservative advection.
    */
   template <int Unknowns>
-  struct RiemannNcpTerm {
+  struct RiemannNCPTerm {
     template <typename ComputePrecision>
     static INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblem(
       const ComputePrecision* NOALIAS const                         leftState,
@@ -180,13 +180,13 @@ namespace {
       ComputePrecision* NOALIAS const                               rightGoingFlux,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
-      constexpr double WaveSpeed = AdvectionSpeed + NcpAdvectionSpeed;
+      constexpr double WaveSpeed = AdvectionSpeed + NCPAdvectionSpeed;
       for (int unknown = 0; unknown < Unknowns; unknown++) {
         const auto stateJump = rightState[unknown] - leftState[unknown];
         const auto centralFlux =
           static_cast<ComputePrecision>(0.5 * AdvectionSpeed) * (leftState[unknown] + rightState[unknown]);
         const auto diffusion              = static_cast<ComputePrecision>(0.5 * WaveSpeed) * stateJump;
-        const auto nonconservativeProduct = static_cast<ComputePrecision>(0.5 * NcpAdvectionSpeed) * stateJump;
+        const auto nonconservativeProduct = static_cast<ComputePrecision>(0.5 * NCPAdvectionSpeed) * stateJump;
         leftGoingFlux[unknown]            = centralFlux - diffusion + nonconservativeProduct;
         rightGoingFlux[unknown]           = centralFlux - diffusion - nonconservativeProduct;
       }
@@ -278,16 +278,16 @@ namespace {
                                  AdvectionTerms<NumberOfUnknowns> {};
 
   template <int VolumesPerAxis, typename Reconstruct>
-  struct NcpAdvectionSolver final : SchemeLayout<VolumesPerAxis, NumberOfUnknowns, Reconstruct, Rule::Adaptive>,
+  struct NCPAdvectionSolver final : SchemeLayout<VolumesPerAxis, NumberOfUnknowns, Reconstruct, Rule::Adaptive>,
                                     AdvectionTerms<NumberOfUnknowns>,
-                                    NcpTerm<NumberOfUnknowns> {};
+                                    NCPTerm<NumberOfUnknowns> {};
 
   template <typename Reconstruct>
-  struct RiemannNcpAdvectionSolver final
+  struct RiemannNCPAdvectionSolver final
     : SchemeLayout<NumberOfVolumesPerAxis, NumberOfUnknowns, Reconstruct, Rule::Adaptive>,
       AdvectionTerms<NumberOfUnknowns>,
-      NcpTerm<NumberOfUnknowns>,
-      RiemannNcpTerm<NumberOfUnknowns> {};
+      NCPTerm<NumberOfUnknowns>,
+      RiemannNCPTerm<NumberOfUnknowns> {};
 
   struct SourceAdvectionSolver final : SchemeLayout<NumberOfVolumesPerAxis, NumberOfUnknowns, Constant, Rule::Adaptive>,
                                        AdvectionTerms<NumberOfUnknowns>,
@@ -315,14 +315,14 @@ namespace {
                                     CopyBoundaryTerm<NumberOfUnknowns> {};
 
   template <int VolumesPerAxis>
-  struct CopyBoundaryMusclSolver final
+  struct CopyBoundaryMUSCLSolver final
     : Layout<VolumesPerAxis, NumberOfUnknowns, LimitedLinear<exahype2::fv::limiter::Zero>>,
       CopyBoundaryTerm<NumberOfUnknowns> {};
 
   struct IncrementBoundarySolver final : Layout<NumberOfVolumesPerAxis, NumberOfUnknowns, Constant>,
                                          IncrementBoundaryTerm<NumberOfUnknowns> {};
 
-  using HaloProfileSolver = Layout<Setup::DofsPerAxis, Setup::NumberOfData, LimitedLinear<exahype2::fv::limiter::Zero>>;
+  using HaloProfileSolver = Layout<Setup::DOFsPerAxis, Setup::NumberOfData, LimitedLinear<exahype2::fv::limiter::Zero>>;
   static_assert(HaloProfileSolver::Reconstruction::HaloSize == Setup::HaloSize);
 
   using ProjectionSolver = Layout<4, 2, LimitedLinear<exahype2::fv::limiter::Zero>>;
@@ -595,7 +595,7 @@ namespace {
     }
   };
 
-  using DeviceSolver = NcpAdvectionSolver<NumberOfVolumesPerAxis, LimitedLinear<exahype2::fv::limiter::Minmod>>;
+  using DeviceSolver = NCPAdvectionSolver<NumberOfVolumesPerAxis, LimitedLinear<exahype2::fv::limiter::Minmod>>;
   using DeviceKernel = exahype2::fv::FiniteVolumeScheme<DeviceSolver, double>;
 
   /**
@@ -829,8 +829,8 @@ namespace {
     return getTravellingCoordinate(position, time, AdvectionSpeed) < 0.4 ? 1.0 : 0.0;
   }
 
-  double getNcpAdvectedProfile(const tarch::la::Vector<DIMENSIONS, double>& position, const double time) {
-    const double jointSpeed = AdvectionSpeed + NcpAdvectionSpeed;
+  double getNCPAdvectedProfile(const tarch::la::Vector<DIMENSIONS, double>& position, const double time) {
+    const double jointSpeed = AdvectionSpeed + NCPAdvectionSpeed;
     return 1.5
       + 0.25 * std::sin(2.0 * std::numbers::pi_v<double> * getTravellingCoordinate(position, time, jointSpeed));
   }
@@ -1356,8 +1356,8 @@ namespace {
     std::vector<double> coarseFace(Setup::ValuesPerFace, 0.0);
     for (int layer = 0; layer < 2 * Setup::HaloSize; layer++) {
       for (int j = 0; j < Setup::SecondExtent; j++) {
-        for (int i = 0; i < Setup::DofsPerAxis; i++) {
-          const int volume = exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, layer, i, j);
+        for (int i = 0; i < Setup::DOFsPerAxis; i++) {
+          const int volume = exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, layer, i, j);
           for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
             coarseFace[volume * Setup::NumberOfData + unknown] =
               exahype2::fv::unittests::getLinearHaloProfile(layer, i, j, unknown);
@@ -1688,7 +1688,7 @@ namespace {
 UNIT_TEST("The face volume index runs the first tangential axis fastest and the layer slowest") {
   GIVEN("The last layer and the last volume along both tangential axes of a face of the halo profile") {
     constexpr int LastLayer            = 2 * Setup::HaloSize - 1;
-    constexpr int LastFirstTangential  = Setup::DofsPerAxis - 1;
+    constexpr int LastFirstTangential  = Setup::DOFsPerAxis - 1;
     constexpr int LastSecondTangential = Setup::SecondExtent - 1;
 
     WHEN("The test takes the index along every normal for sample volumes of the first two layers and the last volume") {
@@ -1698,11 +1698,11 @@ UNIT_TEST("The face volume index runs the first tangential axis fastest and the 
       std::array<int, DIMENSIONS> lastVolume{};
       std::array<int, DIMENSIONS> secondVolumeOfThirdRow{};
       for (int normal = 0; normal < DIMENSIONS; normal++) {
-        firstVolume[normal] = exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, 0, 0, 0);
-        thirdVolume[normal] = exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, 0, 2, 0);
+        firstVolume[normal] = exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, 0, 0, 0);
+        thirdVolume[normal] = exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, 0, 2, 0);
         firstVolumeOfSecondLayer[normal] =
-          exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, 1, 0, 0);
-        lastVolume[normal] = exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(
+          exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, 1, 0, 0);
+        lastVolume[normal] = exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(
           normal,
           LastLayer,
           LastFirstTangential,
@@ -1710,7 +1710,7 @@ UNIT_TEST("The face volume index runs the first tangential axis fastest and the 
         );
         if constexpr (DIMENSIONS == 3) {
           secondVolumeOfThirdRow[normal] =
-            exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, 0, 1, 2);
+            exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, 0, 1, 2);
         }
       }
 
@@ -1721,7 +1721,7 @@ UNIT_TEST("The face volume index runs the first tangential axis fastest and the 
           VALIDATE_EQUALS(firstVolumeOfSecondLayer[normal], Setup::VolumesPerLayer, normal);
           VALIDATE_EQUALS(lastVolume[normal], Setup::VolumesPerFace - 1, normal);
           if constexpr (DIMENSIONS == 3) {
-            VALIDATE_EQUALS(secondVolumeOfThirdRow[normal], 1 + 2 * Setup::DofsPerAxis, normal);
+            VALIDATE_EQUALS(secondVolumeOfThirdRow[normal], 1 + 2 * Setup::DOFsPerAxis, normal);
           }
         }
       }
@@ -1733,7 +1733,7 @@ UNIT_TEST("The vector form of the face volume index equals the tangential form a
   GIVEN("The halo volumes of a face of the halo profile along every normal") {
     std::array<std::vector<tarch::la::Vector<DIMENSIONS, int>>, DIMENSIONS> haloVolumes;
     for (int normal = 0; normal < DIMENSIONS; normal++) {
-      tarch::la::Vector<DIMENSIONS, int> range(Setup::DofsPerAxis);
+      tarch::la::Vector<DIMENSIONS, int> range(Setup::DOFsPerAxis);
       range(normal) = 2 * Setup::HaloSize;
       peano4::dForEach(range, [&](const tarch::la::Vector<DIMENSIONS, int>& haloVolume) {
         haloVolumes[normal].push_back(haloVolume);
@@ -1748,10 +1748,10 @@ UNIT_TEST("The vector form of the face volume index equals the tangential form a
           const int first  = haloVolume(normal == 0 ? 1 : 0);
           const int second = DIMENSIONS == 3 ? haloVolume(normal == 2 ? 1 : 2) : 0;
           vectorFormIndices[normal].push_back(
-            exahype2::fv::getFaceVolumeIndex(haloVolume, Setup::DofsPerAxis, Setup::HaloSize, normal)
+            exahype2::fv::getFaceVolumeIndex(haloVolume, Setup::DOFsPerAxis, Setup::HaloSize, normal)
           );
           tangentialFormIndices[normal].push_back(
-            exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(
+            exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(
               normal,
               haloVolume(normal),
               first,
@@ -1937,7 +1937,7 @@ UNIT_TEST("The boundary conditions copy a uniform state onto the outer half of e
 
 UNIT_TEST("With two halo layers the outer layer k mirrors the inner layer k of the same tangential volume") {
   GIVEN("The unit patch and per face number a face with distinct values in its inner layers and minus one elsewhere") {
-    using Kernel = exahype2::fv::FiniteVolumeScheme<CopyBoundaryMusclSolver<NumberOfVolumesPerAxis>, double>;
+    using Kernel = exahype2::fv::FiniteVolumeScheme<CopyBoundaryMUSCLSolver<NumberOfVolumesPerAxis>, double>;
     const tarch::la::Vector<DIMENSIONS, double> patchCentre(0.5);
     const tarch::la::Vector<DIMENSIONS, double> patchSize(1.0);
     std::vector<std::vector<double>> faces(peano4::FacesPerCell, std::vector<double>(Kernel::ValuesPerFace, -1.0));
@@ -2025,7 +2025,7 @@ UNIT_TEST(
   "Every thread of a device range fills the outer volumes of its face at its tangential position like the host"
 ) {
   GIVEN("A MUSCL solver with 20 volumes per axis and a ramp over the faces of the test chain") {
-    using Kernel = exahype2::fv::FiniteVolumeScheme<CopyBoundaryMusclSolver<20>, double>;
+    using Kernel = exahype2::fv::FiniteVolumeScheme<CopyBoundaryMUSCLSolver<20>, double>;
 
     WHEN("One device thread per face and tangential volume and the host apply the boundary conditions") {
       const auto [deviceFaces, hostFaces] = applyBoundaryConditionsOnDeviceAndHost<Kernel>();
@@ -2233,12 +2233,12 @@ UNIT_TEST("Every fine volume of the injected half equals the coarse volume that 
                 const bool inHalf = layer / Setup::HaloSize == side;
                 for (int j = 0; j < Setup::SecondExtent; j++) {
                   const int coarseJ =
-                    DIMENSIONS == 3 ? (j + Setup::DofsPerAxis * secondSubface) / Setup::SubdivisionFactor : 0;
-                  for (int i = 0; i < Setup::DofsPerAxis; i++) {
-                    const int coarseI = (i + Setup::DofsPerAxis * firstSubface) / Setup::SubdivisionFactor;
+                    DIMENSIONS == 3 ? (j + Setup::DOFsPerAxis * secondSubface) / Setup::SubdivisionFactor : 0;
+                  for (int i = 0; i < Setup::DOFsPerAxis; i++) {
+                    const int coarseI = (i + Setup::DOFsPerAxis * firstSubface) / Setup::SubdivisionFactor;
                     const int fineVolume =
-                      exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, layer, i, j);
-                    const int coarseVolume = exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(
+                      exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, layer, i, j);
+                    const int coarseVolume = exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(
                       normal,
                       layer,
                       coarseI,
@@ -2305,9 +2305,9 @@ UNIT_TEST("The average over the covering fine volumes of a linear profile is the
             for (int layer = 0; layer < 2 * Setup::HaloSize; layer++) {
               const bool inHalf = layer / Setup::HaloSize == side;
               for (int j = 0; j < Setup::SecondExtent; j++) {
-                for (int i = 0; i < Setup::DofsPerAxis; i++) {
+                for (int i = 0; i < Setup::DOFsPerAxis; i++) {
                   const int volume =
-                    exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, layer, i, j);
+                    exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, layer, i, j);
                   for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
                     const double expected =
                       inHalf ? exahype2::fv::unittests::getLinearHaloProfile(layer, i, j, unknown) : -1.0;
@@ -2387,16 +2387,16 @@ UNIT_TEST("Every fine volume of an interpolated child copies its covering coarse
         for (int child = 0; child < Setup::ChildrenPerCell; child++) {
           const auto& fine          = children[static_cast<std::size_t>(child)];
           const auto  childPosition = peano4::dDelinearised(child, Setup::SubdivisionFactor);
-          peano4::dForEach(Setup::DofsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
+          peano4::dForEach(Setup::DOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
             tarch::la::Vector<DIMENSIONS, int> coarseVolume;
             for (int axis = 0; axis < DIMENSIONS; axis++) {
               coarseVolume(axis) =
-                (fineVolume(axis) + Setup::DofsPerAxis * childPosition(axis)) / Setup::SubdivisionFactor;
+                (fineVolume(axis) + Setup::DOFsPerAxis * childPosition(axis)) / Setup::SubdivisionFactor;
             }
             for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
               VALIDATE_EQUALS(
-                fine[peano4::dLinearised(fineVolume, Setup::DofsPerAxis) * Setup::NumberOfData + unknown],
-                parent[peano4::dLinearised(coarseVolume, Setup::DofsPerAxis) * Setup::NumberOfData + unknown],
+                fine[peano4::dLinearised(fineVolume, Setup::DOFsPerAxis) * Setup::NumberOfData + unknown],
+                parent[peano4::dLinearised(coarseVolume, Setup::DOFsPerAxis) * Setup::NumberOfData + unknown],
                 child,
                 unknown
               );
@@ -2537,7 +2537,7 @@ UNIT_TEST("The update keeps a uniform state uniform and returns the wave speed o
         for (int entry = 0; entry < Kernel::ValuesPerPatch; entry++) {
           VALIDATE_NUMERICAL_EQUALS(qOut[entry], UniformValue);
         }
-        VALIDATE_NUMERICAL_EQUALS(returnedEigenvalue, AdvectionSpeed + NcpAdvectionSpeed);
+        VALIDATE_NUMERICAL_EQUALS(returnedEigenvalue, AdvectionSpeed + NCPAdvectionSpeed);
       }
     }
   }
@@ -2627,7 +2627,7 @@ UNIT_TEST("The limited linear reconstruction keeps a uniform state uniform") {
         for (int entry = 0; entry < Kernel::ValuesPerPatch; entry++) {
           VALIDATE_NUMERICAL_EQUALS(qOut[entry], UniformValue);
         }
-        VALIDATE_NUMERICAL_EQUALS(returnedEigenvalue, AdvectionSpeed + NcpAdvectionSpeed);
+        VALIDATE_NUMERICAL_EQUALS(returnedEigenvalue, AdvectionSpeed + NCPAdvectionSpeed);
       }
     }
   }
@@ -2731,8 +2731,8 @@ UNIT_TEST("Zero slopes reduce the limited reconstruction to the constant one, al
         AdvectionSolver<NumberOfVolumesPerAxis, ZeroSlope>
       >();
       const double differenceWithTheProduct = getZeroSlopeVersusConstantMaxDifference<
-        NcpAdvectionSolver<NumberOfVolumesPerAxis, Constant>,
-        NcpAdvectionSolver<NumberOfVolumesPerAxis, ZeroSlope>
+        NCPAdvectionSolver<NumberOfVolumesPerAxis, Constant>,
+        NCPAdvectionSolver<NumberOfVolumesPerAxis, ZeroSlope>
       >();
 
       THEN("Both reconstructions give the same patch and wave speed") {
@@ -2749,8 +2749,8 @@ UNIT_TEST("A profile the flux and the non-conservative product advect together c
     constexpr double EndTime = 0.12;
 
     WHEN("A solver with both terms advects the profile on 9 and on 27 volumes per axis") {
-      const double coarseError = getAdvectionError<NcpAdvectionSolver<9, Average>>(getNcpAdvectedProfile, 8, EndTime);
-      const double fineError   = getAdvectionError<NcpAdvectionSolver<27, Average>>(getNcpAdvectedProfile, 24, EndTime);
+      const double coarseError = getAdvectionError<NCPAdvectionSolver<9, Average>>(getNCPAdvectedProfile, 8, EndTime);
+      const double fineError   = getAdvectionError<NCPAdvectionSolver<27, Average>>(getNCPAdvectedProfile, 24, EndTime);
       const double order       = std::log(coarseError / fineError) / std::log(3.0);
 
       THEN("The order of convergence exceeds 1.7") { VALIDATE(order > 1.7, coarseError, fineError, order); }
@@ -2762,11 +2762,11 @@ UNIT_TEST("A Riemann solver of the generated class keeps the non-conservative ad
   GIVEN("A linear profile that the flux and the non-conservative product advect and the time step size 0.01") {
     constexpr double TimeStepSize = 0.01;
     const auto       getProfile   = [](const tarch::la::Vector<DIMENSIONS, double>& position, const double time) {
-      return 1.5 + position(0) - (AdvectionSpeed + NcpAdvectionSpeed) * time;
+      return 1.5 + position(0) - (AdvectionSpeed + NCPAdvectionSpeed) * time;
     };
 
     WHEN("A solver with its own Riemann solver advances the profile by one time step") {
-      const auto solution = advectProfile<RiemannNcpAdvectionSolver<LimitedLinear<exahype2::fv::limiter::Average>>>(
+      const auto solution = advectProfile<RiemannNCPAdvectionSolver<LimitedLinear<exahype2::fv::limiter::Average>>>(
         getProfile,
         1,
         TimeStepSize

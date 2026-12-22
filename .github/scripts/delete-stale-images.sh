@@ -21,9 +21,9 @@ counted() {
   fi
 }
 
-echo "Keeping every image version that has the tag latest or a tag that a branch, an open pull request or a running CI run uses, and deleting all other versions."
+echo "Keeping every image version that has the tag latest or a tag that a branch, an open pull request or a running CI run uses, and deleting all other versions"
 if [ "${DryRun}" = true ]; then
-  echo "Listing the versions that a run without --dry-run would delete."
+  echo "Listing the versions that a run without --dry-run would delete"
 fi
 
 bash "${Scripts}/retry.sh" git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' \
@@ -55,7 +55,7 @@ for Run in ${Runs}; do
   fi
   Status=$(bash "${Scripts}/retry.sh" gh api "${Repository}/actions/jobs/${Job}" \
     --jq 'if .status == "in_progress"
-      then error("Waiting until the job Image Tags of the run \(.run_id) has written its image tags.")
+      then error("Waiting until the job Image Tags of the run \(.run_id) has written its image tags")
       else .status end')
   if [ "${Status}" != completed ]; then
     continue
@@ -88,14 +88,14 @@ for Image in ${Images}; do
     else
       Deleted=$((Deleted + 1))
       if [ -n "${Tags}" ]; then
-        echo "Deleting the version ${Id} of the image ${Image}, tagged ${Tags//,/, }."
+        echo "Deleting the version ${Id} of the image ${Image}, tagged ${Tags//,/, }"
       else
-        echo "Deleting the untagged version ${Id} of the image ${Image}."
+        echo "Deleting the untagged version ${Id} of the image ${Image}"
       fi
       if [ "${DryRun}" = false ]; then
         bash "${Scripts}/retry.sh" gh api --method DELETE "orgs/${Owner}/packages/container/${Image}/versions/${Id}"
       fi
     fi
   done <<<"${Versions}"
-  echo "Keeping $(counted "${Kept}" version) of the image ${Image} and deleting ${Deleted}."
+  echo "Keeping $(counted "${Kept}" version) of the image ${Image} and deleting ${Deleted}"
 done

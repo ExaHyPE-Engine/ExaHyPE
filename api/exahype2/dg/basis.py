@@ -26,7 +26,7 @@ class LagrangeBasis:
 
     @abstractmethod
     def init_dictionary_with_default_parameters(self, dictionary):
-        assert False, "A DG basis must provide its default parameters."
+        assert False, "A DG basis must provide its default parameters"
 
 
 class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
@@ -96,7 +96,7 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
             assert mp.almosteq(
                 quadrature_points[node] + quadrature_points[dofs_per_axis - 1 - node],
                 1,
-            ), "The nodes of a DG basis must mirror at the centre of the unit interval."
+            ), "The nodes of a DG basis must mirror at the centre of the unit interval"
         last = dofs_per_axis - 1
         return [
             [
@@ -214,12 +214,12 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
     @property
     @abstractmethod
     def quadrature_points(self):
-        assert False, "A DG basis must provide its quadrature points."
+        assert False, "A DG basis must provide its quadrature points"
 
     @property
     @abstractmethod
     def quadrature_weights(self):
-        assert False, "A DG basis must provide its quadrature weights."
+        assert False, "A DG basis must provide its quadrature weights"
 
     def value1D(self, x, number):
         """Returns the value of shape function ``number`` at x."""

@@ -19,7 +19,7 @@ def parse_arguments():
     parser.add_argument(
         "--use-probes",
         action="store_true",
-        help="Insert stationary probes and dump tracer data at their positions.",
+        help="Insert stationary probes and dump tracer data at their positions",
     )
     args, _ = parser.parse_known_args()
     if args.help:
@@ -50,7 +50,7 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The Tohoku tsunami application is two-dimensional.")
+    raise ValueError("The Tohoku tsunami application is two-dimensional")
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

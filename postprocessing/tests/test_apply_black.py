@@ -38,11 +38,11 @@ class ApplyBlackTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         finding = (
             "scripts/values.py:1: The formatting of this line differs from the style of "
-            "black.\n"
+            "black\n"
         )
         summary = (
-            "1 formatting finding in 1 Python file.\n"
-            "Run python3 -m postprocessing.apply_black to apply the formatting.\n"
+            "1 formatting finding in 1 Python file\n"
+            "Run python3 -m postprocessing.apply_black to apply the formatting\n"
         )
         self.assertIn(finding, result.stdout)
         self.assertIn("-x = {  'a':37,'b':42}", result.stdout)
@@ -58,8 +58,8 @@ class ApplyBlackTest(unittest.TestCase):
     def test_formatting_counts_the_changed_files(self):
         first = self.repository.run("apply_black").stdout
         second = self.repository.run("apply_black").stdout
-        self.assertIn("Formatted 1 of 1 Python file.", first)
-        self.assertIn("Formatted 0 of 1 Python file.", second)
+        self.assertIn("Formatted 1 of 1 Python file", first)
+        self.assertIn("Formatted 0 of 1 Python file", second)
 
 
 if __name__ == "__main__":

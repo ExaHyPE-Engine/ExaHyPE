@@ -149,7 +149,7 @@ endif()
 if(NOT _peano_kokkos_provided STREQUAL _peano_kokkos_requested)
   message(FATAL_ERROR "Kokkos at ${Kokkos_DIR} builds device code for architecture '${_peano_kokkos_provided}'. "
     "PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' needs '${_peano_kokkos_requested}'. "
-    "Set Kokkos_DIR to a Kokkos for this architecture or remove the Kokkos installation from CMAKE_PREFIX_PATH.")
+    "Set Kokkos_DIR to a Kokkos for this architecture or remove the Kokkos installation from CMAKE_PREFIX_PATH")
 endif()
 
 set(PeanoKokkos_FOUND "${Kokkos_FOUND}")

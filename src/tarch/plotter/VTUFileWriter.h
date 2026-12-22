@@ -21,8 +21,14 @@ public:
   VTUFileWriter& operator=(VTUFileWriter&& other)      = delete;
   ~VTUFileWriter() override                            = default;
 
-  void write(const Mesh& mesh, const std::string& outputDirectory, const std::string& filename, double time) override;
-  [[nodiscard]] Format getFormat() const override;
+  void write(
+    const tarch::plotter::Mesh& mesh,
+    const std::string&          outputDirectory,
+    const std::string&          filename,
+    double                      time
+  ) override;
+
+  [[nodiscard]] tarch::plotter::Format getFormat() const override;
 
 private:
   struct Snapshot final {
@@ -30,8 +36,14 @@ private:
     std::string file{};
   };
 
-  static void writeVTU(const Mesh& mesh, const std::filesystem::path& filePath);
-  static void writePVTU(const Mesh& mesh, const std::filesystem::path& filePath, const std::string& snapshotName);
+  static void writeVTU(const tarch::plotter::Mesh& mesh, const std::filesystem::path& filePath);
+
+  static void writePVTU(
+    const tarch::plotter::Mesh&  mesh,
+    const std::filesystem::path& filePath,
+    const std::string&           snapshotName
+  );
+
   void writePVD(const std::filesystem::path& filePath) const;
 
   std::vector<Snapshot> _snapshots{};

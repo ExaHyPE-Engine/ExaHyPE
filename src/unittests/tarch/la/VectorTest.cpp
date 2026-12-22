@@ -906,7 +906,7 @@ UNIT_TEST("The predicates of a vector test its entries for a value, for equality
       VALIDATE(tarch::la::allEntriesAreTheSame(fives));
       VALIDATE(not tarch::la::allEntriesAreTheSame(oneSix));
       VALIDATE_EQUALS(tarch::la::isEntryFinite(finite), 1);
-      VALIDATE_EQUALS(tarch::la::isEntryNan(withNaN), 1);
+      VALIDATE_EQUALS(tarch::la::isEntryNaN(withNaN), 1);
     }
 
     WHEN("The test counts the twos in the second vector") {

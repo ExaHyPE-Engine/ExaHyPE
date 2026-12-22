@@ -18,7 +18,10 @@ namespace applications::exahype2::exaskred::limiting {
   };
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD CellStatistics<T> collectCellStatistics(const T* const Q, const int numberOfStates);
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::limiting::CellStatistics<T> collectCellStatistics(
+    const T* const Q,
+    const int      numberOfStates
+  );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isWetCell(

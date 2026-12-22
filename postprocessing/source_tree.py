@@ -97,7 +97,7 @@ def diff_excerpt(diff: list[str]) -> str:
     lines = [text.rstrip("\r\n") for text in diff]
     if len(lines) > DIFF_LINE_LIMIT:
         remaining = counted(len(lines) - DIFF_LINE_LIMIT, "more line")
-        lines = lines[:DIFF_LINE_LIMIT] + [f"The diff continues for {remaining}."]
+        lines = lines[:DIFF_LINE_LIMIT] + [f"The diff continues for {remaining}"]
     return "\n".join(lines)
 
 
@@ -108,7 +108,7 @@ def find_repository_root(start: str) -> str:
         parent = os.path.dirname(directory)
         if parent == directory:
             raise FileNotFoundError(
-                f"A directory at or above {start} must contain {STYLE_FILE}."
+                f"A directory at or above {start} must contain {STYLE_FILE}"
             )
         directory = parent
     return directory
@@ -169,7 +169,7 @@ def require_tool(name: str, minimum_major_version: int = 0) -> str:
     path = shutil.which(name)
     if path is None:
         raise ToolError(
-            f"{name} is not installed; pip install -r requirements.txt provides it."
+            f"{name} is not installed; pip install -r requirements.txt provides it"
         )
     if minimum_major_version > 0:
         version_output = subprocess.run(
@@ -178,7 +178,7 @@ def require_tool(name: str, minimum_major_version: int = 0) -> str:
         version = major_version(version_output)
         if version < minimum_major_version:
             raise ToolError(
-                f"{name} {version} is older than the required version {minimum_major_version}."
+                f"{name} {version} is older than the required version {minimum_major_version}"
             )
     return path
 
@@ -207,7 +207,7 @@ def run_commands(
 def positive_integer(value: str) -> int:
     number = int(value)
     if number < 1:
-        raise argparse.ArgumentTypeError("The value has to be positive.")
+        raise argparse.ArgumentTypeError("The value has to be positive")
     return number
 
 
@@ -215,14 +215,14 @@ def add_common_arguments(parser: argparse.ArgumentParser) -> None:
     """Adds the repository root and the number of parallel jobs to a parser."""
     parser.add_argument(
         "--root",
-        help=f"Repository to analyse (default: The closest directory above the working directory that contains {STYLE_FILE})",
+        help=f"Repository to analyse, the closest directory above the working directory that contains {STYLE_FILE} if omitted (default: auto)",
     )
     parser.add_argument(
         "-j",
         "--jobs",
         type=positive_integer,
         default=os.cpu_count() or 1,
-        help="Number of tool processes that run at the same time (default: The number of processors)",
+        help="Number of tool processes that run at the same time, one per processor if omitted (default: auto)",
     )
 
 
@@ -362,5 +362,5 @@ def report(findings: list[Finding], root: str, noun: str, total: int, unit: str)
     unique = sorted(set(findings))
     for finding in unique:
         print(finding.render(root))
-    print(f"{counted(len(unique), noun)} in {counted(total, unit)}.")
+    print(f"{counted(len(unique), noun)} in {counted(total, unit)}")
     return 1 if unique else 0

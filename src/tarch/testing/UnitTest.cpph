@@ -9,10 +9,10 @@
 template <typename Actual, typename Expected>
 std::optional<std::string>
 tarch::testing::checkEquals(const Actual& actual, const Expected& expected) {
-  if constexpr (StandardInteger<Actual> and StandardInteger<Expected>) {
-    return checkCondition(std::cmp_equal(actual, expected));
+  if constexpr (tarch::testing::StandardInteger<Actual> and tarch::testing::StandardInteger<Expected>) {
+    return tarch::testing::checkCondition(std::cmp_equal(actual, expected));
   } else {
-    return checkCondition(static_cast<bool>(actual == expected));
+    return tarch::testing::checkCondition(static_cast<bool>(actual == expected));
   }
 }
 
@@ -24,11 +24,11 @@ template <typename Actual, typename Expected>
 std::optional<std::string>
 tarch::testing::checkNumericalEquals(const Actual& actual, const Expected& expected) {
   const auto difference = std::abs(expected - actual);
-  if (not checkCondition(difference <= NumericalTolerance).has_value()) {
+  if (not tarch::testing::checkCondition(difference <= tarch::testing::NumericalTolerance).has_value()) {
     return std::nullopt;
   }
   std::ostringstream description;
   description << "The difference " << std::setprecision(std::numeric_limits<double>::max_digits10) << difference
-              << " exceeds the tolerance " << std::setprecision(1) << NumericalTolerance;
+              << " exceeds the tolerance " << std::setprecision(1) << tarch::testing::NumericalTolerance;
   return description.str();
 }

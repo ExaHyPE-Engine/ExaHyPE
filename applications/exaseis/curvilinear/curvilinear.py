@@ -60,7 +60,7 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The curvilinear ExaSeis application is three-dimensional.")
+    raise ValueError("The curvilinear ExaSeis application is three-dimensional")
 
 theSolver = exahype2.dg.ader.Solver(
     name="ElasticSolver",

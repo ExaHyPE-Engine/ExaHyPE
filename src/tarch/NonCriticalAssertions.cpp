@@ -18,7 +18,7 @@ tarch::triggerNonCriticalAssertion(const std::string& requirement, const std::st
   if (not rankWhichHasSetNonCriticalAssertion
             .compare_exchange_strong(expected, tarch::mpi::Rank::getInstance().getRank())) {
     LOG_DEBUG(requirement);
-    LOG_DEBUG("Ignored this non-critical assertion because an earlier one already stops the run.");
+    LOG_DEBUG("Ignored this non-critical assertion because an earlier one already stops the run");
     return;
   }
 

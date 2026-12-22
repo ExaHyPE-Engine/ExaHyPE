@@ -3,11 +3,11 @@
 
 namespace tarch::accelerator {
 #if defined(__HIPCC__)
-  // Every launch runs at most HipBlockSize threads per block. The AMD compiler limits the registers
+  // Every launch runs at most HIPBlockSize threads per block. The AMD compiler limits the registers
   // of a kernel without launch bounds to those of a block of 1024 threads.
   template <typename Functor>
   __global__ void __launch_bounds__(
-    tarch::accelerator::HipBlockSize
+    tarch::accelerator::HIPBlockSize
   ) flatKernel1D(const Functor functor, const int numberOfItems) {
     const int firstIndex = blockIdx.x * blockDim.x + threadIdx.x;
     const int stride     = gridDim.x * blockDim.x;
@@ -17,20 +17,24 @@ namespace tarch::accelerator {
   }
 
   template <typename Functor>
-  __global__ void __launch_bounds__(tarch::accelerator::HipBlockSize) teamKernel(const Functor functor) {
+  __global__ void __launch_bounds__(tarch::accelerator::HIPBlockSize) teamKernel(const Functor functor) {
     extern __shared__ unsigned char teamScratch[];
-    functor(static_cast<int>(blockIdx.x), HipTeam{teamScratch});
+    functor(static_cast<int>(blockIdx.x), tarch::accelerator::HIPTeam{teamScratch});
   }
 #endif
 
-  INLINE_METHOD GPU_CALLABLE_METHOD int getThreadOfTeam([[maybe_unused]] const HipTeam& team) {
+  INLINE_METHOD GPU_CALLABLE_METHOD int getThreadOfTeam([[maybe_unused]] const tarch::accelerator::HIPTeam& team) {
     COMPILE_IF_ON_DEVICE(return static_cast<int>(threadIdx.x);)
     COMPILE_IF_ON_HOST(return 0;)
   }
 
-  INLINE_METHOD GPU_CALLABLE_METHOD unsigned char* getTeamScratch(const HipTeam& team) { return team.scratch; }
+  INLINE_METHOD GPU_CALLABLE_METHOD unsigned char* getTeamScratch(const tarch::accelerator::HIPTeam& team) {
+    return team.scratch;
+  }
 
-  INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfThreadsPerTeam([[maybe_unused]] const HipTeam& team) {
+  INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfThreadsPerTeam(
+    [[maybe_unused]] const tarch::accelerator::HIPTeam& team
+  ) {
     COMPILE_IF_ON_DEVICE(return static_cast<int>(blockDim.x);)
     COMPILE_IF_ON_HOST(return 1;)
   }
@@ -39,7 +43,7 @@ namespace tarch::accelerator {
    * Waits for every thread of the team on a device. One host thread runs a whole team. The call
    * returns at once on the host.
    */
-  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier([[maybe_unused]] const HipTeam& team) {
+  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier([[maybe_unused]] const tarch::accelerator::HIPTeam& team) {
     COMPILE_IF_ON_DEVICE(__syncthreads();)
   }
 
@@ -48,8 +52,8 @@ namespace tarch::accelerator {
    * value. The call waits for every thread of the team like teamBarrier().
    */
   INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInEveryThreadOfTeam(
-    [[maybe_unused]] const HipTeam& team,
-    const bool                      condition
+    [[maybe_unused]] const tarch::accelerator::HIPTeam& team,
+    const bool                                          condition
   ) {
     COMPILE_IF_ON_DEVICE(return __syncthreads_and(condition ? 1 : 0) != 0;)
     COMPILE_IF_ON_HOST(return condition;)
@@ -60,8 +64,8 @@ namespace tarch::accelerator {
    * value. The call waits for every thread of the team like teamBarrier().
    */
   INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInAnyThreadOfTeam(
-    [[maybe_unused]] const HipTeam& team,
-    const bool                      condition
+    [[maybe_unused]] const tarch::accelerator::HIPTeam& team,
+    const bool                                          condition
   ) {
     COMPILE_IF_ON_DEVICE(return __syncthreads_or(condition ? 1 : 0) != 0;)
     COMPILE_IF_ON_HOST(return condition;)
@@ -69,16 +73,16 @@ namespace tarch::accelerator {
 
   /**
    * Returns the threads per team of a launch that asks for requested threads. The count rounds
-   * requested up to whole warps and stops at HipBlockSize. TeamRange::BackendDefault asks for
-   * HipBlockSize threads.
+   * requested up to whole warps and stops at HIPBlockSize. TeamRange::BackendDefault asks for
+   * HIPBlockSize threads.
    */
   INLINE_METHOD int getTeamThreads(const int requested) {
     if (requested == tarch::accelerator::TeamRange::BackendDefault) {
-      return tarch::accelerator::HipBlockSize;
+      return tarch::accelerator::HIPBlockSize;
     }
     ASSERTION(requested > 0, requested);
     const int warps = (requested + tarch::accelerator::ThreadsPerWarp - 1) / tarch::accelerator::ThreadsPerWarp;
-    return std::min(tarch::accelerator::HipBlockSize, warps * tarch::accelerator::ThreadsPerWarp);
+    return std::min(tarch::accelerator::HIPBlockSize, warps * tarch::accelerator::ThreadsPerWarp);
   }
 
   /**
@@ -94,33 +98,40 @@ namespace tarch::accelerator {
   }
 
   template <typename Functor>
-  INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(const HipTeam& team, const Range& range, const Functor functor) {
-    for (int i = getThreadOfTeam(team); i < range.n; i += getNumberOfThreadsPerTeam(team)) {
+  INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
+    const tarch::accelerator::HIPTeam& team,
+    const tarch::accelerator::Range&   range,
+    const Functor                      functor
+  ) {
+    for (int i = tarch::accelerator::getThreadOfTeam(team); i < range.n;
+         i += tarch::accelerator::getNumberOfThreadsPerTeam(team)) {
       functor(i);
     }
   }
   template <typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
-    const HipTeam&    team,
-    const RangeMD<2>& range,
-    const Functor     functor
+    const tarch::accelerator::HIPTeam&    team,
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor
   ) {
     const int numberOfItems = range.n[0] * range.n[1];
     const int extentY       = range.n[1];
-    for (int index = getThreadOfTeam(team); index < numberOfItems; index += getNumberOfThreadsPerTeam(team)) {
+    for (int index = tarch::accelerator::getThreadOfTeam(team); index < numberOfItems;
+         index += tarch::accelerator::getNumberOfThreadsPerTeam(team)) {
       functor(index / extentY, index % extentY);
     }
   }
   template <typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
-    const HipTeam&    team,
-    const RangeMD<3>& range,
-    const Functor     functor
+    const tarch::accelerator::HIPTeam&    team,
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor
   ) {
     const int numberOfItems = range.n[0] * range.n[1] * range.n[2];
     const int extentY       = range.n[1];
     const int extentZ       = range.n[2];
-    for (int index = getThreadOfTeam(team); index < numberOfItems; index += getNumberOfThreadsPerTeam(team)) {
+    for (int index = tarch::accelerator::getThreadOfTeam(team); index < numberOfItems;
+         index += tarch::accelerator::getNumberOfThreadsPerTeam(team)) {
       functor(index / (extentY * extentZ), (index / extentZ) % extentY, index % extentZ);
     }
   }
@@ -132,18 +143,18 @@ namespace tarch::accelerator {
    * reduction calls waitForDevice() first.
    */
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const Range& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::Range& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
     }
     CHECK_HIP_ERROR(hipSetDevice(tarch::accelerator::getCurrentDevice()));
     const int numberOfBlocks = std::min(
-      (range.n + tarch::accelerator::HipBlockSize - 1) / tarch::accelerator::HipBlockSize,
-      tarch::accelerator::HipMaxNumberOfBlocks
+      (range.n + tarch::accelerator::HIPBlockSize - 1) / tarch::accelerator::HIPBlockSize,
+      tarch::accelerator::HIPMaxNumberOfBlocks
     );
     tarch::accelerator::
-      flatKernel1D<<<numberOfBlocks, tarch::accelerator::HipBlockSize, 0, tarch::accelerator::getDeviceStream()>>>(
+      flatKernel1D<<<numberOfBlocks, tarch::accelerator::HIPBlockSize, 0, tarch::accelerator::getDeviceStream()>>>(
         functor,
         range.n
       );
@@ -151,25 +162,29 @@ namespace tarch::accelerator {
   }
 
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const RangeMD<2>& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::RangeMD<2>& range, const Functor functor) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     const int extentY = range.n[1];
-    tarch::accelerator::parallelFor(Range(range.n[0] * range.n[1]), [=] __device__(const int index) {
-      functor(index / extentY, index % extentY);
-    });
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::Range(range.n[0] * range.n[1]),
+      [=] __device__(const int index) { functor(index / extentY, index % extentY); }
+    );
   }
 
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const RangeMD<3>& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::RangeMD<3>& range, const Functor functor) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
     const int extentY = range.n[1];
     const int extentZ = range.n[2];
-    tarch::accelerator::parallelFor(Range(range.n[0] * range.n[1] * range.n[2]), [=] __device__(const int index) {
-      functor(index / (extentY * extentZ), (index / extentZ) % extentY, index % extentZ);
-    });
+    tarch::accelerator::parallelFor(
+      tarch::accelerator::Range(range.n[0] * range.n[1] * range.n[2]),
+      [=] __device__(const int index) {
+        functor(index / (extentY * extentZ), (index / extentZ) % extentY, index % extentZ);
+      }
+    );
   }
 
   /**
@@ -177,7 +192,7 @@ namespace tarch::accelerator {
    * completes like the loop over a Range.
    */
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const TeamRange& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::TeamRange& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;

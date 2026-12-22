@@ -22,10 +22,10 @@ until "$@" <<<"${Input}" >"${Output}" 2>"${Error}"; do
   fi
   if [ "${SECONDS}" -ge "${Deadline}" ]; then
     # Changing the start of this message would switch off the automatic re-run after an outage because the Rerun workflow searches for these words.
-    echo "::error::Terminated because the command $* failed for an hour." >&2
+    echo "::error::Terminated because the command $* failed for an hour" >&2
     exit 1
   fi
-  echo "Retrying the failed command $* in a minute." >&2
+  echo "Retrying the failed command $* in a minute" >&2
   sleep 60
 done
 cat "${Error}" >&2

@@ -36,49 +36,47 @@ SERIES_STYLES = (
 )
 
 
-def _build_argument_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Parse a CSV file with error norms and create a plot."
-    )
-    parser.add_argument("csv_path", help="Input CSV file to plot.")
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Plots the error norms of a CSV file")
+    parser.add_argument("csv_path", help="Input CSV file")
     parser.add_argument(
         "-o",
         "--output",
-        help="Output PNG file path. Defaults to the input path with a .png suffix.",
+        help="Output PNG file, the input path with the suffix .png if omitted (default: auto)",
     )
     parser.add_argument(
         "--pgf",
         action="store_true",
-        help="Also export a matching PGF file next to the PNG output.",
+        help="Exports a matching PGF file next to the PNG file",
     )
     parser.add_argument(
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI}).",
+        help=f"PNG output DPI (default: {DEFAULT_DPI})",
     )
     parser.add_argument(
         "--title",
-        help="Override the default plot title. Defaults to the input file stem.",
+        help="Plot title, the stem of the input file if omitted (default: auto)",
     )
     parser.add_argument(
         "--no-title",
         action="store_true",
-        help="Suppress the plot title.",
+        help="Hides the plot title",
     )
     parser.add_argument(
         "--xlim",
         nargs=2,
         type=float,
         metavar=("XMIN", "XMAX"),
-        help="Optional x-axis limits.",
+        help="Limits of the x-axis, the range of the data if omitted (default: auto)",
     )
     parser.add_argument(
         "--ylim",
         nargs=2,
         type=float,
         metavar=("YMIN", "YMAX"),
-        help="Optional y-axis limits.",
+        help="Limits of the y-axis, the range of the data if omitted (default: auto)",
     )
     return parser
 
@@ -91,12 +89,12 @@ def _load_csv(path: Path) -> dict[str, np.ndarray]:
     if tuple(header) != COLUMNS:
         raise SystemExit(
             "ERROR: Unexpected CSV header in "
-            f"{path}. Expected {COLUMNS}, got {tuple(header)}."
+            f"{path}. Expected {COLUMNS}, got {tuple(header)}"
         )
 
     measurements = [row for row in rows if any(field.strip() for field in row)]
     if not measurements:
-        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row.")
+        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row")
     if any(len(row) != len(COLUMNS) for row in measurements):
         raise SystemExit(f"ERROR: CSV file contains malformed rows: {path}")
 
@@ -134,7 +132,7 @@ def _positive_series(values: np.ndarray, label: str) -> np.ndarray:
     if positive_values.size == 0:
         raise SystemExit(
             f"ERROR: Cannot plot {label} on a logarithmic axis because all values are "
-            "non-positive."
+            "non-positive"
         )
 
     floor = max(np.finfo(float).tiny, positive_values.min() * 0.5)
@@ -207,7 +205,7 @@ def _configure_pgf():
 
     raise SystemExit(
         "ERROR: The PGF export needs a supported TeX engine. "
-        "Install one of xelatex, lualatex, or pdflatex."
+        "Install one of xelatex, lualatex, or pdflatex"
     )
 
 
@@ -238,14 +236,14 @@ def _write_outputs(
 
 
 def main():
-    args = _build_argument_parser().parse_args()
+    args = build_parser().parse_args()
 
     csv_path = Path(args.csv_path)
     if not csv_path.is_file():
         raise SystemExit(f"ERROR: Input CSV file not found: {csv_path}")
 
     if args.dpi <= 0:
-        raise SystemExit("ERROR: --dpi must be a positive integer.")
+        raise SystemExit("ERROR: --dpi must be a positive integer")
 
     data = _load_csv(csv_path)
     png_path = _resolve_output_path(csv_path, args.output)

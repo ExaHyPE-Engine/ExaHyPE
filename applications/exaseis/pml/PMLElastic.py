@@ -5,18 +5,18 @@ import CurvilinearElastic
 
 def initial():
     return """
-  // The damping grows as the distance into the layer to the power PmlPower. The lower face of the
-  // axis PmlTop is a free surface without a layer.
+  // The damping grows as the distance into the layer to the power PMLPower. The lower face of the
+  // axis PMLTop is a free surface without a layer.
   {
     constexpr int    NodesPerAxis       = DGOrder + 1;
     constexpr int    NumberOfData       = NumberOfUnknowns + NumberOfAuxiliaryVariables;
     constexpr double AmplitudeNumerator = 6.0;
     const auto&      quadraturePoints   = Quadrature<{{STORAGE_PRECISION}}>::getQuadraturePoints1D();
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      const auto   width      = PmlCellWidth * h[axis];
+      const auto   width      = PMLCellWidth * h[axis];
       const auto   upperBound = DomainOffset[axis] + DomainSize[axis] - width;
       const auto   lowerBound = DomainOffset[axis] + width;
-      const auto   amplitude  = (PmlPower + 1) * AmplitudeNumerator / (2 * width) * log(1 / PmlRelativeError);
+      const auto   amplitude  = (PMLPower + 1) * AmplitudeNumerator / (2 * width) * log(1 / PMLRelativeError);
       const double lowerEdge  = x[axis] - h[axis] * 0.5;
       for (int node = 0; node < NodesPerAxis * NodesPerAxis * NodesPerAxis; node++) {
         int nodeIndexAlongAxis = node;
@@ -26,11 +26,11 @@ def initial():
         nodeIndexAlongAxis %= NodesPerAxis;
         const double position = lowerEdge + h[axis] * quadraturePoints[nodeIndexAlongAxis];
         auto&        damping  = Q[node * NumberOfData + Shortcuts::pmlDamping + axis];
-        if (PmlTop != axis and position < lowerBound) {
-          damping = amplitude * std::pow((lowerBound - position) / width, PmlPower);
+        if (PMLTop != axis and position < lowerBound) {
+          damping = amplitude * std::pow((lowerBound - position) / width, PMLPower);
         }
         if (position >= upperBound) {
-          damping = amplitude * std::pow((position - upperBound) / width, PmlPower);
+          damping = amplitude * std::pow((position - upperBound) / width, PMLPower);
         }
       }
     }
@@ -102,7 +102,7 @@ def algebraic_source():
   }
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     const auto damping    = Q[Shortcuts::pmlDamping + axis];
-    const auto relaxation = PmlAlphaConstant + PmlAlphaScalar * damping;
+    const auto relaxation = PMLAlphaConstant + PMLAlphaScalar * damping;
     for (int entry = 0; entry < 9; entry++) {
       S[Shortcuts::pml + 9 * axis + entry] = -(damping + relaxation) * layer(axis, entry);
     }
@@ -135,8 +135,8 @@ def userIncludes():
 
 
 def add_constants(project):
-    project.add_constant("PmlCellWidth", 1, "int")
-    project.add_constant("PmlAlphaConstant", 1.5, "double")
-    project.add_constant("PmlAlphaScalar", 0.0, "double")
-    project.add_constant("PmlRelativeError", 0.001, "double")
-    project.add_constant("PmlPower", 1, "int")
+    project.add_constant("PMLCellWidth", 1, "int")
+    project.add_constant("PMLAlphaConstant", 1.5, "double")
+    project.add_constant("PMLAlphaScalar", 0.0, "double")
+    project.add_constant("PMLRelativeError", 0.001, "double")
+    project.add_constant("PMLPower", 1, "int")

@@ -59,17 +59,17 @@ def main():
     products = count_order_dependent_products()
     if products:
         print(
-            f"{products} tensor products depend on the order of the axes or miss their weights."
+            f"{products} tensor products depend on the order of the axes or miss their weights"
         )
     points = count_asymmetric_points()
     if points:
         print(
-            f"{points} rounded quadrature points mirror inexactly or miss their exact point."
+            f"{points} rounded quadrature points mirror inexactly or miss their exact point"
         )
     if products or points:
         sys.exit(1)
-    print("Every tensor product returns the same bits for every order of the axes.")
-    print("Every rounded quadrature point mirrors exactly at one half.")
+    print("Every tensor product returns the same bits for every order of the axes")
+    print("Every rounded quadrature point mirrors exactly at one half")
 
 
 if __name__ == "__main__":

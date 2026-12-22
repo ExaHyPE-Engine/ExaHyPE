@@ -622,7 +622,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid.");
+      tarch::terminateWithError("The regrid of the test grid must change the grid");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());
@@ -1037,7 +1037,7 @@ UNIT_TEST("The initialisation writes the initial condition into every node") {
 
         THEN("Every node stores the profile, the grid stays regular and the refinement requests stay empty") {
           VALIDATE_EQUALS(mismatches, 0);
-          VALIDATE_EQUALS(solver.getNumberOfDoFs(), NodesInCell);
+          VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesInCell);
           VALIDATE_EQUALS(cells, RegularCells);
           VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshWidth(), CoarseWidth);
           VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth);

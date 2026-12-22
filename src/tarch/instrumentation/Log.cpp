@@ -29,7 +29,7 @@ std::atomic<const tarch::instrumentation::Log::Configuration*> tarch::instrument
 std::once_flag tarch::instrumentation::Log::_debugFilterEnvironmentOnce;
 
 namespace {
-  bool isGlobalMasterRankOrMpiUninitialised() {
+  bool isGlobalMasterRankOrMPIUninitialised() {
     const tarch::mpi::Rank& rank = tarch::mpi::Rank::getInstance();
     return not rank.isInitialised() or rank.isGlobalMaster();
   }
@@ -57,7 +57,7 @@ tarch::instrumentation::Log::getConfiguration() {
 
 bool
 tarch::instrumentation::Log::isInfoOutputEnabled() {
-  return getConfiguration().infoOutputEnabled and isGlobalMasterRankOrMpiUninitialised();
+  return getConfiguration().infoOutputEnabled and isGlobalMasterRankOrMPIUninitialised();
 }
 
 bool
@@ -372,7 +372,7 @@ tarch::instrumentation::Log::configureDebugFilter() {
 
 bool
 tarch::instrumentation::Log::debugMessagesAreConfigured() {
-  if (not isGlobalMasterRankOrMpiUninitialised()) {
+  if (not isGlobalMasterRankOrMPIUninitialised()) {
     return false;
   }
 
@@ -410,20 +410,22 @@ tarch::instrumentation::Log::writeFormattedLine(
   const Configuration& configuration
 ) {
   if (not configuration.outputFileName.empty()) {
-    FileSink::getInstance().write(line, configuration.outputFileName);
+    tarch::instrumentation::FileSink::getInstance().write(line, configuration.outputFileName);
   }
 
   switch (consoleStream) {
   case ConsoleStream::Cout:
-    CommandLineSink::getInstance().writeToStdOut(line, flushConsole);
+    tarch::instrumentation::CommandLineSink::getInstance().writeToStdOut(line, flushConsole);
     break;
   case ConsoleStream::Cerr:
     if (messageType == "Warning") {
-      CommandLineSink::getInstance().writeToStdErr(line, flushConsole, CommandLineSink::TerminalStyle::Warning);
+      tarch::instrumentation::CommandLineSink::getInstance()
+        .writeToStdErr(line, flushConsole, tarch::instrumentation::CommandLineSink::TerminalStyle::Warning);
     } else if (messageType == "Error") {
-      CommandLineSink::getInstance().writeToStdErr(line, flushConsole, CommandLineSink::TerminalStyle::Error);
+      tarch::instrumentation::CommandLineSink::getInstance()
+        .writeToStdErr(line, flushConsole, tarch::instrumentation::CommandLineSink::TerminalStyle::Error);
     } else {
-      CommandLineSink::getInstance().writeToStdErr(line, flushConsole);
+      tarch::instrumentation::CommandLineSink::getInstance().writeToStdErr(line, flushConsole);
     }
     break;
   case ConsoleStream::None:
@@ -442,7 +444,7 @@ tarch::instrumentation::Log::writeMessage(
   ConsoleStream    consoleStream,
   bool             flushConsole
 ) {
-  if (consoleStream == ConsoleStream::Cout and not isGlobalMasterRankOrMpiUninitialised()) {
+  if (consoleStream == ConsoleStream::Cout and not isGlobalMasterRankOrMPIUninitialised()) {
     return;
   }
 
@@ -463,8 +465,8 @@ tarch::instrumentation::Log::createContext() {
 
 void
 tarch::instrumentation::Log::flushBeforeAssertion() {
-  CommandLineSink::getInstance().close();
-  FileSink::getInstance().close();
+  tarch::instrumentation::CommandLineSink::getInstance().close();
+  tarch::instrumentation::FileSink::getInstance().close();
 }
 
 std::int64_t
@@ -518,11 +520,11 @@ tarch::instrumentation::Log::setWarningOutputEnabled(bool value) {
 void
 tarch::instrumentation::Log::setOutputFile(const std::string& outputLogFileName) {
   updateConfiguration([&](Configuration& configuration) { configuration.outputFileName = outputLogFileName; });
-  FileSink::getInstance().setOutputFile(outputLogFileName);
+  tarch::instrumentation::FileSink::getInstance().setOutputFile(outputLogFileName);
 }
 
 void
 tarch::instrumentation::Log::close() {
-  CommandLineSink::getInstance().close();
-  FileSink::getInstance().close();
+  tarch::instrumentation::CommandLineSink::getInstance().close();
+  tarch::instrumentation::FileSink::getInstance().close();
 }

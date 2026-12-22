@@ -28,7 +28,7 @@ def cpp_type(precision):
     """Returns the C++ type of a precision name such as ``"float"`` or ``"fp64"``."""
     if precision not in PRECISIONS:
         raise ValueError(
-            "The solver supports the precisions {} only (got '{}').".format(
+            "The solver supports the precisions {} only (got '{}')".format(
                 ", ".join(PRECISIONS), precision
             )
         )

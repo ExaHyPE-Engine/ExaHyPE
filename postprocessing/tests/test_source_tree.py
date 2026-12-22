@@ -325,7 +325,7 @@ class OutputTest(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             status = report(findings, "/repo", "finding", 1, "Python file")
         self.assertEqual(status, 1)
-        expected = "a.py:3: early\nb.py: late\n2 findings in 1 Python file.\n"
+        expected = "a.py:3: early\nb.py: late\n2 findings in 1 Python file\n"
         self.assertEqual(output.getvalue(), expected)
 
     def test_the_report_passes_without_findings(self):
@@ -358,7 +358,7 @@ class DiffTest(unittest.TestCase):
         lines = diff_excerpt(diff).split("\n")
         self.assertEqual(len(lines), 41)
         self.assertEqual(lines[39], "+line 39")
-        self.assertEqual(lines[40], "The diff continues for 5 more lines.")
+        self.assertEqual(lines[40], "The diff continues for 5 more lines")
 
     def test_a_count_of_one_takes_the_singular(self):
         self.assertEqual(counted(1, "C and C++ file"), "1 C and C++ file")

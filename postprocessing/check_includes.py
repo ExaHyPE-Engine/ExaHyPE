@@ -66,11 +66,11 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
         quoted = match.group("quoted")
         if spelling in seen:
             findings.append(
-                Finding(path, number, f"The file includes {spelling} a second time.")
+                Finding(path, number, f"The file includes {spelling} a second time")
             )
         seen.add(spelling)
         if quoted is not None and quoted.split("/")[0] == os.pardir:
-            message = f"The file includes {spelling} through a parent directory."
+            message = f"The file includes {spelling} through a parent directory"
             findings.append(Finding(path, number, message))
         if not in_source_directory:
             continue
@@ -80,7 +80,7 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
         ):
             message = (
                 f"The file includes the standard header {spelling}. Only "
-                f"{PRECOMPILED_HEADER_PATH} includes standard headers. Move the include there."
+                f"{PRECOMPILED_HEADER_PATH} includes standard headers. Move the include there"
             )
             findings.append(Finding(path, number, message))
         own_header = (
@@ -88,13 +88,15 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
             and os.path.splitext(quoted or "")[0] == stem
         )
         if quoted is not None and "/" not in quoted and not own_header:
-            message = f"The file includes {spelling} without its path from {SOURCE_DIRECTORY}."
+            message = (
+                f"The file includes {spelling} without its path from {SOURCE_DIRECTORY}"
+            )
             findings.append(Finding(path, number, message))
     has_pragma_once = PRAGMA_ONCE.search(text) is not None
     if suffix in HEADER_SUFFIXES and not has_pragma_once:
-        findings.append(Finding(path, 0, "The header needs a #pragma once."))
+        findings.append(Finding(path, 0, "The header needs a #pragma once"))
     if suffix == INLINE_DEFINITION_SUFFIX and has_pragma_once:
-        message = f"The file contains #pragma once. A {INLINE_DEFINITION_SUFFIX} file must not contain it."
+        message = f"The file contains #pragma once. A {INLINE_DEFINITION_SUFFIX} file must not contain it"
         findings.append(Finding(path, 0, message))
     return findings
 
@@ -119,7 +121,7 @@ def include_cleaner_findings(findings: list[Finding]) -> list[Finding]:
 def main() -> None:
     parser = build_parser(
         "Checks the include conventions of every C and C++ file of the repository and, with a "
-        "compilation database, reports unused and indirect includes through clang-tidy."
+        "compilation database, reports unused and indirect includes through clang-tidy"
     )
     parser.add_argument(
         "--conventions-only",
@@ -146,7 +148,7 @@ def main() -> None:
     if not args.conventions_only and not os.path.isfile(database):
         print(
             f"The clang-tidy analysis reads the compilation database {database}. "
-            "This run checks the include conventions only."
+            "This run checks the include conventions only"
         )
     elif not args.conventions_only:
         try:

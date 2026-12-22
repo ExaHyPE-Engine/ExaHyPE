@@ -28,7 +28,7 @@ class StaleImportTest(unittest.TestCase):
         )
         self.assertEqual(
             [(finding.line, finding.message) for finding in findings],
-            [(1, "The import of os.path is unused.")],
+            [(1, "The import of os.path is unused")],
         )
 
     def test_aliased_and_plain_imports_are_left_to_ruff(self):

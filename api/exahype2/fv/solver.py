@@ -4,7 +4,7 @@ import exahype2.pde_terms
 import exahype2.solver
 
 from .scheme import Godunov
-from .scheme import MusclHancock
+from .scheme import MUSCLHancock
 
 
 def _pde_terms():
@@ -44,10 +44,7 @@ def _pde_terms():
 
 
 class Solver(exahype2.solver.Solver):
-    """A finite-volume solver on patches of ``patch_size``^d volumes per cell.
-
-    ``scheme`` is :class:`exahype2.fv.Godunov` or :class:`exahype2.fv.MusclHancock`.
-    """
+    """Configures a finite-volume solver on patches of volumes."""
 
     SOLVER_FAMILY = "fv"
     SOLVER_FAMILY_INCLUDE = "exahype2/fv/Solver.h"
@@ -67,10 +64,10 @@ class Solver(exahype2.solver.Solver):
     ):
         super().__init__(name, unknowns, auxiliary_variables, time_stepping, precision)
         self.scheme = Godunov() if scheme is None else scheme
-        if not isinstance(self.scheme, (Godunov, MusclHancock)):
+        if not isinstance(self.scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
                 "The finite-volume solver supports the schemes exahype2.fv.Godunov() and "
-                "exahype2.fv.MusclHancock(...) only."
+                "exahype2.fv.MUSCLHancock(...) only"
             )
         if (
             isinstance(patch_size, bool)
@@ -79,7 +76,7 @@ class Solver(exahype2.solver.Solver):
         ):
             raise ValueError(
                 "The finite-volume solver expects a positive integer patch_size "
-                "(got {!r}).".format(patch_size)
+                "(got {!r})".format(patch_size)
             )
         self._patch_size = patch_size
 
@@ -99,15 +96,15 @@ class Solver(exahype2.solver.Solver):
             "max_eigenvalue"
         ):
             raise ValueError(
-                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term.".format(
+                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term".format(
                     self._name
                 )
             )
-        if isinstance(self.scheme, MusclHancock) and self.pde_terms.is_set(
+        if isinstance(self.scheme, MUSCLHancock) and self.pde_terms.is_set(
             "diffusive_source"
         ):
             raise ValueError(
-                "The MUSCL-Hancock scheme cannot add diffusive source terms."
+                "The MUSCL-Hancock scheme cannot add diffusive source terms"
             )
 
     def _solver_family_includes(self):

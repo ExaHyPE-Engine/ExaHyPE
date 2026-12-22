@@ -30,26 +30,26 @@ SYMMETRIC_TENSOR_COMPONENTS = ("xx", "xy", "xz", "yy", "yz", "zz")
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Check a solution output (any plotter format) for mirror symmetry.",
+        description="Checks a solution output (any plotter format) for mirror symmetry",
         epilog="Cell centres and node positions mirror bitwise about a domain centre at the "
         "origin. A PDE term that subtracts a point from a position stays bitwise symmetric "
-        "only in such a domain.",
+        "only in such a domain",
     )
     parser.add_argument(
-        "input", help="A solver name, an index/snapshot file, or an output directory"
+        "input", help="Solver name, index or snapshot file, or output directory"
     )
     parser.add_argument(
         "--centre",
         type=float,
         nargs="+",
-        help="Symmetry centre (default: The midpoint of the mesh bounding box)",
+        help="Symmetry centre, the midpoint of the mesh bounding box if omitted (default: midpoint)",
     )
     parser.add_argument(
         "--mirrors",
         nargs="+",
         choices=MIRRORS,
-        help="Mirrors to check. An axis name reflects that axis, a pair swaps the two axes "
-        "(default: Every axis of the mesh plus the xy swap)",
+        help="Mirrors to check, every axis of the mesh plus the xy swap if omitted. An axis name "
+        "reflects that axis. A pair swaps the two axes (default: all)",
     )
     parser.add_argument(
         "--rtol", type=float, default=0.0, help="Relative tolerance (default: 0)"
@@ -58,30 +58,30 @@ def build_parser() -> argparse.ArgumentParser:
         "--atol",
         type=float,
         default=0.0,
-        help="Absolute tolerance (default: 0, bitwise symmetry)",
+        help="Absolute tolerance, 0 for bitwise symmetry (default: 0)",
     )
     parser.add_argument(
-        "--frame", type=int, help="Check only this snapshot index (default: All)"
+        "--frame", type=int, help="Snapshot index to check (default: all)"
     )
     parser.add_argument(
         "--skip-fields",
         nargs="+",
         default=["Subdomain", "CurveIndex", "Number"],
-        help="Fields to ignore (default: The decomposition fields Subdomain and CurveIndex and the "
-        "particle identifier Number)",
+        help="Fields to ignore, by default the decomposition fields and the particle identifier "
+        "(default: Subdomain CurveIndex Number)",
     )
     parser.add_argument(
         "--vector-fields",
         nargs="+",
         default=[],
-        help="Fields to transform as geometric vectors (default: Every field with two or three "
-        "components)",
+        help="Fields to transform as geometric vectors, every field with two or three components "
+        "if omitted (default: auto)",
     )
     parser.add_argument(
         "--tensor-fields",
         nargs="+",
         default=[],
-        help="Fields to transform as rank-2 tensors (default: Every 9-component field)",
+        help="Fields to transform as rank-2 tensors, every 9-component field if omitted (default: auto)",
     )
     parser.add_argument(
         "--symmetric-tensor-fields",
@@ -422,9 +422,9 @@ def main(argv: list[str] | None = None) -> None:
             )
 
     if failed:
-        print("The solution is not mirror-symmetric.")
+        print("The solution is not mirror-symmetric")
         sys.exit(1)
-    print(f"{source.describe()} is mirror-symmetric under {', '.join(mirrors)}.")
+    print(f"{source.describe()} is mirror-symmetric under {', '.join(mirrors)}")
 
 
 if __name__ == "__main__":

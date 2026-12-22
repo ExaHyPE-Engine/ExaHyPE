@@ -22,27 +22,27 @@
 #endif
 
 std::string
-tarch::toString(const MemoryUsageFormat format) {
+tarch::toString(const tarch::MemoryUsageFormat format) {
   switch (format) {
-  case MemoryUsageFormat::KiB:
+  case tarch::MemoryUsageFormat::KiB:
     return "KiB";
-  case MemoryUsageFormat::MiB:
+  case tarch::MemoryUsageFormat::MiB:
     return "MiB";
-  case MemoryUsageFormat::GiB:
+  case tarch::MemoryUsageFormat::GiB:
     return "GiB";
   }
   return "<undef>";
 }
 
 double
-tarch::convertMemorySize(const unsigned long long bytes, const MemoryUsageFormat format) {
+tarch::convertMemorySize(const unsigned long long bytes, const tarch::MemoryUsageFormat format) {
   switch (format) {
-  case MemoryUsageFormat::KiB:
-    return static_cast<double>(bytes) / KiB;
-  case MemoryUsageFormat::MiB:
-    return static_cast<double>(bytes) / MiB;
-  case MemoryUsageFormat::GiB:
-    return static_cast<double>(bytes) / GiB;
+  case tarch::MemoryUsageFormat::KiB:
+    return static_cast<double>(bytes) / tarch::KiB;
+  case tarch::MemoryUsageFormat::MiB:
+    return static_cast<double>(bytes) / tarch::MiB;
+  case tarch::MemoryUsageFormat::GiB:
+    return static_cast<double>(bytes) / tarch::GiB;
   }
   return 0.0;
 }
@@ -84,7 +84,7 @@ namespace {
 std::uint64_t
 tarch::getAvailableMemoryInBytes() {
   if (const auto kibibytes = readMemoryInformationInKiB("MemAvailable")) {
-    return *kibibytes * static_cast<std::uint64_t>(KiB);
+    return *kibibytes * static_cast<std::uint64_t>(tarch::KiB);
   }
   struct sysinfo info;
   sysinfo(&info);
@@ -156,14 +156,14 @@ tarch::getMemoryUsageInBytes() {
   std::ifstream statFile("/proc/self/stat");
   std::string   line;
   if (not std::getline(statFile, line)) {
-    LOG_ERROR("The memory measurement cannot read the file /proc/self/stat.");
+    LOG_ERROR("The memory measurement cannot read the file /proc/self/stat");
     return 0;
   }
   // Field 24 of /proc/self/stat is the resident set size in pages. Field 2 may contain spaces and
   // ends at the last closing bracket.
   const auto commandEnd = line.rfind(')');
   if (commandEnd == std::string::npos) {
-    LOG_ERROR("The memory measurement cannot parse the line '" << line << "' of the file /proc/self/stat.");
+    LOG_ERROR("The memory measurement cannot parse the line '" << line << "' of the file /proc/self/stat");
     return 0;
   }
   std::istringstream fields(line.substr(commandEnd + 1));
@@ -173,7 +173,7 @@ tarch::getMemoryUsageInBytes() {
   }
   std::uint64_t residentPages = 0;
   if (not(fields >> residentPages)) {
-    LOG_ERROR("The memory measurement cannot read the resident memory from the file /proc/self/stat.");
+    LOG_ERROR("The memory measurement cannot read the resident memory from the file /proc/self/stat");
     return 0;
   }
   return residentPages * static_cast<std::uint64_t>(sysconf(_SC_PAGESIZE));

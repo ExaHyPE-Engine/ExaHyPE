@@ -32,7 +32,7 @@ MISSING_MODULE = re.compile(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Checks the imports of every Python file of the repository: Order, unused and "
-        "stale imports, and whether every module of a package imports in a fresh interpreter."
+        "stale imports, and whether every module of a package imports in a fresh interpreter"
     )
     add_common_arguments(parser)
     parser.add_argument(
@@ -71,7 +71,7 @@ def stale_submodule_imports(path: str, text: str) -> list[Finding]:
     try:
         tree = ast.parse(text, path)
     except SyntaxError as error:
-        message = f'Python cannot parse the file. The parser reports "{error.msg}".'
+        message = f'Python cannot parse the file. The parser reports "{error.msg}"'
         return [Finding(path, error.lineno or 0, message)]
     chains = attribute_chains(tree)
     findings = []
@@ -85,7 +85,7 @@ def stale_submodule_imports(path: str, text: str) -> list[Finding]:
                 chain == alias.name or chain.startswith(alias.name + ".")
                 for chain in chains
             ):
-                message = f"The import of {alias.name} is unused."
+                message = f"The import of {alias.name} is unused"
                 findings.append(Finding(path, node.lineno, message))
     return findings
 
@@ -142,14 +142,14 @@ def import_findings(
     """Returns the finding of a failed import, or none when a module outside the repository is missing."""
     lines = output.strip().splitlines()
     if not lines:
-        return [Finding(path, 0, f"Importing {module} fails with empty output.")]
+        return [Finding(path, 0, f"Importing {module} fails with empty output")]
     missing = MISSING_MODULE.match(lines[-1])
     if (
         missing is not None
         and missing.group("module").split(".")[0] not in repository_modules
     ):
         return []
-    return [Finding(path, 0, f'Importing {module} fails with "{lines[-1]}".')]
+    return [Finding(path, 0, f'Importing {module} fails with "{lines[-1]}"')]
 
 
 def fresh_interpreter_findings(root: str, files: list[str], jobs: int) -> list[Finding]:
