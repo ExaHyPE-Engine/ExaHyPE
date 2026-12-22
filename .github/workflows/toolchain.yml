@@ -63,7 +63,7 @@ defaults:
 
 jobs:
   Build:
-    name: ${{ inputs.name }} ${{ inputs.mode }} Build
+    name: ${{ inputs.name }} ${{ inputs.mode }} Build and Unit Tests
     runs-on: ${{ inputs.runner }}
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -83,7 +83,7 @@ jobs:
         run: bash .github/scripts/prepare-macos.sh
       - if: runner.os == 'Windows'
         run: bash .github/scripts/prepare-windows.sh
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: .ccache
           key: ccache-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-${{ github.sha }}
@@ -99,42 +99,21 @@ jobs:
             ninja -j "$(getconf _NPROCESSORS_ONLN)"
             ccache --show-stats
             ninja install'
-      - if: ${{ !inputs.build-only }}
-        run: tar -cf UnitTests.tar --exclude='*.o' --exclude='*.a' --exclude='*.obj' --exclude='*.lib' build
-      - if: ${{ !inputs.build-only }}
-        uses: actions/upload-artifact@v7
+      # Saves the compiler cache before the unit tests because a failed test would otherwise discard it.
+      - uses: actions/cache/save@v6
         with:
-          name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
-          path: UnitTests.tar
-          retention-days: 35
+          path: .ccache
+          key: ccache-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-${{ github.sha }}
+      - if: ${{ !inputs.build-only }}
+        run: >-
+          bash .github/scripts/in-image.sh "${IMAGE}"
+          "cd build && env ${{ inputs.environment }} ctest --output-on-failure --timeout 1800"
       - if: ${{ inputs.examples || inputs.tutorials || inputs.applications }}
         uses: actions/upload-artifact@v7
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
           path: install/
           retention-days: 35
-
-  Unit-Tests:
-    name: ${{ inputs.name }} ${{ inputs.mode }} Unit Tests
-    needs: Build
-    if: ${{ !inputs.build-only }}
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: 360
-    steps:
-      - uses: actions/checkout@v7
-      - if: runner.os == 'Linux'
-        run: bash .github/scripts/prepare-linux.sh
-      - if: runner.os == 'macOS'
-        run: bash .github/scripts/prepare-macos.sh
-      - if: runner.os == 'Windows'
-        run: bash .github/scripts/prepare-windows.sh
-      - uses: actions/download-artifact@v8
-        with:
-          name: UnitTests-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
-      - run: tar -xf UnitTests.tar
-      - run: >-
-          bash .github/scripts/in-image.sh "${IMAGE}"
-          "cd build && env ${{ inputs.environment }} ctest --output-on-failure --timeout 1800"
 
   Examples:
     name: ${{ inputs.name }} ${{ inputs.mode }} Examples
