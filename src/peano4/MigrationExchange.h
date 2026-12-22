@@ -59,6 +59,7 @@ private:
   int                      _tag{NoTag};
   std::vector<MPI_Request> _requests{};
   int                      _numberOfReceivedChunks{0};
+  bool                     _stageOnHost{false};
 
   tarch::accelerator::Buffer<peano4::Prolongation>    _prolongations;
   tarch::accelerator::Buffer<peano4::Restriction>     _restrictions;
@@ -66,6 +67,8 @@ private:
   tarch::accelerator::Buffer<int>                     _receivedSlots;
   tarch::accelerator::Buffer<T>                       _sendBuffer;
   tarch::accelerator::Buffer<T>                       _receiveBuffer;
+  tarch::accelerator::Buffer<T>                       _hostSendBuffer;
+  tarch::accelerator::Buffer<T>                       _hostReceiveBuffer;
 };
 
 #include "peano4/MigrationExchange.cpph"

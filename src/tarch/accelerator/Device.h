@@ -47,6 +47,7 @@ public:
   [[nodiscard]] int getNumberOfDevices() const;
   [[nodiscard]] int getNumberOfConcurrentThreads() const;
   [[nodiscard]] std::optional<bool> isMPIGPUAware() const;
+  [[nodiscard]] std::optional<bool> canAccessPeers() const;
   [[nodiscard]] std::string getIdOfCurrentDevice() const;
 
 private:

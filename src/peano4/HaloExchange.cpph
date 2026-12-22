@@ -6,6 +6,7 @@
 #include "tarch/Assertions.h"
 #include "tarch/MemoryUsage.h"
 #include "tarch/Termination.h"
+#include "tarch/accelerator/Device.h"
 #include "tarch/accelerator/ParallelFor.h"
 #include "tarch/accelerator/Range.h"
 #include "tarch/accelerator/accelerator.h"
@@ -18,7 +19,9 @@ INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool) :
   _halfSize(pool.getChunkSize() / 2),
   _entries(pool.getLocation()),
   _sendBuffer(pool.getLocation()),
-  _receiveBuffer(pool.getLocation()) {
+  _receiveBuffer(pool.getLocation()),
+  _hostSendBuffer(tarch::MemoryLocation::Pinned),
+  _hostReceiveBuffer(tarch::MemoryLocation::Pinned) {
   ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values.", pool.getChunkSize());
 }
 
@@ -29,7 +32,9 @@ INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool, const peano4::Fa
   _exchangedFaceKind(exchangedFaceKind),
   _entries(pool.getLocation()),
   _sendBuffer(pool.getLocation()),
-  _receiveBuffer(pool.getLocation()) {
+  _receiveBuffer(pool.getLocation()),
+  _hostSendBuffer(tarch::MemoryLocation::Pinned),
+  _hostReceiveBuffer(tarch::MemoryLocation::Pinned) {
   ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values.", pool.getChunkSize());
 }
 
@@ -82,10 +87,22 @@ peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivit
     _messages.push_back({neighbour.rank, firstEntry, numberOfEntries});
   }
 
+  const auto& device = tarch::accelerator::Device::getInstance();
+  _stageOnHost       = tarch::isGPUMemory(_sendBuffer.getLocation())
+    and (device.canAccessPeers() == false or device.isMPIGPUAware() == false);
+
   _numberOfEntries = static_cast<int>(entries.size());
   _entries.setValues(entries);
-  _sendBuffer.allocate(entries.size() * static_cast<std::size_t>(_halfSize));
-  _receiveBuffer.allocate(entries.size() * static_cast<std::size_t>(_halfSize));
+  const std::size_t bufferSize = entries.size() * static_cast<std::size_t>(_halfSize);
+  _sendBuffer.allocate(bufferSize);
+  _receiveBuffer.allocate(bufferSize);
+  if (_stageOnHost) {
+    _hostSendBuffer.allocate(bufferSize);
+    _hostReceiveBuffer.allocate(bufferSize);
+  } else {
+    _hostSendBuffer.release();
+    _hostReceiveBuffer.release();
+  }
   _requests.assign(2 * _messages.size(), MPI_REQUEST_NULL);
 }
 
@@ -102,6 +119,8 @@ peano4::HaloExchange<T>::release() {
   _entries.release();
   _sendBuffer.release();
   _receiveBuffer.release();
+  _hostSendBuffer.release();
+  _hostReceiveBuffer.release();
 }
 
 /**
@@ -132,18 +151,21 @@ peano4::HaloExchange<T>::post() {
         _halfSize
       }
     );
-    // The sends read the send buffer without a copy. The gather has to be complete first.
-    tarch::accelerator::waitForDevice();
+    if (_stageOnHost) {
+      _sendBuffer.copyToHost(_hostSendBuffer.getData(), _sendBuffer.getSize());
+    } else {
+      // The sends read the send buffer without a copy. The gather has to be complete first.
+      tarch::accelerator::waitForDevice();
+    }
   }
 
   _inFlight = true;
   if (_messages.empty()) {
     return;
   }
-  _messagesPosted = false;
-  if (
-    tarch::isGPUMemory(_sendBuffer.getLocation()) or not tarch::mpi::AbstractCommunicationManager::usesDedicatedThread()
-  ) {
+  _messagesPosted            = false;
+  const bool postsGPUBuffers = tarch::isGPUMemory(_sendBuffer.getLocation()) and not _stageOnHost;
+  if (postsGPUBuffers or not tarch::mpi::AbstractCommunicationManager::usesDedicatedThread()) {
     postMessages();
   }
   _messagesCompleted.store(false, std::memory_order_release);
@@ -160,12 +182,14 @@ INLINE_METHOD void
 peano4::HaloExchange<T>::postMessages() {
   ASSERTION(not _messagesPosted);
   const MPI_Comm communicator = peano4::communication::CommunicationManager::getInstance().getCommunicator();
+  T* const       receiveData  = _stageOnHost ? _hostReceiveBuffer.getData() : _receiveBuffer.getData();
+  T* const       sendData     = _stageOnHost ? _hostSendBuffer.getData() : _sendBuffer.getData();
   for (std::size_t messageNumber = 0; messageNumber < _messages.size(); messageNumber++) {
     const Message& message   = _messages[messageNumber];
     const int      byteCount = message.numberOfEntries * _halfSize * static_cast<int>(sizeof(T));
     const auto     offset    = static_cast<std::size_t>(message.firstEntry) * static_cast<std::size_t>(_halfSize);
     tarch::mpi::irecv(
-      _receiveBuffer.getData() + offset,
+      receiveData + offset,
       byteCount,
       MPI_BYTE,
       message.rank,
@@ -174,7 +198,7 @@ peano4::HaloExchange<T>::postMessages() {
       &_requests[2 * messageNumber]
     );
     tarch::mpi::isend(
-      _sendBuffer.getData() + offset,
+      sendData + offset,
       byteCount,
       MPI_BYTE,
       message.rank,
@@ -201,6 +225,9 @@ peano4::HaloExchange<T>::wait() {
   }
 
   if (_numberOfEntries > 0) {
+    if (_stageOnHost) {
+      _receiveBuffer.copyFromHost(_hostReceiveBuffer.getData(), _receiveBuffer.getSize());
+    }
     tarch::accelerator::parallelFor(
       tarch::accelerator::Range(_numberOfEntries * _halfSize),
       peano4::communication::ScatterHaloHalves<T>{
@@ -253,5 +280,6 @@ template <typename T>
 INLINE_METHOD tarch::AllocatedBytes
 peano4::HaloExchange<T>::getAllocatedBytes() const noexcept {
   return _entries.getAllocatedBytes() + _sendBuffer.getAllocatedBytes() + _receiveBuffer.getAllocatedBytes()
+    + _hostSendBuffer.getAllocatedBytes() + _hostReceiveBuffer.getAllocatedBytes()
     + tarch::AllocatedBytes::onHost(tarch::getAllocatedBytesOf(_messages) + tarch::getAllocatedBytesOf(_requests));
 }

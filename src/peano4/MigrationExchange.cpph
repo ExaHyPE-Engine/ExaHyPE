@@ -6,6 +6,7 @@
 #include "tarch/Assertions.h"
 #include "tarch/MemoryUsage.h"
 #include "tarch/Termination.h"
+#include "tarch/accelerator/Device.h"
 #include "tarch/accelerator/ParallelFor.h"
 #include "tarch/accelerator/Range.h"
 #include "tarch/accelerator/accelerator.h"
@@ -18,7 +19,9 @@ INLINE_METHOD peano4::MigrationExchange<T>::MigrationExchange(const tarch::Memor
   _sentCells(location),
   _receivedSlots(location),
   _sendBuffer(location),
-  _receiveBuffer(location) {}
+  _receiveBuffer(location),
+  _hostSendBuffer(tarch::MemoryLocation::Pinned),
+  _hostReceiveBuffer(tarch::MemoryLocation::Pinned) {}
 
 /**
  * Fills the slots of the cells that the regrid creates through the device functions copy(slot,
@@ -147,12 +150,23 @@ peano4::MigrationExchange<T>::postTransfers(
   if (sentCells.empty() and receivedSlots.empty()) {
     return;
   }
+  const auto& device = tarch::accelerator::Device::getInstance();
+  _stageOnHost       = tarch::isGPUMemory(_sendBuffer.getLocation())
+    and (device.canAccessPeers() == false or device.isMPIGPUAware() == false);
+
   const int  chunkSize      = pool.getChunkSize();
   const auto valuesPerChunk = static_cast<std::size_t>(chunkSize);
   _sentCells.setValues(sentCells);
   _receivedSlots.setValues(receivedSlots);
   _sendBuffer.allocate(sentCells.size() * valuesPerChunk);
   _receiveBuffer.allocate(receivedSlots.size() * valuesPerChunk);
+  if (_stageOnHost) {
+    _hostSendBuffer.allocate(sentCells.size() * valuesPerChunk);
+    _hostReceiveBuffer.allocate(receivedSlots.size() * valuesPerChunk);
+  } else {
+    _hostSendBuffer.release();
+    _hostReceiveBuffer.release();
+  }
 
   if (not sentCells.empty()) {
     prepareChunks<Transfer>(
@@ -169,11 +183,17 @@ peano4::MigrationExchange<T>::postTransfers(
         prepared
       }
     );
-    // The sends below read the send buffer without a copy. The gather has to be complete first.
-    tarch::accelerator::waitForDevice();
+    if (_stageOnHost) {
+      _sendBuffer.copyToHost(_hostSendBuffer.getData(), _sendBuffer.getSize());
+    } else {
+      // The sends below read the send buffer without a copy. The gather has to be complete first.
+      tarch::accelerator::waitForDevice();
+    }
   }
 
   const MPI_Comm communicator = peano4::communication::CommunicationManager::getInstance().getCommunicator();
+  T* const       receiveData  = _stageOnHost ? _hostReceiveBuffer.getData() : _receiveBuffer.getData();
+  T* const       sendData     = _stageOnHost ? _hostSendBuffer.getData() : _sendBuffer.getData();
   _requests.reserve(2 * transfers.size());
   _numberOfReceivedChunks   = static_cast<int>(receivedSlots.size());
   std::size_t sendOffset    = 0;
@@ -190,7 +210,7 @@ peano4::MigrationExchange<T>::postTransfers(
     if (receivedValues > 0) {
       _requests.emplace_back();
       tarch::mpi::irecv(
-        _receiveBuffer.getData() + receiveOffset,
+        receiveData + receiveOffset,
         static_cast<int>(receivedValues * sizeof(T)),
         MPI_BYTE,
         rankTransfer.rank,
@@ -202,7 +222,7 @@ peano4::MigrationExchange<T>::postTransfers(
     if (sentValues > 0) {
       _requests.emplace_back();
       tarch::mpi::isend(
-        _sendBuffer.getData() + sendOffset,
+        sendData + sendOffset,
         static_cast<int>(sentValues * sizeof(T)),
         MPI_BYTE,
         rankTransfer.rank,
@@ -227,6 +247,9 @@ peano4::MigrationExchange<T>::receiveTransfers(Pool& pool) {
   }
   _requests.clear();
   if (_numberOfReceivedChunks > 0) {
+    if (_stageOnHost) {
+      _receiveBuffer.copyFromHost(_hostReceiveBuffer.getData(), _receiveBuffer.getSize());
+    }
     const int chunkSize = pool.getChunkSize();
     tarch::accelerator::parallelFor(
       tarch::accelerator::Range(_numberOfReceivedChunks * chunkSize),
@@ -252,6 +275,8 @@ peano4::MigrationExchange<T>::release() {
   _receivedSlots.release();
   _sendBuffer.release();
   _receiveBuffer.release();
+  _hostSendBuffer.release();
+  _hostReceiveBuffer.release();
   _requests = std::vector<MPI_Request>{};
 }
 
@@ -266,5 +291,6 @@ INLINE_METHOD tarch::AllocatedBytes
 peano4::MigrationExchange<T>::getAllocatedBytes() const noexcept {
   return _prolongations.getAllocatedBytes() + _restrictions.getAllocatedBytes() + _sentCells.getAllocatedBytes()
     + _receivedSlots.getAllocatedBytes() + _sendBuffer.getAllocatedBytes() + _receiveBuffer.getAllocatedBytes()
+    + _hostSendBuffer.getAllocatedBytes() + _hostReceiveBuffer.getAllocatedBytes()
     + tarch::AllocatedBytes::onHost(tarch::getAllocatedBytesOf(_requests));
 }

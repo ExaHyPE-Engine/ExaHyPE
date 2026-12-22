@@ -103,6 +103,28 @@ tarch::accelerator::Device::isMPIGPUAware() const {
   return std::nullopt;
 }
 
+std::optional<bool>
+tarch::accelerator::Device::canAccessPeers() const {
+#if defined(SYCL_EXT_ONEAPI_PEER_ACCESS)
+  if (syclQueues.size() <= 1) {
+    return std::nullopt;
+  }
+  const int          currentIndex  = tarch::accelerator::getCurrentDevice();
+  const sycl::device currentDevice = syclQueues[currentIndex].get_device();
+  for (const auto& [peerIndex, queue] : syclQueues) {
+    if (peerIndex == currentIndex) {
+      continue;
+    }
+    if (not currentDevice.ext_oneapi_can_access_peer(queue.get_device())) {
+      return false;
+    }
+  }
+  return true;
+#else
+  return std::nullopt;
+#endif
+}
+
 /**
  * Returns an empty string. SYCL does not report the physical address of a device.
  */

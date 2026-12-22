@@ -65,6 +65,11 @@ tarch::accelerator::Device::isMPIGPUAware() const {
   return std::nullopt;
 }
 
+std::optional<bool>
+tarch::accelerator::Device::canAccessPeers() const {
+  return std::nullopt;
+}
+
 /**
  * Returns an empty string. OpenMP does not report the physical address of a device.
  */
