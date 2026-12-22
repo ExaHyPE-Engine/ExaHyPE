@@ -48,7 +48,7 @@ class Project:
             dimensions = arguments.dimensions
         if sys.version_info < (3, 11):
             log.warning(
-                "The code generator needs Python 3.11 or newer for all features (got %s).",
+                "The code generator needs Python 3.11 or newer for all features (got %s)",
                 sys.version,
             )
 
@@ -89,7 +89,7 @@ class Project:
         if Project._arguments is None:
             parser = argparse.ArgumentParser(
                 allow_abbrev=False,
-                description="ExaHyPE project code generation options.",
+                description="Generates the code of an ExaHyPE project and builds it",
             )
             parser.add_argument(
                 "-d",
@@ -97,41 +97,42 @@ class Project:
                 type=int,
                 choices=(2, 3),
                 default=None,
-                help="Code generation dimensions; overrides the value set by the application.",
+                help="Dimensions of the generated code, set by the application if omitted (default: auto)",
             )
             parser.add_argument(
                 "-m",
                 "--build-mode",
                 choices=[mode.name for mode in exahype2.codegen.Makefile.Mode],
                 default=None,
-                help="Build mode; overrides the application default (usually Release).",
+                help="Build mode, set by the application if omitted (default: auto)",
             )
             parser.add_argument(
                 "--generate-only",
                 "--no-build",
                 action="store_true",
                 default=False,
-                help="Generate source files but skip compilation.",
+                help="Generates the source files and skips the compilation",
             )
             parser.add_argument(
                 "-j",
                 "--jobs",
                 type=int,
                 default=None,
-                help="Parallel build jobs. Values <= 0 use the detected CPU count.",
+                help="Number of parallel build jobs, 0 or less for the detected CPU count "
+                "(default: auto)",
             )
             parser.add_argument(
                 "--clean-first",
                 action=argparse.BooleanOptionalAction,
                 default=None,
-                help="Wipe CMake's incremental build state before compiling.",
+                help="Wipes the incremental build state of CMake before the compilation",
             )
             parser.add_argument(
                 "-v",
                 "--verbose",
                 action="store_true",
                 default=False,
-                help="Enable verbose (debug) logging during code generation.",
+                help="Enables verbose (debug) logging during the code generation",
             )
             Project._arguments, _ = parser.parse_known_args()
         return Project._arguments
@@ -196,31 +197,29 @@ class Project:
         for solver in (first, second):
             if solver not in self._solvers:
                 raise ValueError(
-                    "The solver {} must belong to the project before the coupling.".format(
+                    "The solver {} must belong to the project before the coupling".format(
                         solver.name
                     )
                 )
             if not hasattr(solver, "coupling_matrix_from"):
                 raise ValueError(
-                    "The project couples ADER-DG solvers only (got the solver {}).".format(
+                    "The project couples ADER-DG solvers only (got the solver {})".format(
                         solver.name
                     )
                 )
             if not solver.owns_cells:
                 raise ValueError(
-                    "The solver {} must restrict itself to cells before the coupling.".format(
+                    "The solver {} must restrict itself to cells before the coupling".format(
                         solver.name
                     )
                 )
         if first is second:
             raise ValueError(
-                "The project cannot couple the solver {} with itself.".format(
-                    first.name
-                )
+                "The project cannot couple the solver {} with itself".format(first.name)
             )
         if first.state.number_of_values != second.state.number_of_values:
             raise ValueError(
-                "The coupled solvers {} and {} must store the same number of values per node.".format(
+                "The coupled solvers {} and {} must store the same number of values per node".format(
                     first.name, second.name
                 )
             )
@@ -240,20 +239,20 @@ class Project:
         may overwrite it."""
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
             raise ValueError(
-                f"The runtime parameter name '{name}' must be a valid C++ identifier."
+                f"The runtime parameter name '{name}' must be a valid C++ identifier"
             )
 
         is_array = isinstance(parameter_type, (tuple, list))
         if is_array:
             if len(parameter_type) != 2:
                 raise ValueError(
-                    f"Array runtime parameter '{name}' must use a type specification of the form ('double', N)."
+                    f"Array runtime parameter '{name}' must use a type specification of the form ('double', N)"
                 )
             base_type = parameter_type[0]
             array_size = parameter_type[1]
             if base_type not in ("double", "int", "bool"):
                 raise ValueError(
-                    f"An array runtime parameter supports the base types double, int and bool only (got '{base_type}')."
+                    f"An array runtime parameter supports the base types double, int and bool only (got '{base_type}')"
                 )
             if (
                 not isinstance(array_size, int)
@@ -261,21 +260,21 @@ class Project:
                 or array_size <= 0
             ):
                 raise ValueError(
-                    f"Array runtime parameter '{name}' expects a positive integer size."
+                    f"Array runtime parameter '{name}' expects a positive integer size"
                 )
             if (
                 not isinstance(default_value, (list, tuple))
                 or len(default_value) != array_size
             ):
                 raise ValueError(
-                    f"Array runtime parameter '{name}' expects exactly {array_size} default values."
+                    f"Array runtime parameter '{name}' expects exactly {array_size} default values"
                 )
         else:
             base_type = parameter_type
             array_size = None
             if base_type not in ("double", "int", "bool", "string"):
                 raise ValueError(
-                    f"A runtime parameter supports the types double, int, bool and string only (got '{base_type}')."
+                    f"A runtime parameter supports the types double, int, bool and string only (got '{base_type}')"
                 )
 
         expected_types = {
@@ -289,11 +288,11 @@ class Project:
                 base_type in ("double", "int") and isinstance(value, bool)
             ):
                 raise ValueError(
-                    f"Runtime parameter '{name}' expects default values of type '{base_type}'."
+                    f"Runtime parameter '{name}' expects default values of type '{base_type}'"
                 )
             if base_type == "double" and not math.isfinite(value):
                 raise ValueError(
-                    f"Runtime parameter '{name}' expects finite default values."
+                    f"Runtime parameter '{name}' expects finite default values"
                 )
 
         scalar_cpp_type = {
@@ -416,6 +415,38 @@ class Project:
             ),
         }
 
+    def further_user_term_files(self):
+        """Returns the inline files of the application that define user terms apart from the main solver files."""
+        solver_files = [solver.name + ".cpph" for solver in self._solvers]
+        return [
+            file
+            for file in self.output.makefile.hfiles
+            if file.endswith(".cpph") and file not in solver_files
+        ]
+
+    def _generate_user_terms(self):
+        """Writes the header that includes the further inline files of the application after the
+        classes of all solvers.
+        """
+        if not self.further_user_term_files():
+            return
+        self.output.add(
+            exahype2.codegen.TemplatedFile(
+                os.path.join(
+                    os.path.dirname(os.path.realpath(__file__)), "UserTerms.h.jinja2"
+                ),
+                None,
+                "UserTerms",
+                self.namespace,
+                "",
+                {
+                    "SOLVER_HEADERS": [solver.name + ".h" for solver in self._solvers],
+                    "USER_TERM_FILES": self.further_user_term_files(),
+                },
+            )
+        )
+        self.output.makefile.add_h_file("UserTerms.h", generated=True)
+
     def _generate_solver_repository(self):
         template_directory = os.path.dirname(os.path.realpath(__file__))
         self.output.add(
@@ -467,7 +498,7 @@ class Project:
         """Writes every generated file. The method restores the artefact and file lists
         afterwards, so a second call generates the same files."""
         if not self._solvers:
-            raise ValueError("The project needs at least one solver.")
+            raise ValueError("The project needs at least one solver")
         self._solver_set_generated = True
         self.output.makefile.parse_configuration_outcome()
         self._makefile_configured = True
@@ -483,7 +514,7 @@ class Project:
 
         try:
             for solver in self._solvers:
-                log.debug("Prepare solver %s.", solver.name)
+                log.debug("Prepare solver %s", solver.name)
                 solver.build(self)
             self.output.readme.cites_subcell_limiter = any(
                 getattr(solver, "subcell_limiter_is_enabled", False)
@@ -491,6 +522,7 @@ class Project:
             )
 
             self._generate_constants()
+            self._generate_user_terms()
             self._generate_solver_repository()
             self._configure_main()
             self._generate_runtime_parameters()
@@ -575,7 +607,14 @@ class Project:
                 if makefile_dictionary.get(key):
                     configure += [flag, makefile_dictionary[key]]
 
+            # Configure from scratch if the user points to another build directory of the libraries.
+            library_build_dir = makefile_dictionary.get("CMAKE_BUILD_DIR", "")
             configure_required = not os.path.exists(cache) or not os.path.exists(stamp)
+            if not configure_required:
+                with open(stamp) as file:
+                    if file.read() != library_build_dir:
+                        configure.append("--fresh")
+                        configure_required = True
             if not configure_required:
                 stamp_time = os.path.getmtime(stamp)
                 for dependency in ("CMakeLists.txt", "Makefile"):
@@ -583,9 +622,9 @@ class Project:
                     if os.path.exists(path) and os.path.getmtime(path) > stamp_time:
                         configure_required = True
             if configure_required:
-                self._run_cmake(configure, environment, "CMake configure")
-                with open(stamp, "a"):
-                    os.utime(stamp, None)
+                self._run_cmake(configure, environment, "CMake configuration")
+                with open(stamp, "w") as file:
+                    file.write(library_build_dir)
 
             self._run_cmake(
                 ["cmake", "--build", build_dir, "--parallel", str(jobs)],
@@ -599,7 +638,7 @@ class Project:
             self.is_built = False
             self.build_was_successful = False
             log.error("%s", error)
-            log.error("The build of the project fails.")
+            log.error("The build of the project fails")
             raise
 
     def generate_and_build(self):
@@ -626,7 +665,7 @@ class Project:
         if rebuild_if_required and not (self.is_built and self.build_was_successful):
             self.generate_and_build()
         if rebuild_if_required and not (self.is_built and self.build_was_successful):
-            log.error("The project cannot run without a successful build.")
+            log.error("The project cannot run without a successful build")
             return False
 
         invocation = list(prefix) if prefix else []
@@ -649,7 +688,7 @@ class Project:
                     if sink:
                         sink.write(line)
             if process.returncode != 0:
-                log.error("The run ends with the exit code %s.", process.returncode)
+                log.error("The run ends with the exit code %s", process.returncode)
                 return False
             log.info(
                 "Run completed without error code, but check for warnings and numerical assertions/errors"
@@ -657,7 +696,7 @@ class Project:
             return True
         except Exception as error:
             log.error("The run fails: %s", error)
-            log.error("The run uses the command line %s.", invocation)
+            log.error("The run uses the command line %s", invocation)
             return False
         finally:
             if sink:

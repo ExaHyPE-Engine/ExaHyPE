@@ -11,13 +11,13 @@
 #include <unistd.h>
 
 #if not defined(PEANO_FPE_SYMBOLISER)
-#error "A floating-point exception symboliser is required."
+#error "A floating-point exception symboliser is required"
 #endif
 #endif
 
 namespace {
   void terminateAfterTrapSetupFailure(const char* const file, const int line) noexcept {
-    std::fprintf(stderr, "Fatal floating-point exception trap setup failure in (%s:%d).\n", file, line);
+    std::fprintf(stderr, "Fatal floating-point exception trap setup failure in (%s:%d)\n", file, line);
     std::fflush(stderr);
     tarch::mpi::abort(EXIT_FAILURE);
   }
@@ -512,7 +512,7 @@ namespace {
     try {
       reportFloatingPointEvent(trappedEvent);
     } catch (...) {
-      static constexpr char FailureMessage[] = "Fatal floating-point exception reporting failure.\n";
+      static constexpr char FailureMessage[] = "Fatal floating-point exception reporting failure\n";
       writeSignalMessage(FailureMessage, sizeof(FailureMessage) - 1);
     }
     tarch::mpi::abort(128 + SIGFPE);
@@ -616,7 +616,7 @@ namespace {
     }
 
     if (getpid() != signalHandlerProcessId) {
-      static constexpr char ForkedProcessMessage[] = "Fatal floating-point exception in a forked process.\n";
+      static constexpr char ForkedProcessMessage[] = "Fatal floating-point exception in a forked process\n";
       writeSignalMessage(ForkedProcessMessage, sizeof(ForkedProcessMessage) - 1);
       std::_Exit(128 + SIGFPE);
     }
@@ -631,7 +631,7 @@ namespace {
       .stackReturnAddress = stackPointer == 0 ? 0 : *reinterpret_cast<const std::uintptr_t*>(stackPointer),
     };
     if (not maskExceptionTrapsInSignalContext(signalContext)) {
-      static constexpr char ContextFailureMessage[] = "Fatal floating-point exception context failure.\n";
+      static constexpr char ContextFailureMessage[] = "Fatal floating-point exception context failure\n";
       writeSignalMessage(ContextFailureMessage, sizeof(ContextFailureMessage) - 1);
       std::_Exit(128 + SIGFPE);
     }

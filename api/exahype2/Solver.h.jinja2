@@ -6,7 +6,7 @@
 {%- if HOST_DEFINED_DEVICE_TERMS %}
 
 #if defined(PEANO_WITH_GPU_BACKEND)
-#error "A GPU build needs the definitions of {{HOST_DEFINED_DEVICE_TERMS | join(', ')}} in {{CLASSNAME}}.cpph. {{CLASSNAME}}.cpp defines them for the host only."
+#error "A GPU build needs the definitions of {{HOST_DEFINED_DEVICE_TERMS | join(', ')}} in {{CLASSNAME}}.cpph. {{CLASSNAME}}.cpp defines them for the host only"
 #endif
 {%- endif %}
 
@@ -34,7 +34,24 @@ public:
   {{SOLVER_HOST_PDE_TERM_DECLARATIONS | indent(2)}}
 {%- endif %}
 };
-{%- if SOLVER_INLINE_DEFINITIONS or SOLVER_HOST_INLINE_DEFINITIONS or USER_TERMS_INLINE %}
+{%- if USER_TERMS_INLINE %}
+{%- if SOLVER_INLINE_DEFINITIONS %}
+
+TARGET_DECLARE
+{{SOLVER_INLINE_DEFINITIONS}}
+TARGET_DECLARE_END
+{%- endif %}
+{%- if SOLVER_HOST_INLINE_DEFINITIONS %}
+
+{{SOLVER_HOST_INLINE_DEFINITIONS}}
+{%- endif %}
 
 #include "{{CLASSNAME}}.cpph"
+{%- elif SOLVER_INLINE_DEFINITIONS or SOLVER_HOST_INLINE_DEFINITIONS %}
+
+#include "{{CLASSNAME}}.cpph"
+{%- endif %}
+{%- if FURTHER_USER_TERM_FILES %}
+
+#include "UserTerms.h"
 {%- endif %}

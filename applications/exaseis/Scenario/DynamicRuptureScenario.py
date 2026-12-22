@@ -46,7 +46,7 @@ class DynamicRuptureScenario(Scenario):
                 type(self).__name__
                 + " does not set "
                 + ", ".join(missing)
-                + " in dynamicRuptureDictionary; set both cohesion boxcar half-widths."
+                + " in dynamicRuptureDictionary; set both cohesion boxcar half-widths"
             )
 
         for suffix in (".h", ".cpph"):

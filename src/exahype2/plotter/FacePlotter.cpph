@@ -120,7 +120,7 @@ exahype2::plotter::FacePlotter::plot(
           int        point     = 0;
           int        stride    = 1;
           for (int tangential = 0; tangential < DIMENSIONS - 1; tangential++) {
-            point += (cellIndex(tangential) + CellCorners[corner][tangential]) * stride;
+            point += (cellIndex(tangential) + exahype2::plotter::CellCorners[corner][tangential]) * stride;
             stride *= PointsPerAxis;
           }
           mesh.connectivity[(firstCell + cell) * CornersPerCell + corner] =

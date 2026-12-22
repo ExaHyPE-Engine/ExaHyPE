@@ -54,14 +54,14 @@ exahype2::ErrorMeasurement::getErrorsPerCell(const int numberOfCells) {
  * them. Every rank calls this function collectively.
  */
 std::array<double, exahype2::ErrorMeasurement::NumberOfNorms>
-exahype2::ErrorMeasurement::record(const ErrorSums& localSums, const double timeStamp) {
+exahype2::ErrorMeasurement::record(const exahype2::ErrorSums& localSums, const double timeStamp) {
   ASSERTION(_open);
-  static_assert(std::is_trivially_copyable_v<ErrorSums>);
+  static_assert(std::is_trivially_copyable_v<exahype2::ErrorSums>);
 
-  const auto&            rank          = tarch::mpi::Rank::getInstance();
-  const int              numberOfRanks = rank.getNumberOfRanks();
-  constexpr int          BytesPerRank  = sizeof(ErrorSums);
-  std::vector<ErrorSums> sumsOfRanks(static_cast<std::size_t>(numberOfRanks));
+  const auto&                      rank          = tarch::mpi::Rank::getInstance();
+  const int                        numberOfRanks = rank.getNumberOfRanks();
+  constexpr int                    BytesPerRank  = sizeof(exahype2::ErrorSums);
+  std::vector<exahype2::ErrorSums> sumsOfRanks(static_cast<std::size_t>(numberOfRanks));
   tarch::mpi::allgather(
     &localSums,
     BytesPerRank,
@@ -72,7 +72,7 @@ exahype2::ErrorMeasurement::record(const ErrorSums& localSums, const double time
     rank.getCommunicator()
   );
 
-  ErrorSums globalSums = sumsOfRanks.front();
+  exahype2::ErrorSums globalSums = sumsOfRanks.front();
   for (std::size_t sumsOfRank = 1; sumsOfRank < sumsOfRanks.size(); sumsOfRank++) {
     globalSums.merge(sumsOfRanks[sumsOfRank]);
   }
@@ -91,7 +91,7 @@ exahype2::ErrorMeasurement::record(const ErrorSums& localSums, const double time
  * this function collectively and receives the same bounds.
  */
 exahype2::ErrorSums
-exahype2::ErrorMeasurement::getEmptySumsOfAllRanks(const LargestErrors& largestErrors) {
+exahype2::ErrorMeasurement::getEmptySumsOfAllRanks(const exahype2::LargestErrors& largestErrors) {
   const double localLargest[2]  = {largestErrors.error, largestErrors.squaredError};
   double       globalLargest[2] = {0.0, 0.0};
   tarch::mpi::allreduce(
@@ -102,7 +102,7 @@ exahype2::ErrorMeasurement::getEmptySumsOfAllRanks(const LargestErrors& largestE
     MPI_MAX,
     tarch::mpi::Rank::getInstance().getCommunicator()
   );
-  ErrorSums sums;
+  exahype2::ErrorSums sums;
   sums.summedError.clear(globalLargest[0]);
   sums.summedSquaredError.clear(globalLargest[1]);
   return sums;

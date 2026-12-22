@@ -218,7 +218,7 @@ class MeshSnapshotTest(unittest.TestCase):
         self.assertEqual(SnapshotRef("vtkhdf", "a.vtkhdf", 0.0, "a").payload, {})
 
 
-class VtkhdfTest(unittest.TestCase):
+class VTKHDFTest(unittest.TestCase):
     def setUp(self):
         self._directory = tempfile.TemporaryDirectory()
         self.directory = Path(self._directory.name)
@@ -259,7 +259,7 @@ class VtkhdfTest(unittest.TestCase):
             _scan_path(self.directory / "Solver.txt")
 
 
-class BareHdf5Test(unittest.TestCase):
+class BareHDF5Test(unittest.TestCase):
     def setUp(self):
         self._directory = tempfile.TemporaryDirectory()
         self.directory = Path(self._directory.name)

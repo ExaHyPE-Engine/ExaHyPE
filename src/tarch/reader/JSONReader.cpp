@@ -28,9 +28,7 @@ namespace {
     JSONObject parseDocument() {
       skipWhitespace();
       if (current() != '{') {
-        tarch::terminateWithError(
-          "The JSON reader expects an object at the top level of the file '" + _filepath + "'."
-        );
+        tarch::terminateWithError("The JSON reader expects an object at the top level of the file '" + _filepath + "'");
       }
       JSONObject result = parseObject();
       skipWhitespace();
@@ -60,7 +58,7 @@ namespace {
     [[noreturn]] void error(const std::string& reason) const {
       std::stringstream message;
       message << "The JSON reader cannot parse the file '" << _filepath << "' at position " << _position << ". "
-              << reason << ".";
+              << reason;
       tarch::terminateWithError(message.str());
     }
 
@@ -337,7 +335,7 @@ namespace {
   const T& requireType(const JSONValue& value, const std::string& key, const char* expectedTypeName) {
     if (not std::holds_alternative<T>(value.data)) {
       std::stringstream message;
-      message << "The JSON key \"" << key << "\" expects a value of type " << expectedTypeName << ".";
+      message << "The JSON key \"" << key << "\" expects a value of type " << expectedTypeName;
       tarch::terminateWithError(message.str());
     }
     return std::get<T>(value.data);
@@ -393,7 +391,7 @@ namespace {
     const JSONValue* const value = findValue(root, key);
     if (value == nullptr) {
       std::stringstream message;
-      message << "The JSON reader cannot find the key \"" << key << "\".";
+      message << "The JSON reader cannot find the key \"" << key << "\"";
       tarch::terminateWithError(message.str());
     }
     return *value;
@@ -413,7 +411,7 @@ tarch::reader::JSONReader::JSONReader(const std::string& filepath) :
   std::ifstream input(filepath.c_str());
   if (not input.is_open()) {
     std::stringstream message;
-    message << "The JSON reader cannot open the file '" << filepath << "'.";
+    message << "The JSON reader cannot open the file '" << filepath << "'";
     tarch::terminateWithError(message.str());
   }
 
@@ -538,7 +536,7 @@ tarch::reader::JSONReader::getDoubleArray(const std::string& key) const {
       result.push_back(std::get<double>(entry.data));
     } else {
       std::stringstream message;
-      message << "The JSON key \"" << key << "\" expects an array of numbers.";
+      message << "The JSON key \"" << key << "\" expects an array of numbers";
       tarch::terminateWithError(message.str());
     }
   }

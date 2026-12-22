@@ -15,7 +15,7 @@ AttemptsOfJob=3
 AttemptsOfRun=5
 
 if [ "${RunAttempt}" -ge "${AttemptsOfRun}" ]; then
-  echo "Leaving the run ${Run} as it is because it has reached the limit of ${AttemptsOfRun} attempts."
+  echo "Leaving the run ${Run} as it is because it has reached the limit of ${AttemptsOfRun} attempts"
   exit 0
 fi
 : >"${RUNNER_TEMP}/jobs.json"
@@ -57,10 +57,10 @@ while read -r Job Runs First _ Name; do
   fi
 done <"${RUNNER_TEMP}/unsuccessful-jobs.txt"
 if [ "${Cancelled}" -eq 1 ]; then
-  echo "Leaving the run ${Run} as it is because GitHub cancelled the job \"${CancelledJob}\" with the message \"${Message%.}\"."
+  echo "Leaving the run ${Run} as it is because GitHub cancelled the job \"${CancelledJob}\" with the message \"${Message%.}\""
   exit 0
 elif [ "${Cancelled}" -gt 1 ]; then
-  echo "Leaving the run ${Run} as it is because GitHub cancelled it, according to the message \"${Message%.}\" in ${Cancelled} of its jobs."
+  echo "Leaving the run ${Run} as it is because GitHub cancelled it, according to the message \"${Message%.}\" in ${Cancelled} of its jobs"
   exit 0
 fi
 Reports=()
@@ -75,18 +75,18 @@ while read -r Job Runs _ CommandFailed Name; do
     Stop="a build, a test or another command of this repository failed in the job \"${Name}\" with the message \"${Reason%.}\""
     break
   elif [ -n "${Reason}" ] && [ "${Runs}" -lt "${AttemptsOfJob}" ]; then
-    Reports+=("Re-running the job \"${Name}\" because GitHub reported \"${Reason%.}\".")
+    Reports+=("Re-running the job \"${Name}\" because GitHub reported \"${Reason%.}\"")
   elif [ -n "${Reason}" ]; then
     Stop="the job \"${Name}\" has reached the limit of ${AttemptsOfJob} attempts and GitHub reported \"${Reason%.}\" for the last one"
     break
   fi
 done <"${RUNNER_TEMP}/unsuccessful-jobs.txt"
 if [ -n "${Stop}" ]; then
-  echo "Leaving the run ${Run} as it is because ${Stop}."
+  echo "Leaving the run ${Run} as it is because ${Stop}"
   exit 0
 fi
 if [ "${#Reports[@]}" -eq 0 ]; then
-  echo "Leaving the run ${Run} as it is because its unsuccessful jobs either only collect the results of other jobs or were stopped by GitHub for an unknown reason."
+  echo "Leaving the run ${Run} as it is because its unsuccessful jobs either only collect the results of other jobs or were stopped by GitHub for an unknown reason"
   exit 0
 fi
 # Reads the branch head right before the request because a newer commit may arrive at any time and a re-run would then test an outdated one.
@@ -94,13 +94,13 @@ fi
 BranchHead=$(bash "${Scripts}/retry.sh" gh api "repos/${HeadRepository}/branches/${HeadBranch}" \
   --jq .commit.sha) || [ $? -eq 2 ]
 if [ -z "${BranchHead}" ]; then
-  echo "Leaving the run ${Run} as it is because the branch ${HeadRepository}:${HeadBranch} was deleted."
+  echo "Leaving the run ${Run} as it is because the branch ${HeadRepository}:${HeadBranch} was deleted"
   exit 0
 fi
 if [ "${BranchHead}" != "${HeadCommit}" ]; then
-  echo "Leaving the run ${Run} as it is because the branch ${HeadRepository}:${HeadBranch} has moved on from the tested commit ${HeadCommit} to ${BranchHead}."
+  echo "Leaving the run ${Run} as it is because the branch ${HeadRepository}:${HeadBranch} has moved on from the tested commit ${HeadCommit} to ${BranchHead}"
   exit 0
 fi
-echo "Re-running the unsuccessful jobs of the run ${Run}."
+echo "Re-running the unsuccessful jobs of the run ${Run}"
 printf '%s\n' "${Reports[@]}"
 bash "${Scripts}/retry.sh" gh api --method POST "${Repository}/actions/runs/${Run}/rerun-failed-jobs" >/dev/null

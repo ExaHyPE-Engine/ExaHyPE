@@ -230,24 +230,24 @@ namespace {
   using ProjectionRule = exahype2::dg::ProjectionRule;
   using ProjectionItem = exahype2::dg::ProjectionItem;
 
-  constexpr int ProjectionInputDofs  = 3;
-  constexpr int ProjectionOutputDofs = 4;
+  constexpr int ProjectionInputDOFs  = 3;
+  constexpr int ProjectionOutputDOFs = 4;
   constexpr int ProjectionValues     = 2;
 
-  using ProjectionMatrix = std::array<double, static_cast<std::size_t>(ProjectionInputDofs* ProjectionOutputDofs)>;
+  using ProjectionMatrix = std::array<double, static_cast<std::size_t>(ProjectionInputDOFs* ProjectionOutputDOFs)>;
 
   /**
    * Returns a projection matrix that is its own mirror image and whose entries are not dyadic.
    */
   ProjectionMatrix getMirrorSymmetricProjection() {
-    const auto getTerm = [](const int inputDof, const int outputDof) {
-      return 0.13 * (inputDof + 1) * (outputDof + 2) + 0.07 / (inputDof + outputDof + 3);
+    const auto getTerm = [](const int inputDOF, const int outputDOF) {
+      return 0.13 * (inputDOF + 1) * (outputDOF + 2) + 0.07 / (inputDOF + outputDOF + 3);
     };
     ProjectionMatrix matrix{};
-    for (int inputDof = 0; inputDof < ProjectionInputDofs; inputDof++) {
-      for (int outputDof = 0; outputDof < ProjectionOutputDofs; outputDof++) {
-        matrix[static_cast<std::size_t>(inputDof * ProjectionOutputDofs + outputDof)] = getTerm(inputDof, outputDof)
-          + getTerm(ProjectionInputDofs - 1 - inputDof, ProjectionOutputDofs - 1 - outputDof);
+    for (int inputDOF = 0; inputDOF < ProjectionInputDOFs; inputDOF++) {
+      for (int outputDOF = 0; outputDOF < ProjectionOutputDOFs; outputDOF++) {
+        matrix[static_cast<std::size_t>(inputDOF * ProjectionOutputDOFs + outputDOF)] = getTerm(inputDOF, outputDOF)
+          + getTerm(ProjectionInputDOFs - 1 - inputDOF, ProjectionOutputDOFs - 1 - outputDOF);
       }
     }
     return matrix;
@@ -280,13 +280,13 @@ namespace {
   }
 
   /**
-   * Returns a field of ProjectionInputDofs degrees of freedom per axis with values that are not
+   * Returns a field of ProjectionInputDOFs degrees of freedom per axis with values that are not
    * dyadic.
    */
   template <int Dimensions>
   std::vector<double> getProjectionInput() {
     std::vector<double> input(
-      static_cast<std::size_t>(peano4::power(ProjectionInputDofs, Dimensions) * ProjectionValues)
+      static_cast<std::size_t>(peano4::power(ProjectionInputDOFs, Dimensions) * ProjectionValues)
     );
     for (std::size_t value = 0; value < input.size(); value++) {
       input[value] = 1.0 + 0.37 * static_cast<double>(value % 11) - 0.05 * static_cast<double>(value);
@@ -301,9 +301,9 @@ namespace {
   std::vector<double> project(const std::vector<double>& input) {
     const ProjectionMatrix matrix = getMirrorSymmetricProjection();
     std::vector<double>    output(
-      static_cast<std::size_t>(peano4::power(ProjectionOutputDofs, Dimensions) * ProjectionValues)
+      static_cast<std::size_t>(peano4::power(ProjectionOutputDOFs, Dimensions) * ProjectionValues)
     );
-    exahype2::dg::projectTensorProduct<Dimensions, ProjectionInputDofs, ProjectionOutputDofs, ProjectionValues, Rule>(
+    exahype2::dg::projectTensorProduct<Dimensions, ProjectionInputDOFs, ProjectionOutputDOFs, ProjectionValues, Rule>(
       input.data(),
       output.data(),
       matrix.data()
@@ -324,11 +324,11 @@ namespace {
       for (int second = first + 1; second < Dimensions; second++) {
         std::vector<double> swappedInput(input.size());
         for (int value = 0; value < static_cast<int>(input.size()); value++) {
-          swappedInput[getMovedValue<Dimensions>(value, ProjectionInputDofs, first, second)] = input[value];
+          swappedInput[getMovedValue<Dimensions>(value, ProjectionInputDOFs, first, second)] = input[value];
         }
         const std::vector<double> swappedOutput = project<Dimensions, Rule>(swappedInput);
         for (int value = 0; value < static_cast<int>(output.size()); value++) {
-          if (swappedOutput[getMovedValue<Dimensions>(value, ProjectionOutputDofs, first, second)] != output[value]) {
+          if (swappedOutput[getMovedValue<Dimensions>(value, ProjectionOutputDOFs, first, second)] != output[value]) {
             mismatches++;
           }
         }
@@ -350,12 +350,12 @@ namespace {
       std::vector<double> reflectedInput(input.size());
       for (int value = 0; value < static_cast<int>(input.size()); value++) {
         const double sign = value % ProjectionValues == 1 ? -1.0 : 1.0;
-        reflectedInput[getMovedValue<Dimensions>(value, ProjectionInputDofs, axis, -1)] = sign * input[value];
+        reflectedInput[getMovedValue<Dimensions>(value, ProjectionInputDOFs, axis, -1)] = sign * input[value];
       }
       const std::vector<double> reflectedOutput = project<Dimensions, Rule>(reflectedInput);
       for (int value = 0; value < static_cast<int>(output.size()); value++) {
         const double sign = value % ProjectionValues == 1 ? -1.0 : 1.0;
-        if (reflectedOutput[getMovedValue<Dimensions>(value, ProjectionOutputDofs, axis, -1)] != sign * output[value]) {
+        if (reflectedOutput[getMovedValue<Dimensions>(value, ProjectionOutputDOFs, axis, -1)] != sign * output[value]) {
           mismatches++;
         }
       }
@@ -371,15 +371,15 @@ namespace {
   int countSplitProjectionMismatches() {
     constexpr int ScratchValues = exahype2::dg::getScratchValuesOfTensorProduct<
       Dimensions,
-      ProjectionInputDofs,
-      ProjectionOutputDofs,
+      ProjectionInputDOFs,
+      ProjectionOutputDOFs,
       ProjectionValues
     >();
     const ProjectionMatrix    matrix = getMirrorSymmetricProjection();
     const std::vector<double> input  = getProjectionInput<Dimensions>();
     const std::vector<double> output = project<Dimensions, StageRule>(input);
     const auto                weights =
-      exahype2::dg::getProjectionWeightsOfDofPairs<ProjectionInputDofs, ProjectionOutputDofs>(matrix.data());
+      exahype2::dg::getProjectionWeightsOfDOFPairs<ProjectionInputDOFs, ProjectionOutputDOFs>(matrix.data());
     int mismatches = 0;
     for (const int threads : {1, 2, 3, 7, 32}) {
       std::vector<double> scratch(ScratchValues);
@@ -388,8 +388,8 @@ namespace {
         for (int thread = threads - 1; thread >= 0; thread--) {
           exahype2::dg::projectTensorProductStage<
             Dimensions,
-            ProjectionInputDofs,
-            ProjectionOutputDofs,
+            ProjectionInputDOFs,
+            ProjectionOutputDOFs,
             ProjectionValues,
             StageRule,
             StageItem
@@ -2157,23 +2157,23 @@ UNIT_TEST("Line i of an axis runs through face node i of the faces normal to the
 
 UNIT_TEST("The tensor-product projection with the identity leaves 1D data unchanged") {
   GIVEN("The identity of two nodes and a 1D field of two values at each of two nodes") {
-    constexpr int                           Dofs          = 2;
-    constexpr int                           ValuesPerDof  = 2;
-    constexpr auto                          MatrixEntries = static_cast<std::size_t>(Dofs) * Dofs;
-    constexpr auto                          FieldEntries  = static_cast<std::size_t>(Dofs) * ValuesPerDof;
+    constexpr int                           DOFs          = 2;
+    constexpr int                           ValuesPerDOF  = 2;
+    constexpr auto                          MatrixEntries = static_cast<std::size_t>(DOFs) * DOFs;
+    constexpr auto                          FieldEntries  = static_cast<std::size_t>(DOFs) * ValuesPerDOF;
     const std::array<double, MatrixEntries> identity{1.0, 0.0, 0.0, 1.0};
     const std::array<double, FieldEntries>  input{1.0, 2.0, 3.0, 4.0};
 
     WHEN("The test projects the field with the identity") {
       std::array<double, FieldEntries> output{};
-      exahype2::dg::projectTensorProduct<1, Dofs, Dofs, ValuesPerDof, ProjectionRule::PairedProducts>(
+      exahype2::dg::projectTensorProduct<1, DOFs, DOFs, ValuesPerDOF, ProjectionRule::PairedProducts>(
         input.data(),
         output.data(),
         identity.data()
       );
 
       THEN("Every output entry equals its input entry") {
-        for (int index = 0; index < Dofs * ValuesPerDof; index++) {
+        for (int index = 0; index < DOFs * ValuesPerDOF; index++) {
           VALIDATE_NUMERICAL_EQUALS(output[index], input[index]);
         }
       }
@@ -2183,21 +2183,21 @@ UNIT_TEST("The tensor-product projection with the identity leaves 1D data unchan
 
 UNIT_TEST("The tensor-product projection with the identity leaves 2D data unchanged") {
   GIVEN("The identity of two nodes and a 2D field of one value at each of four nodes") {
-    constexpr int                           Dofs          = 2;
-    constexpr auto                          MatrixEntries = static_cast<std::size_t>(Dofs) * Dofs;
+    constexpr int                           DOFs          = 2;
+    constexpr auto                          MatrixEntries = static_cast<std::size_t>(DOFs) * DOFs;
     const std::array<double, MatrixEntries> identity{1.0, 0.0, 0.0, 1.0};
     const std::array<double, MatrixEntries> input{1.0, 2.0, 3.0, 4.0};
 
     WHEN("The test projects the field with the identity") {
       std::array<double, MatrixEntries> output{};
-      exahype2::dg::projectTensorProduct<2, Dofs, Dofs, 1, ProjectionRule::PairedProducts>(
+      exahype2::dg::projectTensorProduct<2, DOFs, DOFs, 1, ProjectionRule::PairedProducts>(
         input.data(),
         output.data(),
         identity.data()
       );
 
       THEN("Every output entry equals its input entry") {
-        for (int index = 0; index < Dofs * Dofs; index++) {
+        for (int index = 0; index < DOFs * DOFs; index++) {
           VALIDATE_NUMERICAL_EQUALS(output[index], input[index]);
         }
       }
@@ -2207,22 +2207,22 @@ UNIT_TEST("The tensor-product projection with the identity leaves 2D data unchan
 
 UNIT_TEST("The tensor-product projection with the identity leaves 3D data unchanged") {
   GIVEN("The identity of two nodes and a 3D field of one value at each of eight nodes") {
-    constexpr int                           Dofs          = 2;
-    constexpr auto                          MatrixEntries = static_cast<std::size_t>(Dofs) * Dofs;
-    constexpr auto                          CellEntries   = static_cast<std::size_t>(Dofs) * Dofs * Dofs;
+    constexpr int                           DOFs          = 2;
+    constexpr auto                          MatrixEntries = static_cast<std::size_t>(DOFs) * DOFs;
+    constexpr auto                          CellEntries   = static_cast<std::size_t>(DOFs) * DOFs * DOFs;
     const std::array<double, MatrixEntries> identity{1.0, 0.0, 0.0, 1.0};
     const std::array<double, CellEntries>   input{1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0};
 
     WHEN("The test projects the field with the identity") {
       std::array<double, CellEntries> output{};
-      exahype2::dg::projectTensorProduct<3, Dofs, Dofs, 1, ProjectionRule::PairedProducts>(
+      exahype2::dg::projectTensorProduct<3, DOFs, DOFs, 1, ProjectionRule::PairedProducts>(
         input.data(),
         output.data(),
         identity.data()
       );
 
       THEN("Every output entry equals its input entry") {
-        for (int index = 0; index < Dofs * Dofs * Dofs; index++) {
+        for (int index = 0; index < DOFs * DOFs * DOFs; index++) {
           VALIDATE_NUMERICAL_EQUALS(output[index], input[index]);
         }
       }
@@ -2232,28 +2232,28 @@ UNIT_TEST("The tensor-product projection with the identity leaves 3D data unchan
 
 UNIT_TEST("The tensor-product projection with a matrix whose columns sum to one preserves a constant field") {
   GIVEN("A matrix of two nodes whose columns sum to one and a 2D field of seven at every node") {
-    constexpr int                           Dofs          = 2;
+    constexpr int                           DOFs          = 2;
     constexpr double                        Constant      = 7.0;
-    constexpr auto                          MatrixEntries = static_cast<std::size_t>(Dofs) * Dofs;
+    constexpr auto                          MatrixEntries = static_cast<std::size_t>(DOFs) * DOFs;
     const std::array<double, MatrixEntries> columnStochasticMatrix{0.25, 0.75, 0.75, 0.25};
     const std::array<double, MatrixEntries> input{Constant, Constant, Constant, Constant};
 
     WHEN("The paired products and the butterfly project the field with the matrix") {
       std::array<double, MatrixEntries> pairedOutput{};
       std::array<double, MatrixEntries> butterflyOutput{};
-      exahype2::dg::projectTensorProduct<2, Dofs, Dofs, 1, ProjectionRule::PairedProducts>(
+      exahype2::dg::projectTensorProduct<2, DOFs, DOFs, 1, ProjectionRule::PairedProducts>(
         input.data(),
         pairedOutput.data(),
         columnStochasticMatrix.data()
       );
-      exahype2::dg::projectTensorProduct<2, Dofs, Dofs, 1, ProjectionRule::Butterfly>(
+      exahype2::dg::projectTensorProduct<2, DOFs, DOFs, 1, ProjectionRule::Butterfly>(
         input.data(),
         butterflyOutput.data(),
         columnStochasticMatrix.data()
       );
 
       THEN("Every output entry of both rules is seven") {
-        for (int index = 0; index < Dofs * Dofs; index++) {
+        for (int index = 0; index < DOFs * DOFs; index++) {
           VALIDATE_NUMERICAL_EQUALS(pairedOutput[index], Constant, index);
           VALIDATE_NUMERICAL_EQUALS(butterflyOutput[index], Constant, index);
         }

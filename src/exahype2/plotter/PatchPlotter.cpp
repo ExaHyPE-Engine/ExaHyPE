@@ -2,7 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "PatchPlotter.h"
 
-exahype2::plotter::PatchPlotter::PatchPlotter(std::string filename, std::vector<DataField> fields) :
+exahype2::plotter::PatchPlotter::PatchPlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields) :
   _filename(std::move(filename)),
   _fields(std::move(fields)) {
   ASSERTION(not _filename.empty());

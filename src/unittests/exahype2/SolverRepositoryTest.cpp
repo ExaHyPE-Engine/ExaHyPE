@@ -36,7 +36,7 @@ namespace {
       1.0,
       exahype2::TimeStepping::Stability::PhysicalEigenvalue
     };
-    int                   numberOfDoFs{0};
+    int                   numberOfDOFs{0};
     int                   numberOfCells{0};
     tarch::AllocatedBytes allocatedBytes{};
 
@@ -51,7 +51,7 @@ namespace {
     int                         parameterValueOfTimeStep{-1};
 
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
-    [[nodiscard]] int getNumberOfDoFs() const { return numberOfDoFs; }
+    [[nodiscard]] int getNumberOfDOFs() const { return numberOfDOFs; }
     [[nodiscard]] int getNumberOfCells([[maybe_unused]] const peano4::CellConnectivity& cellConnectivity) const
       requires OwnsCells
     {
@@ -144,10 +144,10 @@ UNIT_TEST("The repository reduces the values of every solver and counts every ce
     coarse.timeStepping.advanceTimeStamp(0.5);
     fine.timeStepping.advanceTimeStamp(0.125);
     fine.timeStepping.advanceTimeStamp(0.125);
-    coarse.numberOfDoFs   = 64;
+    coarse.numberOfDOFs   = 64;
     coarse.numberOfCells  = 3;
     coarse.allocatedBytes = {1024, 256};
-    fine.numberOfDoFs     = 128;
+    fine.numberOfDOFs     = 128;
     fine.allocatedBytes   = {512, 0};
 
     peano4::unittests::buildRegularGrid(Depth);
@@ -158,7 +158,7 @@ UNIT_TEST("The repository reduces the values of every solver and counts every ce
       const double                             minTimeStamp = repository.getMinTimeStamp();
       const double                             maxTimeStamp = repository.getMaxTimeStamp();
       const std::uint64_t         numberOfSolverCells       = repository.getNumberOfSolverCells(cellConnectivity);
-      const std::uint64_t         numberOfCellDoFs          = repository.getNumberOfCellDoFs(cellConnectivity);
+      const std::uint64_t         numberOfCellDOFs          = repository.getNumberOfCellDOFs(cellConnectivity);
       const tarch::AllocatedBytes allocatedBytes            = repository.getAllocatedBytes();
 
       THEN("The time stamps range from one quarter to one half and the cells, degrees of freedom and bytes add up") {
@@ -169,7 +169,7 @@ UNIT_TEST("The repository reduces the values of every solver and counts every ce
           std::uint64_t{3} + static_cast<std::uint64_t>(cellConnectivity.getCells().size)
         );
         VALIDATE_EQUALS(
-          numberOfCellDoFs,
+          numberOfCellDOFs,
           std::uint64_t{3} * 64 + static_cast<std::uint64_t>(cellConnectivity.getCells().size) * 128
         );
         VALIDATE_EQUALS(allocatedBytes.host, std::size_t{1536});

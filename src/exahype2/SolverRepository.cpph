@@ -77,15 +77,15 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::getNumberOfSolverCell
 
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD std::uint64_t
-exahype2::SolverRepository<RuntimeParameters, Solvers...>::getNumberOfCellDoFs(
+exahype2::SolverRepository<RuntimeParameters, Solvers...>::getNumberOfCellDOFs(
   const peano4::CellConnectivity& cellConnectivity
 ) const {
   std::uint64_t result = 0;
   forEachSolver([&result, &cellConnectivity](const auto& solver) {
-    const int numberOfDoFs = solver.getNumberOfDoFs();
-    ASSERTION(numberOfDoFs >= 0, numberOfDoFs);
+    const int numberOfDOFs = solver.getNumberOfDOFs();
+    ASSERTION(numberOfDOFs >= 0, numberOfDOFs);
     result += static_cast<std::uint64_t>(getNumberOfCellsOf(solver, cellConnectivity))
-      * static_cast<std::uint64_t>(numberOfDoFs);
+      * static_cast<std::uint64_t>(numberOfDOFs);
   });
   return result;
 }

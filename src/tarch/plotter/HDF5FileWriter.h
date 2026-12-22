@@ -23,8 +23,14 @@ public:
   HDF5FileWriter& operator=(HDF5FileWriter&& other)      = delete;
   ~HDF5FileWriter() override                             = default;
 
-  void write(const Mesh& mesh, const std::string& outputDirectory, const std::string& filename, double time) override;
-  [[nodiscard]] Format getFormat() const override;
+  void write(
+    const tarch::plotter::Mesh& mesh,
+    const std::string&          outputDirectory,
+    const std::string&          filename,
+    double                      time
+  ) override;
+
+  [[nodiscard]] tarch::plotter::Format getFormat() const override;
 
 private:
   struct Snapshot final {

@@ -101,7 +101,7 @@ class Zugspitze(Scenario):
             raise FileNotFoundError(
                 "The Zugspitze scenario reads the topography file '"
                 + source
-                + "'. The command 'git lfs pull' downloads it."
+                + "'. The command 'git lfs pull' downloads it"
             )
 
         try:

@@ -16,7 +16,7 @@ exahype2::dg::limiting::unittests::StubSolverOf<Rule>::initialCondition(
 
 template <exahype2::TimeStepping::Rule Rule>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::limiting::unittests::StubSolverOf<Rule>::mapDmpObservables(
+exahype2::dg::limiting::unittests::StubSolverOf<Rule>::mapDMPObservables(
   double* const                             observables,
   const double* const                       Q,
   [[maybe_unused]] const RuntimeParameters& parameters

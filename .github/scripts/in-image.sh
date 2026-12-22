@@ -5,7 +5,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-  echo "::error::Terminated because the number of arguments of $0 is $#. Pass the two arguments <image reference> and <command>." >&2
+  echo "::error::Terminated because the number of arguments of $0 is $#. Pass the two arguments <image reference> and <command>" >&2
   exit 2
 fi
 

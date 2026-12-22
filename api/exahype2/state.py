@@ -23,18 +23,18 @@ class State:
     def _count(self, data):
         if isinstance(data, bool):
             raise TypeError(
-                "A variable count expects an int or a dictionary (got a bool)."
+                "A variable count expects an int or a dictionary (got a bool)"
             )
         if isinstance(data, int):
             if data < 0:
-                raise ValueError("A variable count expects a non-negative int.")
+                raise ValueError("A variable count expects a non-negative int")
             return data
         if isinstance(data, dict):
             for name, count in data.items():
                 if count <= 0:
                     raise ValueError(
                         "The variable '{}' needs a positive component count "
-                        "(got {}).".format(name, count)
+                        "(got {})".format(name, count)
                     )
             self._names.extend(data.keys())
             self._plot_description.update(data)
@@ -42,7 +42,7 @@ class State:
                 self._positions.append(self._positions[-1] + count)
             return sum(data.values())
         raise TypeError(
-            "A variable count expects an int or a dictionary (got '{}').".format(
+            "A variable count expects an int or a dictionary (got '{}')".format(
                 type(data).__name__
             )
         )
@@ -85,12 +85,12 @@ class State:
         for item in selection:
             if isinstance(item, bool):
                 raise TypeError(
-                    "A measured unknown expects an int or a str (got a bool)."
+                    "A measured unknown expects an int or a str (got a bool)"
                 )
             if isinstance(item, str):
                 if item not in self._names:
                     raise ValueError(
-                        "The measured unknowns accept the variable names {} only (got '{}').".format(
+                        "The measured unknowns accept the variable names {} only (got '{}')".format(
                             self._names, item
                         )
                     )
@@ -102,7 +102,7 @@ class State:
                 indices.append(item)
             else:
                 raise TypeError(
-                    "A measured unknown expects an int or a str (got {}).".format(
+                    "A measured unknown expects an int or a str (got {})".format(
                         type(item).__name__
                     )
                 )
@@ -110,7 +110,7 @@ class State:
         for index in indices:
             if index < 0 or index >= self._unknowns:
                 raise ValueError(
-                    "A measured unknown expects an index below {} (got {}).".format(
+                    "A measured unknown expects an index below {} (got {})".format(
                         self._unknowns, index
                     )
                 )
@@ -118,7 +118,7 @@ class State:
                 result.append(index)
         if not result:
             raise ValueError(
-                "The selection of measured unknowns needs at least one unknown."
+                "The selection of measured unknowns needs at least one unknown"
             )
         return result
 

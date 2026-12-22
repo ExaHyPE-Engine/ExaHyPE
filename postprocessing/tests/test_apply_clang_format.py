@@ -50,11 +50,11 @@ class ApplyClangFormatTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         finding = (
             "src/main.cpp:1: The formatting of this line differs from the style in "
-            ".clang-format.\n"
+            ".clang-format\n"
         )
         summary = (
-            "1 formatting finding in 1 C and C++ file.\n"
-            "Run python3 -m postprocessing.apply_clang_format to apply the formatting.\n"
+            "1 formatting finding in 1 C and C++ file\n"
+            "Run python3 -m postprocessing.apply_clang_format to apply the formatting\n"
         )
         self.assertIn(finding, result.stdout)
         self.assertIn("-int    main( ) {return 0;}", result.stdout)
@@ -72,8 +72,8 @@ class ApplyClangFormatTest(unittest.TestCase):
     def test_formatting_counts_the_changed_files(self):
         first = self.repository.run("apply_clang_format").stdout
         second = self.repository.run("apply_clang_format").stdout
-        self.assertIn("Formatted 1 of 1 C and C++ file.", first)
-        self.assertIn("Formatted 0 of 1 C and C++ file.", second)
+        self.assertIn("Formatted 1 of 1 C and C++ file", first)
+        self.assertIn("Formatted 0 of 1 C and C++ file", second)
 
 
 if __name__ == "__main__":

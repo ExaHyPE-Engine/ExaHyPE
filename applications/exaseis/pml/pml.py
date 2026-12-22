@@ -63,7 +63,7 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The PML ExaSeis application is three-dimensional.")
+    raise ValueError("The PML ExaSeis application is three-dimensional")
 
 theSolver = exahype2.dg.ader.Solver(
     name="ElasticSolver",
@@ -107,7 +107,7 @@ theSolver.on_start_grid_initialisation(
     CurvilinearElastic.init_grid_step_implementation(my_scenario.domain_perturbations())
 )
 theSolver.add_includes(*PMLElastic.userIncludes())
-project.add_constant("PmlTop", 1, "int")
+project.add_constant("PMLTop", 1, "int")
 PMLElastic.add_constants(project)
 
 project.add_solver(theSolver)

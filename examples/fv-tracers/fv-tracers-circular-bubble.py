@@ -97,7 +97,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The circular bubble tracer test runs in 2D only.")
+    raise ValueError("The circular bubble tracer test runs in 2D only")
 
 initial_conditions = """
   Q[Shortcuts::rho]  = 1.0;

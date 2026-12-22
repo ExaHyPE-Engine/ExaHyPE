@@ -10,9 +10,9 @@ namespace tarch::plotter {
    */
   enum class Format { VTU, HDF5, NetCDF, VTKHDF };
 
-  [[nodiscard]] Format parseFormat(const std::string& name);
-  [[nodiscard]] std::string toString(Format format);
-  [[nodiscard]] bool isAvailable(Format format);
-  [[nodiscard]] Format getDefaultFormat();
-  [[nodiscard]] std::unique_ptr<FileWriter> createFileWriter(Format format);
+  [[nodiscard]] tarch::plotter::Format parseFormat(const std::string& name);
+  [[nodiscard]] std::string toString(tarch::plotter::Format format);
+  [[nodiscard]] bool isAvailable(tarch::plotter::Format format);
+  [[nodiscard]] tarch::plotter::Format getDefaultFormat();
+  [[nodiscard]] std::unique_ptr<tarch::plotter::FileWriter> createFileWriter(tarch::plotter::Format format);
 } // namespace tarch::plotter

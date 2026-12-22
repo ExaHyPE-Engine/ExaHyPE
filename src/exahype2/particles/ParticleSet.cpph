@@ -84,7 +84,7 @@ template <int NumberOfData>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::Particle
 exahype2::particles::ParticleSetView<NumberOfData>::getParticle(const int index) const {
   ASSERTION(index >= 0 and index < numberOfParticles, index, numberOfParticles);
-  return Particle{values + static_cast<std::ptrdiff_t>(index) * ValuesPerParticle, NumberOfData};
+  return exahype2::particles::Particle{values + static_cast<std::ptrdiff_t>(index) * ValuesPerParticle, NumberOfData};
 }
 
 template <int NumberOfData>
@@ -143,7 +143,7 @@ exahype2::particles::ParticleSetView<NumberOfData>::isInsideCell(
 template <int NumberOfData>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::CompactParticlesMovedOutOfCells<NumberOfData>::operator()(const int entry) const {
-  constexpr int ValuesPerParticle = ParticleSetView<NumberOfData>::ValuesPerParticle;
+  constexpr int ValuesPerParticle = exahype2::particles::ParticleSetView<NumberOfData>::ValuesPerParticle;
   const int     hole              = movedParticles[entry];
   const int     filler            = fillers[entry];
   ASSERTION(particles.hasMovedOutOfCell(hole), entry, hole);
@@ -224,7 +224,10 @@ exahype2::particles::ParticleSet<NumberOfData>::getParticle(const int index) {
   ASSERTION(index >= 0 and index < getSize(), index, getSize());
   ASSERTION(_hostValuesAreCurrent);
   _deviceValuesAreCurrent = false;
-  return Particle{_values.data() + static_cast<std::size_t>(index) * ValuesPerParticle, NumberOfData};
+  return exahype2::particles::Particle{
+    _values.data() + static_cast<std::size_t>(index) * ValuesPerParticle,
+    NumberOfData
+  };
 }
 
 template <int NumberOfData>
@@ -467,7 +470,7 @@ exahype2::particles::ParticleSet<NumberOfData>::takeMovedParticlesFromTheDevice(
   _fillersOnDevice.copyFromHost(fillers.data(), movedCount);
   tarch::accelerator::parallelFor(
     tarch::accelerator::Range(numberOfMovedParticles),
-    CompactParticlesMovedOutOfCells<NumberOfData>{
+    exahype2::particles::CompactParticlesMovedOutOfCells<NumberOfData>{
       getView(),
       _movedValuesOnDevice.getData(),
       _movedParticlesOnDevice.getData(),
@@ -606,7 +609,7 @@ exahype2::particles::ParticleSet<NumberOfData>::placeParticles(
     if (globalPlaced != totalLeaving) {
       tarch::terminateWithError(
         "Particles must stay inside the domain. " + std::to_string(totalLeaving - globalPlaced) + " of "
-        + std::to_string(totalLeaving) + " moving particles leave it."
+        + std::to_string(totalLeaving) + " moving particles leave it"
       );
     }
   }
@@ -727,5 +730,9 @@ exahype2::particles::ParticleSet<NumberOfData>::getView() {
   ASSERTION(_valuesOnDevice.getSize() >= _values.size(), _valuesOnDevice.getSize(), _values.size());
   ASSERTION(_slotsOnDevice.getSize() >= _slots.size(), _slotsOnDevice.getSize(), _slots.size());
   _hostValuesAreCurrent = false;
-  return ParticleSetView<NumberOfData>{getSize(), _valuesOnDevice.getData(), _slotsOnDevice.getData()};
+  return exahype2::particles::ParticleSetView<NumberOfData>{
+    getSize(),
+    _valuesOnDevice.getData(),
+    _slotsOnDevice.getData()
+  };
 }

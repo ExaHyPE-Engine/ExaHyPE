@@ -8,7 +8,7 @@ Reference="${2:-HEAD}"
 Root="$(dirname "$0")/../.."
 Entry=$(git -C "${Root}" show "${Reference}:.github/images.txt" | grep -E "^$1 " || true)
 if [ -z "${Entry}" ]; then
-  echo "::error::Terminated because the image $1 cannot be found in .github/images.txt of ${Reference}. Add a line with its parent and its files." >&2
+  echo "::error::Terminated because the image $1 cannot be found in .github/images.txt of ${Reference}. Add a line with its parent and its files" >&2
   exit 2
 fi
 read -r _ Parent Files <<<"${Entry}"

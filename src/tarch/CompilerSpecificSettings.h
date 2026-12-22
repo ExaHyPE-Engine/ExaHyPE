@@ -12,11 +12,11 @@
 #endif
 
 #if not defined(PEANO_WITH_ALIGNMENT)
-#error "Peano compiles inside its CMake build only."
+#error "Peano compiles inside its CMake build only"
 #endif
 
 #if not defined(PEANO_WITH_SIMDLEN)
-#error "Peano compiles inside its CMake build only."
+#error "Peano compiles inside its CMake build only"
 #endif
 
 #if not defined(PEANO_ASSERTIONS)

@@ -306,7 +306,7 @@ exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::operator()(const
   constexpr int                 FluxElementsPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis) * NumberOfUnknowns;
   const ComputePrecision* const coarseFlux =
     faceFluxes.getChunk(levelJump.coarseFace) + levelJump.coarseSide * FluxElementsPerFace;
-  InterpolateFaceStateHalves<Derived, ComputePrecision>{faceStates, prolongationMatrix}(levelJump);
+  exahype2::dg::InterpolateFaceStateHalves<Derived, ComputePrecision>{faceStates, prolongationMatrix}(levelJump);
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
     const int fineFace = levelJump.fineFaces[subface];
     exahype2::dg::interpolateFace<NodesPerAxis, NumberOfUnknowns>(
@@ -340,7 +340,7 @@ exahype2::dg::applyBoundaryConditions(
   ASSERTION(faceNumber >= 0 and faceNumber < 2 * DIMENSIONS, faceNumber);
 
   if constexpr (not exahype2::terms::HasBoundaryConditions<Derived, ComputePrecision>) {
-    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis.", faceNumber);
+    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis", faceNumber);
   } else {
     const int direction = faceNumber % DIMENSIONS;
 
@@ -1403,8 +1403,8 @@ exahype2::dg::getMaxEigenvaluesOfNode(
   ASSERTION(cellNode >= 0 and cellNode < exahype2::dg::getNodesPerCell(NodesPerAxis), cellNode);
   const auto nodeIndex    = peano4::dDelinearised(cellNode, NodesPerAxis);
   const auto nodePosition = exahype2::dg::getQuadraturePoint(cellCentre, cellSize, nodeIndex, quadratureNodes);
-  const Precision* NOALIAS const nodeState = cellState + cellNode * NumberOfData;
-  MaxEigenvalueStatistics        result;
+  const Precision* NOALIAS const        nodeState = cellState + cellNode * NumberOfData;
+  exahype2::dg::MaxEigenvalueStatistics result;
   result.accumulate(cellSize, [&](const int direction) {
     return Derived::maxEigenvalue(nodeState, nodePosition, cellSize, timeStamp, timeStepSize, direction, parameters);
   });
@@ -1425,10 +1425,10 @@ exahype2::dg::reduceMaxEigenvalues(
   const double                                 timeStepSize,
   const typename Derived::RuntimeParameters&   parameters
 ) {
-  constexpr int           NodesPerCell = exahype2::dg::getNodesPerCell(Derived::DGOrder + 1);
-  MaxEigenvalueStatistics result;
+  constexpr int                         NodesPerCell = exahype2::dg::getNodesPerCell(Derived::DGOrder + 1);
+  exahype2::dg::MaxEigenvalueStatistics result;
   for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
-    result = MaxEigenvalueStatistics::combine(
+    result = exahype2::dg::MaxEigenvalueStatistics::combine(
       result,
       exahype2::dg::getMaxEigenvaluesOfNode<Derived>(
         cellNode,

@@ -14,7 +14,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   const RuntimeParameters&                                      parameters
 ) {
-  static_assert(NumberOfAuxiliaryVariables == 0, "The oscillating lake expects zero auxiliary variables.");
+  static_assert(NumberOfAuxiliaryVariables == 0, "The oscillating lake expects zero auxiliary variables");
   const auto radiusSquared = x[0] * x[0] + x[1] * x[1];
   Q[Shortcuts::b]          = -ReferenceDepth * (1.0 - radiusSquared / (LakeRadius * LakeRadius));
   analyticalSolution(x, 0.0, 0.0, Q, Q, parameters);
@@ -200,8 +200,8 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
   >(Q, numberOfStates);
-  const auto minimumDgWaterHeight = 100.0 * hThreshold;
-  const auto fullyWet             = statistics.minHeight > minimumDgWaterHeight;
+  const auto minimumDGWaterHeight = 100.0 * hThreshold;
+  const auto fullyWet             = statistics.minHeight > minimumDGWaterHeight;
   const auto dryAtRest = statistics.minHeight >= 0.0 and statistics.maxHeight <= 0.0 and statistics.maxMomentum <= 0.0;
   return statistics.finite and (fullyWet or dryAtRest);
 }

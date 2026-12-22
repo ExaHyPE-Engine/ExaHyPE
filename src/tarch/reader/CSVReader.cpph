@@ -12,7 +12,7 @@ tarch::reader::CSVReader::extractFundamentalTypeFromRow(
   const int          valueIndex,
   const std::string& row
 ) {
-  static_assert(std::is_fundamental_v<T>, "The CSV reader reads fundamental types only.");
+  static_assert(std::is_fundamental_v<T>, "The CSV reader reads fundamental types only");
 
   std::size_t entryBegin = 0;
   for (int entry = 0; entry < valueIndex; entry++) {
@@ -20,7 +20,7 @@ tarch::reader::CSVReader::extractFundamentalTypeFromRow(
     if (separatorPosition == std::string::npos) {
       throw std::runtime_error(
         "The CSV reader cannot find value " + std::to_string(valueIndex) + " with the separator \"" + separator
-        + "\" in the row \"" + row + "\"."
+        + "\" in the row \"" + row + "\""
       );
     }
     entryBegin = separatorPosition + 1;
@@ -32,7 +32,7 @@ tarch::reader::CSVReader::extractFundamentalTypeFromRow(
   T                  extractedValue{};
   if (not(entryStream >> extractedValue)) {
     throw std::runtime_error(
-      "The CSV reader cannot parse value " + std::to_string(valueIndex) + " of the row \"" + row + "\"."
+      "The CSV reader cannot parse value " + std::to_string(valueIndex) + " of the row \"" + row + "\""
     );
   }
   return extractedValue;

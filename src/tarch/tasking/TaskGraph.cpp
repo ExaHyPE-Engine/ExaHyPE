@@ -69,10 +69,10 @@ namespace {
  */
 void
 tarch::tasking::spawnTask(
-  tarch::tasking::Task* const     task,
-  const std::span<void* const>    inDependencies,
-  const std::span<void* const>    outDependencies,
-  const tarch::tasking::RunSerial runSerial
+  tarch::tasking::Task* const            task,
+  const tarch::tasking::DependencyTokens inDependencies,
+  const tarch::tasking::DependencyTokens outDependencies,
+  const tarch::tasking::RunSerial        runSerial
 ) {
   ASSERTION(task != nullptr);
 
@@ -223,9 +223,7 @@ tarch::tasking::spawnTask(
     runAndDelete(task);
   } else {
     if (not loggedConservativeSpawnTaskFallback.exchange(true, std::memory_order_relaxed)) {
-      LOG_WARNING(
-        "The compiler does not support OpenMP iterator dependencies. The tasks with dependencies run slower."
-      );
+      LOG_WARNING("The compiler does not support OpenMP iterator dependencies. The tasks with dependencies run slower");
     }
 
     for (int dependencyIndex = 0; dependencyIndex < filteredInDependencies.getSize(); dependencyIndex++) {
@@ -256,7 +254,7 @@ tarch::tasking::waitForDependency(void* const dependency) {
  * support for dependent task waits, the function waits for every child task of the caller.
  */
 void
-tarch::tasking::waitForDependencies(const std::span<void* const> dependencies) {
+tarch::tasking::waitForDependencies(const tarch::tasking::DependencyTokens dependencies) {
 #if defined(PEANO_OPENMP_TASKWAIT_DEPEND_SUPPORTED)
   DependencyList filteredDependencies(dependencies.size());
   for (void* const dependency : dependencies) {
@@ -281,7 +279,7 @@ tarch::tasking::waitForDependencies(const std::span<void* const> dependencies) {
   }
 
   if (not loggedConservativeDependencyWaitFallback.exchange(true, std::memory_order_relaxed)) {
-    LOG_WARNING("The compiler does not support OpenMP task waits with dependencies. The task waits run slower.");
+    LOG_WARNING("The compiler does not support OpenMP task waits with dependencies. The task waits run slower");
   }
 
 #pragma omp taskwait

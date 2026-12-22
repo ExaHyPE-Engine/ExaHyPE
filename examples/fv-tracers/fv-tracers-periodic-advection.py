@@ -45,7 +45,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The periodic advection tracer test runs in 2D only.")
+    raise ValueError("The periodic advection tracer test runs in 2D only")
 
 initial_conditions = """
   Q[0] = 1.0;

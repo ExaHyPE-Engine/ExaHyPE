@@ -9,8 +9,8 @@ namespace applications::exahype2::exagrype {
   template <class Shortcuts>
   INLINE_METHOD GPU_CALLABLE_METHOD void enforceCCZ4Constraints(
     double* NOALIAS Q,
-    int             numberOfDofs,
-    int             strideBetweenDofs
+    int             numberOfDOFs,
+    int             strideBetweenDOFs
   );
 } // namespace applications::exahype2::exagrype
 

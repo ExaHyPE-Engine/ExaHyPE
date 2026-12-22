@@ -96,11 +96,11 @@ while IFS= read -r Line; do
   fi
 done < <(LC_ALL=C comm -13 "${Sources}/environment-before.txt" "${Sources}/environment-after.txt")
 if [ -z "${VCINSTALLDIR:-}" ]; then
-  echo "::error::Terminated because the script vcvars64.bat of Visual Studio left VCINSTALLDIR unset." >&2
+  echo "::error::Terminated because the script vcvars64.bat of Visual Studio left VCINSTALLDIR unset" >&2
   exit 1
 fi
 if [ -z "${I_MPI_ROOT:-}" ]; then
-  echo "::error::Terminated because the script ${MPIVariables##*/} of Intel MPI left I_MPI_ROOT unset." >&2
+  echo "::error::Terminated because the script ${MPIVariables##*/} of Intel MPI left I_MPI_ROOT unset" >&2
   exit 1
 fi
 prependPath "${VCINSTALLDIR}Tools\\Llvm\\x64\\bin"

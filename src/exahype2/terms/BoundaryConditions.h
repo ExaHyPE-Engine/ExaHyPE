@@ -25,6 +25,6 @@ namespace exahype2::terms {
   );
 
   template <typename SolverType, typename Precision>
-  concept HasBoundaryConditionsWhereNeeded =
-    HasBoundaryConditions<SolverType, Precision> or IsPeriodicAlongEveryAxis<SolverType>;
+  concept HasBoundaryConditionsWhereNeeded = exahype2::terms::HasBoundaryConditions<SolverType, Precision>
+    or exahype2::terms::IsPeriodicAlongEveryAxis<SolverType>;
 } // namespace exahype2::terms

@@ -14,7 +14,7 @@ applications::exahype2::exaseis::getFaceNodeSide(const Value* const Q, const int
   static_assert(DIMENSIONS == 3, "The elastic Riemann solvers are three-dimensional");
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
-  FaceNodeSide<Value> side;
+  applications::exahype2::exaseis::FaceNodeSide<Value> side;
   side.density            = Q[Shortcuts::rho];
   side.pressureWaveSpeed  = Q[Shortcuts::cp];
   side.shearWaveSpeed     = Q[Shortcuts::cs];
@@ -23,7 +23,7 @@ applications::exahype2::exaseis::getFaceNodeSide(const Value* const Q, const int
   side.pressureImpedance  = side.density * side.pressureWaveSpeed;
   side.shearImpedance     = side.density * side.shearWaveSpeed;
 
-  if constexpr (HasMetricDerivatives<Shortcuts>) {
+  if constexpr (applications::exahype2::exaseis::HasMetricDerivatives<Shortcuts>) {
     const Value metricX = Q[Shortcuts::metricDerivative + 0 + normal * 3];
     const Value metricY = Q[Shortcuts::metricDerivative + 1 + normal * 3];
     const Value metricZ = Q[Shortcuts::metricDerivative + 2 + normal * 3];
@@ -76,9 +76,9 @@ applications::exahype2::exaseis::getFaceNodeSide(const Value* const Q, const int
   side.secondTangent[1] = -(side.normal[0] * side.firstTangent[2] - side.normal[2] * side.firstTangent[0]);
   side.secondTangent[2] = side.normal[0] * side.firstTangent[1] - side.normal[1] * side.firstTangent[0];
 
-  rotateIntoLocalBasis(side, traction, side.traction);
-  rotateIntoLocalBasis(side, Q + Shortcuts::v, side.velocity);
-  if constexpr (HasPerfectlyMatchedLayer<Shortcuts>) {
+  applications::exahype2::exaseis::rotateIntoLocalBasis(side, traction, side.traction);
+  applications::exahype2::exaseis::rotateIntoLocalBasis(side, Q + Shortcuts::v, side.velocity);
+  if constexpr (applications::exahype2::exaseis::HasPerfectlyMatchedLayer<Shortcuts>) {
     for (int axis = 0; axis < 3; axis++) {
       side.pmlDamping[axis] = Q[Shortcuts::pmlDamping + axis];
     }
@@ -92,9 +92,9 @@ applications::exahype2::exaseis::getFaceNodeSide(const Value* const Q, const int
 template <typename Value>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaseis::rotateIntoLocalBasis(
-  const FaceNodeSide<Value>& side,
-  const Value* const         physicalVector,
-  Value* const               localVector
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+  const Value* const                                          physicalVector,
+  Value* const                                                localVector
 ) {
   localVector[0] =
     physicalVector[0] * side.normal[0] + physicalVector[1] * side.normal[1] + physicalVector[2] * side.normal[2];
@@ -112,10 +112,10 @@ applications::exahype2::exaseis::rotateIntoLocalBasis(
 template <typename Value>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaseis::solveInteriorInterface(
-  const FaceNodeSide<Value>& left,
-  const FaceNodeSide<Value>& right,
-  InterfaceValues<Value>&    leftInterface,
-  InterfaceValues<Value>&    rightInterface
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+  applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+  applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
 ) {
   for (int direction = 0; direction < 3; direction++) {
     const Value leftImpedance       = direction == 0 ? left.pressureImpedance : left.shearImpedance;
@@ -145,11 +145,11 @@ applications::exahype2::exaseis::solveInteriorInterface(
 template <typename Value>
 INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaseis::InterfaceValues<Value>
 applications::exahype2::exaseis::getBoundaryInterface(
-  const FaceNodeSide<Value>& side,
-  const bool                 isLowerFace,
-  const Value                reflection
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+  const bool                                                  isLowerFace,
+  const Value                                                 reflection
 ) {
-  InterfaceValues<Value> interface;
+  applications::exahype2::exaseis::InterfaceValues<Value> interface;
   for (int direction = 0; direction < 3; direction++) {
     const Value impedance = direction == 0 ? side.pressureImpedance : side.shearImpedance;
     if (impedance > 0) {
@@ -173,10 +173,10 @@ applications::exahype2::exaseis::getBoundaryInterface(
 template <typename Shortcuts, typename Value>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaseis::writeFluxFluctuation(
-  const FaceNodeSide<Value>&    side,
-  const InterfaceValues<Value>& interface,
-  const bool                    isLeftSide,
-  Value* const                  flux
+  const applications::exahype2::exaseis::FaceNodeSide<Value>&    side,
+  const applications::exahype2::exaseis::InterfaceValues<Value>& interface,
+  const bool                                                     isLeftSide,
+  Value* const                                                   flux
 ) {
   Value fluctuation[3];
   Value scaledFluctuation[3];
@@ -218,7 +218,7 @@ applications::exahype2::exaseis::writeFluxFluctuation(
   flux[Shortcuts::sigma + 4] = signedNorm * shear * (normal[2] * scaledPhysical[0] + normal[0] * scaledPhysical[2]);
   flux[Shortcuts::sigma + 5] = signedNorm * shear * (normal[2] * scaledPhysical[1] + normal[1] * scaledPhysical[2]);
 
-  if constexpr (HasPerfectlyMatchedLayer<Shortcuts>) {
+  if constexpr (applications::exahype2::exaseis::HasPerfectlyMatchedLayer<Shortcuts>) {
     // The layer stores nine entries per axis: The velocity first, then the stress.
     for (int axis = 0; axis < 3; axis++) {
       Value* const layerFlux    = flux + Shortcuts::pml + 9 * axis;
@@ -238,7 +238,7 @@ applications::exahype2::exaseis::writeFluxFluctuation(
         signedNormal * damping * side.metricNorm * (normal[2] * scaledPhysical[1] + normal[1] * scaledPhysical[2]);
     }
   }
-  if constexpr (HasDisplacement<Shortcuts>) {
+  if constexpr (applications::exahype2::exaseis::HasDisplacement<Shortcuts>) {
     for (int axis = 0; axis < 3; axis++) {
       flux[Shortcuts::u + axis] = 0;
     }
@@ -271,21 +271,21 @@ applications::exahype2::exaseis::solveRiemannProblemOnFaceNodes(
   for (int node = 0; node < NodesPerAxis * NodesPerAxis; node++) {
     const Value* const leftData  = QL + node * NumberOfData;
     const Value* const rightData = QR + node * NumberOfData;
-    const auto         left      = getFaceNodeSide<Shortcuts>(leftData, normal);
-    const auto         right     = getFaceNodeSide<Shortcuts>(rightData, normal);
+    const auto         left      = applications::exahype2::exaseis::getFaceNodeSide<Shortcuts>(leftData, normal);
+    const auto         right     = applications::exahype2::exaseis::getFaceNodeSide<Shortcuts>(rightData, normal);
     ASSERTION(
       left.pressureImpedance > 0 and right.pressureImpedance > 0,
       left.pressureImpedance,
       right.pressureImpedance
     );
 
-    InterfaceValues<Value> leftInterface;
-    InterfaceValues<Value> rightInterface;
+    applications::exahype2::exaseis::InterfaceValues<Value> leftInterface;
+    applications::exahype2::exaseis::InterfaceValues<Value> rightInterface;
     solveInterface(leftData, rightData, left, right, leftInterface, rightInterface);
     Value leftFluctuation[NumberOfUnknowns]{};
     Value rightFluctuation[NumberOfUnknowns]{};
-    writeFluxFluctuation<Shortcuts>(left, leftInterface, true, leftFluctuation);
-    writeFluxFluctuation<Shortcuts>(right, rightInterface, false, rightFluctuation);
+    applications::exahype2::exaseis::writeFluxFluctuation<Shortcuts>(left, leftInterface, true, leftFluctuation);
+    applications::exahype2::exaseis::writeFluxFluctuation<Shortcuts>(right, rightInterface, false, rightFluctuation);
     Value* const leftFlux  = FL + node * NumberOfUnknowns;
     Value* const rightFlux = FR + node * NumberOfUnknowns;
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
@@ -323,23 +323,30 @@ applications::exahype2::exaseis::solveElasticRiemannProblem(
   Value* const       FR
 ) {
   const Value reflection = faceIndex == FreeSurfaceFace ? 1 : 0;
-  return solveRiemannProblemOnFaceNodes<Shortcuts, Value, NodesPerAxis, NumberOfUnknowns, NumberOfData>(
+  return applications::exahype2::exaseis::solveRiemannProblemOnFaceNodes<
+    Shortcuts,
+    Value,
+    NodesPerAxis,
+    NumberOfUnknowns,
+    NumberOfData
+  >(
     QL,
     QR,
     normal,
     [isBoundaryFace, faceIndex, reflection](
-      [[maybe_unused]] const Value* const leftData,
-      [[maybe_unused]] const Value* const rightData,
-      const FaceNodeSide<Value>&          left,
-      const FaceNodeSide<Value>&          right,
-      InterfaceValues<Value>&             leftInterface,
-      InterfaceValues<Value>&             rightInterface
+      [[maybe_unused]] const Value* const                         leftData,
+      [[maybe_unused]] const Value* const                         rightData,
+      const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+      const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+      applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+      applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
     ) {
       if (isBoundaryFace) {
-        leftInterface  = getBoundaryInterface(left, faceIndex < DIMENSIONS, reflection);
-        rightInterface = getBoundaryInterface(right, faceIndex < DIMENSIONS, reflection);
+        leftInterface = applications::exahype2::exaseis::getBoundaryInterface(left, faceIndex < DIMENSIONS, reflection);
+        rightInterface =
+          applications::exahype2::exaseis::getBoundaryInterface(right, faceIndex < DIMENSIONS, reflection);
       } else {
-        solveInteriorInterface(left, right, leftInterface, rightInterface);
+        applications::exahype2::exaseis::solveInteriorInterface(left, right, leftInterface, rightInterface);
       }
     },
     FL,

@@ -23,11 +23,11 @@ class Tracers:
             self._number_of_data = particle_attributes
         else:
             raise TypeError(
-                "A tracer set expects an integer or a dictionary as particle_attributes."
+                "A tracer set expects an integer or a dictionary as particle_attributes"
             )
         if self._number_of_data < 0:
             raise ValueError(
-                "A tracer set expects a non-negative number of data entries."
+                "A tracer set expects a non-negative number of data entries"
             )
         self._coordinates = []
         self._coordinate_transform = None
@@ -76,12 +76,12 @@ class Tracers:
         for coordinate in coordinates:
             entries = [float(component) for component in coordinate]
             if len(entries) < 2:
-                raise ValueError("A tracer coordinate needs at least two components.")
+                raise ValueError("A tracer coordinate needs at least two components")
             self._coordinates.append(entries)
         if transform is not None:
             if self._coordinate_transform not in (None, str(transform)):
                 raise ValueError(
-                    "The tracer set {} maps its coordinates through one transform only.".format(
+                    "The tracer set {} maps its coordinates through one transform only".format(
                         self._name
                     )
                 )
@@ -112,7 +112,7 @@ class Tracers:
             and int(unknowns_per_particle) != self._number_of_data
         ):
             raise ValueError(
-                "The tracer set {} stores {} data entries per particle (got {}).".format(
+                "The tracer set {} stores {} data entries per particle (got {})".format(
                     self._name, self._number_of_data, unknowns_per_particle
                 )
             )
@@ -134,10 +134,10 @@ class Tracers:
         the coordinates into the data entries at ``initial_position_index``."""
         indices = [int(index) for index in initial_position_index]
         if len(indices) not in (2, 3):
-            raise ValueError("The initial position needs one data index per axis.")
+            raise ValueError("The initial position needs one data index per axis")
         if save_initial_position and max(indices) >= self._number_of_data:
             raise ValueError(
-                "The tracer set {} needs a data entry {} for the initial position.".format(
+                "The tracer set {} needs a data entry {} for the initial position".format(
                     self._name, max(indices)
                 )
             )
@@ -180,15 +180,15 @@ class Tracers:
         """Binds the tracers to the solver that moves them."""
         if self._solver is not None and self._solver is not solver:
             raise ValueError(
-                "The tracer set {} follows one solver only.".format(self._name)
+                "The tracer set {} follows one solver only".format(self._name)
             )
         if forces is not None and not isinstance(forces, Forces):
             raise TypeError(
-                "A tracer set expects forces of the type exahype2.particles.Forces."
+                "A tracer set expects forces of the type exahype2.particles.Forces"
             )
         if self._face_traces is not None and forces is not None:
             raise ValueError(
-                "The tracer set {} samples face traces and cannot take forces.".format(
+                "The tracer set {} samples face traces and cannot take forces".format(
                     self._name
                 )
             )
@@ -199,7 +199,7 @@ class Tracers:
         for field in self._forces.interpolated_fields:
             if field >= self._number_of_data:
                 raise ValueError(
-                    "The tracer set {} needs a data entry {} to interpolate into.".format(
+                    "The tracer set {} needs a data entry {} to interpolate into".format(
                         self._name, field
                     )
                 )
@@ -212,7 +212,7 @@ class Tracers:
             or every < 0
         ):
             raise ValueError(
-                "The tracer set {} expects a finite non-negative time for every (got {!r}).".format(
+                "The tracer set {} expects a finite non-negative time for every (got {!r})".format(
                     self._name, every
                 )
             )
@@ -230,7 +230,7 @@ class Tracers:
             expected = dimensions + self._number_of_data
             if len(particle) != expected:
                 raise ValueError(
-                    "The tracer set {} expects {} values per particle (got {}).".format(
+                    "The tracer set {} expects {} values per particle (got {})".format(
                         self._name, expected, len(particle)
                     )
                 )
@@ -241,19 +241,19 @@ class Tracers:
         """Returns the template entries of the tracers for a build of ``dimensions``."""
         if self._solver is None:
             raise ValueError(
-                "The tracer set {} needs a solver that traces it.".format(self._name)
+                "The tracer set {} needs a solver that traces it".format(self._name)
             )
         for coordinate in self._coordinates:
             if len(coordinate) < dimensions:
                 raise ValueError(
-                    "The tracer set {} needs {} components per coordinate.".format(
+                    "The tracer set {} needs {} components per coordinate".format(
                         self._name, dimensions
                     )
                 )
         for file in self._files:
             if len(file["INITIAL_POSITION_INDEX"]) < dimensions:
                 raise ValueError(
-                    "The tracer set {} needs {} initial position indices.".format(
+                    "The tracer set {} needs {} initial position indices".format(
                         self._name, dimensions
                     )
                 )

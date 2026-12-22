@@ -24,36 +24,39 @@ namespace applications::exahype2::exaseis {
   concept HasDisplacement = requires { Shortcuts::u; };
 
   template <typename Shortcuts, typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD FaceNodeSide<Value> getFaceNodeSide(const Value* Q, int normal);
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaseis::FaceNodeSide<Value> getFaceNodeSide(
+    const Value* Q,
+    int          normal
+  );
 
   template <typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void rotateIntoLocalBasis(
-    const FaceNodeSide<Value>& side,
-    const Value*               physicalVector,
-    Value*                     localVector
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+    const Value*                                                physicalVector,
+    Value*                                                      localVector
   );
 
   template <typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void solveInteriorInterface(
-    const FaceNodeSide<Value>& left,
-    const FaceNodeSide<Value>& right,
-    InterfaceValues<Value>&    leftInterface,
-    InterfaceValues<Value>&    rightInterface
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+    applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+    applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
   );
 
   template <typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD InterfaceValues<Value> getBoundaryInterface(
-    const FaceNodeSide<Value>& side,
-    bool                       isLowerFace,
-    Value                      reflection
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaseis::InterfaceValues<Value> getBoundaryInterface(
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+    bool                                                        isLowerFace,
+    Value                                                       reflection
   );
 
   template <typename Shortcuts, typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void writeFluxFluctuation(
-    const FaceNodeSide<Value>&    side,
-    const InterfaceValues<Value>& interface,
-    bool                          isLeftSide,
-    Value*                        flux
+    const applications::exahype2::exaseis::FaceNodeSide<Value>&    side,
+    const applications::exahype2::exaseis::InterfaceValues<Value>& interface,
+    bool                                                           isLeftSide,
+    Value*                                                         flux
   );
 
   template <

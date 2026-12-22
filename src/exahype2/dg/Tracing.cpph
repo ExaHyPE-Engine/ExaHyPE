@@ -27,7 +27,7 @@ exahype2::dg::interpolateFields(
   exahype2::particles::Particle&                 particle
 ) {
   static_assert(NodesPerAxis > 0);
-  static_assert(sizeof...(FieldIndices) <= NumberOfData, "A tracer interpolates the fields of the solver only.");
+  static_assert(sizeof...(FieldIndices) <= NumberOfData, "A tracer interpolates the fields of the solver only");
   if (scheme == exahype2::particles::InterpolationScheme::None) {
     return;
   }
@@ -138,7 +138,7 @@ exahype2::dg::traceFaceValues(
 ) {
   static_assert(
     ((DifferenceFields >= 0 and DifferenceFields < NumberOfData) and ...),
-    "A face trace takes its difference fields from the values of the solver only."
+    "A face trace takes its difference fields from the values of the solver only"
   );
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
   ASSERTION(quadratureNodes != nullptr);

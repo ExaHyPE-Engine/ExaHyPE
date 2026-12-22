@@ -15,7 +15,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="Show this help message and continue with project help.",
+        help="Show this help message and continue with project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=0.5)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
@@ -79,7 +79,7 @@ fv_solver = exahype2.fv.Solver(
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.MusclHancock(limiter=exahype2.fv.Limiter.vanalbada),
+    scheme=exahype2.fv.MUSCLHancock(limiter=exahype2.fv.Limiter.vanalbada),
 )
 
 fv_solver.set_pde_terms(

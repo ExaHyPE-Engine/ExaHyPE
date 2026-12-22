@@ -1495,7 +1495,7 @@ UNIT_TEST("The point sources inside a cell reach the samples, the Taylor coeffic
 
 UNIT_TEST("A time step of size zero keeps the cell state as the time average of a cell with point sources") {
   GIVEN("Basis tables, a cell state and two point sources inside the cell") {
-    static_assert(NodesPerAxis > 2, "The last Taylor coefficient has the order two or higher.");
+    static_assert(NodesPerAxis > 2, "The last Taylor coefficient has the order two or higher");
     const Tables tables;
     double       cellState[CellStateSize];
     for (int entry = 0; entry < CellStateSize; entry++) {
