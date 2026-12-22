@@ -293,3 +293,44 @@ UNIT_TEST("Concurrent tasks of rank 1 receive what concurrent tasks of rank 0 se
     }
   }
 }
+
+UNIT_TEST("The wait calls its progress function until the function reports completion") {
+  GIVEN("A progress function that reports completion on its fifth call") {
+    int numberOfCalls = 0;
+
+    WHEN("The wait runs the progress function") {
+      tarch::mpi::waitUntil([&numberOfCalls]() { return ++numberOfCalls == 5; });
+
+      THEN("The progress function ran five times") { VALIDATE_EQUALS(numberOfCalls, 5); }
+    }
+  }
+}
+
+UNIT_TEST("The wait completes a message to the own rank whose requests the progress function tests") {
+  GIVEN("A reserved tag, the value 23 to send and a receive buffer with the value 25") {
+    constexpr int OutgoingValue = 23;
+    const int     rank          = tarch::mpi::Rank::getInstance().getRank();
+    const int     tag           = tarch::mpi::Rank::reserveFreeTag("tarch/mpi/PingPongTest wait on the own rank");
+    int           incomingValue{25};
+
+    WHEN("The rank posts a receive and a send to itself and the wait tests both requests until they have completed") {
+      std::array<MPI_Request, 2> requests{MPI_REQUEST_NULL, MPI_REQUEST_NULL};
+      tarch::mpi::irecv(&incomingValue, 1, MPI_INT, rank, tag, MPI_COMM_WORLD, &requests[0]);
+      tarch::mpi::isend(&OutgoingValue, 1, MPI_INT, rank, tag, MPI_COMM_WORLD, &requests[1]);
+      tarch::mpi::waitUntil(
+        [&requests]() {
+          bool allCompleted = true;
+          for (MPI_Request& request : requests) {
+            int flag = 0;
+            tarch::mpi::test(&request, &flag);
+            allCompleted = allCompleted and flag != 0;
+          }
+          return allCompleted;
+        },
+        requests
+      );
+
+      THEN("The rank receives the value 23") { VALIDATE_EQUALS(incomingValue, OutgoingValue); }
+    }
+  }
+}

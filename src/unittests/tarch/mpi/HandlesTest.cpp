@@ -109,6 +109,34 @@ UNIT_TEST("A duplicate is a new communicator with the ranks of the original and 
   }
 }
 
+UNIT_TEST("The function setErrorHandler() installs the error handler that the communicator then returns") {
+  GIVEN("A duplicate of the communicator of this process") {
+    MPI_Comm duplicate = MPI_COMM_NULL;
+    tarch::mpi::duplicateCommunicator(tarch::mpi::Rank::getInstance().getCommunicator(), &duplicate);
+
+    WHEN("setErrorHandler() installs MPI_ERRORS_ARE_FATAL and then MPI_ERRORS_RETURN on the duplicate") {
+      MPI_Errhandler afterTheFirstCall  = MPI_ERRHANDLER_NULL;
+      MPI_Errhandler afterTheSecondCall = MPI_ERRHANDLER_NULL;
+      tarch::mpi::setErrorHandler(duplicate, MPI_ERRORS_ARE_FATAL);
+      tarch::mpi::getErrorHandler(duplicate, &afterTheFirstCall);
+      tarch::mpi::setErrorHandler(duplicate, MPI_ERRORS_RETURN);
+      tarch::mpi::getErrorHandler(duplicate, &afterTheSecondCall);
+      const bool firstIsFatal  = afterTheFirstCall == MPI_ERRORS_ARE_FATAL;
+      const bool secondReturns = afterTheSecondCall == MPI_ERRORS_RETURN;
+      tarch::mpi::freeErrorHandler(&afterTheFirstCall);
+      tarch::mpi::freeErrorHandler(&afterTheSecondCall);
+      tarch::mpi::freeCommunicator(&duplicate);
+
+      THEN("The communicator returns each handler after its installation and freeing resets both handles") {
+        VALIDATE(firstIsFatal);
+        VALIDATE(secondReturns);
+        VALIDATE(afterTheFirstCall == MPI_ERRHANDLER_NULL);
+        VALIDATE(afterTheSecondCall == MPI_ERRHANDLER_NULL);
+      }
+    }
+  }
+}
+
 UNIT_TEST("The communicator returns the tag upper bound as an attribute of at least 32767") {
   GIVEN("The communicator of this process") {
     const MPI_Comm communicator = tarch::mpi::Rank::getInstance().getCommunicator();

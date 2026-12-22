@@ -233,12 +233,13 @@ tarch::mpi::Diagnostics::clearRequest(const MPI_Request* request) {
       continue;
     }
 
+    // The thread that waits on the request can report it from another thread. The report locks the
+    // slot for a few reads and writes. The completion waits for the slot. A skipped slot would keep
+    // the entry of a completed request.
     std::uint32_t sequence = slot.sequence.load(std::memory_order_acquire);
-    if (
-      (sequence % 2U) != 0U
-      or not slot.sequence.compare_exchange_strong(sequence, sequence + 1U, std::memory_order_acq_rel)
-    ) {
-      continue;
+    while ((sequence % 2U) != 0U
+           or not slot.sequence.compare_exchange_weak(sequence, sequence + 1U, std::memory_order_acq_rel)) {
+      sequence = slot.sequence.load(std::memory_order_acquire);
     }
     if (slot.key.load(std::memory_order_relaxed) == request) {
       slot.key.store(nullptr, std::memory_order_release);

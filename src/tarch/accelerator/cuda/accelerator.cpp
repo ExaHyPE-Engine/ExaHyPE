@@ -23,7 +23,6 @@ tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
   CHECK_CUDA_ERROR(cudaMalloc(&data, sizeInBytes));
-  ASSERTION(data);
   return data;
 }
 
@@ -32,7 +31,6 @@ tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
   void* data = nullptr;
   ASSERTION(device >= 0, device);
   CHECK_CUDA_ERROR(cudaMallocHost(&data, sizeInBytes));
-  ASSERTION(data);
   return data;
 }
 

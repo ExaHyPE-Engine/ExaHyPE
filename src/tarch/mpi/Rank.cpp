@@ -5,7 +5,9 @@
 #include "tarch/Assertions.h"
 #include "tarch/instrumentation/Error.h"
 #include "tarch/instrumentation/Warning.h"
+#include "tarch/mpi/Collectives.h"
 #include "tarch/mpi/Diagnostics.h"
+#include "tarch/mpi/Handles.h"
 
 namespace {
   std::atomic<int> errorCodeOfAbort{EXIT_FAILURE};
@@ -53,11 +55,6 @@ tarch::mpi::Rank::shutdown() {
   _initIsCalled = false;
 }
 
-int
-tarch::mpi::Rank::getGlobalMasterRank() {
-  return 0;
-}
-
 bool
 tarch::mpi::Rank::isGlobalMaster() const {
   ASSERTION(_initIsCalled);
@@ -87,10 +84,10 @@ tarch::mpi::Rank::validateReservedTagsAreSupported() {
  */
 bool
 tarch::mpi::Rank::init(int* const argc, char*** const argv) {
-  int mpiResult = MPI_Init_thread(argc, argv, MPI_THREAD_MULTIPLE, &_providedThreadLevelSupport);
+  const int mpiResult = MPI_Init_thread(argc, argv, MPI_THREAD_MULTIPLE, &_providedThreadLevelSupport);
   if (mpiResult == MPI_SUCCESS and _providedThreadLevelSupport != MPI_THREAD_MULTIPLE) {
     std::cerr << "The MPI library must support calls from several threads at once." << std::endl;
-    MPI_Abort(MPI_COMM_WORLD, -1);
+    tarch::mpi::abort(-1);
     return false;
   }
 
@@ -99,25 +96,16 @@ tarch::mpi::Rank::init(int* const argc, char*** const argv) {
     return false;
   }
 
-  mpiResult = MPI_Comm_size(MPI_COMM_WORLD, &_numberOfRanks);
-  if (mpiResult != MPI_SUCCESS) {
-    std::cerr << "The MPI library cannot count the ranks: " + tarch::mpi::mpiReturnValueToString(mpiResult)
-              << std::endl;
-    return false;
-  }
+  // From here on MPI returns its error codes. The wrappers check them and report the call site.
+  tarch::mpi::setErrorHandler(MPI_COMM_WORLD, MPI_ERRORS_RETURN);
 
-  mpiResult = MPI_Comm_rank(MPI_COMM_WORLD, &_rank);
-  if (mpiResult != MPI_SUCCESS) {
-    std::cerr << "The MPI library cannot report the rank of this process: "
-        + tarch::mpi::mpiReturnValueToString(mpiResult)
-              << std::endl;
-    return false;
-  }
+  tarch::mpi::getNumberOfRanks(MPI_COMM_WORLD, &_numberOfRanks);
+  tarch::mpi::getRank(MPI_COMM_WORLD, &_rank);
 
-  // MPI_Comm_get_attr() returns a pointer to the upper tag bound.
+  // MPI returns a pointer to the upper tag bound.
   int   attributeFound{0};
   void* rawMaximumTag{nullptr};
-  MPI_Comm_get_attr(MPI_COMM_WORLD, MPI_TAG_UB, static_cast<void*>(&rawMaximumTag), &attributeFound);
+  tarch::mpi::getAttribute(MPI_COMM_WORLD, MPI_TAG_UB, static_cast<void*>(&rawMaximumTag), &attributeFound);
   if (attributeFound != 0) {
     _maximumTagValue = *static_cast<int*>(rawMaximumTag);
   } else {
@@ -125,20 +113,18 @@ tarch::mpi::Rank::init(int* const argc, char*** const argv) {
     return false;
   }
 
-  MPI_Comm_set_errhandler(MPI_COMM_WORLD, MPI_ERRORS_RETURN);
-
   // The split groups the ranks of one node. The lowest rank of a node is its master and the
   // masters count the nodes.
   MPI_Comm nodeCommunicator{MPI_COMM_NULL};
-  MPI_Comm_split_type(MPI_COMM_WORLD, MPI_COMM_TYPE_SHARED, _rank, MPI_INFO_NULL, &nodeCommunicator);
+  tarch::mpi::splitCommunicatorByType(MPI_COMM_WORLD, MPI_COMM_TYPE_SHARED, _rank, MPI_INFO_NULL, &nodeCommunicator);
   int nodeRank{0};
-  MPI_Comm_rank(nodeCommunicator, &nodeRank);
-  MPI_Comm_size(nodeCommunicator, &_numberOfRanksOnNode);
-  MPI_Comm_free(&nodeCommunicator);
+  tarch::mpi::getRank(nodeCommunicator, &nodeRank);
+  tarch::mpi::getNumberOfRanks(nodeCommunicator, &_numberOfRanksOnNode);
+  tarch::mpi::freeCommunicator(&nodeCommunicator);
   _rankOnNode              = nodeRank;
   _isNodeMaster            = (nodeRank == 0);
   const int nodeMasterFlag = _isNodeMaster ? 1 : 0;
-  MPI_Allreduce(&nodeMasterFlag, &_numberOfNodes, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+  tarch::mpi::allreduce(&nodeMasterFlag, &_numberOfNodes, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
 
   _initIsCalled = true;
   return _initIsCalled;

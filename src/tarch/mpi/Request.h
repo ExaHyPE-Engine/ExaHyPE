@@ -76,4 +76,10 @@ namespace tarch::mpi {
     MPI_Status*          status   = MPI_STATUS_IGNORE,
     std::source_location location = std::source_location::current()
   );
+
+  void waitUntil(
+    const std::function<bool()>& makeProgress,
+    std::span<const MPI_Request> requests = {},
+    std::source_location         location = std::source_location::current()
+  );
 } // namespace tarch::mpi
