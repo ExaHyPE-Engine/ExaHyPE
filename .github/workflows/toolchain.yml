@@ -6,6 +6,9 @@ on:
       workflow:
         type: string
         required: true
+      platform:
+        type: string
+        required: true
       name:
         type: string
         required: true
@@ -14,7 +17,7 @@ on:
         required: true
       image:
         type: string
-        required: true
+        default: ""
       cc:
         type: string
         required: true
@@ -32,10 +35,10 @@ on:
         required: true
       environment:
         type: string
-        required: true
+        default: ""
       build-only:
         type: boolean
-        required: true
+        default: false
       examples:
         type: boolean
         required: true
@@ -77,12 +80,7 @@ jobs:
       CCACHE_MAXSIZE: 100M
     steps:
       - uses: actions/checkout@v7
-      - if: runner.os == 'Linux'
-        run: bash .github/scripts/prepare-linux.sh
-      - if: runner.os == 'macOS'
-        run: bash .github/scripts/prepare-macos.sh
-      - if: runner.os == 'Windows'
-        run: bash .github/scripts/prepare-windows.sh
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
       - uses: actions/cache/restore@v6
         with:
           path: .ccache
@@ -123,12 +121,7 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - if: runner.os == 'Linux'
-        run: bash .github/scripts/prepare-linux.sh
-      - if: runner.os == 'macOS'
-        run: bash .github/scripts/prepare-macos.sh
-      - if: runner.os == 'Windows'
-        run: bash .github/scripts/prepare-windows.sh
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -146,12 +139,7 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
-      - if: runner.os == 'Linux'
-        run: bash .github/scripts/prepare-linux.sh
-      - if: runner.os == 'macOS'
-        run: bash .github/scripts/prepare-macos.sh
-      - if: runner.os == 'Windows'
-        run: bash .github/scripts/prepare-windows.sh
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
@@ -178,12 +166,7 @@ jobs:
       - if: ${{ steps.lfs.outputs.cache-hit != 'true' }}
         run: bash .github/scripts/retry.sh git lfs fetch
       - run: git lfs checkout
-      - if: runner.os == 'Linux'
-        run: bash .github/scripts/prepare-linux.sh
-      - if: runner.os == 'macOS'
-        run: bash .github/scripts/prepare-macos.sh
-      - if: runner.os == 'Windows'
-        run: bash .github/scripts/prepare-windows.sh
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
       - uses: actions/download-artifact@v8
         with:
           name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}

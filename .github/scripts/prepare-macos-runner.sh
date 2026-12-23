@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the build tools, libraries and Python packages of the CI jobs on a macOS runner, because these jobs run outside our images.
-# Usage: bash .github/scripts/prepare-macos.sh
+# Usage: bash .github/scripts/prepare-macos-runner.sh
 
 set -euo pipefail
 

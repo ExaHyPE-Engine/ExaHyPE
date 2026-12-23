@@ -51,7 +51,7 @@ jobs:
       COMMAND: ${{ matrix.check.command }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-linux.sh
+      - run: bash .github/scripts/prepare-linux-runner.sh
       - run: bash .github/scripts/in-image.sh "${IMAGE}" "${COMMAND}"
 
   Python-API:
@@ -61,7 +61,7 @@ jobs:
       IMAGE: ${{ inputs.gcc }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-linux.sh
+      - run: bash .github/scripts/prepare-linux-runner.sh
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "python3 -m compileall -q -f ./
@@ -76,7 +76,7 @@ jobs:
       IMAGE: ${{ inputs.gcc }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/prepare-linux.sh
+      - run: bash .github/scripts/prepare-linux-runner.sh
       - run: >-
           bash .github/scripts/in-image.sh "${IMAGE}"
           "python3 -m unittest discover -s postprocessing/tests -t ."

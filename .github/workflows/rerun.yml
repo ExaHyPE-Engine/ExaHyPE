@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SUMMARY_JOBS: CPU Result,GPU Result,Sanitizers Result,Static Checks Result
+          SUMMARY_JOBS: CPU Linux Result,CPU Linux ARM Result,CPU macOS Result,CPU Windows Result,GPU Linux Result,Static Checks Result
           RUN: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}

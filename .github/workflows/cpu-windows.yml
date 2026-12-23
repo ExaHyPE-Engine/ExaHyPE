@@ -1,0 +1,39 @@
+name: CPU Windows
+
+on:
+  workflow_call:
+    inputs:
+      lfs-key:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  CPU-Windows:
+    name: ${{ matrix.toolchain.name }} ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain:
+          - { name: LLVM, fpe: OFF }
+          - { name: LLVM FPE, fpe: ON }
+        mode: [Release, Debug, Asserts]
+    uses: ./.github/workflows/toolchain.yml
+    with:
+      workflow: CPU Windows
+      platform: windows
+      name: ${{ matrix.toolchain.name }}
+      runner: windows-2025
+      cc: clang-cl
+      cxx: clang-cl
+      mode: ${{ matrix.mode }}
+      curve: Peano
+      cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=${{ matrix.toolchain.fpe }} -DMPIEXEC_PREFLAGS=-localonly
+      environment: PARALLEL_LAUNCH='env OMP_NUM_THREADS=2 mpiexec -localonly -n 2'
+      examples: true
+      tutorials: true
+      applications: true
+      lfs-key: ${{ inputs.lfs-key }}
