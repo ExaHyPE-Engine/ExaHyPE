@@ -22,9 +22,6 @@ namespace exahype2::dg::ader {
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The corrector phase of an ADER-DG solver. Every thread of a team corrects its own nodes.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::dg::ader::Corrector final {
 public:
@@ -46,11 +43,6 @@ public:
   );
 };
 
-/**
- * Corrects every listed cell and reduces the wave-speed maxima of the updated solution when
- * ReportEigenvalues is true. Team entry corrects the cells entry, entry + numberOfTeams and so on.
- * Its threads divide the nodes of these cells among themselves.
- */
 template <typename Derived, bool ReportEigenvalues, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::ader::CorrectCells final {
   using Kernel     = exahype2::dg::ader::Corrector<Derived, StoragePrecision, ComputePrecision>;

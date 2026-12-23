@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import shutil
 import unittest
 
@@ -12,7 +11,7 @@ UNFORMATTED = "int    main( ) {return 0;}\n"
 
 
 class FormatCommandTest(unittest.TestCase):
-    def test_a_check_changes_no_file_and_fails_for_a_change(self):
+    def test_a_check_leaves_the_file_alone_and_fails_for_a_change(self):
         self.assertEqual(
             format_command("clang-format", "/repo/.clang-format", True, "/repo/a.cpp"),
             [
@@ -49,7 +48,7 @@ class ApplyClangFormatTest(unittest.TestCase):
         result = self.repository.run("apply_clang_format", "--check")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         finding = (
-            "src/main.cpp:1: The formatting of this line differs from the style in "
+            "src/main.cpp:1: Detected a line whose formatting differs from the style in "
             ".clang-format\n"
         )
         summary = (

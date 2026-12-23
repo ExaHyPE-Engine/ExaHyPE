@@ -43,7 +43,7 @@ tarch::plotter::NetCDFFileWriter::write(
   const auto check = [&filePath](const int status) {
     if (status != NC_NOERR) {
       tarch::terminateWithError(
-        "The plotter cannot write the file '" + filePath.string() + "'. NetCDF reports \"" + nc_strerror(status) + "\""
+        "Terminated because the file '" + filePath.string() + "' cannot be written (" + nc_strerror(status) + ")"
       );
     }
   };
@@ -76,8 +76,8 @@ tarch::plotter::NetCDFFileWriter::write(
   });
   if (unsupportedType.load() >= 0) {
     tarch::terminateWithError(
-      "The NetCDF plotter writes quadrangles and hexahedra only (got the VTK cell type "
-      + std::to_string(unsupportedType.load()) + ")"
+      "Terminated because the plot contains the VTK cell type " + std::to_string(unsupportedType.load())
+      + ". Write only quadrangles and hexahedra with the NetCDF plotter"
     );
   }
 
@@ -85,14 +85,14 @@ tarch::plotter::NetCDFFileWriter::write(
   const MPI_Comm comm          = rank.getCommunicator();
   const bool     useParallelIO = rank.getNumberOfRanks() > 1;
 
-  // The allreduce sends the mesh kind to the ranks without cells.
+  // Reduces the kind of the mesh over the ranks, so a rank with zero cells gets it too.
   int found[3] = {facesFound.load() ? 1 : 0, volumesFound.load() ? 1 : 0, zCoordinateFound.load() ? 1 : 0};
   if (useParallelIO) {
     const int localFound[3] = {found[0], found[1], found[2]};
     tarch::mpi::allreduce(localFound, found, 3, MPI_INT, MPI_MAX, comm);
   }
   if (found[0] != 0 and found[1] != 0) {
-    tarch::terminateWithError("The plotter cannot write 2D faces and 3D volumes to one NetCDF file");
+    tarch::terminateWithError("Terminated because the plot mixes 2D faces and 3D volumes in one NetCDF file");
   }
 
   const bool is3DTopology     = found[1] != 0;
@@ -118,7 +118,7 @@ tarch::plotter::NetCDFFileWriter::write(
   constexpr auto LargestIndex = static_cast<unsigned long long>(std::numeric_limits<int>::max());
   if (totalNodes > LargestIndex or totalElements > LargestIndex) {
     tarch::terminateWithError(
-      "The NetCDF plotter numbers the points and the cells of a plot with 32-bit integers only"
+      "Terminated because the plot has more points or cells than the 32-bit integers of the NetCDF plotter can number"
     );
   }
 
@@ -132,7 +132,7 @@ tarch::plotter::NetCDFFileWriter::write(
     check(nc_create(filePath.string().c_str(), NC_NETCDF4 | NC_CLOBBER, &ncid));
   }
 
-  // The writes below cover every entry of the payload variables.
+  // Skips the fill values, because the writes below cover every entry of the payload variables.
   int oldFill = 0;
   check(nc_set_fill(ncid, NC_NOFILL, &oldFill));
 
@@ -188,8 +188,8 @@ tarch::plotter::NetCDFFileWriter::write(
   int dimMaxElementNodes = -1;
   check(nc_def_dim(ncid, maxElementDimName, maxElementNodes, &dimMaxElementNodes));
 
-  // Parallel netCDF-4 stores an uncompressed dimension scale of full size for a dimension without a
-  // variable of its name.
+  // Defines a variable with the name of each dimension, because parallel NetCDF-4 stores an uncompressed dimension
+  // scale of full size for every other dimension.
   int varNodeIndex = -1;
   check(nc_def_var(ncid, nodeDimName, NC_INT, 1, &dimNode, &varNodeIndex));
   configureVariable(varNodeIndex, totalNodes, 1);
@@ -258,20 +258,20 @@ tarch::plotter::NetCDFFileWriter::write(
     check(nc_def_var(ncid, elementNodesName, NC_INT, 2, elementNodeDimensions, &varElementNodes));
     check(nc_put_att_text(ncid, varElementNodes, "cf_role", std::strlen(elementNodesRole), elementNodesRole));
     const char* const longName =
-      is3DTopology ? "Maps every volume to its corner nodes." : "Maps every face to its corner nodes.";
+      is3DTopology ? "Maps every volume to its corner nodes" : "Maps every face to its corner nodes";
     check(nc_put_att_text(ncid, varElementNodes, "long_name", std::strlen(longName), longName));
     const int startIndex = 0;
     check(nc_put_att_int(ncid, varElementNodes, "start_index", NC_INT, 1, &startIndex));
     const int fillValueAttribute = static_cast<int>(FillValue);
     check(nc_put_att_int(ncid, varElementNodes, "_FillValue", NC_INT, 1, &fillValueAttribute));
 
-    // UGRID-1.0 fixes the corner order of a 2D face. The node_ordering attribute records the corner
-    // order of a 3D volume.
+    // Records the corner order in an attribute, because UGRID-1.0 fixes the corner order of a 2D face and leaves that
+    // of a 3D volume open.
     const char* const nodeOrdering = is3DTopology
       ? "Corner order follows VTK_HEXAHEDRON (cell type 12): nodes 0-3 form one quadrilateral face "
         "listed counter-clockwise, nodes 4-7 the opposite face in the same orientation, with node 4 "
-        "adjacent to node 0, 5 to 1, 6 to 2 and 7 to 3."
-      : "Face corner nodes are listed counter-clockwise.";
+        "adjacent to node 0, 5 to 1, 6 to 2 and 7 to 3"
+      : "Face corner nodes are listed counter-clockwise";
     check(nc_put_att_text(ncid, varElementNodes, "node_ordering", std::strlen(nodeOrdering), nodeOrdering));
 
     configureVariable(varElementNodes, totalElements, static_cast<std::size_t>(maxElementNodes));
@@ -283,7 +283,7 @@ tarch::plotter::NetCDFFileWriter::write(
     check(nc_def_var(ncid, "volume_shape_type", NC_INT, 1, shapeTypeDims, &varVolumeShapeType));
     const char* const role = "volume_shape_type";
     check(nc_put_att_text(ncid, varVolumeShapeType, "cf_role", std::strlen(role), role));
-    const char* const longName = "Specifies the shape of the individual volumes.";
+    const char* const longName = "Specifies the shape of the individual volumes";
     check(nc_put_att_text(ncid, varVolumeShapeType, "long_name", std::strlen(longName), longName));
     const int flagRange[2]  = {0, UgridHexahedronTag};
     const int flagValues[3] = {0, 1, UgridHexahedronTag};
@@ -294,7 +294,6 @@ tarch::plotter::NetCDFFileWriter::write(
     configureVariable(varVolumeShapeType, totalElements, 1);
   }
 
-  // Lists one variable per component of every point field and then of every cell field.
   std::vector<int> fieldVariables;
   const auto defineFieldVariables = [&](const std::vector<tarch::plotter::Mesh::Field>& fields, const bool onNodes) {
     for (const auto& field : fields) {
@@ -329,8 +328,8 @@ tarch::plotter::NetCDFFileWriter::write(
   check(nc_enddef(ncid));
 
   if (useParallelIO) {
-    // Parallel netCDF deadlocks with independent access to the unlimited time dimension and in the
-    // metadata flush of nc_close(). A rank without values joins every collective write with count 0.
+    // Sets collective access for every variable, because parallel NetCDF deadlocks with independent access to the
+    // unlimited time dimension and in the metadata flush at closing.
     check(nc_var_par_access(ncid, varMesh, NC_COLLECTIVE));
     check(nc_var_par_access(ncid, varTime, NC_COLLECTIVE));
     check(nc_var_par_access(ncid, varNodeIndex, NC_COLLECTIVE));
@@ -350,14 +349,13 @@ tarch::plotter::NetCDFFileWriter::write(
   }
 
   {
-    // Every rank writes the same time value. A collective write with count 0 to a record variable
-    // deadlocks parallel netCDF on some MPI implementations.
+    // Writes the same time value on every rank, because a collective write with a count of zero to a record variable
+    // deadlocks parallel NetCDF on some MPI implementations.
     const std::size_t start[1] = {0};
     const std::size_t count[1] = {1};
     check(nc_put_vara_double(ncid, varTime, start, count, &time));
   }
 
-  // Every rank writes the same scalar into the mesh topology variable.
   const int meshTopologyValue = 0;
   check(nc_put_var_int(ncid, varMesh, &meshTopologyValue));
 
@@ -381,7 +379,6 @@ tarch::plotter::NetCDFFileWriter::write(
   writeIndices(varNodeIndex, offsetNodes, localNumberOfNodes);
   writeIndices(varElementIndex, offsetElements, localNumberOfElements);
 
-  // Writes one component of the tuples at values to the rows from offset on.
   const auto writeComponent = [&](
                                 const int                varId,
                                 const double* const      values,
@@ -480,8 +477,8 @@ tarch::plotter::NetCDFFileWriter::write(
 
   if (rank.isGlobalMaster()) {
     const Snapshot snapshot{time, snapshotName + ".nc"};
-    // getSnapshotName() returns one name for time stamps that agree to six decimals. The series
-    // lists that file once.
+    // Replaces a snapshot of the same name, because time stamps that agree to six decimals share one snapshot name and
+    // the series lists that file once.
     if (not _snapshots.empty() and _snapshots.back().file == snapshot.file) {
       _snapshots.back() = snapshot;
     } else {
@@ -495,7 +492,7 @@ void
 tarch::plotter::NetCDFFileWriter::writeSeries(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
   out << "{\n"
@@ -513,7 +510,7 @@ tarch::plotter::NetCDFFileWriter::writeSeries(const std::filesystem::path& fileP
       << "}\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }
 

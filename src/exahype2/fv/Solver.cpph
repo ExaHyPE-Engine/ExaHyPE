@@ -13,10 +13,6 @@
 #include "tarch/accelerator/Reducer.h"
 #include "tarch/database/SnapshotDatabase.h"
 
-/**
- * The factor timeStepFactor is the CFL relaxation of an adaptive rule or the normalised time step
- * size of a fixed one. The arguments name and plottedFields describe the plot files.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::Solver(
   const double                              timeStepFactor,
@@ -45,10 +41,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::requestRefine
   );
 }
 
-/**
- * Reserves the pools for the slots and faces of cellConnectivity and builds the halo exchange.
- * Every rank calls this at the same time. The exchanges of every solver then take the same tags.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -62,10 +54,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::allocate(
   measureMeshWidths(cellConnectivity);
 }
 
-/**
- * Writes the initial condition of Derived on the host into every patch, fills the faces and votes
- * on the refinement.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -108,11 +96,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::initialise(
   );
 }
 
-/**
- * Advances every patch in place by the time step size the previous step admitted. The local
- * patches update while the own halves of the exchanged faces travel. The patches beside a rank
- * boundary update once the halves of the neighbour ranks arrive.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -164,11 +147,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::performTimeSt
   }
 }
 
-/**
- * Moves the patches of the solution through the slot moves of a regrid. A new child takes its
- * patch from its parent and a new parent from its children. The patches that change rank travel
- * in _migration.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -215,10 +193,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   );
 }
 
-/**
- * Writes one snapshot of the solution. Every rank calls this at the same time. In a build with a
- * GPU backend the plot reads a copy of the solution in _solutionOnHost.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -238,9 +212,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
   );
 }
 
-/**
- * Frees the pools, the exchanges and every device buffer.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::release() {
@@ -267,15 +238,11 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::openErrorMeas
 ) {
   static_assert(
     exahype2::terms::HasMeasuredUnknowns<Derived>,
-    "The error measurement of the solver expects an analytical solution and the unknowns to measure"
+    "Expected an analytical solution and a selection of measured unknowns for the error measurement"
   );
   _errorMeasurement.open(fileName, timeDeltaBetweenSnapshots);
 }
 
-/**
- * Records the error norms at the last time stamp of a run. The time loop calls it once after its
- * last time step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -299,10 +266,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getSolution()
   return _solution;
 }
 
-/**
- * Returns the bytes of the pools, the exchanges and the copy of the solution that a plot in a build
- * with a GPU backend reads.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::AllocatedBytes
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedBytes() const {
@@ -311,9 +274,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedB
     + _solutionOnHost.getAllocatedBytes();
 }
 
-/**
- * Returns the number of values of one patch.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDOFs() const {
@@ -359,11 +319,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::projectOntoFa
   );
 }
 
-/**
- * Advances the local or the remote cells in place and returns the largest wave speed over them.
- * Every patch reads its neighbours through the halo alone. The result does not depend on the
- * order of the cells.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD double
@@ -395,10 +350,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::updatePatches
   return maxEigenvalue;
 }
 
-/**
- * Returns the largest wave speed over the volumes of the solution. Returns zero unless a wave speed
- * feeds the time step size.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD double
@@ -455,10 +406,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::measureError(
   }
 }
 
-/**
- * Passes the smallest and the largest volume width of this rank to the time stepping. The reduction
- * of the step reduces them over all ranks.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::measureMeshWidths(
@@ -481,10 +428,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::measureMeshWi
   _timeStepping.setLocalMeshWidths(minimum, maximum);
 }
 
-/**
- * An adaptive rule raises maxEigenvalue of this rank. readValuesFromGlobalReduction() then derives
- * the size of the next time step. A fixed rule sets this size at once.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::proposeTimeStepSize(const double maxEigenvalue) {
@@ -495,10 +438,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::proposeTimeSt
   }
 }
 
-/**
- * Returns the time step size of the CFL condition on the smallest volume for the reduced wave
- * speed.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getTimeStepSizeFromCFL() const {
@@ -506,9 +445,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getTimeStepSi
     / (DIMENSIONS * _timeStepping.getMaxEigenvalueOfThisStep());
 }
 
-/**
- * Returns the normalised fraction of the largest admissible mesh width.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getFixedTimeStepSize() const {
@@ -518,9 +454,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getFixedTimeS
   return _timeStepping.getFactor() * _timeStepping.getMinMeshWidth() / maxAdmissibleMeshWidth;
 }
 
-/**
- * Adds the mesh widths and the wave speed of this rank to the reduction of the step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValuesToGlobalReduction(
@@ -529,11 +462,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValue
   _timeStepping.addLocalValuesToGlobalReduction(record);
 }
 
-/**
- * Reads the reduced mesh widths and wave speed. Before the terminal time, a new wave speed sets the
- * size of the next step. New mesh widths reset a fixed time step size once the time stepping has
- * started.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::readValuesFromGlobalReduction(

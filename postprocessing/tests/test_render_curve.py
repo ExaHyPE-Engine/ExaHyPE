@@ -19,7 +19,6 @@ from postprocessing.solution_io import MeshSnapshot
 def make_grid_snapshot(
     cells_per_axis: int, subdomains, curve_indices=None
 ) -> MeshSnapshot:
-    """Builds a unit-square grid whose cells are written row by row along x."""
     axis = np.linspace(0.0, 1.0, cells_per_axis + 1)
     points = np.asarray([[x, y] for y in axis for x in axis])
     cells = []
@@ -72,7 +71,6 @@ class RenderCurveTest(unittest.TestCase):
             cell_polygons(snapshot)
 
     def test_the_patch_centres_follow_the_curve_index_not_the_snapshot_order(self):
-        # The file stores the cells as (0.75, 0.25), (0.25, 0.25), (0.75, 0.75), (0.25, 0.75).
         snapshot = make_grid_snapshot(2, [0, 0, 0, 0], curve_indices=[1, 0, 2, 3])
         snapshot.cells = snapshot.cells[[1, 0, 3, 2]]
         centres = patch_centres_along_curve(snapshot, cell_polygons(snapshot))
@@ -81,7 +79,6 @@ class RenderCurveTest(unittest.TestCase):
         )
 
     def test_the_cells_of_one_patch_join_into_one_centre(self):
-        # The left and the right column form one patch each. The right one comes first on the curve.
         snapshot = make_grid_snapshot(2, [0, 0, 0, 0], curve_indices=[7, 3, 7, 3])
         centres = patch_centres_along_curve(snapshot, cell_polygons(snapshot))
         np.testing.assert_allclose(centres, [[0.75, 0.5], [0.25, 0.5]])

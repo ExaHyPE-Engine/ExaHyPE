@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import argparse
 import csv
 import shutil
@@ -48,7 +47,7 @@ PROBE_STYLES = (
 )
 
 
-def _build_argument_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Plots the probe data of a CSV file over time"
     )
@@ -67,7 +66,7 @@ def _build_argument_parser() -> argparse.ArgumentParser:
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI})",
+        help=f"Resolution in dots per inch (default: {DEFAULT_DPI})",
     )
     parser.add_argument(
         "--title",
@@ -103,7 +102,7 @@ def _build_argument_parser() -> argparse.ArgumentParser:
         "--data-columns",
         nargs="+",
         metavar="COLUMN",
-        help="data(*) columns to plot (default: all)",
+        help="Columns of the form data(*) to plot (default: all)",
     )
     return parser
 
@@ -118,7 +117,10 @@ def _read_header(path: Path) -> list[str]:
         try:
             return _normalise_header(next(reader))
         except StopIteration as exc:
-            raise SystemExit(f"ERROR: CSV file is empty: {path}") from exc
+            raise SystemExit(
+                f"Terminated because the file '{path}' is empty. "
+                "Pass a probe file with a header line"
+            ) from exc
 
 
 def _validate_base_columns(
@@ -127,7 +129,8 @@ def _validate_base_columns(
     data_columns = [column for column in header if column.startswith("data(")]
     if not data_columns:
         raise SystemExit(
-            f"ERROR: The CSV file {path} needs at least one data(*) column"
+            f"Terminated because the header of the file '{path}' contains 0 data(*) columns. "
+            "Add at least one data(*) column to it"
         )
 
     if header[: len(BASE_COLUMNS_3D)] == list(BASE_COLUMNS_3D):
@@ -137,9 +140,8 @@ def _validate_base_columns(
         return list(BASE_COLUMNS_2D), data_columns
 
     raise SystemExit(
-        "ERROR: Unexpected CSV header in "
-        f"{path}. Expected a probe header beginning with {BASE_COLUMNS_2D} "
-        f"or {BASE_COLUMNS_3D}, got {tuple(header)}"
+        f"Terminated because the file '{path}' starts with the header {tuple(header)}. "
+        f"Pass a probe file whose header begins with {BASE_COLUMNS_2D} or {BASE_COLUMNS_3D}"
     )
 
 
@@ -151,25 +153,31 @@ def _load_csv(path: Path) -> tuple[pd.DataFrame, list[str], list[str]]:
     try:
         frame = pd.read_csv(path, skipinitialspace=True)
     except Exception as exc:
-        raise SystemExit(f"ERROR: Failed to read CSV file {path}: {exc}") from exc
+        raise SystemExit(
+            f"Terminated because the file '{path}' cannot be read ({exc})"
+        ) from exc
 
     frame.columns = [column.strip() for column in frame.columns]
     if list(frame.columns) != expected_columns:
         raise SystemExit(
-            "ERROR: Unexpected CSV columns in "
-            f"{path}. Expected {tuple(expected_columns)}, got {tuple(frame.columns)}"
+            f"Terminated because the columns of the file '{path}' are {tuple(frame.columns)}. "
+            f"Pass a file with the columns {tuple(expected_columns)}"
         )
 
     frame = frame.dropna(how="all")
     if frame.empty:
-        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row")
+        raise SystemExit(
+            f"Terminated because the file '{path}' contains 0 data rows. "
+            "Add at least one data row to it"
+        )
 
     numeric_columns = expected_columns
     try:
         frame[numeric_columns] = frame[numeric_columns].astype(float)
     except ValueError as exc:
         raise SystemExit(
-            f"ERROR: CSV file contains non-numeric values: {path}"
+            f"Terminated because the file '{path}' contains a value that is not a "
+            f"number ({exc})"
         ) from exc
 
     frame["number(0)"] = frame["number(0)"].astype(int)
@@ -206,7 +214,8 @@ def _select_probe(frame: pd.DataFrame, probe: tuple[int, int] | None) -> pd.Data
     ]
     if selected.empty:
         raise SystemExit(
-            f"ERROR: Probe ({probe[0]}, {probe[1]}) does not exist in the CSV file"
+            f"Terminated because the probe ({probe[0]}, {probe[1]}) cannot be found in the "
+            "file. Pass the identifier pair of a probe of the file to --probe"
         )
     return selected
 
@@ -222,10 +231,11 @@ def _select_data_columns(
     ]
     if invalid_columns:
         raise SystemExit(
-            "ERROR: Unknown data column(s): "
+            "Terminated because the data columns "
             + ", ".join(invalid_columns)
-            + ". Available columns: "
+            + " cannot be found in the file. Pass some of the columns "
             + ", ".join(available_columns)
+            + " to --data-columns"
         )
 
     return requested_columns
@@ -319,8 +329,8 @@ def _configure_pgf():
             return
 
     raise SystemExit(
-        "ERROR: The PGF export needs a supported TeX engine. "
-        "Install one of xelatex, lualatex, or pdflatex"
+        "Terminated because xelatex, lualatex and pdflatex cannot be found. "
+        "Install one of them for the PGF export"
     )
 
 
@@ -343,22 +353,24 @@ def _write_outputs(
         figure.savefig(pgf_path, bbox_inches="tight")
     except Exception as exc:
         raise SystemExit(
-            "ERROR: Failed to write PGF output. The Matplotlib PGF backend needs a TeX "
-            f"installation. Original error: {exc}"
+            f"Terminated because the file '{pgf_path}' cannot be written ({exc}). "
+            "Check the TeX installation"
         ) from exc
 
     print(f"Wrote PGF: {pgf_path.resolve()}")
 
 
 def main():
-    args = _build_argument_parser().parse_args()
+    args = build_parser().parse_args()
 
     csv_path = Path(args.csv_path)
     if not csv_path.is_file():
-        raise SystemExit(f"ERROR: Input CSV file not found: {csv_path}")
+        raise SystemExit(f"Terminated because the file '{csv_path}' cannot be found")
 
     if args.dpi <= 0:
-        raise SystemExit("ERROR: --dpi must be a positive integer")
+        raise SystemExit(
+            f"Terminated because the value of --dpi is {args.dpi}. Pass a positive integer"
+        )
 
     frame, _base_columns, available_data_columns = _load_csv(csv_path)
     probe = tuple(args.probe) if args.probe is not None else None

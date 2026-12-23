@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -20,8 +19,6 @@ from postprocessing.source_tree import ruff_check
 from postprocessing.source_tree import run_commands
 from postprocessing.source_tree import source_files
 
-# Import order and grouping, unused, repeated and star imports, several modules in one
-# statement, imports below code and imports through a parent package.
 IMPORT_RULES = ("I", "F401", "F403", "F405", "F811", "E401", "E402", "TID252")
 
 MISSING_MODULE = re.compile(
@@ -44,7 +41,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def attribute_chains(tree: ast.AST) -> set[str]:
-    """Returns the dotted names that a module reads, each at its full length."""
     inner = {
         id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)
     }
@@ -63,15 +59,10 @@ def attribute_chains(tree: ast.AST) -> set[str]:
 
 
 def stale_submodule_imports(path: str, text: str) -> list[Finding]:
-    """Returns every ``import a.b`` whose module ``a.b`` the file never reads.
-
-    Other modules import the package ``a`` as well. A checker that tracks only ``a`` misses
-    such an import.
-    """
     try:
         tree = ast.parse(text, path)
     except SyntaxError as error:
-        message = f'Python cannot parse the file. The parser reports "{error.msg}"'
+        message = f'Cannot parse the file. The parser reports "{error.msg}"'
         return [Finding(path, error.lineno or 0, message)]
     chains = attribute_chains(tree)
     findings = []
@@ -85,13 +76,12 @@ def stale_submodule_imports(path: str, text: str) -> list[Finding]:
                 chain == alias.name or chain.startswith(alias.name + ".")
                 for chain in chains
             ):
-                message = f"The import of {alias.name} is unused"
+                message = f"Detected an unused import of {alias.name}"
                 findings.append(Finding(path, node.lineno, message))
     return findings
 
 
 def top_level_packages(root: str, files: list[str]) -> list[str]:
-    """Returns the sorted package directories whose parent directory is not a package."""
     packages = {
         os.path.dirname(path)
         for path in files
@@ -106,11 +96,6 @@ def top_level_packages(root: str, files: list[str]) -> list[str]:
 
 
 def package_modules(package: str, files: list[str]) -> list[tuple[str, str]]:
-    """Returns the dotted module names and the files of a package, the package itself first.
-
-    A file counts only when every directory from the package down to the file contains an
-    ``__init__.py``. The check then skips the scripts of a plain subdirectory.
-    """
     initialised = {
         os.path.dirname(path)
         for path in files
@@ -139,26 +124,34 @@ def package_modules(package: str, files: list[str]) -> list[tuple[str, str]]:
 def import_findings(
     output: str, module: str, path: str, repository_modules: set[str]
 ) -> list[Finding]:
-    """Returns the finding of a failed import, or none when a module outside the repository is missing."""
     lines = output.strip().splitlines()
     if not lines:
-        return [Finding(path, 0, f"Importing {module} fails with empty output")]
+        return [
+            Finding(
+                path,
+                0,
+                f"Cannot import {module}. The interpreter prints an empty output",
+            )
+        ]
     missing = MISSING_MODULE.match(lines[-1])
     if (
         missing is not None
         and missing.group("module").split(".")[0] not in repository_modules
     ):
         return []
-    return [Finding(path, 0, f'Importing {module} fails with "{lines[-1]}"')]
+    return [
+        Finding(
+            path, 0, f'Cannot import {module}. The interpreter reports "{lines[-1]}"'
+        )
+    ]
 
 
 def fresh_interpreter_findings(root: str, files: list[str], jobs: int) -> list[Finding]:
-    """Imports every module of every package on its own and returns the modules whose import fails."""
     packages = top_level_packages(root, files)
     repository_modules = {os.path.basename(package) for package in packages}
     findings = []
     for package in packages:
-        # The own package comes first. A package of the same name elsewhere then cannot hide it.
+        # Searches the own package first. A package of the same name elsewhere would hide it.
         search_path = [os.path.dirname(package)] + [
             os.path.dirname(other)
             for other in packages

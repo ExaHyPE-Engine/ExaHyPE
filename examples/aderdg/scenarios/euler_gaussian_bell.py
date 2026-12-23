@@ -10,8 +10,8 @@ from equations import Euler
 
 
 class EulerGaussianBell(Scenario):
-    """
-    Scenario reproduced from Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 44)
+    """Reproduces the Gaussian bell of Ioratti, Dumbser & Loubère,
+    https://doi.org/10.1007/s10915-020-01209-w (p. 44).
     """
 
     _offset = -0.5
@@ -33,19 +33,13 @@ class EulerGaussianBell(Scenario):
   constexpr auto gamma = 1.4;
   constexpr auto p = 1;
 
-  //Should lead to a constant p over the domain given the initial conditions
+  // Sets the energy that gives the same pressure everywhere in the domain.
   Q[Shortcuts::E] = p/(gamma-1) + 0.5*(Q[Shortcuts::v+0]*Q[Shortcuts::v+0]+Q[Shortcuts::v+1]*Q[Shortcuts::v+1]) / Q[Shortcuts::rho];
 """
 
     def analytical_solution(self):
         return """
-  /*
-    The initial condition is transported without deformation in a periodic
-    domain [-.5, +.5], i.e. the value at a given point is the value at the
-    position x - v*t but accounting for periodicity.
-    Therefore we find the point x - v*t, and then shift this by instances
-    of 1.0 until we find the point within the domain.
-  */
+  // Moves the upstream position back into the periodic domain, because the bell travels through it without deformation.
   tarch::la::Vector<DIMENSIONS,double> pos = { (x[0] - t) + (int)(t + .5 - x[0]),
                                                (x[1] - t) + (int)(t + .5 - x[1]) };
 
@@ -57,6 +51,6 @@ class EulerGaussianBell(Scenario):
   constexpr auto gamma = 1.4;
   constexpr auto p = 1;
 
-  //Should lead to a constant p over the domain given the initial conditions
+  // Sets the energy that gives the same pressure everywhere in the domain.
   solution[Shortcuts::E] = p/(gamma-1) + 0.5*(solution[Shortcuts::v+0]*solution[Shortcuts::v+0]+solution[Shortcuts::v+1]*solution[Shortcuts::v+1]) / solution[Shortcuts::rho];
 """

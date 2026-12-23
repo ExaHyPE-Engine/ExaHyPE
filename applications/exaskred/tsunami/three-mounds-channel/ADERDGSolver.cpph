@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Limiting.h"
 #include "applications/exaskred/ShallowWater.h"
@@ -10,9 +11,6 @@ namespace applications::exahype2::exaskred {
   INLINE_METHOD GPU_CALLABLE_METHOD double getBathymetryOfChannel(const tarch::la::Vector<DIMENSIONS, double>& x);
 } // namespace applications::exahype2::exaskred
 
-/**
- * Returns the bed height at x. Three conical mounds rise from the flat channel bed at height zero.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::getBathymetryOfChannel(const tarch::la::Vector<DIMENSIONS, double>& x) {
   const double moundOne   = 1.0 - 0.10 * std::sqrt((x[0] - 15.0) * (x[0] - 15.0) + (x[1] - 22.5) * (x[1] - 22.5));
@@ -21,9 +19,6 @@ applications::exahype2::exaskred::getBathymetryOfChannel(const tarch::la::Vector
   return std::max(std::max(0.0, moundOne), std::max(moundTwo, moundThree));
 }
 
-/**
- * Fills the dam at the left end of the channel with water.
- */
 INLINE_METHOD void
 applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   double* const NOALIAS                                         Q,

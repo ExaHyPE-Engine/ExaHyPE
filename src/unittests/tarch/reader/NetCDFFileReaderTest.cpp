@@ -19,7 +19,7 @@ namespace {
     const std::string&         xKey     = "x",
     const std::string&         yKey     = "y"
   ) {
-    // The file name contains a per-run identifier. Two processes never write the same fixture.
+    // Adds an identifier of the run to the file name, because two processes would otherwise write the same file.
     static const std::string testRunIdentifier =
       std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-"
       + std::to_string(std::random_device{}());
@@ -66,10 +66,12 @@ namespace {
   public:
     explicit RemoveFileOnReturn(const std::string& path) :
       _path(path) {}
+
     RemoveFileOnReturn(const RemoveFileOnReturn& other)            = delete;
     RemoveFileOnReturn(RemoveFileOnReturn&& other)                 = delete;
     RemoveFileOnReturn& operator=(const RemoveFileOnReturn& other) = delete;
     RemoveFileOnReturn& operator=(RemoveFileOnReturn&& other)      = delete;
+
     ~RemoveFileOnReturn() {
       std::error_code errorCode;
       std::filesystem::remove(_path, errorCode);

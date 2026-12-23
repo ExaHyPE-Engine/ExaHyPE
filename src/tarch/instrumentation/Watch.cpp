@@ -30,9 +30,6 @@ tarch::instrumentation::Watch::~Watch() {
   }
 }
 
-/**
- * Restarts the timer. The getters report the time between this call and the next stop().
- */
 void
 tarch::instrumentation::Watch::start() {
   _startClockTicks = std::clock();
@@ -40,10 +37,6 @@ tarch::instrumentation::Watch::start() {
   _isRunning       = true;
 }
 
-/**
- * Stops the timer and keeps the start time. A repeated call measures from the same start. The
- * getters return the elapsed time only after this call.
- */
 void
 tarch::instrumentation::Watch::stop() {
   _elapsedClockTicks = std::clock() - _startClockTicks;
@@ -51,10 +44,6 @@ tarch::instrumentation::Watch::stop() {
   _isRunning         = false;
 }
 
-/**
- * Returns the CPU time in seconds between start() and stop(), summed over the
- * cores the process ran on. The clock tick counter can overflow.
- */
 double
 tarch::instrumentation::Watch::getCPUTime() const {
   const auto elapsedTicks   = static_cast<double>(_elapsedClockTicks);
@@ -62,9 +51,6 @@ tarch::instrumentation::Watch::getCPUTime() const {
   return elapsedTicks / ticksPerSecond;
 }
 
-/**
- * Returns the wall clock time in seconds between start() and stop().
- */
 double
 tarch::instrumentation::Watch::getCalendarTime() const {
   return std::chrono::duration<double>(_elapsedTime).count();

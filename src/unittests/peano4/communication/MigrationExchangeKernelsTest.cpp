@@ -22,16 +22,9 @@ namespace {
 
   using Pool = tarch::accelerator::ChunkedMemoryPool<double>;
 
-  /**
-   * Returns the value the test writes into element of the slot.
-   */
   GPU_CALLABLE_METHOD double getValueOf(const int slot, const int element) { return 10.0 * slot + element; }
 
   TARGET_DECLARE
-  /**
-   * A transfer that copies an element, adds the child position to the element of the parent and
-   * writes the sum of the element of the children. Every element is one work item.
-   */
   struct SumTransfer final {
     static constexpr int                  WorkItemsPerChunk      = ChunkSize;
     [[maybe_unused]] static constexpr int PreparedValuesPerChunk = 0;
@@ -65,10 +58,6 @@ namespace {
     }
   };
 
-  /**
-   * A SumTransfer that prepares the elements of the parent or of the first child. Preparation item
-   * k copies element k into prepared[k + 1]. Work item w adds prepared[ChunkSize - w].
-   */
   struct PreparedSumTransfer final {
     static constexpr int WorkItemsPerChunk        = ChunkSize;
     static constexpr int PreparedValuesPerChunk   = ChunkSize + 1;
@@ -141,9 +130,6 @@ namespace {
        + static_cast<std::size_t>(element)];
   }
 
-  /**
-   * Returns the sum of getValueOf() over the first ChildrenPerCell slots.
-   */
   double getSumOfFirstChildren(const int element) {
     double sum = 0.0;
     for (int child = 0; child < peano4::ChildrenPerCell; child++) {
@@ -265,8 +251,8 @@ UNIT_TEST(
 ) {
   GIVEN("A filled pool, a preparing transfer, a prolongation, a restriction, three sent cells and a prepared buffer") {
     constexpr int Values = PreparedSumTransfer::PreparedValuesPerChunk;
-    // The blocks of prepared belong to the prolongation, the restriction, kept, fromParent and
-    // fromChildren in this order. Slot -1 marks the block of kept that the preparation skips.
+    // Lists the slot of the prepared block of the prolongation, the restriction, the kept cell, the cell from a parent
+    // and the cell from children, with -1 for the kept block, because the preparation skips it.
     static constexpr std::array<int, 5>              SlotOfBlock{1, 0, -1, 2, 0};
     Pool                                             pool = getFilledPool();
     const PreparedSumTransfer                        transfer{std::as_const(pool).getView()};

@@ -9,7 +9,9 @@ import exahype2
 def manning_coefficient(depth, roughness_length=0.003):
     """Returns the Manning coefficient of a channel of the given depth, after Chezy."""
     if depth <= 0.0:
-        raise ValueError("Water depth must be positive")
+        raise ValueError(
+            f"Terminated because the water depth is {depth} m. Choose a positive water depth"
+        )
     return depth ** (1.0 / 6.0) / (18.0 * math.log10(0.37 * depth / roughness_length))
 
 
@@ -19,7 +21,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="show this help message and continue with project help",
+        help="Shows this help message and continues with the project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=100.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=7)
@@ -54,7 +56,10 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The R1 meteotsunami application is two-dimensional")
+    raise ValueError(
+        "Terminated because the R1 meteotsunami application runs in 2D and the value of "
+        f"--dimensions is {project.dimensions}. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",
@@ -87,7 +92,7 @@ aderdg_solver.add_subcell_limiter(
 project.add_solver(aderdg_solver)
 
 for name, kind, value in (
-    ("bathymetryFile", "string", "bathymetry/R1BathymetryDepth50m.nc"),
+    ("bathymetryFile", "string", "bathymetry/r1-bathymetry-depth-50m.nc"),
     ("bathymetryOffset", ("double", 2), channel_offset),
     ("bathymetrySize", ("double", 2), channel_size),
     ("minimumWaterHeight", "double", 1.0),

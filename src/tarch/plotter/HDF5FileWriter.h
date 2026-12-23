@@ -11,8 +11,7 @@ namespace tarch::plotter {
 } // namespace tarch::plotter
 
 /**
- * Writes one .h5 file and one .xmf file per snapshot. The .xmf file of the series embeds the grids
- * of all snapshots.
+ * Writes one HDF5 file per snapshot, with an XDMF file that opens it in ParaView.
  */
 class tarch::plotter::HDF5FileWriter final : public tarch::plotter::FileWriter {
 public:

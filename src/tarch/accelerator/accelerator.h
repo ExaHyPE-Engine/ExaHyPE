@@ -18,6 +18,12 @@
 #include "tarch/accelerator/ompt/Abort.h"
 #endif
 
+/**
+ * @namespace tarch::accelerator
+ *
+ * Contains the interface to the host and the GPU backends with memory pools, buffers and parallel
+ * loops.
+ */
 namespace tarch::accelerator {
 #if not defined(PEANO_WITH_GPU_BACKEND_KOKKOS) and not defined(PEANO_WITH_GPU_BACKEND_CUDA) \
   and not defined(PEANO_WITH_GPU_BACKEND_HIP) and not defined(PEANO_WITH_GPU_BACKEND_SYCL) \
@@ -84,7 +90,7 @@ namespace tarch {
     tarch::MemoryLocation location,
     int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(To) == sizeof(From), "The source and the target of a copy need values of equal size");
+    static_assert(sizeof(To) == sizeof(From), "Expected source and target values of equal size");
     tarch::accelerator::copyTo(to, from, count * sizeof(To), location, device);
   }
 
@@ -96,7 +102,7 @@ namespace tarch {
     tarch::MemoryLocation location,
     int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(From) == sizeof(To), "The source and the target of a copy need values of equal size");
+    static_assert(sizeof(From) == sizeof(To), "Expected source and target values of equal size");
     tarch::accelerator::copyFrom(from, to, count * sizeof(From), location, device);
   }
 } // namespace tarch

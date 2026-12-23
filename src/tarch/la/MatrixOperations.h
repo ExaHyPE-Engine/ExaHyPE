@@ -22,14 +22,17 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Cols, Rows, Scalar> transpose(
     const tarch::la::Matrix<Rows, Cols, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, Scalar> transpose(
     const tarch::la::Matrix<2, 2, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<3, 3, Scalar> transpose(
     const tarch::la::Matrix<3, 3, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<4, 4, Scalar> transpose(
     const tarch::la::Matrix<4, 4, Scalar>& matrix
@@ -42,14 +45,17 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Rows, Scalar> getDiagonal(
     const tarch::la::Matrix<Rows, Rows, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar> getDiagonal(
     const tarch::la::Matrix<2, 2, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar> getDiagonal(
     const tarch::la::Matrix<3, 3, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> getDiagonal(
     const tarch::la::Matrix<4, 4, Scalar>& matrix
@@ -60,16 +66,19 @@ namespace tarch::la {
     const tarch::la::Matrix<Rows, Cols, Scalar>& matrix,
     int                                          whichRow
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar> getRow(
     const tarch::la::Matrix<2, 2, Scalar>& matrix,
     int                                    whichRow
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar> getRow(
     const tarch::la::Matrix<3, 3, Scalar>& matrix,
     int                                    whichRow
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> getRow(
     const tarch::la::Matrix<4, 4, Scalar>& matrix,
@@ -87,11 +96,13 @@ namespace tarch::la {
     const tarch::la::Matrix<2, 2, Scalar>& matrix,
     int                                    whichColumn
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar> getColumn(
     const tarch::la::Matrix<3, 3, Scalar>& matrix,
     int                                    whichColumn
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> getColumn(
     const tarch::la::Matrix<4, 4, Scalar>& matrix,
@@ -102,14 +113,17 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar> invertEntries(
     const tarch::la::Matrix<Rows, Cols, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, Scalar> invertEntries(
     const tarch::la::Matrix<2, 2, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<3, 3, Scalar> invertEntries(
     const tarch::la::Matrix<3, 3, Scalar>& matrix
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<4, 4, Scalar> invertEntries(
     const tarch::la::Matrix<4, 4, Scalar>& matrix

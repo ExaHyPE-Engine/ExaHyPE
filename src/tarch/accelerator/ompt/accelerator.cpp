@@ -18,7 +18,6 @@ tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
 
 void*
 tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, [[maybe_unused]] int device) {
-  // The pinned host allocator llvm_omp_target_host_mem_alloc is an extension of the LLVM OpenMP runtime.
   void* data = omp_alloc(sizeInBytes, llvm_omp_target_host_mem_alloc);
   ASSERTION(data);
   return data;
@@ -73,9 +72,6 @@ tarch::accelerator::copyFromPinnedMemory(
   std::memcpy(target, source, sizeInBytes);
 }
 
-/**
- * Returns at once. A target region of this backend returns after its completion.
- */
 void
 tarch::accelerator::waitForDevice() {}
 

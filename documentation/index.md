@@ -42,20 +42,20 @@ $$
 :class-container: landing-features
 
 :::{grid-item-card} High-Order Solvers
-ADER-DG, Runge-Kutta DG and finite-volume schemes with a posteriori subcell limiting.
+ADER-DG, Runge-Kutta DG and finite-volume schemes with a posteriori subcell limiting
 :::
 
 :::{grid-item-card} Adaptive Meshes
-Dynamic adaptive mesh refinement on a spacetree that follows the solution.
+Dynamic adaptive mesh refinement on a spacetree that follows the solution
 :::
 
 :::{grid-item-card} Parallel Computing
-MPI and OpenMP, with load balancing along a space-filling curve.
+MPI and OpenMP, with load balancing along a space-filling curve
 :::
 
 :::{grid-item-card} GPUs of Three Vendors
 One application code for NVIDIA, AMD and Intel GPUs through CUDA, HIP, SYCL, Kokkos, AdaptiveCpp
-and OpenMP target offloading.
+and OpenMP target offloading
 :::
 ::::
 
@@ -94,7 +94,7 @@ Learn the solvers step by step in Jupyter notebooks.
     <span class="landing-showcase-text">
       <span class="landing-showcase-label">Showcase</span>
       <span class="landing-showcase-title">Seismic Waves</span>
-      <span class="landing-showcase-body">Seismic waves from a point source in layered ground (LOH.1 benchmark), scaled across four HPC systems.</span>
+      <span class="landing-showcase-body">Seismic waves from a point source in layered ground (LOH.1 benchmark), scaled across four HPC systems</span>
     </span>
   </a>
   <a class="landing-showcase" href="showcases/tafjord.html">
@@ -102,7 +102,7 @@ Learn the solvers step by step in Jupyter notebooks.
     <span class="landing-showcase-text">
       <span class="landing-showcase-label">Showcase</span>
       <span class="landing-showcase-title">Landslide and Tsunami</span>
-      <span class="landing-showcase-body">The 1934 Tafjord landslide and the tsunami it triggered, in one coupled simulation.</span>
+      <span class="landing-showcase-body">The 1934 Tafjord landslide and the tsunami it triggered, in one coupled simulation</span>
     </span>
   </a>
 </div>

@@ -17,6 +17,11 @@
 #include "tarch/accelerator/ChunkedMemoryPool.h"
 #include "tarch/accelerator/MemoryLocation.h"
 
+/**
+ * @namespace exahype2::dg::rk
+ *
+ * Contains the Runge-Kutta DG solver and the stages of its explicit time integration.
+ */
 namespace exahype2::dg::rk {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   class Solver;
@@ -34,8 +39,7 @@ namespace exahype2::dg::rk {
 } // namespace exahype2::dg::rk
 
 /**
- * The Runge-Kutta DG solver family. Every stage writes one estimate per cell and the new solution
- * adds the weighted estimates. Derived also declares RungeKuttaOrder.
+ * Solves a system of PDEs with the Runge-Kutta DG method, whose orders in space and time are independent.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::dg::rk::Solver : public exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision> {

@@ -6,10 +6,6 @@ namespace tarch::instrumentation {
   class Measurement;
 } // namespace tarch::instrumentation
 
-/**
- * Accumulates the values of one repeated measurement. A caller adds one value per repetition and
- * reads their sum, their count and their mean.
- */
 class tarch::instrumentation::Measurement final {
 public:
   Measurement()                              = default;

@@ -52,7 +52,7 @@ namespace {
   constexpr double SourceStrength          = 1.5;
   constexpr double DiffusiveSourceStrength = 0.5;
 
-  static_assert(NumberOfData > NumberOfUnknowns, "The auxiliary variable follows the unknowns of a node");
+  static_assert(NumberOfData > NumberOfUnknowns, "Expected the auxiliary variable behind the unknowns of a node");
 
   struct PlainFluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -93,7 +93,7 @@ namespace {
   };
 
   /**
-   * The Picard iteration writes the unknowns only. Every sweep evaluates the same flux.
+   * Evaluates the same flux in every sweep, because the Picard iteration leaves the auxiliary variables unchanged.
    */
   struct AuxiliaryVariableFluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -129,7 +129,8 @@ namespace {
   };
 
   /**
-   * The Picard iteration writes the unknowns only. Every sweep adds the same right-hand side.
+   * Adds the same right-hand side in every sweep, because the Picard iteration leaves the auxiliary variables
+   * unchanged.
    */
   struct AuxiliaryVariableSourceTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void sourceTerm(
@@ -216,9 +217,6 @@ namespace {
   struct AllSourcesSolver final : StubLayout, ProductTerm, SourceTerm, DiffusiveSourceTerm {};
   struct FullSolver final : StubLayout, DiffusiveFluxTerm, ProductTerm, SourceTerm, DiffusiveSourceTerm {};
 
-  /**
-   * Every term changes a profile that is linear along the first axis at a constant rate.
-   */
   struct ProfileSolver final : StubLayout {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       const double* NOALIAS const                                   state,
@@ -292,20 +290,15 @@ namespace {
   using StubScratch    = Predictor<exahype2::dg::ader::unittests::StubSolver>::Scratch;
 
   /**
-   * The time node whose flux and state gradient the scratch stores when predict() returns.
+   * Selects the last time node, because the scratch stores its flux and state gradient after a prediction.
    */
   constexpr int LastTimeNode = NodesPerAxis - 1;
 
   /**
-   * The square of this Picard tolerance exceeds every squared residual of the tests. predict() stops
-   * after the first sweep. That sweep evaluates every term on the cell state.
+   * Uses a huge tolerance, so the Picard iteration stops after the first sweep.
    */
   constexpr double FirstSweepTolerance = 1.0e10;
 
-  /**
-   * The value of every scratch entry before a call. An entry that the call leaves unwritten keeps this value
-   * and fails its check.
-   */
   constexpr double StaleValue = 9.0;
 
   void fillIdentity(double (&matrix)[OperatorEntries]) {
@@ -358,9 +351,6 @@ namespace {
     return TimeStamp + tables.quadraturePoints[timeNode] * TimeStepSize;
   }
 
-  /**
-   * Returns the factor with which the source of a space-time node enters the right-hand side.
-   */
   double getUpdateSizeAt(const Tables& tables, const int timeNode, const int cellNode) {
     ASSERTION(timeNode >= 0 and timeNode < NodesPerAxis, timeNode);
     ASSERTION(cellNode >= 0 and cellNode < CellLayout::NodesPerCell, cellNode);
@@ -369,9 +359,6 @@ namespace {
 
   double getStateValueAt(const int cellNode, const int value) { return 1.0 + 0.5 * cellNode + value; }
 
-  /**
-   * Returns one value at a cell node of a cell state that grows quadratically along every axis.
-   */
   double getQuadraticStateEntry(const Tables& tables, const int cellNode, const int value) {
     ASSERTION(cellNode >= 0 and cellNode < CellLayout::NodesPerCell, cellNode);
     const auto nodeIndex = peano4::dDelinearised(cellNode, NodesPerAxis);
@@ -383,9 +370,6 @@ namespace {
     return (1.0 + value) * profile;
   }
 
-  /**
-   * Returns the physical derivative of getQuadraticStateEntry() along an axis at a cell node.
-   */
   double getQuadraticStateDerivative(const Tables& tables, const int axis, const int cellNode, const int value) {
     ASSERTION(axis >= 0 and axis < DIMENSIONS, axis);
     ASSERTION(cellNode >= 0 and cellNode < CellLayout::NodesPerCell, cellNode);
@@ -402,8 +386,7 @@ namespace {
   }
 
   /**
-   * Fills a cell state that grows linearly along every axis with the reference slope StateSlope. The
-   * nodal derivative of its interpolant is exact.
+   * Fills a cell state that grows linearly along every axis, so the nodal derivative of its interpolant is exact.
    */
   void fillSlopedCellState(const Tables& tables, double (&cellState)[CellStateSize]) {
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
@@ -418,18 +401,12 @@ namespace {
     }
   }
 
-  /**
-   * Returns the physical derivative of an unknown of fillSlopedCellState() along an axis.
-   */
   double getSlopedStateDerivative(const int axis, const int unknown) {
     ASSERTION(axis >= 0 and axis < DIMENSIONS, axis);
     ASSERTION(unknown >= 0 and unknown < NumberOfUnknowns, unknown);
     return (1.0 + unknown) * (1.0 + axis) * StateSlope * getInverseCellSize()(axis);
   }
 
-  /**
-   * Returns the nonconservative product of ProductTerm on fillSlopedCellState(), summed over the axes.
-   */
   double getProductOfSlopedState(const int unknown) {
     double product = 0.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -438,10 +415,6 @@ namespace {
     return product;
   }
 
-  /**
-   * Returns the update of the first Picard sweep of ProductSourceSolver on fillSlopedCellState() at a
-   * space-time node. The source of that sweep grows linearly in time. The sweep integrates it exactly.
-   */
   double getFirstUpdateOfSlopedState(
     const Tables& tables,
     const double (&cellState)[CellStateSize],
@@ -457,11 +430,6 @@ namespace {
     return elapsedTime * sourceAtTheTimeStamp + 0.5 * elapsedTime * elapsedTime;
   }
 
-  /**
-   * Returns the source of ProductSourceSolver in the second Picard sweep at a space-time node. That sweep
-   * evaluates the terms on the first iterate of the time node. The first sweep scales the gradient of that
-   * iterate by one plus twice the elapsed time.
-   */
   double getSecondSourceOfSlopedState(
     const Tables& tables,
     const double (&cellState)[CellStateSize],
@@ -476,11 +444,6 @@ namespace {
       - (1.0 + 2.0 * elapsedTime) * getProductOfSlopedState(unknown);
   }
 
-  /**
-   * Returns the source of the quadratic cell state at a space-time node, summed over the terms the flags
-   * name: The source of SourceTerm, the diffusive source of DiffusiveSourceTerm and the negated product of
-   * ProductTerm.
-   */
   double getSourceOfQuadraticState(
     const Tables& tables,
     const int     timeNode,
@@ -507,10 +470,6 @@ namespace {
     return source;
   }
 
-  /**
-   * Returns the basis tables with the identity as inverse Picard operator and unit inverse cell weights.
-   * A Picard sweep on these tables adds the right-hand side to the cell state.
-   */
   exahype2::dg::BasisTables<double> getTablesWithIdentityPicardOperator(
     const Tables& tables,
     double (&inversePicardOperator)[OperatorEntries],
@@ -526,10 +485,6 @@ namespace {
     return view;
   }
 
-  /**
-   * Returns one value of the iterate of AuxiliaryVariableSourceSolver at a space-time node on the tables of
-   * getTablesWithIdentityPicardOperator(), in the operation order of predict(). A padding lane stores zero.
-   */
   double getIterateOfAuxiliaryVariableSource(
     const Tables& tables,
     const double (&cellState)[CellStateSize],
@@ -576,9 +531,6 @@ namespace {
 
   using FaceBuffers = FaceBuffersOf<double>;
 
-  /**
-   * Single-precision copies of the basis tables of the tests.
-   */
   struct SinglePrecisionTables final {
     std::vector<float> quadraturePoints{};
     std::vector<float> quadratureWeights{};
@@ -617,10 +569,6 @@ namespace {
     return copy;
   }
 
-  /**
-   * Returns single-precision copies of the basis tables with the identity as inverse Picard operator and unit inverse
-   * cell weights, like getTablesWithIdentityPicardOperator().
-   */
   SinglePrecisionTables getSinglePrecisionTablesWithIdentityPicardOperator(const Tables& tables) {
     SinglePrecisionTables copies{
       getSinglePrecisionCopyOf(tables.quadraturePoints),
@@ -660,19 +608,12 @@ namespace {
     }
   }
 
-  /**
-   * Returns one value of the time-averaged state of ProfileSolver on the linear cell state: Every unknown
-   * moves at the rate of the terms for half a time step.
-   */
   double getAveragedProfileEntry(const Tables& tables, const int cellNode, const int value) {
     constexpr double Rate  = -FluxSpeed * Slope + SourceStrength + (DiffusiveSourceStrength - ProductSpeed) * Slope;
     const double     moved = value < NumberOfUnknowns ? 0.5 * TimeStepSize * Rate : 0.0;
     return getLinearCellStateEntry(tables, cellNode, value, getCellSize()(0)) + moved;
   }
 
-  /**
-   * Runs the predictor of Solver on one cell with the centre, the size and the time stamp of the tests.
-   */
   template <typename Solver, typename StoragePrecision>
   int predictCell(
     FaceBuffers&                             faces,
@@ -698,10 +639,6 @@ namespace {
     );
   }
 
-  /**
-   * Returns the scratch of the first Picard sweep of Solver on the cell state, with StaleValue in every entry
-   * before the sweep.
-   */
   template <typename Solver>
   std::vector<double> getScratchOfFirstSweep(const Tables& tables, const double (&cellState)[CellStateSize]) {
     FaceBuffers                faces;
@@ -712,10 +649,6 @@ namespace {
     return scratch;
   }
 
-  /**
-   * Compares the right-hand side, the first source and the source average in the scratch of the first Picard
-   * sweep of Derived on the quadratic cell state against the sum of the terms the flags name.
-   */
   template <typename Derived>
   void validateSourceOf(
     const Tables&              tables,
@@ -803,10 +736,6 @@ namespace {
     }
   }
 
-  /**
-   * Runs the predictor of the cells of one team. A thread behind the last cell still calls
-   * predict() to reach the barriers of the team.
-   */
   struct NonlinearPredictorOfCell final {
     exahype2::dg::BasisTables<double> tables{};
     double*                           cellStates{nullptr};
@@ -1032,7 +961,7 @@ UNIT_TEST("A flux that is constant along every axis leaves the right-hand side a
     using Scratch = Predictor<AuxiliaryVariableFluxSolver>::Scratch;
     const Tables tables;
 
-    // The double nearest to 5/3 is inexact. Every product with it rounds.
+    // Uses 5/3, because the nearest double is inexact and every product with it rounds.
     double cellState[CellStateSize] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cellState[cellNode * NumberOfData + NumberOfUnknowns] = 5.0 / 3.0;
@@ -1065,7 +994,7 @@ UNIT_TEST("A flux that grows linearly subtracts its exact divergence from every 
     constexpr double FluxSlope = 3.0;
     const Tables     tables;
 
-    // Every flux block grows linearly along every axis. The nodal derivative of its interpolant is the slope.
+    // Grows every flux block linearly along every axis, so the nodal derivative of its interpolant is the slope.
     double cellState[CellStateSize] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       const auto nodeIndex = peano4::dDelinearised(cellNode, NodesPerAxis);
@@ -1117,7 +1046,7 @@ UNIT_TEST("A Picard sweep without terms reproduces the cell state bitwise") {
     using Scratch = Predictor<InertSolver>::Scratch;
     const Tables tables;
 
-    // The double nearest to one third is inexact. Every product with these values rounds.
+    // Starts from one third, because the nearest double is inexact and every product with these values rounds.
     double cellState[CellStateSize];
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
@@ -1297,7 +1226,7 @@ UNIT_TEST("An iterate that is not a number reports a diverged Picard iteration")
 }
 #endif
 
-UNIT_TEST("An iterate whose squared change lies between the largest float and 1e40 diverges in single precision only") {
+UNIT_TEST("An iterate whose squared change lies between the largest float and 1e40 diverges only in single precision") {
   GIVEN("A source that scales the auxiliary variable of the first node to a squared change of 1e39 per sweep") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     using SinglePrecisionPredictor =
@@ -1873,7 +1802,7 @@ UNIT_TEST("The predictor writes the time averages into the scratch and onto the 
         VALIDATE_EQUALS(numberOfSweeps, 2);
       }
 
-      THEN("The cell state stays bitwise") {
+      THEN("The cell state keeps every value bitwise") {
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
           for (int value = 0; value < NumberOfData; value++) {
             VALIDATE_EQUALS(
@@ -1957,7 +1886,7 @@ UNIT_TEST("The predictor writes the time averages into the scratch and onto the 
   }
 }
 
-UNIT_TEST("A zero state under a tolerance whose square rounds to zero returns UnconvergedPicardIteration") {
+UNIT_TEST("A zero state under a tolerance whose square rounds to zero reports an unconverged Picard iteration") {
   GIVEN("A solver whose terms change a linear profile, a zero cell state and a tolerance whose square rounds to zero") {
     constexpr double UnreachableTolerance = 1.0e-200;
     const Tables     tables;
@@ -1969,7 +1898,7 @@ UNIT_TEST("A zero state under a tolerance whose square rounds to zero returns Un
       const int           outcome =
         predictCell<ProfileSolver>(faces, cellState, scratch, tables.getView(), TimeStepSize, UnreachableTolerance);
 
-      THEN("Every squared residual reaches the squared tolerance zero and the sweeps stop at their limit") {
+      THEN("Every squared residual stays at or above the squared tolerance of zero and the sweeps reach their limit") {
         VALIDATE_EQUALS(outcome, exahype2::dg::ader::UnconvergedPicardIteration);
       }
     }
@@ -2043,7 +1972,9 @@ UNIT_TEST("A tolerance below the rounding distance of the iterates writes the ti
 }
 
 UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the squared rounding distance of a cell") {
-  GIVEN("A source of the auxiliary variable, the identity as inverse Picard operator and unknowns of -8 and 3") {
+  GIVEN(
+    "A source of the auxiliary variable, the identity as inverse Picard operator and unknowns of -8 and 3 or of zero"
+  ) {
     using Scratch                         = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     constexpr double UnreachableTolerance = 1.0e-200;
     constexpr int    LastNode             = CellLayout::NodesPerCell - 1;
@@ -2053,8 +1984,8 @@ UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the
     const auto       identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
 
-    // An auxiliary variable of 1e-20 updates the unknowns by less than the rounding distance of
-    // eight. One of 1e-10 updates them by more than that distance and by less than 1e-7.
+    // Picks auxiliary variables of 1e-20 and 1e-10, because the first updates the unknowns by less than the rounding
+    // distance of eight and the second by more than that distance and by less than 1e-7.
     const auto getCellState =
       [](const int node, const double firstValue, const double lastValue, const double auxiliaryVariable) {
         std::array<double, CellStateSize> cellState{};
@@ -2089,7 +2020,10 @@ UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the
       const int mediumUpdateOutcome  = predictWith(mediumUpdateState, UnreachableTolerance);
       const int mediumUpdateOutcomeOfTheLooseTolerance = predictWith(mediumUpdateState, 1.0e-7);
 
-      THEN("The rounding distance accepts the small update on either node and only 1e-7 accepts the medium one") {
+      THEN(
+        "The rounding distance accepts the small update on either node, zero unknowns leave the iteration unconverged "
+        "and only 1e-7 accepts the medium one"
+      ) {
         VALIDATE_EQUALS(smallUpdateOutcome, 1);
         VALIDATE_EQUALS(lastNodeOutcome, 1);
         VALIDATE_EQUALS(zeroFirstNodeOutcome, exahype2::dg::ader::UnconvergedPicardIteration);
@@ -2143,7 +2077,9 @@ UNIT_TEST("A tiny first update compares against a squared tolerance of its own s
         std::sqrt(0.5 * squaredFirstUpdate)
       );
 
-      THEN("The larger tolerance accepts the first update and the smaller one needs a second sweep without update") {
+      THEN(
+        "The larger tolerance accepts the first update and the smaller one needs a second sweep with a zero update"
+      ) {
         VALIDATE(squaredFirstUpdate > 0.0, squaredFirstUpdate);
         VALIDATE_EQUALS(sweepsOfTheLargerTolerance, 1);
         VALIDATE_EQUALS(sweepsOfTheSmallerTolerance, 2);

@@ -15,12 +15,6 @@
 #endif
 
 namespace {
-  /**
-   * Restricts thread to the logical processors of the OpenMP places outside the places of the team.
-   * Inside a parallel region, without places, or with every place occupied, thread keeps
-   * the affinity that it inherits from the calling thread. The last case and a failed binding log a
-   * warning.
-   */
   void bindToUnoccupiedPlaces([[maybe_unused]] std::thread& thread) {
 #ifdef COMPILER_HAS_SYSINFO
     const int numberOfPlaces = omp_get_num_places();
@@ -52,22 +46,17 @@ namespace {
     }
     if (numberOfProcessors > 0) {
       if (pthread_setaffinity_np(thread.native_handle(), sizeof(processors), &processors) != 0) {
-        LOG_WARNING("The communication thread cannot bind to the CPUs outside the OpenMP threads");
+        LOG_WARNING("Detected that the communication thread cannot be bound to the CPUs outside the OpenMP threads");
       }
     } else {
       LOG_WARNING(
-        "The communication thread needs a CPU beside the CPUs of the OpenMP threads. Set OMP_NUM_THREADS below "
-        "the number of CPUs of a rank"
+        "Detected OpenMP threads on all CPUs of the rank. Set OMP_NUM_THREADS below the number of CPUs of the rank to "
+        "keep one CPU for the communication thread"
       );
     }
 #endif
   }
 
-  /**
-   * Ends the rank when exit() runs on the thread of this object. A call of exit() destroys the
-   * thread-local objects of its thread before every static object. The other threads of the rank
-   * still read the static objects at that time.
-   */
   class RankEndAtExit final {
   public:
     RankEndAtExit()                                = default;
@@ -75,6 +64,7 @@ namespace {
     RankEndAtExit(RankEndAtExit&&)                 = delete;
     RankEndAtExit& operator=(const RankEndAtExit&) = delete;
     RankEndAtExit& operator=(RankEndAtExit&&)      = delete;
+
     ~RankEndAtExit() {
       if (not _loopHasEnded) {
         tarch::mpi::endRankWithErrorCodeOfAbort();
@@ -93,11 +83,6 @@ tarch::mpi::HelperThread::HelperThread(std::function<bool()> pollFunction) :
 
 tarch::mpi::HelperThread::~HelperThread() { stop(); }
 
-/**
- * Starts the thread on the logical processors that the OpenMP team leaves free. The thread calls
- * the polling function until the function returns true or stop() runs. A back-off belongs to the
- * polling function.
- */
 void
 tarch::mpi::HelperThread::start() {
   ASSERTION(not _thread.joinable());
@@ -115,10 +100,6 @@ tarch::mpi::HelperThread::start() {
   bindToUnoccupiedPlaces(_thread);
 }
 
-/**
- * Stops the loop of the thread and joins the thread. A call without a started thread returns at
- * once. The destructor calls it unconditionally.
- */
 void
 tarch::mpi::HelperThread::stop() {
   if (not _thread.joinable()) {
@@ -130,9 +111,6 @@ tarch::mpi::HelperThread::stop() {
   _thread = std::thread();
 }
 
-/**
- * Returns whether the polling function has returned true.
- */
 bool
 tarch::mpi::HelperThread::hasFinished() const {
   return _hasFinished.load(std::memory_order_acquire);

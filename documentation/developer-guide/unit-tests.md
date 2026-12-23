@@ -11,7 +11,7 @@ Include the code under test and `tarch/testing/UnitTest.h`. Write one unit test 
 that you check:
 
 ```cpp
-UNIT_TEST("The power of a scalar raises its base to the exponent") {
+UNIT_TEST("The power with the exponent one half is the square root of the base") {
   GIVEN("The base four and the exponent one half") {
     constexpr double Base     = 4.0;
     constexpr double Exponent = 0.5;
@@ -43,7 +43,7 @@ Check results with four macros:
 | Macro | Fails when |
 |---|---|
 | `VALIDATE(condition, ...)` | The condition is false |
-| `VALIDATE_EQUALS(actual, expected, ...)` | `actual == expected` is false. Two integers compare by value whatever their signedness. |
+| `VALIDATE_EQUALS(actual, expected, ...)` | `actual == expected` is false. Two integers compare by value whatever their signedness |
 | `VALIDATE_NUMERICAL_EQUALS(actual, expected, ...)` | The values differ by more than `tarch::testing::NumericalTolerance` |
 | `VALIDATE_NUMERICAL_BUFFERS_EQUALS(actual, expected, ...)` | The buffers differ in size or an entry differs by more than `tarch::testing::MaxUnitsInTheLastPlace` units in the last place of the largest magnitude of expected |
 
@@ -73,7 +73,7 @@ rank layout, for example `UnitTestsRelease2D-peano4-3Ranks`. Run the entries of 
 
 | Option | Effect |
 |---|---|
-| `--filter pattern` | Runs the unit tests whose name matches the pattern. A `*` matches any text and a `?` one character. The name of a unit test is the path of its file below `src/unittests` without the extension, a slash and its description. Several filters add up. |
+| `--filter pattern` | Runs the unit tests whose name matches the pattern. A `*` matches any text and a `?` one character. The name of a unit test is the path of its file below `src/unittests` without the extension, a slash and its description. Several filters add up |
 | `--list` | Lists the names of the selected unit tests without running them |
 | `--junit file` | Writes a JUnit report |
 

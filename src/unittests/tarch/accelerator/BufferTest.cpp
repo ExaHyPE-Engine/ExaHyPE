@@ -201,7 +201,7 @@ UNIT_TEST("A copy between a device buffer and pinned host memory has ended when 
   }
 }
 
-UNIT_TEST("Heap and pinned buffers count host bytes and a device buffer counts device bytes in a GPU build only") {
+UNIT_TEST("Heap and pinned buffers count host bytes and a device buffer counts device bytes only in a GPU build") {
   GIVEN("A heap, a pinned and a device buffer of 37 integers each") {
     const tarch::accelerator::Buffer<int> heap(NumberOfEntries, tarch::MemoryLocation::Heap);
     const tarch::accelerator::Buffer<int> pinned(NumberOfEntries, tarch::MemoryLocation::Pinned);

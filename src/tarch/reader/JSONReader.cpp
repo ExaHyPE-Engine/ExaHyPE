@@ -21,19 +21,18 @@ namespace {
       _input(std::move(input)),
       _filepath(std::move(filepath)) {}
 
-    /**
-     * Returns the object at the top level of the input. parseDocument() stops the run with an error
-     * for any other top-level value.
-     */
     JSONObject parseDocument() {
       skipWhitespace();
       if (current() != '{') {
-        tarch::terminateWithError("The JSON reader expects an object at the top level of the file '" + _filepath + "'");
+        tarch::terminateWithError(
+          "Terminated because the file '" + _filepath
+          + "' starts with a value other than a JSON object. Start the file with an object at its top level"
+        );
       }
       JSONObject result = parseObject();
       skipWhitespace();
       if (not isAtEnd()) {
-        error("The file must end after its top-level value");
+        error("Expected the end of the file after the top-level value");
       }
       return result;
     }
@@ -57,7 +56,7 @@ namespace {
 
     [[noreturn]] void error(const std::string& reason) const {
       std::stringstream message;
-      message << "The JSON reader cannot parse the file '" << _filepath << "' at position " << _position << ". "
+      message << "Terminated because the file '" << _filepath << "' cannot be parsed at position " << _position << ". "
               << reason;
       tarch::terminateWithError(message.str());
     }
@@ -65,7 +64,7 @@ namespace {
     void expect(const char expected) {
       if (advance() != expected) {
         std::stringstream message;
-        message << "The JSON syntax expects '" << expected << "'";
+        message << "Expected '" << expected << "'";
         error(message.str());
       }
     }
@@ -74,7 +73,7 @@ namespace {
       for (const char ch : keyword) {
         if (advance() != ch) {
           std::stringstream message;
-          message << "The JSON syntax expects \"" << keyword << "\"";
+          message << "Expected \"" << keyword << "\"";
           error(message.str());
         }
       }
@@ -102,7 +101,7 @@ namespace {
         if (current() == '-' or std::isdigit(static_cast<unsigned char>(current())) != 0) {
           return parseNumber();
         }
-        error("The JSON syntax expects a value");
+        error("Expected a value");
       }
     }
 
@@ -119,7 +118,7 @@ namespace {
       while (true) {
         skipWhitespace();
         if (current() != '"') {
-          error("The JSON syntax expects a quoted key");
+          error("Expected a quoted key");
         }
         std::string key = parseString();
 
@@ -180,7 +179,7 @@ namespace {
 
     unsigned int parseHexDigit() {
       if (isAtEnd()) {
-        error("A unicode escape needs four hexadecimal digits");
+        error("Expected four hexadecimal digits after a unicode escape");
       }
 
       const char ch = advance();
@@ -193,7 +192,7 @@ namespace {
       if (ch >= 'A' and ch <= 'F') {
         return 10U + static_cast<unsigned int>(ch - 'A');
       }
-      error("A unicode escape needs four hexadecimal digits");
+      error("Expected four hexadecimal digits after a unicode escape");
     }
 
     unsigned int parseCodeUnit() {
@@ -215,7 +214,7 @@ namespace {
         }
         if (ch == '\\') {
           if (isAtEnd()) {
-            error("A backslash needs an escaped character after it");
+            error("Expected an escaped character after a backslash");
           }
           switch (const char escaped = advance()) {
           case '"':
@@ -242,28 +241,28 @@ namespace {
             unsigned int codePoint = parseCodeUnit();
             if (codePoint >= 0xD800 and codePoint <= 0xDBFF) {
               if (advance() != '\\' or advance() != 'u') {
-                error("A high surrogate needs a low surrogate after it");
+                error("Expected a low surrogate after a high surrogate");
               }
               const unsigned int lowSurrogate = parseCodeUnit();
               if (lowSurrogate < 0xDC00 or lowSurrogate > 0xDFFF) {
-                error("A high surrogate needs a low surrogate after it");
+                error("Expected a low surrogate after a high surrogate");
               }
               codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (lowSurrogate - 0xDC00);
             } else if (codePoint >= 0xDC00 and codePoint <= 0xDFFF) {
-              error("A low surrogate needs a high surrogate before it");
+              error("Expected a high surrogate before a low surrogate");
             }
             appendUtf8(result, codePoint);
             break;
           }
           default:
-            error("A backslash escapes the characters \", \\, /, b, f, n, r, t and u only");
+            error("Expected one of the characters \", \\, /, b, f, n, r, t or u after a backslash");
           }
         } else {
           result.push_back(ch);
         }
       }
 
-      error("A string must end with a quote");
+      error("Expected a quote at the end of a string");
     }
 
     JSONValue parseNumber() {
@@ -274,7 +273,7 @@ namespace {
       }
 
       if (std::isdigit(static_cast<unsigned char>(current())) == 0) {
-        error("A number must start with a digit");
+        error("Expected a digit at the start of a number");
       }
 
       if (current() == '0') {
@@ -290,7 +289,7 @@ namespace {
         isFloatingPoint = true;
         advance();
         if (std::isdigit(static_cast<unsigned char>(current())) == 0) {
-          error("A decimal point needs a digit after it");
+          error("Expected a digit after a decimal point");
         }
         while (std::isdigit(static_cast<unsigned char>(current())) != 0) {
           advance();
@@ -304,7 +303,7 @@ namespace {
           advance();
         }
         if (std::isdigit(static_cast<unsigned char>(current())) == 0) {
-          error("An exponent needs at least one digit");
+          error("Expected at least one digit in an exponent");
         }
         while (std::isdigit(static_cast<unsigned char>(current())) != 0) {
           advance();
@@ -314,7 +313,7 @@ namespace {
       const std::string token = _input.substr(start, _position - start);
       const char* const end   = token.data() + token.size();
 
-      // An integer outside the range of int becomes a double.
+      // Reads an integer beyond 32 bits as a double, because a file may contain larger numbers.
       if (not isFloatingPoint) {
         auto       result = 0;
         const auto parsed = std::from_chars(token.data(), end, result);
@@ -325,7 +324,7 @@ namespace {
 
       const auto result = tarch::reader::parseDouble(token);
       if (not result.has_value()) {
-        error("A number must fit into a double-precision value");
+        error("Expected a number within the range of double precision");
       }
       return JSONValue{*result};
     }
@@ -335,7 +334,8 @@ namespace {
   const T& requireType(const JSONValue& value, const std::string& key, const char* expectedTypeName) {
     if (not std::holds_alternative<T>(value.data)) {
       std::stringstream message;
-      message << "The JSON key \"" << key << "\" expects a value of type " << expectedTypeName;
+      message << "Terminated because the JSON key \"" << key << "\" has a value of the wrong type. "
+              << "Give the key a value of type " << expectedTypeName;
       tarch::terminateWithError(message.str());
     }
     return std::get<T>(value.data);
@@ -360,10 +360,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Returns the value at the dot-separated key. Returns nullptr when a component is missing or when
-   * a component before the last one is not an object.
-   */
   const JSONValue* findValue(const JSONObject& root, const std::string& key) {
     const std::vector<std::string> path          = splitKey(key);
     const JSONObject*              currentObject = &root;
@@ -391,7 +387,8 @@ namespace {
     const JSONValue* const value = findValue(root, key);
     if (value == nullptr) {
       std::stringstream message;
-      message << "The JSON reader cannot find the key \"" << key << "\"";
+      message << "Terminated because the key \"" << key << "\" cannot be found in the JSON file. "
+              << "Add the key to the file";
       tarch::terminateWithError(message.str());
     }
     return *value;
@@ -401,8 +398,7 @@ namespace {
 } // namespace
 
 struct tarch::reader::JSONReader::Impl final {
-  JSONObject root{};
-  // Every getter records the top-level key of the value it reads.
+  JSONObject                      root{};
   std::unordered_set<std::string> used{};
 };
 
@@ -411,7 +407,7 @@ tarch::reader::JSONReader::JSONReader(const std::string& filepath) :
   std::ifstream input(filepath.c_str());
   if (not input.is_open()) {
     std::stringstream message;
-    message << "The JSON reader cannot open the file '" << filepath << "'";
+    message << "Terminated because the file '" << filepath << "' cannot be opened";
     tarch::terminateWithError(message.str());
   }
 
@@ -422,9 +418,6 @@ tarch::reader::JSONReader::JSONReader(const std::string& filepath) :
 
 tarch::reader::JSONReader::~JSONReader() = default;
 
-/**
- * Returns whether the key exists without marking it read.
- */
 bool
 tarch::reader::JSONReader::hasKey(const std::string& key) const {
   return hasValue(_impl->root, key);
@@ -432,13 +425,10 @@ tarch::reader::JSONReader::hasKey(const std::string& key) const {
 
 void
 tarch::reader::JSONReader::markRead(const std::string& key) const {
-  // getUnusedKeys() lists top-level keys. The insert records the top-level component only.
+  // Records only the top-level component, because the list of unused keys contains top-level keys.
   _impl->used.insert(key.substr(0, key.find('.')));
 }
 
-/**
- * Returns the sorted top-level keys minus the keys that a getter read.
- */
 std::vector<std::string>
 tarch::reader::JSONReader::getUnusedKeys() const {
   std::vector<std::string> result;
@@ -506,7 +496,7 @@ tarch::reader::JSONReader::getStringArray(const std::string& key) const {
   std::vector<std::string> result;
   result.reserve(source.size());
   for (const JSONValue& entry : source) {
-    result.push_back(requireType<std::string>(entry, key, "string array element"));
+    result.push_back(requireType<std::string>(entry, key, "array of strings"));
   }
   return result;
 }
@@ -518,7 +508,7 @@ tarch::reader::JSONReader::getIntegerArray(const std::string& key) const {
   std::vector<int> result;
   result.reserve(source.size());
   for (const JSONValue& entry : source) {
-    result.push_back(requireType<int>(entry, key, "integer array element"));
+    result.push_back(requireType<int>(entry, key, "array of integers"));
   }
   return result;
 }
@@ -536,7 +526,8 @@ tarch::reader::JSONReader::getDoubleArray(const std::string& key) const {
       result.push_back(std::get<double>(entry.data));
     } else {
       std::stringstream message;
-      message << "The JSON key \"" << key << "\" expects an array of numbers";
+      message << "Terminated because the JSON key \"" << key << "\" has a value of the wrong type. "
+              << "Give the key a value of type array of numbers";
       tarch::terminateWithError(message.str());
     }
   }
@@ -550,7 +541,7 @@ tarch::reader::JSONReader::getBooleanArray(const std::string& key) const {
   std::vector<bool> result;
   result.reserve(source.size());
   for (const JSONValue& entry : source) {
-    result.push_back(requireType<bool>(entry, key, "boolean array element"));
+    result.push_back(requireType<bool>(entry, key, "array of booleans"));
   }
   return result;
 }

@@ -13,13 +13,11 @@ namespace tarch::reader {
 } // namespace tarch::reader
 
 /**
- * Samples fields from netCDF files at a point of the simulation domain. A field with the coordinate
- * keys {"x", "y", "z"} stores its values as value(z, y, x). The sampler reads this order without a
- * check.
+ * Samples the fields of NetCDF files, such as a bathymetry, at any position of the domain.
  */
 template <int FieldDimensions = 2>
 class tarch::reader::NetCDFFieldSampler final {
-  static_assert(FieldDimensions == 2 or FieldDimensions == 3, "The NetCDF reader reads 2D and 3D fields only");
+  static_assert(FieldDimensions == 2 or FieldDimensions == 3, "Expected 2D or 3D fields for the NetCDF reader");
 
 public:
   struct FieldDescription final {

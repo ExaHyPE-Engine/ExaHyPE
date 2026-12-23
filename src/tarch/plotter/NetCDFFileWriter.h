@@ -11,8 +11,7 @@ namespace tarch::plotter {
 } // namespace tarch::plotter
 
 /**
- * Writes one UGRID file of the NetCDF format per snapshot. The .nc.series file lists the snapshots
- * of the series.
+ * Writes one NetCDF file per snapshot and a file that lists the whole series.
  */
 class tarch::plotter::NetCDFFileWriter final : public tarch::plotter::FileWriter {
 public:

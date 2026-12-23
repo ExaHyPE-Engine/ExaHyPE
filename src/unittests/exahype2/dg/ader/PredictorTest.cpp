@@ -48,9 +48,6 @@ namespace {
 
   struct InertNonlinearSolver final : NonlinearStub {};
 
-  /**
-   * Every term changes a profile that is linear along the first axis at a constant rate.
-   */
   struct TermSolver final : NonlinearStub {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       const double* NOALIAS const                                   state,
@@ -136,10 +133,6 @@ namespace {
     }
   };
 
-  /**
-   * A flux of one plus the axis number times the coordinate along that axis. Its derivative along
-   * the axis is one plus the axis number.
-   */
   struct CoordinateFlux {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       [[maybe_unused]] const double* NOALIAS const                  state,
@@ -157,9 +150,6 @@ namespace {
     }
   };
 
-  /**
-   * A source that adds ConstantSourceValue to every unknown.
-   */
   struct ConstantSource {
     static INLINE_METHOD GPU_CALLABLE_METHOD void sourceTerm(
       [[maybe_unused]] const double* NOALIAS const                  state,
@@ -182,9 +172,6 @@ namespace {
 
   struct InertLinearSolver final : LinearStub {};
 
-  /**
-   * A flux and a product that transport every unknown along its axis.
-   */
   struct LinearTransportTerms {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       const double* NOALIAS const                                   state,
@@ -236,9 +223,6 @@ namespace {
     }
   };
 
-  /**
-   * One point source with the force 1 + unknown + t.
-   */
   struct PointSourceSolver final : LinearStub {
     static constexpr int NumberOfPointSources = 1;
 
@@ -276,6 +260,7 @@ namespace {
         fluxPointers[face]  = flux[face];
       }
     }
+
     FaceBuffers(const FaceBuffers& other)            = delete;
     FaceBuffers(FaceBuffers&& other)                 = delete;
     FaceBuffers& operator=(const FaceBuffers& other) = delete;
@@ -322,18 +307,12 @@ namespace {
     }
   }
 
-  /**
-   * Returns the rate at which the terms of TermSolver change a profile with slope Slope.
-   */
   double getNonlinearStateRate() {
     return -FluxSpeed * Slope + SourceStrength + (DiffusiveSourceStrength - ProductSpeed) * Slope;
   }
 
   double getNonlinearSourceAverage() { return SourceStrength + (DiffusiveSourceStrength - ProductSpeed) * Slope; }
 
-  /**
-   * The Taylor coefficients of the linear system and the factors they enter the time average with.
-   */
   struct TaylorCoefficients final {
     double offset[NodesPerAxis][NumberOfUnknowns]{};
     double slope[NodesPerAxis][NumberOfUnknowns]{};
@@ -384,10 +363,6 @@ namespace {
     );
   }
 
-  /**
-   * Runs the prediction of one cell of Derived on cellState with face buffers and a scratch block of its own.
-   * pointSourceLocations lists the location of every point source of Derived.
-   */
   template <typename Derived>
   void predictCellState(
     const Tables& tables,
@@ -399,9 +374,6 @@ namespace {
     predict<Derived>(tables, faces, cellState, scratch.data(), pointSourceLocations);
   }
 
-  /**
-   * Compares both faces of every axis against the extrapolation of the expected nodal state.
-   */
   void validateFaceStates(const double* const* const faceStates, const double* const expectedState) {
     const Tables tables;
     for (int direction = 0; direction < DIMENSIONS; direction++) {
@@ -423,9 +395,6 @@ namespace {
     }
   }
 
-  /**
-   * Compares both faces of every axis against the extrapolation of the expected nodal flux of that axis.
-   */
   void validateFaceFluxes(const double* const* const faceFluxes, const double* const expectedFlux) {
     const Tables tables;
     for (int direction = 0; direction < DIMENSIONS; direction++) {
@@ -588,7 +557,7 @@ UNIT_TEST("A flux that drives the iterate past the divergence bound reports a di
 }
 
 UNIT_TEST(
-  "The identity of the prediction counts counts zero cells and combining two counts adds both counts and keeps the "
+  "The identity of the prediction counts contains zero cells and combining two counts adds both counts and keeps the "
   "smaller slot of a diverged cell"
 ) {
   using Counts = exahype2::dg::ader::PredictionCounts;
@@ -603,7 +572,10 @@ UNIT_TEST(
     }
   }
 
-  GIVEN("The counts of one diverged cell in slot 7 and two unconverged cells and of three diverged cells in slot 5") {
+  GIVEN(
+    "The counts of one diverged cell in slot 7 and two unconverged cells and of three diverged cells in slot 5 "
+    "and four unconverged cells"
+  ) {
     const Counts first{1, 2, 7};
     const Counts second{3, 4, 5};
 

@@ -15,10 +15,6 @@
 #endif
 
 namespace {
-  /**
-   * One unit test and the path of its file below src/unittests without the extension. The report
-   * groups the unit tests of a file by this path.
-   */
   struct RegisteredUnitTest final {
     std::string file{};
     std::string description{};
@@ -26,27 +22,17 @@ namespace {
     void (*run)(){nullptr};
   };
 
-  /**
-   * Counts the checks of one unit test and stores the descriptions of its failed checks. The threads
-   * that work for the unit test write into the same record.
-   */
   struct CheckRecord final {
     std::atomic<unsigned long long> checks{0};
     std::mutex                      failuresMutex{};
     std::vector<std::string>        failures{};
   };
 
-  /**
-   * One failure description and the ranks that report it.
-   */
   struct Failure final {
     std::string      description{};
     std::vector<int> ranks{};
   };
 
-  /**
-   * Result of one unit test summed over all ranks.
-   */
   struct UnitTestResult final {
     std::string          description{};
     double               seconds{0.0};
@@ -55,9 +41,6 @@ namespace {
     std::vector<Failure> failures{};
   };
 
-  /**
-   * Results of the unit tests of one file.
-   */
   struct TestFileResult final {
     std::string_view            file{};
     double                      seconds{0.0};
@@ -77,10 +60,6 @@ namespace {
 
   std::atomic<CheckRecord*> activeCheckRecord{nullptr};
 
-  /**
-   * Chooses for every run of a unit test the first incomplete block of each nesting level. Only the
-   * thread that runs the unit test enters and leaves blocks. Every thread may record a failure.
-   */
   class SectionTracker final {
   public:
     void startRun();
@@ -134,10 +113,6 @@ namespace {
     _failureLevel = -1;
   }
 
-  /**
-   * Enters the block unless the path to it is complete or the run entered another block of the
-   * same level. A block skipped for another one leaves its enclosing block incomplete.
-   */
   bool SectionTracker::enter(const std::string_view kind, const std::string_view description, const int line) {
     const std::scoped_lock lock(_mutex);
     const std::size_t      level = _openBlocks;
@@ -162,10 +137,6 @@ namespace {
     return true;
   }
 
-  /**
-   * Leaves the innermost open block. An exception that leaves the block marks the failure of the
-   * run at this block unless a failure came first.
-   */
   void SectionTracker::leave(const bool unwinding) {
     const std::scoped_lock lock(_mutex);
     ASSERTION(_openBlocks > 0 and _openBlocks == _labels.size(), _openBlocks, _labels.size());
@@ -200,14 +171,6 @@ namespace {
     return _labelsAtFailure;
   }
 
-  /**
-   * Marks the blocks that the run completes and returns whether the unit test is complete.
-   * failureLevel is the smallest failure level of all ranks. This minimum makes every rank enter the
-   * same blocks in the next run. failureLevel equals std::numeric_limits<int>::max() when every rank
-   * passed the run. After such a run, the entered blocks complete from the innermost outwards until
-   * the first block that skipped an inner block. A failure completes the innermost block open at the
-   * failure. A failure outside every block completes the unit test.
-   */
   bool SectionTracker::finishRun(const int failureLevel) {
     const std::scoped_lock lock(_mutex);
     ASSERTION(_openBlocks == 0, _openBlocks);
@@ -249,10 +212,6 @@ namespace {
     return joinedLabels;
   }
 
-  /**
-   * Returns whether text matches pattern. A * in pattern matches any sequence of characters and a ?
-   * one character.
-   */
   bool matchesPattern(const std::string_view text, const std::string_view pattern) {
     std::size_t textIndex     = 0;
     std::size_t patternIndex  = 0;
@@ -290,10 +249,6 @@ namespace {
     return text.substr(begin, text.find_last_not_of(' ') - begin + 1);
   }
 
-  /**
-   * Splits the comma-separated expressions of a check. A comma inside brackets or inside a literal
-   * belongs to its expression.
-   */
   std::vector<std::string_view> splitExpressions(const std::string_view expressions) {
     std::vector<std::string_view> result;
     int                           depth        = 0;
@@ -327,9 +282,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Returns whether expression is an integer or floating-point literal, such as -1, 0.5F or 1e-10.
-   */
   bool isNumericLiteral(const std::string_view expression) {
     const std::string_view number = expression.starts_with('-') ? expression.substr(1) : expression;
     if (number.empty() or std::isdigit(static_cast<unsigned char>(number.front())) == 0) {
@@ -349,18 +301,12 @@ namespace {
     return true;
   }
 
-  /**
-   * Returns the path of the file of location from its src directory on.
-   */
   std::string_view getSourcePath(const std::source_location& location) {
     const std::string_view path     = location.file_name();
     const std::size_t      position = path.rfind("/src/");
     return position == std::string_view::npos ? path : path.substr(position + 1);
   }
 
-  /**
-   * Returns the path of the file of location below its unittests directory without the extension.
-   */
   std::string getTestFile(const std::source_location& location) {
     static constexpr std::string_view Directory = "/unittests/";
     std::string_view                  path      = location.file_name();
@@ -446,10 +392,6 @@ namespace {
     return commandLine;
   }
 
-  /**
-   * Runs the selected unit tests file by file in the same order on every rank. After each unit test,
-   * every rank receives the failures of all ranks and rank 0 prints them.
-   */
   class TestRunner final {
   public:
     TestRunner(CommandLine commandLine, std::string_view programName);
@@ -486,9 +428,6 @@ namespace {
     void writeJUnitFile(double seconds) const;
   };
 
-  /**
-   * Returns the label of a unit test in the report.
-   */
   std::string getUnitTestName(const UnitTestResult& unitTest) { return "Unit test \"" + unitTest.description + "\""; }
 
   void recordException(CheckRecord& record, const std::string_view origin, const char* const message) {
@@ -532,9 +471,6 @@ namespace {
            });
   }
 
-  /**
-   * Runs the selected unit tests of one file and prints them as one entry of the report.
-   */
   void TestRunner::runTestFile(const std::span<const RegisteredUnitTest> unitTests) {
     ASSERTION(not unitTests.empty());
     TestFileResult result{.file = unitTests.front().file};
@@ -556,7 +492,7 @@ namespace {
       result.unitTests.push_back(runUnitTest(unitTest));
     }
     _listedTestFiles += _listedUnitTests > listedUnitTests ? 1 : 0;
-    // The filter selects the same unit tests on every rank. Every rank takes this exit.
+    // Returns here on every rank alike, because the filter selects the same unit tests on every rank.
     if (_commandLine.listUnitTests or result.unitTests.empty()) {
       return;
     }
@@ -572,11 +508,6 @@ namespace {
     return labels.empty() ? "The unit test" : labels + "\nThe unit test";
   }
 
-  /**
-   * Runs the unit test until its runs have entered every innermost block once. After each run, every
-   * rank receives the smallest failure level of all ranks. Every rank then enters the same blocks in
-   * the next run.
-   */
   UnitTestResult TestRunner::runUnitTest(const RegisteredUnitTest& unitTest) {
     ASSERTION(unitTest.run != nullptr, unitTest.description);
     CheckRecord    record;
@@ -608,11 +539,6 @@ namespace {
     return reduce(unitTest.description, seconds, record);
   }
 
-  /**
-   * Sums the checks of record over all ranks. When a check failed on any rank, every rank
-   * receives the failure descriptions of all ranks. The result lists each description once with
-   * the ranks that report it.
-   */
   UnitTestResult TestRunner::reduce(
     const std::string_view description,
     const double           seconds,
@@ -734,7 +660,7 @@ namespace {
     ASSERTION(not _commandLine.junitFile.empty());
     std::ofstream file(_commandLine.junitFile);
     if (not file.good()) {
-      std::cerr << "Cannot write the JUnit report " << _commandLine.junitFile << std::endl;
+      std::cerr << "Cannot write the JUnit report '" << _commandLine.junitFile << "'" << std::endl;
       return;
     }
     std::size_t unitTests       = 0;
@@ -847,7 +773,7 @@ namespace {
       if (base.empty()) {
         continue;
       }
-      // Each process probes a file of its own. Concurrent ranks do not race for the probe.
+      // Probes a file of its own per process, so concurrent ranks cannot race for the probe.
       const std::filesystem::path probe = base / (".peano-write-probe-" + std::to_string(processId()));
       std::ofstream               stream(probe);
       if (stream.good()) {
@@ -860,19 +786,12 @@ namespace {
   }
 } // namespace
 
-/**
- * Returns the first of the working directory and the system temporary directory in which the
- * process can create a file. Without such a directory the function returns the working directory.
- */
 std::filesystem::path
 tarch::testing::getWritableTestDirectory() {
   static const std::filesystem::path directory = getFirstWritableDirectory();
   return directory;
 }
 
-/**
- * Returns MaxUnitsInTheLastPlace units in the last place of the largest magnitude of reference.
- */
 double
 tarch::testing::getToleranceInUnitsInTheLastPlace(const std::span<const double> reference) {
   double largestMagnitude = 0.0;
@@ -881,18 +800,14 @@ tarch::testing::getToleranceInUnitsInTheLastPlace(const std::span<const double> 
   }
   const double unitInTheLastPlace =
     std::nextafter(largestMagnitude, std::numeric_limits<double>::infinity()) - largestMagnitude;
-  // A compiler that flushes subnormal results to zero turns a subnormal tolerance into an exact
-  // comparison. The smallest normal double is the floor.
+  // Floors the tolerance at the smallest normal double, because a compiler that flushes subnormal results to zero turns
+  // a subnormal tolerance into an exact comparison.
   const double tolerance =
     tarch::testing::MaxUnitsInTheLastPlace * std::max(unitInTheLastPlace, std::numeric_limits<double>::min());
   ASSERTION(tolerance > 0.0, tolerance, largestMagnitude);
   return tolerance;
 }
 
-/**
- * Adds a unit test to the registry that runTests() works through. The path of the file of location
- * below its unittests directory groups the unit tests of that file.
- */
 bool
 tarch::testing::registerUnitTest(
   const std::string&          description,
@@ -912,9 +827,6 @@ tarch::testing::registerUnitTest(
   return true;
 }
 
-/**
- * Enters the block when the current run of the unit test takes it.
- */
 tarch::testing::Section::Section(
   const std::string_view      kind,
   const std::string_view      description,
@@ -922,9 +834,6 @@ tarch::testing::Section::Section(
 ) :
   _entered(getActiveSectionTracker().enter(kind, description, static_cast<int>(location.line()))) {}
 
-/**
- * Leaves an entered block. An exception that leaves the block marks the failure of the run.
- */
 tarch::testing::Section::~Section() {
   if (_entered) {
     getActiveSectionTracker().leave(std::uncaught_exceptions() > _uncaughtExceptions);
@@ -936,10 +845,6 @@ tarch::testing::Section::isEntered() const {
   return _entered;
 }
 
-/**
- * Runs the unit tests that the command line selects file by file in the order of their lines.
- * Returns EXIT_SUCCESS on every rank when every check passed on every rank. Every rank calls the function.
- */
 int
 tarch::testing::runTests(const int argc, const char* const* const argv) {
   ASSERTION(argc >= 1, argc);
@@ -972,10 +877,6 @@ tarch::testing::runTests(const int argc, const char* const* const argv) {
   return testRunner.finish();
 }
 
-/**
- * Counts one check of the running unit test and returns an empty description when condition is
- * false.
- */
 std::optional<std::string>
 tarch::testing::checkCondition(const bool condition) {
   CheckRecord* const record = activeCheckRecord.load(std::memory_order_acquire);
@@ -987,11 +888,6 @@ tarch::testing::checkCondition(const bool condition) {
   return std::string();
 }
 
-/**
- * Counts one check of the running unit test and describes the first differing entry when the
- * buffers differ in size or in an entry by more than getToleranceInUnitsInTheLastPlace(expected).
- * A NaN in either buffer fails the check.
- */
 std::optional<std::string>
 tarch::testing::checkNumericalBuffersEquals(
   const std::span<const double> actual,
@@ -999,8 +895,8 @@ tarch::testing::checkNumericalBuffersEquals(
 ) {
   if (actual.size() != expected.size()) {
     static_cast<void>(tarch::testing::checkCondition(false));
-    return "The buffer actual contains " + std::to_string(actual.size()) + " entries and the buffer expected "
-      + std::to_string(expected.size());
+    return "Expected " + std::to_string(expected.size()) + " entries in the buffer, got "
+      + std::to_string(actual.size());
   }
   const double tolerance       = tarch::testing::getToleranceInUnitsInTheLastPlace(expected);
   std::size_t  differences     = 0;
@@ -1021,11 +917,6 @@ tarch::testing::checkNumericalBuffersEquals(
   return description.str();
 }
 
-/**
- * Appends the description of a failed check to the running unit test. The description lists the
- * open blocks, the location, the statement, the details and one line per expression of names with
- * its value, except for an expression that spells its own value, such as a literal.
- */
 void
 tarch::testing::recordFailure(
   const std::source_location&     location,

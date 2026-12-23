@@ -3,7 +3,7 @@
 
 
 class Scenario:
-    """A term hook returns ``True`` for a function the project defines, a C++ body or ``None``."""
+    """Defines the initial and boundary conditions of one scenario."""
 
     _equation = None
     _dimensions = 2

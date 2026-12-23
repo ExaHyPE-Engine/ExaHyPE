@@ -307,10 +307,6 @@ namespace {
     }
   };
 
-  /**
-   * Copies the entries of one team into the team scratch and writes twice the mirrored entries
-   * back. Every entry passes through the scratch of another thread.
-   */
   struct MirrorThroughTeamScratch final {
     double* values{nullptr};
     int     teamSize{0};
@@ -332,9 +328,6 @@ namespace {
     }
   };
 
-  /**
-   * Adds the one-based index of every thread of one team to the accumulator of the team.
-   */
   struct AddThreadIndicesPerTeam final {
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
       [[maybe_unused]] const int           team,
@@ -346,11 +339,6 @@ namespace {
     }
   };
 
-  /**
-   * Writes the result of two votes of a team for every thread of the team. Thread team % threads of
-   * an even team votes true in the vote of any thread. Thread team % threads of an odd team votes
-   * false in the vote of every thread.
-   */
   struct VoteInTeam final {
     int* anyThreadVotes{nullptr};
     int* everyThreadVotes{nullptr};
@@ -371,10 +359,6 @@ namespace {
     }
   };
 
-  /**
-   * Adds the result of a vote of any thread of the team for every thread of the team. Thread
-   * team % threads of an even team votes yes.
-   */
   struct CountVotesPerTeam final {
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
       const int                            team,
@@ -388,9 +372,6 @@ namespace {
     }
   };
 
-  /**
-   * Lowers the accumulator of the team to the number of threads the smallest team runs.
-   */
   struct LowerNumberOfThreadsPerTeam final {
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
       [[maybe_unused]] const int           team,
@@ -405,9 +386,6 @@ namespace {
     }
   };
 
-  /**
-   * Raises the accumulator of the team to the number of threads the largest team runs.
-   */
   struct RaiseNumberOfThreadsPerTeam final {
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
       [[maybe_unused]] const int           team,
@@ -447,9 +425,6 @@ namespace {
     return correct;
   }
 
-  /**
-   * Returns whether every entry equals twice the initial value of its mirror entry within its team.
-   */
   bool everyTeamStoresTwiceTheMirroredSequence(
     const std::span<const double> values,
     const int                     numberOfTeams,
@@ -465,10 +440,6 @@ namespace {
     return correct;
   }
 
-  /**
-   * Returns the entries of a device array after launch wrote into it. Every entry starts as its index
-   * plus one.
-   */
   template <typename Launch>
   std::vector<double> getEntriesAfterTheLaunch(const int numberOfEntries, Launch&& launch) {
     double* const       data = tarch::allocateMemory<double>(numberOfEntries, tarch::MemoryLocation::Device);
@@ -664,7 +635,7 @@ UNIT_TEST("A team barrier makes the writes of every team member visible to the o
 }
 
 UNIT_TEST("Every thread of a team of two warps receives the result of the votes of all threads of its team") {
-  GIVEN("Six teams of two warps and one device array of votes per vote for every thread of every team") {
+  GIVEN("Six teams of two warps and two device arrays with one vote for every thread of every team") {
     constexpr int NumberOfTeams    = 6;
     const int     threads          = tarch::accelerator::getTeamThreads(2 * tarch::accelerator::ThreadsPerWarp);
     const int     numberOfVotes    = NumberOfTeams * threads;
@@ -681,7 +652,7 @@ UNIT_TEST("Every thread of a team of two warps receives the result of the votes 
       tarch::copyFrom(anyThreadVotes, hostAnyThreadVotes.data(), numberOfVotes, tarch::MemoryLocation::Device);
       tarch::copyFrom(everyThreadVotes, hostEveryThreadVotes.data(), numberOfVotes, tarch::MemoryLocation::Device);
 
-      THEN("Every thread of an even team receives one, of an odd team zero and the sum counts the even teams") {
+      THEN("Every thread of an even team receives one, of an odd team zero and the sum counts the ones") {
         for (int vote = 0; vote < numberOfVotes; vote++) {
           const int expected = (vote / threads) % 2 == 0 ? 1 : 0;
           VALIDATE_EQUALS(hostAnyThreadVotes[vote], expected, vote, threads);
@@ -935,7 +906,7 @@ UNIT_TEST("A custom reduction over teams finds the largest entry of a device arr
     }
     tarch::copyTo(data, hostValues.data(), NumberOfEntries, tarch::MemoryLocation::Device);
 
-    WHEN("Every team raises the two maxima to the largest entry of its range and to its largest mirror") {
+    WHEN("Every team reduces its range to the largest entry and the largest mirror") {
       TwoMaxima result{0.0, 0.0};
       tarch::accelerator::parallelReduce(
         tarch::accelerator::TeamRange(NumberOfTeams),
@@ -1044,7 +1015,7 @@ UNIT_TEST("A reduction over every team returns the sum of the one-based thread i
   }
 }
 
-UNIT_TEST("Every team of a launch with TeamRange::BackendDefault runs at least DefaultThreadsPerTeam threads") {
+UNIT_TEST("Every team of a launch that asks for the default team size runs at least the default number of threads") {
   GIVEN("Five teams of the default team size") {
     constexpr int NumberOfTeams = 5;
 
@@ -1056,15 +1027,15 @@ UNIT_TEST("Every team of a launch with TeamRange::BackendDefault runs at least D
         tarch::accelerator::Min<int>{fewestThreads}
       );
 
-      THEN("The smallest team runs at least DefaultThreadsPerTeam threads") {
+      THEN("The smallest team runs at least the default number of threads per team") {
         VALIDATE(fewestThreads >= tarch::accelerator::DefaultThreadsPerTeam, fewestThreads);
       }
     }
   }
 }
 
-UNIT_TEST("Every team of a launch that asks for more threads than DefaultThreadsPerTeam runs DefaultThreadsPerTeam") {
-  GIVEN("Six teams that ask for four times DefaultThreadsPerTeam threads") {
+UNIT_TEST("A launch that asks for more threads per team than the default team size runs teams of the default size") {
+  GIVEN("Six teams that ask for four times the default number of threads per team") {
     constexpr int                       NumberOfTeams    = 6;
     constexpr int                       RequestedThreads = 4 * tarch::accelerator::DefaultThreadsPerTeam;
     const tarch::accelerator::TeamRange range(
@@ -1073,7 +1044,7 @@ UNIT_TEST("Every team of a launch that asks for more threads than DefaultThreads
       tarch::accelerator::TeamRange::BackendDefault
     );
 
-    WHEN("Two reductions lower and raise their results to the number of threads of every team") {
+    WHEN("Two reductions find the number of threads of the smallest and of the largest team") {
       int fewestThreads = std::numeric_limits<int>::max();
       int mostThreads   = 0;
       tarch::accelerator::parallelReduce(
@@ -1087,7 +1058,7 @@ UNIT_TEST("Every team of a launch that asks for more threads than DefaultThreads
         tarch::accelerator::Max<int>{mostThreads}
       );
 
-      THEN("The smallest and the largest team run DefaultThreadsPerTeam threads") {
+      THEN("The smallest and the largest team run the default number of threads per team") {
         VALIDATE_EQUALS(fewestThreads, tarch::accelerator::DefaultThreadsPerTeam, RequestedThreads);
         VALIDATE_EQUALS(mostThreads, tarch::accelerator::DefaultThreadsPerTeam, RequestedThreads);
       }
@@ -1095,7 +1066,7 @@ UNIT_TEST("Every team of a launch that asks for more threads than DefaultThreads
   }
 }
 
-UNIT_TEST("A team launch with requested threads and scratch runs getTeamThreads() threads and mirrors through it") {
+UNIT_TEST("A team launch with requested threads and scratch runs the granted threads and mirrors through the scratch") {
   GIVEN("A launch of six teams that requests 40 threads and the scratch of eight entries per team") {
     constexpr int                       NumberOfTeams    = 6;
     constexpr int                       RequestedThreads = 40;
@@ -1118,7 +1089,7 @@ UNIT_TEST("A team launch with requested threads and scratch runs getTeamThreads(
         tarch::accelerator::Max<int>{mostThreads}
       );
 
-      THEN("Every team runs getTeamThreads() of the requested threads") {
+      THEN("Every team runs the number of threads that the backend grants for the request") {
         VALIDATE_EQUALS(fewestThreads, expectedThreads, RequestedThreads);
         VALIDATE_EQUALS(mostThreads, expectedThreads, RequestedThreads);
       }
@@ -1137,7 +1108,7 @@ UNIT_TEST("A team launch with requested threads and scratch runs getTeamThreads(
   }
 }
 
-UNIT_TEST("Every team reads back through its scratch of TeamScratchBytes what its threads wrote there") {
+UNIT_TEST("Every team reads back through its default scratch what its threads wrote there") {
   GIVEN("Eight teams of eight entries of a device array") {
     constexpr int NumberOfTeams = 8;
     constexpr int TeamSize      = 8;
@@ -1162,14 +1133,14 @@ UNIT_TEST("The device runs at least the threads of one default team at once") {
   GIVEN("The number of threads that the device runs at once") {
     const int threads = tarch::accelerator::Device::getInstance().getNumberOfConcurrentThreads();
 
-    THEN("The device runs at least DefaultThreadsPerTeam threads at once") {
+    THEN("The device runs at least the default number of threads per team at once") {
       VALIDATE(threads >= tarch::accelerator::DefaultThreadsPerTeam, threads);
     }
   }
 }
 
 UNIT_TEST("The number of host tasks follows the time per item within the bounds per thread and per item") {
-  GIVEN("Four threads, 1000 items and the time per item that fills 30 tasks of MinimumSecondsPerHostTask") {
+  GIVEN("Four threads, 1000 items and the time per item that fills 30 tasks of the minimum task duration") {
     constexpr int    Threads            = 4;
     constexpr int    Items              = 1000;
     constexpr int    TasksOfMinimumWork = 30;
@@ -1185,18 +1156,18 @@ UNIT_TEST("The number of host tasks follows the time per item within the bounds 
       const int tasksOfFewItems     = tarch::accelerator::getNumberOfHostTasks(Threads / 2, Threads, 0.0);
       const int tasksOfNoItem       = tarch::accelerator::getNumberOfHostTasks(0, Threads, 0.0);
 
-      THEN("Instant items receive one task per thread and timed items tasks of MinimumSecondsPerHostTask") {
+      THEN("Instant items receive one task per thread and timed items tasks of the minimum task duration") {
         VALIDATE_EQUALS(tasksOfInstantItems, Threads);
         VALIDATE_EQUALS(tasksOfTimedItems, TasksOfMinimumWork);
       }
 
-      THEN("Slow items receive MaximumHostTasksPerThread tasks per thread and every loop at most one task per item") {
+      THEN("Slow items receive the maximum number of tasks per thread and every loop at most one task per item") {
         VALIDATE_EQUALS(tasksOfSlowItems, MostTasks);
         VALIDATE_EQUALS(tasksOfFewSlowItems, MostTasks / 2);
         VALIDATE_EQUALS(tasksOfFewItems, Threads / 2);
       }
 
-      THEN("A loop without items gets one task") { VALIDATE_EQUALS(tasksOfNoItem, 1); }
+      THEN("A loop of zero items gets one task") { VALIDATE_EQUALS(tasksOfNoItem, 1); }
     }
   }
 }
@@ -1244,7 +1215,7 @@ UNIT_TEST("Every call of a host reduction merges the sums of its blocks in block
 }
 #endif
 
-UNIT_TEST("After waitForDevice() the host reads every value that a loop wrote into pinned memory") {
+UNIT_TEST("After a wait for the device the host reads every value that a loop wrote into pinned memory") {
   GIVEN("A pinned array of 64 entries of minus one") {
     auto* const data = tarch::allocateMemory<double>(NumberOfEntries, tarch::MemoryLocation::Pinned);
     for (int index = 0; index < NumberOfEntries; index++) {

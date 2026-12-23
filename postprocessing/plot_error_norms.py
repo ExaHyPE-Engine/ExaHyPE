@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import argparse
 import shutil
 
@@ -53,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI})",
+        help=f"Resolution in dots per inch (default: {DEFAULT_DPI})",
     )
     parser.add_argument(
         "--title",
@@ -85,24 +84,32 @@ def _load_csv(path: Path) -> dict[str, np.ndarray]:
     try:
         header, rows = read_error_norms(str(path))
     except OSError as exc:
-        raise SystemExit(f"ERROR: Failed to read CSV file {path}: {exc}") from exc
+        raise SystemExit(
+            f"Terminated because the file '{path}' cannot be opened ({exc})"
+        ) from exc
     if tuple(header) != COLUMNS:
         raise SystemExit(
-            "ERROR: Unexpected CSV header in "
-            f"{path}. Expected {COLUMNS}, got {tuple(header)}"
+            f"Terminated because the file '{path}' starts with the header {tuple(header)}. "
+            f"Pass a file with the header {COLUMNS}"
         )
 
     measurements = [row for row in rows if any(field.strip() for field in row)]
     if not measurements:
-        raise SystemExit(f"ERROR: The CSV file {path} needs at least one data row")
+        raise SystemExit(
+            f"Terminated because the file '{path}' contains 0 data rows. "
+            "Add at least one data row to it"
+        )
     if any(len(row) != len(COLUMNS) for row in measurements):
-        raise SystemExit(f"ERROR: CSV file contains malformed rows: {path}")
+        raise SystemExit(
+            f"Terminated because the rows of the file '{path}' differ in length"
+        )
 
     try:
         values = np.asarray(measurements, dtype=float)
     except ValueError as exc:
         raise SystemExit(
-            f"ERROR: CSV file contains non-numeric values: {path}"
+            f"Terminated because the file '{path}' contains a value that is not a "
+            f"number ({exc})"
         ) from exc
 
     order = np.argsort(values[:, 0], kind="stable")
@@ -131,8 +138,8 @@ def _positive_series(values: np.ndarray, label: str) -> np.ndarray:
     positive_values = values[values > 0.0]
     if positive_values.size == 0:
         raise SystemExit(
-            f"ERROR: Cannot plot {label} on a logarithmic axis because all values are "
-            "non-positive"
+            f"Terminated because every value of the {label} is zero or negative and the "
+            "logarithmic axis cannot show it"
         )
 
     floor = max(np.finfo(float).tiny, positive_values.min() * 0.5)
@@ -204,8 +211,8 @@ def _configure_pgf():
             return
 
     raise SystemExit(
-        "ERROR: The PGF export needs a supported TeX engine. "
-        "Install one of xelatex, lualatex, or pdflatex"
+        "Terminated because xelatex, lualatex and pdflatex cannot be found. "
+        "Install one of them for the PGF export"
     )
 
 
@@ -228,8 +235,8 @@ def _write_outputs(
         figure.savefig(pgf_path, bbox_inches="tight")
     except Exception as exc:
         raise SystemExit(
-            "ERROR: Failed to write PGF output. A TeX-compatible Matplotlib PGF "
-            f"setup has to be available. Original error: {exc}"
+            f"Terminated because the file '{pgf_path}' cannot be written ({exc}). "
+            "Check the TeX installation"
         ) from exc
 
     print(f"Wrote PGF: {pgf_path.resolve()}")
@@ -240,10 +247,12 @@ def main():
 
     csv_path = Path(args.csv_path)
     if not csv_path.is_file():
-        raise SystemExit(f"ERROR: Input CSV file not found: {csv_path}")
+        raise SystemExit(f"Terminated because the file '{csv_path}' cannot be found")
 
     if args.dpi <= 0:
-        raise SystemExit("ERROR: --dpi must be a positive integer")
+        raise SystemExit(
+            f"Terminated because the value of --dpi is {args.dpi}. Pass a positive integer"
+        )
 
     data = _load_csv(csv_path)
     png_path = _resolve_output_path(csv_path, args.output)

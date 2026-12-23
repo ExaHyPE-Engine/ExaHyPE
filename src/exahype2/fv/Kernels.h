@@ -13,9 +13,7 @@
 
 /**
  * @file
- * The loop functors a finite-volume solver runs over the cells, the faces and the level jumps of
- * the cell connectivity. Every loop body calls functions of exahype2::fv::FiniteVolumeScheme on the
- * patch or face of its work item.
+ * Defines the loops of a finite-volume solver over the cells, the faces and the level jumps.
  */
 TARGET_DECLARE
 namespace exahype2::fv {
@@ -52,10 +50,6 @@ namespace exahype2::fv {
   struct PatchTransfer;
 } // namespace exahype2::fv
 
-/**
- * Fills the outer half of every listed boundary face through the boundary conditions. The launch
- * runs one thread per volume of a layer of every listed face.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::ApplyBoundaryConditions final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
@@ -70,9 +64,6 @@ struct exahype2::fv::ApplyBoundaryConditions final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Fills the coarse-side halves of the fine faces of a level jump from its coarse face.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::InterpolateHaloHalves final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
@@ -84,9 +75,6 @@ struct exahype2::fv::InterpolateHaloHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Fills the coarse-side halves of the fine faces of a level jump with copies of its coarse face.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::InjectHaloHalves final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
@@ -98,9 +86,6 @@ struct exahype2::fv::InjectHaloHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Fills the fine-side half of the coarse face of a level jump from its fine faces.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::RestrictHaloHalves final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
@@ -112,10 +97,6 @@ struct exahype2::fv::RestrictHaloHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Copies the boundary layers of the patch of every cell into the halves of its faces that the
- * cell writes. The launch runs one team per cell and one thread per value of one half.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::ProjectPatchesOntoFaces final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
@@ -129,10 +110,6 @@ struct exahype2::fv::ProjectPatchesOntoFaces final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, tarch::accelerator::TeamHandle team) const;
 };
 
-/**
- * Advances the patch of every listed cell in place and reduces the largest wave speed. One team
- * advances one cell with one thread per volume on a device and with one thread on the host.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::UpdatePatches final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
@@ -196,10 +173,6 @@ struct exahype2::fv::MeasurePatchErrors final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Fills patches of the new grid from source, the pool of the old grid, during a regrid. Every work
- * item fills one volume of a patch.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::fv::PatchTransfer final {
   using Kernel   = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;

@@ -1,4 +1,4 @@
-// This file is part of the Peano project. For conditions of distribution and
+// This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 {%- if HAS_ARRAY_RUNTIME_PARAMETERS %}
@@ -14,10 +14,6 @@ namespace {{NAMESPACE | join("::")}} {
   struct RuntimeParameters;
 } // namespace {{NAMESPACE | join("::")}}
 
-/**
- * Stores the parameters that the configuration file and the command line set. Every PDE term
- * receives them as its last argument. A string parameter points to characters in static storage.
- */
 struct {{NAMESPACE | join("::")}}::RuntimeParameters final {
   double maxAdmissiblePatchSize{0.0};
   double minAdmissiblePatchSize{0.0};

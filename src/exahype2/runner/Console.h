@@ -24,9 +24,6 @@ namespace exahype2::runner {
   void writeToLog(const std::string& line);
 } // namespace exahype2::runner
 
-/**
- * Renders numbers, sizes and durations for the reports.
- */
 struct exahype2::runner::Format {
   static std::string getScientific(double value);
   static std::string getMemory(unsigned long long bytes);
@@ -40,9 +37,6 @@ struct exahype2::runner::Format {
   static INLINE_METHOD std::string getNumber(const T& value);
 };
 
-/**
- * Groups entries by section and aligns the labels of every section in one column.
- */
 class exahype2::runner::Table final {
 public:
   void add(const std::string& section, const std::string& label, const std::string& value);
@@ -59,10 +53,6 @@ private:
   Section& getSection(const std::string& title);
 };
 
-/**
- * Writes the report lines inside a frame of thin lines. The first line or rule opens the frame
- * and close() closes it.
- */
 class exahype2::runner::Report final {
 public:
   using Writer = std::function<void(const std::string& line)>;

@@ -116,7 +116,7 @@ UNIT_TEST("The volume centres of the unit interval lie at odd multiples of half 
   GIVEN("The unit interval divided into the four volumes of a patch axis") {
     constexpr std::size_t NumberOfVolumesPerAxis = NumberOfDOFsPerAxis;
 
-    WHEN("The function getVolumeCentresInUnitInterval() returns the centres of the volumes") {
+    WHEN("The centres of the volumes are computed") {
       static constexpr auto Centres = exahype2::getVolumeCentresInUnitInterval<NumberOfVolumesPerAxis>();
 
       THEN("Every centre lies at an odd multiple of half the volume width") {
@@ -133,7 +133,7 @@ UNIT_TEST("A constant field has zero detail in double and in single precision") 
     const std::vector<double> patch(NumberOfVolumes, 1.0);
     const std::vector<float>  singlePrecisionPatch(NumberOfVolumes, 1.0F);
 
-    WHEN("The function computeMultiresolutionDetail() evaluates both patches") {
+    WHEN("The detail criterion evaluates both patches") {
       const double detail                = getDetailOf(patch);
       const double singlePrecisionDetail = exahype2::computeMultiresolutionDetail(
         singlePrecisionPatch.data(),
@@ -161,7 +161,7 @@ UNIT_TEST("An affine field has zero detail") {
       patch[peano4::dLinearised(counter, NumberOfDOFsPerAxis)] = value;
     });
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch") {
+    WHEN("The detail criterion evaluates the patch") {
       const double detail = getDetailOf(patch);
 
       THEN("The detail is zero") { VALIDATE_NUMERICAL_EQUALS(detail, 0.0); }
@@ -169,7 +169,7 @@ UNIT_TEST("An affine field has zero detail") {
   }
 }
 
-UNIT_TEST("A jump between two halves of the patch has a detail far above the one of a ramp over the same values") {
+UNIT_TEST("A jump between two halves of the patch has a detail far above the one of a ramp along the same axis") {
   GIVEN("A patch that jumps from one to two halfway along the first axis and a ramp along the same axis") {
     std::vector<double> step(NumberOfVolumes);
     std::vector<double> ramp(NumberOfVolumes);
@@ -179,7 +179,7 @@ UNIT_TEST("A jump between two halves of the patch has a detail far above the one
       ramp[linearised]     = 1.0 + getVolumeCoordinate(counter(0));
     });
 
-    WHEN("The function computeMultiresolutionDetail() evaluates both patches") {
+    WHEN("The detail criterion evaluates both patches") {
       const double stepDetail = getDetailOf(step);
       const double rampDetail = getDetailOf(ramp);
 
@@ -192,7 +192,7 @@ UNIT_TEST("A jump between two halves of the patch has a detail far above the one
 }
 
 UNIT_TEST("Every reflection and axis swap of a patch yields the bitwise-identical detail for both node layouts") {
-  GIVEN("A patch without symmetry and two node layouts, the volume centres and the Lobatto nodes") {
+  GIVEN("An asymmetric patch and two node layouts, the volume centres and the Lobatto nodes") {
     const std::vector<double>   patch = getAsymmetricPatch();
     static constexpr std::array NodeLayouts{VolumeCentres, LobattoNodes};
 
@@ -253,20 +253,20 @@ UNIT_TEST("A NaN or an infinite value in a patch yields an infinite detail") {
   GIVEN("A patch of the value one") {
     std::vector<double> patch(NumberOfVolumes, 1.0);
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch") {
+    WHEN("The detail criterion evaluates the patch") {
       const double detail = getDetailOf(patch);
 
       THEN("The detail is zero") { VALIDATE_NUMERICAL_EQUALS(detail, 0.0); }
     }
 
-    WHEN("A NaN overwrites the middle volume and computeMultiresolutionDetail() evaluates the patch") {
+    WHEN("A NaN overwrites the middle volume and the detail criterion evaluates the patch") {
       patch[NumberOfVolumes / 2] = std::numeric_limits<double>::quiet_NaN();
       const double detail        = getDetailOf(patch);
 
       THEN("The detail is infinite") { VALIDATE(std::isinf(detail)); }
     }
 
-    WHEN("An infinite value overwrites the middle volume and computeMultiresolutionDetail() evaluates the patch") {
+    WHEN("An infinite value overwrites the middle volume and the detail criterion evaluates the patch") {
       patch[NumberOfVolumes / 2] = std::numeric_limits<double>::infinity();
       const double detail        = getDetailOf(patch);
 
@@ -286,7 +286,7 @@ UNIT_TEST("A field affine in the Lobatto nodes fits exactly with these nodes and
       patch[peano4::dLinearised(node, NumberOfDOFsPerAxis)] = value;
     });
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch with both node layouts") {
+    WHEN("The detail criterion evaluates the patch with both node layouts") {
       const double detailAtTheLobattoNodes =
         exahype2::computeMultiresolutionDetail(patch.data(), LobattoNodes, 1, getValueOf);
       const double detailAtTheVolumeCentres = getDetailOf(patch);
@@ -299,7 +299,7 @@ UNIT_TEST("A field affine in the Lobatto nodes fits exactly with these nodes and
   }
 }
 
-UNIT_TEST("The indicator reads one unknown of an AoS patch and the other unknowns leave the detail unchanged") {
+UNIT_TEST("The indicator reads one of several unknowns per volume and the other unknowns leave the detail unchanged") {
   GIVEN("A patch whose three unknowns store a jump, an affine field and a quadratic field") {
     constexpr int       NumberOfUnknowns = 3;
     std::vector<double> patch(static_cast<std::size_t>(NumberOfVolumes) * NumberOfUnknowns, 0.0);
@@ -336,7 +336,7 @@ UNIT_TEST("A patch of one node has zero detail") {
   GIVEN("A patch of the one value 42") {
     constexpr double SingleValue = 42.0;
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch at its one volume centre") {
+    WHEN("The detail criterion evaluates the patch at its one volume centre") {
       const double detail = exahype2::computeMultiresolutionDetail(
         &SingleValue,
         exahype2::getVolumeCentresInUnitInterval<1>(),
@@ -358,7 +358,7 @@ UNIT_TEST("The command of a detail refines above eps, erases below eps over the 
     constexpr double SmallDetail        = 1.0e-4;
     constexpr double ZeroDetail         = 0.0;
 
-    WHEN("The function getRefinementCommandFromDetail() derives the command of every detail") {
+    WHEN("The detail criterion derives the command of every detail") {
       const exahype2::RefinementCommand commandAboveEps =
         exahype2::getRefinementCommandFromDetail(DetailAboveEps, Eps, CoarsenSafetyFactor);
       const exahype2::RefinementCommand commandAtEps =
@@ -384,14 +384,14 @@ UNIT_TEST("The command of a detail refines above eps, erases below eps over the 
   }
 }
 
-UNIT_TEST("The function refineOnDetail() keeps a null patch, erases an affine patch and refines a pressure jump") {
+UNIT_TEST("The detail criterion keeps a null patch, erases an affine patch and refines a pressure jump") {
   GIVEN("A null patch, a smooth patch and a patch with a pressure jump in double and in single precision") {
     const double* const       nullPatch   = nullptr;
     const std::vector<double> smoothPatch = getSmoothPatch();
     const std::vector<double> jumpPatch   = getPatchWithAPressureJump();
     const std::vector<float>  singlePrecisionPatch(jumpPatch.begin(), jumpPatch.end());
 
-    WHEN("The function refineOnDetail() evaluates every patch with the density or with the density and the pressure") {
+    WHEN("The detail criterion evaluates every patch with the density or with the density and the pressure") {
       const exahype2::RefinementCommand commandOfTheNullPatch = exahype2::refineOnDetail(
         nullPatch,
         VolumeCentres,
@@ -474,7 +474,7 @@ UNIT_TEST("A device kernel derives the same refinement commands from patches in 
 }
 
 UNIT_TEST("A device kernel derives the bitwise-identical detail from a patch and from its first two axes swapped") {
-  GIVEN("A patch without symmetry and the same patch with its first two axes swapped in device memory") {
+  GIVEN("An asymmetric patch and the same patch with its first two axes swapped in device memory") {
     constexpr int             NumberOfPatches = 2;
     const std::vector<double> patch           = getAsymmetricPatch();
     std::vector<double>       patches(NumberOfPatches * NumberOfVolumes);

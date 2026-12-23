@@ -9,8 +9,8 @@
 #include "tarch/accelerator/accelerator.h"
 
 namespace tarch {
-  // An assertion message can call the function that contains the assertion. GCC reports the
-  // assertion lambda of such a function as infinite recursion if triggerAssertion() is [[noreturn]].
+  // Omits the noreturn attribute, because GCC reports a function as infinite recursion when its assertion message calls
+  // it and the failure handler never returns.
   /*[[noreturn]]*/ void triggerAssertion(const std::string& assertionMessage);
 } // namespace tarch
 
@@ -18,32 +18,27 @@ namespace tarch {
 #define TARCH_ASSERTION_STRINGIFY(x) TARCH_ASSERTION_STRINGIFY_IMPLEMENTATION(x)
 
 #if defined(__INTEL_LLVM_COMPILER)
-// The compiler icpx miscompiles or crashes on an OpenMP region at -O0 if a path of the region ends
-// in __builtin_unreachable().
+// Leaves the marker empty, because the Intel compiler miscompiles or crashes on an OpenMP region without optimisation
+// if a path of the region ends in an unreachable marker.
 #define TARCH_ASSERTION_UNREACHABLE
 #elif defined(__NVCOMPILER)
-// The compiler nvc++ 26.9 at -O2 reads a wrong array entry in a loop body that inlines several
-// assertions whose failed branch never returns.
+// Leaves the marker empty, because nvc++ 26.9 at -O2 miscompiles a loop body that inlines several assertions whose
+// failed branch never returns.
 #define TARCH_ASSERTION_UNREACHABLE
 #else
-// GCC reports out-of-bounds accesses on the path after a failed assertion unless the host branch
-// ends with __builtin_unreachable().
+// Ends the host branch in an unreachable marker, because GCC reports out-of-bounds accesses on the path after a failed
+// assertion otherwise.
 #define TARCH_ASSERTION_UNREACHABLE __builtin_unreachable();
 #endif
 
-/**
- * Terminates the program when `expr` is false and prints the file, the line, `expr` and the
- * parameters after `expr`. The device branch prints the names of these parameters only. The host
- * branch builds its message in a lambda to permit this macro in a constexpr function.
- */
 // clang-format off
 #define ASSERTION(expr, ...) \
   if (not static_cast<bool>(expr)) { \
     COMPILE_IF_ON_HOST( \
       [&]() __attribute__((noinline)) { \
         std::ostringstream assertionMessage; \
-        assertionMessage << std::scientific << std::setprecision(20) << "Assertion in file " << __FILE__ << ", line " \
-                         << __LINE__ << " failed: " << #expr; \
+        assertionMessage << std::scientific << std::setprecision(20) << "Terminated because the assertion in file " \
+                         << __FILE__ << ", line " << __LINE__ << " failed: " << #expr; \
         auto assertionAppendParameters = \
           [&](const auto&... parameters) { \
             if constexpr (sizeof...(parameters) > 0) { \
@@ -64,7 +59,7 @@ namespace tarch {
     ) \
     COMPILE_IF_ON_DEVICE( \
       tarch::accelerator::abort( \
-        "Assertion in file " __FILE__ \
+        "Terminated because the assertion in file " __FILE__ \
         ", line " TARCH_ASSERTION_STRINGIFY(__LINE__) " failed: " #expr \
         "\n" __VA_OPT__("  Parameters: " #__VA_ARGS__ "\n") \
       ); \

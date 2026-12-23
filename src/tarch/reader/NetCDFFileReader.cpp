@@ -6,9 +6,6 @@
 
 #include <netcdf.h>
 
-/**
- * Returns the id of the opened netCDF file, or -1 on failure.
- */
 int
 tarch::reader::NetCDFFileReader::open(const std::string& filename) {
   int ncid = -1;
@@ -26,9 +23,6 @@ tarch::reader::NetCDFFileReader::close(const int ncid) {
   return 0;
 }
 
-/**
- * Returns the length of the dimension key, or 0 on failure.
- */
 std::size_t
 tarch::reader::NetCDFFileReader::getDimension(const int ncid, const char* const key) {
   int         dimensionId = -1;
@@ -42,10 +36,6 @@ tarch::reader::NetCDFFileReader::getDimension(const int ncid, const char* const 
   return length;
 }
 
-/**
- * Copies every value of the variable key into values. The caller provides room for all of them.
- * Returns 0, or -1 on failure.
- */
 int
 tarch::reader::NetCDFFileReader::readVariable(const int ncid, const char* const key, double* const values) {
   int variableId = -1;

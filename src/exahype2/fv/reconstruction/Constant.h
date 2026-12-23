@@ -8,14 +8,16 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace exahype2::fv::reconstruction
+ *
+ * Contains the constant and the limited linear reconstruction of the volumes of a patch.
+ */
 namespace exahype2::fv::reconstruction {
   struct Constant;
 } // namespace exahype2::fv::reconstruction
 
 TARGET_DECLARE
-/**
- * Piecewise-constant reconstruction. The scheme is the first-order Godunov scheme.
- */
 struct exahype2::fv::reconstruction::Constant final {
   static constexpr int HaloSize = 1;
 

@@ -12,12 +12,11 @@ namespace tarch::accelerator {
 } // namespace tarch::accelerator
 
 /**
- * Owns trivially copyable elements in one memory location. Host code dereferences host-accessible
- * storage only. allocate() places the elements on the device that is current at the call.
+ * Allocates an array on the CPU or the GPU and frees it at the end of its lifetime.
  */
 template <typename T>
 class tarch::accelerator::Buffer final {
-  static_assert(std::is_trivially_copyable_v<T>, "A buffer stores trivially copyable values only");
+  static_assert(std::is_trivially_copyable_v<T>, "Expected trivially copyable values in a buffer");
 
 public:
   Buffer()                                           = default;

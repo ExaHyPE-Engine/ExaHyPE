@@ -1,10 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Returns whether a state is finite, has a non-negative height and is at rest when dry. A dry state
- * may keep a momentum up to a rounding tolerance of the momentum scale of the dry height.
- */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
@@ -39,11 +35,6 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
   return true;
 }
 
-/**
- * Returns whether every state of a cell is admissible and its friction stays integrable. For a wet,
- * moving state, the turbulent-friction stiffness times the cell size stays below
- * maxFrictionToWaveSpeedRatio times the wave speed.
- */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
@@ -101,11 +92,6 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
   return true;
 }
 
-/**
- * Returns whether the largest second difference of the nodal heights stays below maxCurvatureRatio
- * times the height span of the cell. A single spiked node often precedes an unphysical state. A cell
- * that is dry at every node passes.
- */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D(
@@ -162,9 +148,6 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
   return maxCurvature <= maxCurvatureRatio * localHeightScale;
 }
 
-/**
- * Maps one state to the height and momentum observables the DMP tracks.
- */
 template <class Shortcuts, typename ObservableT, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(
@@ -176,11 +159,6 @@ applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(
   observables[2] = static_cast<ObservableT>(Q[Shortcuts::hu + 1]);
 }
 
-/**
- * Returns the DMP relaxation of an observable, at least the dry height for the height and the dry
- * momentum scale for a momentum. Rounding noise at the wet-dry front then cannot trigger the
- * maximum principle.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
   const int                                                   observable,

@@ -1,9 +1,6 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Returns whether location places data in the memory of a GPU in this build.
- */
 INLINE_METHOD bool
 tarch::isGPUMemory([[maybe_unused]] const tarch::MemoryLocation location) {
 #if defined(PEANO_WITH_GPU_BACKEND)
@@ -13,9 +10,6 @@ tarch::isGPUMemory([[maybe_unused]] const tarch::MemoryLocation location) {
 #endif
 }
 
-/**
- * Returns the bytes as device bytes if the location is a GPU in this build, else as host bytes.
- */
 INLINE_METHOD tarch::AllocatedBytes
 tarch::AllocatedBytes::in(const tarch::MemoryLocation location, const std::size_t bytes) {
   return tarch::isGPUMemory(location) ? AllocatedBytes{0, bytes} : AllocatedBytes{bytes, 0};

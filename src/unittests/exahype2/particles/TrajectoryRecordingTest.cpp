@@ -101,7 +101,7 @@ UNIT_TEST("A snapshot due on the rank that owns the particle is due on every ran
       const bool isDueAfterTheTimeDelta =
         exahype2::particles::isSnapshotDueOnSomeRank(particles, 0.65, 0.0, 1.0, database);
 
-      THEN("The ranks own one particle and a snapshot is due at 0.5 and 0.65 only and locally on its rank") {
+      THEN("The ranks own one particle and a snapshot is due only at 0.5 and 0.65 and locally on its rank") {
         VALIDATE_EQUALS(particles.getGlobalNumberOfParticles(), 1);
         VALIDATE_EQUALS(isDueOutsideTheWindow, false);
         VALIDATE_EQUALS(isDueInsideTheWindow, true);

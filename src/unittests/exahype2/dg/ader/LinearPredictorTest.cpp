@@ -66,7 +66,7 @@ namespace {
   };
 
   /**
-   * Every Taylor step keeps the auxiliary variable and evaluates the same flux.
+   * Evaluates the same flux in every Taylor step, because the predictor leaves the auxiliary variables unchanged.
    */
   struct AuxiliaryFluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -173,9 +173,6 @@ namespace {
   struct AuxiliaryFluxPointSourceSolver final : StubLayout, AuxiliaryFluxTerm, PointSourceTerm {};
   struct FullSolver final : StubLayout, FluxTerm, ProductTerm, MaterialTerm, SourceTerm, PointSourceTerm {};
 
-  /**
-   * A linear system that transports a profile along the first axis and lets it grow.
-   */
   struct ProfileSolver final : StubLayout, RiemannSolverTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       const double* NOALIAS const                                   state,
@@ -274,17 +271,13 @@ namespace {
     }
   }
 
-  /**
-   * Returns one lane of a node of the padded state that stores the cell state: The cell state in a
-   * data lane and zero in a padding lane.
-   */
   double getPaddedEntry(const double (&cellState)[CellStateSize], const int cellNode, const int lane) {
     return (lane < NumberOfData) ? cellState[cellNode * NumberOfData + lane] : 0.0;
   }
 
   /**
-   * Returns the distances of a node from the lower corner of the cell summed over the axes, a
-   * function whose derivative along every axis is one.
+   * Sums the distances of a node from the lower corner of the cell over the axes, so the derivative along every axis is
+   * one.
    */
   double getCoordinateSum(const Tables& tables, const int cellNode) {
     const auto nodeIndex     = peano4::dDelinearised(cellNode, NodesPerAxis);
@@ -296,9 +289,6 @@ namespace {
     return coordinateSum;
   }
 
-  /**
-   * Fills the unknowns with varying values and the auxiliary variable with the coordinate sum of its node.
-   */
   void fillCellStateWithCoordinateSum(const Tables& tables, double (&cellState)[CellStateSize]) {
     fillVaryingCellState(cellState);
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
@@ -368,6 +358,7 @@ namespace {
         fluxPointers[face]  = flux[face];
       }
     }
+
     FaceBuffers(const FaceBuffers& other)            = delete;
     FaceBuffers(FaceBuffers&& other)                 = delete;
     FaceBuffers& operator=(const FaceBuffers& other) = delete;
@@ -388,9 +379,6 @@ namespace {
       + ProfileSlope * cellExtent * tables.quadraturePoints[peano4::dDelinearised(cellNode, NodesPerAxis)(0)];
   }
 
-  /**
-   * The Taylor coefficients of the profile system and the factors they enter the time average with.
-   */
   struct TaylorCoefficients final {
     double offset[NodesPerAxis][NumberOfUnknowns]{};
     double slope[NodesPerAxis][NumberOfUnknowns]{};
@@ -417,10 +405,6 @@ namespace {
     return coefficients;
   }
 
-  /**
-   * Returns the last Taylor coefficient of an unknown whose next coefficient is sourceRate times the
-   * coefficient before it plus increment.
-   */
   double getLastTaylorCoefficient(const double cellValue, const double sourceRate, const double increment) {
     double coefficient = cellValue;
     for (int order = 1; order < NodesPerAxis; order++) {
@@ -429,11 +413,6 @@ namespace {
     return coefficient;
   }
 
-  /**
-   * Returns the time average of the Taylor series of an unknown whose next coefficient is sourceRate
-   * times the coefficient before it plus increment. The coefficient of order k enters with the time
-   * step size to the power k divided by the factorial of k + 1.
-   */
   double getTimeAverageOfTaylorSeries(const double zerothCoefficient, const double sourceRate, const double increment) {
     double coefficient = zerothCoefficient;
     double factor      = 1.0;
@@ -446,9 +425,6 @@ namespace {
     return average;
   }
 
-  /**
-   * Runs the predictor of Solver on the cell at the unit position with the listed point sources.
-   */
   template <typename Solver>
   void predict(
     const Tables&       tables,
@@ -476,11 +452,6 @@ namespace {
     );
   }
 
-  /**
-   * Returns the terms of Solver at the time-averaged state in the layout of the flux block: The flux
-   * differentiated along its axis plus the nonconservative product, multiplied by the material
-   * parameter matrix.
-   */
   template <typename Solver>
   std::vector<double> getTermsOf(const Tables& tables, const double* const timeAveragedState) {
     const auto          cellCentre      = getCellCentre();
@@ -558,29 +529,16 @@ namespace {
     return terms;
   }
 
-  /**
-   * Returns the index of one lane of a node in a time sample of the point source samples.
-   */
   int getSampleIndex(const int timeSample, const int cellNode, const int lane) {
     return (timeSample * CellLayout::NodesPerCell + cellNode) * UnknownStride + lane;
   }
 
-  /**
-   * Returns the product of the basis functions of a node at the one point source of a prediction on
-   * a cell state of zeros: The first sample of the node divided by the force of table entry zero at
-   * the first time node, by the inverse quadrature weight of the node and by the inverse cell volume.
-   */
   double getBasisValueOfSample(const Tables& tables, const std::vector<double>& scratch, const int cellNode) {
     const double sample = scratch[PointSourceScratch::PointSourceOffset + getSampleIndex(0, cellNode, 0)];
     const double force  = getPointSourceForce(0, 0, getTimePositionOf(tables, 0), 0.0);
     return sample * getCellVolume() / (tables.inverseCellQuadratureWeights[cellNode] * force);
   }
 
-  /**
-   * Returns the sample of one node and lane at a time position. The sample sums the force of every
-   * listed point source times the basis function of the node at the source over the quadrature weight
-   * of the node and the cell volume. A padding lane returns zero.
-   */
   double getSampleOf(
     const Tables& tables,
     const double (&cellState)[CellStateSize],
@@ -610,10 +568,6 @@ namespace {
     return sample;
   }
 
-  /**
-   * Returns the order-th time derivative of a sample at the start of the step. The forces are
-   * linear in time.
-   */
   double getSampleDerivativeOf(
     const Tables& tables,
     const double (&cellState)[CellStateSize],
@@ -632,9 +586,6 @@ namespace {
     return 0.0;
   }
 
-  /**
-   * Puts source zero at the centre of cell one and source one on the right face of cell four.
-   */
   std::vector<double> getPointSourceLocations(const exahype2::dg::unittests::CellChain& geometry) {
     constexpr int SourceZeroCell = 1;
     constexpr int SourceOneCell  = 4;
@@ -693,10 +644,6 @@ namespace {
     }
   };
 
-  /**
-   * Runs the predictor of the cells of one team. A thread behind the last cell still calls
-   * predict() to reach the barriers of the team.
-   */
   template <typename StoragePrecision>
   struct LinearPredictorOfCell final {
     exahype2::dg::BasisTables<double> tables{};
@@ -1075,7 +1022,7 @@ UNIT_TEST("The flux of every node and axis reaches the block of that axis") {
 UNIT_TEST("A constant state adds an exactly zero nonconservative product") {
   GIVEN("Basis tables and a cell state of four thirds in every entry") {
     const Tables tables;
-    // Four thirds rounds in binary. An inexact cancellation leaves a nonzero product.
+    // Uses four thirds, because it rounds in binary and an inexact cancellation leaves a nonzero product.
     double cellState[CellStateSize];
     for (int entry = 0; entry < CellStateSize; entry++) {
       cellState[entry] = 4.0 / 3.0;
@@ -1111,7 +1058,9 @@ UNIT_TEST("A state that is linear along one axis adds the product of its exact s
         predict<ProductSolver>(tables, cellStateAlongAxis[markedAxis], faces, scratchOfMarkedAxis[markedAxis].data());
       }
 
-      THEN("The marked axis stores one plus its number times the physical slope and every other entry stores zero") {
+      THEN(
+        "The axis of the slope stores one plus its number times the physical slope and every other entry stores zero"
+      ) {
         const auto inverseCellSize = getInverseCellSize();
         for (int markedAxis = 0; markedAxis < DIMENSIONS; markedAxis++) {
           const double* const flux = scratchOfMarkedAxis[markedAxis].data() + ProductScratch::FluxOffset;
@@ -1176,7 +1125,7 @@ UNIT_TEST("The material parameter matrix multiplies the unknowns of every node a
   }
 }
 
-UNIT_TEST("A point source inside the cell raises the count by one and writes its table index") {
+UNIT_TEST("A point source inside the cell increases the count by one and writes its table index") {
   GIVEN("The unit cell, a point source at its centre and two point sources far outside") {
     const tarch::la::Vector<DIMENSIONS, double> cellCentre(0.5);
     PointSourceTable                            table;
@@ -1357,7 +1306,7 @@ UNIT_TEST("The basis functions sum to one and, weighted with the node coordinate
 }
 
 UNIT_TEST("An empty list of point sources keeps the time averages of the cell state") {
-  GIVEN("Basis tables, a varying cell state, two point sources inside the cell and samples of nine") {
+  GIVEN("Basis tables, a varying cell state, two point sources inside the cell and samples preset to nine") {
     const Tables tables;
     double       cellState[CellStateSize];
     fillVaryingCellState(cellState);
@@ -1395,7 +1344,7 @@ UNIT_TEST("An empty list of point sources keeps the time averages of the cell st
 }
 
 UNIT_TEST("The point sources inside a cell reach the samples, the Taylor coefficients and the time-averaged state") {
-  GIVEN("Basis tables, a cell state, two point sources inside the cell listed backwards and samples of nine") {
+  GIVEN("Basis tables, a cell state, two point sources inside the cell listed backwards and samples preset to nine") {
     const Tables tables;
     double       cellState[CellStateSize];
     for (int entry = 0; entry < CellStateSize; entry++) {
@@ -1495,7 +1444,7 @@ UNIT_TEST("The point sources inside a cell reach the samples, the Taylor coeffic
 
 UNIT_TEST("A time step of size zero keeps the cell state as the time average of a cell with point sources") {
   GIVEN("Basis tables, a cell state and two point sources inside the cell") {
-    static_assert(NodesPerAxis > 2, "The last Taylor coefficient has the order two or higher");
+    static_assert(NodesPerAxis > 2, "Expected a last Taylor coefficient of order two or higher");
     const Tables tables;
     double       cellState[CellStateSize];
     for (int entry = 0; entry < CellStateSize; entry++) {
@@ -1792,7 +1741,7 @@ UNIT_TEST("A solver without flux gets zero face fluxes") {
       std::vector<double> scratch(ProductScratch::Size, 0.0);
       predict<ProductSolver>(tables, cellState, faces, scratch.data());
 
-      THEN("The predictor evaluates the product only and every face flux is zero") {
+      THEN("The predictor evaluates only the product and every face flux is zero") {
         VALIDATE(not Predictor<ProductSolver>::EvaluateFlux);
         VALIDATE(Predictor<ProductSolver>::EvaluateNonconservativeProduct);
         for (int face = 0; face < peano4::FacesPerCell; face++) {

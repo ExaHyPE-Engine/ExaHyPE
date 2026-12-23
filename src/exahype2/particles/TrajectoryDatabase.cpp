@@ -28,10 +28,6 @@ exahype2::particles::TrajectoryDatabase::TrajectoryDatabase(
 
 exahype2::particles::TrajectoryDatabase::~TrajectoryDatabase() { clear(); }
 
-/**
- * Every rank writes its own file. The file name contains the rank number when more than one rank
- * runs.
- */
 std::string
 exahype2::particles::TrajectoryDatabase::getOutputFileName() const {
   if (tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1) {
@@ -55,7 +51,7 @@ exahype2::particles::TrajectoryDatabase::writeRow(
   for (const double value : snapshot.data) {
     file << ", " << value;
   }
-  // dumpCSVFile() flushes the file once after the last row.
+  // Ends the row with a newline character alone, because the dump flushes the file once after the last row.
   file << '\n';
 }
 
@@ -97,7 +93,7 @@ exahype2::particles::TrajectoryDatabase::writeUnwrittenSnapshots(std::ostream& f
     int&      writtenSnapshots     = _writtenSnapshotsPerParticle[particleEntry.first];
     const int numberOfNewSnapshots = totalSnapshots - writtenSnapshots;
     if (numberOfNewSnapshots > 0) {
-      // The list stores the newest snapshot first. The loop writes the new snapshots in reverse.
+      // Writes the new snapshots in reverse, because the list stores the newest snapshot first.
       std::vector<const Entry*> unwrittenSnapshots;
       unwrittenSnapshots.reserve(numberOfNewSnapshots);
       auto snapshotIterator = particleEntry.second.begin();
@@ -123,10 +119,6 @@ exahype2::particles::TrajectoryDatabase::resetWriteTracking() {
   _writtenSnapshotsPerParticle.clear();
 }
 
-/**
- * Returns the action for a snapshot of particle number at x and timestamp: Append, Replace or
- * Ignore. The caller locks _mutex.
- */
 exahype2::particles::TrajectoryDatabase::AddSnapshotAction
 exahype2::particles::TrajectoryDatabase::getAction(
   const std::pair<int, int>&                   number,
@@ -162,10 +154,6 @@ exahype2::particles::TrajectoryDatabase::getAction(
   return AddSnapshotAction::Ignore;
 }
 
-/**
- * Returns the action of getAction(), raises _maxPositionDelta to the position delta of the particle
- * and inserts an empty list for a new particle. The caller locks _mutex.
- */
 exahype2::particles::TrajectoryDatabase::AddSnapshotAction
 exahype2::particles::TrajectoryDatabase::prepareSnapshot(
   const std::pair<int, int>&                   number,
@@ -179,16 +167,14 @@ exahype2::particles::TrajectoryDatabase::prepareSnapshot(
   }
   if (action == AddSnapshotAction::Replace) {
     LOG_WARNING(
-      "Particle " << number.first << "x" << number.second << " must stay at one location per time stamp (got " << x
-                  << " and " << snapshots.front().x << " at time " << timestamp << ")"
+      "Detected two locations of particle " << number.first << "x" << number.second << " at time " << timestamp << ": "
+                                            << snapshots.front().x << " and " << x
+                                            << ". The trajectory keeps the second location"
     );
   }
   return action;
 }
 
-/**
- * Returns whether addParticleSnapshot() stores the snapshot of the particle number at position x and timestamp.
- */
 bool
 exahype2::particles::TrajectoryDatabase::isSnapshotDue(
   const std::pair<int, int>&                   number,
@@ -235,9 +221,6 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
   addParticleSnapshot(std::pair<int, int>(number0, number1), timestamp, x);
 }
 
-/**
- * Stores the snapshot of one particle and, with dump, appends it to the file.
- */
 void
 exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
   const std::pair<int, int>&                   number,
@@ -251,8 +234,9 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
     const std::scoped_lock lock(_mutex);
     if (not _data.empty() and _numberOfDataPointsPerParticle != numberOfDataEntries) {
       std::ostringstream message;
-      message << "The trajectory database expects " << _numberOfDataPointsPerParticle
-              << " data entries per particle (got " << numberOfDataEntries << ")";
+      message << "Terminated because a particle snapshot contains " << numberOfDataEntries
+              << " data entries and the earlier snapshots contain " << _numberOfDataPointsPerParticle << ". Pass "
+              << _numberOfDataPointsPerParticle << " data entries per particle";
       tarch::terminateWithError(message.str());
     }
     ASSERTION(_numberOfDataPointsPerParticle == numberOfDataEntries or _data.empty());

@@ -7,10 +7,6 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Returns the base name of a file of this rank in the writable test directory. Two ranks never
-   * write the same file.
-   */
   std::string getTestFileBaseName(const std::string& name) {
     const std::string rank = std::to_string(tarch::mpi::Rank::getInstance().getRank());
     return (tarch::testing::getWritableTestDirectory() / (name + "_" + rank)).string();
@@ -69,7 +65,7 @@ UNIT_TEST("Every added snapshot reaches the file once and in the order of its ti
   }
 }
 
-UNIT_TEST("A cleared database rewrites its file with the snapshots added after the clear only") {
+UNIT_TEST("A cleared database rewrites its file with only the snapshots added after the clear") {
   GIVEN("A database that writes into a fresh file") {
     const std::string baseName = getTestFileBaseName("GlobalTimeSeriesDatabaseTest_clear");
     const std::string fileName = baseName + ".csv";
@@ -188,7 +184,7 @@ UNIT_TEST("A snapshot is due for an empty database, for the newest time stamp an
   }
 }
 
-UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later time stamp only") {
+UNIT_TEST("Under the later-time-stamp rule a snapshot is due only for a later time stamp") {
   GIVEN("A database with the time delta one and a snapshot at the time stamp 0.5") {
     tarch::database::GlobalTimeSeriesDatabase database;
     database.setTimeDeltaBetweenTwoSnapshots(1.0);
@@ -196,7 +192,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later 
     database.addGlobalSnapshot(0.5, 1, data);
     const bool isDueWithinTheDelta = database.isSnapshotDue(0.75);
 
-    WHEN("The database switches to the rule EveryLaterTimestamp") {
+    WHEN("The database switches to the later-time-stamp rule") {
       database.setSnapshotRule(tarch::database::SnapshotRule::EveryLaterTimestamp);
       const bool isDueAtALaterTimeStamp    = database.isSnapshotDue(0.75);
       const bool isDueAtTheNewestTimeStamp = database.isSnapshotDue(0.5);
@@ -209,7 +205,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later 
         VALIDATE_EQUALS(isDueAtAnEarlierTimeStamp, false);
       }
 
-      AND_WHEN("The database adds a snapshot at the time stamp 0.75 and switches back to the rule Deltas") {
+      AND_WHEN("The database adds a snapshot at the time stamp 0.75 and switches back to the time-delta rule") {
         database.addGlobalSnapshot(0.75, 1, data);
         const bool isDueAtTheAddedTimeStamp = database.isSnapshotDue(0.75);
         database.setSnapshotRule(tarch::database::SnapshotRule::Deltas);
@@ -217,7 +213,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later 
         const bool isDueWithinTheNewDelta                  = database.isSnapshotDue(1.5);
         const bool isDueAfterTheNewDelta                   = database.isSnapshotDue(1.75);
 
-        THEN("The added time stamp is due only under the rule Deltas and the time delta counts from it") {
+        THEN("The added time stamp is due only under the time-delta rule and the time delta counts from it") {
           VALIDATE_EQUALS(isDueAtTheAddedTimeStamp, false);
           VALIDATE_EQUALS(isDueAtTheNewestTimeStampUnderTheDeltas, true);
           VALIDATE_EQUALS(isDueWithinTheNewDelta, false);
@@ -228,7 +224,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later 
   }
 }
 
-UNIT_TEST("A database without an output file name keeps its snapshots in memory only") {
+UNIT_TEST("A database without an output file name keeps its snapshots only in memory") {
   GIVEN("A database with the time delta one and without an output file name") {
     const std::string fileNameOfAnEmptyBaseName = ".csv";
     std::filesystem::remove(fileNameOfAnEmptyBaseName);
@@ -241,7 +237,7 @@ UNIT_TEST("A database without an output file name keeps its snapshots in memory 
       const bool fileExists          = std::filesystem::exists(fileNameOfAnEmptyBaseName);
       const bool isDueWithinTheDelta = database.isSnapshotDue(0.9);
 
-      THEN("The database writes zero files and isSnapshotDue() returns false within the time delta of the kept one") {
+      THEN("The database writes zero files and a snapshot within the time delta of the kept one is not due") {
         VALIDATE_EQUALS(fileExists, false);
         VALIDATE_EQUALS(isDueWithinTheDelta, false);
       }

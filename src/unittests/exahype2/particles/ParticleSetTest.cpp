@@ -64,11 +64,6 @@ namespace {
     }
   };
 
-  /**
-   * Raises data entry one of every particle by one and moves the particle whose first data entry
-   * is target to the position with every coordinate equal to coordinate. The functor marks and
-   * counts every particle that it moves out of its cell.
-   */
   struct MoveParticleOnDevice final {
     exahype2::particles::ParticleSetView<NumberOfData> particles{};
     peano4::CellConnectivity                           cellConnectivity{};
@@ -91,10 +86,6 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Returns the number of particles whose device copy has an unexpected slot or first data entry.
-   * The kernel also writes secondData and firstCoordinate into every particle on the device.
-   */
   int getNumberOfMismatchesOfTheDeviceCopy(
     Set&         particles,
     const double firstData,
@@ -415,7 +406,7 @@ UNIT_TEST("A release frees every array of the set") {
 }
 
 UNIT_TEST("A relocation moves a particle that a kernel marked as moved out of its cell to the cell that contains it") {
-  GIVEN("Three particles over every rank and a kernel that raises data entry one of every particle by one") {
+  GIVEN("Three particles over every rank and a kernel that adds one to data entry one of every particle") {
     const auto&         cellConnectivity = buildGrid();
     std::vector<double> candidates;
     for (const auto& candidate :
@@ -443,7 +434,7 @@ UNIT_TEST("A relocation moves a particle that a kernel marked as moved out of it
       const int globalNumberOfParticles      = peano4::unittests::getGlobalSumOf(particles.getSize());
       particles.download();
 
-      THEN("The ranks keep three particles, each in the cell that contains it and with data entry one raised once") {
+      THEN("The ranks keep three particles, each in the cell that contains it and with one added to data entry one") {
         VALIDATE_EQUALS(globalNumberOfInsertedParticles, 3);
         VALIDATE_EQUALS(globalNumberOfMovedParticles, 1);
         VALIDATE_EQUALS(globalNumberOfParticles, 3);
@@ -461,11 +452,11 @@ UNIT_TEST("A relocation moves a particle that a kernel marked as moved out of it
         }
       }
 
-      AND_WHEN("The kernel raises data entry one again and moves zero particles") {
+      AND_WHEN("The kernel adds one to data entry one again and moves zero particles") {
         const int globalNumberOfMovedParticlesOfTheSecondRun = peano4::unittests::getGlobalSumOf(moveOnTheDevice(-1.0));
         particles.download();
 
-        THEN("The kernel moves zero particles and raises data entry one of every particle a second time") {
+        THEN("The kernel moves zero particles and adds one to data entry one of every particle a second time") {
           VALIDATE_EQUALS(globalNumberOfMovedParticlesOfTheSecondRun, 0);
           for (int index = 0; index < particles.getSize(); index++) {
             VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[1], particles.getData(index)[0] + 3.0, index);

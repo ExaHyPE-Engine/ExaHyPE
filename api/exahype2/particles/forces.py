@@ -1,16 +1,10 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the forces on the tracers with their interpolation and integration schemes."""
 
 
 class Forces:
-    """How a tracer reads the fluid state and moves through it.
-
-    ``force_method`` is a bit mask: 1 central gravity, 2 buoyancy, 4 Stokes drag, 8 constant
-    gravity. ``fields_to_interpolate`` lists the particle data entries that receive the first
-    unknowns of the solver, in this order. The C++ expressions ``mu``, ``gravity_magnitude``
-    and ``dynamic_viscosity`` are the gravitational parameter of the central gravity, the
-    acceleration of the constant gravity and the buoyancy, and the viscosity of the Stokes drag.
-    """
+    """Configures how a tracer reads the fluid state and moves through it."""
 
     INTERPOLATION_SCHEMES = {0: "None", 1: "PiecewiseConstant", 2: "PiecewiseLinear"}
     INTEGRATION_SCHEMES = {
@@ -38,19 +32,17 @@ class Forces:
         self.force_method = int(force_method)
         if self.interpolation_scheme not in self.INTERPOLATION_SCHEMES:
             raise ValueError(
-                "The particle forces support the interpolation_scheme values {} only".format(
-                    sorted(self.INTERPOLATION_SCHEMES)
-                )
+                f"Terminated because the interpolation scheme is {self.interpolation_scheme}. "
+                f"Choose one of the interpolation schemes {sorted(self.INTERPOLATION_SCHEMES)}"
             )
         if self.integration_scheme not in self.INTEGRATION_SCHEMES:
             raise ValueError(
-                "The particle forces support the integration_scheme values {} only".format(
-                    sorted(self.INTEGRATION_SCHEMES)
-                )
+                f"Terminated because the integration scheme is {self.integration_scheme}. "
+                f"Choose one of the integration schemes {sorted(self.INTEGRATION_SCHEMES)}"
             )
         if self.force_method < 0 or self.force_method > 15:
             raise ValueError(
-                "The particle forces expect a force_method bit mask from 0 to 15"
+                f"Terminated because the force bit mask is {self.force_method}. Pass a bit mask from 0 to 15"
             )
         self.fields_to_interpolate = self._parse_fields(fields_to_interpolate)
         self.mu = str(mu)
@@ -71,12 +63,14 @@ class Forces:
         for entry in entries:
             if isinstance(entry, bool) or int(entry) < 0:
                 raise ValueError(
-                    "The particle forces expect data entry indices in fields_to_interpolate"
+                    f"Terminated because the fields to interpolate contain {entry!r}. "
+                    "Pass indices of data entries"
                 )
             fields.append(int(entry))
         if len(set(fields)) != len(fields):
             raise ValueError(
-                "The particle forces expect each data entry once in fields_to_interpolate"
+                f"Terminated because the fields to interpolate {fields} contain a data entry more than once. "
+                "List each data entry once"
             )
         return fields
 

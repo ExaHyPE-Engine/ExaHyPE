@@ -11,8 +11,8 @@ namespace {
   using Rule      = exahype2::TimeStepping::Rule;
   using Stability = exahype2::TimeStepping::Stability;
 
-  // The test runner traps every ordered comparison against a NaN. The faulty wave speeds are a
-  // negative and an infinite value.
+  // Takes a negative and an infinite value as faulty wave speeds, because the test runner traps every ordered
+  // comparison against a NaN.
   constexpr double NegativeWaveSpeed = -1.25;
   constexpr double InfiniteWaveSpeed = std::numeric_limits<double>::infinity();
 
@@ -89,7 +89,7 @@ UNIT_TEST("A faulty wave speed survives the reduction in either operand position
         );
       }
 
-      THEN("isPhysicalValue() rejects every fault and every combination returns the bits of its fault") {
+      THEN("Every fault is unphysical and every combination returns the bits of its fault") {
         for (std::size_t index = 0; index < FaultyWaveSpeeds.size(); index++) {
           const double fault = FaultyWaveSpeeds[index];
           VALIDATE(not exahype2::MaxEigenvalueReduction::isPhysicalValue(fault), fault);
@@ -103,7 +103,7 @@ UNIT_TEST("A faulty wave speed survives the reduction in either operand position
   }
 }
 
-UNIT_TEST("A new time stepping stands at the time zero without mesh widths and without terminal time") {
+UNIT_TEST("A new time stepping stands at the time zero with unset mesh widths and the largest terminal time") {
   GIVEN("A new adaptive time stepping with the factor one") {
     const exahype2::TimeStepping timeStepping = makeAdaptive(Stability::PhysicalEigenvalue);
 
@@ -114,7 +114,7 @@ UNIT_TEST("A new time stepping stands at the time zero without mesh widths and w
       VALIDATE_NUMERICAL_EQUALS(timeStepping.getFactor(), 1.0);
     }
 
-    THEN("The mesh widths are infinite and zero and the terminal time is the largest double") {
+    THEN("The mesh widths are infinite and zero and the terminal time is the largest double-precision number") {
       VALIDATE(std::isinf(timeStepping.getMinMeshWidth()));
       VALIDATE_NUMERICAL_EQUALS(timeStepping.getMaxMeshWidth(), 0.0);
       VALIDATE_EQUALS(timeStepping.getLimits().terminalTime, std::numeric_limits<double>::max());
@@ -194,16 +194,16 @@ UNIT_TEST("The reduction reports a value as new only if a rank set it since the 
         timeStepping.setLocalMeshWidths(1.0, 2.0);
         reduceOverTheRanks(timeStepping);
 
-        THEN("The reduction reports new mesh widths only") {
+        THEN("The reduction reports only new mesh widths") {
           VALIDATE(timeStepping.hasNewMeshWidths());
           VALIDATE(not timeStepping.hasNewMaxEigenvalues());
         }
 
-        AND_WHEN("Every rank raises the maximum eigenvalue to three and the ranks reduce it") {
+        AND_WHEN("Every rank increases the maximum eigenvalue to three and the ranks reduce it") {
           timeStepping.raiseMaxEigenvalue(3.0);
           reduceOverTheRanks(timeStepping);
 
-          THEN("The reduction reports new eigenvalue maxima only and keeps the mesh widths") {
+          THEN("The reduction reports only new eigenvalue maxima and keeps the mesh widths") {
             VALIDATE(not timeStepping.hasNewMeshWidths());
             VALIDATE(timeStepping.hasNewMaxEigenvalues());
             VALIDATE_NUMERICAL_EQUALS(timeStepping.getMinMeshWidth(), 1.0);
@@ -215,7 +215,7 @@ UNIT_TEST("The reduction reports a value as new only if a rank set it since the 
   }
 }
 
-UNIT_TEST("The eigenvalue maxima of a step keep the largest raised value, even a tiny positive one") {
+UNIT_TEST("The eigenvalue maxima of a step keep the largest value, even a tiny positive one") {
   GIVEN("An adaptive time stepping and the small eigenvalue 1e-15") {
     exahype2::TimeStepping timeStepping    = makeAdaptive(Stability::PhysicalEigenvalue);
     constexpr double       SmallEigenvalue = 1e-15;
@@ -232,7 +232,7 @@ UNIT_TEST("The eigenvalue maxima of a step keep the largest raised value, even a
         VALIDATE_EQUALS(timeStepping.hasPositiveStabilityEigenvalue(), true);
       }
 
-      AND_WHEN("The eigenvalues 0.5, 2, 1 and 0 and the scaled eigenvalues 3 and 4 raise the maxima") {
+      AND_WHEN("The eigenvalues 0.5, 2, 1 and 0 and the scaled eigenvalues 3 and 4 update the maxima") {
         timeStepping.raiseMaxEigenvalue(0.5);
         timeStepping.raiseMaxEigenvalue(2.0);
         timeStepping.raiseMaxEigenvalue(1.0);
@@ -285,7 +285,7 @@ UNIT_TEST("The rank reduction takes the eigenvalue maxima of all ranks") {
     const auto             numberOfRanks = static_cast<double>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
     exahype2::TimeStepping timeStepping  = makeAdaptive(Stability::ScaledEigenvalue);
 
-    WHEN("Every rank raises the maxima to one and ten plus its rank and the ranks reduce them") {
+    WHEN("Every rank increases the maxima to one and ten plus its rank and the ranks reduce them") {
       timeStepping.raiseMaxEigenvalue(1.0 + rank);
       timeStepping.raiseMaxScaledEigenvalue(10.0 + rank);
       reduceOverTheRanks(timeStepping);

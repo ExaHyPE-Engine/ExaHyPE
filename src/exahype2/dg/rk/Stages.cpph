@@ -7,13 +7,6 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Writes the volume terms of the stage state into the estimate of the stage and extrapolates the
- * stage state to the faces. The stage state is the cell state plus the earlier estimates weighted
- * by weights, the row of the Butcher matrix. stageState is scratch memory of StateValuesPerCell
- * values that only this call reads while it runs. The call evaluates the flux of every node
- * once for the volume integral and the face projection.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -71,10 +64,6 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::open(
   );
 }
 
-/**
- * Adds the face integrals of one cell to the estimate of the stage. faceFluxes points to the flux
- * half of every face that the cell reads.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::rk::Stage<Derived, ComputePrecision>::addFaceIntegrals(
@@ -103,10 +92,6 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::addFaceIntegrals(
   );
 }
 
-/**
- * Adds the estimates weighted by weights to cellState, postprocesses it and returns its wave-speed
- * maxima at the new time stamp. The maxima are zero without ReportEigenvalues.
- */
 template <typename Derived, typename ComputePrecision>
 template <bool ReportEigenvalues, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -133,10 +118,6 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::close(
   );
 }
 
-/**
- * Writes the cell state plus the weighted estimates into target and copies the auxiliary
- * variables. The combination skips every estimate whose weight is zero. target may alias cellState.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision, typename TargetPrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -158,7 +139,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::combineEstimates(
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       const int stateEntry = cellNode * NumberOfData + unknown;
       auto      value      = static_cast<AccumulatePrecision>(cellState[stateEntry]);
-      // std::fma gives every inlined copy of this function the same rounding.
+      // Uses an explicit fused multiply-add, so every inlined copy of this function rounds the same way.
       for (int stage = 0; stage < Tableau::Stages; stage++) {
         if (weights[stage] != 0.0) {
           value = std::fma(
@@ -179,13 +160,6 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::combineEstimates(
   }
 }
 
-/**
- * Overwrites estimate with the time step times the flux divergence, the source and the
- * nonconservative product of stageState. nodalFluxes contains the flux of stageState at every node
- * from exahype2::dg::evaluateNodalFluxes() and receives the update of every direction. The three
- * directions of an entry add with tarch::la::sumInOrderOfValue() in 3D. A flux that is constant
- * over the cell gives zeros bitwise. Two mirror-image cells receive bitwise mirrored estimates.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
@@ -217,8 +191,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
       estimate[entry] = static_cast<ComputePrecision>(0);
     }
   } else {
-    // The lines store the padded number of lanes per node. The derivatives then run over whole
-    // vectors.
+    // Stores the padded number of lanes per node in the lines, so the derivatives run over whole vectors.
     [[maybe_unused]] ComputePrecision fluxValues[EvaluateFlux ? NodesPerAxis * UnknownStride : 1];
     [[maybe_unused]] ComputePrecision stateLine[EvaluateNonconservativeProduct ? NodesPerAxis * DataStride : 1];
     for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
@@ -307,7 +280,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
           }
         }
 
-        // The update of the line overwrites the fluxes that the line has read.
+        // Overwrites the fluxes of the line with its update, because the line has copied them before.
         for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
           const int cellNode = firstCellNode + normalIndex * nodeStride;
           SIMD()
@@ -355,9 +328,6 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
   }
 }
 
-/**
- * Extrapolates the stage state and its nodal fluxes onto the faces of the cell.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::rk::Stage<Derived, ComputePrecision>::projectOntoFaces(

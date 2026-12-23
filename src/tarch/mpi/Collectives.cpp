@@ -5,11 +5,8 @@
 #include "tarch/mpi/Diagnostics.h"
 #include "tarch/mpi/Request.h"
 
-/**
- * Every blocking collective posts its non-blocking counterpart and completes it with
- * tarch::mpi::wait(). A collective that never completes then warns and aborts like a point-to-point
- * message.
- */
+// Implements every blocking collective as its non-blocking counterpart and a wait, so the wait reports a hanging
+// collective.
 namespace {
   int ibarrier(
     MPI_Comm             communicator,
@@ -112,7 +109,7 @@ tarch::mpi::allreduce(
 ) {
   MPI_Request request = MPI_REQUEST_NULL;
   iallreduce(sendBuffer, receiveBuffer, count, datatype, operation, communicator, &request, location);
-  // tarch::mpi::wait() completes the request in its MPI_Test loop.
+  // Suppresses the MPI checker, because the polling loop of the wait completes the request.
   return tarch::mpi::wait(&request, MPI_STATUS_IGNORE, location); // NOLINT(clang-analyzer-optin.mpi.MPI-Checker)
 }
 
@@ -139,7 +136,7 @@ tarch::mpi::allgather(
     &request,
     location
   );
-  // tarch::mpi::wait() completes the request in its MPI_Test loop.
+  // Suppresses the MPI checker, because the polling loop of the wait completes the request.
   return tarch::mpi::wait(&request, MPI_STATUS_IGNORE, location); // NOLINT(clang-analyzer-optin.mpi.MPI-Checker)
 }
 

@@ -7,11 +7,6 @@
 
 #include <omp.h>
 
-/**
- * Returns the number of scratch chunks a dispatch over workItems needs. A GPU backend needs one
- * chunk per work item, the host one per thread of the team that runs the dispatch. A caller
- * allocates the chunks at the nesting level of the dispatch.
- */
 int
 tarch::accelerator::getNumberOfScratchChunks(const int workItems) {
 #if defined(PEANO_WITH_GPU_BACKEND)
@@ -21,11 +16,6 @@ tarch::accelerator::getNumberOfScratchChunks(const int workItems) {
 #endif
 }
 
-/**
- * Returns the number of teams of a dispatch whose team entry runs the work items entry, entry +
- * teams and so on. The host runs one team per work item. A device runs at most as many teams of
- * teamThreads threads as it keeps resident at once. Every dispatch runs at least one team.
- */
 int
 tarch::accelerator::getNumberOfPersistentTeams(const int workItems, const int teamThreads) {
   ASSERTION(workItems >= 0, workItems);

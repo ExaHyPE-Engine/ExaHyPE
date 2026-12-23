@@ -57,14 +57,8 @@ namespace {
 
   constexpr double PositiveInfinity = std::numeric_limits<double>::infinity();
 
-  /**
-   * The sampling table that maps every node onto itself.
-   */
   constexpr std::array<double, Layout::NodesPerAxis * Layout::NodesPerAxis> IdentityTable{1.0, 0.0, 0.0, 1.0};
 
-  /**
-   * A sampling table whose every sample is a weighted average of the nodes along an axis.
-   */
   constexpr std::array<double, Layout::NodesPerAxis * Layout::SubcellsPerAxis>
     AveragingTable{0.25, 0.5, 0.75, 0.75, 0.5, 0.25};
 
@@ -86,10 +80,6 @@ namespace {
     return subgrid;
   }
 
-  /**
-   * Returns the nodes of one cell whose first value rises linearly along the first axis from valueAtLowerFace at
-   * the lower face to valueAtUpperFace at the upper face. The auxiliary variable of every node is zero.
-   */
   std::vector<double> getLinearNodes(
     const std::vector<double>& quadraturePoints,
     const double               valueAtLowerFace,
@@ -114,10 +104,6 @@ namespace {
     return addresses;
   }
 
-  /**
-   * The status of one cell with the face halves that judgeCandidateInTeam() and spreadStatus() read
-   * and write.
-   */
   struct CellStatus final {
     CellStatus()                                   = default;
     CellStatus(const CellStatus& other)            = delete;
@@ -134,9 +120,6 @@ namespace {
     std::array<const int*, peano4::FacesPerCell> neighbourStatusHalves{getAddressesOf<const int>(neighbourHalves)};
   };
 
-  /**
-   * Returns extrema widened by other.
-   */
   Extrema getWidenedExtrema(const Extrema& extrema, const Extrema& other) {
     Extrema widened = extrema;
     Judge::widenExtrema(widened.data(), other.data());
@@ -219,10 +202,6 @@ namespace {
     }
 
   private:
-    /**
-     * Projects the candidates of the cellsOfBatch cells from first onto their subcells in chunk.
-     * Thread i of team then admits cell i of the batch.
-     */
     template <typename StoragePrecision>
     INLINE_METHOD GPU_CALLABLE_METHOD void admitBatchWithThreadsOfTeam(
       const tarch::accelerator::TeamHandle team,
@@ -308,17 +287,10 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Returns a launch of teams teams with the team size and the team scratch of Judge.
-   */
   tarch::accelerator::TeamRange getTeams(const int teams) {
     return tarch::accelerator::TeamRange(teams, Judge::getTeamThreads(), Judge::getTeamScratchBytes());
   }
 
-  /**
-   * Returns the number of values in the scratch chunk of one team of a launch of getTeams() that
-   * reduces extrema.
-   */
   int getExtremaScratchValuesPerTeam() { return Judge::getExtremaScratchValuesPerTeam(Judge::getTeamThreads()); }
 
   template <typename DetectorType>
@@ -517,9 +489,6 @@ namespace {
     return opened;
   }
 
-  /**
-   * Opens the initial status of a cell with nodes over subcells and returns whether the cell marks itself troubled.
-   */
   bool isMarkedTroubledWhenOpened(
     const Projections&         tables,
     const std::vector<double>& nodes,
@@ -543,10 +512,6 @@ namespace {
     return status[WasTroubledIndex] != 0;
   }
 
-  /**
-   * Judges the candidate of a regular cell of unit size at the centre one half with Detector and returns the status of
-   * the cell.
-   */
   template <typename Detector>
   int getStatusOfJudgedCandidate(
     const Projections&         tables,
@@ -594,9 +559,6 @@ namespace {
     return referenceExtrema;
   }
 
-  /**
-   * JudgeTest stores the candidates, the marks and the reference extrema of a chain of cells.
-   */
   struct JudgeTest final {
     const exahype2::dg::limiting::unittests::SubcellProjections tables{};
     const exahype2::dg::unittests::CellChain                    geometry{};
@@ -1049,13 +1011,13 @@ UNIT_TEST("A candidate whose interpolant turns negative at a face fails the admi
   }
 }
 
-UNIT_TEST("Widening extrema lowers the minimum and raises the maximum to those of the other extrema") {
+UNIT_TEST("Widening extrema takes the smaller minimum and the larger maximum of both extrema") {
   GIVEN("The extrema two and five, the inner extrema three and four and the outer extrema one and six") {
     const Extrema first{2.0, 5.0};
     const Extrema inner{3.0, 4.0};
     const Extrema outer{1.0, 6.0};
 
-    WHEN("The function clearExtrema() clears the extrema") {
+    WHEN("The detector clears the extrema") {
       Extrema extrema{};
       Judge::clearExtrema(extrema.data());
 
@@ -1455,7 +1417,7 @@ UNIT_TEST("Every ring of the spreading reads the statuses of the previous ring f
         }
       }
 
-      THEN("Every spreading keeps the faces, the first ring adds Limited cells and the second ring Halo cells") {
+      THEN("Every spreading keeps the faces, the first ring adds limited cells and the second ring halo cells") {
         for (int ring = 0; ring < exahype2::dg::limiting::NumberOfSpreadRings; ring++) {
           VALIDATE(facesUnchanged[ring], ring);
           for (int entry = 0; entry < cells.size; entry++) {
@@ -1501,7 +1463,7 @@ UNIT_TEST("Clearing the faces writes regular into both status halves and zeros i
     std::fill(haloOfNaN.begin(), haloOfNaN.end(), std::numeric_limits<double>::quiet_NaN());
     tarch::accelerator::unittests::setChunksOf(subcellHalo, haloOfNaN);
 
-    WHEN("The functor ClearFaces clears the faces") {
+    WHEN("A parallel loop clears the faces") {
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(NumberOfFaces),
         Clear{faceStatuses.getView(), extremaFaces.getView(), subcellHalo.getView()}

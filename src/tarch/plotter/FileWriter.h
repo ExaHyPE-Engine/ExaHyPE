@@ -7,15 +7,17 @@
 
 #include <mpi.h>
 
+/**
+ * @namespace tarch::plotter
+ *
+ * Contains the meshes and the file writers of the VTU, VTKHDF, HDF5 and NetCDF formats.
+ */
 namespace tarch::plotter {
   class FileWriter;
 
   [[nodiscard]] std::string getExactTimeStamp(double time);
 } // namespace tarch::plotter
 
-/**
- * Writes the snapshots of one plot series in one format.
- */
 class tarch::plotter::FileWriter {
 public:
   static constexpr std::size_t EntriesPerRange{4096};

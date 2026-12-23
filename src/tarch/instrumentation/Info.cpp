@@ -5,7 +5,7 @@
 void
 tarch::instrumentation::Log::infoWithScopeName(std::string_view scopeName, std::string_view message) {
   const auto context = createContext();
-  // A redirected stdout buffers fully. The last argument flushes every info line.
+  // Flushes every line, because a redirected output would otherwise show it only when its buffer is full.
   writeMessage(
     "Info",
     context.timestampNanoseconds,

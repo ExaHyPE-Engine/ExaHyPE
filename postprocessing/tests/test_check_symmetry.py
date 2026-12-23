@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import unittest
 
 import numpy as np
@@ -15,7 +14,6 @@ from postprocessing.solution_io import MeshSnapshot
 
 
 def make_two_cell_snapshot(cell_data):
-    # Two unit quads lie side by side along x. The x-mirror about (1, 0.5) maps one onto the other.
     points = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 1.0]]
     cells = [[0, 1, 4, 3], [1, 2, 5, 4]]
     return MeshSnapshot(
@@ -51,14 +49,10 @@ class CheckSymmetryTest(unittest.TestCase):
         self.assertEqual(field_kind("t", 9, [], ["t"], []), "tensor")
 
     def test_packed_state_vector_is_not_mirrored_as_a_vector(self):
-        # A packed [rho, rhoU_x, rhoU_y, rhoE] state, identical in both cells: Symmetric as
-        # per-component scalars. Vector semantics would negate the density component.
         packed = [[1.0, 0.0, 0.0, 2.5], [1.0, 0.0, 0.0, 2.5]]
         self.assertIsNone(self.check(make_two_cell_snapshot({"packed": packed})))
 
     def test_three_component_field_defaults_to_vector(self):
-        # The x component flips its sign between the mirror partners. The field is then
-        # symmetric only under vector semantics.
         velocity = [[1.0, 0.5, 0.0], [-1.0, 0.5, 0.0]]
         self.assertIsNone(self.check(make_two_cell_snapshot({"velocity": velocity})))
         self.assertIsNotNone(
@@ -69,7 +63,6 @@ class CheckSymmetryTest(unittest.TestCase):
         )
 
     def test_two_component_field_defaults_to_vector(self):
-        # Raw 2D output stores geometric vectors with two components.
         velocity = [[1.0, 0.5], [-1.0, 0.5]]
         self.assertIsNone(self.check(make_two_cell_snapshot({"u": velocity})))
         self.assertIsNotNone(
@@ -77,16 +70,11 @@ class CheckSymmetryTest(unittest.TestCase):
         )
 
     def test_tensor_field_transforms_on_both_indices(self):
-        # An x reflection negates the xy and yx entries of a rank-2 tensor and keeps the
-        # diagonal. An antisymmetric off-diagonal pair is then mirror-symmetric.
         left = [2.0, 1.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 0.0]
         right = [2.0, -1.0, 0.0, -1.0, 3.0, 0.0, 0.0, 0.0, 0.0]
         self.assertIsNone(self.check(make_two_cell_snapshot({"stress": [left, right]})))
 
     def test_tiny_cells_displaced_by_half_a_cell_are_not_symmetric(self):
-        # The mirror partners of two cells of width 1e-6 sit half a cell width off. The geometry
-        # test works from the size of each cell. It detects the displacement however small the
-        # cells are.
         width = 1.0e-6
         shift = 0.5 * width
         points = [
@@ -114,15 +102,12 @@ class CheckSymmetryTest(unittest.TestCase):
         self.assertIsNotNone(result)
 
     def test_vector_part_mirrors_the_momentum_of_a_packed_state(self):
-        # A packed [h, hu, hv] state whose hu flips sign between mirror partners: The default
-        # treats all three components as a vector and negates h.
         packed = [[1.0, 0.5, 0.2], [1.0, -0.5, 0.2]]
         snapshot = make_two_cell_snapshot({"packed": packed})
         self.assertIsNotNone(self.check(snapshot))
         self.assertIsNone(self.check(regroup_fields(snapshot, ["packed:1:2"], [])))
 
     def test_two_vector_parts_mirror_two_velocities_of_a_packed_particle(self):
-        # A packed [rho, u, v, a_x, a_y] particle whose u and a_x flip sign between mirror partners.
         packed = [[1.0, 0.5, 0.2, -0.3, 0.1], [1.0, -0.5, 0.2, 0.3, 0.1]]
         snapshot = make_two_cell_snapshot({"packed": packed})
         self.assertIsNotNone(self.check(regroup_fields(snapshot, ["packed:1:2"], [])))
@@ -133,7 +118,6 @@ class CheckSymmetryTest(unittest.TestCase):
         self.assertIsNone(self.check(regrouped))
 
     def test_vector_group_mirrors_separate_momentum_fields(self):
-        # Separate scalar momentum fields: Only their group flips the sign of the x component.
         snapshot = make_two_cell_snapshot({"rhoU": [0.5, -0.5], "rhoV": [0.2, 0.2]})
         self.assertIsNotNone(self.check(snapshot))
         regrouped = regroup_fields(snapshot, [], ["rhoU,rhoV"])
@@ -161,7 +145,6 @@ class CheckSymmetryTest(unittest.TestCase):
         self.assertTrue(np.array_equal(swapped, expected))
 
     def test_mirror_values_transform_a_symmetric_tensor_like_its_full_tensor(self):
-        # The components xx, xy, xz, yy, yz and zz of one symmetric tensor.
         values = np.asarray([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]])
         full = np.asarray([[1.0, 2.0, 3.0, 2.0, 4.0, 5.0, 3.0, 5.0, 6.0]])
         for mirror in ("x", "y", "z", "xy", "xz", "yz"):
@@ -173,7 +156,6 @@ class CheckSymmetryTest(unittest.TestCase):
         self.assertEqual(field_kind("gij", 6, [], [], [], ["gij"]), "symmetric tensor")
 
     def test_mirror_values_transform_a_symmetric_tensor_in_its_component_order(self):
-        # The 2D stress with the components xx, yy and xy.
         components = symmetric_tensor_components(["gij", "sigma:xx,yy,xy"])
         self.assertEqual(components["gij"], ("xx", "xy", "xz", "yy", "yz", "zz"))
         self.assertEqual(components["sigma"], ("xx", "yy", "xy"))

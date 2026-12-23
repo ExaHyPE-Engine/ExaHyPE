@@ -32,9 +32,6 @@ namespace {
     return buffer.str();
   }
 
-  /**
-   * Deletes the output directory on the global master once every rank has read its file back.
-   */
   void deleteOutputDirectory(const std::string& outputDirectory) {
     tarch::mpi::barrier(tarch::mpi::Rank::getInstance().getCommunicator());
     if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
@@ -42,10 +39,6 @@ namespace {
     }
   }
 
-  /**
-   * Returns a pool in host memory with one chunk of chunkSize entries per slot of cellConnectivity
-   * and value in every entry.
-   */
   template <typename T>
   tarch::accelerator::ChunkedMemoryPool<T> getFilledPool(
     const peano4::CellConnectivity& cellConnectivity,
@@ -61,9 +54,6 @@ namespace {
   }
 
 #ifdef PEANO_WITH_HDF5
-  /**
-   * Returns every value of the point field name in the VTKHDF file path.
-   */
   std::vector<float> readPointField(const std::string& path, const std::string& name) {
     const hid_t        file      = H5Fopen(path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
     const hid_t        dataset   = H5Dopen(file, ("/VTKHDF/PointData/" + name).c_str(), H5P_DEFAULT);
@@ -120,7 +110,7 @@ UNIT_TEST("A volume snapshot writes a cell per volume, every field, the level an
       );
       const bool        fileExists = std::filesystem::exists(vtuPath);
       const std::string content    = getFileContent(vtuPath);
-      // The global master writes the time series file and reads it back.
+      // Reads the time series file on the global master alone, because that rank writes it.
       const bool        seriesExists  = isGlobalMaster and std::filesystem::exists(series);
       const std::string seriesContent = isGlobalMaster ? getFileContent(series) : std::string();
       deleteOutputDirectory(outputDirectory);
@@ -260,7 +250,7 @@ UNIT_TEST("A nodal snapshot with one node per patch writes one cell per patch an
   }
 }
 
-UNIT_TEST("A file without cells writes the limiter status field whenever the solver passes its statuses") {
+UNIT_TEST("A file of zero cells contains the limiter status field whenever the solver passes its statuses") {
   GIVEN("A regular grid over every rank, the values, subcell values and statuses of every patch and a patch plotter") {
     const int rank = tarch::mpi::Rank::getInstance().getRank();
     peano4::unittests::buildRegularGrid(Depth);
@@ -306,7 +296,9 @@ UNIT_TEST("A file without cells writes the limiter status field whenever the sol
 }
 
 #ifdef PEANO_WITH_HDF5
-UNIT_TEST("A troubled patch plots every node with its containing subcell and a boundary node with the upper one") {
+UNIT_TEST(
+  "A troubled patch plots every node with its containing subcell and a node between two subcells with the upper one"
+) {
   GIVEN("A regular grid over every rank, troubled patches whose subcells store their index and two patch plotters") {
     peano4::unittests::buildRegularGrid(Depth);
     const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();

@@ -27,7 +27,7 @@ UNIT_TEST("The calendar time of a stopped watch covers every sleep between its s
   }
 }
 
-UNIT_TEST("A watch that does not start on construction reports zero times until start() and stop()") {
+UNIT_TEST("A watch that does not start on construction reports zero times until it starts and stops") {
   GIVEN("A watch that does not start on construction") {
     tarch::instrumentation::Watch watch("tarch/instrumentation/WatchTest", "idle", false, false);
 

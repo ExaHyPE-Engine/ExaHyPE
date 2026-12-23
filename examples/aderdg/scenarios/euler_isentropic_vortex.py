@@ -10,8 +10,8 @@ from equations import Euler
 
 
 class EulerIsentropicVortex(Scenario):
-    """
-    Scenario reproduced from Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 43)
+    """Reproduces the isentropic vortex of Ioratti, Dumbser & Loubère,
+    https://doi.org/10.1007/s10915-020-01209-w (p. 43).
     """
 
     _offset = -5.0
@@ -60,7 +60,7 @@ class EulerIsentropicVortex(Scenario):
             """
   /*
     The initial condition travels through the periodic domain [-5, 5] without
-    deformation, so the solution at x is the initial value at x - v*t. That
+    deformation. The solution at x is the initial value at x - v*t. That
     position wraps by 10 when it leaves the domain.
   */
   constexpr auto rho_inf = 1.;

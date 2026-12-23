@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -13,10 +12,11 @@ DEFAULT_COLUMN = "linf-error"
 
 
 def parse_threshold(value: str) -> float:
-    """Returns a non-negative threshold. An infinite threshold admits any finite value."""
     threshold = float(value)
     if math.isnan(threshold) or threshold < 0.0:
-        raise argparse.ArgumentTypeError("The threshold has to be non-negative")
+        raise argparse.ArgumentTypeError(
+            f"Terminated because the value is {threshold}. Pass a non-negative threshold"
+        )
     return threshold
 
 
@@ -37,7 +37,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def read_error_norms(path: str) -> tuple[list[str], list[list[str]]]:
-    """Returns the column names and the measurement rows of an error database."""
     with open(path, encoding="utf-8", newline="") as database:
         rows = list(csv.reader(database, skipinitialspace=True))
     return (rows[0], rows[1:]) if rows else ([], [])
@@ -46,11 +45,6 @@ def read_error_norms(path: str) -> tuple[list[str], list[list[str]]]:
 def worst_measurement(
     header: list[str], rows: list[list[str]], column: str
 ) -> tuple[float, float]:
-    """Returns the time and the value of the row whose column is largest.
-
-    A norm that is not a number wins. A diverged run then reports the snapshot
-    that diverged.
-    """
     index = header.index(column)
     measurements = [(float(row[0]), float(row[index])) for row in rows]
     return max(
@@ -65,32 +59,42 @@ def main() -> None:
     try:
         header, rows = read_error_norms(args.database)
     except OSError as error:
-        print(f"Cannot read {args.database}: {error}")
+        print(
+            f"Terminated because the file '{args.database}' cannot be opened ({error})"
+        )
         sys.exit(2)
     if not rows:
-        print(f"The database {args.database} must contain a measurement")
+        print(
+            f"Terminated because the file '{args.database}' contains 0 data rows. "
+            "Add at least one data row to it"
+        )
         sys.exit(2)
     if args.column not in header:
         print(
-            f"The column {args.column} must be one of the columns "
-            f"{', '.join(header)} of {args.database}"
+            f"Terminated because the value of --column is '{args.column}'. "
+            f"Pass one of the columns {', '.join(header)} of the file '{args.database}'"
         )
         sys.exit(2)
 
     try:
         time, worst = worst_measurement(header, rows, args.column)
     except IndexError:
-        print(f"{args.database} has a row with a missing field")
+        print(
+            f"Terminated because the rows of the file '{args.database}' differ in length"
+        )
         sys.exit(2)
     except ValueError as error:
-        print(f"Cannot read {args.database}: {error}")
+        print(
+            f"Terminated because the file '{args.database}' contains a value that is not a "
+            f"number ({error})"
+        )
         sys.exit(2)
     print(
         f"{args.database}: Worst {args.column} {worst:e} at t={time:e}, "
         f"threshold {args.threshold:e}"
     )
     if not worst <= args.threshold:
-        print(f"The {args.column} does not stay within the threshold")
+        print(f"Exceeded the threshold of the {args.column}")
         sys.exit(1)
 
 

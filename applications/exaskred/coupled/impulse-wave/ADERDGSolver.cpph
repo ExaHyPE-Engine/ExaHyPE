@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/Coupled.h"
 #include "applications/exaskred/LandslideLimiting.h"
 
@@ -25,10 +26,6 @@ applications::exahype2::exaskred::getSlidePhysics() {
   };
 }
 
-/**
- * Returns the physical parameters under which the admissibility check of the granular layer tests
- * the water layer. These parameters combine the dry threshold of the water with zero friction.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
 applications::exahype2::exaskred::getWaterAdmissibilityPhysics() {
   return {g, hThresholdWater, 0.0, 0.0, rhoWater, rhoWater, 0.0, 0.0, 0.0};
@@ -223,10 +220,6 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   >(QL, QR, x, h, t, dt, normal, applications::exahype2::exaskred::getSlidePhysics(), hThresholdWater, FL, FR);
 }
 
-/**
- * Returns whether both layers are finite, non-negative and at rest where dry. The granular layer
- * also needs an integrable friction stiffness and a bounded height curvature.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                                   Q,
@@ -269,16 +262,13 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
 ) {
   static_assert(
     NumberOfObservables <= NumberOfUnknowns,
-    "ExaSkred supports a number_of_dmp_observables up to the number of unknowns only"
+    "Expected at most as many observables for the discrete maximum principle as unknowns of the solver"
   );
   for (int observable = 0; observable < NumberOfObservables; observable++) {
     observables[observable] = Q[observable];
   }
 }
 
-/**
- * Returns at least waterDMPRelaxation for the water observables.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   const int                                 observable,

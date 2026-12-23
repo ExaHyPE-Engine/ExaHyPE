@@ -8,10 +8,10 @@ namespace tarch::accelerator {
   class Device;
 
 #if not defined(PEANO_WITH_GPU_BACKEND)
-  // One host thread runs a whole team. The scratch is a buffer of TeamScratchBytes of that thread.
   struct CPUTeam {
     unsigned char* scratch{nullptr};
   };
+
   using TeamHandle = tarch::accelerator::CPUTeam;
 
   inline constexpr int ThreadsPerWarp        = 1;
@@ -20,13 +20,6 @@ namespace tarch::accelerator {
 #endif
 } // namespace tarch::accelerator
 
-/**
- * Singleton that every accelerator backend provides. A caller addresses the GPUs of a rank with
- * the logical numbers 0 to getNumberOfDevices() - 1. A build without a GPU backend provides a
- * Device without GPUs.
- *
- * @author Tobias Weinzierl
- */
 class tarch::accelerator::Device final {
 public:
   TARGET_DECLARE

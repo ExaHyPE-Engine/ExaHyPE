@@ -129,14 +129,17 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar> invertEntries(
     const tarch::la::Vector<Size, Scalar>& vector
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar> invertEntries(
     const tarch::la::Vector<2, Scalar>& vector
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar> invertEntries(
     const tarch::la::Vector<3, Scalar>& vector
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> invertEntries(
     const tarch::la::Vector<4, Scalar>& vector
@@ -164,6 +167,7 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar> floor(
     const tarch::la::Vector<Size, Scalar>& vector
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar> floor(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>

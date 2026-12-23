@@ -4,12 +4,21 @@
 
 #include <mpi.h>
 
+/**
+ * @namespace tarch::mpi
+ *
+ * Contains the MPI wrappers of the rank, the requests, the collectives, the reduction record and
+ * the communication managers.
+ */
 namespace tarch::mpi {
   void abort(int errorCode);
   [[noreturn]] void endRankWithErrorCodeOfAbort();
   class Rank;
 } // namespace tarch::mpi
 
+/**
+ * Starts and stops MPI and returns the position of this rank among all ranks and on its node.
+ */
 class tarch::mpi::Rank final {
 public:
   static tarch::mpi::Rank& getInstance();

@@ -38,9 +38,6 @@ namespace {
   TARGET_DECLARE_END
 
   TARGET_DECLARE
-  /**
-   * A flux that writes the state times one plus the axis number.
-   */
   struct FluxSolver final : Order2Layout {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       const double* NOALIAS const                                   state,
@@ -79,9 +76,6 @@ namespace {
     }
   };
 
-  /**
-   * Writes the inner state, the position and the time stamp into the outer state.
-   */
   struct RecordingSolver final : Order2Layout {
     static INLINE_METHOD GPU_CALLABLE_METHOD void boundaryConditions(
       const double* NOALIAS const                                   insideState,
@@ -105,7 +99,6 @@ namespace {
     double flux[peano4::FacesPerCell][FaceNodes * NumberOfUnknowns]{};
   };
 
-  // The nodes of the three-point Gauss-Legendre rule on the unit interval.
   const double QuadratureNodes[NodesPerAxis] = {0.5 * (1.0 - std::sqrt(0.6)), 0.5, 0.5 * (1.0 + std::sqrt(0.6))};
 
   double getBasisValue(const double x, const int node) {
@@ -134,9 +127,6 @@ namespace {
     return result;
   }
 
-  /**
-   * The values of the basis functions at the two ends of the unit interval.
-   */
   struct EndCoefficients final {
     double left[NodesPerAxis]{};
     double right[NodesPerAxis]{};
@@ -149,9 +139,6 @@ namespace {
     }
   };
 
-  /**
-   * The entry (i, j) is the derivative of basis function j at node i.
-   */
   struct DerivativeOperator final {
     double entries[NodesPerAxis * NodesPerAxis]{};
 
@@ -175,9 +162,6 @@ namespace {
     }
   }
 
-  /**
-   * Returns the cell node of face node faceNode at position normalIndex along direction.
-   */
   int getCellNodeOf(const int direction, const int faceNode, const int normalIndex) {
     int lowerAxesStride = 1;
     for (int axis = 0; axis < direction; axis++) {
@@ -221,9 +205,6 @@ namespace {
     return position;
   }
 
-  /**
-   * Returns the half of the boundary face faceNumber that the cell inside the domain writes.
-   */
   int getInnerSideOf(const int faceNumber) { return faceNumber < DIMENSIONS ? 1 : 0; }
 
   void fillInnerHalf(double (&faceState)[2 * FaceNodes * NumberOfData], const int innerSide) {
@@ -250,10 +231,6 @@ namespace {
   TARGET_DECLARE_END
 
   TARGET_DECLARE
-  /**
-   * Returns the first entry of the state as the wave speed. A test sets the wave speed of each side
-   * through that entry.
-   */
   struct FirstEntryEigenvalue {
     static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
       const double* NOALIAS const                                   state,
@@ -269,7 +246,7 @@ namespace {
   };
 
   /**
-   * A flux that adds the state. A flux buffer that the kernel does not clear changes the result.
+   * Adds the state to the flux, so a flux buffer that the kernel leaves uncleared changes the result.
    */
   struct AccumulatingFlux {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -306,9 +283,6 @@ namespace {
     }
   };
 
-  /**
-   * A nonconservative product that reads the jump of the first auxiliary variable.
-   */
   struct AuxiliaryJumpProduct {
     static INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
       [[maybe_unused]] const double* NOALIAS const                  state,
@@ -327,9 +301,6 @@ namespace {
     }
   };
 
-  /**
-   * Doubles the values. The doubled values show that the matrix ran.
-   */
   struct DoublingMaterial {
     static INLINE_METHOD GPU_CALLABLE_METHOD void multiplyMaterialParameterMatrix(
       [[maybe_unused]] const double* NOALIAS const                  state,
@@ -357,9 +328,6 @@ namespace {
   struct LinearFluxMaterialSolver final : Order1Layout<0>, FirstEntryEigenvalue, AccumulatingFlux, DoublingMaterial {};
   TARGET_DECLARE_END
 
-  /**
-   * Writes weights that sum to one. A uniform state averages to itself.
-   */
   void fillNormalisedWeights(double (&faceQuadratureWeights)[RiemannFaceNodes]) {
     for (int faceNode = 0; faceNode < RiemannFaceNodes; faceNode++) {
       faceQuadratureWeights[faceNode] = 1.0 / RiemannFaceNodes;
@@ -379,9 +347,6 @@ namespace {
   constexpr double LowerOwnFlux  = 10.0;
   constexpr double UpperOwnFlux  = 20.0;
 
-  /**
-   * A solver layout whose IsLinear selects the Riemann solver.
-   */
   template <bool Linear>
   struct FaceLayout {
     using RuntimeParameters = exahype2::dg::unittests::RuntimeParameters;
@@ -392,10 +357,6 @@ namespace {
     static constexpr bool IsLinear                   = Linear;
   };
 
-  /**
-   * Returns one number whose decimal digits encode the arguments a face kernel passes to the
-   * solver.
-   */
   INLINE_METHOD GPU_CALLABLE_METHOD double encodeFaceArguments(
     const double timeStamp,
     const double timeStepSize,
@@ -406,10 +367,6 @@ namespace {
     return timeStamp + 10.0 * timeStepSize + 100.0 * normal + (isBoundaryFace ? 1000.0 : 0.0) + 10000.0 * faceIndex;
   }
 
-  /**
-   * Terms with a wave speed that is nonzero only at the time stamp of the tests and a constant
-   * outside state.
-   */
   struct FaceTerms {
     static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
       [[maybe_unused]] const double* NOALIAS const                  state,
@@ -441,9 +398,6 @@ namespace {
   struct FaceSolver final : FaceLayout<false>, FaceTerms {};
   struct LinearFaceSolver final : FaceLayout<true>, FaceTerms {};
 
-  /**
-   * A solver whose Riemann solver adds the encoded face arguments to the fluxes of both sides.
-   */
   struct FaceSolverWithRiemannSolver final : FaceLayout<false>, FaceTerms {
     static INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblem(
       [[maybe_unused]] const double* NOALIAS const                  leftState,
@@ -506,7 +460,7 @@ namespace {
   }
 
   /**
-   * A solver layout without NumberOfAuxiliaryVariables. A face integral does not read that constant.
+   * Omits the number of auxiliary variables because a face integral ignores it.
    */
   struct FaceIntegralLayout final {
     static constexpr int DGOrder          = 2;
@@ -520,7 +474,7 @@ namespace {
     double rightFaceCoefficients[NodesPerAxis]{};
   };
 
-  // The entries are distinct and non-symmetric. An index mix-up does not cancel out.
+  // Fills distinct and non-symmetric entries, so an index mix-up does not cancel out.
   Tables getTables() {
     Tables tables;
     for (int faceNode = 0; faceNode < FaceNodes; faceNode++) {
@@ -536,9 +490,6 @@ namespace {
     return tables;
   }
 
-  /**
-   * Subtracts the integral of one face from the updates of every node in cellUpdate.
-   */
   void addFaceIntegralToEveryNode(
     double* const       cellUpdate,
     const double* const faceFlux,
@@ -568,9 +519,6 @@ namespace {
   TARGET_DECLARE
   constexpr int EigenvalueCellNodes = exahype2::dg::getNodesPerCell(2);
 
-  /**
-   * A solver whose wave speed depends on the state, the direction and the node position.
-   */
   struct EigenvalueStubSolver final {
     using RuntimeParameters = exahype2::dg::unittests::RuntimeParameters;
 
@@ -591,10 +539,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver whose wave speed is the unknown of a node and whose postprocessing adds one to the
-   * unknown of every node.
-   */
   struct PostprocessingStubSolver final {
     using RuntimeParameters = exahype2::dg::unittests::RuntimeParameters;
 
@@ -633,9 +577,6 @@ namespace {
 
   constexpr int ValuesPerTransferCell = TransferSetup::CellNodes * TransferSetup::ValuesPerNode;
 
-  /**
-   * A solver layout with the nodes of the transfer setup and every value an unknown.
-   */
   struct TransferLayout final {
     static constexpr int DGOrder                    = TransferSetup::NodesPerAxis - 1;
     static constexpr int NumberOfUnknowns           = TransferSetup::ValuesPerNode;
@@ -653,9 +594,6 @@ namespace {
   using Stub  = exahype2::dg::unittests::StubSolver;
 
   TARGET_DECLARE
-  /**
-   * Writes the state of one cell into its own half of each of its faces.
-   */
   struct ExtrapolateStateOfCell final {
     const double*        cellStates{nullptr};
     double*              faceStates{nullptr};
@@ -664,7 +602,7 @@ namespace {
     const double*        rightFaceCoefficients{nullptr};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int cell) const {
-      // The two cells of a face write disjoint halves.
+      // Picks the half of each face that the cell owns, so the two cells of a face write disjoint halves.
       double* facesOfCell[peano4::FacesPerCell];
       for (int face = 0; face < peano4::FacesPerCell; face++) {
         facesOfCell[face] = faceStates + faceIndices[cell * peano4::FacesPerCell + face] * Setup::FaceStateCardinality
@@ -710,9 +648,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Writes the flux of one cell into its own half of each of its faces.
-   */
   struct ExtrapolateFluxOfCell final {
     const double*        cellStates{nullptr};
     double*              faceFluxes{nullptr};
@@ -786,9 +721,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Writes the flux of one side of one work face. The two sides write disjoint halves.
-   */
   struct EvaluateFluxOnFaceSide final {
     const double*        faceStates{nullptr};
     double*              faceFluxes{nullptr};
@@ -860,9 +792,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Writes the boundary conditions of the solver into the outer half of one work face.
-   */
   struct ApplyBoundaryConditionsOfFace final {
     double*              faceStates{nullptr};
     const std::uint64_t* faceIndices{nullptr};
@@ -1294,7 +1223,7 @@ UNIT_TEST("The extrapolation writes a constant state to every face bitwise") {
 
 UNIT_TEST("The extrapolation of each face node reads only the cell nodes of its own line") {
   GIVEN("Per cell node, a state that marks that node alone and rising left and falling right coefficients of sum one") {
-    // The face coefficients of a Lagrange basis sum to one.
+    // Normalises the coefficients to the sum one, because the face coefficients of a Lagrange basis sum to one.
     constexpr double CoefficientSum = NodesPerAxis * (NodesPerAxis + 1.0) / 2.0;
     double           leftCoefficients[NodesPerAxis];
     double           rightCoefficients[NodesPerAxis];
@@ -2694,8 +2623,8 @@ UNIT_TEST("The face integral of one node writes the updates of its unknowns and 
 
 UNIT_TEST("The statistics keep the largest eigenvalue and the largest sum of the eigenvalues over the cell extents") {
   GIVEN("Cell extents and two eigenvalue tables that differ per axis and statistics that start from zero") {
-    // The largest entry of each table lies on one of the first two axes. The physical maxima are
-    // the same in 2D and in 3D.
+    // Places the largest entry of each table on one of the first two axes, so the physical maxima are the same in 2D
+    // and in 3D.
     static constexpr double FirstTable[]  = {3.0, 5.0, 2.0};
     static constexpr double SecondTable[] = {7.0, 1.0, 4.0};
 
@@ -3262,7 +3191,7 @@ UNIT_TEST("The flux evaluation on the faces of a chain of cells gives the same f
       exahype2::dg::unittests::getRamp(geometry.getNumberOfFaceStateEntries(), 0.7, 0.009);
     const std::vector<double> faceFluxes(geometry.getNumberOfFaceFluxEntries(), 0.0);
 
-    WHEN("Both sides of every work face evaluate their flux on the device and on the host") {
+    WHEN("Both sides of every face of the chain evaluate their flux on the device and on the host") {
       const std::vector<double> deviceResult = getFluxesOnFacesOf(operators, geometry, faceStates, faceFluxes);
 
       std::vector<double> hostResult = faceFluxes;
@@ -3309,7 +3238,7 @@ UNIT_TEST("The boundary conditions of a chain of cells give the same face states
     const std::vector<double>                      faceStates =
       exahype2::dg::unittests::getRamp(geometry.getNumberOfFaceStateEntries(), 0.2, 0.011);
 
-    WHEN("Every work face applies the boundary conditions of the solver on the device and on the host") {
+    WHEN("Every face of the chain applies the boundary conditions of the solver on the device and on the host") {
       const std::vector<double> deviceResult = getBoundaryConditionsOf(operators, geometry, faceStates);
 
       std::vector<double> hostResult = faceStates;
@@ -3349,7 +3278,9 @@ UNIT_TEST("The Riemann solve on the faces of a chain of cells gives the same flu
     const std::vector<double> faceFluxes =
       exahype2::dg::unittests::getRamp(geometry.getNumberOfFaceFluxEntries(), -0.3, 0.019);
 
-    WHEN("Every work face solves its Riemann problem from the fluxes it overwrites on the device and on the host") {
+    WHEN(
+      "Every face of the chain solves its Riemann problem from the fluxes it overwrites on the device and on the host"
+    ) {
       const std::vector<double> deviceResult = getRiemannFluxesOf(operators, geometry, faceStates, faceFluxes);
 
       std::vector<double> hostResult = faceFluxes;
@@ -3394,7 +3325,7 @@ UNIT_TEST("The linear Riemann solve on a chain of cells gives the same fluxes on
       exahype2::dg::unittests::getRamp(geometry.getNumberOfFaceStateEntries(), 0.9, 0.005);
     const std::vector<double> faceFluxes(geometry.getNumberOfFaceFluxEntries(), 0.0);
 
-    WHEN("Every work face solves its linear Riemann problem on the device and on the host") {
+    WHEN("Every face of the chain solves its linear Riemann problem on the device and on the host") {
       const std::vector<double> deviceResult = getLinearRiemannFluxesOf(operators, geometry, faceStates, faceFluxes);
 
       std::vector<double> hostResult = faceFluxes;

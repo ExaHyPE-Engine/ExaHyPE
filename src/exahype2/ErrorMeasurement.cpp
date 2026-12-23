@@ -9,7 +9,7 @@
 #include <mpi.h>
 
 /**
- * Sets the output file name on the global master only. Only the global master writes the file.
+ * Sets the output file name only on the global master, because that rank writes the file.
  */
 void
 exahype2::ErrorMeasurement::open(const std::string& fileName, const double timeDeltaBetweenSnapshots) {
@@ -28,17 +28,13 @@ exahype2::ErrorMeasurement::setSnapshotRule(const tarch::database::SnapshotRule 
 }
 
 /**
- * Returns whether record() adds or replaces a snapshot at timeStamp. Every rank returns the same
- * answer.
+ * Returns whether a snapshot is due with the same answer on every rank, because the record is a collective call.
  */
 bool
 exahype2::ErrorMeasurement::isSnapshotDue(const double timeStamp) {
   return _open and _database.isSnapshotDue(timeStamp);
 }
 
-/**
- * Returns a device buffer with room for NumberOfNorms errors per cell.
- */
 double*
 exahype2::ErrorMeasurement::getErrorsPerCell(const int numberOfCells) {
   ASSERTION(numberOfCells >= 0, numberOfCells);
@@ -49,10 +45,6 @@ exahype2::ErrorMeasurement::getErrorsPerCell(const int numberOfCells) {
   return _errorsPerCell.getData();
 }
 
-/**
- * Merges the error sums of all ranks, records the L1, L2 and Linf norms at timeStamp and returns
- * them. Every rank calls this function collectively.
- */
 std::array<double, exahype2::ErrorMeasurement::NumberOfNorms>
 exahype2::ErrorMeasurement::record(const exahype2::ErrorSums& localSums, const double timeStamp) {
   ASSERTION(_open);
@@ -86,10 +78,6 @@ exahype2::ErrorMeasurement::record(const exahype2::ErrorSums& localSums, const d
   return norms;
 }
 
-/**
- * Returns sums without terms whose bounds are the largest errors over all ranks. Every rank calls
- * this function collectively and receives the same bounds.
- */
 exahype2::ErrorSums
 exahype2::ErrorMeasurement::getEmptySumsOfAllRanks(const exahype2::LargestErrors& largestErrors) {
   const double localLargest[2]  = {largestErrors.error, largestErrors.squaredError};

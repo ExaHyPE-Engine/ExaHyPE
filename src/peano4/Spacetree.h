@@ -10,17 +10,19 @@
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace peano4
+ *
+ * Contains the grid with the spacetree of a rank, its cell connectivity, the halo and migration
+ * exchange and the regrid.
+ */
 namespace peano4 {
   struct Regrid;
   class Spacetree;
 } // namespace peano4
 
 /**
- * The adaptive Cartesian grid of the whole domain and the cell connectivity of the cells this rank
- * owns. Every rank applies the refinement requests of all ranks to one refinement plan, balances the
- * ranks along the space-filling curve and rebuilds the tree and the cell connectivity from the plan.
- * A regrid with live data returns the slot moves that a caller applies to its pools before
- * finishRegrid().
+ * Builds the grid, adapts it to the refinement requests of the solvers and distributes it over the ranks.
  */
 class peano4::Spacetree final {
 public:

@@ -26,24 +26,10 @@ namespace peano4 {
   TARGET_DECLARE_END
 } // namespace peano4
 
-/**
- * What lies on the two sides of a face: Cells on both sides, a cell and the domain boundary, a cell
- * and a coarser cell, a cell and finer cells, or the levels strictly between the coarse and the fine
- * level of a level jump of more than one level.
- */
 enum class peano4::FaceKind : std::uint8_t { Interior, Boundary, Hanging, Coarse, Intermediate };
 
-/**
- * Tells whether a cell, a face or a level jump reads data that a neighbour rank sends. A remote
- * one waits for the halo exchange.
- */
 enum class peano4::Adjacency : std::uint8_t { Local, Remote };
 
-/**
- * One level jump of the cell connectivity: A coarse face and the fine faces one level below it. The
- * coarse cell lies on side coarseSide of the coarse face. The cell of a hanging fine face lies on the
- * other side.
- */
 struct peano4::LevelJump final {
   int coarseFace{-1};
   int coarseSide{0};
@@ -51,18 +37,11 @@ struct peano4::LevelJump final {
   int fineFaces[peano4::SubfacesPerFace]{};
 };
 
-/**
- * One face that this rank and a neighbour rank both store. The member side is the side of the cell
- * this rank owns.
- */
 struct peano4::ExchangedFace final {
   int face{-1};
   int side{0};
 };
 
-/**
- * One neighbour rank and its range of exchanged faces. Both ranks sort these faces the same way.
- */
 struct peano4::Neighbour final {
   int rank{-1};
   int firstFace{0};
@@ -70,10 +49,7 @@ struct peano4::Neighbour final {
 };
 
 /**
- * Stores the cells one rank owns, numbered by slots, with their faces, their level jumps and the
- * faces the rank exchanges with neighbour ranks. A regrid keeps the slot of every surviving cell and
- * renumbers the faces. The lists are sorted by adjacency and then by level or kind and a caller
- * loops over one span per group.
+ * Lists the cells and faces of a rank with their positions, levels and neighbours for the kernels.
  */
 class peano4::CellConnectivity final {
 public:
@@ -158,6 +134,7 @@ public:
 
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getFaceWidth(int face, int axis) const noexcept;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getFaceCell(int face, int side) const noexcept;
+
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getCellCentreBesideFace(
     int face,
     int side

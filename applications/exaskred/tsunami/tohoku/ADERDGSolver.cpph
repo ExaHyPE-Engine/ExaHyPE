@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Limiting.h"
 #include "applications/exaskred/ShallowWater.h"
@@ -39,9 +40,8 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
     return insideFile ? displacementSampler.sampleBilinear("displacement", {fileX, fileY}) : 0.0;
   };
 
-  // Pointwise samples of the fine displacement raster alias into the polynomial basis. A nine-point
-  // low-pass over the source radius minus the cell footprint gives every resolution the same
-  // integrated source.
+  // Filters the displacement with a nine-point low-pass, because pointwise samples of the fine raster alias into the
+  // polynomial basis.
   const double filterCellH0               = std::max(h(0), sourceFilterMinimumCellH);
   const double filterCellH1               = std::max(h(1), sourceFilterMinimumCellH);
   const double cellFootprintRadiusSquared = filterCellH0 * filterCellH0 + filterCellH1 * filterCellH1;
@@ -193,12 +193,6 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   );
 }
 
-/**
- * Returns false for a cell at the physical boundary, in dry or coastal water, or with a free
- * surface that varies more than the scale-aware thresholds allow. Inside the displacement region a
- * bound on the absolute surface amplitude applies as well. The earthquake source thus starts on the
- * subcell scheme.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                  Q,
@@ -266,7 +260,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
 ) {
   static_assert(
     NumberOfObservables <= NumberOfUnknowns,
-    "ExaSkred supports a number_of_dmp_observables up to the number of unknowns only"
+    "Expected at most as many observables for the discrete maximum principle as unknowns of the solver"
   );
   for (int observable = 0; observable < NumberOfObservables; observable++) {
     observables[observable] = Q[observable];

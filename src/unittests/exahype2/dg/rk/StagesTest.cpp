@@ -20,9 +20,6 @@ namespace {
   using Tables = exahype2::dg::unittests::BasisTableSet;
 
   TARGET_DECLARE
-  /**
-   * The layout constants the stub solvers of the Runge-Kutta tests derive from.
-   */
   struct StubLayout {
     struct RuntimeParameters final {};
 
@@ -129,9 +126,6 @@ namespace {
     }
   };
 
-  /**
-   * A wave speed that is nonzero only at the end of the time step of the tests.
-   */
   struct WaveSpeedTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
       [[maybe_unused]] const double* NOALIAS const                  state,
@@ -156,8 +150,7 @@ namespace {
   struct WaveSpeedSolver final : StubLayout, WaveSpeedTerm {};
 
   /**
-   * A solver whose acoustic flux along an axis couples the pressure with the velocity of that axis.
-   * A swap of two axes maps the flux onto itself.
+   * Couples the pressure with the velocity of an axis, so a swap of two axes maps the flux onto itself.
    */
   struct AcousticSolver final {
     using RuntimeParameters = StubLayout::RuntimeParameters;
@@ -191,13 +184,10 @@ namespace {
   constexpr int AcousticEstimateValuesPerCell = StageOf<AcousticSolver>::EstimateValuesPerCell;
 
   /**
-   * The stage state of these weights equals the cell state bitwise.
+   * Sets every weight to zero, so the stage state equals the cell state bitwise.
    */
   constexpr std::array<double, NumberOfStages> ZeroWeights{};
 
-  /**
-   * Returns the node that node moves to when the first two axes swap.
-   */
   int getMirroredNode(const int node) {
     const auto                         index = peano4::dDelinearised(node, NodesPerAxis);
     tarch::la::Vector<DIMENSIONS, int> mirrored(index);
@@ -206,9 +196,6 @@ namespace {
     return peano4::dLinearised(mirrored, NodesPerAxis);
   }
 
-  /**
-   * Returns the unknown that unknown moves to when the first two axes swap.
-   */
   int getMirroredUnknown(const int unknown) {
     if (unknown == 1) {
       return 2;
@@ -227,9 +214,6 @@ namespace {
     return cellSize;
   }
 
-  /**
-   * Fills the state with a profile that is linear along one axis and constant along the others.
-   */
   void fillLinearState(const Tables& tables, double* const cellState, const int axis, const double slope) {
     for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
       const double reference = tables.quadraturePoints[peano4::dDelinearised(cellNode, NodesPerAxis)(axis)];
@@ -239,9 +223,6 @@ namespace {
     }
   }
 
-  /**
-   * Returns the cell state plus the weighted estimates of every stage, with the auxiliary variables of the cell state.
-   */
   std::array<double, StateValuesPerCell> getWeightedSum(
     const std::array<double, NumberOfStages>& weights,
     const double* const                       cellState,
@@ -294,6 +275,7 @@ namespace {
         fluxPointers[face]  = fluxes[face];
       }
     }
+
     FaceHalvesOf(const FaceHalvesOf& other)            = delete;
     FaceHalvesOf(FaceHalvesOf&& other)                 = delete;
     FaceHalvesOf& operator=(const FaceHalvesOf& other) = delete;
@@ -301,10 +283,6 @@ namespace {
     ~FaceHalvesOf()                                    = default;
   };
 
-  /**
-   * Opens the stage OpenedStage of one cell of Solver at TimeStamp with the operators of tables and writes its face
-   * states and face fluxes into halves.
-   */
   template <typename Solver>
   void openStageOfCell(
     const Tables&                                tables,
@@ -676,7 +654,7 @@ UNIT_TEST("The weighted sum written over the cell state equals the weighted sum 
   }
 }
 
-UNIT_TEST("The open and the close add every weighted estimate to the cell state with one rounding") {
+UNIT_TEST("The open and the close add every weighted estimate to the cell state with one rounding per estimate") {
   GIVEN("A cell state, a copy of it, rising estimates, the weights of Kutta's scheme and their fused sums") {
     const Tables                                tables;
     const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
@@ -738,7 +716,7 @@ UNIT_TEST("The open and the close add every weighted estimate to the cell state 
 }
 
 UNIT_TEST("A constant state gives a zero flux divergence bitwise") {
-  GIVEN("A cell state that is constant over the cell and estimates of nine") {
+  GIVEN("A cell state that is constant over the cell and estimates preset to nine") {
     const Tables                                tables;
     const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
     const auto                                  cellSize = getCellSize();
@@ -793,7 +771,7 @@ UNIT_TEST("A flux that is linear along the first axis subtracts its physical slo
 }
 
 UNIT_TEST("The source of every node enters the estimate times the time step") {
-  GIVEN("A cell state that rises with its entry and estimates of nine") {
+  GIVEN("A cell state that rises with its entry and estimates preset to nine") {
     const Tables                                tables;
     const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
     const auto                                  cellSize = getCellSize();
@@ -1061,7 +1039,7 @@ UNIT_TEST("A constant state opens a stage with a zero estimate and writes itself
   }
 }
 
-UNIT_TEST("The face integrals add the Galerkin face integral to the estimate of the given stage only") {
+UNIT_TEST("The face integrals add the Galerkin face integral only to the estimate of the given stage") {
   GIVEN(
     "Estimates that rise with their entry, face fluxes that rise with face and entry and the estimates that the "
     "Galerkin face integral gives"
@@ -1135,7 +1113,7 @@ UNIT_TEST("The close writes the weighted sum over the cell state and reports the
     }
     const auto weightedSum = getWeightedSum(weights, cellState, estimates);
 
-    WHEN("The step closes over the cell state with the report of the wave speeds and over the copy without") {
+    WHEN("The step closes over the cell state with the report of the wave speeds and over the copy silently") {
       const auto statistics = StageOf<WaveSpeedSolver>::close<true>(
         weights,
         cellState,
@@ -1159,7 +1137,7 @@ UNIT_TEST("The close writes the weighted sum over the cell state and reports the
         RuntimeParameters{}
       );
 
-      THEN("Both states store the sum and only the report gives the wave speed plain and per extent") {
+      THEN("Both states store the sum and only the report gives the wave speed and its sum over the axes per extent") {
         VALIDATE_NUMERICAL_BUFFERS_EQUALS(cellState, weightedSum);
         VALIDATE_NUMERICAL_BUFFERS_EQUALS(silentCellState, weightedSum);
         VALIDATE_NUMERICAL_EQUALS(statistics.maxPhysicalEigenvalue, WaveSpeed);
@@ -1178,7 +1156,7 @@ UNIT_TEST("Every tableau is explicit, its nodes are the row sums of its matrix a
     const exahype2::dg::rk::ButcherTableau<3> thirdOrder{};
     const exahype2::dg::rk::ButcherTableau<4> fourthOrder{};
 
-    THEN("The matrix of every tableau vanishes on and above its diagonal and fits its nodes and weights") {
+    THEN("Every matrix vanishes on and above its diagonal, its rows sum to the nodes and the weights sum to one") {
       const auto check = [](const auto& tableau) {
         using Tableau    = std::remove_cvref_t<decltype(tableau)>;
         double weightSum = 0.0;

@@ -19,16 +19,19 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2::dg::limiting
+ *
+ * Contains the a posteriori subcell limiter with its troubled-cell detector and its finite-volume
+ * scheme.
+ */
 namespace exahype2::dg::limiting {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   class SubcellLimiter;
 } // namespace exahype2::dg::limiting
 
 /**
- * The a-posteriori subcell limiter of one ADER-DG solver. A cell whose candidate fails the
- * physical admissibility test or the discrete maximum principle recomputes its step with its
- * first ring of neighbours on the subcell scheme while the second ring supplies its subgrid. The
- * scheme follows Dumbser, Zanotti, Loubère and Diot, J. Comput. Phys. 278 (2014) 47-75.
+ * Recomputes the troubled cells of an ADER-DG solver with a finite-volume scheme on subcells.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::dg::limiting::SubcellLimiter final {

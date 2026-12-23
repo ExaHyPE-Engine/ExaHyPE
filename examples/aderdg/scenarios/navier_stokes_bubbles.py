@@ -10,9 +10,8 @@ from equations import NavierStokes
 
 
 class NavierStokesBubbles(Scenario):
-    """
-    Cloud formations of the compressible Navier-Stokes equations after
-    doi.org/10.1007/978-3-030-43229-4_27. The note on mapQuantities() explains the visualisation.
+    """Sets up cloud formations of the compressible Navier-Stokes equations
+    (https://doi.org/10.1007/978-3-030-43229-4_27).
     """
 
     _dimensions = 2
@@ -21,7 +20,6 @@ class NavierStokesBubbles(Scenario):
     _periodic_bc = False
     _end_time = 100
 
-    # The heat capacity at constant volume is gas_constant / (gamma - 1).
     cv = 1 / (1.4 - 1) * 287.058
     _equation = NavierStokes(
         dimensions=2,
@@ -42,7 +40,10 @@ class NavierStokesBubbles(Scenario):
         return
 
     def evaluate_perturbation(self):
-        raise NotImplementedError("A subclass defines the perturbation")
+        raise NotImplementedError(
+            "Terminated because the scenario calls the perturbation of the generic "
+            "bubble setup. Define the perturbation in a subclass"
+        )
 
     def evaluate_hydrostatic_pressure(self):
         return """
@@ -83,7 +84,7 @@ class NavierStokesBubbles(Scenario):
 
   std::fill_n(Q, NumberOfUnknowns+NumberOfAuxiliaryVariables, 0);
 
-  // The state with the perturbation of the potential temperature. """
+  // Computes the state from the perturbed potential temperature. """
             + (self.evaluate_hydrostatic_pressure())
             + """
   const auto temperature = potentialTemperature *
@@ -103,7 +104,7 @@ class NavierStokesBubbles(Scenario):
 
   Q[Shortcuts::E] = E;
 
-  // The background state without the perturbation of the potential temperature.
+  // Computes the background state from the unperturbed potential temperature.
   const auto backgroundTemperature = BackgroundPotentialTemperature *
     std::pow((pressure / ReferencePressure), GasConstant / IsobaricHeatCapacity
   );
@@ -132,10 +133,10 @@ class NavierStokesBubbles(Scenario):
     Qoutside[value] = Qinside[value];
   }
 
-  // The mirrored normal momentum gives a zero normal velocity at the wall.
+  // Mirrors the normal momentum, because the normal velocity is zero at the wall.
   Qoutside[Shortcuts::j+normal] = -Qinside[Shortcuts::j+normal];
 
-  // The hydrostatic background state. """
+  // Sets the outside density and pressure to the hydrostatic background state. """
             + (self.evaluate_hydrostatic_pressure())
             + """
   const auto temperature = BackgroundPotentialTemperature *
@@ -157,15 +158,13 @@ class NavierStokesBubbles(Scenario):
 """
         )
 
-    # Returns the C++ code of a mapping from the conserved variables to the density, the velocities,
-    # the pressure and the potential temperature. The potential temperature shows the bubbles, whose
-    # variation in the conserved variables is small against the reference pressure.
+    # Plots the potential temperature, because the bubbles hardly show in the conserved variables.
     def mapQuantities(self):
         return (
             """
 void examples::exahype2::aderdg::ADERDGSolver::mapQuantities(
-  [[maybe_unused]] const double* const NOALIAS  Q, // Q[4+3]
-  [[maybe_unused]] double* const NOALIAS  outputQuantities // Q[4+3]
+  [[maybe_unused]] const double* const NOALIAS  Q,
+  [[maybe_unused]] double* const NOALIAS  outputQuantities
 ){
   constexpr auto AdiabaticIndex = 1.4;
   constexpr auto GasConstant = 287.058;
@@ -204,10 +203,7 @@ void examples::exahype2::aderdg::ADERDGSolver::mapQuantities(
 
 
 class NavierStokesCosineBubble(NavierStokesBubbles):
-    """
-    A single warm bubble in a homogeneous domain. The bubble rises and diffuses outward. The
-    potential temperature shows the bubble best.
-    """
+    """Sets up a single warm bubble that rises and diffuses in a homogeneous domain."""
 
     def evaluate_perturbation(self):
         return """
@@ -229,10 +225,7 @@ class NavierStokesCosineBubble(NavierStokesBubbles):
 
 
 class NavierStokesTwoBubbles(NavierStokesBubbles):
-    """
-    A warm bubble beneath a cold bubble in a homogeneous domain. The bubbles move towards each
-    other, collide and mix.
-    """
+    """Sets up a warm bubble beneath a cold bubble that collide and mix."""
 
     def evaluate_perturbation(self):
         return """

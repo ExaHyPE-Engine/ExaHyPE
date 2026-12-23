@@ -56,7 +56,8 @@ tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::si
   CHECK_HIP_ERROR(
     hipMemcpyAsync(target, source, sizeInBytes, hipMemcpyHostToDevice, tarch::accelerator::getDeviceStream())
   );
-  // A copy from pinned host memory returns before the transfer ends. The caller could then overwrite its source.
+  // Waits for the copy, because a copy from pinned host memory returns before the transfer ends and the caller could
+  // overwrite its source.
   CHECK_HIP_ERROR(hipStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
@@ -77,7 +78,8 @@ tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::
   CHECK_HIP_ERROR(
     hipMemcpyAsync(target, source, sizeInBytes, hipMemcpyDeviceToHost, tarch::accelerator::getDeviceStream())
   );
-  // A copy into pinned host memory returns before the transfer ends. The caller could then read stale values.
+  // Waits for the copy, because a copy into pinned host memory returns before the transfer ends and the caller could
+  // read stale values.
   CHECK_HIP_ERROR(hipStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
@@ -91,11 +93,6 @@ tarch::accelerator::copyFromPinnedMemory(
   std::memcpy(target, source, sizeInBytes);
 }
 
-/**
- * Blocks until every launch and copy on the stream of the current device has completed. copyFrom()
- * and every reduction wait for the stream themselves. A caller waits here before it reads device
- * memory in another way, such as through MPI.
- */
 void
 tarch::accelerator::waitForDevice() {
   CHECK_HIP_ERROR(hipStreamSynchronize(tarch::accelerator::getDeviceStream()));

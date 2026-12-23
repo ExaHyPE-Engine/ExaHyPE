@@ -231,7 +231,7 @@ UNIT_TEST("The device that one host thread selects is the current device of ever
 
 UNIT_TEST("Only the device location can be GPU memory and it is GPU memory if its bytes count as device bytes") {
   GIVEN("The heap, the pinned and the device memory location") {
-    WHEN("Every location reports whether it is GPU memory and AllocatedBytes counts one byte of the device location") {
+    WHEN("Every location reports whether it is GPU memory and the test counts one byte of the device location") {
       const bool heapIsGPUMemory     = tarch::isGPUMemory(tarch::MemoryLocation::Heap);
       const bool pinnedIsGPUMemory   = tarch::isGPUMemory(tarch::MemoryLocation::Pinned);
       const bool deviceIsGPUMemory   = tarch::isGPUMemory(tarch::MemoryLocation::Device);
@@ -242,7 +242,7 @@ UNIT_TEST("Only the device location can be GPU memory and it is GPU memory if it
         VALIDATE(not pinnedIsGPUMemory);
       }
 
-      THEN("The device location is GPU memory if AllocatedBytes counts its bytes as device bytes") {
+      THEN("The device location is GPU memory if its bytes count as device bytes") {
         VALIDATE_EQUALS(deviceIsGPUMemory, deviceByteIsCounted);
       }
     }

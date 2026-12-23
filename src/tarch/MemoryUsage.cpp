@@ -14,7 +14,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-// The header psapi.h needs the declarations of windows.h.
+// Includes psapi.h after windows.h because it needs the declarations of that header.
 #include <psapi.h>
 #else // macOS
 #include <mach/mach.h>
@@ -53,14 +53,11 @@ std::uint64_t
 tarch::getTotalMemoryInBytes() {
   struct sysinfo info;
   sysinfo(&info);
-  // The sysinfo fields count multiples of mem_unit bytes.
+  // Multiplies by the unit size, because the kernel reports memory in multiples of it.
   return static_cast<std::uint64_t>(info.totalram) * info.mem_unit;
 }
 
 namespace {
-  /**
-   * Returns one field of /proc/meminfo in KiB, or std::nullopt when the kernel omits it.
-   */
   std::optional<std::uint64_t> readMemoryInformationInKiB(const std::string_view field) {
     std::ifstream memoryInformation("/proc/meminfo");
     std::string   line;
@@ -77,10 +74,6 @@ namespace {
   }
 } // namespace
 
-/**
- * Returns the kernel's estimate MemAvailable of the bytes a new allocation obtains without swapping,
- * or the free memory and the buffers on a kernel without that estimate.
- */
 std::uint64_t
 tarch::getAvailableMemoryInBytes() {
   if (const auto kibibytes = readMemoryInformationInKiB("MemAvailable")) {
@@ -88,7 +81,7 @@ tarch::getAvailableMemoryInBytes() {
   }
   struct sysinfo info;
   sysinfo(&info);
-  // The sysinfo fields count multiples of mem_unit bytes.
+  // Multiplies by the unit size, because the kernel reports memory in multiples of it.
   return (static_cast<std::uint64_t>(info.freeram) + info.bufferram) * info.mem_unit;
 }
 
@@ -108,9 +101,6 @@ tarch::getTotalMemoryInBytes() {
   return static_cast<std::uint64_t>(readMemoryStatus().ullTotalPhys);
 }
 
-/**
- * Returns the physical bytes that a new allocation obtains without paging.
- */
 std::uint64_t
 tarch::getAvailableMemoryInBytes() {
   return static_cast<std::uint64_t>(readMemoryStatus().ullAvailPhys);
@@ -129,9 +119,6 @@ tarch::getTotalMemoryInBytes() {
   return static_cast<std::uint64_t>(physicalMemory);
 }
 
-/**
- * Returns the bytes of the free and the inactive pages. A new allocation obtains them without swapping.
- */
 std::uint64_t
 tarch::getAvailableMemoryInBytes() {
   const mach_port_t      host     = mach_host_self();
@@ -156,14 +143,14 @@ tarch::getMemoryUsageInBytes() {
   std::ifstream statFile("/proc/self/stat");
   std::string   line;
   if (not std::getline(statFile, line)) {
-    LOG_ERROR("The memory measurement cannot read the file /proc/self/stat");
+    LOG_ERROR("Cannot read the file '/proc/self/stat'");
     return 0;
   }
-  // Field 24 of /proc/self/stat is the resident set size in pages. Field 2 may contain spaces and
-  // ends at the last closing bracket.
+  // Starts after the last closing bracket, because field 2 of /proc/self/stat may contain spaces, and reads field 24,
+  // the resident set size in pages.
   const auto commandEnd = line.rfind(')');
   if (commandEnd == std::string::npos) {
-    LOG_ERROR("The memory measurement cannot parse the line '" << line << "' of the file /proc/self/stat");
+    LOG_ERROR("Cannot parse the line '" << line << "' of the file '/proc/self/stat'");
     return 0;
   }
   std::istringstream fields(line.substr(commandEnd + 1));
@@ -173,7 +160,7 @@ tarch::getMemoryUsageInBytes() {
   }
   std::uint64_t residentPages = 0;
   if (not(fields >> residentPages)) {
-    LOG_ERROR("The memory measurement cannot read the resident memory from the file /proc/self/stat");
+    LOG_ERROR("Cannot read the resident memory from the file '/proc/self/stat'");
     return 0;
   }
   return residentPages * static_cast<std::uint64_t>(sysconf(_SC_PAGESIZE));
@@ -187,7 +174,7 @@ tarch::getMemoryUsageInBytes() {
   }
   return 0;
 #elif defined(_WIN32)
-  // The working set of a process consists of its resident pages.
+  // Reads the working set, because it consists of the resident pages of the process.
   PROCESS_MEMORY_COUNTERS counters{};
   if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)) != 0) {
     return static_cast<std::uint64_t>(counters.WorkingSetSize);

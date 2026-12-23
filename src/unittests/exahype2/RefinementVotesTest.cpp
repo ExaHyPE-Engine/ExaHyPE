@@ -22,10 +22,6 @@ namespace {
   constexpr double MinAdmissibleSize = 0.1;
   constexpr double TimeStamp         = 0.5;
 
-  /**
-   * Solver whose refinement criterion returns the command encoded in the first value of the state.
-   * The runtime parameter refinesEveryCell replaces this command by Refine.
-   */
   struct StubSolver final {
     struct RuntimeParameters final {
       bool refinesEveryCell{false};
@@ -87,9 +83,6 @@ namespace {
     );
   }
 
-  /**
-   * Returns limits that leave every vote on the regular grid of depth Depth to the criterion.
-   */
   exahype2::Limits getLimitsAroundTheGrid() {
     exahype2::Limits limits;
     limits.minAdmissiblePatchSize = 0.0;
@@ -173,7 +166,9 @@ UNIT_TEST("An erase vote turns into keep when the parent would pass the largest 
   }
 }
 
-UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a keep vote and free in release()") {
+UNIT_TEST(
+  "The votes pass a refine vote of every cell into the requests, drop a keep vote and free their memory on release"
+) {
   GIVEN("A regular grid over every rank, a pool of one value per cell and the votes and requests of a solver") {
     const auto& cellConnectivity = buildGrid();
     const int   numberOfSlots    = cellConnectivity.getNumberOfSlots();
@@ -242,7 +237,9 @@ UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a 
   }
 }
 
-UNIT_TEST("Without patches, every cell above the largest admissible size refines and every other cell keeps its size") {
+UNIT_TEST(
+  "During grid construction, every cell above the largest admissible size refines and every other cell keeps its size"
+) {
   GIVEN("A regular grid over every rank, the votes and requests of a solver and the limits around the grid") {
     const auto&                  cellConnectivity = buildGrid();
     exahype2::RefinementVotes    votes;
@@ -355,7 +352,7 @@ UNIT_TEST("Limits that fix the mesh skip the votes") {
       const auto openRequests = requests.getRefinementRequests(cellConnectivity);
       votes.release();
 
-      THEN("The fixing limits leave the requests empty and the limits around the grid raise requests") {
+      THEN("The fixing limits leave the requests empty and the limits around the grid lead to requests") {
         VALIDATE(fixedRequests.empty());
         VALIDATE(not openRequests.empty());
       }

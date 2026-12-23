@@ -9,13 +9,6 @@ namespace peano4::sfc {
   struct HilbertGrammar;
 } // namespace peano4::sfc
 
-/**
- * The Hilbert curve as a turtle grammar after Michael Bader, Space-Filling Curves, Springer 2013,
- * sections 3.1 and 8.1.3. In 2D, H runs from the origin corner to the next corner along axis 0, C is
- * H rotated by 180 degrees, and A and B are H and C reflected along the diagonal. In 3D, the letters
- * of a non-terminal are the images of the axes x, y and z, and xyz runs from the origin corner to
- * the next corner along axis 2.
- */
 TARGET_DECLARE
 struct peano4::sfc::HilbertGrammar final : peano4::sfc::Grammar {
   static constexpr std::string_view Name{"Hilbert"};

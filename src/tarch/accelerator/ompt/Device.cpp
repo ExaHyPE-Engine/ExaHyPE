@@ -36,10 +36,6 @@ tarch::accelerator::Device::getNumberOfDevices() const {
   return numberOfDevices;
 }
 
-/**
- * Returns the threads the current device runs at once. These are the teams of a launch without a
- * team count times their threads. The OpenMP runtime picks that team count from the device.
- */
 int
 tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
   const int device  = tarch::accelerator::getCurrentDevice();
@@ -57,17 +53,13 @@ tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
 }
 
 /**
- * Returns std::nullopt. The MPI query is vendor-specific and OpenMP does not report the vendor of
- * the device.
+ * Returns an empty answer, because OpenMP does not report the vendor of the device.
  */
 std::optional<bool>
 tarch::accelerator::Device::isMPIGPUAware() const {
   return std::nullopt;
 }
 
-/**
- * Returns an empty string. OpenMP does not report the physical address of a device.
- */
 std::string
 tarch::accelerator::Device::getIdOfCurrentDevice() const {
   return {};

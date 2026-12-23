@@ -32,15 +32,19 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2::dg
+ *
+ * Contains the discontinuous Galerkin solver families with their bases, their face kernels and
+ * their particle tracing.
+ */
 namespace exahype2::dg {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   class Solver;
 } // namespace exahype2::dg
 
 /**
- * The base of the discontinuous Galerkin solver families. A solver family defines
- * getTimeStepSizeFromCFL() and getFixedTimeStepSize(). StoragePrecision is the type of the nodal
- * values and ComputePrecision the type of the face data and the kernels.
+ * Implements the steps that are the same in the ADER-DG and the Runge-Kutta DG solver, such as the regrid.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::dg::Solver {

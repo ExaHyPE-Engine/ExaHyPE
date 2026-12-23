@@ -4,24 +4,23 @@
 
 #include "tarch/accelerator/CompileTarget.h"
 
+/**
+ * @namespace tarch::testing
+ *
+ * Contains the unit test framework.
+ */
 namespace tarch::testing {
   class Section;
 
   /**
-   * Units in the last place by which two compilers may round one computation apart.
+   * Allows this many units in the last place, because two compilers may round one computation that far apart.
    */
   constexpr int MaxUnitsInTheLastPlace = 16;
 
   TARGET_DECLARE
-  /**
-   * Largest absolute difference between the two values of a VALIDATE_NUMERICAL_EQUALS.
-   */
   constexpr double NumericalTolerance = 1.0e-10;
   TARGET_DECLARE_END
 
-  /**
-   * Accepts the integer types that std::cmp_equal() compares.
-   */
   template <typename Value>
   concept StandardInteger = std::integral<Value> and not std::same_as<Value, bool> and not std::same_as<Value, char>
     and not std::same_as<Value, wchar_t> and not std::same_as<Value, char8_t> and not std::same_as<Value, char16_t>
@@ -61,11 +60,6 @@ namespace tarch::testing {
   );
 } // namespace tarch::testing
 
-/**
- * One block of a unit test. The runs of a unit test enter every innermost block once and at most one
- * block per nesting level each. Every innermost block starts from the state of its enclosing blocks.
- * A caller never puts a block inside a branch that depends on the rank.
- */
 class tarch::testing::Section final {
 public:
   Section(std::string_view kind, std::string_view description, const std::source_location& location);
@@ -84,15 +78,8 @@ private:
 
 #define TARCH_TESTING_CONCATENATE_TOKENS(left, right) left##right
 
-/**
- * Pastes the expanded arguments into one identifier. The line number then becomes part of a name.
- */
 #define TARCH_TESTING_CONCATENATE(left, right) TARCH_TESTING_CONCATENATE_TOKENS(left, right)
 
-/**
- * Defines a unit test of the unit test executable with the block that follows as its body. The
- * report lists the unit test with the path of its file below src/unittests and its description.
- */
 #define UNIT_TEST(description) \
   namespace { \
     struct TARCH_TESTING_CONCATENATE(TarchTestingUnitTest, __LINE__) final { \
@@ -107,9 +94,6 @@ private:
   } \
   void TARCH_TESTING_CONCATENATE(TarchTestingUnitTest, __LINE__)::run()
 
-/**
- * Opens a block of a unit test. The current run of the unit test enters or skips the block.
- */
 #define TARCH_TESTING_SECTION(kind, description) \
   if ( \
     const tarch::testing::Section \
@@ -123,10 +107,6 @@ private:
 #define AND_WHEN(description) TARCH_TESTING_SECTION("And when", description)
 #define AND_THEN(description) TARCH_TESTING_SECTION("And then", description)
 
-/**
- * Streams every argument into a string of its own with the output operators of the checked types at
- * the place of the check.
- */
 #define TARCH_TESTING_TO_STRINGS(...) \
   [](const auto&... values) { \
     return std::vector<std::string>{[](const auto& value) { \
@@ -136,10 +116,6 @@ private:
     }(values)...}; \
   }(__VA_ARGS__)
 
-/**
- * Records a failure and leaves the enclosing function when condition is false. The failure report
- * prints every further argument with its value.
- */
 #define VALIDATE(condition, ...) \
   do { \
     if ( \
@@ -158,11 +134,6 @@ private:
     } \
   } while (false)
 
-/**
- * Records a failure and leaves the enclosing function when actual differs from expected. The
- * macro evaluates actual and expected once. The failure report prints both values and every
- * further argument with its value.
- */
 #define VALIDATE_EQUALS(actual, expected, ...) \
   do { \
     if ([&](const auto& validationActual, const auto& validationExpected) { \
@@ -183,11 +154,6 @@ private:
     } \
   } while (false)
 
-/**
- * Records a failure and leaves the enclosing function when actual and expected differ by more
- * than NumericalTolerance. The macro evaluates actual and expected once. The failure report
- * prints both values, their difference and every further argument with its value.
- */
 #define VALIDATE_NUMERICAL_EQUALS(actual, expected, ...) \
   do { \
     if ([&](const auto& validationActual, const auto& validationExpected) { \
@@ -208,12 +174,6 @@ private:
     } \
   } while (false)
 
-/**
- * Records a failure and leaves the enclosing function when the buffers differ in size or when an
- * entry of actual differs from its entry of expected by more than MaxUnitsInTheLastPlace units in
- * the last place of the largest magnitude of expected. The failure report prints the first
- * differing entry and every further argument with its value.
- */
 #define VALIDATE_NUMERICAL_BUFFERS_EQUALS(actual, expected, ...) \
   do { \
     if ( \

@@ -8,10 +8,6 @@
 
 namespace peano4::unittests {
   TARGET_DECLARE
-  /**
-   * The smallest depth whose regular grid keeps coarse cells on both sides of the block getRefinementOfCentreCell()
-   * refines.
-   */
   constexpr int DepthWithCoarseCellsBesideTheCentreBlock = peano4::SubdivisionFactor >= 3 ? 2 : 3;
   TARGET_DECLARE_END
 

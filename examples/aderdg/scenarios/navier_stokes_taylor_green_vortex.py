@@ -11,13 +11,7 @@ from equations import NavierStokes
 
 
 class NavierStokesTaylorGreenVortex(Scenario):
-    """
-    The Taylor-Green Vortex, first described in doi.org/10.1098/rspa.1937.0036.
-
-    The analytical solution of the incompressible Navier-Stokes equations
-    describes rotating segments of constant density whose amplitude decays with
-    the reference viscosity.
-    """
+    """Sets up the Taylor-Green vortex (https://doi.org/10.1098/rspa.1937.0036)."""
 
     _dimensions = 2
     _offset = -math.pi

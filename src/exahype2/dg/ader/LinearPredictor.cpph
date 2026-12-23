@@ -7,10 +7,6 @@
 #include "tarch/la/VectorOperations.h"
 
 TARGET_DECLARE
-/**
- * Writes the indices of the point sources inside the closed cell into pointSourceIndices and
- * returns their count. A source on a face of two cells counts for both cells.
- */
 template <typename Derived, typename ComputePrecision>
 template <int NumberOfPointSources>
 INLINE_METHOD GPU_CALLABLE_METHOD int
@@ -37,12 +33,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::selectPointSourc
   return count;
 }
 
-/**
- * Extrapolates the time averages of the state and, with WritesFaceFluxes, of the flux over the time
- * step to the faces of the cell on the threads of workers. scratch has the extent of Scratch and
- * stores the time-averaged state and spatial terms for the volume integral. A thread without a cell
- * only takes part in the barriers of the team.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -101,20 +91,17 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
     seedTimeAveragedState(timeAveragedState, state, workers);
   }
 
-  // The coefficient of the ith Taylor term enters the time average with dt^i / (i + 1)!.
   auto timeAverageFactor = static_cast<ComputePrecision>(1.0);
 
-  // The flux of Derived writes every unknown of a node. The padding lanes of the flux stay zero
-  // through every pass.
+  // Clears the flux once, because the flux of the solver writes every unknown of a node and the padding lanes stay
+  // zero through every pass.
   if constexpr (EvaluateFlux) {
     if (workers.hasCell) {
       clearFluxes(flux, workers);
     }
   }
 
-  // The terms of Derived are linear in the state and the last pass evaluates the time-averaged flux
-  // from the time-averaged state. A barrier precedes every stage that reads the nodes of other
-  // threads.
+  // Evaluates the last pass on the time-averaged state, because the terms of the solver are linear in the state.
   for (int derivative = 0; derivative < NodesPerAxis; derivative++) {
     const bool                    isLastPass = derivative == NodesPerAxis - 1;
     const ComputePrecision* const values     = isLastPass ? timeAveragedState : state;
@@ -147,7 +134,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
             workers.thread,
             workers.threads);
         }
-        // The derivative overwrites the flux that the extrapolation reads.
+        // Waits for the extrapolation, because the derivative overwrites the flux that it reads.
         exahype2::dg::ader::teamBarrier(workers);
       }
       if (workers.hasCell) {
@@ -227,10 +214,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
   }
 }
 
-/**
- * Extrapolates the time-averaged state to the faces of the cell. With WritesFaceFluxes and without
- * a flux, the face fluxes become zero.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::extrapolateToFaces(
@@ -262,9 +245,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::extrapolateToFac
   }
 }
 
-/**
- * Copies the cell state into the zeroth Taylor coefficient and zeroes the padding lanes.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -284,11 +264,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::initialiseState(
   }
 }
 
-/**
- * Overwrites pointSourceValues with the forces of the listed point sources at every node,
- * projected onto the basis and divided by the node's quadrature weight and the cell volume. The
- * time samples lie at the quadrature points of the time step.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSources(
@@ -396,8 +371,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
 }
 
 /**
- * Copies the zeroth Taylor coefficient into the time average. The zeroth coefficient enters the
- * time average with a factor of one.
+ * Copies the zeroth Taylor coefficient into the time average, because it enters the average with a
+ * factor of one.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -432,11 +407,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::clearFluxes(
   }
 }
 
-/**
- * Writes the flux of Derived at every node into flux, one block per axis. Derived::flux() writes
- * every unknown of a node. The padding lanes keep their values. The coefficients stay at the cell
- * centre and the start of the time step.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluateFlux(
@@ -469,10 +439,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluateFlux(
   }
 }
 
-/**
- * Adds the nonconservative product of Derived to the flux of every axis. Every thread differentiates
- * whole lines of nodes into the gradient buffer of its own line.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservativeProduct(
@@ -540,9 +506,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
   }
 }
 
-/**
- * Multiplies the flux of every node and axis by the material parameter matrix of Derived.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::applyMaterialParameterMatrix(
@@ -574,10 +537,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::applyMaterialPar
   }
 }
 
-/**
- * Overwrites the unknowns of every node with the source of Derived, the first part of the next
- * Taylor coefficient.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::overwriteStateWithLinearSource(
@@ -610,11 +569,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::overwriteStateWi
   }
 }
 
-/**
- * Adds the negative flux divergence to the source in state, or overwrites state with it without a
- * source term. The result is the next Taylor coefficient. The auxiliary variables and the padding
- * of state keep their values.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeDerivative(
@@ -625,8 +579,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeD
   constexpr int FluxStride = CellLayout::PaddedNumberOfUnknowns;
   constexpr int AxisStride = CellLayout::NodesPerCell * FluxStride;
 
-  // The select takes the computed derivative. A select between two loaded values becomes a gather
-  // of the selected addresses.
+  // Selects the computed derivative per lane, because a select between two loaded values becomes a gather of the
+  // selected addresses.
   for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
     SIMD()
     for (int lane = 0; lane < FluxStride; lane++) {
@@ -644,11 +598,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeD
   }
 }
 
-/**
- * Adds the order-th time derivative of the point sources at the start of the step to the next
- * Taylor coefficient, taken from the polynomial through the time samples. A step of size zero
- * adds order zero only.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDerivativeToState(
@@ -705,10 +654,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDe
   }
 }
 
-/**
- * Adds timeAverageFactor times the unknowns of the current Taylor coefficient to the time-averaged
- * state. The auxiliary variables keep their seed values.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::accumulateTimeAveragedState(
@@ -728,7 +673,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::accumulateTimeAv
 
 /**
  * Subtracts the time integral of the point sources, split evenly over the axes, from the
- * time-averaged flux. The volume integral subtracts the flux and thus adds the integral to the solution.
+ * time-averaged flux, because the volume integral subtracts the flux and thus adds the integral to
+ * the solution.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void

@@ -14,10 +14,6 @@ namespace exahype2 {
   class RefinementRequests;
 } // namespace exahype2
 
-/**
- * Merged refinement votes of all solvers, one per cell slot. A refine vote refines its cell. The
- * erase votes of all children of one parent erase the parent.
- */
 class exahype2::RefinementRequests final {
 public:
   void clear(int numberOfSlots);

@@ -18,12 +18,6 @@ exahype2::containsIntermediateFace(
   });
 }
 
-/**
- * Runs operation on the level jumps of the given adjacency in one dispatch per run of levels from
- * the coarsest run down. A level with an intermediate face is the coarsest level of its run. The
- * level jumps of such a level read the intermediate faces that the level jumps one level coarser
- * write.
- */
 template <typename Operation>
 INLINE_METHOD void
 exahype2::interpolateCoarseFaces(
@@ -49,11 +43,6 @@ exahype2::interpolateCoarseFaces(
   }
 }
 
-/**
- * Runs operation on the level jumps of the given adjacency in one dispatch per run of levels from
- * the finest run up. A level with an intermediate face is the coarsest level of its run. The level
- * jumps one level coarser read the intermediate faces that the level jumps of such a level write.
- */
 template <typename Operation>
 INLINE_METHOD void
 exahype2::restrictFineFaces(
@@ -79,9 +68,7 @@ exahype2::restrictFineFaces(
 }
 
 /**
- * Runs operation on every level jump of cellConnectivity, one adjacency after the other. The faces
- * that the level jumps of one adjacency read differ from the faces that the level jumps of the
- * other adjacency write.
+ * Visits the level jumps one adjacency after the other, so two concurrent visits never share a face.
  */
 template <typename Operation>
 INLINE_METHOD void

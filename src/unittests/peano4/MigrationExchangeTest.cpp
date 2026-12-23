@@ -29,9 +29,6 @@ namespace {
   constexpr int ChunkSize   = DIMENSIONS + 2;
   constexpr int MarkerEntry = DIMENSIONS + 1;
 
-  /**
-   * The marker entry records how a chunk arrived: Filled, copied, prolonged or restricted.
-   */
   constexpr double FilledMarker     = 1.0;
   constexpr double CopiedMarker     = 2.0;
   constexpr double ProlongedMarker  = 3.0;
@@ -42,9 +39,6 @@ namespace {
   using Exchange = peano4::MigrationExchange<double>;
 
   TARGET_DECLARE
-  /**
-   * Writes the level and the lattice position of one cell into its chunk.
-   */
   struct FillChunkWithCellIdentity final {
     peano4::CellConnectivity cellConnectivity{};
     const int*               cells{nullptr};
@@ -61,10 +55,6 @@ namespace {
     }
   };
 
-  /**
-   * Writes the number of entries of one chunk that disagree with the cell of its slot or with a
-   * migration marker.
-   */
   struct CountMismatchesInSlot final {
     peano4::CellConnectivity cellConnectivity{};
     Pool::ConstView          chunks{};
@@ -93,10 +83,6 @@ namespace {
     }
   };
 
-  /**
-   * Writes the level and the lattice position of the child at childPosition of the cell parent into
-   * target and marks it as prolonged.
-   */
   GPU_CALLABLE_METHOD void writeChildOf(const double* const parent, const int childPosition, double* const target) {
     int position = childPosition;
     target[0]    = parent[0] + 1.0;
@@ -107,10 +93,6 @@ namespace {
     target[MarkerEntry] = ProlongedMarker;
   }
 
-  /**
-   * Writes the level and the lattice position of the parent of the cell firstChild into target and
-   * marks it as restricted.
-   */
   GPU_CALLABLE_METHOD void writeParentOf(const double* const firstChild, double* const target) {
     target[0] = firstChild[0] - 1.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -120,10 +102,6 @@ namespace {
     target[MarkerEntry] = RestrictedMarker;
   }
 
-  /**
-   * Derives the chunk of a new cell from the chunks of its old slots and marks how it arrived. One
-   * work item fills the whole chunk.
-   */
   struct IdentityTransfer final {
     static constexpr int WorkItemsPerChunk      = 1;
     static constexpr int PreparedValuesPerChunk = 0;
@@ -162,10 +140,6 @@ namespace {
     }
   };
 
-  /**
-   * An IdentityTransfer whose preparation item k copies the entry k of the parent or of the first
-   * child into prepared. Its fills read the parent or the first child from prepared.
-   */
   struct PreparedIdentityTransfer final {
     static constexpr int WorkItemsPerChunk        = 1;
     static constexpr int PreparedValuesPerChunk   = MarkerEntry;
@@ -214,9 +188,6 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Writes the level and the lattice position of every cell into its chunk.
-   */
   void fillChunksWithCellIdentity(Pool& pool, const peano4::CellConnectivity& cellConnectivity) {
     tarch::accelerator::parallelFor(
       tarch::accelerator::Range(cellConnectivity.getCells().size),
@@ -244,9 +215,6 @@ namespace {
     return std::accumulate(mismatches.begin(), mismatches.end(), 0);
   }
 
-  /**
-   * The moves of one regrid, summed over all ranks.
-   */
   struct Outcome final {
     int sentCells{0};
     int receivedSlots{0};
@@ -254,16 +222,13 @@ namespace {
     int mismatches{0};
   };
 
-  /**
-   * Runs one regrid with the requests, migrates the pool with a Transfer and returns the outcome.
-   */
   template <typename Transfer>
   Outcome migrateAndCount(Exchange& exchange, Pool& pool, const std::vector<peano4::RefinementRequest>& requests) {
     auto&          spacetree        = peano4::Spacetree::getInstance();
     const auto&    cellConnectivity = spacetree.getCellConnectivity();
     peano4::Regrid regrid;
     if (not spacetree.regrid(requests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid");
+      tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
     }
     pool.reserve(cellConnectivity.getNumberOfSlots());
 
@@ -294,9 +259,6 @@ namespace {
     return outcome;
   }
 
-  /**
-   * Builds the regular grid with live data and writes the identity of every cell into its chunk.
-   */
   void buildGridWithLiveChunks(Pool& pool) {
     peano4::unittests::buildRegularGrid(Depth);
     auto& spacetree = peano4::Spacetree::getInstance();
@@ -370,7 +332,7 @@ UNIT_TEST("A preparing transfer fills every slot of a refinement and of the eras
 }
 
 UNIT_TEST("Two exchanges receive distinct tags in their first migration and every rank reserves the same tags") {
-  GIVEN("A pool, two exchanges, a regrid without moves and the bytes the first exchange allocates") {
+  GIVEN("A pool, two exchanges, an empty regrid and the bytes the first exchange allocates") {
     Pool                 pool(ChunkSize, tarch::MemoryLocation::Device);
     Exchange             first(pool.getLocation());
     Exchange             second(pool.getLocation());
@@ -388,7 +350,7 @@ UNIT_TEST("Two exchanges receive distinct tags in their first migration and ever
       tarch::mpi::allreduce(tags, minimumTags, 2, MPI_INT, MPI_MIN, communicator);
       tarch::mpi::allreduce(tags, maximumTags, 2, MPI_INT, MPI_MAX, communicator);
 
-      THEN("The first exchange counted zero bytes, the second tag exceeds the first and the ranks agree on the tags") {
+      THEN("The first exchange starts with zero bytes and every rank reserves the same two rising tags") {
         VALIDATE_EQUALS(bytesBeforeTheMigration, std::size_t{0});
         VALIDATE(second.getTag() > first.getTag());
         VALIDATE_EQUALS(minimumTags[0], maximumTags[0]);

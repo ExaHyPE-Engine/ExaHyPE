@@ -16,6 +16,9 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar> buildMatrix(const Scalar* values);
 } // namespace tarch::la
 
+/**
+ * Stores a small matrix of a fixed size in row-major order, on the CPU and on the GPU.
+ */
 template <int Rows, int Cols, typename Scalar>
 class tarch::la::Matrix {
 public:

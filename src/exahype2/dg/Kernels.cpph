@@ -15,18 +15,11 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Returns the half a cell writes on its face faceNumber.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::dg::getOwnHalf(const int faceNumber) {
   return faceNumber < DIMENSIONS ? 1 : 0;
 }
 
-/**
- * Returns the flux half a cell adds from its face faceNumber. A coarse face returns the opposite
- * half. That half stores the flux restricted from the fine faces.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::dg::getCorrectionHalf(
   const peano4::CellConnectivity& cellConnectivity,
@@ -37,10 +30,6 @@ exahype2::dg::getCorrectionHalf(
   return cellConnectivity.getFaceKind(face) == peano4::FaceKind::Coarse ? 1 - own : own;
 }
 
-/**
- * Returns the face number of a boundary face in the cell that owns it and -1 for every other
- * face. The cell on the lower side of a boundary face owns it as its upper face.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::dg::getBoundaryFaceNumber(const peano4::CellConnectivity& cellConnectivity, const int face) {
   if (cellConnectivity.getFaceKind(face) != peano4::FaceKind::Boundary) {
@@ -50,10 +39,6 @@ exahype2::dg::getBoundaryFaceNumber(const peano4::CellConnectivity& cellConnecti
   return cellConnectivity.getFaceCell(face, 0) >= 0 ? normal + DIMENSIONS : normal;
 }
 
-/**
- * Writes the initial condition of Derived into the nodes of one cell on the host. The arrays
- * quadraturePoints and quadratureWeights point to the tables in host memory.
- */
 template <typename Derived, typename StoragePrecision, typename QuadraturePrecision>
 INLINE_METHOD void
 exahype2::dg::initialiseNodes(
@@ -84,9 +69,6 @@ exahype2::dg::initialiseNodes(
   }
 }
 
-/**
- * Extrapolates cellState to the faces of the cell, the lower faces first.
- */
 template <typename Derived, typename CellPrecision, typename FacePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::extrapolateStateToFaces(
@@ -110,11 +92,6 @@ exahype2::dg::extrapolateStateToFaces(
   >(faceStates, cellState, leftFaceCoefficients, rightFaceCoefficients, 0, 1);
 }
 
-/**
- * Writes the flux of Derived at every node into nodalFluxes, one block of NodesPerCell times
- * NumberOfUnknowns values per axis. A diffusive flux reads the nodal gradients of cellState. A
- * solver without a flux leaves nodalFluxes as it is.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::evaluateNodalFluxes(
@@ -193,10 +170,6 @@ exahype2::dg::evaluateNodalFluxes(
   }
 }
 
-/**
- * Extrapolates the nodal fluxes of evaluateNodalFluxes() onto the faces of the cell. A solver
- * without a flux writes zeros.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::extrapolateFluxToFaces(
@@ -318,10 +291,6 @@ exahype2::dg::InterpolateFaceHalves<Derived, ComputePrecision>::operator()(const
   }
 }
 
-/**
- * Fills the outer state half of a boundary face through the boundary conditions of Derived.
- * faceNumber is the number of the face in the cell inside the domain.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::applyBoundaryConditions(
@@ -340,7 +309,11 @@ exahype2::dg::applyBoundaryConditions(
   ASSERTION(faceNumber >= 0 and faceNumber < 2 * DIMENSIONS, faceNumber);
 
   if constexpr (not exahype2::terms::HasBoundaryConditions<Derived, ComputePrecision>) {
-    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis", faceNumber);
+    ASSERTION(
+      false,
+      "Expected boundary conditions for the solver or a domain that is periodic along every axis",
+      faceNumber
+    );
   } else {
     const int direction = faceNumber % DIMENSIONS;
 
@@ -367,11 +340,6 @@ exahype2::dg::applyBoundaryConditions(
   }
 }
 
-/**
- * Evaluates the flux of one side from the face states of that side. Without a flux term in Derived
- * the function writes zeros. A diffusive flux takes the jump between the two sides divided by the
- * cell extent as the derivative along the normal and zero derivatives along the tangential axes.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::evaluateFluxOnFace(
@@ -451,12 +419,6 @@ exahype2::dg::evaluateFluxOnFace(
   }
 }
 
-/**
- * Adds the weighted values of the face nodes firstNode, firstNode + nodeStride and so on to sum.
- * weightedValues stores Lanes values per face node. The values of two mirrored nodes add first. The
- * pairs add from the outer nodes inwards before the centre node. A reflection of the line returns
- * the same bits. A reflection that negates every value returns the negated bits.
- */
 template <int NodesPerAxis, int Lanes, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::addWeightedValuesOfLine(
@@ -491,13 +453,6 @@ exahype2::dg::addWeightedValuesOfLine(
   }
 }
 
-/**
- * Writes the quadrature-weighted mean of every value over the nodes of one face into the
- * getPaddedCountOf(NumberOfData) values of mean. Every weighted value rounds on its own. The nodes
- * of a line through the face add with addWeightedValuesOfLine(). In 3D the mean is half the sum of
- * both orders of the two tangential axes. A reflection or a swap of the tangential axes returns the
- * same bits. A mirror that negates a value returns its negated mean.
- */
 template <int NodesPerAxis, int NumberOfData, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::computeMeanOfFace(
@@ -512,7 +467,7 @@ exahype2::dg::computeMeanOfFace(
   ASSERTION(state != nullptr);
   ASSERTION(faceQuadratureWeights != nullptr);
 
-  // The weighted values of a node fill whole vectors. The lanes from NumberOfData on stay zero.
+  // Pads the weighted values of a node to whole vectors with zero lanes, so the sums run over whole vectors.
   ComputePrecision weightedValues[NodesPerFace * Lanes];
   for (int faceNode = 0; faceNode < NodesPerFace; faceNode++) {
     for (int value = 0; value < NumberOfData; value++) {
@@ -532,8 +487,6 @@ exahype2::dg::computeMeanOfFace(
   } else {
     ComputePrecision rowsFirst[Lanes]    = {};
     ComputePrecision columnsFirst[Lanes] = {};
-    // The line sums add in mirrored pairs as well. The pair NodesPerAxis / 2 of an odd node count
-    // adds the centre line alone.
     for (int pair = 0; pair < (NodesPerAxis + 1) / 2; pair++) {
       const int        mirroredPair       = NodesPerAxis - 1 - pair;
       ComputePrecision lowerRow[Lanes]    = {};
@@ -575,11 +528,6 @@ exahype2::dg::computeMeanOfFace(
   }
 }
 
-/**
- * Writes the Riemann summary of one face. Entry 0 receives the larger wave speed of the two sides
- * at their quadrature-weighted mean states from computeMeanOfFace(). The entries from 1 on receive
- * the mean of these two mean states in PaddedNumberOfData values.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::summariseRiemannFace(
@@ -624,11 +572,6 @@ exahype2::dg::summariseRiemannFace(
   }
 }
 
-/**
- * Overwrites the flux halves of one face node with the numerical flux minus the half's own flux,
- * times the sign of the side's outward normal. Linear selects the linear Rusanov flux at the mean
- * state of faceSummary. The call writes zeros bitwise for two equal sides.
- */
 template <typename Derived, bool Linear, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::solveRiemannProblemAtNode(
@@ -789,11 +732,6 @@ exahype2::dg::solveRiemannProblemAtNode(
   }
 }
 
-/**
- * Overwrites both flux halves with the Rusanov flux minus the half's own flux, times the sign of
- * the side's outward normal. Two equal sides return zeros bitwise. Each side takes its wave speed at
- * its quadrature-weighted mean state.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::solveRiemannProblem(
@@ -843,12 +781,6 @@ exahype2::dg::solveRiemannProblem(
   }
 }
 
-/**
- * Writes the difference between the linear Rusanov flux and each side's own flux with the sign of
- * the outward normal of that side from the state jump alone. Two equal sides leave zeros bitwise.
- * The material parameters of Derived multiply every term at the quadrature-weighted mean of both
- * sides.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::solveLinearRiemannProblem(
@@ -898,10 +830,6 @@ exahype2::dg::solveLinearRiemannProblem(
   }
 }
 
-/**
- * Overwrites both flux halves with the numerical flux minus the half's own flux, times the sign
- * of the side's outward normal.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::solveRiemannProblemOnHalves(
@@ -937,7 +865,7 @@ exahype2::dg::solveRiemannProblemOnHalves(
       leftSideFlux[entry]  = leftFlux[entry];
       rightSideFlux[entry] = rightFlux[entry];
     }
-    // The time step of a DG solver reads maxEigenvalue. The returned wave speed stays unused.
+    // Discards the returned wave speed, because the time step of a DG solver reads the largest eigenvalue.
     static_cast<void>(Derived::solveRiemannProblem(
       leftState,
       rightState,
@@ -987,11 +915,6 @@ exahype2::dg::solveRiemannProblemOnHalves(
   }
 }
 
-/**
- * Solves the Riemann problem of one face and overwrites both halves of faceFlux.
- * boundaryFaceNumber is negative for an inner face. For a boundary face, it is the face number in
- * the cell inside the domain and the outer halves follow from the boundary conditions.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::solveRiemannProblemOnFace(
@@ -1173,11 +1096,6 @@ exahype2::dg::ForOwnedLevelJump<Operation>::operator()(const peano4::LevelJump& 
   }
 }
 
-/**
- * Subtracts the integral over one face from the update of cellNode. faceFlux stores the signed
- * flux differences of the Riemann solver. The lower face (orientation zero) and the upper face
- * (orientation one) then use the same formula.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::addFaceIntegral(
@@ -1219,8 +1137,8 @@ exahype2::dg::addFaceIntegral(
     inverseCellQuadratureWeights[cellNode] * scaledWeight * faceCoefficients[normalIndex];
   SIMD()
   for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-    // productRoundedOnce() rounds the contribution of every face on its own. The two faces of an axis
-    // then add alike with and without fused multiply-adds.
+    // Rounds the contribution of every face on its own, so the two faces of an axis add alike with and without fused
+    // multiply-adds.
     const ComputePrecision contribution =
       tarch::la::productRoundedOnce(nodeWeight, faceFlux[faceNode * NumberOfUnknowns + unknown]);
     nodeUpdate[unknown] = static_cast<StoragePrecision>(
@@ -1229,11 +1147,6 @@ exahype2::dg::addFaceIntegral(
   }
 }
 
-/**
- * Subtracts the integrals over all faces of the cell from the unknowns of one node of cellValues.
- * The two faces of an axis add into one buffer per axis first. Two mirror-image cells then receive
- * bitwise mirrored updates. inverseCellSize is the reciprocal of the cell extent along every axis.
- */
 template <typename Derived, int NumberOfValuesPerNode, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::addFaceIntegralsOfNode(
@@ -1297,9 +1210,6 @@ exahype2::dg::addFaceIntegralsOfNode(
   }
 }
 
-/**
- * Subtracts the integrals over all faces of the cell from the unknowns of every node of cellValues.
- */
 template <typename Derived, int NumberOfValuesPerNode, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::addFaceIntegrals(
@@ -1350,10 +1260,6 @@ exahype2::dg::MaxEigenvalueStatistics::combine(const ValueType left, const Value
   return result;
 }
 
-/**
- * Raises maxPhysicalEigenvalue to the wave speed of every axis and maxScaledEigenvalue to the sum
- * of the wave speeds divided by the cell extents.
- */
 template <int Dimensions, typename EigenvalueEvaluator>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::MaxEigenvalueStatistics::accumulate(
@@ -1369,7 +1275,7 @@ exahype2::dg::MaxEigenvalueStatistics::accumulate(
     [[maybe_unused]] const bool physicalEigenvalueIsFinite = std::isfinite(physicalEigenvalue);
     ASSERTION(physicalEigenvalueIsFinite and physicalEigenvalue >= 0.0, physicalEigenvalue, dimension);
     maxPhysicalEigenvalue = exahype2::MaxEigenvalueReduction::combine(maxPhysicalEigenvalue, physicalEigenvalue);
-    // A wave speed that is negative or not finite replaces the sum. Both maxima then report the fault.
+    // Replaces the sum by a wave speed that is negative or not finite, so both maxima report the fault.
     const double contribution = physicalEigenvalue / extent;
     if (exahype2::MaxEigenvalueReduction::isPhysicalValue(scaledEigenvalue)) {
       scaledEigenvalue = exahype2::MaxEigenvalueReduction::isPhysicalValue(contribution)
@@ -1382,9 +1288,6 @@ exahype2::dg::MaxEigenvalueStatistics::accumulate(
   maxScaledEigenvalue = exahype2::MaxEigenvalueReduction::combine(maxScaledEigenvalue, scaledEigenvalue);
 }
 
-/**
- * Returns the physical and the scaled wave-speed maxima of Derived at one quadrature node of a cell.
- */
 template <typename Derived, typename Precision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
 exahype2::dg::getMaxEigenvaluesOfNode(
@@ -1411,9 +1314,6 @@ exahype2::dg::getMaxEigenvaluesOfNode(
   return result;
 }
 
-/**
- * Returns the physical and the scaled wave-speed maxima of Derived over the quadrature nodes of one cell.
- */
 template <typename Derived, typename Precision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
 exahype2::dg::reduceMaxEigenvalues(
@@ -1445,10 +1345,6 @@ exahype2::dg::reduceMaxEigenvalues(
   return result;
 }
 
-/**
- * Postprocesses the updated nodes of one cell. Returns their wave-speed maxima at the end of the
- * time step when ReportEigenvalues is true, empty maxima otherwise.
- */
 template <typename Derived, bool ReportEigenvalues, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
 exahype2::dg::finishCell(

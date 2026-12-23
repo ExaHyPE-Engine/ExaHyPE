@@ -3,9 +3,6 @@
 
 TARGET_DECLARE
 namespace {
-  /**
-   * Returns the half-thickness of a symmetric airfoil at a distance from its leading edge.
-   */
   INLINE_METHOD GPU_CALLABLE_METHOD double airfoilSymmetric(
     const double x,
     const double chordLength       = 100,
@@ -43,8 +40,7 @@ tutorials::exahype2::euler::FVSolver::refinementCriterion(
   const double                                 time,
   const RuntimeParameters&                     parameters
 ) {
-  // The grid construction calls the criterion before the solution exists. The criterion therefore
-  // reads only the cell centre.
+  // Reads only the cell centre, because the grid construction calls the criterion before the solution exists.
   constexpr double RefinementMargin = 3.0;
   constexpr double LeadingEdge      = 0.0;
   constexpr double TrailingEdge     = 100.0;

@@ -35,8 +35,8 @@
 namespace tarch::accelerator {
 #if (defined(PEANO_WITH_GPU_BACKEND_CUDA) and not defined(__CUDACC__)) \
   or (defined(PEANO_WITH_GPU_BACKEND_HIP) and not defined(__HIPCC__))
-  // The CUDA and HIP backends define these templates in their device translation units only. A
-  // host translation unit calls them through declarations that are not inline.
+  // Declares the templates without inline, because the CUDA and HIP backends define them only in their device
+  // translation units.
   template <typename Reducer, typename Functor>
   void parallelReduce(const tarch::accelerator::Range& range, Functor functor, Reducer reducer);
   template <typename Reducer, typename Functor>
@@ -47,8 +47,7 @@ namespace tarch::accelerator {
   void parallelReduce(const tarch::accelerator::TeamRange& range, Functor functor, Reducer reducer);
 #endif
 
-  // Every translation unit of every backend reduces over a team. A host translation unit of the
-  // CUDA and HIP backends runs a team on one thread.
+  // Declares the team reduction for every backend, because every translation unit reduces over a team.
   TARGET_DECLARE
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(

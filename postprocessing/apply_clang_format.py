@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -45,7 +44,6 @@ def build_parser() -> argparse.ArgumentParser:
 def format_command(
     executable: str, style_file: str, check: bool, path: str
 ) -> list[str]:
-    """Returns the clang-format call that formats a file or checks its formatting."""
     mode = ["--dry-run", "--Werror"] if check else ["-i"]
     return [executable, f"--style=file:{style_file}", *mode, path]
 
@@ -53,7 +51,6 @@ def format_command(
 def formatting_finding(
     executable: str, style_file: str, root: str, path: str
 ) -> Finding:
-    """Returns the finding of a file that clang-format would change."""
     with open(path, "rb") as source:
         original = source.read().decode("utf-8", errors="replace")
     result = subprocess.run(
@@ -64,7 +61,9 @@ def formatting_finding(
     formatted = result.stdout.decode("utf-8", errors="replace")
     style = f"the style in {os.path.basename(style_file)}"
     if result.returncode != 0 or formatted == original:
-        return Finding(path, 0, f"The formatting of the file differs from {style}")
+        return Finding(
+            path, 0, f"Detected a file whose formatting differs from {style}"
+        )
     relative = os.path.relpath(path, root)
     diff = list(
         difflib.unified_diff(
@@ -75,7 +74,9 @@ def formatting_finding(
             n=1,
         )
     )
-    message = f"The formatting of this line differs from {style}\n{diff_excerpt(diff)}"
+    message = (
+        f"Detected a line whose formatting differs from {style}\n{diff_excerpt(diff)}"
+    )
     return Finding(path, first_changed_line(diff), message)
 
 

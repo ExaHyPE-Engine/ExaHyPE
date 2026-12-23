@@ -41,10 +41,6 @@ namespace tarch::accelerator {
   }
 } // namespace tarch::accelerator
 
-/**
- * Replaces the array by an uninitialised one of the given size. A size of zero leaves the buffer
- * empty.
- */
 template <typename T>
 INLINE_METHOD void
 tarch::accelerator::Buffer<T>::allocate(const std::size_t size) {

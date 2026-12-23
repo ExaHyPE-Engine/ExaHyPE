@@ -49,7 +49,7 @@ tarch::StackSizeLimit::detect() {
 std::string
 tarch::detectStackSizeLimit() {
 #if defined(_WIN32)
-  LOG_WARNING("The stack size check cannot read the limit on Windows");
+  LOG_WARNING("Detected Windows. The run skips the check of the stack size limit");
   return "Unknown";
 #else
   const auto& stackSizeLimit = getCachedStackSizeLimit();
@@ -58,7 +58,7 @@ tarch::detectStackSizeLimit() {
   constexpr unsigned long long RecommendedMinimumStackLimit      = RecommendedMinimumStackLimitInKiB * tarch::KiB;
 
   if (not stackSizeLimit.detected) {
-    LOG_ERROR("The stack size check cannot read the limit");
+    LOG_ERROR("Cannot read the stack size limit");
     return "Unknown";
   }
 
@@ -69,10 +69,10 @@ tarch::detectStackSizeLimit() {
   const auto currentLimitInKiB = stackSizeLimit.bytes / tarch::KiB;
   if (stackSizeLimit.bytes < RecommendedMinimumStackLimit) {
     LOG_DEBUG(
-      "Stack size of " << currentLimitInKiB << " KiB (=" << formatMemorySize(stackSizeLimit.bytes)
-                       << ") is lower than recommended minimum of " << RecommendedMinimumStackLimitInKiB
-                       << " KiB (=" << formatMemorySize(RecommendedMinimumStackLimit)
-                       << "). You can increase the stack size by running: ulimit -Ss unlimited"
+      "Found a stack size of " << currentLimitInKiB << " KiB (=" << formatMemorySize(stackSizeLimit.bytes)
+                               << "), below the recommended minimum of " << RecommendedMinimumStackLimitInKiB
+                               << " KiB (=" << formatMemorySize(RecommendedMinimumStackLimit)
+                               << "). Increase the stack size with the command 'ulimit -Ss unlimited'"
     );
   }
   return std::to_string(currentLimitInKiB) + " KiB (=" + formatMemorySize(stackSizeLimit.bytes) + ")";

@@ -25,7 +25,7 @@ tarch::instrumentation::CommandLineSink::~CommandLineSink() { close(); }
 
 tarch::instrumentation::CommandLineSink&
 tarch::instrumentation::CommandLineSink::getInstance() {
-  // The sink lives until the process ends. Logging works during static destruction.
+  // Never frees the sink, because static objects can still log while they are destroyed.
   static CommandLineSink& singleton = *new CommandLineSink();
   return singleton;
 }

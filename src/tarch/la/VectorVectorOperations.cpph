@@ -342,10 +342,6 @@ tarch::la::cross(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vecto
   return result;
 }
 
-/**
- * Returns whether every component of lhs lies within the absolute tolerance of its component of rhs.
- * A NaN component never does.
- */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 tarch::la::equals(
@@ -362,9 +358,6 @@ tarch::la::equals(
   return true;
 }
 
-/**
- * Returns whether lhs is greater than rhs in the first component pair that differs by more than tolerance.
- */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 tarch::la::firstGreater(
@@ -498,9 +491,6 @@ tarch::la::oneSmallerEquals(
   return false;
 }
 
-/**
- * Compares the components exactly. A floating-point vector compares within a tolerance through equals().
- */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 tarch::la::operator==(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
@@ -518,10 +508,6 @@ tarch::la::operator!=(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::l
   return not(lhs == rhs);
 }
 
-/**
- * Returns the index of the first component pair that differs by more than tolerance, or -1. A NaN
- * component always differs.
- */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 tarch::la::equalsReturnIndex(

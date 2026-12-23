@@ -61,9 +61,6 @@ namespace {
     return 1.0 / (QuadratureNodes[node] - QuadratureNodes[other]);
   }
 
-  /**
-   * Returns a new device table with the values converted to Precision.
-   */
   template <typename Precision>
   Precision* getTableOf(const std::vector<double>& values) {
     std::vector<Precision> converted(values.size());
@@ -95,9 +92,6 @@ namespace {
     return result;
   }
 
-  /**
-   * The Gauss-Legendre quadrature tables of order one in the layout of the generated tables.
-   */
   template <typename Precision>
   class Quadrature final {
   public:
@@ -137,9 +131,6 @@ namespace {
     inline static Precision* InverseQuadratureWeightsInCell = nullptr;
   };
 
-  /**
-   * The Gauss-Legendre operators of order one in the layout of the generated tables.
-   */
   template <typename Precision>
   class DGMatrices final {
   public:
@@ -184,9 +175,6 @@ namespace {
 
   struct RuntimeParameters final {};
 
-  /**
-   * The PDE terms of every test solver without flux and wave speed.
-   */
   template <typename Solver>
   struct CommonTerms {
     using RuntimeParameters = ::RuntimeParameters;
@@ -239,10 +227,6 @@ namespace {
     }
   };
 
-  /**
-   * The layout and the linear initial condition of the fixed-rule test solvers. A step of a solver
-   * with these terms alone keeps its state.
-   */
   struct FixedRuleTerms {
     static constexpr int                   DGOrder                    = ::Order;
     static constexpr int                   RungeKuttaOrder            = ::RungeKuttaOrder;
@@ -282,9 +266,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with the linear initial condition.
-   */
   struct FixedRuleSolver final : exahype2::dg::rk::Solver<FixedRuleSolver, double, double>,
                                  CommonTerms<FixedRuleSolver>,
                                  FixedRuleTerms {
@@ -297,9 +278,6 @@ namespace {
       Solver(TimeStepFactor, "FixedRuleSolver", {{"q", 1}}) {}
   };
 
-  /**
-   * A solver with the linear initial condition whose plots write every face.
-   */
   struct FacePlottingFixedRuleSolver final : exahype2::dg::rk::Solver<FacePlottingFixedRuleSolver, double, double>,
                                              CommonTerms<FacePlottingFixedRuleSolver>,
                                              FixedRuleTerms {
@@ -321,9 +299,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with a constant state, an adaptive rule and a unit wave speed.
-   */
   struct AdaptiveSolver final : exahype2::dg::rk::Solver<AdaptiveSolver, double, double>, CommonTerms<AdaptiveSolver> {
     static constexpr int                   DGOrder                    = ::Order;
     static constexpr int                   RungeKuttaOrder            = ::RungeKuttaOrder;
@@ -363,9 +338,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with a constant initial condition and a unit source. A step adds the time step size.
-   */
   struct SourceSolver final : exahype2::dg::rk::Solver<SourceSolver, double, double>, CommonTerms<SourceSolver> {
     static constexpr int                   DGOrder                    = ::Order;
     static constexpr int                   RungeKuttaOrder            = ::RungeKuttaOrder;
@@ -412,9 +384,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * Reduces the values of solver over all ranks in the one allreduce that ends a step of a run.
-   */
   template <typename Solver>
   void finishStep(Solver& solver) {
     tarch::mpi::ReductionRecord record;
@@ -432,7 +401,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid");
+      tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());
@@ -466,10 +435,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Increments the accumulator for every node of one cell whose value differs from the expected
-   * value there.
-   */
   template <typename Pool, typename Expected>
   struct CountMismatchesAgainstExpected final {
     peano4::CellConnectivity cellConnectivity{};
@@ -576,7 +541,7 @@ UNIT_TEST("The initialisation writes the initial condition into every node") {
         const int  mismatches =
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
-        THEN("Every node stores the profile, the grid stays regular and the refinement requests stay empty") {
+        THEN("Every node stores the profile, the grid stays regular and the solver overrules every erase request") {
           VALIDATE_EQUALS(mismatches, 0);
           VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesInCell);
           VALIDATE_EQUALS(cells, RegularCells);
@@ -661,7 +626,7 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
     }
-    // Only the global master writes the error file.
+    // Reads the error file on the global master alone, because that rank writes it.
     const std::size_t linesBeforeTheRecord = isGlobalMaster ? readLinesOf(fileName + ".csv").size() : 0;
 
     WHEN("The solver records the last time stamp twice") {
@@ -741,7 +706,9 @@ UNIT_TEST("The prolongation reproduces the linear profile on every child and the
       const int mismatches =
         peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
-      THEN("Every fine node takes the profile, the estimates cover every slot and the step size shrinks") {
+      THEN(
+        "Every fine node takes the profile, the stage estimates have room for every cell and the step size shrinks"
+      ) {
         VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getTimeStepSize(), coarseTimeStepSize / SubdivisionFactor);
         VALIDATE(fineCells > 0);
         VALIDATE_EQUALS(mismatches, 0);
@@ -785,7 +752,7 @@ UNIT_TEST("The prolongation reproduces the linear profile on every child and the
 }
 
 UNIT_TEST("The first time step after a refinement takes the stability bound of the finer grid") {
-  GIVEN("A solver with the adaptive rule and the wave speed one on a regular grid after two time steps") {
+  GIVEN("A solver with an adaptive time step size and the wave speed one on a regular grid after two time steps") {
     const auto&    cellConnectivity = buildGrid();
     AdaptiveSolver solver;
     solver.setLimits(getLimitsOfTheDomain());
@@ -891,7 +858,7 @@ UNIT_TEST("A release frees every pool that the allocation reserved") {
       const std::size_t bytesAfterTheAllocation = solver.getAllocatedBytes().getTotal();
       solver.release();
 
-      THEN("The pools occupy bytes between the allocation and the release only") {
+      THEN("The pools occupy bytes only between the allocation and the release") {
         VALIDATE_EQUALS(bytesBeforeTheAllocation, std::size_t{0});
         VALIDATE(bytesAfterTheAllocation > 0);
         VALIDATE_EQUALS(solver.getAllocatedBytes().getTotal(), std::size_t{0});

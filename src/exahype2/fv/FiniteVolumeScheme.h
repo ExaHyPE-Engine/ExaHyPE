@@ -17,11 +17,8 @@
 
 /**
  * @file
- * Declares the finite-volume scheme on the patch of one cell and the pieces that the
- * reconstruction schemes build on. A patch stores PatchSize^DIMENSIONS volumes with one value per
- * unknown and auxiliary variable, the first axis fastest. A face stores 2 * HaloSize layers of
- * PatchSize^(DIMENSIONS-1) volumes along its normal and the cell on each side writes the layers
- * on its side.
+ * Declares the finite-volume scheme on the patch of one cell and the pieces that the reconstruction
+ * schemes build on.
  */
 namespace exahype2::fv {
   template <typename Derived, typename ComputePrecision>
@@ -35,10 +32,6 @@ namespace exahype2::fv {
   template <typename ComputePrecision>
   struct WaveSpeedsOfTeam;
 
-  /**
-   * A reconstruction scheme forms the states that meet at a volume face and adds their flux
-   * divergence to the update. The constant HaloSize is the number of layers its stencil reads.
-   */
   template <typename ReconstructionPolicy>
   concept ReconstructionScheme = std::is_empty_v<ReconstructionPolicy> and requires {
     { ReconstructionPolicy::HaloSize } -> std::convertible_to<int>;
@@ -101,19 +94,13 @@ namespace exahype2::fv {
   TARGET_DECLARE_END
 } // namespace exahype2::fv
 
-/**
- * A sweep over a patch updates the volumes in linearised order and reads the terms of the states
- * at most Lookahead states before and behind the current volume. The ring stores one Entry for
- * each of these 2 * Lookahead + 1 states on the host only. The function at(state) masks the state
- * with the power of two RingSize above the window and returns its entry.
- */
 template <typename Entry, int LookaheadOfRing>
 class exahype2::fv::TermRing final {
 public:
   static constexpr int Lookahead = LookaheadOfRing;
   static constexpr int RingSize  = std::bit_ceil(static_cast<unsigned>(2 * Lookahead + 1));
-  static_assert(Lookahead > 0, "The finite-volume update must read at least one volume ahead of its sweep");
-  static_assert(RingSize > 2 * Lookahead, "The ring buffer of the finite-volume update must cover its window");
+  static_assert(Lookahead > 0, "Expected the finite-volume update to read at least one volume ahead of its sweep");
+  static_assert(RingSize > 2 * Lookahead, "Expected the ring buffer of the finite-volume update to cover its window");
 
   [[nodiscard]] INLINE_METHOD Entry& at(int state);
   [[nodiscard]] INLINE_METHOD const Entry& at(int state) const;
@@ -122,18 +109,10 @@ private:
   Entry _entries[RingSize]{};
 };
 
-/**
- * Takes the place of a ring for a reconstruction that evaluates every term at the volume.
- */
 struct exahype2::fv::NoTermRing final {
   static constexpr int Lookahead = 0;
 };
 
-/**
- * Points into the team scratch of a device update. Entry normal * volumes + volume is the largest
- * wave speed along normal of volume of the patch. The team writes every entry before the first
- * volume of the patch updates.
- */
 template <typename ComputePrecision>
 struct exahype2::fv::WaveSpeedsOfTeam final {
   static constexpr int Lookahead = 0;
@@ -146,18 +125,11 @@ struct exahype2::fv::WaveSpeedsOfTeam final {
 
 namespace exahype2::fv {
   TARGET_DECLARE
-  // SweepStackBytes bounds the ring and scratch of a sweep that stay on the stack of the host
-  // thread.
   constexpr std::size_t SweepStackBytes = std::size_t{512} * 1024;
   TARGET_DECLARE_END
 } // namespace exahype2::fv
 
 TARGET_DECLARE
-/**
- * FiniteVolumeScheme runs the scheme of the generated solver class Derived on the patch of one cell.
- * The types Derived::Reconstruction and Derived::TimeIntegration form the scheme. The constant
- * Derived::TimeSteppingRule selects whether update() returns wave speeds.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::fv::FiniteVolumeScheme final {
 public:
@@ -414,10 +386,6 @@ private:
     >;
   };
 
-  // A team copies its patch into the team scratch when the patch fits into it. The team writes the
-  // wave speeds of all volumes behind the copy if the reconstruction reads them and the scratch
-  // fits both. Every volume then reads the wave speeds of its neighbours inside the patch from one
-  // evaluation. A compiler may round a wave speed that it inlines at two places differently.
   template <typename StoragePrecision>
   struct TeamStorage final {
     using WaveSpeedTerms = typename Derived::Reconstruction::template TeamTerms<

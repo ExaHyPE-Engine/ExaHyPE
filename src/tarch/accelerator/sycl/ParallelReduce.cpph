@@ -8,10 +8,12 @@ namespace tarch::accelerator {
   INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const tarch::accelerator::Max<T> reducer) {
     return ::sycl::maximum<T>{};
   }
+
   template <typename T>
   INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const tarch::accelerator::Min<T> reducer) {
     return ::sycl::minimum<T>{};
   }
+
   template <typename T>
   INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const tarch::accelerator::Sum<T> reducer) {
     return ::sycl::plus<T>{};
@@ -32,9 +34,6 @@ namespace tarch::accelerator {
     return tarch::accelerator::SYCLCombine<Op>{};
   }
 
-  /**
-   * Combines the partial value of every work item of the team into the target of the reducer.
-   */
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(
     const tarch::accelerator::SYCLTeam& team,
@@ -66,6 +65,7 @@ namespace tarch::accelerator {
       reducer.target = Reducer::combine(reducer.target, groupResult);
     }
   }
+
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::SYCLTeam&   team,
@@ -87,6 +87,7 @@ namespace tarch::accelerator {
       reducer.target = Reducer::combine(reducer.target, groupResult);
     }
   }
+
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::SYCLTeam&   team,
@@ -157,6 +158,7 @@ namespace tarch::accelerator {
       reducer
     );
   }
+
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::RangeMD<3>& range,
@@ -190,12 +192,12 @@ namespace tarch::accelerator {
     using ValueType = typename Reducer::ValueType;
     static_assert(
       std::is_trivially_copyable_v<Functor>,
-      "The SYCL backend supports team reductions with trivially copyable functors only"
+      "Expected trivially copyable functors in team reductions of the SYCL backend"
     );
     auto& queue =
       *static_cast<::sycl::queue*>(tarch::accelerator::getSYCLQueue(tarch::accelerator::getCurrentDevice()));
-    // AdaptiveCpp outlines a large kernel body and copies the kernel arguments into the stack of every
-    // work item. The kernel therefore receives the address of a copy of the functor in device memory.
+    // Passes the address of a copy of the functor in device memory, because AdaptiveCpp outlines a large kernel body
+    // and copies the kernel arguments into the stack of every work item.
     constexpr std::size_t TeamValuesOffset =
       (sizeof(Functor) + alignof(ValueType) - 1) / alignof(ValueType) * alignof(ValueType);
     auto* const deviceScratch = static_cast<unsigned char*>(
@@ -208,14 +210,13 @@ namespace tarch::accelerator {
     const ::sycl::event       functorCopied = queue.memcpy(functorOnDevice, &functor, sizeof(Functor));
     const int                 threads       = tarch::accelerator::getTeamThreads(range.threads);
     const ::sycl::nd_range<1> groupedRange(::sycl::range<1>(range.n * threads), ::sycl::range<1>(threads));
-    // A custom team reduction writes one value per work item into the team scratch.
+    // Sizes the scratch for one value per work item, because a custom team reduction writes them into it.
     const int partialWords = static_cast<int>(
       (static_cast<std::size_t>(threads) * sizeof(ValueType) + sizeof(std::uint64_t) - 1) / sizeof(std::uint64_t)
     );
     const int scratchWords = std::max(tarch::accelerator::getTeamScratchWords(range.scratchBytes), partialWords);
-    // A reduction of AdaptiveCpp combines the values of its work groups correctly only for work groups
-    // whose size is a power of two. reduceOverTeam() combines the value of a team into the accumulator
-    // of its first work item.
+    // Adds the value of a team to the accumulator of its first work item, because a reduction of AdaptiveCpp combines
+    // the values of its work groups correctly only for work groups whose size is a power of two.
     const ::sycl::event teamsReduced = queue.submit([&](::sycl::handler& handler) {
       handler.depends_on(functorCopied);
       const ::sycl::local_accessor<std::uint64_t, 1> scratch(::sycl::range<1>(scratchWords), handler);
@@ -255,10 +256,6 @@ tarch::accelerator::reduceTeamValue(
   return ::sycl::reduce_over_group(team.item.get_group(), value, tarch::accelerator::getSYCLOperator(reducer));
 }
 
-/**
- * Combines the values of all work items through the team scratch. The group algorithms of SYCL
- * take arithmetic types only.
- */
 template <typename Op>
 INLINE_METHOD GPU_CALLABLE_METHOD typename Op::ValueType
 tarch::accelerator::reduceTeamValue(
@@ -269,9 +266,9 @@ tarch::accelerator::reduceTeamValue(
   using ValueType = typename Op::ValueType;
   static_assert(
     sizeof(ValueType) * tarch::accelerator::SYCLLocalSize <= tarch::accelerator::TeamScratchBytes,
-    "A team reduction of the SYCL backend supports values of at most 64 bytes"
+    "Expected values of at most 64 bytes in a team reduction of the SYCL backend"
   );
-  static_assert(alignof(ValueType) <= alignof(std::uint64_t), "A reduction value must align to 8 bytes or less");
+  static_assert(alignof(ValueType) <= alignof(std::uint64_t), "Expected a reduction value aligned to at most 8 bytes");
   ValueType* const partials   = reinterpret_cast<ValueType*>(team.scratch);
   const auto       group      = team.item.get_group();
   const int        localIndex = static_cast<int>(team.item.get_local_id(0));

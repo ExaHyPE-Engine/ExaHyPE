@@ -6,10 +6,6 @@
 #include "tarch/la/Vector.h"
 
 namespace applications::exahype2::exaskred::landslide {
-  /**
-   * Material and coupling constants of the landslide layer, built from the generated constants of a
-   * scenario.
-   */
   struct Physics {
     double gravity;
     double dryHeightThreshold;

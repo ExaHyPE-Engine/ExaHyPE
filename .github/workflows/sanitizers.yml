@@ -37,7 +37,7 @@ jobs:
       mode: Asserts
       curve: ${{ matrix.toolchain.curve }}
       cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=ON -DPEANO_WITH_SANITIZER=address+undefined
-      # Switches the memory patcher of Open MPI off because it rewrites the allocation functions that the address sanitizer intercepts, and MPI then stops with a segmentation fault.
+      # Switches the memory patcher of Open MPI off because it rewrites the allocation functions that the address sanitiser intercepts, and MPI then stops with a segmentation fault.
       environment: >-
         ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 OMPI_MCA_pml=ob1
         OMPI_MCA_osc=^ucx OMPI_MCA_btl=self,sm,tcp OMPI_MCA_memory=^patcher UCX_TLS=tcp,sm

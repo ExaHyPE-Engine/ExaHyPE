@@ -1,5 +1,7 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the README of a generated project with the papers to cite."""
+
 import sys
 
 _HEADER = """
@@ -144,7 +146,7 @@ and the tasking adds flexibility and scalability on top.
 
 _SUBCELL_LIMITER = """
 
-## A-posteriori subcell limiting
+## A posteriori subcell limiting
 
 The ADER-DG solver of this project recomputes troubled cells on a finite-volume
 subgrid. The limiter follows

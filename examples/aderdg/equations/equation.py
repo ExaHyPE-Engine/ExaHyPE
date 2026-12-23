@@ -3,7 +3,7 @@
 
 
 class Equation:
-    """A term hook returns ``True`` for a function the project defines, a C++ body or ``None``."""
+    """Defines the PDE terms of one equation."""
 
     dimensions = 2
     num_unknowns = 0

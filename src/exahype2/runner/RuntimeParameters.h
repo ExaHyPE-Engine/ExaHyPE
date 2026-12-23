@@ -14,11 +14,6 @@ namespace exahype2::runner {
   class RuntimeParameters;
 } // namespace exahype2::runner
 
-/**
- * Runtime parameters of an application, stored in variables the caller owns. load() reads the
- * configuration file first and the command line second. It removes the consumed arguments from
- * argv.
- */
 class exahype2::runner::ParameterTable final {
 public:
   using Values = std::variant<double*, int*, bool*, std::string*>;
@@ -52,7 +47,7 @@ private:
 };
 
 /**
- * Runtime parameters of the engine, read from a JSON file and the command line.
+ * Reads the parameters of a run from the command line and the configuration file.
  */
 class exahype2::runner::RuntimeParameters final {
 public:

@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import unittest
 
 import numpy as np
@@ -32,7 +31,6 @@ def make_snapshot(node_values, points=None, cells=None):
 
 
 def make_cube_snapshot():
-    """Returns 2 x 2 x 2 hexahedra with the node field q and the cell field CurveIndex."""
     axis = np.array([0.0, 0.5, 1.0])
     points = np.array([[x, y, z] for z in axis for y in axis for x in axis])
     cells = [
@@ -96,8 +94,6 @@ class RenderSolutionTest(unittest.TestCase):
                 ),
             ]
         )
-        # A cell value is the mean of its nodal values. The second snapshot has the cell
-        # means 3 and 6.
         self.assertEqual(_global_clim(source, "q", None), (1.0, 6.0))
 
     def test_global_clim_widens_a_constant_field(self):

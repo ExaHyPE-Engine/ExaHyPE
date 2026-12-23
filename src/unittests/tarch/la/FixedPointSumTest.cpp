@@ -13,10 +13,6 @@ namespace {
   constexpr int NumberOfTerms = 8;
   constexpr int Divisor       = 27;
 
-  /**
-   * Returns the term index of the sum entry. The terms span 24 binary orders of magnitude and both
-   * signs. The fused multiply-adds round every term alike on the host and on a device.
-   */
   GPU_CALLABLE_METHOD double getTermOf(const int entry, const int index) {
     const double unscaledMagnitude =
       std::fma(0.01, static_cast<double>(entry), std::fma(0.1, static_cast<double>(index), 1.0));
@@ -126,7 +122,7 @@ UNIT_TEST("Terms on the grid of the sum return their exact sum") {
       std::vector<std::uint64_t> sums;
       std::vector<std::uint64_t> exactSums;
       for (int entry = 0; entry < NumberOfSets; entry++) {
-        // Small integer multiples of powers of two sum exactly in any order.
+        // Picks small integer multiples of powers of two, because they sum exactly in any order.
         tarch::la::FixedPointSum<NumberOfTerms> sum;
         double                                  exactSum = 0.0;
         sum.clear(1024.0);
@@ -148,7 +144,7 @@ UNIT_TEST("Terms on the grid of the sum return their exact sum") {
   }
 }
 
-UNIT_TEST("One term returns its value and a sum without terms returns zero") {
+UNIT_TEST("One term returns its value and an empty sum returns zero") {
   GIVEN("Five values between 3e-200 and 7.5e250 in magnitude") {
     const double values[] = {1.0, -0.1, 1.0e5 + 0x1p-30, 3.0e-200, -7.5e250};
 
@@ -188,7 +184,8 @@ UNIT_TEST("The quotient of an exact sum rounds the exact quotient to the nearest
     constexpr int NumberOfSets = 64;
 
     WHEN("A sum and a double add the terms of every set and divide by 1, 3, 9 and 27") {
-      // Integer multiples of 2^-20 below 2^24 sum exactly in a double. A double division rounds once.
+      // Compares with a double, because integer multiples of 2^-20 below 2^24 sum exactly in it and its division rounds
+      // once.
       std::vector<std::uint64_t> quotients;
       std::vector<std::uint64_t> expectedQuotients;
       for (int entry = 0; entry < NumberOfSets; entry++) {
@@ -220,8 +217,8 @@ UNIT_TEST("The quotient of an exact sum rounds the exact quotient to the nearest
       }
     }
 
-    WHEN("A sum halves 2^54 + 2, 2^54 + 6 and their negative counterpart") {
-      // The halves of 2^54 + 2 and of 2^54 + 6 lie in the middle between two doubles.
+    WHEN("A sum halves 2^54 + 2, 2^54 + 6 and -(2^54 + 6)") {
+      // Picks 2^54 + 2 and 2^54 + 6, because their halves lie in the middle between two doubles.
       const double        terms[3][2] = {{0x1p54, 2.0}, {0x1p54, 6.0}, {-0x1p54, -6.0}};
       std::vector<double> halves;
       for (const auto& pair : terms) {

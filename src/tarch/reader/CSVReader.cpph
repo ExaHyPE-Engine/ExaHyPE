@@ -1,10 +1,8 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Returns the entry valueIndex, counted from zero, of row as the fundamental type T. The last entry
- * of row may end without a trailing separator. A missing or unparsable entry throws std::runtime_error.
- */
+#include "tarch/Termination.h"
+
 template <class T>
 INLINE_METHOD T
 tarch::reader::CSVReader::extractFundamentalTypeFromRow(
@@ -12,15 +10,15 @@ tarch::reader::CSVReader::extractFundamentalTypeFromRow(
   const int          valueIndex,
   const std::string& row
 ) {
-  static_assert(std::is_fundamental_v<T>, "The CSV reader reads fundamental types only");
+  static_assert(std::is_fundamental_v<T>, "Expected a fundamental type for the CSV reader");
 
   std::size_t entryBegin = 0;
   for (int entry = 0; entry < valueIndex; entry++) {
     const std::size_t separatorPosition = row.find(separator, entryBegin);
     if (separatorPosition == std::string::npos) {
-      throw std::runtime_error(
-        "The CSV reader cannot find value " + std::to_string(valueIndex) + " with the separator \"" + separator
-        + "\" in the row \"" + row + "\""
+      tarch::terminateWithError(
+        "Terminated because the value " + std::to_string(valueIndex) + " cannot be found with the separator \""
+        + separator + "\" in the row \"" + row + "\""
       );
     }
     entryBegin = separatorPosition + 1;
@@ -31,8 +29,8 @@ tarch::reader::CSVReader::extractFundamentalTypeFromRow(
   std::istringstream entryStream(row.substr(entryBegin, length));
   T                  extractedValue{};
   if (not(entryStream >> extractedValue)) {
-    throw std::runtime_error(
-      "The CSV reader cannot parse value " + std::to_string(valueIndex) + " of the row \"" + row + "\""
+    tarch::terminateWithError(
+      "Terminated because the value " + std::to_string(valueIndex) + " of the row \"" + row + "\" cannot be parsed"
     );
   }
   return extractedValue;

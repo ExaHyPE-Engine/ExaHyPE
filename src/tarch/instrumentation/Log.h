@@ -4,6 +4,11 @@
 
 #include "tarch/CompilerSpecificSettings.h"
 
+/**
+ * @namespace tarch::instrumentation
+ *
+ * Contains the log messages and their sinks, the time measurements and the Score-P regions.
+ */
 namespace tarch::instrumentation {
   class Log;
 } // namespace tarch::instrumentation
@@ -22,6 +27,9 @@ namespace tarch::instrumentation {
 #define TARCH_INSTRUMENTATION_SCOPE_NAME \
   tarch::instrumentation::Log::makeScopeName(TARCH_LOGGING_FUNCTION_SIGNATURE, TARCH_LOGGING_FUNCTION_NAME, __FILE__)
 
+/**
+ * Writes the messages of the logging macros to the terminal and to the log file.
+ */
 class tarch::instrumentation::Log final {
 public:
   Log()                      = delete;

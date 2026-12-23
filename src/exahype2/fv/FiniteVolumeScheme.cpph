@@ -29,9 +29,6 @@ exahype2::fv::TermRing<Entry, LookaheadOfRing>::at(const int state) const {
   return _entries[state & (RingSize - 1)];
 }
 
-/**
- * Returns the threads per team of an update that asks for one thread per volume of the patch.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::getTeamThreads() {
@@ -65,12 +62,6 @@ exahype2::fv::getVolumeSize(const tarch::la::Vector<Dimensions, double>& cellSiz
   return volumeSize;
 }
 
-/**
- * Returns the centre of volume in the patch of the cell. A negative index or an index of
- * volumesPerAxis and above addresses a halo volume. The offset from the cell centre is a multiple of
- * half the volume size. Two volumes that mirror at the cell centre therefore get exactly negated
- * offsets from it.
- */
 template <int Dimensions>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Dimensions, double>
 exahype2::fv::getVolumeCentre(
@@ -104,9 +95,6 @@ exahype2::fv::getFaceVolumeIndex(
   return layer * VolumesPerLayer + tangential;
 }
 
-/**
- * Returns the index of a volume in a face. volume(normal) is the layer along the normal.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::fv::getFaceVolumeIndex(
   const tarch::la::Vector<DIMENSIONS, int>& volume,
@@ -123,11 +111,6 @@ exahype2::fv::getFaceVolumeIndex(
   return volume(normal) * volumesPerLayer + peano4::dLinearisedExclusive(volume, volumesPerAxis, normal);
 }
 
-/**
- * Solves the Riemann problem on the lower (side 0) or upper (side 1) face of volume along normal
- * and returns the largest wave speed. Bit f of boundaryFaces marks patch face f as a domain
- * boundary face.
- */
 template <typename SolverType, int VolumesPerAxis, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 exahype2::fv::solveRiemannProblemOnVolumeFace(
@@ -154,7 +137,7 @@ exahype2::fv::solveRiemannProblemOnVolumeFace(
   const int  faceIndex        = isBoundaryFace ? patchFace : normal;
   static_assert(
     exahype2::terms::HasRiemannSolver<SolverType, ComputePrecision>,
-    "The finite-volume solver expects a Riemann solver"
+    "Expected a Riemann solver for the finite-volume solver"
   );
   return SolverType::solveRiemannProblem(
     QL,
@@ -203,11 +186,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::initialise(
   );
 }
 
-/**
- * Fills the outer volumes of the boundary face faceNumber at the tangential position
- * tangentialVolume of every layer from the inner volumes there through the boundary conditions of
- * Derived. Face i and face i+DIMENSIONS are the lower and the upper face along axis i.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -223,7 +201,11 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::applyBoundaryCondit
   ASSERTION(faceNumber >= 0 and faceNumber < peano4::FacesPerCell, faceNumber);
   ASSERTION(tangentialVolume >= 0 and tangentialVolume < VolumesPerLayer, tangentialVolume, faceNumber);
   if constexpr (not exahype2::terms::HasBoundaryConditions<Derived, StoragePrecision>) {
-    ASSERTION(false, "A solver without boundary conditions needs a domain periodic along every axis", faceNumber);
+    ASSERTION(
+      false,
+      "Expected boundary conditions for the solver or a domain that is periodic along every axis",
+      faceNumber
+    );
   } else {
     const int  normal     = faceNumber % DIMENSIONS;
     const auto volumeSize = exahype2::fv::getVolumeSize(cellSize, PatchSize);
@@ -251,10 +233,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::applyBoundaryCondit
   }
 }
 
-/**
- * Copies the HaloSize outermost layers of patch into the cell's own half of each face. The
- * neighbours' halves stay unchanged.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -277,9 +255,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::projectOntoFaces(
   }
 }
 
-/**
- * Runs projectOntoFaces() on a host thread and projectOntoFacesWithThreadsOfTeam() on a device.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -292,10 +267,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::projectOntoFacesInT
   COMPILE_IF_ON_DEVICE(projectOntoFacesWithThreadsOfTeam(team, patch, faces);)
 }
 
-/**
- * Runs projectOntoFaces() with the threads of team. The threads divide the values of the cell's own
- * half of each face among themselves. Neighbouring threads write neighbouring values of a face.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -316,11 +287,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::projectOntoFacesWit
   }
 }
 
-/**
- * Returns the volume of the patch that volume halfFaceVolume of the cell's own half of face
- * faceNumber receives. halfFaceVolume runs over the layers of the half, then over the volumes of a
- * layer with the first tangential axis fastest.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::getPatchVolumeOfHalfFaceVolume(
@@ -337,11 +303,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::getPatchVolumeOfHal
   return peano4::dLinearised(volume, PatchSize);
 }
 
-/**
- * Fills one half of a fine face from the same half of the coarse face. Every fine volume takes the
- * covering coarse volume plus a tangential slope correction, with one-sided slopes at the face
- * edges. A constant coarse face gives the bitwise identical fine face.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -354,7 +315,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateHalo(
 ) {
   static_assert(
     std::is_floating_point_v<StoragePrecision>,
-    "The finite-volume solver supports floating-point values only"
+    "Expected floating-point values for the finite-volume solver"
   );
   ASSERTION(side == 0 or side == 1, side);
   ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
@@ -414,8 +375,8 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateHalo(
             * slopeAlongFirstAxis(layer, iCell, jCell, unknown);
           StoragePrecision correction = iTerm;
           if constexpr (DIMENSIONS == 3) {
-            // Each axis term rounds on its own before the commutative sum. A diagonal axis
-            // swap of the face then commutes bitwise with the correction.
+            // Rounds each axis term on its own before the commutative sum, so a diagonal axis swap of the
+            // face commutes bitwise with the correction.
             const int              jSubPosition = jGlobal % SubdivisionFactor;
             const StoragePrecision jTerm        = (static_cast<StoragePrecision>(jSubPosition) - SubVolumeCentre)
               * slopeAlongSecondAxis(layer, iCell, jCell, unknown);
@@ -428,11 +389,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateHalo(
   }
 }
 
-/**
- * Fills one half of a fine face from the same half of the coarse face above it. Every fine
- * volume copies the coarse volume that covers it. Every layer of the half maps onto the same
- * layer.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -469,12 +425,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::injectHalo(
   }
 }
 
-/**
- * Fills one half of a coarse face from the same half of the fine faces below it, layer by layer.
- * Every coarse volume takes the tarch::la::meanInFixedPoint() of the fine volumes that cover it.
- * The result does not depend on the order of the fine faces and constant fine faces return their
- * value bitwise.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -486,7 +436,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictHalo(
 ) {
   static_assert(
     std::is_floating_point_v<StoragePrecision>,
-    "The finite-volume solver supports floating-point values only"
+    "Expected floating-point values for the finite-volume solver"
   );
   ASSERTION(side == 0 or side == 1, side);
 
@@ -525,10 +475,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictHalo(
   }
 }
 
-/**
- * Fills the volume fineVolume of a child patch from its parent. The fine volume copies the
- * covering coarse volume. childPosition is the linearised position of the child in the parent.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -555,10 +501,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::interpolateVolume(
   }
 }
 
-/**
- * Fills the volume coarseVolume of a parent patch from its children. The coarse volume takes the
- * tarch::la::meanInFixedPoint() of the fine volumes that cover it.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -569,7 +511,7 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictVolume(
 ) {
   static_assert(
     std::is_floating_point_v<StoragePrecision>,
-    "The finite-volume solver supports floating-point values only"
+    "Expected floating-point values for the finite-volume solver"
   );
   constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
   constexpr int ChildrenPerCell   = peano4::ChildrenPerCell;
@@ -595,13 +537,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::restrictVolume(
   }
 }
 
-/**
- * Advances patch by one time step into updated and calls the postprocessing of Derived on the
- * result. Returns the largest wave speed of the update and of the updated volumes, or zero for a
- * fixed time-stepping rule. On the host one thread sweeps the patch with the ring of the
- * reconstruction and updated may be patch, while a device thread updates the volumes one by one
- * into an updated outside patch.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -637,11 +572,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::update(
   return maxEigenvalue;
 }
 
-/**
- * Advances patch in place and returns the largest wave speed of the update that the calling thread
- * saw. A host thread runs update() with the postprocessing of Derived. A device runs
- * updateWithThreadsOfTeam(). On a device the caller runs the postprocessing.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -677,14 +607,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::updateInTeam(
   return maxEigenvalue;
 }
 
-/**
- * Advances patch in place with the threads of team and returns the largest wave speed of the
- * update that the calling thread saw. A team copies a patch that fits into the team scratch first.
- * The team writes the wave speeds of all volumes behind the copy if the reconstruction reads them.
- * Every thread then writes its updates straight into patch. A team advances a larger patch in
- * rounds of one volume per thread that write their updates Delay rounds late, after every round
- * that reads those volumes.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -756,11 +678,11 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::updateWithThreadsOf
         );
       }
     }
-    // The caller may reduce over the team through the team scratch.
+    // Waits for the team, because the caller may reduce over the team through the team scratch.
     tarch::accelerator::teamBarrier(team);
   } else {
-    // An update reads the states up to Reach volumes before and behind its volume. A team runs at
-    // least Threads threads.
+    // Delays every write by the rounds that the halo reaches, because an update reads as many layers before and
+    // behind its volume as the halo contains.
     constexpr int Reach   = HaloSize * VolumesPerLayer;
     constexpr int Threads = std::min(tarch::accelerator::DefaultThreadsPerTeam, VolumesPerPatch);
     constexpr int Delay   = (Reach + Threads - 1) / Threads;
@@ -825,10 +747,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::updateWithThreadsOf
   return partial;
 }
 
-/**
- * Returns the bytes of the ring and the scratch patch that one host thread allocates while it
- * sweeps a patch with the storage precision.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD constexpr std::size_t
@@ -837,13 +755,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::getSweepStorageByte
     + sizeof(StoragePrecision) * (VolumesPerPatch * NumberOfData);
 }
 
-/**
- * Advances patch by one time step into updated on one host thread and returns what update()
- * returns. The volumes run in linearised order and the ring of the reconstruction receives the
- * terms of a state one layer before the sweep reaches it. A sweep that updates patch in place
- * writes the updated volumes into a scratch patch and copies it back once the last volume has read
- * its neighbours.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD double
@@ -863,10 +774,9 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::sweep(
   constexpr int Values    = VolumesPerPatch * NumberOfData;
   static_assert(
     Terms::Lookahead == 0 or Terms::Lookahead == Lookahead,
-    "The finite-volume terms read ahead by one layer of volumes or not at all"
+    "Expected the finite-volume terms to read ahead by 0 or 1 layers of volumes"
   );
-  // The ring and the scratch live on the stack while they fit SweepStackBytes and on the heap
-  // otherwise. Two objects keep them apart and a store into one never aliases a load from the other.
+  // Keeps the ring and the scratch in two separate objects, so a store into one never aliases a load from the other.
   if constexpr (getSweepStorageBytes<StoragePrecision>() <= exahype2::fv::SweepStackBytes) {
     Terms                                          terms;
     alignas(PEANO_WITH_ALIGNMENT) StoragePrecision scratch[Values];
@@ -907,10 +817,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::sweep(
   }
 }
 
-/**
- * Runs sweep() with the given ring and the scratch of ValuesPerPatch values. Every sweep
- * overwrites every entry of both before it reads it.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename Terms, typename StoragePrecision>
 INLINE_METHOD double
@@ -996,9 +902,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::sweepWithStorage(
   return maxEigenvalue;
 }
 
-/**
- * Evaluates the terms of one state of patch into its entry of the ring.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision, typename Terms>
 INLINE_METHOD void
@@ -1030,10 +933,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::evaluateTermsOfStat
   );
 }
 
-/**
- * Advances patch by one time step into updated volume by volume, with every term evaluated at
- * the volume. updated lies outside patch. Returns what update() returns.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -1087,12 +986,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::updateEveryVolume(
   return maxEigenvalue;
 }
 
-/**
- * Advances one volume of patch into the NumberOfData values of updatedState with every term
- * evaluated at the volume and returns the largest wave speed of the update. volume is the
- * linearised index of the volume with the first axis fastest. Bit f of boundaryFaces marks face f
- * of the patch on the domain boundary.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -1124,11 +1017,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::computeVolumeUpdate
   );
 }
 
-/**
- * Advances one volume of patch into the NumberOfData values of updatedState outside patch and
- * returns the largest wave speed of the update. The reconstruction reads each term of a state from
- * terms when terms contains it and evaluates every other term.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision, typename Terms>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -1173,9 +1061,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::computeVolumeUpdate
     parameters);
 }
 
-/**
- * Calls postprocessUpdatedPatch of Derived on updated when Derived defines it.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -1192,10 +1077,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::postprocessUpdatedP
   }
 }
 
-/**
- * Returns the largest wave speed of Derived over the volumes of patch at timeStamp. Returns zero
- * for a fixed rule or a Derived without the eigenvalue term.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -1216,10 +1097,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::reduceMaxEigenvalue
   return maximum;
 }
 
-/**
- * Returns the largest wave speed over the axes at one volume of patch. Returns zero unless the
- * time-stepping rule is adaptive and Derived defines a maxEigenvalue term.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -1243,9 +1120,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::getMaxEigenvalueOfV
   return maximum;
 }
 
-/**
- * Returns the largest wave speed along every axis at one volume of patch.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, ComputePrecision>
@@ -1275,9 +1149,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::getWaveSpeedsOfVolu
   return waveSpeeds;
 }
 
-/**
- * Writes the L1 error, the squared L2 error and the largest error of patch into errors.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -1319,11 +1190,6 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::measureErrors(
   }
 }
 
-/**
- * Calls functor(value, x, h, weight) for every volume of the patch, with value pointing to the
- * first entry of the volume, x its centre, h its size and weight its measure. As a constexpr
- * function it runs in the execution space of its caller.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename Value, typename Functor>
 INLINE_METHOD constexpr void

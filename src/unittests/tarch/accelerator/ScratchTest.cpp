@@ -17,10 +17,6 @@ namespace {
   TARGET_DECLARE
   constexpr int ChunkSize = 4;
 
-  /**
-   * Counts a work item whose scratch chunk lies outside memory or loses a value before the work
-   * item reads it back.
-   */
   struct CountScratchViolation final {
     int* memory{nullptr};
     int  chunks{0};
@@ -59,7 +55,7 @@ UNIT_TEST("Every work item of a dispatch gets a chunk below the chunk count and 
   GIVEN("A dispatch of 1000 work items") {
     constexpr int WorkItems = 1000;
 
-    WHEN("getNumberOfScratchChunks() returns the chunk counts of this dispatch and of an empty dispatch") {
+    WHEN("The host computes the chunk counts of this dispatch and of an empty dispatch") {
       const int chunks       = tarch::accelerator::getNumberOfScratchChunks(WorkItems);
       const int chunksOfNone = tarch::accelerator::getNumberOfScratchChunks(0);
 
@@ -83,7 +79,7 @@ UNIT_TEST("The chunks cover the team of the enclosing parallel region even when 
   GIVEN("A dispatch of 1000 work items") {
     constexpr int WorkItems = 1000;
 
-    WHEN("getNumberOfScratchChunks() returns the chunk count while a nested region would run one thread") {
+    WHEN("The host computes the chunk count while a nested region would run one thread") {
       const int maximumThreads = omp_get_max_threads();
       omp_set_num_threads(1);
       const int chunks = tarch::accelerator::getNumberOfScratchChunks(WorkItems);

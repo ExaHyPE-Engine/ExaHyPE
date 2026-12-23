@@ -47,7 +47,7 @@ tarch::la::Vector<Size, Scalar>::getSize() const {
 
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD const Scalar&
-tarch::la::Vector<Size, Scalar>::operator[](int index) const {
+tarch::la::Vector<Size, Scalar>::operator[](const int index) const {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];
@@ -55,7 +55,7 @@ tarch::la::Vector<Size, Scalar>::operator[](int index) const {
 
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar&
-tarch::la::Vector<Size, Scalar>::operator[](int index) {
+tarch::la::Vector<Size, Scalar>::operator[](const int index) {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];
@@ -63,7 +63,7 @@ tarch::la::Vector<Size, Scalar>::operator[](int index) {
 
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD const Scalar&
-tarch::la::Vector<Size, Scalar>::operator()(int index) const {
+tarch::la::Vector<Size, Scalar>::operator()(const int index) const {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];
@@ -71,7 +71,7 @@ tarch::la::Vector<Size, Scalar>::operator()(int index) const {
 
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar&
-tarch::la::Vector<Size, Scalar>::operator()(int index) {
+tarch::la::Vector<Size, Scalar>::operator()(const int index) {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];

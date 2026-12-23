@@ -77,7 +77,7 @@ New to ExaHyPE? Start here:
       <br>
       <b>Seismic Waves</b>
       <br>
-      Seismic waves from a point source in layered ground (LOH.1 benchmark), scaled across four HPC systems.
+      Seismic waves from a point source in layered ground (LOH.1 benchmark), scaled across four HPC systems
       <br>
       <a href="https://exahype.readthedocs.io/en/latest/showcases/loh1.html">Watch the video</a>
     </td>
@@ -88,7 +88,7 @@ New to ExaHyPE? Start here:
       <br>
       <b>Landslide and Tsunami</b>
       <br>
-      The 1934 Tafjord landslide and the tsunami it triggered, in one coupled simulation.
+      The 1934 Tafjord landslide and the tsunami it triggered, in one coupled simulation
       <br>
       <a href="https://exahype.readthedocs.io/en/latest/showcases/tafjord.html">Watch the video</a>
     </td>

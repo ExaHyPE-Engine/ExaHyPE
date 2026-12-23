@@ -17,7 +17,8 @@ tarch::accelerator::hip::checkError(
     static_cast<void>(hipDeviceSynchronize());
     static_cast<void>(hipDeviceReset());
     std::ostringstream message;
-    message << "The HIP call " << expr << " in " << file << "(" << line << ") failed: " << hipGetErrorString(code);
+    message << "Terminated because the HIP call " << expr << " in " << file << "(" << line << ") failed ("
+            << hipGetErrorString(code) << ")";
     tarch::terminateWithError(message.str());
   }
 }

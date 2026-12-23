@@ -4,11 +4,8 @@
 #include "peano4/Constants.h"
 #include "tarch/Assertions.h"
 
-/**
- * Returns the sum of counter(k) times max^k over all entries k. Entry 0 runs fastest.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD int
-peano4::dLinearised(const tarch::la::Vector<DIMENSIONS, int>& counter, int max) {
+peano4::dLinearised(const tarch::la::Vector<DIMENSIONS, int>& counter, const int max) {
   int result = counter(DIMENSIONS - 1);
   ASSERTION(counter(DIMENSIONS - 1) >= 0, counter, max);
   ASSERTION(counter(DIMENSIONS - 1) < max, counter, max);
@@ -20,10 +17,6 @@ peano4::dLinearised(const tarch::la::Vector<DIMENSIONS, int>& counter, int max) 
   return result;
 }
 
-/**
- * Returns the linearisation of the entries of counter other than dim, the lowest
- * of those entries running fastest.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 peano4::dLinearisedExclusive(const tarch::la::Vector<DIMENSIONS, int>& counter, const int max, const int dim) {
   ASSERTION(max > 0, counter, max);
@@ -41,9 +34,6 @@ peano4::dLinearisedExclusive(const tarch::la::Vector<DIMENSIONS, int>& counter, 
   return result;
 }
 
-/**
- * Returns the counter that dLinearised() maps to index.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int>
 peano4::dDelinearised(const int index, const int max) {
   ASSERTION(index >= 0, index, max);
@@ -59,9 +49,6 @@ peano4::dDelinearised(const int index, const int max) {
   return counter;
 }
 
-/**
- * Returns the counter that dLinearisedExclusive() maps to index, with entry dim set to zero.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int>
 peano4::dDelinearisedExclusive(const int index, const int max, const int dim) {
   ASSERTION(index >= 0, index, max);
@@ -79,20 +66,12 @@ peano4::dDelinearisedExclusive(const int index, const int max, const int dim) {
   return counter;
 }
 
-/**
- * Calls body(counter) for every point of [0,max)^d, with entry 0 running fastest. As a constexpr
- * function, it runs on the host or the device like its caller.
- */
 template <typename Functor>
 INLINE_METHOD constexpr void
 peano4::dForEach(const int max, const Functor& body) {
   peano4::dForEach(tarch::la::Vector<DIMENSIONS, int>(max), body);
 }
 
-/**
- * Calls body(counter) for every point of the box whose axis d spans [0,max(d)), with entry 0 running
- * fastest. As a constexpr function, it runs on the host or the device like its caller.
- */
 template <typename Functor>
 INLINE_METHOD constexpr void
 peano4::dForEach(const tarch::la::Vector<DIMENSIONS, int>& max, const Functor& body) {
@@ -104,7 +83,7 @@ peano4::dForEach(const tarch::la::Vector<DIMENSIONS, int>& max, const Functor& b
     }
   }
 #else
-  static_assert(DIMENSIONS == 3, "The build supports 2D and 3D only");
+  static_assert(DIMENSIONS == 3, "Expected a build in 2D or 3D");
   for (counter(2) = 0; counter(2) < max(2); counter(2)++) {
     for (counter(1) = 0; counter(1) < max(1); counter(1)++) {
       for (counter(0) = 0; counter(0) < max(0); counter(0)++) {
@@ -115,10 +94,6 @@ peano4::dForEach(const tarch::la::Vector<DIMENSIONS, int>& max, const Functor& b
 #endif
 }
 
-/**
- * Calls body(corner, index) for each of the 2^d corners of the unit cube, where index is the
- * linearised corner. As a constexpr function, it runs on the host or the device like its caller.
- */
 template <typename Functor>
 INLINE_METHOD constexpr void
 peano4::dForEachCorner(const Functor& body) {

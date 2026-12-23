@@ -25,9 +25,6 @@ namespace exahype2::dg::limiting::unittests {
 struct exahype2::dg::limiting::unittests::RuntimeParameters final {};
 
 TARGET_DECLARE
-/**
- * The cell layout of the limiter tests.
- */
 struct exahype2::dg::limiting::unittests::StubLayout final {
   static constexpr int    NodesPerAxis         = 2;
   static constexpr int    SubcellsPerAxis      = 3;
@@ -44,10 +41,6 @@ struct exahype2::dg::limiting::unittests::StubLayout final {
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * A solver whose observable and wave speed are the first value. The solver admits only states with
- * a positive first value.
- */
 template <exahype2::TimeStepping::Rule Rule>
 struct exahype2::dg::limiting::unittests::StubSolverOf {
   static constexpr int DGOrder                    = StubLayout::NodesPerAxis - 1;
@@ -106,9 +99,6 @@ struct exahype2::dg::limiting::unittests::StubSolverOf {
   );
 };
 
-/**
- * The stub solver with a relaxation term that doubles the specified parameter.
- */
 struct exahype2::dg::limiting::unittests::RelaxedStubSolver final : exahype2::dg::limiting::unittests::StubSolver {
   static INLINE_METHOD GPU_CALLABLE_METHOD double dmpRelaxationParameter(
     int                      observable,
@@ -118,10 +108,6 @@ struct exahype2::dg::limiting::unittests::RelaxedStubSolver final : exahype2::dg
 };
 TARGET_DECLARE_END
 
-/**
- * The projection tables of the two-node Gauss-Legendre basis and three subcells per axis in the
- * layout of the generated tables.
- */
 struct exahype2::dg::limiting::unittests::SubcellProjections final {
   static constexpr std::size_t ProjectionEntries =
     static_cast<std::size_t>(StubLayout::NodesPerAxis) * StubLayout::SubcellsPerAxis;

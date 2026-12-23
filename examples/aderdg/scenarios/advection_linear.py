@@ -10,10 +10,7 @@ from equations import Advection
 
 
 class AdvectionLinear(Scenario):
-    """
-    Very simple scenario in which the initial value of x is shifted
-    in each spatial dimension.
-    """
+    """Shifts the initial values along every axis."""
 
     _periodic_bc = False
 

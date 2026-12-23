@@ -63,10 +63,6 @@ namespace {
     static constexpr Rule TimeSteppingRule = RuleOfScheme;
   };
 
-  /**
-   * Advection with AdvectionSpeed along every axis. maxEigenvalue() also bounds the non-conservative advection of
-   * NCPTerm.
-   */
   template <int Unknowns>
   struct AdvectionTerms {
     template <typename ComputePrecision>
@@ -160,9 +156,6 @@ namespace {
     }
   };
 
-  /**
-   * A Riemann solver whose fluxes include the non-conservative advection.
-   */
   template <int Unknowns>
   struct RiemannNCPTerm {
     template <typename ComputePrecision>
@@ -233,9 +226,6 @@ namespace {
     }
   };
 
-  /**
-   * The discrete homogeneous Neumann condition.
-   */
   template <int Unknowns>
   struct CopyBoundaryTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void boundaryConditions(
@@ -253,9 +243,6 @@ namespace {
     }
   };
 
-  /**
-   * Writes the inner value plus one into the outer half. The increment marks every written volume.
-   */
   template <int Unknowns>
   struct IncrementBoundaryTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void boundaryConditions(
@@ -367,7 +354,7 @@ namespace {
   constexpr int AcousticUnknowns = 1 + DIMENSIONS;
 
   /**
-   * Acoustics with a flux that a swap of two axes maps onto itself.
+   * Defines the acoustic equations, so a swap of two axes maps the flux onto itself.
    */
   struct AcousticSolver final : SchemeLayout<NumberOfVolumesPerAxis, AcousticUnknowns, Constant, Rule::Adaptive> {
     template <typename ComputePrecision>
@@ -402,9 +389,6 @@ namespace {
     }
   };
 
-  /**
-   * A scalar that every axis advects with the position along that axis as its velocity.
-   */
   template <typename Reconstruct>
   struct RadialAdvectionSolver final : SchemeLayout<NumberOfVolumesPerAxis, 1, Reconstruct, Rule::Adaptive> {
     template <typename ComputePrecision>
@@ -438,9 +422,6 @@ namespace {
   constexpr int    SodUnknowns = DIMENSIONS + 2;
   constexpr double SodGamma    = 1.4;
 
-  /**
-   * The Euler equations with the density first, the momenta next and the energy last.
-   */
   template <int VolumesPerAxis, typename Reconstruct = LimitedLinear<exahype2::fv::limiter::Minmod>>
   struct SodSolver final : SchemeLayout<VolumesPerAxis, SodUnknowns, Reconstruct, Rule::Adaptive> {
     template <typename ComputePrecision>
@@ -530,10 +511,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver whose initial condition stores the centre and the size of the volume along every axis and counts its calls
-   * in the last unknown.
-   */
   struct VolumeRecordingSolver final : Layout<NumberOfVolumesPerAxis, 2 * DIMENSIONS + 1, Constant> {
     static INLINE_METHOD GPU_CALLABLE_METHOD void initialCondition(
       double* const                                Q,
@@ -598,10 +575,6 @@ namespace {
   using DeviceSolver = NCPAdvectionSolver<NumberOfVolumesPerAxis, LimitedLinear<exahype2::fv::limiter::Minmod>>;
   using DeviceKernel = exahype2::fv::FiniteVolumeScheme<DeviceSolver, double>;
 
-  /**
-   * Advances the patch of one cell of a device range with one thread per volume and reduces the
-   * wave speeds of the update and of the updated volumes into the wave speed of the cell.
-   */
   struct UpdatePatchOfCell final {
     const double* patches{nullptr};
     double*       updated{nullptr};
@@ -661,10 +634,6 @@ namespace {
     }
   };
 
-  /**
-   * Advances the patch of one cell in place with FiniteVolumeScheme::updateInTeam() of Kernel and
-   * reduces the wave speeds of every thread into the accumulator of the team.
-   */
   template <typename Kernel>
   struct UpdatePatchOfCellInTeam final {
     double*       patches{nullptr};
@@ -702,11 +671,6 @@ namespace {
     }
   };
 
-  /**
-   * Fills the outer volumes of one face of a cell at one tangential position with
-   * FiniteVolumeScheme::applyBoundaryConditions() of Kernel. entry runs over the tangential volumes
-   * of the faces of the cells with the tangential volume fastest and the face number next.
-   */
   template <typename Kernel>
   struct ApplyBoundaryConditionsAtTangentialVolume final {
     double*       faces{nullptr};
@@ -728,10 +692,6 @@ namespace {
     }
   };
 
-  /**
-   * Copies the boundary layers of the patch of one cell into the faces of the cell with
-   * FiniteVolumeScheme::projectOntoFacesInTeam() of Kernel.
-   */
   template <typename Kernel>
   struct ProjectPatchOfCellInTeam final {
     const double* patches{nullptr};
@@ -757,10 +717,6 @@ namespace {
     return peano4::power(VolumesPerAxis, DIMENSIONS);
   }
 
-  /**
-   * Fills the outer half of face faceNumber with FiniteVolumeScheme::applyBoundaryConditions() of
-   * Kernel at every tangential volume.
-   */
   template <typename Kernel>
   void applyBoundaryConditionsToFace(
     double* const                                face,
@@ -792,7 +748,6 @@ namespace {
     return volumeIndex;
   }
 
-  // The patch spans the unit cube. A halo volume can lie outside it.
   template <int VolumesPerAxis>
   tarch::la::Vector<DIMENSIONS, double> getVolumeCentreOf(const tarch::la::Vector<DIMENSIONS, int>& volumeIndex) {
     tarch::la::Vector<DIMENSIONS, double> centre;
@@ -811,7 +766,6 @@ namespace {
     return linear;
   }
 
-  // The profiles vary along the first coordinate alone.
   double getTravellingCoordinate(
     const tarch::la::Vector<DIMENSIONS, double>& position,
     const double                                 time,
@@ -835,10 +789,6 @@ namespace {
       + 0.25 * std::sin(2.0 * std::numbers::pi_v<double> * getTravellingCoordinate(position, time, jointSpeed));
   }
 
-  /**
-   * Calls functor(volumeIndex, face, faceVolume) for every halo volume of the patch, with volumeIndex in patch
-   * coordinates.
-   */
   template <int VolumesPerAxis, int HaloWidth, typename Functor>
   void forEachHaloVolume(Functor functor) {
     for (int normal = 0; normal < DIMENSIONS; normal++) {
@@ -898,10 +848,6 @@ namespace {
     return faces;
   }
 
-  /**
-   * Fills q with a smooth Euler state on the unit patch of Solver and every face with a state
-   * that differs from face to face and from entry to entry.
-   */
   template <typename Solver>
   void fillSmoothEulerPatchAndFaces(std::vector<double>& q, std::vector<std::vector<double>>& faceStorage) {
     using Kernel = exahype2::fv::FiniteVolumeScheme<Solver, double>;
@@ -924,11 +870,6 @@ namespace {
     }
   }
 
-  /**
-   * Advances a smooth Euler state on the unit patch of Solver once with the sweep and once volume
-   * by volume without the ring, writes both wave speeds and returns the number of values that
-   * differ between the two results.
-   */
   template <typename Solver>
   int getNumberOfSweepMismatches(double& sweepEigenvalue, double& perVolumeEigenvalue) {
     using Kernel                  = exahype2::fv::FiniteVolumeScheme<Solver, double>;
@@ -998,11 +939,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Advances a smooth Euler state on the unit patch of Solver once into a second patch and once
-   * in place, writes both wave speeds and returns the number of values that differ between the
-   * two results.
-   */
   template <typename Solver>
   int getNumberOfInPlaceMismatches(double& separateEigenvalue, double& inPlaceEigenvalue) {
     using Kernel                  = exahype2::fv::FiniteVolumeScheme<Solver, double>;
@@ -1049,9 +985,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Advances a profile on the unit patch of Solver and refills the halo from the exact profile before every step.
-   */
   template <typename Solver, typename Profile>
   std::vector<double> advectProfile(const Profile profile, const int numberOfTimeSteps, const double timeStepSize) {
     using Kernel                 = exahype2::fv::FiniteVolumeScheme<Solver, double>;
@@ -1092,9 +1025,6 @@ namespace {
     return q;
   }
 
-  /**
-   * Returns the L1 error of the advected profile at endTime, sampled at the volume centres.
-   */
   template <typename Solver, typename Profile>
   double getAdvectionError(const Profile profile, const int numberOfTimeSteps, const double endTime) {
     constexpr int             VolumesPerAxis = Solver::PatchSize;
@@ -1110,7 +1040,7 @@ namespace {
   }
 
   /**
-   * Returns a state that depends on the volume index only. Patches with different halo sizes read the same field.
+   * Returns a state that depends on the volume index alone, so patches with different halo sizes get the same field.
    */
   double getLogicalState(const tarch::la::Vector<DIMENSIONS, int>& volumeIndex, const int unknown) {
     double phase = 0.7 * (unknown + 1);
@@ -1233,10 +1163,6 @@ namespace {
     state[DIMENSIONS + 1] = (left ? 1.0 : 0.1) / (SodGamma - 1.0);
   }
 
-  /**
-   * Advances the Sod tube with the initial far field in the halo along the first axis and copies of
-   * the nearest volume in the other halos. Both are exact while the waves stay inside the patch.
-   */
   template <int VolumesPerAxis>
   std::vector<double> advanceSodTube(const int numberOfTimeSteps, const double timeStepSize) {
     using Solver = SodSolver<VolumesPerAxis>;
@@ -1341,14 +1267,8 @@ namespace {
     );
   }
 
-  /**
-   * One face of the halo profile per normal and side.
-   */
   using FacePerNormalAndSide = std::array<std::array<std::vector<double>, 2>, DIMENSIONS>;
 
-  /**
-   * One face of the halo profile per normal, side and subface.
-   */
   using FacePerNormalSideAndSubface =
     std::array<std::array<std::array<std::vector<double>, peano4::SubfacesPerFace>, 2>, DIMENSIONS>;
 
@@ -1378,9 +1298,6 @@ namespace {
     return face;
   }
 
-  /**
-   * Returns a patch with a distinct value in every entry.
-   */
   std::vector<double> getRampPatch() {
     std::vector<double> patch(Setup::ValuesPerCell);
     for (int value = 0; value < Setup::ValuesPerCell; value++) {
@@ -1391,18 +1308,12 @@ namespace {
 
   using TransferKernel = exahype2::fv::FiniteVolumeScheme<HaloProfileSolver, double>;
 
-  /**
-   * Fills every volume of child from parent with interpolateVolume().
-   */
   void interpolateEveryVolume(const double* const parent, double* const child, const int childPosition) {
     for (int fineVolume = 0; fineVolume < TransferKernel::VolumesPerPatch; fineVolume++) {
       TransferKernel::interpolateVolume(parent, child, childPosition, fineVolume);
     }
   }
 
-  /**
-   * Fills every volume of parent from children with restrictVolume().
-   */
   void restrictEveryVolume(const double* const children[peano4::ChildrenPerCell], double* const parent) {
     for (int coarseVolume = 0; coarseVolume < TransferKernel::VolumesPerPatch; coarseVolume++) {
       TransferKernel::restrictVolume(children, parent, coarseVolume);
@@ -1440,10 +1351,6 @@ namespace {
     return eigenvalues;
   }
 
-  /**
-   * Advances every patch of patches in place by timeStepSize with the teams of an update of Kernel
-   * on the device and returns the largest wave speed.
-   */
   template <typename Kernel>
   double updateInTeamsOnDevice(
     std::vector<double>&                      patches,
@@ -1475,10 +1382,6 @@ namespace {
     return eigenvalue;
   }
 
-  /**
-   * Advances every patch of patches in place by timeStepSize on the host and returns the largest
-   * wave speed.
-   */
   template <typename Kernel>
   double updateInPlaceOnHost(
     std::vector<double>&                      patches,
@@ -1515,10 +1418,6 @@ namespace {
     return eigenvalue;
   }
 
-  /**
-   * Writes the smooth Euler states of fillSmoothEulerPatchAndFaces() into the patch and the faces of
-   * every cell of the test chain.
-   */
   template <typename Solver>
   void fillSmoothEulerPatchesAndFacesOfChain(std::vector<double>& patches, std::vector<double>& faces) {
     std::vector<double>              q;
@@ -1534,10 +1433,6 @@ namespace {
     }
   }
 
-  /**
-   * The patches and the largest wave speed after an in-place update of every cell of the test chain
-   * by the teams of a device and by the host.
-   */
   struct InPlaceUpdates final {
     std::vector<double> devicePatches{};
     std::vector<double> hostPatches{};
@@ -1566,10 +1461,6 @@ namespace {
     return updateInPlaceOnDeviceAndHost<exahype2::fv::FiniteVolumeScheme<Solver, double>>(patches, faces, timeStepSize);
   }
 
-  /**
-   * Returns the faces of the test chain after a device and after a host fill of their outer volumes
-   * by the boundary conditions of Kernel, both from the same ramp.
-   */
   template <typename Kernel>
   std::pair<std::vector<double>, std::vector<double>> applyBoundaryConditionsOnDeviceAndHost() {
     constexpr int Faces = exahype2::dg::unittests::KernelTestSetup::NumberOfCells * peano4::FacesPerCell;
@@ -1603,10 +1494,6 @@ namespace {
     return {deviceFaces, hostFaces};
   }
 
-  /**
-   * Returns the faces of the test chain after the teams of a device and after the host copied the
-   * boundary layers of a ramp of patches into them with Kernel.
-   */
   template <typename Kernel>
   std::pair<std::vector<double>, std::vector<double>> projectOntoFacesOnDeviceAndHost() {
     constexpr int             Cells = exahype2::dg::unittests::KernelTestSetup::NumberOfCells;
@@ -1635,17 +1522,10 @@ namespace {
     return {deviceFaces, hostFaces};
   }
 
-  /**
-   * Returns the volume x, y, z of a patch with NumberOfVolumesPerAxis volumes along every axis.
-   */
   int getRadialAdvectionVolume(const int x, const int y, const int z) {
     return (z * NumberOfVolumesPerAxis + y) * NumberOfVolumesPerAxis + x;
   }
 
-  /**
-   * Returns a patch symmetric along the first axis after one update of RadialAdvectionSolver with
-   * Reconstruct on a patch centred at the origin.
-   */
   template <typename Reconstruct>
   std::vector<double> getRadiallyAdvectedPatch() {
     using Kernel = exahype2::fv::FiniteVolumeScheme<RadialAdvectionSolver<Reconstruct>, double>;
@@ -1665,9 +1545,8 @@ namespace {
       std::vector<double>(Kernel::ValuesPerFace, 1.0)
     );
 
-    // A centre at the origin and a width without a binary representation make the positions round.
-    // A time step that spans several volume widths turns a rounding of a face position into a
-    // rounding of the state.
+    // Picks a centre at the origin and a width that rounds in binary, so the positions round and a time step over
+    // several volume widths turns a rounding of a face position into a rounding of the state.
     const tarch::la::Vector<DIMENSIONS, double> patchCentre(0.0);
     const tarch::la::Vector<DIMENSIONS, double> patchExtent(0.7);
     static_cast<void>(Kernel::update(
@@ -1861,7 +1740,7 @@ UNIT_TEST("The accumulation of wave speeds keeps the largest one and converts th
 }
 
 #if PEANO_ASSERTIONS == 0
-UNIT_TEST("Without assertions the accumulation of wave speeds keeps a negative or an infinite maximum") {
+UNIT_TEST("In a Release build the accumulation of wave speeds keeps a negative or an infinite maximum") {
   GIVEN("The maxima three and zero, the negative wave speed minus two, infinity and the wave speed five") {
     double           negativeMaximum   = 3.0;
     double           infiniteMaximum   = 0.0;
@@ -2725,7 +2604,7 @@ UNIT_TEST("Zero slopes reduce the limited reconstruction to the constant one, al
   GIVEN("The zero-slope reconstruction") {
     using ZeroSlope = LimitedLinear<exahype2::fv::limiter::Zero>;
 
-    WHEN("Solvers with and without the non-conservative product advance the logical state with both reconstructions") {
+    WHEN("Solvers with and without the non-conservative product advance the same field with both reconstructions") {
       const double differenceWithoutTheProduct = getZeroSlopeVersusConstantMaxDifference<
         AdvectionSolver<NumberOfVolumesPerAxis, Constant>,
         AdvectionSolver<NumberOfVolumesPerAxis, ZeroSlope>
@@ -2867,18 +2746,18 @@ UNIT_TEST("The shock-capturing path reaches the star states of the Sod tube") {
           VALIDATE(density >= 0.125 - 1e-6, volume, density);
         }
 
-        // Exact star-region values of the Sod problem.
         constexpr double StarPressure     = 0.30313;
         constexpr double StarVelocity     = 0.92745;
         constexpr double StarDensityLeft  = 0.42632;
         constexpr double StarDensityRight = 0.26557;
 
-        // The first axis runs fastest. Its volumes lead the patch.
+        // Indexes the first row of volumes directly, because the first axis runs fastest and its volumes lead the
+        // patch.
         const auto getVolumeAt = [](const double position) { return static_cast<int>(position * VolumesPerAxis); };
         const auto getValue    = [&q](const int volumeAlongFirstAxis, const int unknown) {
           return q[volumeAlongFirstAxis * SodUnknowns + unknown];
         };
-        // The left plateau lies between the rarefaction tail and the contact.
+        // Samples 0.54 and 0.58, because the left plateau lies between the rarefaction tail and the contact.
         for (const double position : {0.54, 0.58}) {
           VALIDATE(
             std::abs(getValue(getVolumeAt(position), 0) - StarDensityLeft) < 0.03,
@@ -2886,7 +2765,7 @@ UNIT_TEST("The shock-capturing path reaches the star states of the Sod tube") {
             getValue(getVolumeAt(position), 0)
           );
         }
-        // The right plateau lies between the contact and the shock.
+        // Samples 0.76 and 0.79, because the right plateau lies between the contact and the shock.
         for (const double position : {0.76, 0.79}) {
           VALIDATE(
             std::abs(getValue(getVolumeAt(position), 0) - StarDensityRight) < 0.03,
@@ -2894,8 +2773,7 @@ UNIT_TEST("The shock-capturing path reaches the star states of the Sod tube") {
             getValue(getVolumeAt(position), 0)
           );
         }
-        // Velocity and pressure stay constant across the contact. A sample on either side of it gives
-        // the same star value.
+        // Samples either side of the contact, because velocity and pressure stay constant across it.
         for (const double position : {0.58, 0.76}) {
           const double velocity = getValue(getVolumeAt(position), 1) / getValue(getVolumeAt(position), 0);
           const double pressure =
@@ -2992,13 +2870,13 @@ UNIT_TEST("A position-dependent flux keeps two volumes that mirror at the patch 
   }
 }
 
-UNIT_TEST("A reconstruct hook that reproduces the linear reconstruction keeps the result unchanged") {
+UNIT_TEST("A solver's own reconstruction that reproduces the linear reconstruction keeps the result unchanged") {
   GIVEN("An advection solver with the Minmod limiter on nine volumes per axis, three steps and the step size 0.01") {
     constexpr int    Steps        = 3;
     constexpr double TimeStepSize = 0.01;
     using Default                 = AdvectionSolver<9, LimitedLinear<exahype2::fv::limiter::Minmod>>;
 
-    WHEN("The solver advances the logical state without the hook and with a hook that reproduces it") {
+    WHEN("The solver advances the same field with the linear reconstruction and with its own reconstruction") {
       const std::vector<double> withoutHook   = advanceLogicalField<Default>(Steps, TimeStepSize);
       const std::vector<double> withHook      = advanceLogicalField<ReconstructHookSolver>(Steps, TimeStepSize);
       double                    maxDifference = 0.0;
@@ -3011,13 +2889,13 @@ UNIT_TEST("A reconstruct hook that reproduces the linear reconstruction keeps th
   }
 }
 
-UNIT_TEST("A limitedDifference hook that reproduces the Minmod limiter keeps the result unchanged") {
+UNIT_TEST("A solver's own limited difference that reproduces the Minmod limiter keeps the result unchanged") {
   GIVEN("An advection solver with the Minmod limiter on nine volumes per axis, three steps and the step size 0.01") {
     constexpr int    Steps        = 3;
     constexpr double TimeStepSize = 0.01;
     using Default                 = AdvectionSolver<9, LimitedLinear<exahype2::fv::limiter::Minmod>>;
 
-    WHEN("The solver advances the logical state with the limiter and with a hook that reproduces it") {
+    WHEN("The solver advances the same field with the Minmod limiter and with its own limited difference") {
       const std::vector<double> fromPolicy    = advanceLogicalField<Default>(Steps, TimeStepSize);
       const std::vector<double> fromHook      = advanceLogicalField<MinmodHookSolver>(Steps, TimeStepSize);
       double                    maxDifference = 0.0;
@@ -3055,7 +2933,7 @@ UNIT_TEST("The postprocessing overwrites the first value and the returned wave s
   }
 }
 
-UNIT_TEST("The reduction over the volumes takes the largest first value plus the largest axis") {
+UNIT_TEST("The reduction over the volumes takes the largest first value plus the index of the last axis") {
   GIVEN("A patch on the unit cell whose first value grows by one half per volume") {
     using Kernel = exahype2::fv::FiniteVolumeScheme<PostprocessingSolver, double>;
     std::vector<double> patch(Kernel::ValuesPerPatch, 0.0);
@@ -3072,7 +2950,7 @@ UNIT_TEST("The reduction over the volumes takes the largest first value plus the
       const double fixedMaxEigenvalue =
         FixedKernel::reduceMaxEigenvalue(patch.data(), cellCentre, cellSize, 0.0, RuntimeParameters{});
 
-      THEN("The adaptive rule gives the largest first value plus the largest axis and the fixed rule zero") {
+      THEN("The adaptive rule gives the largest first value plus the index of the last axis and the fixed rule zero") {
         VALIDATE_NUMERICAL_EQUALS(adaptiveMaxEigenvalue, 0.5 * (Kernel::VolumesPerPatch - 1) + (DIMENSIONS - 1));
         VALIDATE_NUMERICAL_EQUALS(fixedMaxEigenvalue, 0.0);
       }
@@ -3167,8 +3045,8 @@ UNIT_TEST("Every team of a device range advances its patch in place like one hos
         faces,
         exahype2::dg::unittests::KernelTestSetup::TimeStepSize
       );
-      // The three sizes cover a team that stages the patch with its wave speeds, a team that stages
-      // the patch alone and a team that advances the patch in rounds.
+      // Picks three sizes, so the test covers a team that stages the patch with its wave speeds, a team that stages the
+      // patch alone and a team that advances the patch in rounds.
       const std::array<InPlaceUpdates, 3> sod{
         updateSmoothEulerPatchesInPlaceOnDeviceAndHost<SodSolver<4, Constant>>(EulerTimeStepSize),
         updateSmoothEulerPatchesInPlaceOnDeviceAndHost<SodSolver<DIMENSIONS == 2 ? 20 : 7, Constant>>(

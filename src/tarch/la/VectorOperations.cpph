@@ -270,8 +270,7 @@ tarch::la::norm1(const tarch::la::Vector<4, Scalar>& vector) {
 }
 
 /**
- * Rounds every square on its own before the sum with and without fused multiply-adds. Swapping the first
- * two components returns the same value bitwise.
+ * Rounds every square on its own before the sum, so the result is the same with and without fused multiply-adds.
  */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
@@ -284,8 +283,7 @@ tarch::la::norm2Squared(const tarch::la::Vector<Size, Scalar>& vector) {
 }
 
 /**
- * Rounds both squares on their own before the sum with and without fused multiply-adds. A swap of the two
- * components then returns the same bits.
+ * Rounds both squares on their own before the sum, so the result is the same with and without fused multiply-adds.
  */
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar
@@ -296,7 +294,8 @@ tarch::la::norm2Squared(const tarch::la::Vector<2, Scalar>& vector) {
 }
 
 /**
- * Every order and every sign of the components returns the same bits.
+ * Sums the squares in the order of their magnitude, so the result has the same bits for every order and every sign of
+ * the components.
  */
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar

@@ -13,9 +13,6 @@
 #include <mpi.h>
 
 namespace {
-  /**
-   * Erase vote of one child cell, with the level and lattice position of its parent.
-   */
   struct EraseVote final {
     int                                level{0};
     tarch::la::Vector<DIMENSIONS, int> lattice{0};
@@ -60,9 +57,6 @@ namespace {
     return commandVote;
   }
 
-  /**
-   * Returns the erase votes of the cells below the root, sorted by parent and then by child.
-   */
   std::vector<EraseVote> getSortedEraseVotes(
     const std::vector<std::uint8_t>& votes,
     const peano4::CellConnectivity&  cellConnectivity
@@ -89,10 +83,6 @@ namespace {
     return eraseVotes;
   }
 
-  /**
-   * Calls visit with the index of the first vote of every parent whose children all vote Erase.
-   * eraseVotes is sorted by parent and then by child.
-   */
   template <typename Visitor>
   void forEachCompleteSiblingSet(const std::vector<EraseVote>& eraseVotes, const Visitor& visit) {
     for (std::size_t vote = 0; vote < eraseVotes.size();) {
@@ -141,18 +131,11 @@ exahype2::RefinementRequests::merge(const exahype2::RefinementCommand command, c
   }
 }
 
-/**
- * Returns the sorted refinement requests of all ranks. Every rank calls this function collectively
- * and returns the same list.
- */
 std::vector<peano4::RefinementRequest>
 exahype2::RefinementRequests::getRefinementRequests(const peano4::CellConnectivity& cellConnectivity) const {
   return gatherRefinementRequests(getLocalRefinementRequests(cellConnectivity));
 }
 
-/**
- * Returns the refinement requests of the cells of this rank in vote order.
- */
 std::vector<peano4::RefinementRequest>
 exahype2::RefinementRequests::getLocalRefinementRequests(const peano4::CellConnectivity& cellConnectivity) const {
   using Control = peano4::RefinementRequest::RefinementControl;
@@ -179,10 +162,6 @@ exahype2::RefinementRequests::getLocalRefinementRequests(const peano4::CellConne
   return requests;
 }
 
-/**
- * Returns the sorted union of the requests of all ranks. Every rank calls this function collectively
- * with its own requests and returns the same list.
- */
 std::vector<peano4::RefinementRequest>
 exahype2::RefinementRequests::gatherRefinementRequests(std::vector<peano4::RefinementRequest> requests) {
   const auto&    rank          = tarch::mpi::Rank::getInstance();
@@ -192,7 +171,11 @@ exahype2::RefinementRequests::gatherRefinementRequests(std::vector<peano4::Refin
     constexpr auto RequestSize = static_cast<int>(sizeof(peano4::RefinementRequest));
     const auto     localBytes  = static_cast<std::size_t>(requests.size()) * RequestSize;
     if (localBytes > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-      tarch::terminateWithError("The refinement requests of one rank must fit into one MPI message");
+      tarch::terminateWithError(
+        "Terminated because the refinement requests of rank " + std::to_string(rank.getRank()) + " have "
+        + std::to_string(localBytes) + " bytes and exceed the limit of "
+        + std::to_string(std::numeric_limits<int>::max()) + " bytes per MPI message"
+      );
     }
     std::vector<int> byteCounts(static_cast<std::size_t>(numberOfRanks), 0);
     const int        localByteCount = static_cast<int>(localBytes);
@@ -204,7 +187,10 @@ exahype2::RefinementRequests::gatherRefinementRequests(std::vector<peano4::Refin
       totalBytes += static_cast<std::size_t>(byteCounts[static_cast<std::size_t>(other)]);
     }
     if (totalBytes > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-      tarch::terminateWithError("The refinement requests of all ranks must fit into one MPI message");
+      tarch::terminateWithError(
+        "Terminated because the refinement requests of all ranks have " + std::to_string(totalBytes)
+        + " bytes and exceed the limit of " + std::to_string(std::numeric_limits<int>::max()) + " bytes per MPI message"
+      );
     }
     std::vector<peano4::RefinementRequest> gathered(totalBytes / RequestSize);
     tarch::mpi::allgatherv(

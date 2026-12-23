@@ -3,12 +3,11 @@
 
 namespace tarch::accelerator {
 #if defined(__CUDACC__)
-  // Every kernel that calls this routine runs at most CUDABlockSize threads per block. The barrier
-  // after the read of entry zero keeps a thread that calls the routine again from overwriting the
-  // entry while another thread still reads it.
+  // Waits after the read of entry zero, so a thread that enters again cannot overwrite the entry while another thread
+  // still reads it.
   template <typename Reducer, typename T>
   INLINE_METHOD __device__ T blockReduce(const T threadValue) {
-    // The nvcc compiler rejects the initialiser of a __shared__ declaration. Raw bytes store a type with
+    // Stores the values in raw bytes, because nvcc rejects the initialiser of a __shared__ declaration of a type with
     // default member initialisers.
     alignas(T) __shared__ unsigned char blockStorage[tarch::accelerator::CUDABlockSize * sizeof(T)];
     T* const                            blockValues = reinterpret_cast<T*>(blockStorage);
@@ -31,10 +30,6 @@ namespace tarch::accelerator {
     return blockResult;
   }
 
-  /**
-   * Combines the partial value of every thread of the block into the target of the reducer.
-   * Thread 0 writes the target.
-   */
   template <typename Reducer>
   INLINE_METHOD __device__ void reduceOverBlock(const typename Reducer::ValueType threadValue, const Reducer reducer) {
     const typename Reducer::ValueType blockResult = tarch::accelerator::blockReduce<Reducer>(threadValue);
@@ -44,10 +39,6 @@ namespace tarch::accelerator {
   }
 #endif
 
-  /**
-   * Combines the partial value of every thread of the team into the target of the reducer. One
-   * host thread runs a whole team. Its partial value is the result of the team.
-   */
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(
     [[maybe_unused]] const tarch::accelerator::CUDATeam& team,
@@ -59,8 +50,7 @@ namespace tarch::accelerator {
   }
 
 #if defined(__CUDACC__)
-  // The parameter reducer deduces Reducer for the non-deduced type of blockResults. Its target is a
-  // host reference that only host code dereferences.
+  // Takes the reducer to fix its type alone, because its result is a host reference that only host code dereferences.
   template <typename Reducer, typename Functor>
   __global__ void teamReduceKernel(
     const Functor                      functor,
@@ -103,8 +93,6 @@ namespace tarch::accelerator {
     }
   }
 
-  // The host combines at most HostReductionEntries block results. More block results pass through
-  // a second reduction on the device first.
   inline constexpr int HostReductionEntries = 16384;
 
   INLINE_METHOD int getNumberOfSecondStageBlocks(const int numberOfBlocks) {
@@ -126,8 +114,6 @@ namespace tarch::accelerator {
     }
   };
 
-  // The block results lie in the scratch before the room for the second-stage results. The host
-  // waits once for the stream copy into pinned memory and combines the results in order.
   template <typename Reducer>
   INLINE_METHOD void finaliseReduction(
     const Reducer                      reducer,
@@ -178,6 +164,7 @@ namespace tarch::accelerator {
     }
     tarch::accelerator::reduceOverTeam<Reducer>(team, threadAccumulator, reducer);
   }
+
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
     const tarch::accelerator::CUDATeam&   team,
@@ -194,6 +181,7 @@ namespace tarch::accelerator {
     }
     tarch::accelerator::reduceOverTeam<Reducer>(team, threadAccumulator, reducer);
   }
+
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
     const tarch::accelerator::CUDATeam&   team,
@@ -213,8 +201,8 @@ namespace tarch::accelerator {
   }
 
 #if defined(__CUDACC__)
-  // INLINE_METHOD on a redeclared function template fails under nvcc. The reductions that
-  // ParallelReduce.h declares use plain inline.
+  // Declares the launch templates below plain inline, because the CUDA compiler rejects the forced-inline attribute on
+  // a redeclared function template.
   template <typename Reducer, typename Functor>
   inline void parallelReduce(const tarch::accelerator::Range& range, const Functor functor, const Reducer reducer) {
     ASSERTION(range.n >= 0, range.n);
@@ -285,6 +273,7 @@ namespace tarch::accelerator {
       reducer
     );
   }
+
   template <typename Reducer, typename Functor>
   inline void parallelReduce(
     const tarch::accelerator::RangeMD<3>& range,

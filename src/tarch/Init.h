@@ -5,8 +5,7 @@
 /**
  * @namespace tarch
  *
- * tarch denotes the technical architecture. It calls only its own functions and third-party
- * libraries.
+ * Contains the technical architecture, the layer that depends on third-party libraries alone.
  */
 namespace tarch {
   struct InitConfiguration {

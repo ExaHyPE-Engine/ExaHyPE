@@ -7,14 +7,16 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace exahype2::fv::timestepping
+ *
+ * Contains the time integration of one finite volume.
+ */
 namespace exahype2::fv::timestepping {
   struct SingleStep;
 } // namespace exahype2::fv::timestepping
 
 TARGET_DECLARE
-/**
- * One-stage explicit time-stepping scheme.
- */
 struct exahype2::fv::timestepping::SingleStep final {
   static constexpr int NumberOfStages = 1;
 

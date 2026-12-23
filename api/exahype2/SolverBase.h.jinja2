@@ -19,9 +19,6 @@ namespace {{NAMESPACE | join("::")}} {
 {%- if SOLVER_FAMILY_CONSTANTS %}
 
 TARGET_DECLARE
-/**
- * The kernels read these constants of the solver family on the host and on the device.
- */
 struct {{NAMESPACE | join("::")}}::{{CLASSNAME}}Constants {
 {%- for line in SOLVER_FAMILY_CONSTANTS %}
   {{line}}
@@ -38,10 +35,6 @@ public:
   using RuntimeParameters = ::{{NAMESPACE | join("::")}}::RuntimeParameters;
 {%- if USE_VARIABLE_SHORTCUTS %}
 
-  /**
-   * Maps the variables to their indices. The expression Q[Shortcuts::{{VARIABLE_NAMES[0]}}] reads the first
-   * variable.
-   */
   using Shortcuts = ::{{NAMESPACE | join("::")}}::{{SOLVER_NAME}}VariableShortcuts;
 {%- endif %}
 {%- for table_class in OPERATOR_TABLES | default([]) %}
@@ -53,10 +46,6 @@ public:
   static constexpr std::bitset<DIMENSIONS> PeriodicBoundaries{ {{PERIODIC_BOUNDARIES}}ULL };
 {%- if INITIALISE_PATCHES is defined %}
 
-  /**
-   * initialiseNodes() passes every node of a cell to initialCondition() in one call if
-   * InitialisesPatches is true.
-   */
   static constexpr bool InitialisesPatches = {{ "true" if INITIALISE_PATCHES else "false" }};
 {%- endif %}
 {%- if ERROR_MEASUREMENT %}

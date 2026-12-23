@@ -1,4 +1,4 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
 cmake_minimum_required(VERSION 3.31)
@@ -15,7 +15,7 @@ if(NOT DEFINED CMAKE_CXX_COMPILER)
 endif()
 {% endif -%}
 
-# CMAKE_NOT_USING_CONFIG_FLAGS stops CMake from caching flags for its predefined build types.
+# Stops CMake from caching flags for its predefined build types, because Peano defines its own.
 set(CMAKE_NOT_USING_CONFIG_FLAGS TRUE)
 project({{EXECUTABLENAME}}
   LANGUAGES
@@ -100,11 +100,10 @@ list(APPEND GENERATED_LINK_OPTIONS
 
 set(PEANO_RUNTIME_TARGET "Peano::PeanoRuntime{{MODE}}{{DIMENSIONS}}D")
 if(NOT TARGET ${PEANO_RUNTIME_TARGET})
-  message(FATAL_ERROR "Peano package does not provide ${PEANO_RUNTIME_TARGET}. Check that the core build includes mode {{MODE}} and dimension {{DIMENSIONS}}")
+  message(FATAL_ERROR "Cannot find ${PEANO_RUNTIME_TARGET}. Build the libraries in the mode {{MODE}} and in {{DIMENSIONS}}D")
 endif()
 
-# Set the GPU language on the generated kernels (GENERATED_GPU_SOURCES) at directory scope before
-# the target is created, so the detected GPU compiler survives until generate time.
+# Enables the GPU language outside of the function that adds the target, because CMake would otherwise lose the detected GPU compiler at the end of that function.
 peano_enable_gpu_language(${GENERATED_GPU_SOURCES})
 
 peano_add_target(

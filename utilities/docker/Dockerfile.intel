@@ -31,8 +31,7 @@ RUN --mount=type=secret,id=spack_buildcache_user,env=SPACK_BUILDCACHE_USER \
 
 RUN . /opt/spack/share/spack/setup-env.sh && spack env activate --sh -d . > activate.sh
 
-# The SYCL and OpenMP offload runtimes of oneAPI load libhwloc.so.15 from the first folder. Programs that the
-# clang of AdaptiveCpp links load libomp.so from the second folder.
+# Adds two library folders, because the oneAPI runtimes load libhwloc.so.15 from the first and programs built with AdaptiveCpp load libomp.so from the second.
 RUN { \
       echo '#!/bin/sh' \
       && echo '.' /opt/spack-environment/activate.sh \

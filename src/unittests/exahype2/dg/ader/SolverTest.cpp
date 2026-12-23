@@ -74,9 +74,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Returns a new device table with the values converted to Precision.
-   */
   template <typename Precision>
   Precision* getTableOf(const std::vector<double>& values) {
     std::vector<Precision> converted(values.size());
@@ -108,10 +105,6 @@ namespace {
     return result;
   }
 
-  /**
-   * The Gauss-Legendre quadrature tables of order one in the layout of the generated tables. Two
-   * solvers whose allocations overlap in time need two Instance values.
-   */
   template <typename Precision, int Instance>
   class QuadratureTables final {
   public:
@@ -152,10 +145,6 @@ namespace {
     inline static Precision* InverseQuadratureWeightsInCell = nullptr;
   };
 
-  /**
-   * The Gauss-Legendre operators of order one in the layout of the generated tables, one set per
-   * Instance.
-   */
   template <typename Precision, int Instance>
   class DGMatrixTables final {
   public:
@@ -180,7 +169,6 @@ namespace {
           picard[entry]                        = getBasisValue(1.0, row) * getBasisValue(1.0, column) - value;
         }
       }
-      // The Picard operator of two nodes inverts in closed form.
       const double              determinant = picard[0] * picard[3] - picard[1] * picard[2];
       const std::vector<double> inversePicard{
         picard[3] / determinant,
@@ -236,9 +224,6 @@ namespace {
   template <int Side>
   struct HalfSolver;
 
-  /**
-   * The PDE terms of a linear profile without flux and wave speed. A time step keeps the profile.
-   */
   struct LinearTerms {
     struct RuntimeParameters final {};
 
@@ -309,9 +294,6 @@ namespace {
 
   using RuntimeParameters = LinearTerms::RuntimeParameters;
 
-  /**
-   * A solver with the linear profile of LinearTerms and a fixed time step rule.
-   */
   struct FixedRuleADERDGSolver final : exahype2::dg::ader::Solver<FixedRuleADERDGSolver, double, double, void>,
                                        LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -331,10 +313,6 @@ namespace {
       Solver(TimeStepFactor, "FixedRuleADERDGSolver", {{"q", 1}}) {}
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms and a fixed time step rule. Its plots write every
-   * face.
-   */
   struct FacePlottingFixedRuleADERDGSolver final
     : exahype2::dg::ader::Solver<FacePlottingFixedRuleADERDGSolver, double, double, void>,
       LinearTerms {
@@ -364,10 +342,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms and a fixed time step rule. Its initialisation
-   * projects the solution onto the plane of normal 0 at planePosition.
-   */
   struct FaceTracingFixedRuleADERDGSolver final
     : exahype2::dg::ader::Solver<FaceTracingFixedRuleADERDGSolver, double, double, void>,
       LinearTerms {
@@ -401,10 +375,6 @@ namespace {
     double _planePosition{0.0};
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms, a fixed time step rule and a linear predictor.
-   * The Riemann solver of ExaHyPE reads its face states only. Its predictor writes face states only.
-   */
   struct LinearFixedRuleADERDGSolver final
     : exahype2::dg::ader::Solver<LinearFixedRuleADERDGSolver, double, double, void>,
       LinearTerms {
@@ -424,9 +394,6 @@ namespace {
     LinearFixedRuleADERDGSolver() :
       Solver(TimeStepFactor, "LinearFixedRuleADERDGSolver", {{"q", 1}}) {}
 
-    /**
-     * Overwrites every face flux with value.
-     */
     void presetFaceFluxes(const double value) {
       const auto values = static_cast<std::size_t>(_faceFluxes.getCapacity())
         * static_cast<std::size_t>(_faceFluxes.getPaddedChunkSize());
@@ -434,10 +401,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms, an adaptive time step rule and a unit wave
-   * speed.
-   */
   struct AdaptiveADERDGSolver final : exahype2::dg::ader::Solver<AdaptiveADERDGSolver, double, double, void>,
                                       LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -469,10 +432,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with a fixed time step rule whose initial condition lies Increment below the linear
-   * profile of LinearTerms. Its postprocessing adds Increment to every node of a cell.
-   */
   struct PostprocessingSolver final : exahype2::dg::ader::Solver<PostprocessingSolver, double, double, void>,
                                       LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -516,15 +475,8 @@ namespace {
     }
   };
 
-  /**
-   * The plane between the cells the two coupled solvers own.
-   */
   constexpr double Interface = CoarseWidth;
 
-  /**
-   * A solver that owns the cells left of the interface for Side 0 and the cells right of it for
-   * Side 1.
-   */
   template <int Side>
   struct HalfSolver final : exahype2::dg::ader::Solver<HalfSolver<Side>, double, double, void>, LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -551,9 +503,6 @@ namespace {
       return Side == 0 ? x(0) < Interface : x(0) > Interface;
     }
 
-    /**
-     * Overwrites every state and flux value of a face with the number of the face.
-     */
     void writeFaceNumbersIntoFaces() {
       for (auto* const pool : {&this->_faceStates, &this->_faceFluxes}) {
         const auto          paddedChunkSize = static_cast<std::size_t>(pool->getPaddedChunkSize());
@@ -567,14 +516,14 @@ namespace {
   };
 
   /**
-   * Calls release() of the solver when the guard leaves its scope, also after a failed check. The
-   * next allocate() then finds the static tables empty.
+   * Frees the tables of a solver at the end of a scope, also after a failed check.
    */
   template <typename AllocatedSolver>
   class ReleaseOnReturn final {
   public:
     explicit ReleaseOnReturn(AllocatedSolver& solver) :
       _solver(solver) {}
+
     ReleaseOnReturn(const ReleaseOnReturn& other)            = delete;
     ReleaseOnReturn(ReleaseOnReturn&& other)                 = delete;
     ReleaseOnReturn& operator=(const ReleaseOnReturn& other) = delete;
@@ -590,9 +539,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * Returns the identity map of the nodes of one axis.
-   */
   std::vector<double> getIdentityOperator() {
     std::vector<double> identity(EntriesPerOperator, 0.0);
     for (int node = 0; node < NodesPerAxis; node++) {
@@ -601,10 +547,6 @@ namespace {
     return identity;
   }
 
-  /**
-   * Reduces the values of every solver over all ranks in the one allreduce that ends a step of a
-   * run.
-   */
   template <typename... Solvers>
   void finishStep(Solvers&... solvers) {
     tarch::mpi::ReductionRecord record;
@@ -622,7 +564,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid");
+      tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());
@@ -646,9 +588,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Increments the accumulator for every node of one cell whose value differs from the profile there.
-   */
   template <typename Pool>
   struct CountMismatchesAgainstTheProfile final {
     peano4::CellConnectivity cellConnectivity{};
@@ -690,9 +629,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Returns whether the face is an interior face with normal 0 on the interface plane.
-   */
   GPU_CALLABLE_METHOD bool isInterfaceFace(const peano4::CellConnectivity& cellConnectivity, const int face) {
     return cellConnectivity.getFaceNormal(face) == 0
       and std::abs(cellConnectivity.getFaceCentre(face, 0) - Interface) <= tarch::testing::NumericalTolerance
@@ -700,9 +636,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Increments the accumulator for an interface face with a cell on its lower side.
-   */
   struct CountCouplingFace final {
     peano4::CellConnectivity cellConnectivity{};
 
@@ -713,10 +646,6 @@ namespace {
     }
   };
 
-  /**
-   * Increments the accumulator for every side of one interface face whose copied half differs from
-   * the half of the partner or whose node mean differs from the profile at the face centre.
-   */
   struct CountTraceMismatchesOfFace final {
     static constexpr int NodesPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis);
 
@@ -754,9 +683,6 @@ namespace {
     }
   };
 
-  /**
-   * Returns the number of nodes of both halves of the face whose face state differs from the profile.
-   */
   GPU_CALLABLE_METHOD int getProfileMismatchesOfFace(
     const peano4::CellConnectivity& cellConnectivity,
     const double* const             halves,
@@ -788,9 +714,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Returns whether the face is a coarse face of a level jump with normal 0 on the plane at position.
-   */
   GPU_CALLABLE_METHOD bool isCoarseFaceOnPlane(
     const peano4::CellConnectivity& cellConnectivity,
     const int                       face,
@@ -800,10 +723,6 @@ namespace {
       and std::abs(cellConnectivity.getFaceCentre(face, 0) - position) <= tarch::testing::NumericalTolerance;
   }
 
-  /**
-   * Adds the profile mismatches of an interior face to the accumulator. With interfaceOnly, only
-   * interface faces count.
-   */
   template <typename Pool>
   struct CountTraceMismatchesAgainstTheProfile final {
     peano4::CellConnectivity cellConnectivity{};
@@ -821,9 +740,6 @@ namespace {
     }
   };
 
-  /**
-   * Adds the profile mismatches of a coarse face on the plane at position to the accumulator.
-   */
   template <typename Pool>
   struct CountCoarseFaceMismatchesOnPlane final {
     peano4::CellConnectivity cellConnectivity{};
@@ -849,9 +765,6 @@ namespace {
     }
   };
 
-  /**
-   * Counts every interior face or with interfaceOnly the interface faces alone.
-   */
   struct CountInteriorFace final {
     peano4::CellConnectivity cellConnectivity{};
     bool                     interfaceOnly{false};
@@ -867,9 +780,6 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Returns the number of coupling faces and the number of their mismatching halves.
-   */
   std::pair<int, int> getCouplingFaceMismatches(
     const HalfSolver<0>&            left,
     const HalfSolver<1>&            right,
@@ -894,10 +804,6 @@ namespace {
     return {couplingFaces, mismatches};
   }
 
-  /**
-   * Returns the number of local level jumps and the number of values that differ from the number of
-   * their face in the halves that the interpolation and the restriction of these level jumps write.
-   */
   template <typename Solver>
   std::pair<int, int> getLevelJumpMismatchesAgainstTheFaceNumbers(
     const Solver&                   solver,
@@ -944,10 +850,6 @@ namespace {
     return {levelJumps.size, mismatches};
   }
 
-  /**
-   * Returns the number of counted faces and the number of their face nodes that differ from the
-   * profile.
-   */
   template <typename Solver>
   std::pair<int, int> getTraceMismatchesAgainstTheProfile(
     const Solver&                   solver,
@@ -974,10 +876,6 @@ namespace {
     return {faces, mismatches};
   }
 
-  /**
-   * Returns the number of coarse faces on the plane at position and the number of their face nodes
-   * that differ from the profile.
-   */
   template <typename Solver>
   std::pair<int, int> getCoarseFaceMismatchesOnPlane(
     const Solver&                   solver,
@@ -1035,7 +933,7 @@ UNIT_TEST("The initialisation writes the initial condition into every node") {
         const int  mismatches =
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
-        THEN("Every node stores the profile, the grid stays regular and the refinement requests stay empty") {
+        THEN("Every node stores the profile, the grid stays regular and the solver overrules every erase request") {
           VALIDATE_EQUALS(mismatches, 0);
           VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesInCell);
           VALIDATE_EQUALS(cells, RegularCells);
@@ -1208,8 +1106,8 @@ UNIT_TEST("A linear time step reads every face flux across a level jump after th
     peano4::Spacetree::getInstance().markPersistentDataLive();
     regridWithLiveData({peano4::unittests::getRefinementOfCentreCell(Depth)}, requests, solver);
     const int fineCells = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
-    // The transfers of a level jump assert finite values in an Asserts build and trap a value that is
-    // not a number in a build with floating-point exception traps.
+    // Presets the face fluxes to a quiet NaN, because the transfers of a level jump assert finite values in an Asserts
+    // build and trap a value that is not a number in a build with floating-point exception traps.
     solver.presetFaceFluxes(std::numeric_limits<double>::quiet_NaN());
 
     WHEN("The solver performs one time step") {
@@ -1481,7 +1379,7 @@ UNIT_TEST("A release frees every pool that the allocation reserved") {
       const std::size_t bytesAfterTheAllocation = solver.getAllocatedBytes().getTotal();
       solver.release();
 
-      THEN("The pools occupy bytes between the allocation and the release only") {
+      THEN("The pools occupy bytes only between the allocation and the release") {
         VALIDATE_EQUALS(bytesBeforeTheAllocation, std::size_t{0});
         VALIDATE(bytesAfterTheAllocation > 0);
         VALIDATE_EQUALS(solver.getAllocatedBytes().getTotal(), std::size_t{0});

@@ -12,10 +12,6 @@ exahype2::plotter::ParticlePlotter::ParticlePlotter(std::string filename) :
   ASSERTION(not _filename.empty());
 }
 
-/**
- * Writes one snapshot of the particles of every rank in the order of their numbers. Particles has
- * the interface of exahype2::particles::ParticleSet. Every rank calls this function collectively.
- */
 template <typename Particles>
 INLINE_METHOD void
 exahype2::plotter::ParticlePlotter::plot(

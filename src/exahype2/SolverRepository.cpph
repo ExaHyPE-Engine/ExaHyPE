@@ -60,9 +60,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::getNumberOfCellsOf(
   return numberOfCells;
 }
 
-/**
- * Returns the number of cell updates of one time step of all solvers on this rank.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD std::uint64_t
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::getNumberOfSolverCells(
@@ -90,10 +87,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::getNumberOfCellDOFs(
   return result;
 }
 
-/**
- * Starts every solver in turn. A solver may overwrite the runtime parameters at its start. Every
- * later solver and phase reads the overwritten values.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::startSimulation() {
@@ -125,10 +118,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::getAllocatedBytes() c
   return result;
 }
 
-/**
- * Gathers the requests of all ranks at once. The grid construction applies them in the same step.
- * Every rank calls this function collectively.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::requestRefinementForGridConstruction(
@@ -142,10 +131,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::requestRefinementForG
   _localRequestsPending = false;
 }
 
-/**
- * Initialises every solver in turn. A solver may overwrite the runtime parameters during its
- * initialisation. Every later solver and phase reads the overwritten values.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::initialise(
@@ -214,10 +199,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::getRefinementRequests
   return _requestsOfTheRun;
 }
 
-/**
- * Collects the refinement requests of this rank. readValuesFromGlobalReduction() gathers them over
- * all ranks.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::commitRefinementRequests(
@@ -227,11 +208,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::commitRefinementReque
   _localRequestsPending = true;
 }
 
-/**
- * Deletes every committed erase request of a cell whose refine request is in _requestsOfTheRun and
- * in _refinementsOfTheRegrid. Then adds the refine requests of _requestsOfTheRun to
- * _refinementsOfTheRegrid. A cell refines on its own request at most twice in one regrid.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::deleteEraseRequestsOfRepeatedRefinements() {
@@ -268,10 +244,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::deleteEraseRequestsOf
   _refinementsOfTheRegrid = std::move(refinements);
 }
 
-/**
- * Adds the values of every solver and the number of committed refinement requests of this rank to
- * record.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::addLocalValuesToGlobalReduction(
@@ -281,10 +253,6 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::addLocalValuesToGloba
   _numberOfRequestsSlot = record.addSum(_localRequestsPending ? _localRequests.size() : 0U);
 }
 
-/**
- * Passes the reduced values to every solver and gathers the requests over all ranks in a step in
- * which some rank requests a change. Every rank calls this function collectively.
- */
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
 exahype2::SolverRepository<RuntimeParameters, Solvers...>::readValuesFromGlobalReduction(

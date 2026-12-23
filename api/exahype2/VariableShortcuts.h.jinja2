@@ -9,9 +9,6 @@ namespace {{NAMESPACE | join("::")}} {
 } // namespace {{NAMESPACE | join("::")}}
 
 TARGET_DECLARE
-/**
- * Positions of fields in the vector of unknowns.
- */
 class {{NAMESPACE | join("::")}}::{{CLASSNAME}} final {
 public:
   static constexpr int NumberOfDistinctVariables = {{VARIABLE_NAMES | length}};

@@ -4,11 +4,6 @@
 #include "tarch/Assertions.h"
 
 TARGET_DECLARE
-/**
- * Removes every term and sets the bound of the next terms. MaximumNumberOfTerms terms of twice the
- * bound stay below 2^126 units of the grid. A term keeps every bit when its lowest bit lies on the
- * grid. A smaller bit rounds to the grid.
- */
 template <std::int64_t MaximumNumberOfTerms>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::clear(const double bound) {
@@ -22,10 +17,6 @@ tarch::la::FixedPointSum<MaximumNumberOfTerms>::clear(const double bound) {
   _low           = 0;
 }
 
-/**
- * Adds the 128-bit integer nearest to term divided by the unit of the grid. The integer comes from
- * the mantissa bits of term, shifted by its exponent and rounded with ties to even.
- */
 template <std::int64_t MaximumNumberOfTerms>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::add(const double term) {
@@ -61,9 +52,6 @@ tarch::la::FixedPointSum<MaximumNumberOfTerms>::add(const double term) {
   _high += high + (_low < low ? 1 : 0);
 }
 
-/**
- * Adds the integer of other. A caller clears both sums with the same bound.
- */
 template <std::int64_t MaximumNumberOfTerms>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::merge(const FixedPointSum& other) {
@@ -74,10 +62,6 @@ tarch::la::FixedPointSum<MaximumNumberOfTerms>::merge(const FixedPointSum& other
   _high += other._high + (_low < other._low ? 1 : 0);
 }
 
-/**
- * Returns the integer times the unit of the grid rounded to the nearest double with ties to even.
- * Negated terms return the negated sum.
- */
 template <std::int64_t MaximumNumberOfTerms>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::round() const {
@@ -91,17 +75,11 @@ tarch::la::FixedPointSum<MaximumNumberOfTerms>::round() const {
   return negative ? -value : value;
 }
 
-/**
- * Returns the integer times the unit of the grid divided by Divisor and rounded to the nearest
- * double with ties to even. The magnitude moves its highest set bit to bit 126 before the division.
- * The quotient then keeps more than 64 significant bits. A set lowest bit of the quotient stands for
- * a nonzero remainder.
- */
 template <std::int64_t MaximumNumberOfTerms>
 template <int Divisor>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::roundQuotient() const {
-  static_assert(Divisor > 0, "A fixed-point quotient divides by a positive integer");
+  static_assert(Divisor > 0, "Expected a positive integer as the divisor of a fixed-point sum");
   constexpr std::uint64_t WideDivisor = Divisor;
   const bool              negative    = (_high >> 63) != 0;
   std::uint64_t           high        = _high;
@@ -118,7 +96,8 @@ tarch::la::FixedPointSum<MaximumNumberOfTerms>::roundQuotient() const {
     high = (high << shift) | (low >> (64 - shift));
     low <<= shift;
   }
-  // A remainder below the divisor fits into the upper 32 bits of the next dividend.
+  // Shifts each remainder into the upper 32 bits of the next dividend, because a remainder below the divisor fits
+  // there.
   const std::uint64_t upper        = ((high % WideDivisor) << 32) | (low >> 32);
   const std::uint64_t lower        = ((upper % WideDivisor) << 32) | (low & 0xFFFFFFFFULL);
   const std::uint64_t quotientHigh = high / WideDivisor;
@@ -135,9 +114,6 @@ tarch::la::FixedPointSum<MaximumNumberOfTerms>::negate(std::uint64_t& high, std:
   high = ~high + (low == 0 ? 1 : 0);
 }
 
-/**
- * Returns the number of bits up to the highest set bit of value.
- */
 template <std::int64_t MaximumNumberOfTerms>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::getBitWidthOf(const std::uint64_t value) {
@@ -152,11 +128,6 @@ tarch::la::FixedPointSum<MaximumNumberOfTerms>::getBitWidthOf(const std::uint64_
   return remaining != 0 ? width + 1 : width;
 }
 
-/**
- * Returns @f$ (high \cdot 2^{64} + low) \cdot 2^{exponent} @f$ rounded to the nearest double with
- * ties to even. The top 64 bits of the magnitude round once. A set lowest bit stands for the bits
- * below them.
- */
 template <std::int64_t MaximumNumberOfTerms>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 tarch::la::FixedPointSum<MaximumNumberOfTerms>::getNearestDoubleOf(

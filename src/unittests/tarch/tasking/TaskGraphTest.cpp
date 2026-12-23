@@ -16,6 +16,7 @@ namespace {
   public:
     explicit CountingTask(std::atomic<int>& executionCount) :
       _executionCount(executionCount) {}
+
     CountingTask(const CountingTask& other)            = delete;
     CountingTask(CountingTask&& other)                 = delete;
     CountingTask& operator=(const CountingTask& other) = delete;
@@ -38,6 +39,7 @@ namespace {
       _executionCount(executionCount),
       _flagToSet(flagToSet),
       _sleepMilliseconds(sleepMilliseconds) {}
+
     FlagSettingTask(const FlagSettingTask& other)            = delete;
     FlagSettingTask(FlagSettingTask&& other)                 = delete;
     FlagSettingTask& operator=(const FlagSettingTask& other) = delete;
@@ -76,6 +78,7 @@ namespace {
       _numberOfFlags(numberOfFlags),
       _flagToSet(flagToSet),
       _sleepMilliseconds(sleepMilliseconds) {}
+
     FlagCheckingTask(const FlagCheckingTask& other)            = delete;
     FlagCheckingTask(FlagCheckingTask&& other)                 = delete;
     FlagCheckingTask& operator=(const FlagCheckingTask& other) = delete;
@@ -136,7 +139,7 @@ UNIT_TEST("Every spawned functor task runs its functor once") {
       completionDependencies[taskIndex] = &completionTokens[taskIndex];
     }
 
-    WHEN("The test spawns every task with a functor that raises the counter and waits for all tokens") {
+    WHEN("The test spawns every task with a functor that increments the counter and waits for all tokens") {
       for (int taskIndex = 0; taskIndex < NumberOfTasksToExecute; taskIndex++) {
         tarch::tasking::spawnTask(
           new tarch::tasking::FunctorTask([&executionCount]() {
@@ -353,7 +356,7 @@ UNIT_TEST("A producer with 32 out dependencies runs before every consumer of one
 }
 
 UNIT_TEST("A consumer with 32 in dependencies runs after all its producers whichever producer the test delays") {
-  GIVEN("One round per producer, in which this producer runs with the long delay") {
+  GIVEN("32 rounds that each delay a different producer") {
     constexpr int NumberOfRounds = ManyDependencies;
 
     WHEN("Every round spawns 32 producers and a consumer over all of them and waits for the consumer") {

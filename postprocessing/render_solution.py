@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -15,55 +14,36 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
-# Render head-less when running as a plain script or worker process, but leave
-# the backend untouched inside an IPython kernel, where forcing Agg would
-# silently disable the notebook's own inline plotting.
 try:
-    get_ipython()  # type: ignore[name-defined]  # only defined inside IPython
+    get_ipython()  # type: ignore[name-defined]
 except NameError:
+    # Forcing the Agg backend inside an IPython kernel would turn off the inline plots of a notebook.
     matplotlib.use("Agg", force=True)
 
 
-# --------------------------------------------------------------------------- #
-# Constants
-# --------------------------------------------------------------------------- #
 AXIS_TO_INDEX = {"x": 0, "y": 1, "z": 2}
 AXIS_NAMES = ("x", "y", "z")
 IMAGE_FORMATS = ("png", "pdf", "svg", "pgf")
-
-
-# The solvers add these fields to every snapshot. The field selector lists them last, and
-# default_field() never picks one of them.
 HOUSEKEEPING_FIELDS = ("Subdomain", "RefinementLevel", "CurveIndex")
-
-# The viewer draws a mesh above this many cells only as an image of a regular Cartesian grid.
 LARGE_MESH = 250_000
-
-# Figure layout (image axes + colour-bar axes as left/bottom/width/height
-# fractions) that every render path applies so a frame looks identical whoever
-# drew it. Explicit rectangles keep this reproducible.
 IMAGE_RECT = (0.04, 0.06, 0.74, 0.88)
 CBAR_RECT = (0.80, 0.06, 0.03, 0.88)
 LABELLED_IMAGE_RECT = (0.10, 0.09, 0.72, 0.84)
 LABELLED_CBAR_RECT = (0.85, 0.09, 0.03, 0.84)
 
-# solution_io defines the mesh model and the readers of every format. The second import serves a
-# run of this script from the postprocessing/ directory with solution_io as a sibling module.
 try:
     from postprocessing.solution_io import MeshSnapshot
     from postprocessing.solution_io import SnapshotRef
     from postprocessing.solution_io import SolutionSource
     from postprocessing.solution_io import load_snapshot_ref
 except ImportError:
+    # Removing this import would break a run of the script from its own directory.
     from solution_io import MeshSnapshot
     from solution_io import SnapshotRef
     from solution_io import SolutionSource
     from solution_io import load_snapshot_ref
 
 
-# --------------------------------------------------------------------------- #
-# Field values
-# --------------------------------------------------------------------------- #
 def _component_or_magnitude(values: np.ndarray, component: int | None) -> np.ndarray:
     values = np.asarray(values)
     if values.ndim == 1:
@@ -73,7 +53,8 @@ def _component_or_magnitude(values: np.ndarray, component: int | None) -> np.nda
     if component is not None:
         if component < 0 or component >= values.shape[1]:
             raise ValueError(
-                f"Component {component} is out of range (0..{values.shape[1] - 1})"
+                f"Terminated because the component is {component}. "
+                f"Choose a component from 0 to {values.shape[1] - 1}"
             )
         return values[:, component]
     return np.linalg.norm(values, axis=1)
@@ -82,10 +63,6 @@ def _component_or_magnitude(values: np.ndarray, component: int | None) -> np.nda
 def cell_scalar(
     snapshot: MeshSnapshot, field: str, component: int | None = None
 ) -> np.ndarray:
-    """One colour value per cell: The field component, or its magnitude.
-
-    Node values are averaged onto their cell.
-    """
     raw, center = snapshot.field(field)
     values = _component_or_magnitude(raw, component)
     if center == "cell":
@@ -120,7 +97,6 @@ def ordered_field_options(variables: list[str]) -> list[str]:
 def clim_of_field(
     name: str, clim_field: str, clim: tuple[float, float] | None
 ) -> tuple[float, float] | None:
-    """Returns clim for the field clim_field and None for every other field."""
     return clim if name == clim_field else None
 
 
@@ -135,11 +111,7 @@ def _autoscale(values: np.ndarray, clip_outliers: bool) -> tuple[float, float]:
     return (low - 1.0e-9, high + 1.0e-9) if low == high else (low, high)
 
 
-# --------------------------------------------------------------------------- #
-# Regular Cartesian fast path
-# --------------------------------------------------------------------------- #
 def regular_grid(snapshot: MeshSnapshot) -> dict | None:
-    """The imshow mapping if the 2D cells tile a regular Cartesian lattice."""
     cells = snapshot.cells
     if not isinstance(cells, np.ndarray) or snapshot.points.shape[1] < 2:
         return None
@@ -217,9 +189,6 @@ def _paint_rectangles(
     return image, [float(value) for value in extent]
 
 
-# --------------------------------------------------------------------------- #
-# Polygon path (unstructured / adaptively refined / 3D slice)
-# --------------------------------------------------------------------------- #
 def _order_polygon(points_2D: np.ndarray) -> np.ndarray:
     rounded = np.round(points_2D, 12)
     unique = np.unique(rounded, axis=0)
@@ -270,7 +239,6 @@ def _build_polygons(
         ordered = _order_polygons(cell_points[:, :, keep])
         return list(ordered), np.asarray(colours, dtype=float)
 
-    # Ragged mesh (cells differ in corner count): Fall back to the per-cell path.
     polygons: list[np.ndarray] = []
     colours_list: list[float] = []
     for index, nodes in enumerate(cells):
@@ -286,12 +254,14 @@ def _build_polygons(
 
 
 def _planar_drop_axis(points: np.ndarray) -> int | None:
-    """The near-flat axis of a 3D mesh embedded in a plane, else None."""
     spans = np.ptp(points, axis=0)
     min_axis = int(np.argmin(spans))
     max_span = float(np.max(spans))
     if max_span == 0.0:
-        raise ValueError("Mesh has zero extent in every dimension")
+        raise ValueError(
+            "Terminated because the extent of the mesh is zero in every dimension. "
+            "Pass a mesh with a positive extent in at least one dimension"
+        )
     if spans[min_axis] <= max(1.0e-12, 0.05 * max_span):
         return min_axis
     return None
@@ -307,15 +277,8 @@ def choose_mesh_linewidth(cell_count: int) -> float:
     return 0.12
 
 
-# --------------------------------------------------------------------------- #
-# Figure construction
-# --------------------------------------------------------------------------- #
 def _new_figure(figsize, dpi):
-    """A figure rendered by Agg regardless of the active backend.
-
-    The figure stays outside pyplot's manager so nothing auto-displays at the end
-    of a notebook cell.
-    """
+    # Registering the figure with the figure manager would make a notebook display it twice.
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
@@ -358,7 +321,6 @@ def render_field_figure(
     dpi: int = 150,
     target_px: int = 2400,
 ):
-    """Render one field of one snapshot onto a fresh figure and return it."""
     values = cell_scalar(snapshot, field, component)
     vmin, vmax = clim if clim is not None else _autoscale(values, clip_outliers)
     keep_axes, drop_axis = _projection(snapshot.points, slice_axis)
@@ -393,7 +355,10 @@ def render_field_figure(
             snapshot, values, keep_axes, drop_axis, slice_position, slice_width
         )
         if not polygons:
-            raise ValueError("The requested slice does not intersect any cells")
+            raise ValueError(
+                "Terminated because the slice intersects 0 cells. "
+                "Move the slice into the mesh"
+            )
         linewidth = choose_mesh_linewidth(len(polygons)) if show_edges else 0.0
         collection = PolyCollection(
             polygons,
@@ -437,15 +402,18 @@ def _figure_to_png(figure) -> bytes:
     return buffer.getvalue()
 
 
-# --------------------------------------------------------------------------- #
-# 3D slicing (axis-aligned planes through a uniform hexahedral mesh)
-# --------------------------------------------------------------------------- #
 def _cell_centres_3D(snapshot: MeshSnapshot) -> np.ndarray:
     cells = snapshot.cells
     if not isinstance(cells, np.ndarray):
-        raise ValueError("3D slicing needs a uniform (hexahedral) mesh")
+        raise ValueError(
+            "Terminated because the cells of the mesh differ in their number of corners. "
+            "Pass a uniform hexahedral mesh for a 3D slice"
+        )
     if snapshot.points.shape[1] < 3:
-        raise ValueError("This snapshot is not three-dimensional")
+        raise ValueError(
+            f"Terminated because the snapshot is {snapshot.points.shape[1]}D. "
+            "Pass a 3D snapshot"
+        )
     return snapshot.points[cells].mean(axis=1)
 
 
@@ -489,9 +457,8 @@ def render_slice_figure(
         vmin, vmax = _autoscale(values, clip_outliers=False)
     figure = _new_figure(figsize, dpi)
     axes = figure.add_axes([0.10, 0.10, 0.74, 0.82])
-    # A cell field such as CurveIndex has one value per cell. An interpolation blends the values
-    # of neighbouring cells.
     _, centre = snapshot.field(field)
+    # Interpolating a cell field such as the curve index would blend the values of neighbouring cells.
     interpolation = (
         "nearest" if centre == "cell" or np.isnan(image).any() else "bicubic"
     )
@@ -515,13 +482,10 @@ def render_slice_figure(
     return figure
 
 
-# --------------------------------------------------------------------------- #
-# Batch command line
-# --------------------------------------------------------------------------- #
 def build_parser() -> argparse.ArgumentParser:
     default_jobs = max(1, os.cpu_count() or 1)
     parser = argparse.ArgumentParser(
-        description="Renders ExaHyPE 2 / Peano 4 plotter output (VTKHDF, HDF5/XDMF, "
+        description="Renders the plotter output of ExaHyPE (VTKHDF, HDF5/XDMF, "
         "NetCDF/UGRID or VTU) to image files"
     )
     parser.add_argument(
@@ -566,7 +530,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Clips the colours to the 2nd to 98th percentile",
     )
     parser.add_argument(
-        "--dpi", type=int, default=300, help="DPI of raster outputs (default: 300)"
+        "--dpi",
+        type=int,
+        default=300,
+        help="Resolution in dots per inch (default: 300)",
     )
     parser.add_argument(
         "--no-edges",
@@ -577,8 +544,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--slice-axis",
         choices=tuple(AXIS_TO_INDEX),
-        help="Axis along which a 3D mesh is sliced, if omitted the flat axis of a planar mesh "
-        "and otherwise z (default: auto)",
+        help="Axis along which a 3D mesh is sliced, the flat axis of a planar mesh or else z if "
+        "omitted (default: auto)",
     )
     parser.add_argument(
         "--slice-position",
@@ -593,7 +560,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Width of the slice band (default: 0)",
     )
     parser.add_argument(
-        "--frame", type=int, help="Frame index to render (default: all)"
+        "--frame", type=int, help="Snapshot index to render (default: all)"
     )
     parser.add_argument(
         "-j",
@@ -602,8 +569,8 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         const=default_jobs,
         default=1,
-        help="Number of worker processes for inputs with several frames, or one per core for "
-        "a bare -j (default: 1)",
+        help="Number of worker processes for inputs with several snapshots, one per processor "
+        "for a bare -j (default: 1)",
     )
     parser.add_argument(
         "--animation",
@@ -618,8 +585,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.animation and args.format != "png":
         parser.error(
-            f"--animation needs --format png (got {args.format!r}); "
-            "vector formats cannot be assembled into an animation"
+            f"Terminated because the value of --format is '{args.format}'. "
+            "Pass --format png together with --animation"
         )
     source = SolutionSource.locate(args.input)
     field = args.field or default_field(source.variables)
@@ -637,8 +604,8 @@ def main(argv: list[str] | None = None) -> None:
         frame = args.frame + source.count if args.frame < 0 else args.frame
         if not 0 <= frame < source.count:
             parser.error(
-                f"--frame {args.frame} is out of range: This source has "
-                f"{source.count} frame(s) (valid indices 0..{source.count - 1})"
+                f"Terminated because the value of --frame is {args.frame}. "
+                f"Pass a frame from 0 to {source.count - 1}"
             )
         indices = [frame]
     else:
@@ -736,9 +703,6 @@ def _process_pool(jobs: int):
     return ProcessPoolExecutor(max_workers=jobs, mp_context=context)
 
 
-# --------------------------------------------------------------------------- #
-# Parallel frame prefetch for the interactive viewers
-# --------------------------------------------------------------------------- #
 def _run_prefetch(tasks, worker, store, progress=None):
     if not tasks:
         return
@@ -752,7 +716,7 @@ def _run_prefetch(tasks, worker, store, progress=None):
                         progress(done, len(tasks))
             return
         except Exception:
-            pass  # The loop below renders every frame inline after a failure of the pool.
+            pass
     for done, task in enumerate(tasks, start=1):
         index, png = worker(task)
         store(index, png)
@@ -806,9 +770,6 @@ def _save_animation(
     return target
 
 
-# --------------------------------------------------------------------------- #
-# Single-frame helpers for notebooks
-# --------------------------------------------------------------------------- #
 def render_solution_image(
     source: str | Path | SolutionSource,
     field: str | None = None,
@@ -821,10 +782,7 @@ def render_solution_image(
     labelled: bool = False,
     width: int = 720,
 ) -> bytes:
-    """Render one snapshot to PNG bytes."""
-    # The function opens a path. Every other input counts as a SolutionSource. The sibling-module
-    # import of solution_io yields a second SolutionSource class that an isinstance check would
-    # reject.
+    # Checking for the solution class would reject a solution that the import from this directory created.
     if isinstance(source, (str, os.PathLike)):
         source = SolutionSource.open(source)
     snapshot = source.snapshot(index % source.count)
@@ -844,7 +802,6 @@ def render_solution_image(
 
 
 def plot_solution(source, field=None, **kwargs):
-    """Show a single snapshot inline in a notebook."""
     png = render_solution_image(source, field, **kwargs)
     try:
         from IPython.display import Image
@@ -868,9 +825,6 @@ def _global_clim(
     return (low, high) if low != high else (low - 1.0e-9, high + 1.0e-9)
 
 
-# --------------------------------------------------------------------------- #
-# Interactive 2D viewer
-# --------------------------------------------------------------------------- #
 def show_solution(
     solver_name: str,
     field: str | None = None,
@@ -884,13 +838,6 @@ def show_solution(
     clim: tuple[float, float] | None = None,
     clip_outliers: bool = False,
 ):
-    """Interactive viewer with time, frame and field selectors plus play/stop.
-
-    ``normalise="global"`` keeps the colour scale fixed across time.
-    ``clip_outliers=True`` cuts the colour range at the outliers. ``clim=(lo, hi)`` sets
-    the colour range of ``field`` only. Every other field of the selector keeps its own range.
-    Outside a notebook the last frame is rendered and returned as PNG bytes.
-    """
     import asyncio
 
     source = _as_source(solver_name, directory)
@@ -902,12 +849,13 @@ def show_solution(
     first = source.snapshot(0)
     if first.points.shape[1] >= 3 and regular_grid(first) is None:
         raise ValueError(
-            "This looks like a 3D mesh. Use show_solution_3D() to slice through it"
+            "Terminated because the mesh is 3D. Slice this 3D mesh with the 3D viewer"
         )
     if show_edges and regular_grid(first) is None and first.num_cells > LARGE_MESH:
         raise ValueError(
-            f"The plot draws an irregular mesh of at most {LARGE_MESH:,} cells. This mesh "
-            f"has {first.num_cells:,} cells. Use a coarser mesh or fewer snapshots"
+            f"Terminated because the irregular mesh contains {first.num_cells:,} cells, more than "
+            f"the {LARGE_MESH:,} cells that the viewer draws. "
+            "Use a coarser mesh or fewer snapshots"
         )
 
     cache: dict[tuple[str, int], bytes] = {}
@@ -1072,9 +1020,7 @@ def show_solution(
             asyncio.ensure_future(play_loop())
 
     def on_field(change):
-        prefetch(
-            change["new"]
-        )  # warm the newly selected field, then jump to its first frame
+        prefetch(change["new"])
         goto(0)
 
     slider.observe(lambda change: goto(change["new"]), names="value")
@@ -1093,14 +1039,11 @@ def show_solution(
             ]
         )
     )
-    show(0, chosen)  # first frame immediately, then warm the rest in the background
+    show(0, chosen)
     prefetch(chosen)
     return None
 
 
-# --------------------------------------------------------------------------- #
-# Interactive 3D slice viewer
-# --------------------------------------------------------------------------- #
 def show_solution_3D(
     solver_name: str,
     field: str | None = None,
@@ -1112,12 +1055,6 @@ def show_solution_3D(
     play_interval: int = 200,
     normalise: str = "frame",
 ):
-    """Interactive slice viewer for a 3D solution.
-
-    Pick the slice axis (x/y/z), move the slice slider through the cube, pick a
-    field and animate over time. Outside a notebook the mid-plane slice of the
-    last frame is returned as PNG bytes.
-    """
     import asyncio
 
     source = _as_source(solver_name, directory)
@@ -1204,7 +1141,7 @@ def show_solution_3D(
         format="png", layout=widgets.Layout(width=f"{width}px", height="auto")
     )
     state = {"playing": False}
-    prefetched: set = set()  # (field, axis, layer) already warmed across time
+    prefetched: set = set()
 
     def set_busy(busy: bool):
         for control in (
@@ -1224,7 +1161,7 @@ def show_solution_3D(
             field_dropdown.value, axis_dropdown.value, layer, time_slider.value
         )
         status.value = (
-            f"frame <b>{time_slider.value}</b> / {last} &nbsp;&bull;&nbsp; "
+            f"Frame <b>{time_slider.value}</b> / {last} &nbsp;&bull;&nbsp; "
             f"t = {_format_time(times[time_slider.value])} &nbsp;&bull;&nbsp; "
             f"field = <b>{field_dropdown.value}</b> &nbsp;&bull;&nbsp; "
             f"slice {axis_dropdown.value} = {layers_now[layer]:.3g}"
@@ -1281,7 +1218,7 @@ def show_solution_3D(
             prefetched.add((name, slice_axis, layer))
         finally:
             set_busy(False)
-            draw()  # restore the status line after the progress messages
+            draw()
 
     def refresh():
         draw()
@@ -1341,9 +1278,6 @@ def show_solution_3D(
     return None
 
 
-# --------------------------------------------------------------------------- #
-# Helpers
-# --------------------------------------------------------------------------- #
 def _as_source(solver_name, directory) -> SolutionSource:
     return SolutionSource.locate(solver_name, directory)
 

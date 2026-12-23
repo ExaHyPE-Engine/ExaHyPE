@@ -40,9 +40,6 @@ namespace exahype2::runner {
   void writeGridSnapshot(exahype2::runner::Report& report);
 } // namespace exahype2::runner
 
-/**
- * One value, range or count a solver reports per time step.
- */
 struct exahype2::runner::SolverStatistic {
   enum class Kind { Value, Count };
 
@@ -53,9 +50,6 @@ struct exahype2::runner::SolverStatistic {
   long        count{0};
 };
 
-/**
- * Grid and memory statistics of all ranks, as of the last completed program step.
- */
 class exahype2::runner::GlobalStatistics final {
 public:
   GlobalStatistics() = default;
@@ -130,10 +124,6 @@ private:
   int           _globalNumberOfStationaryRegrids{0};
 };
 
-/**
- * One entry per row of the grid summary, rendered as value, suffix and detail in brackets. A row
- * with an empty value stays out of every report.
- */
 struct exahype2::runner::GridSnapshot {
   enum Row {
     GridCells,

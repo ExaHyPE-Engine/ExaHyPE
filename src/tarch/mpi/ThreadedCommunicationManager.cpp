@@ -14,17 +14,9 @@ tarch::mpi::ThreadedCommunicationManager::stop() {
   _threadIsRunning = false;
 }
 
-/**
- * The polling thread runs every poller. This function does nothing.
- */
 void
 tarch::mpi::ThreadedCommunicationManager::progress() {}
 
-/**
- * Waits until two passes over the pollers have completed idle. A caller re-arms its pollers only
- * after the call returns. The first pass may have begun before the call. After stop(), the pollers run on the calling
- * thread.
- */
 void
 tarch::mpi::ThreadedCommunicationManager::finishPendingWork() {
   if (not _threadIsRunning) {

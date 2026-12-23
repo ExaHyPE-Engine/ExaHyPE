@@ -6,7 +6,7 @@ from spack.package import *
 
 
 class Adaptivecpp(CMakePackage):
-    """AdaptiveCpp implements SYCL and C++ standard parallelism for CPUs and GPUs."""
+    """Implements SYCL and C++ standard parallelism for CPUs and GPUs."""
 
     homepage = "https://adaptivecpp.github.io"
     url = "https://github.com/AdaptiveCpp/AdaptiveCpp/archive/refs/tags/v25.10.0.tar.gz"
@@ -19,12 +19,14 @@ class Adaptivecpp(CMakePackage):
         sha256="334b16ebff373bd2841f83332c2ae9a45ec192f2cf964d5fdfe94e1140776059",
     )
 
-    variant("cuda", default=False, description="Build the CUDA backend for NVIDIA GPUs")
-    variant("rocm", default=False, description="Build the HIP backend for AMD GPUs")
+    variant(
+        "cuda", default=False, description="Builds the CUDA backend for NVIDIA GPUs"
+    )
+    variant("rocm", default=False, description="Builds the HIP backend for AMD GPUs")
     variant(
         "level_zero",
         default=False,
-        description="Build the Level Zero backend for Intel GPUs",
+        description="Builds the Level Zero backend for Intel GPUs",
     )
 
     depends_on("c", type="build")
@@ -41,7 +43,7 @@ class Adaptivecpp(CMakePackage):
     depends_on("hip", when="+rocm")
     depends_on("hsa-rocr-dev", when="+rocm")
 
-    # The clang of AdaptiveCpp reads only device libraries that an LLVM up to its own version wrote.
+    # Builds older device libraries, because the Clang of AdaptiveCpp cannot read those of a newer LLVM.
     resource(
         name="rocm-device-libs",
         url="https://github.com/ROCm/llvm-project/archive/refs/tags/rocm-6.3.3.tar.gz",

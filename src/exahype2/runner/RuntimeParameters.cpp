@@ -21,9 +21,6 @@ namespace {
 
   std::string formatDefault(const std::string& value) { return value.empty() ? "<none>" : value; }
 
-  /**
-   * Returns the width of a cell exponent levels below a cell of width value.
-   */
   double divideBySubdivisionFactorPower(double value, const int exponent) {
     ASSERTION(exponent >= 0, exponent);
     for (int level = 0; level < exponent; ++level) {
@@ -37,7 +34,9 @@ namespace {
     auto              result = 0;
     const auto        parsed = std::from_chars(value.data(), end, result);
     if (parsed.ec != std::errc{} or parsed.ptr != end) {
-      tarch::terminateWithError("Runtime parameter \"" + key + "\" expects an integer (got \"" + value + "\")");
+      tarch::terminateWithError(
+        "Terminated because the runtime parameter \"" + key + "\" is \"" + value + "\". Pass an integer"
+      );
     }
     return result;
   }
@@ -46,7 +45,7 @@ namespace {
     const auto result = tarch::reader::parseDouble(value);
     if (not result.has_value()) {
       tarch::terminateWithError(
-        "Runtime parameter \"" + key + "\" expects a floating-point number (got \"" + value + "\")"
+        "Terminated because the runtime parameter \"" + key + "\" is \"" + value + "\". Pass a floating-point number"
       );
     }
     return *result;
@@ -54,7 +53,9 @@ namespace {
 
   std::string consumeValue(int& index, const int argc, char** const argv, const std::string& argument) {
     if (index + 1 >= argc) {
-      tarch::terminateWithError("Command line argument \"" + argument + "\" expects a value");
+      tarch::terminateWithError(
+        "Terminated because the command line ends after the argument \"" + argument + "\". Pass a value after it"
+      );
     }
     ++index;
     return argv[index];
@@ -101,7 +102,9 @@ namespace {
     if (value == "false" or value == "0" or value == "no" or value == "off") {
       return false;
     }
-    tarch::terminateWithError("Runtime parameter \"" + key + "\" expects a boolean (got \"" + value + "\")");
+    tarch::terminateWithError(
+      "Terminated because the runtime parameter \"" + key + "\" is \"" + value + "\". Pass true or false"
+    );
   }
 
   template <typename Scalar>
@@ -147,8 +150,8 @@ namespace {
   void assign(const std::vector<Scalar>& source, Scalar* const values, const int size, const std::string& name) {
     if (source.size() < static_cast<std::size_t>(size)) {
       tarch::terminateWithError(
-        "Runtime parameter \"" + name + "\" expects " + std::to_string(size) + " entries (got "
-        + std::to_string(source.size()) + ")"
+        "Terminated because the runtime parameter \"" + name + "\" has " + std::to_string(source.size())
+        + " entries. Pass " + std::to_string(size) + " entries"
       );
     }
     std::copy_n(source.begin(), size, values);
@@ -191,9 +194,6 @@ namespace {
   }
 } // namespace
 
-/**
- * The value in the storage at registration becomes the default of the usage text.
- */
 void
 exahype2::runner::ParameterTable::add(const std::string& name, const Values values) {
   ASSERTION(not name.empty());
@@ -226,10 +226,6 @@ exahype2::runner::ParameterTable::load(const tarch::reader::JSONReader* const re
   }
 }
 
-/**
- * Reads every argument that matches an entry and moves the other arguments to the front of argv in
- * their order. The parser of the caller reads them afterwards.
- */
 void
 exahype2::runner::ParameterTable::load(
   const tarch::reader::JSONReader* const reader,
@@ -286,7 +282,6 @@ exahype2::runner::ParameterTable::printUsage() const {
   std::cout << getUsage();
 }
 
-// The out-of-line constructor and destructor keep JSONReader forward-declared in the header.
 exahype2::runner::RuntimeParameters::RuntimeParameters()  = default;
 exahype2::runner::RuntimeParameters::~RuntimeParameters() = default;
 
@@ -345,10 +340,7 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
       + formatDefault(_numberOfSnapshots) + ")"
   );
   addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ")");
-  addOption(
-    "-pdp, --plotDoublePrecision",
-    "Writes the plot files in double precision, in single precision if omitted (default: off)"
-  );
+  addOption("-pdp, --plotDoublePrecision", "Writes the plot files in double precision, in single precision if omitted");
   addOption(
     "-pf, --plotFormat <vtu|hdf5|netcdf|vtkhdf>",
     "File format of the plot files (default: " + _plotFormat + ")"
@@ -362,32 +354,28 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
   addOption("-lmax, --maxGridLevels <n>", "Finest grid level (default: " + formatDefault(_maxGridLevels) + ")");
   addOption(
     "--timeoutWarning <seconds>",
-    "Seconds of waiting for MPI progress before a warning, fractions such as 0.1 included. A value of 0 "
-    "turns the warning off. Setting the option records the origin, the partner and the tag of every "
-    "request. The warning prints them for the request that hangs (default: "
+    "Seconds such as 0.1 of waiting for MPI progress before a warning with the origin, the partner and the tag of the "
+    "request, with the warning turned off for a value of 0 (default: "
       + formatDefault(_MPITimeoutWarning) + ")"
   );
   addOption(
     "--deadlockTimeout <seconds>",
-    "Seconds of waiting for MPI progress before the run terminates, fractions such as 0.1 included. A "
-    "value of 0 turns the termination off. Setting the option records the requests in the same detail "
-    "as --timeoutWarning (default: "
+    "Seconds such as 0.1 of waiting for MPI progress before the run terminates with the origin, the partner and the "
+    "tag of the request, with the termination turned off for a value of 0 (default: "
       + formatDefault(_MPIDeadlockTimeout) + ")"
   );
   addOption(
     "-ct, --communicationThread",
-    "Drives the outstanding MPI communication on a thread of its own. Keep one CPU free for the thread: "
-    "Set OMP_NUM_THREADS below the number of CPUs of a rank. The thread runs only in a job with more "
-    "than one rank (default: off)"
+    "Drives the outstanding MPI communication of a job with several ranks on a thread of its own, which needs an "
+    "OMP_NUM_THREADS below the number of CPUs of a rank"
   );
   addOption(
     "-dlb, --disableLoadBalancing",
-    "Keeps the rank partition of the grid construction across regrids. A regrid still repartitions "
-    "when the kept partition would spread a coarse cell's children, one of them unrefined, over "
-    "several ranks (default: off)"
+    "Keeps the rank partition of the grid construction across regrids unless it would spread a coarse cell's "
+    "children, one of them unrefined, over several ranks"
   );
-  addOption("-v, --verbose", "Shows the full log line prefix (time stamp, core, scope) (default: off)");
-  addOption("-h, --help", "Prints this help and exits");
+  addOption("-v, --verbose", "Shows the full log line prefix (time stamp, core, scope)");
+  addOption("-h, --help", "Shows this help message and exits");
 
   auto argumentColumnWidth = std::size_t{0};
   for (const auto& option : options) {
@@ -409,23 +397,25 @@ exahype2::runner::RuntimeParameters::normaliseGridLevels() {
   }
   if (_gridLevels < 1) {
     tarch::terminateWithError(
-      "Runtime parameter \"minGridLevels\" expects at least 1 (got " + std::to_string(_gridLevels) + ")"
+      "Terminated because the runtime parameter \"minGridLevels\" is " + std::to_string(_gridLevels)
+      + ". Set it to at least 1"
     );
   }
   if (_maxGridLevels < 1) {
     tarch::terminateWithError(
-      "Runtime parameter \"maxGridLevels\" expects at least 1 (got " + std::to_string(_maxGridLevels) + ")"
+      "Terminated because the runtime parameter \"maxGridLevels\" is " + std::to_string(_maxGridLevels)
+      + ". Set it to at least 1"
     );
   }
   if (_maxGridLevels < _gridLevels) {
-    tarch::terminateWithError("Runtime parameter \"maxGridLevels\" expects at least the value of \"minGridLevels\"");
+    tarch::terminateWithError(
+      "Terminated because the runtime parameter \"maxGridLevels\" is " + std::to_string(_maxGridLevels)
+      + " and the runtime parameter \"minGridLevels\" is " + std::to_string(_gridLevels)
+      + ". Set \"maxGridLevels\" to at least the value of \"minGridLevels\""
+    );
   }
 }
 
-/**
- * Lowers the maximum terminal time to PEANO_MAX_TERMINAL_TIME if the environment defines it. Lowers
- * the minimum terminal time to the maximum one.
- */
 void
 exahype2::runner::RuntimeParameters::boundTerminalTimes() {
   const std::optional<std::string> environmentBound = tarch::getEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
@@ -439,35 +429,38 @@ void
 exahype2::runner::RuntimeParameters::validateParameterRanges() const {
   if (not std::isfinite(_minTerminalTime) or _minTerminalTime < 0.0) {
     tarch::terminateWithError(
-      "Runtime parameters \"endTime\" and \"minTerminalTime\" expect a finite non-negative time (got "
-      + formatDefault(_minTerminalTime) + ")"
+      "Terminated because the minimum terminal time is " + formatDefault(_minTerminalTime)
+      + ". Set the runtime parameter \"endTime\" or \"minTerminalTime\" to a finite and non-negative time"
     );
   }
   if (not std::isfinite(_maxTerminalTime)) {
-    tarch::terminateWithError("Runtime parameter \"maxTerminalTime\" expects a finite time");
+    tarch::terminateWithError(
+      "Terminated because the runtime parameter \"maxTerminalTime\" is " + formatDefault(_maxTerminalTime)
+      + ". Set it to a finite time"
+    );
   }
   if (not std::isfinite(_firstPlotTimeStamp) or _firstPlotTimeStamp < 0.0) {
     tarch::terminateWithError(
-      "Runtime parameter \"firstPlotTimeStamp\" expects a finite non-negative time (got "
-      + formatDefault(_firstPlotTimeStamp) + ")"
+      "Terminated because the runtime parameter \"firstPlotTimeStamp\" is " + formatDefault(_firstPlotTimeStamp)
+      + ". Set it to a finite and non-negative time"
     );
   }
   if (not std::isfinite(_timeStepLogInterval) or _timeStepLogInterval <= 0.0) {
     tarch::terminateWithError(
-      "Runtime parameter \"timeStepLogInterval\" expects a finite positive number of seconds (got "
-      + formatDefault(_timeStepLogInterval) + ")"
+      "Terminated because the runtime parameter \"timeStepLogInterval\" is " + formatDefault(_timeStepLogInterval)
+      + ". Set it to a finite and positive number of seconds"
     );
   }
   if (not std::isfinite(_MPITimeoutWarning) or _MPITimeoutWarning < 0.0) {
     tarch::terminateWithError(
-      "Runtime parameter \"timeoutWarning\" expects a finite non-negative number of seconds (got "
-      + formatDefault(_MPITimeoutWarning) + ")"
+      "Terminated because the runtime parameter \"timeoutWarning\" is " + formatDefault(_MPITimeoutWarning)
+      + ". Set it to a finite and non-negative number of seconds"
     );
   }
   if (not std::isfinite(_MPIDeadlockTimeout) or _MPIDeadlockTimeout < 0.0) {
     tarch::terminateWithError(
-      "Runtime parameter \"deadlockTimeout\" expects a finite non-negative number of seconds (got "
-      + formatDefault(_MPIDeadlockTimeout) + ")"
+      "Terminated because the runtime parameter \"deadlockTimeout\" is " + formatDefault(_MPIDeadlockTimeout)
+      + ". Set it to a finite and non-negative number of seconds"
     );
   }
 }
@@ -652,9 +645,6 @@ exahype2::runner::RuntimeParameters::configure(int& argc, char** const argv) {
   validateParameterRanges();
 }
 
-/**
- * Returns the reader of the JSON configuration file or nullptr without a configuration file.
- */
 tarch::reader::JSONReader*
 exahype2::runner::RuntimeParameters::getConfigReader() const {
   return _configReader.get();
@@ -670,10 +660,6 @@ exahype2::runner::RuntimeParameters::getMPIDeadlockTimeout() const {
   return _MPIDeadlockTimeout;
 }
 
-/**
- * Returns whether to record the origin, partner and tag of every non-blocking request. Setting a
- * timeout switches it on.
- */
 bool
 exahype2::runner::RuntimeParameters::isMPIRequestTrackingEnabled() const {
   return _MPITimeoutConfigured;
@@ -684,11 +670,6 @@ exahype2::runner::RuntimeParameters::isCommunicationThreadEnabled() const {
   return _communicationThread;
 }
 
-/**
- * Returns whether a regrid keeps the domain decomposition of the grid construction. A regrid still
- * repartitions when the kept decomposition would place the children of one cell, one of them
- * unrefined, on several ranks.
- */
 bool
 exahype2::runner::RuntimeParameters::isLoadBalancingDisabled() const {
   return _disableLoadBalancing;
@@ -714,10 +695,6 @@ exahype2::runner::RuntimeParameters::getMaxTerminalTime() const {
   return _maxTerminalTime;
 }
 
-/**
- * Returns the terminal time to which every solver clips its last time step. With a positive
- * _numberOfTimeSteps the function returns the largest double.
- */
 double
 exahype2::runner::RuntimeParameters::getSolverTerminalTime() const {
   ASSERTION(std::isfinite(_minTerminalTime) and _minTerminalTime >= 0.0, _minTerminalTime);
@@ -783,7 +760,7 @@ double
 exahype2::runner::RuntimeParameters::getMaxAdmissiblePatchSize(
   const tarch::la::Vector<DIMENSIONS, double>& domainSize
 ) const {
-  // The tolerance absorbs round-off. The longest edge avoids over-refining rectangular domains.
+  // Scales the longest edge by a tolerance against round-off because a shorter edge would over-refine a rectangle.
   return divideBySubdivisionFactorPower(1.1 * tarch::la::max(domainSize), _gridLevels);
 }
 

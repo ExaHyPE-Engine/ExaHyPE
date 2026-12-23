@@ -39,15 +39,15 @@ tarch::accelerator::Device::init() {
 
       if (device.get_info<sycl::info::device::device_type>() != selectedType) {
         LOG_INFO(
-          "Skipping physical device #" + std::to_string(physicalDeviceIndex) + " (" + platformName + " / " + deviceName
-          + ") because it is not a " + selectedTypeName
+          "Skipping the physical device #" + std::to_string(physicalDeviceIndex) + " (" + platformName + " / "
+          + deviceName + ") because its type differs from " + selectedTypeName
         );
         ++physicalDeviceIndex;
         continue;
       }
 
       LOG_INFO(
-        "Initialising physical device #" + std::to_string(physicalDeviceIndex) + " (" + platformName + " / "
+        "Initialising the physical device #" + std::to_string(physicalDeviceIndex) + " (" + platformName + " / "
         + deviceName + ") as logical device #" + std::to_string(logicalDeviceIndex)
       );
       syclQueues.insert({logicalDeviceIndex, sycl::queue(device)});
@@ -57,7 +57,10 @@ tarch::accelerator::Device::init() {
   }
 
   if (syclQueues.empty()) {
-    tarch::terminateWithError("The SYCL runtime needs a GPU or CPU device with a working driver");
+    tarch::terminateWithError(
+      "Terminated because the SYCL runtime finds 0 GPU or CPU devices. Install a working driver for a GPU or CPU "
+      "device of the SYCL runtime"
+    );
   }
 
   return isInitialised();
@@ -82,10 +85,6 @@ tarch::accelerator::Device::getNumberOfDevices() const {
   return static_cast<int>(syclQueues.size());
 }
 
-/**
- * Returns the work items the current device runs at once. These are its compute units times the
- * largest work group of one compute unit.
- */
 int
 tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
   const sycl::device device = syclQueues[tarch::accelerator::getCurrentDevice()].get_device();
@@ -95,26 +94,18 @@ tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
 }
 
 /**
- * Returns std::nullopt. The MPI query is vendor-specific and SYCL does not report the vendor of the
- * device.
+ * Returns an empty answer, because SYCL does not report the vendor of the device.
  */
 std::optional<bool>
 tarch::accelerator::Device::isMPIGPUAware() const {
   return std::nullopt;
 }
 
-/**
- * Returns an empty string. SYCL does not report the physical address of a device.
- */
 std::string
 tarch::accelerator::Device::getIdOfCurrentDevice() const {
   return {};
 }
 
-/**
- * Returns the queue of a logical device number. The logical number counts the devices of the
- * selected type only and differs from the physical device number.
- */
 void*
 tarch::accelerator::getSYCLQueue(int number) {
   ASSERTION(syclQueues.count(number) == 1, number);

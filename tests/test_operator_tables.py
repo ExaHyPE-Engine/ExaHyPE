@@ -1,9 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-"""Checks that every tensor product of the operator tables returns the same bits for every order
-of the axes and matches the product of its weights. Checks that the rounded quadrature points
-mirror exactly at one half."""
-
 import itertools
 import sys
 
@@ -21,7 +17,6 @@ WEIGHTS = [
 
 
 def count_order_dependent_products():
-    """Returns how many tensor products depend on the order of the axes or miss their weights."""
     nodes = len(WEIGHTS)
     products = tensor_product(WEIGHTS, 3)
     failures = 0
@@ -40,7 +35,6 @@ def count_order_dependent_products():
 
 
 def count_asymmetric_points():
-    """Returns how many rounded quadrature points mirror inexactly or miss their exact point."""
     failures = 0
     for basis_type in (GaussLegendreBasis, GaussLobattoBasis):
         for number_of_points in range(2, 9):

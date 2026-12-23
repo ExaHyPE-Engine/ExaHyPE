@@ -7,8 +7,7 @@ namespace tarch::instrumentation {
 } // namespace tarch::instrumentation
 
 /**
- * Measures the CPU time and the wall clock time between start() and stop(). A watch created with
- * plotResultInDestructor logs both times when it leaves its scope.
+ * Measures the CPU time and the calendar time of an operation.
  */
 class tarch::instrumentation::Watch final {
 public:

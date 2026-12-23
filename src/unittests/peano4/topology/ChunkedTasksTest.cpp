@@ -113,7 +113,7 @@ UNIT_TEST("A range below two chunk minimums runs as one chunk in the calling thr
 }
 
 UNIT_TEST("An empty range calls the chunk body once with an empty range") {
-  GIVEN("A range without items") {
+  GIVEN("A range of zero items") {
     constexpr int NumberOfItems = 0;
 
     WHEN("The range runs as chunked tasks and every chunk stores its number and counts its items") {

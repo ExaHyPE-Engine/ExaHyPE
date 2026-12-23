@@ -2,10 +2,6 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 TARGET_DECLARE
-/**
- * Writes the lapse, the root of the metric determinant, the shift and the spatial metric gCov of a
- * black hole in Kerr-Schild coordinates at x. The metric follows De Felice and Clarke, section 11.4.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::evaluateKerrSchildMetric(
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -27,8 +23,8 @@ examples::exahype2::aderdg::grmhd::evaluateKerrSchildMetric(
   const double kerrSchildFunction = BlackHoleMass * r2 * r / (r2 * r2 + spinSquared * z2);
   const double determinant        = 1.0 + 2.0 * kerrSchildFunction;
 
-  // Without spin, the three components of l round alike. A permutation of the axes then permutes
-  // the metric bitwise.
+  // Rounds the three components of the null vector alike at zero spin, so a permutation of the axes permutes the
+  // metric bitwise.
   const double lx = (r * x[0] + SpinParameter * x[1]) / (r2 + spinSquared);
   const double ly = (r * x[1] - SpinParameter * x[0]) / (r2 + spinSquared);
   const double lz = r * x[2] / r2;
@@ -53,11 +49,6 @@ examples::exahype2::aderdg::grmhd::evaluateKerrSchildMetric(
   rootDeterminant[0] = std::sqrt(determinant);
 }
 
-/**
- * Writes the primitive variables of the Michel accretion test into V, the spherical accretion onto a
- * stationary black hole after https://doi.org/10.1016/j.cpc.2020.107251 and
- * http://dx.doi.org/10.1007/BF00649949. V stores the pressure in the slot of E.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -80,8 +71,8 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
   const double r = tarch::la::norm2(x);
 
   if (r < 0.8) {
-    // A placeholder state near the centre avoids a division by zero. The evolution and the boundary
-    // conditions never read it.
+    // Writes a placeholder that the evolution and the boundary conditions never read, so the formulas below never
+    // divide by zero near the centre.
     V[Shortcuts::rho]       = 1;
     V[Shortcuts::vel + 0]   = 0.;
     V[Shortcuts::vel + 1]   = 0.;
@@ -143,7 +134,7 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
   const double lorentzFactor          = lapse * timeComponent;
   const double eulerianRadialVelocity = (radialVelocity / lorentzFactor + radialShift / lapse);
 
-  // The velocity points along x / r. A permutation of the axes then permutes the velocity bitwise.
+  // Scales every axis by the same radial factor, so a permutation of the axes permutes the velocity bitwise.
   const double vContr[3] = {
     x[0] / r * eulerianRadialVelocity,
     x[1] / r * eulerianRadialVelocity,
@@ -158,7 +149,6 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
 
   const double spatialMetric[6] = {gCov[0][0], gCov[0][1], gCov[0][2], gCov[1][1], gCov[1][2], gCov[2][2]};
 
-  // A magnetic field strength B0 of zero gives the hydrodynamic Michel accretion.
   constexpr double B0        = 0;
   const double     bContr[3] = {
     B0 * x[0] / (std::sqrt(rootDeterminant) * r * r * r),
@@ -202,9 +192,6 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionState(
   examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(Q, V);
 }
 
-/**
- * Writes the state of the circularly polarised Alfven wave at the time t into Q.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::setAlfvenWaveState(
   const tarch::la::Vector<DIMENSIONS, double>& x,

@@ -41,7 +41,7 @@ void
 tarch::database::GlobalTimeSeriesDatabase::writeUnwrittenSnapshots(std::ostream& file) {
   const int totalSnapshotCount     = static_cast<int>(_data.size());
   const int unwrittenSnapshotCount = totalSnapshotCount - _numberOfEntriesWrittenToFile;
-  // The list stores the newest row first. The flush writes the unwritten rows in reverse.
+  // Writes the unwritten rows in reverse, because the list stores the newest row first.
   std::vector<const Snapshot*> unwrittenSnapshots;
   unwrittenSnapshots.reserve(unwrittenSnapshotCount);
   auto snapshot = _data.begin();
@@ -71,11 +71,6 @@ tarch::database::GlobalTimeSeriesDatabase::setDataName(const std::string& dataNa
   _dataName = dataName;
 }
 
-/**
- * Returns whether a measurement at timestamp appends a row, replaces the newest row with the same
- * time stamp, or comes too early and is ignored. Under SnapshotRule::EveryLaterTimestamp only a
- * later time stamp than the newest row appends a row.
- */
 tarch::database::SnapshotDatabase::AddSnapshotAction
 tarch::database::GlobalTimeSeriesDatabase::getAction(const double timestamp) const {
   if (_data.empty()) {
@@ -92,19 +87,12 @@ tarch::database::GlobalTimeSeriesDatabase::getAction(const double timestamp) con
   }
 }
 
-/**
- * Returns whether addGlobalSnapshot() appends or replaces a snapshot at timestamp.
- */
 bool
 tarch::database::GlobalTimeSeriesDatabase::isSnapshotDue(const double timestamp) {
   const std::scoped_lock lock(_mutex);
   return getAction(timestamp) != AddSnapshotAction::Ignore;
 }
 
-/**
- * Adds one measurement. A repeated time stamp replaces the newest row. A database without an
- * output file name keeps its rows in memory only.
- */
 void
 tarch::database::GlobalTimeSeriesDatabase::addGlobalSnapshot(
   const double        timestamp,

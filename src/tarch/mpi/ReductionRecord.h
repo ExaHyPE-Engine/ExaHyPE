@@ -9,9 +9,7 @@ namespace tarch::mpi {
 } // namespace tarch::mpi
 
 /**
- * Collects values that one allreduce sums, minimises or maximises over all ranks. Every rank adds
- * its values in the same order. Each add function returns the slot whose getter returns the reduced
- * value after allreduce().
+ * Collects sums, minima and maxima, so a single MPI call reduces all of them over the ranks.
  */
 class tarch::mpi::ReductionRecord final {
 public:

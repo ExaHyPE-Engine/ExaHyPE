@@ -16,9 +16,7 @@ namespace peano4 {
 } // namespace peano4
 
 /**
- * Exchanges the faces that both this rank and a neighbour rank store. post() sends the half of a face
- * chunk that this rank owns and wait() writes the half of the neighbour. The buffers use the memory
- * location of the pool.
+ * Exchanges the faces at the rank boundaries in the background, so a solver can update other cells in the meantime.
  */
 template <typename T>
 class peano4::HaloExchange final {

@@ -12,18 +12,11 @@ tarch::database::SnapshotDatabase::Snapshot::Snapshot(double timestamp, int numb
   timestamp(timestamp),
   data(numberOfDataEntries, 0.0) {}
 
-/**
- * Returns the file base name with the suffix .csv.
- */
 std::string
 tarch::database::SnapshotDatabase::getOutputFileName() const {
   return _fileName + ".csv";
 }
 
-/**
- * Writes the snapshots not yet on disk. The first flush truncates the file and writes the header.
- * A failed write marks every snapshot unwritten for the next call.
- */
 void
 tarch::database::SnapshotDatabase::dumpCSVFile() {
   const std::scoped_lock lock(_mutex);
@@ -39,17 +32,14 @@ tarch::database::SnapshotDatabase::dumpCSVFile() {
     std::error_code directoryError;
     std::filesystem::create_directories(outputPath.parent_path(), directoryError);
     if (directoryError) {
-      LOG_ERROR(
-        "The snapshot database cannot create the directory " << outputPath.parent_path() << " ("
-                                                             << directoryError.message() << ")"
-      );
+      LOG_ERROR("Cannot create the directory " << outputPath.parent_path() << " (" << directoryError.message() << ")");
       return;
     }
   }
 
   std::ofstream file(fileName, writeHeaderNow ? std::ios::trunc : std::ios::app);
   if (not file.is_open()) {
-    LOG_ERROR("The snapshot database cannot open the file '" << fileName << "'");
+    LOG_ERROR("Cannot open the file '" << fileName << "'");
     return;
   }
 
@@ -63,16 +53,12 @@ tarch::database::SnapshotDatabase::dumpCSVFile() {
   if (file.good()) {
     _csvHeaderWritten = true;
   } else {
-    LOG_ERROR("The snapshot database cannot write the file '" << fileName << "'");
+    LOG_ERROR("Cannot write the file '" << fileName << "'");
     resetWriteTracking();
     _csvHeaderWritten = false;
   }
 }
 
-/**
- * Erases the whole database. The next flush rewrites the file from scratch.
- * The caller owns the lock when lockMutex is false.
- */
 void
 tarch::database::SnapshotDatabase::clear(bool lockMutex) {
   std::unique_lock<std::mutex> lock(_mutex, std::defer_lock);
@@ -107,11 +93,6 @@ tarch::database::SnapshotDatabase::setTimeDeltaBetweenTwoSnapshots(double value)
   _timeDelta = value;
 }
 
-/**
- * Selects the snapshots the database stores. Under Deltas the database stores a snapshot once its
- * deltas have passed since the newest one. Under EveryLaterTimestamp it stores every snapshot with
- * a later time stamp than the newest one.
- */
 void
 tarch::database::SnapshotDatabase::setSnapshotRule(const tarch::database::SnapshotRule rule) {
   const std::scoped_lock lock(_mutex);

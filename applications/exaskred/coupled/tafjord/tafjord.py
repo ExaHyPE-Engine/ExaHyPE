@@ -12,7 +12,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="show this help message and continue with project help",
+        help="Shows this help message and continues with the project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=80.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
@@ -23,19 +23,19 @@ def parse_arguments():
         "--friction",
         type=float,
         default=200.0,
-        help="Voellmy-Salm turbulent friction length",
+        help="Voellmy-Salm turbulent friction length (default: 200)",
     )
     parser.add_argument(
         "--fjord-system",
         action="store_true",
-        help="Simulate the fjord system on the 5 m elevation model in UTM zone 33N",
+        help="Simulates the fjord system on the 5 m elevation model in UTM zone 33N",
     )
     args, _ = parser.parse_known_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    # The refinement criterion refines the shores and the slide region of the fjord system to the
-    # maximum level.
+    # Allows two finer levels for the fjord system, because the refinement criterion refines its shores and its slide
+    # region.
     default_levels = (4, 6) if args.fjord_system else (4, 4)
     if args.min_grid_levels is None:
         args.min_grid_levels = default_levels[0]
@@ -50,20 +50,19 @@ def parse_arguments():
 args = parse_arguments()
 dg_order = max(1, args.degrees_of_freedom - 1)
 
-# Every sampler maps the interval from its offset to its offset plus size onto the coordinate range
-# of its file. The offsets and sizes below equal these ranges. The samplers read every file in the
-# coordinates of the domain.
+# Sets every offset and size to the coordinate range of its file, because the samplers would otherwise stretch or
+# shift the data in the domain.
 data_directory = "../../landslide/tafjord/bathymetry/"
 if args.fjord_system:
     domain_offset = [73987.5, 6905517.5]
     domain_size = [37295.0, 39275.0]
     bathymetry = (
-        data_directory + "TafjordBathymetryUTM33N.nc",
+        data_directory + "tafjord-bathymetry-utm33n.nc",
         domain_size,
         domain_offset,
     )
     displacement = (
-        data_directory + "TafjordDisplacementUTM33N.nc",
+        data_directory + "tafjord-displacement-utm33n.nc",
         [2085.0, 2130.0],
         [103997.5, 6926652.5],
     )
@@ -71,12 +70,12 @@ else:
     domain_offset = [414910.5, 6904510.5]
     domain_size = [1875.0, 1925.0]
     bathymetry = (
-        data_directory + "TafjordBathymetry.nc",
+        data_directory + "tafjord-bathymetry.nc",
         [1900.0, 1950.0],
         [414895.5, 6904495.5],
     )
     displacement = (
-        data_directory + "TafjordDisplacement.nc",
+        data_directory + "tafjord-displacement.nc",
         [1900.0, 1950.0],
         [414895.5, 6904495.5],
     )
@@ -95,7 +94,10 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The coupled Tafjord application is two-dimensional")
+    raise ValueError(
+        "Terminated because the coupled Tafjord application runs in 2D and the value of "
+        f"--dimensions is {project.dimensions}. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

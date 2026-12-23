@@ -6,6 +6,11 @@
 
 #include <hip/hip_runtime.h>
 
+/**
+ * @namespace tarch::accelerator::hip
+ *
+ * Contains the error check of the HIP calls.
+ */
 namespace tarch::accelerator::hip {
   void checkError(hipError_t code, const char* expr, const char* file, int line);
 } // namespace tarch::accelerator::hip

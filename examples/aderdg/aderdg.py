@@ -39,7 +39,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="show this help message and continue with project help",
+        help="Shows this help message and continues with the project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=None)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
@@ -98,7 +98,9 @@ project = exahype2.Project(
 
 if project.dimensions != scenario._dimensions:
     raise ValueError(
-        f"The scenario {scenario_name} runs in {scenario._dimensions}D only"
+        f"Terminated because the scenario {scenario_name} runs in "
+        f"{scenario._dimensions}D and the value of --dimensions is "
+        f"{project.dimensions}. Pass --dimensions {scenario._dimensions}"
     )
 
 equation = scenario._equation

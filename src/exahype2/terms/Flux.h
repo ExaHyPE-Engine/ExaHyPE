@@ -4,10 +4,12 @@
 
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace exahype2::terms
+ *
+ * Contains the concepts that test which PDE terms a solver defines.
+ */
 namespace exahype2::terms {
-  /**
-   * flux() overwrites every entry of F with the flux along normal.
-   */
   template <typename SolverType, typename Precision>
   concept HasFlux = requires(
     const Precision* const                        Q,

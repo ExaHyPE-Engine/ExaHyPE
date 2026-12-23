@@ -12,12 +12,6 @@
 #include "tarch/plotter/CellTypes.h"
 #include "tarch/plotter/FileWriter.h"
 
-/**
- * Writes one snapshot of every face for which plotsFace(faceCentre, cellWidth, normal) is true.
- * The chunk of a face in values stores the half of the lower cell before the half of the upper
- * cell, each with ValuesPerNode values per face node and the lower tangential axis fastest. Every
- * rank calls this function collectively.
- */
 template <int NodesPerAxis, int ValuesPerNode, typename Precision, typename Predicate>
 INLINE_METHOD void
 exahype2::plotter::FacePlotter::plot(

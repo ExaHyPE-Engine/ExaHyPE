@@ -79,9 +79,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * A regular grid with a constant velocity along the first axis.
-   */
   struct Grid final {
     const peano4::CellConnectivity& cellConnectivity;
     CellPool                        solution{ValuesPerPatch};
@@ -96,9 +93,6 @@ namespace {
     }
   };
 
-  /**
-   * Returns the forces of a tracer that takes the fluid velocity and moves with it.
-   */
   exahype2::particles::Forces getFluidTracer() {
     exahype2::particles::Forces forces;
     forces.interpolationScheme = exahype2::particles::InterpolationScheme::PiecewiseLinear;
@@ -116,9 +110,6 @@ namespace {
     return values;
   }
 
-  /**
-   * Inserts into the set one particle whose coordinates are 0.1 and whose attributes are 42.
-   */
   template <typename SampleSet>
   void insertParticleWithAttributes42(const Grid& grid, SampleSet& particles) {
     std::vector<double> values(SampleSet::ValuesPerParticle, 42.0);
@@ -126,9 +117,6 @@ namespace {
     particles.insert(grid.cellConnectivity, values);
   }
 
-  /**
-   * Samples the first unknown of the fluid into the first attribute of every particle of the set without moving it.
-   */
   template <typename SampleSet>
   void sampleIntoTheFirstAttribute(const Grid& grid, SampleSet& particles) {
     constexpr int               Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
@@ -147,10 +135,6 @@ namespace {
     particles.download();
   }
 
-  /**
-   * Checks that every particle of the set stores the velocity two in its first attribute and keeps its other attributes
-   * and its position.
-   */
   template <typename SampleSet>
   void validateSampledParticles(const SampleSet& particles) {
     constexpr int Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
@@ -232,7 +216,9 @@ UNIT_TEST("The piecewise-linear interpolation reproduces a linear field and keep
     tarch::la::Vector<DIMENSIONS, double> lastCentre(0.5);
     lastCentre(0) = 0.5 + 0.15 - 0.05;
 
-    WHEN("The tracer reads every unknown above the middle centre and the first one below it and past the last centre") {
+    WHEN(
+      "The interpolation reads every unknown above the middle centre, the first one below it and past the last centre"
+    ) {
       std::vector<double> valueAtThePosition;
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         valueAtThePosition.push_back(
@@ -260,7 +246,9 @@ UNIT_TEST("The piecewise-linear interpolation reproduces a linear field and keep
         0
       );
 
-      THEN("Both sides of the middle centre match the field and past the last centre the value is the field there") {
+      THEN(
+        "Both sides of the middle centre match the field and past the last centre the value is that of the last centre"
+      ) {
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           VALIDATE_NUMERICAL_EQUALS(valueAtThePosition[unknown], getLinearField(unknown, position), unknown);
         }
@@ -342,13 +330,15 @@ UNIT_TEST(
   }
 }
 
-UNIT_TEST("Every scheme interpolates a patch of one volume into the particle and keeps the particle position") {
+UNIT_TEST(
+  "The sampling schemes write a patch of one volume into the particle and every scheme keeps the particle position"
+) {
   GIVEN("A patch of one volume of width one around 0.5 that stores the float values 3 and -2") {
     const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
     const tarch::la::Vector<DIMENSIONS, double> width(1.0);
     const float                                 values[2]{3.0F, -2.0F};
 
-    WHEN("Every scheme writes the second and the first value into particles that store 42 and 43 at five positions") {
+    WHEN("Every scheme runs for the second and the first value on particles that store 42 and 43 at five positions") {
       std::vector<double> firstData;
       std::vector<double> secondData;
       std::vector<double> expectedFirstData;
@@ -377,7 +367,9 @@ UNIT_TEST("Every scheme interpolates a patch of one volume into the particle and
         }
       }
 
-      THEN("The sampling schemes write both values, None keeps 42 and 43 and every particle keeps its position") {
+      THEN(
+        "The sampling schemes write both values, the other scheme keeps 42 and 43 and every particle keeps its position"
+      ) {
         for (std::size_t sample = 0; sample < firstData.size(); sample++) {
           VALIDATE_EQUALS(firstData[sample], expectedFirstData[sample], sample);
           VALIDATE_EQUALS(secondData[sample], expectedSecondData[sample], sample);
@@ -443,11 +435,11 @@ UNIT_TEST("Clamping keeps a position between the volume centres and moves one be
     tarch::la::Vector<DIMENSIONS, double>       outside(0.5);
     outside(0) = 0.9;
 
-    WHEN("The tracer clamps both positions into the patch") {
+    WHEN("The tracing clamps both positions into the patch") {
       const auto clampedInside  = exahype2::fv::clampIntoPatch<PatchSize>(centre, width, inside);
       const auto clampedOutside = exahype2::fv::clampIntoPatch<PatchSize>(centre, width, outside);
 
-      THEN("The inside position stays and the other one moves onto the last centre along the first axis only") {
+      THEN("The inside position stays and the other one moves onto the last centre only along the first axis") {
         VALIDATE_NUMERICAL_EQUALS(clampedInside(0), 0.4);
         VALIDATE_NUMERICAL_EQUALS(clampedOutside(0), 0.5 + 0.15 - 0.05);
         VALIDATE_NUMERICAL_EQUALS(clampedOutside(DIMENSIONS - 1), 0.5);
@@ -532,7 +524,7 @@ UNIT_TEST("One explicit Euler step moves a tracer by the velocity times the step
   }
 }
 
-UNIT_TEST("Static sampling writes only the named attributes, also in a set without motion attributes") {
+UNIT_TEST("Static sampling writes only the named attributes, also in a set of one attribute") {
   GIVEN("A grid of fluid velocity two and a particle with attributes 42 in a set of one attribute and in a full set") {
     const Grid                          grid(2.0);
     exahype2::particles::ParticleSet<1> small;

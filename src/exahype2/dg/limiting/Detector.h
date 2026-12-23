@@ -74,10 +74,6 @@ namespace exahype2::dg::limiting {
 } // namespace exahype2::dg::limiting
 
 TARGET_DECLARE
-/**
- * Detector judges whether the candidate of one cell of Derived is troubled. The extrema of a cell
- * are the minima of its NumberOfObservables observables followed by their maxima.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::limiting::Detector final {
 public:
@@ -434,9 +430,6 @@ private:
   );
 };
 
-/**
- * Writes the observable extrema of the sampled subcells of every cell into its reference extrema.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::ReduceSampledExtrema final {
   using Kernel   = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -450,12 +443,6 @@ struct exahype2::dg::limiting::ReduceSampledExtrema final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Opens every cell on the Galerkin scheme. With a discrete maximum principle a cell marks itself
- * troubled when its nodal interpolant leaves the sampled extrema of the cell and its neighbours
- * (Dumbser, Zanotti, Loubère and Diot, J. Comput. Phys. 278 (2014) 47-75). Team entry opens the
- * cells entry, entry + numberOfTeams and so on.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::OpenInitialStatuses final {
   using Kernel     = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -478,10 +465,6 @@ struct exahype2::dg::limiting::OpenInitialStatuses final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, tarch::accelerator::TeamHandle team) const;
 };
 
-/**
- * Resets both halves of every face to the status Regular, empty extrema and a zero subcell halo. A
- * boundary cell reads the neutral status and extrema from the outer half of its boundary faces.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::ClearFaces final {
   using Kernel     = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -495,9 +478,6 @@ struct exahype2::dg::limiting::ClearFaces final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int face) const;
 };
 
-/**
- * Copies the reference extrema of a cell into the first set of its own half of every face.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::WriteExtremaOntoFaces final {
   using Kernel   = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -511,10 +491,6 @@ struct exahype2::dg::limiting::WriteExtremaOntoFaces final {
   INLINE_METHOD GPU_CALLABLE_METHOD void writeCell(int slot) const;
 };
 
-/**
- * Copies the solution of every cell into its previous solution. Opens the status of the cell for
- * the step. Copies the reference extrema of the cell onto its faces.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::OpenStep final {
   using Kernel     = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -531,11 +507,6 @@ struct exahype2::dg::limiting::OpenStep final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Writes the observable extrema of the solution of every listed cell into its reference extrema.
- * Team entry reduces the cells entry, entry + numberOfTeams and so on in the scratch chunk of the
- * entry.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::ReduceReferenceExtrema final {
   using Kernel   = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -554,12 +525,6 @@ struct exahype2::dg::limiting::ReduceReferenceExtrema final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, tarch::accelerator::TeamHandle team) const;
 };
 
-/**
- * Runs one of the DIMENSIONS merge rounds on every listed cell. Round r widens the sets that round
- * r - 1 wrote onto the faces by the face neighbours along every axis at once and writes the sets of
- * the next round. After the last round the reference extrema of a cell cover every cell it touches
- * at a vertex.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::MergeNeighbourExtrema final {
   using Kernel   = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -591,10 +556,6 @@ private:
   ) const;
 };
 
-/**
- * JudgedCells reduces the wave speeds of the accepted candidates, the number of cells that
- * recompute and the number of troubled cells.
- */
 struct exahype2::dg::limiting::JudgedCells final {
   using ValueType = exahype2::dg::limiting::JudgedCells;
 
@@ -606,12 +567,6 @@ struct exahype2::dg::limiting::JudgedCells final {
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD ValueType combine(ValueType left, ValueType right);
 };
 
-/**
- * Team entry judges the batches entry, entry + numberOfTeams and so on of Detector::CellsPerBatch
- * consecutive cells. It runs the last merge round on the reference extrema of every cell and
- * judges its candidate against these extrema. Writes the verdict into the status and onto the
- * faces. Writes the extrema of the candidate into the reference extrema of the cell.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::JudgeCandidates final {
   using Kernel     = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -658,10 +613,6 @@ private:
   ) const;
 };
 
-/**
- * Raises the status of every listed cell by the statuses of its face neighbours. The faces store
- * the statuses of the previous ring.
- */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::limiting::SpreadStatuses final {
   using Kernel     = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -675,9 +626,6 @@ struct exahype2::dg::limiting::SpreadStatuses final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Copies cell statuses onto the faces after every cell completes the ring.
- */
 struct exahype2::dg::limiting::WriteStatusesOntoFaces final {
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
@@ -688,10 +636,6 @@ struct exahype2::dg::limiting::WriteStatusesOntoFaces final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * SubcellSchemeCounts counts the cells whose status is not Regular, the recomputed cells, the
- * recomputed local cells and the troubled cells.
- */
 struct exahype2::dg::limiting::SubcellSchemeCounts final {
   int cellsOnScheme{0};
   int recomputedCells{0};
@@ -699,9 +643,6 @@ struct exahype2::dg::limiting::SubcellSchemeCounts final {
   int troubledCells{0};
 };
 
-/**
- * Adds the cell counts of two work items.
- */
 struct exahype2::dg::limiting::SubcellSchemeCountsReduction final {
   using ValueType = exahype2::dg::limiting::SubcellSchemeCounts;
 
@@ -709,10 +650,6 @@ struct exahype2::dg::limiting::SubcellSchemeCountsReduction final {
   static INLINE_METHOD GPU_CALLABLE_METHOD ValueType combine(ValueType left, ValueType right);
 };
 
-/**
- * Writes the counts of one block of consecutive cells into countsOfBlocks. Adds these counts to
- * counts. The first numberOfLocalCells cells of the cell connectivity are the local ones.
- */
 struct exahype2::dg::limiting::CountCellsOnSubcellScheme final {
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
@@ -728,12 +665,6 @@ struct exahype2::dg::limiting::CountCellsOnSubcellScheme final {
   ) const;
 };
 
-/**
- * Writes the slots of the cells of one block that are not Regular into cellsOnScheme. Writes the
- * slots of the cells of the block that recompute into recomputedCells. Both lists append these
- * slots behind the entries of the earlier blocks and keep the order of the cell connectivity with
- * the local cells first.
- */
 struct exahype2::dg::limiting::ListCellsOnSubcellScheme final {
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
@@ -747,9 +678,6 @@ struct exahype2::dg::limiting::ListCellsOnSubcellScheme final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int block) const;
 };
 
-/**
- * Copies the coarse-side status half of the coarse face of a level jump onto its fine faces.
- */
 struct exahype2::dg::limiting::InterpolateStatusHalves final {
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
@@ -758,9 +686,6 @@ struct exahype2::dg::limiting::InterpolateStatusHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Writes the most limited fine-side status of the fine faces of a level jump onto its coarse face.
- */
 struct exahype2::dg::limiting::RestrictStatusHalves final {
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
@@ -769,9 +694,6 @@ struct exahype2::dg::limiting::RestrictStatusHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Copies the coarse-side extrema half of the coarse face of a level jump onto its fine faces.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::InterpolateExtremaHalves final {
   using Kernel   = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -782,9 +704,6 @@ struct exahype2::dg::limiting::InterpolateExtremaHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Writes the union of the fine-side extrema of the fine faces of a level jump onto its coarse face.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::RestrictExtremaHalves final {
   using Kernel   = exahype2::dg::limiting::Detector<Derived, ComputePrecision>;
@@ -795,11 +714,6 @@ struct exahype2::dg::limiting::RestrictExtremaHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Fills statuses of the new grid from source, the pool of the old grid, during a regrid. Every work
- * item fills one entry of a status. A child copies the status of its parent. A parent takes the
- * entry-wise maximum of its children.
- */
 struct exahype2::dg::limiting::StatusTransfer final {
   using StatusPool = tarch::accelerator::ChunkedMemoryPool<int>;
 
@@ -809,6 +723,7 @@ struct exahype2::dg::limiting::StatusTransfer final {
   StatusPool::ConstView source{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void copy(int slot, int* target, int itemOfChunk) const;
+
   INLINE_METHOD GPU_CALLABLE_METHOD void interpolateFromParent(
     int           parentSlot,
     int*          target,
@@ -816,6 +731,7 @@ struct exahype2::dg::limiting::StatusTransfer final {
     int           itemOfChunk,
     const double* prepared
   ) const;
+
   INLINE_METHOD GPU_CALLABLE_METHOD void restrictFromChildren(
     const int*    childSlots,
     int*          target,

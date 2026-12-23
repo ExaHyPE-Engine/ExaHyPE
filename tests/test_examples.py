@@ -15,60 +15,60 @@ LAUNCHER = shlex.split(os.environ.get("PARALLEL_LAUNCH", ""))
 
 SCENARIOS = """
 Group             | Folder                      | Generator                                          | Executable     | Peano arguments              | Hilbert arguments            | Error check
-FV                | examples/fv                 | breaking-dam.py --dimensions 2                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | breaking-dam.py --dimensions 3                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | channel-flow.py --dimensions 2                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | channel-flow.py --dimensions 3                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | gaussian-bell.py --dimensions 2                    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | GaussianBell.output/Error.csv 8e-3
-FV                | examples/fv                 | gaussian-bell.py --dimensions 3                    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | GaussianBell.output/Error.csv 8e-3
-FV                | examples/fv                 | gaussian-explosion.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | gaussian-explosion.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | point-explosion.py --dimensions 2                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | point-explosion.py --dimensions 3                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | smooth-convergence.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | smooth-convergence.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | taylor-green-vortex.py --dimensions 2              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | taylor-green-vortex.py --dimensions 3              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | dry-ring.py --dimensions 2                         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV                | examples/fv                 | isothermal-stratification.py --dimensions 2        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-advection.py --dimensions 2             | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-periodic-advection.py --dimensions 2    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-circular-bubble.py --dimensions 2       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-drag-force-validation.py --dimensions 2 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-vertical-plume-rise.py --dimensions 2   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-one-body-problem.py --dimensions 2      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-radial-jet.py --dimensions 2            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Tracers        | examples/fv-tracers         | fv-tracers-volcanic-plume-rise.py --dimensions 2   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Static AMR     | examples/fv-static-amr      | fv-static-amr.py --periodic-bc on --dimensions 2   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Static AMR     | examples/fv-static-amr      | fv-static-amr.py --periodic-bc on --dimensions 3   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Static AMR     | examples/fv-static-amr      | fv-static-amr.py --periodic-bc off --dimensions 2  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-FV Static AMR     | examples/fv-static-amr      | fv-static-amr.py --periodic-bc off --dimensions 3  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/fv-dynamic-amr     | acoustic-point-explosion.py --dimensions 2         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/fv-dynamic-amr     | acoustic-point-explosion.py --dimensions 3         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | breaking_dam.py --dimensions 2                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | breaking_dam.py --dimensions 3                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | channel_flow.py --dimensions 2                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | channel_flow.py --dimensions 3                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | gaussian_bell.py --dimensions 2                    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | GaussianBell.output/Error.csv 8e-3
+FV                | examples/fv                 | gaussian_bell.py --dimensions 3                    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | GaussianBell.output/Error.csv 8e-3
+FV                | examples/fv                 | gaussian_explosion.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | gaussian_explosion.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | point_explosion.py --dimensions 2                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | point_explosion.py --dimensions 3                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | smooth_convergence.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | smooth_convergence.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | taylor_green_vortex.py --dimensions 2              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | taylor_green_vortex.py --dimensions 3              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | dry_ring.py --dimensions 2                         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | isothermal_stratification.py --dimensions 2        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_advection.py --dimensions 2             | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_periodic_advection.py --dimensions 2    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_circular_bubble.py --dimensions 2       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_drag_force_validation.py --dimensions 2 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_vertical_plume_rise.py --dimensions 2   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_one_body_problem.py --dimensions 2      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_radial_jet.py --dimensions 2            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Tracers        | examples/fv-tracers         | fv_tracers_volcanic_plume_rise.py --dimensions 2   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Static AMR     | examples/fv-static-amr      | fv_static_amr.py --periodic-bc on --dimensions 2   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Static AMR     | examples/fv-static-amr      | fv_static_amr.py --periodic-bc on --dimensions 3   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Static AMR     | examples/fv-static-amr      | fv_static_amr.py --periodic-bc off --dimensions 2  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV Static AMR     | examples/fv-static-amr      | fv_static_amr.py --periodic-bc off --dimensions 3  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | acoustic_point_explosion.py --dimensions 2         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | acoustic_point_explosion.py --dimensions 3         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 Dynamic AMR       | examples/fv-dynamic-amr     | freestream.py --dimensions 2                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | FreeStream.output/Error.csv 1e-10
 Dynamic AMR       | examples/fv-dynamic-amr     | freestream.py --dimensions 3                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | FreeStream.output/Error.csv 1e-10
-Dynamic AMR       | examples/fv-dynamic-amr     | periodic-advection.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/fv-dynamic-amr     | periodic-advection.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/fv-dynamic-amr     | radial-advection.py --dimensions 2                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/fv-dynamic-amr     | radial-advection.py --dimensions 3                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/fv-dynamic-amr     | euler-point-explosion.py --dimensions 2            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/fv-dynamic-amr     | euler-point-explosion.py --dimensions 3            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/aderdg-dynamic-amr | acoustic-point-explosion.py --dimensions 2         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/aderdg-dynamic-amr | acoustic-point-explosion.py --dimensions 3         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | periodic_advection.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | periodic_advection.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | radial_advection.py --dimensions 2                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | radial_advection.py --dimensions 3                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | euler_point_explosion.py --dimensions 2            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/fv-dynamic-amr     | euler_point_explosion.py --dimensions 3            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/aderdg-dynamic-amr | acoustic_point_explosion.py --dimensions 2         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/aderdg-dynamic-amr | acoustic_point_explosion.py --dimensions 3         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 Dynamic AMR       | examples/aderdg-dynamic-amr | freestream.py --dimensions 2                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | FreeStream.output/Error.csv 1e-10
 Dynamic AMR       | examples/aderdg-dynamic-amr | freestream.py --dimensions 3                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | FreeStream.output/Error.csv 1e-10
-Dynamic AMR       | examples/aderdg-dynamic-amr | periodic-advection.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/aderdg-dynamic-amr | periodic-advection.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/aderdg-dynamic-amr | radial-advection.py --dimensions 2                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/aderdg-dynamic-amr | radial-advection.py --dimensions 3                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/rkdg-dynamic-amr   | acoustic-point-explosion.py --dimensions 2         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/rkdg-dynamic-amr   | acoustic-point-explosion.py --dimensions 3         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/aderdg-dynamic-amr | periodic_advection.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/aderdg-dynamic-amr | periodic_advection.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/aderdg-dynamic-amr | radial_advection.py --dimensions 2                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/aderdg-dynamic-amr | radial_advection.py --dimensions 3                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/rkdg-dynamic-amr   | acoustic_point_explosion.py --dimensions 2         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/rkdg-dynamic-amr   | acoustic_point_explosion.py --dimensions 3         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 Dynamic AMR       | examples/rkdg-dynamic-amr   | freestream.py --dimensions 2                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | FreeStream.output/Error.csv 1e-10
 Dynamic AMR       | examples/rkdg-dynamic-amr   | freestream.py --dimensions 3                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | FreeStream.output/Error.csv 1e-10
-Dynamic AMR       | examples/rkdg-dynamic-amr   | periodic-advection.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/rkdg-dynamic-amr   | periodic-advection.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/rkdg-dynamic-amr   | radial-advection.py --dimensions 2                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-Dynamic AMR       | examples/rkdg-dynamic-amr   | radial-advection.py --dimensions 3                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/rkdg-dynamic-amr   | periodic_advection.py --dimensions 2               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/rkdg-dynamic-amr   | periodic_advection.py --dimensions 3               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/rkdg-dynamic-amr   | radial_advection.py --dimensions 2                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+Dynamic AMR       | examples/rkdg-dynamic-amr   | radial_advection.py --dimensions 3                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG            | examples/aderdg             | aderdg.py -s AdvectionLinear -pr float             | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG            | examples/aderdg             | aderdg.py -s AdvectionLinear -pr double            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG            | examples/aderdg             | aderdg.py -s AcousticPlanarWaves -pr float         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
@@ -97,17 +97,17 @@ ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesTaylo
 ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesTaylorGreen -pr double    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesABCFlow -pr float         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesABCFlow -pr double        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Static AMR | examples/aderdg-static-amr  | shallow-water-radial-dam-break.py                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Static AMR | examples/aderdg-static-amr  | acoustic-point-explosion.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Static AMR | examples/aderdg-static-amr  | acoustic-point-source.py                           | ./ExaHyPE      | -ns 2 -lmin 2 -lmax 3        | -ns 2 -lmin 3 -lmax 5        | AcousticPointSource.output/Error.csv 1e-2 --column l1-error
-ADERDG Limiting   | examples/aderdg-limiting    | euler-airfoil.py                                   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Limiting   | examples/aderdg-limiting    | euler-corner-blast.py                              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Limiting   | examples/aderdg-limiting    | euler-double-rarefaction.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Limiting   | examples/aderdg-limiting    | euler-quadrant-riemann.py                          | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Limiting   | examples/aderdg-limiting    | euler-rayleigh-taylor.py                           | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG GRMHD      | examples/aderdg-grmhd       | aderdg-grmhd.py -s AlfvenWave                      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG GRMHD      | examples/aderdg-grmhd       | aderdg-grmhd.py -s MichelSphericalAccretion        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-ADERDG Coupling   | examples/aderdg-coupling    | LOH1.py                                            | ./coupled_LOH1 | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Static AMR | examples/aderdg-static-amr  | shallow_water_radial_dam_break.py                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Static AMR | examples/aderdg-static-amr  | acoustic_point_explosion.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Static AMR | examples/aderdg-static-amr  | acoustic_point_source.py                           | ./ExaHyPE      | -ns 2 -lmin 2 -lmax 3        | -ns 2 -lmin 3 -lmax 5        | AcousticPointSource.output/Error.csv 1e-2 --column l1-error
+ADERDG Limiting   | examples/aderdg-limiting    | euler_airfoil.py                                   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Limiting   | examples/aderdg-limiting    | euler_corner_blast.py                              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Limiting   | examples/aderdg-limiting    | euler_double_rarefaction.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Limiting   | examples/aderdg-limiting    | euler_quadrant_riemann.py                          | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Limiting   | examples/aderdg-limiting    | euler_rayleigh_taylor.py                           | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG GRMHD      | examples/aderdg-grmhd       | aderdg_grmhd.py -s AlfvenWave                      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG GRMHD      | examples/aderdg-grmhd       | aderdg_grmhd.py -s MichelSphericalAccretion        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Coupling   | examples/aderdg-coupling    | loh1.py                                            | ./coupled_LOH1 | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 RKDG              | examples/rkdg               | rkdg.py -s AdvectionLinear                         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 RKDG              | examples/rkdg               | rkdg.py -s AcousticPlanarWaves                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 RKDG              | examples/rkdg               | rkdg.py -s ElasticPlanarWaves                      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
@@ -122,20 +122,18 @@ RKDG              | examples/rkdg               | rkdg.py -s NavierStokesCosineB
 RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTwoBubbles                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTaylorGreen                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 RKDG              | examples/rkdg               | rkdg.py -s NavierStokesABCFlow                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG Static AMR   | examples/rkdg-static-amr    | shallow-water-radial-dam-break.py                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG Static AMR   | examples/rkdg-static-amr    | acoustic-point-explosion.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG Static AMR   | examples/rkdg-static-amr    | shallow_water_radial_dam_break.py                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG Static AMR   | examples/rkdg-static-amr    | acoustic_point_explosion.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 """
 
 
 def read_table(table):
-    """Returns one dictionary per table row, keyed by the header row."""
     lines = table.strip().splitlines()
     header, *rows = [[cell.strip() for cell in line.split("|")] for line in lines]
     return [dict(zip(header, row)) for row in rows]
 
 
 def commands(scenario, options, generator_arguments):
-    """Returns the commands that generate, build, run and check a scenario."""
     generator = shlex.split(scenario["Generator"])
     result = [[sys.executable] + generator + generator_arguments]
     if not options.build_only:

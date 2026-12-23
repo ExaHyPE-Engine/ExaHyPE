@@ -9,9 +9,6 @@ namespace peano4 {
   struct RefinementRequest;
 } // namespace peano4
 
-/**
- * A request to refine or to erase the cell at a level and lattice position.
- */
 struct peano4::RefinementRequest {
 public:
   enum class RefinementControl : std::uint8_t { Refine = 0, Erase = 1 };

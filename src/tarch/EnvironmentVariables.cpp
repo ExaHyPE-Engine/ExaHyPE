@@ -33,7 +33,7 @@ tarch::setEnvironmentVariable(const char* const name, const char* const value) {
 void
 tarch::removeEnvironmentVariable(const char* const name) {
 #if defined(_WIN32)
-  // An empty value removes the variable.
+  // Passes an empty value, because it removes the variable on Windows.
   _putenv_s(name, "");
 #else
   unsetenv(name); // NOLINT(concurrency-mt-unsafe)

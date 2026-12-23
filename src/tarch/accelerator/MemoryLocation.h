@@ -5,22 +5,7 @@
 #include "tarch/CompilerSpecificSettings.h"
 
 namespace tarch {
-  enum class MemoryLocation {
-    /**
-     * Places the data on the heap of the host.
-     */
-    Heap,
-
-    /**
-     * Places the data on the device. A build without a GPU backend places it on the heap.
-     */
-    Device,
-
-    /**
-     * Places the data in page-locked host memory.
-     */
-    Pinned
-  };
+  enum class MemoryLocation { Heap, Device, Pinned };
 
   struct AllocatedBytes;
 
@@ -31,10 +16,6 @@ namespace tarch {
   INLINE_METHOD tarch::AllocatedBytes operator+(const tarch::AllocatedBytes& left, const tarch::AllocatedBytes& right);
 } // namespace tarch
 
-/**
- * The bytes an object occupies in host memory and in GPU memory. A build without a GPU backend
- * places device data in host memory. All its bytes then count as host bytes.
- */
 struct tarch::AllocatedBytes final {
   std::size_t host{0};
   std::size_t device{0};

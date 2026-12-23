@@ -1,9 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Writes the linear profile at the nodes of block. setTransferCoordinatesOf() places the nodes.
- */
 template <int Nodes>
 INLINE_METHOD void
 exahype2::dg::unittests::fillLinearTransferProfile(double* const values, const int axes, const int block) {
@@ -18,9 +15,6 @@ exahype2::dg::unittests::fillLinearTransferProfile(double* const values, const i
   }
 }
 
-/**
- * Writes the constant of every value into every node.
- */
 template <int Nodes>
 INLINE_METHOD void
 exahype2::dg::unittests::fillTransferConstant(double* const values) {

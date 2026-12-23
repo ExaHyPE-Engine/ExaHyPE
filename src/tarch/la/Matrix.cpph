@@ -53,7 +53,7 @@ tarch::la::Matrix<Rows, Cols, Scalar>::getSize() const {
 
 template <int Rows, int Cols, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD Scalar&
-tarch::la::Matrix<Rows, Cols, Scalar>::operator()(int rowIndex, int colIndex) {
+tarch::la::Matrix<Rows, Cols, Scalar>::operator()(const int rowIndex, const int colIndex) {
   ASSERTION(rowIndex >= 0, Rows, Cols, rowIndex, colIndex, toString());
   ASSERTION(colIndex >= 0, Rows, Cols, rowIndex, colIndex, toString());
   ASSERTION(rowIndex < Rows, Rows, Cols, rowIndex, colIndex, toString());
@@ -63,7 +63,7 @@ tarch::la::Matrix<Rows, Cols, Scalar>::operator()(int rowIndex, int colIndex) {
 
 template <int Rows, int Cols, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD const Scalar&
-tarch::la::Matrix<Rows, Cols, Scalar>::operator()(int rowIndex, int colIndex) const {
+tarch::la::Matrix<Rows, Cols, Scalar>::operator()(const int rowIndex, const int colIndex) const {
   ASSERTION(rowIndex >= 0, Rows, Cols, rowIndex, colIndex, toString());
   ASSERTION(colIndex >= 0, Rows, Cols, rowIndex, colIndex, toString());
   ASSERTION(rowIndex < Rows, Rows, Cols, rowIndex, colIndex, toString());

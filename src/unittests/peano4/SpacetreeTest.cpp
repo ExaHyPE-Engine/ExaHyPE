@@ -14,9 +14,6 @@ namespace {
   const tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
   const tarch::la::Vector<DIMENSIONS, double> DomainWidth(1.0);
 
-  /**
-   * Stores the spawn level that the tree derives for one target level and one rank count.
-   */
   struct DerivedSpawnLevel final {
     int targetLevel{0};
     int numberOfRanks{0};
@@ -31,9 +28,6 @@ namespace {
     return ownershipUnits;
   }
 
-  /**
-   * Returns the spawn level of every pair of a target level and a rank count.
-   */
   std::vector<DerivedSpawnLevel> getDerivedSpawnLevels(
     const std::vector<int>& targetLevels,
     const std::vector<int>& rankCounts
@@ -110,7 +104,7 @@ UNIT_TEST("The spawn level deepens until its ownership units cover the ranks or 
   }
 }
 
-UNIT_TEST("The spawn level stays strictly above the cells") {
+UNIT_TEST("The spawn level stays strictly above the cells or on the root") {
   GIVEN("The target levels zero to ten and the rank counts 1, 4, 100 and 10000") {
     const std::vector<int> targetLevels{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
     const std::vector<int> rankCounts{1, 4, 100, 10000};
@@ -133,7 +127,7 @@ UNIT_TEST("The spawn level stays strictly above the cells") {
   }
 }
 
-UNIT_TEST("A grid without a complete block level below the root uses the root as its spawn level") {
+UNIT_TEST("A grid with the target level zero or one uses the root as its spawn level") {
   GIVEN("The rank counts 1, 2 and 1000") {
     const std::vector<int> rankCounts{1, 2, 1000};
 
@@ -198,7 +192,7 @@ UNIT_TEST("The spawn level grows monotonically with the number of ranks") {
   }
 }
 
-UNIT_TEST("A grid deeper than the lattice key range still gets a spawn level below its target level") {
+UNIT_TEST("A grid deeper than the lattice key range still gets a spawn level above its target level") {
   GIVEN("The target levels 20, 30 and 60 and the rank counts 1, 2 and 1000000") {
     const std::vector<int> targetLevels{20, 30, 60};
     const std::vector<int> rankCounts{1, 2, 1000000};
@@ -439,7 +433,7 @@ UNIT_TEST("After a refinement and the erase back the tree bytes count the standi
   }
 }
 
-UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the cell connectivity bytes") {
+UNIT_TEST("Finishing a regrid adds the growth of the free list after an erase to the cell connectivity bytes") {
   GIVEN("The regular grid of depth one with live data, refined around its centre cell") {
     constexpr int Depth = 1;
     peano4::unittests::buildRegularGrid(Depth);
@@ -452,7 +446,7 @@ UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the
     spacetree.finishRegrid();
 
     WHEN(
-      "The spacetree erases every cell and the ranks sum the growth of the cell connectivity bytes in finishRegrid()"
+      "The spacetree erases every cell and the ranks sum the growth of the cell connectivity bytes as the regrid ends"
     ) {
       const bool        eraseChangesTheGrid = spacetree.regrid(peano4::unittests::getErasureOfEveryCell(Depth), regrid);
       const std::size_t bytesBeforeFinish   = statistics.cellConnectivityBytes.host;
@@ -461,7 +455,7 @@ UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the
       const int         grownBytes       = static_cast<int>(bytesAfterFinish - bytesBeforeFinish);
       const int         globalGrowth     = peano4::unittests::getGlobalSumOf(grownBytes);
 
-      THEN("Calls of finishRegrid() never shrink the cell connectivity bytes and their summed growth is positive") {
+      THEN("Finishing the regrid never shrinks the cell connectivity bytes and the summed growth is positive") {
         VALIDATE(refinementChangesTheGrid);
         VALIDATE(eraseChangesTheGrid);
         VALIDATE(bytesAfterFinish >= bytesBeforeFinish, bytesAfterFinish, bytesBeforeFinish);
@@ -471,7 +465,7 @@ UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the
   }
 }
 
-UNIT_TEST("The tree bytes count the plan that requestsChangePlan() evaluates and keeps for the next regrid") {
+UNIT_TEST("The tree bytes count the plan that the evaluation of a request set keeps for the next regrid") {
   GIVEN("The regular grid of depth one and its tree bytes") {
     constexpr int Depth = 1;
     peano4::unittests::buildRegularGrid(Depth);

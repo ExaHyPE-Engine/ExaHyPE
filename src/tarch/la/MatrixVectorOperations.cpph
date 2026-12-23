@@ -51,14 +51,11 @@ tarch::la::multiply(const tarch::la::Matrix<4, 4, Scalar>& matrix, const tarch::
   };
 }
 
-/**
- * Adds alpha times the product of the matrix and v to r.
- */
 template <int Rows, int Cols, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tarch::la::matVec(
   const tarch::la::Matrix<Rows, Cols, Scalar>& matrix,
-  Scalar                                       alpha,
+  const Scalar                                 alpha,
   const tarch::la::Vector<Cols, Scalar>&       v,
   tarch::la::Vector<Rows, Scalar>&             r
 ) {
@@ -73,7 +70,7 @@ template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tarch::la::matVec(
   const tarch::la::Matrix<2, 2, Scalar>& matrix,
-  Scalar                                 alpha,
+  const Scalar                           alpha,
   const tarch::la::Vector<2, Scalar>&    v,
   tarch::la::Vector<2, Scalar>&          r
 ) {
@@ -85,7 +82,7 @@ template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tarch::la::matVec(
   const tarch::la::Matrix<3, 3, Scalar>& matrix,
-  Scalar                                 alpha,
+  const Scalar                           alpha,
   const tarch::la::Vector<3, Scalar>&    v,
   tarch::la::Vector<3, Scalar>&          r
 ) {
@@ -98,7 +95,7 @@ template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tarch::la::matVec(
   const tarch::la::Matrix<4, 4, Scalar>& matrix,
-  Scalar                                 alpha,
+  const Scalar                           alpha,
   const tarch::la::Vector<4, Scalar>&    v,
   tarch::la::Vector<4, Scalar>&          r
 ) {

@@ -25,10 +25,6 @@ namespace exahype2::dg::ader {
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The predictor phase of one cell of an ADER-DG solver. Derived::IsLinear selects LinearPredictor
- * or NonlinearPredictor.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::Predictor final {
 public:
@@ -39,9 +35,6 @@ public:
 
   static constexpr int ScratchSize = Derived::IsLinear ? Linear::Scratch::Size : Nonlinear::Scratch::Size;
 
-  /**
-   * True if predict() writes the face fluxes.
-   */
   static constexpr bool WritesFaceFluxes = not Derived::IsLinear or Linear::WritesFaceFluxes;
 
   [[nodiscard]] static INLINE_METHOD int getTeamThreads();
@@ -92,11 +85,6 @@ private:
   );
 };
 
-/**
- * The numbers of cells of one predictor sweep whose Picard iteration diverged or stopped at its
- * sweep limit, and the smallest slot of a diverged cell. firstDivergedCell is -1 without a diverged
- * cell.
- */
 struct exahype2::dg::ader::PredictionCounts final {
   using ValueType = exahype2::dg::ader::PredictionCounts;
 
@@ -108,12 +96,6 @@ struct exahype2::dg::ader::PredictionCounts final {
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD ValueType combine(ValueType left, ValueType right);
 };
 
-/**
- * Runs the predictor of every listed cell on teams with threadsPerCell threads per cell. With a
- * limiter, DivergenceMarks is its status view and a cell whose Picard iteration diverged or
- * stopped at its sweep limit marks itself there. Without a limiter, DivergenceMarks is an empty
- * type and the reduction counts those cells.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename DivergenceMarks>
 struct exahype2::dg::ader::PredictCells final {
   using Kernel     = exahype2::dg::ader::Predictor<Derived, ComputePrecision>;

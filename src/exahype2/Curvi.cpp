@@ -9,24 +9,19 @@ void
 exahype2::Curvi::reserveAxis(int normal) {
   ASSERTION(
     normal >= 0 and normal < DIMENSIONS,
-    "A curvilinear transformation acts on the axes of the domain only",
+    "Expected a curvilinear transformation along an axis of the domain",
     normal,
     DIMENSIONS
   );
-  ASSERTION(not _axisIsTransformed[normal], "Each axis takes one curvilinear transformation only", normal);
+  ASSERTION(not _axisIsTransformed[normal], "Expected at most one curvilinear transformation per axis", normal);
   _axisIsTransformed[normal] = true;
 }
 
-/**
- * Moves the domain face faceIndex along its normal by perturbation and stretches the cells between
- * it and the opposite face linearly. Face i and face i+DIMENSIONS are the lower and the upper face
- * along axis i.
- */
 void
 exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
   ASSERTION(
     faceIndex >= 0 and faceIndex < 2 * DIMENSIONS,
-    "A perturbation acts on the faces of the domain only",
+    "Expected a perturbation on a face of the domain",
     faceIndex,
     DIMENSIONS
   );
@@ -36,11 +31,11 @@ exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
 
   reserveAxis(normal);
 
-  // reserveAxis() makes this transformation the only one along normal. The cartesian bounds stay valid.
+  // Takes the Cartesian bounds, because this transformation is the only one along its normal.
   const double lowerBound = _domainOffset[normal];
   const double upperBound = _domainOffset[normal] + _domainSize[normal];
 
-  // Both maps evaluate perturbation on the face and read the same offset.
+  // Evaluates the perturbation on the face, so both maps read the same offset.
   const double measurementPosition = isUpperFace ? upperBound : lowerBound;
 
   const Mapping oldPositionFunction = _positionFunction;
@@ -57,7 +52,13 @@ exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
 
       const double a = isUpperFace ? (upperBound + perturb - lowerBound) / (upperBound - lowerBound)
                                    : (upperBound - lowerBound - perturb) / (upperBound - lowerBound);
-      ASSERTION(tarch::la::greater(a, 0.0), "A perturbation must keep the domain width positive", a, perturb, normal);
+      ASSERTION(
+        tarch::la::greater(a, 0.0),
+        "Expected a perturbation that keeps the domain width positive",
+        a,
+        perturb,
+        normal
+      );
 
       if (isUpperFace) {
         solution[normal] = lowerBound + (solution[normal] - lowerBound) * a;
@@ -82,7 +83,13 @@ exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
 
       const double a = isUpperFace ? (upperBound + perturb - lowerBound) / (upperBound - lowerBound)
                                    : (upperBound - lowerBound - perturb) / (upperBound - lowerBound);
-      ASSERTION(tarch::la::greater(a, 0.0), "A perturbation must keep the domain width positive", a, perturb, normal);
+      ASSERTION(
+        tarch::la::greater(a, 0.0),
+        "Expected a perturbation that keeps the domain width positive",
+        a,
+        perturb,
+        normal
+      );
 
       if (isUpperFace) {
         solution[normal] = (solution[normal] - lowerBound) / a + lowerBound;
@@ -94,23 +101,19 @@ exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
     };
 }
 
-/**
- * Moves the interior cell boundary index along axis normal to position plus perturbation and
- * stretches the cells on both sides linearly. Returns the cartesian position of that cell boundary.
- */
 double
 exahype2::Curvi::split(int normal, int index, double position, Perturbation perturbation) {
   reserveAxis(normal);
 
-  // reserveAxis() makes this transformation the only one along normal. The cartesian bounds stay valid.
+  // Takes the Cartesian bounds, because this transformation is the only one along its normal.
   const double lowerBound    = _domainOffset[normal];
   const double upperBound    = _domainOffset[normal] + _domainSize[normal];
   const double splitPosition = lowerBound + _cellSize[normal] * index;
 
-  ASSERTION(index >= 1, "An interface must lie strictly inside the domain", index, normal);
+  ASSERTION(index >= 1, "Expected an interface strictly inside the domain", index, normal);
   ASSERTION(
     tarch::la::smaller(splitPosition, upperBound),
-    "An interface must lie strictly inside the domain",
+    "Expected an interface strictly inside the domain",
     splitPosition,
     upperBound,
     normal
@@ -122,7 +125,7 @@ exahype2::Curvi::split(int normal, int index, double position, Perturbation pert
     [normal, position, splitPosition, lowerBound, upperBound, oldPositionFunction, perturbation](const Point& x) {
       Point solution = oldPositionFunction(x);
 
-      // Both maps evaluate perturbation on the interface and read the same offset.
+      // Evaluates the perturbation on the interface, so both maps read the same offset.
       Point measurementPoint   = solution;
       measurementPoint[normal] = splitPosition;
       const double target      = position + perturbation(measurementPoint);

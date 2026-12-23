@@ -11,11 +11,6 @@ namespace tarch::mpi {
   void checkReturnValue(int result, const char* operation, const std::source_location& location);
 } // namespace tarch::mpi
 
-/**
- * Warns when a wait on a request exceeds the warning threshold and terminates the program when it
- * exceeds the deadlock threshold. A table records the origin, the partner and the tag of every
- * tracked request for the timeout report.
- */
 class tarch::mpi::Diagnostics final {
 public:
   static constexpr int DeadlockExitCode = -2;

@@ -11,10 +11,6 @@
 #include "tarch/accelerator/Reducer.h"
 
 TARGET_DECLARE
-/**
- * Writes unknown k of the cell polynomial at position into the particle data entry that is the
- * k-th index of FieldIndices. The scheme None leaves the particle data unchanged.
- */
 template <int NodesPerAxis, int NumberOfData, typename Storage, int... FieldIndices>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::interpolateFields(
@@ -27,7 +23,7 @@ exahype2::dg::interpolateFields(
   exahype2::particles::Particle&                 particle
 ) {
   static_assert(NodesPerAxis > 0);
-  static_assert(sizeof...(FieldIndices) <= NumberOfData, "A tracer interpolates the fields of the solver only");
+  static_assert(sizeof...(FieldIndices) <= NumberOfData, "Expected a tracer to interpolate only fields of its solver");
   if (scheme == exahype2::particles::InterpolationScheme::None) {
     return;
   }
@@ -80,10 +76,6 @@ exahype2::dg::listsValue([[maybe_unused]] const exahype2::particles::FieldList<F
   return ((value == Fields) or ... or false);
 }
 
-/**
- * Returns entry value of the nodal face polynomial at position. values stores valuesPerNode
- * entries per face node, the lower tangential axis fastest.
- */
 template <int NodesPerAxis, typename Storage>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 exahype2::dg::evaluateFacePolynomial(
@@ -122,10 +114,6 @@ exahype2::dg::evaluateFacePolynomial(
 }
 TARGET_DECLARE_END
 
-/**
- * Writes the face values into every particle on the plane at position along normal. The fields
- * DifferenceFields receive the jump across the face.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, int... DifferenceFields, typename Pool>
 INLINE_METHOD void
 exahype2::dg::traceFaceValues(
@@ -138,7 +126,7 @@ exahype2::dg::traceFaceValues(
 ) {
   static_assert(
     ((DifferenceFields >= 0 and DifferenceFields < NumberOfData) and ...),
-    "A face trace takes its difference fields from the values of the solver only"
+    "Expected the difference fields of a face trace to be fields of the solver"
   );
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
   ASSERTION(quadratureNodes != nullptr);
@@ -212,12 +200,6 @@ exahype2::dg::TraceFaceValues<NodesPerAxis, NumberOfData, NumberOfParticleData, 
   }
 }
 
-/**
- * Moves every particle through the solution of its cell, relocates every particle that left its
- * cell and then samples the fields of every moved particle in its new cell. An integration stage
- * outside the cell evaluates the cell polynomial beyond the cell. Only the particles that the
- * kernel marks as having left their cell leave the device.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, int... FieldIndices, typename Pool>
 INLINE_METHOD void
 exahype2::dg::traceParticles(
@@ -261,7 +243,7 @@ exahype2::dg::traceParticles(
     return;
   }
   particles.relocateParticlesMovedOutOfCells(cellConnectivity, numberOfMovedParticles);
-  // Every moved particle samples the fields of the cell that contains it after the move.
+  // Samples the fields after the relocation, so every moved particle reads the cell that contains it.
   if (timeStepSize > 0.0 and particles.getSize() > 0) {
     particles.upload();
     const auto set                         = particles.getView();
@@ -290,9 +272,6 @@ exahype2::dg::traceParticles(
   }
 }
 
-/**
- * Raises numberOfMovedParticles by one for a particle whose new position lies outside its cell.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, typename Fields, typename Pool>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::TraceParticles<NodesPerAxis, NumberOfData, NumberOfParticleData, Fields, Pool>::operator()(

@@ -26,16 +26,12 @@ namespace {
     }
     ASSERTION(
       false,
-      "The HDF5 plotter writes vertices, lines, quadrangles and hexahedra only",
+      "Expected vertices, lines, quadrangles or hexahedra for the HDF5 plotter",
       static_cast<int>(vtkType)
     );
     return 0;
   }
 
-  /**
-   * Returns whether xdmfType is the XDMF code of a polyvertex, a polyline or a polygon. A mixed XDMF topology lists
-   * the node count of such a cell.
-   */
   bool xdmfTypeNeedsNodeCount(const int xdmfType) { return xdmfType >= 1 and xdmfType <= 3; }
 } // namespace
 
@@ -60,14 +56,13 @@ tarch::plotter::HDF5FileWriter::write(
 
   const auto check = [&h5FilePath](const herr_t status) {
     if (status < 0) {
-      tarch::terminateWithError("The plotter cannot write the file '" + h5FilePath.string() + "'");
+      tarch::terminateWithError("Terminated because the file '" + h5FilePath.string() + "' cannot be written");
     }
   };
 
   const unsigned long long localNumberOfPoints = mesh.pointsXYZ.size() / 3;
   const unsigned long long localNumberOfCells  = mesh.types.size();
 
-  // The XDMF mixed topology lists the type, the node count of some types and the nodes of every cell.
   std::vector<unsigned long long> topologyEntriesBeforeRange(
     (localNumberOfCells + EntriesPerRange - 1) / EntriesPerRange + 1,
     0
@@ -113,7 +108,9 @@ tarch::plotter::HDF5FileWriter::write(
   }
 
   if (offsetPoints + localNumberOfPoints > static_cast<unsigned long long>(std::numeric_limits<int>::max()) + 1) {
-    tarch::terminateWithError("The HDF5 plotter numbers the points of a plot with 32-bit integers only");
+    tarch::terminateWithError(
+      "Terminated because the plot has more points than the 32-bit integers of the HDF5 plotter can number"
+    );
   }
 
   hid_t fileAccessProperties   = H5P_DEFAULT;
@@ -136,7 +133,7 @@ tarch::plotter::HDF5FileWriter::write(
     H5Pclose(fileAccessProperties);
   }
   if (fileId < 0) {
-    tarch::terminateWithError("The plotter cannot create the file '" + h5FilePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + h5FilePath.string() + "' cannot be created");
   }
   const hid_t linkCreationProperties = H5Pcreate(H5P_LINK_CREATE);
   H5Pset_create_intermediate_group(linkCreationProperties, 1);
@@ -159,7 +156,6 @@ tarch::plotter::HDF5FileWriter::write(
   }
   tarch::plotter::MeshArray<std::byte> scratch(scratchBytes);
 
-  // Every rank writes its rows at data to a dataset at offset. A dataset of zero rows stays absent.
   const auto writeDataset = [&](
                               const std::string&   name,
                               const int            numberOfDimensions,
@@ -173,7 +169,6 @@ tarch::plotter::HDF5FileWriter::write(
       return;
     }
 
-    // Parallel HDF5 writes a chunked and deflated dataset collectively.
     constexpr hsize_t ChunkByteTarget    = 1U << 20;
     const hsize_t     columns            = numberOfDimensions > 1 ? globalDimensions[1] : 1;
     const hsize_t     bytesPerRow        = std::max<hsize_t>(1, columns * static_cast<hsize_t>(H5Tget_size(type)));
@@ -181,8 +176,7 @@ tarch::plotter::HDF5FileWriter::write(
     const hsize_t     chunkDimensions[2] = {std::max<hsize_t>(1, std::min(globalDimensions[0], targetRows)), columns};
     const hid_t       datasetCreationProperties = H5Pcreate(H5P_DATASET_CREATE);
     H5Pset_chunk(datasetCreationProperties, numberOfDimensions, chunkDimensions);
-    // The slabs of the ranks write every element of the dataset. HDF5 skips the fill value of its
-    // chunks.
+    // Skips the fill value of the chunks, because the slabs of the ranks cover every element of the dataset.
     H5Pset_fill_time(datasetCreationProperties, H5D_FILL_TIME_NEVER);
     H5Pset_shuffle(datasetCreationProperties);
     H5Pset_deflate(datasetCreationProperties, 1);
@@ -193,7 +187,7 @@ tarch::plotter::HDF5FileWriter::write(
     H5Pclose(datasetCreationProperties);
     if (dataset < 0) {
       tarch::terminateWithError(
-        "The plotter cannot create the dataset '" + name + "' in the file '" + h5FilePath.string() + "'"
+        "Terminated because the dataset '" + name + "' cannot be created in the file '" + h5FilePath.string() + "'"
       );
     }
 
@@ -206,8 +200,7 @@ tarch::plotter::HDF5FileWriter::write(
       );
       H5Sclose(memorySpace);
     } else if (useParallelIO) {
-      // An empty rank joins the collective write with an empty selection. Every rank issues the
-      // same number of collective writes.
+      // Joins the collective write with an empty selection, so every rank issues the same number of collective writes.
       H5Sselect_none(fileSpace);
       check(H5Dwrite(dataset, type, H5S_ALL, fileSpace, dataTransferProperties, nullptr));
     }
@@ -398,7 +391,7 @@ tarch::plotter::HDF5FileWriter::write(
   const std::filesystem::path xmfFilePath = directory / (snapshotName + ".xmf");
   std::ofstream               out(xmfFilePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + xmfFilePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + xmfFilePath.string() + "' cannot be opened");
   }
   out << "<?xml version=\"1.0\" ?>\n"
       << "<!DOCTYPE Xdmf SYSTEM \"Xdmf.dtd\" []>\n"
@@ -409,12 +402,12 @@ tarch::plotter::HDF5FileWriter::write(
       << "</Xdmf>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + xmfFilePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + xmfFilePath.string() + "' cannot be written");
   }
 
   const Snapshot snapshot{time, snapshotName + ".h5", grid.str()};
-  // getSnapshotName() returns one name for time stamps that agree to six decimals. The series lists
-  // that file once.
+  // Replaces a snapshot of the same name, because time stamps that agree to six decimals share one snapshot name and
+  // the series lists that file once.
   if (not _snapshots.empty() and _snapshots.back().file == snapshot.file) {
     _snapshots.back() = snapshot;
   } else {
@@ -427,7 +420,7 @@ void
 tarch::plotter::HDF5FileWriter::writeSeries(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
   out << "<?xml version=\"1.0\" ?>\n"
@@ -446,7 +439,7 @@ tarch::plotter::HDF5FileWriter::writeSeries(const std::filesystem::path& filePat
       << "</Xdmf>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }
 

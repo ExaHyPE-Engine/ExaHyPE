@@ -6,8 +6,8 @@
   "numberOfSnapshots": 10,
   "outputPath": "solutions",
   "timeStepLogInterval": 10.0,
-  "bathymetryFile": "bathymetry/ArtificialBathymetry.nc",
-  "displacementFile": "bathymetry/ArtificialDisplacement.nc",
+  "bathymetryFile": "bathymetry/artificial-bathymetry.nc",
+  "displacementFile": "bathymetry/artificial-displacement.nc",
   "bathymetrySize": [
     10000.0,
     10000.0

@@ -5,6 +5,12 @@
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace peano4::grid
+ *
+ * Contains the vertices and the automaton states of a tree traversal and the hash map of lattice
+ * positions.
+ */
 namespace peano4::grid {
   struct GridVertex;
 } // namespace peano4::grid

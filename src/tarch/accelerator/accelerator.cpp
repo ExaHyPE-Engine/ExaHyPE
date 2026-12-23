@@ -10,11 +10,6 @@
 namespace {
   std::atomic<bool> loggedMissingTaskloopSupport{false};
 
-  /**
-   * GrowingAllocation owns a memory block that grows when a request exceeds its capacity. The
-   * block lives until releaseReductionScratch(). The lock of lockReductionScratch() covers both
-   * blocks.
-   */
   struct GrowingAllocation final {
     tarch::MemoryLocation location{tarch::MemoryLocation::Device};
     void*                 data{nullptr};
@@ -34,11 +29,6 @@ namespace {
     allocation.capacity = 0;
   }
 
-  /**
-   * Returns the address of the block with at least sizeInBytes bytes on the current device. A
-   * larger request or another current device frees the old block and allocates a new one. The old
-   * address is then invalid.
-   */
   void* grow(GrowingAllocation& allocation, const std::size_t sizeInBytes) {
     ASSERTION(sizeInBytes > 0, sizeInBytes);
     const int device = tarch::accelerator::getCurrentDevice();
@@ -52,11 +42,6 @@ namespace {
   }
 } // namespace
 
-/**
- * Returns device memory of at least sizeInBytes bytes for the partial values of a reduction and
- * locks it until unlockReductionScratch(). One reduction at a time owns the lock. The memory lives
- * until releaseReductionScratch().
- */
 void*
 tarch::accelerator::lockReductionScratch(const std::size_t sizeInBytes) {
   [[maybe_unused]] const bool wasLocked = reductionScratchLocked.exchange(true, std::memory_order_acquire);
@@ -64,29 +49,18 @@ tarch::accelerator::lockReductionScratch(const std::size_t sizeInBytes) {
   return grow(reductionScratch, sizeInBytes);
 }
 
-/**
- * Returns pinned host memory of at least sizeInBytes bytes that receives the partial values of the
- * reduction that owns the lock.
- */
 void*
 tarch::accelerator::getReductionStaging(const std::size_t sizeInBytes) {
   ASSERTION(reductionScratchLocked.load(std::memory_order_relaxed), sizeInBytes);
   return grow(reductionStaging, sizeInBytes);
 }
 
-/**
- * Releases the lock of lockReductionScratch() once the reduction has read its partial values.
- */
 void
 tarch::accelerator::unlockReductionScratch() {
   [[maybe_unused]] const bool wasLocked = reductionScratchLocked.exchange(false, std::memory_order_release);
   ASSERTION(wasLocked);
 }
 
-/**
- * Frees the memory of both reduction buffers. The device shutdown calls this before it destroys
- * the device context and after the last reduction releases the lock.
- */
 void
 tarch::accelerator::releaseReductionScratch() {
   ASSERTION(not reductionScratchLocked.load(std::memory_order_relaxed));
@@ -94,12 +68,6 @@ tarch::accelerator::releaseReductionScratch() {
   release(reductionStaging);
 }
 
-/**
- * Returns the number of tasks that split a host loop over numberOfItems items of secondsPerItem
- * seconds each into tasks of MinimumSecondsPerHostTask seconds. The number lies between one task
- * per thread and MaximumHostTasksPerThread tasks per thread. It exceeds numberOfItems only for an
- * empty loop.
- */
 int
 tarch::accelerator::getNumberOfHostTasks(
   const int    numberOfItems,
@@ -122,7 +90,7 @@ tarch::accelerator::getNumberOfHostTasks(
 void
 tarch::accelerator::reportMissingTaskloopSupportOnce() {
   if (not loggedMissingTaskloopSupport.exchange(true, std::memory_order_relaxed)) {
-    LOG_WARNING("The compiler does not support OpenMP taskloops. The parallel loops run slower");
+    LOG_WARNING("Detected a compiler that rejects OpenMP taskloops. The parallel loops run slower");
   }
 }
 
@@ -212,15 +180,15 @@ tarch::accelerator::copyTo(
 
   switch (location) {
   case tarch::MemoryLocation::Heap:
-    LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to host");
+    LOG_DEBUG("Copying " << sizeInBytes << " bytes from host to host");
     tarch::accelerator::copyToHeapMemory(target, source, sizeInBytes);
     break;
   case tarch::MemoryLocation::Device:
-    LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to device");
+    LOG_DEBUG("Copying " << sizeInBytes << " bytes from host to device");
     tarch::accelerator::copyToDeviceMemory(target, source, sizeInBytes, device);
     break;
   case tarch::MemoryLocation::Pinned:
-    LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to pinned host memory");
+    LOG_DEBUG("Copying " << sizeInBytes << " bytes from host to pinned host memory");
     tarch::accelerator::copyToPinnedMemory(target, source, sizeInBytes, device);
     break;
   }
@@ -240,15 +208,15 @@ tarch::accelerator::copyFrom(
 
   switch (location) {
   case tarch::MemoryLocation::Heap:
-    LOG_DEBUG("Copy " << sizeInBytes << " bytes from host to host");
+    LOG_DEBUG("Copying " << sizeInBytes << " bytes from host to host");
     tarch::accelerator::copyFromHeapMemory(source, target, sizeInBytes);
     break;
   case tarch::MemoryLocation::Device:
-    LOG_DEBUG("Copy " << sizeInBytes << " bytes from device to host");
+    LOG_DEBUG("Copying " << sizeInBytes << " bytes from device to host");
     tarch::accelerator::copyFromDeviceMemory(source, target, sizeInBytes, device);
     break;
   case tarch::MemoryLocation::Pinned:
-    LOG_DEBUG("Copy " << sizeInBytes << " bytes from pinned host memory to host");
+    LOG_DEBUG("Copying " << sizeInBytes << " bytes from pinned host memory to host");
     tarch::accelerator::copyFromPinnedMemory(source, target, sizeInBytes, device);
     break;
   }
@@ -258,10 +226,6 @@ namespace {
   int currentDevice = tarch::accelerator::Device::DefaultDevice;
 } // namespace
 
-/**
- * Sets the device of every kernel launch and of every allocation without an explicit device, for
- * all host threads. tarch::init() sets the device of the rank before the first allocation.
- */
 void
 tarch::accelerator::setCurrentDevice(const int device) {
   ASSERTION(device >= 0, device);

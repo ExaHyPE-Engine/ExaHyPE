@@ -19,9 +19,6 @@ namespace exahype2::dg::ader::unittests {
 struct exahype2::dg::ader::unittests::RuntimeParameters final {};
 
 TARGET_DECLARE
-/**
- * The layout constants the stub solvers of the ADER-DG tests derive from.
- */
 struct exahype2::dg::ader::unittests::StubLayout {
   using RuntimeParameters = exahype2::dg::ader::unittests::RuntimeParameters;
 
@@ -32,10 +29,6 @@ struct exahype2::dg::ader::unittests::StubLayout {
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * A Riemann solver that leaves both flux halves as they are. The linear predictor of a solver with
- * it writes the face fluxes.
- */
 struct exahype2::dg::ader::unittests::RiemannSolverTerm {
   static INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblem(
     [[maybe_unused]] const double* const                                     QL,
@@ -57,9 +50,6 @@ struct exahype2::dg::ader::unittests::RiemannSolverTerm {
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * Sizes and coefficients of the predictor device tests.
- */
 struct exahype2::dg::ader::unittests::KernelTestSetup final {
   static constexpr int    NumberOfUnknowns           = StubLayout::NumberOfUnknowns;
   static constexpr int    NumberOfAuxiliaryVariables = StubLayout::NumberOfAuxiliaryVariables;
@@ -88,10 +78,6 @@ struct exahype2::dg::ader::unittests::KernelTestSetup final {
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * A solver with every term of both predictors. The terms depend on the state, the position and the
- * direction. A wrong offset changes the result.
- */
 struct exahype2::dg::ader::unittests::StubSolver final : exahype2::dg::ader::unittests::StubLayout {
   static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
     const double* NOALIAS                        state,

@@ -8,10 +8,6 @@
 #include "tarch/la/Scalar.h"
 
 TARGET_DECLARE
-/**
- * Writes the exact gauge wave for the line element -H dt^2 + H dx^2 + dy^2 + dz^2 at x and t into
- * solution. The metric derivative D_kij stores half the derivative of the conformal metric.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exagrype::CCZ4Solver::analyticalSolution(
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -68,7 +64,7 @@ applications::exahype2::exagrype::CCZ4Solver::initialCondition(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   const RuntimeParameters&                                      parameters
 ) {
-  static_assert(NumberOfAuxiliaryVariables == 0, "The gauge wave expects zero auxiliary variables");
+  static_assert(NumberOfAuxiliaryVariables == 0, "Expected zero auxiliary variables for the gauge wave");
   analyticalSolution(x, 0.0, 0.0, Q, Q, parameters);
 }
 
@@ -124,9 +120,6 @@ applications::exahype2::exagrype::CCZ4Solver::sourceTerm(
   applications::exahype2::exagrype::sourceTerm<Shortcuts>(Q, S);
 }
 
-/**
- * Projects every point of the updated patch Q back onto the CCZ4 constraints.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exagrype::CCZ4Solver::postprocessUpdatedPatch(
   double* const NOALIAS                                         Q,

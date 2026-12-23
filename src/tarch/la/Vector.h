@@ -6,6 +6,11 @@
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/CompileTarget.h"
 
+/**
+ * @namespace tarch::la
+ *
+ * Contains the vectors and matrices of a fixed size, their operations and the scalar helpers.
+ */
 TARGET_DECLARE
 namespace tarch::la {
   template <int Size, typename Scalar>
@@ -38,6 +43,9 @@ namespace tarch::la {
 template <int Size, typename Scalar>
 INLINE_METHOD std::string toString(const tarch::la::Vector<Size, Scalar>& vector);
 
+/**
+ * Stores a small vector of a fixed size, on the CPU and on the GPU.
+ */
 template <int Size, typename Scalar>
 struct tarch::la::Vector {
 public:

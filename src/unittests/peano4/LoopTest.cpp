@@ -7,9 +7,6 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Returns the sum over the axes of the entry of point times extent to the power of the axis.
-   */
   int getIndexWithFirstAxisFastest(const tarch::la::Vector<DIMENSIONS, int>& point, const int extent) {
     int index  = 0;
     int factor = 1;

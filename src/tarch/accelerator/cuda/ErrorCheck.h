@@ -6,6 +6,11 @@
 
 #include <cuda_runtime.h>
 
+/**
+ * @namespace tarch::accelerator::cuda
+ *
+ * Contains the error check of the CUDA calls.
+ */
 namespace tarch::accelerator::cuda {
   void checkError(cudaError_t code, const char* expr, const char* file, int line);
 } // namespace tarch::accelerator::cuda

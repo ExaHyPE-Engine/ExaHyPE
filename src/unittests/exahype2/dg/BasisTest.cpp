@@ -29,18 +29,12 @@ namespace {
     static constexpr int NumberOfAuxiliaryVariables = ::NumberOfAuxiliaryVariables;
   };
 
-  /**
-   * A solver layout whose unknowns fill the vector width exactly.
-   */
   struct ExactWidthLayout final {
     static constexpr int DGOrder                    = NodesPerAxis - 1;
     static constexpr int NumberOfUnknowns           = PEANO_WITH_SIMDLEN;
     static constexpr int NumberOfAuxiliaryVariables = 0;
   };
 
-  /**
-   * A solver layout whose unknowns exceed the vector width by one.
-   */
   struct OneAboveWidthLayout final {
     static constexpr int DGOrder                    = NodesPerAxis - 1;
     static constexpr int NumberOfUnknowns           = PEANO_WITH_SIMDLEN + 1;
@@ -51,7 +45,6 @@ namespace {
 
   constexpr int FluxAxisStride = CellNodes * PaddedCell::PaddedNumberOfUnknowns;
 
-  // The nodes of the three-point Gauss-Legendre rule on the unit interval.
   const double QuadratureNodes[NodesPerAxis] = {0.5 * (1.0 - std::sqrt(0.6)), 0.5, 0.5 * (1.0 + std::sqrt(0.6))};
 
   constexpr double QuadratureNodes1DP1[] = {0.21132486540518713, 0.7886751345948129};
@@ -83,9 +76,6 @@ namespace {
     return result;
   }
 
-  /**
-   * The entry (i, j) is the derivative of basis function j at node i.
-   */
   struct DerivativeOperator final {
     double entries[NodesPerAxis * NodesPerAxis]{};
 
@@ -98,9 +88,6 @@ namespace {
     }
   };
 
-  /**
-   * The values of the basis functions at the two ends of the unit interval.
-   */
   struct EndCoefficients final {
     double left[NodesPerAxis]{};
     double right[NodesPerAxis]{};
@@ -113,9 +100,6 @@ namespace {
     }
   };
 
-  /**
-   * Returns the cell node of face node faceNode at position normalIndex along direction.
-   */
   int getCellNodeInAxisOrder(const int direction, const int faceNode, const int normalIndex) {
     auto nodeIndex       = peano4::dDelinearisedExclusive(faceNode, NodesPerAxis, direction);
     nodeIndex(direction) = normalIndex;
@@ -146,10 +130,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Writes the affine field at the nodes of the cell into values. An interpolant of order one or
-   * higher reproduces it everywhere.
-   */
   void fillAffineNodalValues(
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -178,7 +158,7 @@ namespace {
   constexpr int NumberOfTargetNodes = 4;
   constexpr int NumberOfSourceNodes = 2;
 
-  // The entries are distinct and non-symmetric. An index mix-up does not cancel out.
+  // Fills distinct and non-symmetric entries, so an index mix-up does not cancel out.
   void fillOperands(
     double (&values)[NumberOfSourceNodes * NumberOfEntries],
     double (&operatorMatrix)[NumberOfTargetNodes * NumberOfSourceNodes]
@@ -236,9 +216,6 @@ namespace {
 
   using ProjectionMatrix = std::array<double, static_cast<std::size_t>(ProjectionInputDOFs* ProjectionOutputDOFs)>;
 
-  /**
-   * Returns a projection matrix that is its own mirror image and whose entries are not dyadic.
-   */
   ProjectionMatrix getMirrorSymmetricProjection() {
     const auto getTerm = [](const int inputDOF, const int outputDOF) {
       return 0.13 * (inputDOF + 1) * (outputDOF + 2) + 0.07 / (inputDOF + outputDOF + 3);
@@ -253,11 +230,6 @@ namespace {
     return matrix;
   }
 
-  /**
-   * Returns the position of value in a field of ProjectionValues values per degree of freedom and
-   * dofsPerAxis degrees of freedom along each of Dimensions axes after a swap of the axes first and
-   * second. A negative second reflects the axis first.
-   */
   template <int Dimensions>
   int getMovedValue(const int value, const int dofsPerAxis, const int first, const int second) {
     const int entry = value % ProjectionValues;
@@ -279,10 +251,6 @@ namespace {
     return moved * ProjectionValues + entry;
   }
 
-  /**
-   * Returns a field of ProjectionInputDOFs degrees of freedom per axis with values that are not
-   * dyadic.
-   */
   template <int Dimensions>
   std::vector<double> getProjectionInput() {
     std::vector<double> input(
@@ -294,9 +262,6 @@ namespace {
     return input;
   }
 
-  /**
-   * Returns the projection of input with getMirrorSymmetricProjection() on one thread.
-   */
   template <int Dimensions, ProjectionRule Rule>
   std::vector<double> project(const std::vector<double>& input) {
     const ProjectionMatrix matrix = getMirrorSymmetricProjection();
@@ -311,10 +276,6 @@ namespace {
     return output;
   }
 
-  /**
-   * Counts the values of the projection of every input with two swapped axes that differ from the
-   * projection of the input with these axes swapped.
-   */
   template <int Dimensions, ProjectionRule Rule>
   int countSwappedProjectionMismatches() {
     const std::vector<double> input      = getProjectionInput<Dimensions>();
@@ -337,10 +298,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Counts the values of the projection of every input reflected along one axis with its second
-   * value negated that differ from the reflected and negated projection of the input.
-   */
   template <int Dimensions, ProjectionRule Rule>
   int countReflectedProjectionMismatches() {
     const std::vector<double> input      = getProjectionInput<Dimensions>();
@@ -363,10 +320,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Counts the values that 1, 2, 3, 7 and 32 threads write differently from one thread when they
-   * split every stage of the projection among themselves by StageItem.
-   */
   template <int Dimensions, ProjectionRule StageRule, ProjectionItem StageItem>
   int countSplitProjectionMismatches() {
     constexpr int ScratchValues = exahype2::dg::getScratchValuesOfTensorProduct<
@@ -405,10 +358,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Counts the entries of the derivative of a line reflected along its axis, with and without its
-   * sign swapped, that differ from the reflected derivative with the opposite sign change.
-   */
   template <int Nodes>
   int countReflectedDerivativeMismatches(const double* const operatorMatrix) {
     constexpr int Entries    = PEANO_WITH_SIMDLEN;
@@ -453,10 +402,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Counts the face entries of a field reflected along the first axis, with and without its sign
-   * swapped, that differ from the swapped faces of the field with that sign change.
-   */
   template <int Nodes>
   int countReflectedFaceMismatches(const double* const leftCoefficients, const double* const rightCoefficients) {
     constexpr int Entries       = 2;
@@ -509,13 +454,9 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Counts the basis functions on nodes that mirror exactly at one half whose mirror function at the
-   * negated offset returns other bits than the function at six offsets from the centre.
-   */
   template <int Nodes>
   int countMirroredBasisFunctionMismatches() {
-    // One minus an upper node is exact. The lower nodes then mirror the upper nodes exactly.
+    // Derives each lower node as one minus an upper node, so the lower nodes mirror the upper nodes exactly.
     double nodes[Nodes];
     for (int node = Nodes / 2; node < Nodes; node++) {
       nodes[node] = 0.5 + 0.07 * (node - Nodes / 2) + 0.031 * (node + 1);
@@ -541,9 +482,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Fills every node of fineCell from coarseCell with exahype2::dg::interpolateNode().
-   */
   void interpolateEveryNode(
     const double* const coarseCell,
     double* const       fineCell,
@@ -571,9 +509,6 @@ namespace {
     }
   }
 
-  /**
-   * Fills every node of coarseCell from fineCells with exahype2::dg::restrictNode().
-   */
   void restrictEveryNode(
     const double* const fineCells[peano4::ChildrenPerCell],
     double* const       coarseCell,
@@ -601,9 +536,6 @@ namespace {
 
   constexpr int EntriesPerDispatchedLine = 2 * PEANO_WITH_SIMDLEN;
 
-  /**
-   * Writes the derivative of the line with the dispatch index.
-   */
   template <int Nodes>
   struct DifferentiateLine final {
     const double* values{nullptr};
@@ -624,10 +556,6 @@ namespace {
     }
   };
 
-  /**
-   * Returns the derivatives of the lines from a dispatch and from the host. The first vector stores
-   * the derivatives of the dispatch.
-   */
   template <int Nodes>
   std::pair<std::vector<double>, std::vector<double>> getDerivativesOfDispatchAndHost() {
     constexpr int       Lines   = 64;
@@ -1090,7 +1018,7 @@ UNIT_TEST("The largest product of entries is the power of the largest magnitude 
 }
 
 UNIT_TEST("The operator along an axis sums the products of the source values and the operator entries") {
-  GIVEN("Distinct values of three entries at two source nodes and distinct operator entries for four target nodes") {
+  GIVEN("Distinct values at two source nodes and distinct operator entries for four target nodes") {
     double values[NumberOfSourceNodes * NumberOfEntries];
     double operatorMatrix[NumberOfTargetNodes * NumberOfSourceNodes];
     fillOperands(values, operatorMatrix);
@@ -1815,7 +1743,9 @@ UNIT_TEST("Two calls over alternate lines differentiate the flux bitwise like on
   }
 }
 
-UNIT_TEST("The projection with a padded node stride reads the entries of every node and skips the lanes behind them") {
+UNIT_TEST(
+  "The extrapolation with a padded node stride reads the entries of every node and skips the lanes behind them"
+) {
   GIVEN("A field with 1000 in the lanes behind the entries of every node, averaging coefficients and faces of nines") {
     double field[CellNodes * PaddedNodeStride];
     for (int cellNode = 0; cellNode < CellNodes; cellNode++) {
@@ -2036,8 +1966,8 @@ UNIT_TEST("The face nodes run with the lowest tangential axis fastest") {
 
 UNIT_TEST("The extrapolation of a float field accumulates the faces in double precision") {
   GIVEN("Per direction, a float field with 1024 at the first node of every line and 1/16384 at the other nodes") {
-    // Half the small value is half the distance between half the large value and its float
-    // neighbour. A sum in float drops it and a sum in double keeps it.
+    // Picks half the small value as half the distance between half the large value and its float neighbour, so a sum in
+    // float drops it and a sum in double keeps it.
     constexpr double LargeValue = 1024.0;
     constexpr double SmallValue = 0.00006103515625;
 
@@ -2344,7 +2274,7 @@ UNIT_TEST("Every Lagrange basis function is one at its own node and zero at the 
   GIVEN("The point 0.3 inside the unit interval, 0.2 below its centre") {
     constexpr double Point = 0.3;
 
-    WHEN("The test evaluates every basis function of the four matrix nodes at every node and at the point") {
+    WHEN("The test evaluates every basis function of the four Gauss-Legendre nodes at every node and at the point") {
       double valueAtNode[MatrixNodesPerAxis][MatrixNodesPerAxis];
       double partitionOfUnity = 0.0;
       for (int basisFunction = 0; basisFunction < MatrixNodesPerAxis; basisFunction++) {
@@ -2375,7 +2305,7 @@ UNIT_TEST("Every Lagrange basis function is one at its own node and zero at the 
 
 UNIT_TEST("The Lagrange basis functions reproduce a linear function of the offset from the centre of the interval") {
   GIVEN("Nine offsets from -0.5 to 0.5 from the centre of the unit interval") {
-    WHEN("The basis functions of the four matrix nodes weight the node offsets at every offset") {
+    WHEN("The basis functions of the four Gauss-Legendre nodes weight the node offsets at every offset") {
       double linear[9] = {};
       for (int sample = 0; sample <= 8; sample++) {
         const double offsetFromCentre = 0.125 * sample - 0.5;
@@ -2396,7 +2326,7 @@ UNIT_TEST("The Lagrange basis functions reproduce a linear function of the offse
   }
 }
 
-UNIT_TEST("On nodes that mirror exactly at one half the mirror basis function at the negated offset keeps the bits") {
+UNIT_TEST("On nodes that mirror exactly at one half, the mirror basis function at the negated offset keeps the bits") {
   GIVEN("Two to five nodes whose lower half is one minus the upper half and six offsets from the centre") {
     WHEN("Every basis function takes every offset and its mirror function takes the negated offset") {
       const int twoNodeMismatches   = countMirroredBasisFunctionMismatches<2>();
@@ -2444,7 +2374,7 @@ UNIT_TEST("The interpolation matrices evaluate the coarse polynomial at the chil
 }
 
 UNIT_TEST("The restriction matrices are the interpolation matrices transposed and divided by the subdivision factor") {
-  GIVEN("The interpolation and the restriction matrices of the four matrix nodes") {
+  GIVEN("The interpolation and the restriction matrices of the four Gauss-Legendre nodes") {
     THEN("Every restriction entry equals the transposed interpolation entry over the subdivision factor") {
       for (int child = 0; child < SubdivisionFactor; child++) {
         for (int coarse = 0; coarse < MatrixNodesPerAxis; coarse++) {
@@ -2487,7 +2417,7 @@ UNIT_TEST("The weighted restriction of children that all store the constant one 
 }
 
 UNIT_TEST("The interpolation and both restriction matrices are mirror-symmetric to the last bit") {
-  GIVEN("The interpolation, the restriction and the weighted restriction matrices of the four matrix nodes") {
+  GIVEN("The interpolation, the restriction and the weighted restriction matrices of the four Gauss-Legendre nodes") {
     THEN("Every entry equals the entry of the mirrored child, row and column bitwise") {
       for (int child = 0; child < SubdivisionFactor; child++) {
         for (int row = 0; row < MatrixNodesPerAxis; row++) {
@@ -2539,7 +2469,7 @@ UNIT_TEST("Averaging the mirror pairs keeps symmetric entries and replaces an as
 }
 
 UNIT_TEST("The transpose per child swaps the node indices and returns the matrices when applied twice") {
-  GIVEN("The weighted restriction matrices of the four matrix nodes") {
+  GIVEN("The weighted restriction matrices of the four Gauss-Legendre nodes") {
     WHEN("The test transposes the matrices per child once and twice") {
       const auto transposed      = exahype2::dg::transposePerChild<MatrixNodesPerAxis>(WeightedRestriction);
       const auto transposedTwice = exahype2::dg::transposePerChild<MatrixNodesPerAxis>(transposed);

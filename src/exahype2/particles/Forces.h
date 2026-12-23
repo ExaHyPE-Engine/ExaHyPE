@@ -15,14 +15,8 @@ namespace exahype2::particles {
   struct State;
 } // namespace exahype2::particles
 
-/**
- * How a particle reads the fluid state at its position.
- */
 enum class exahype2::particles::InterpolationScheme : int { None = 0, PiecewiseConstant = 1, PiecewiseLinear = 2 };
 
-/**
- * How a particle advances over one time step.
- */
 enum class exahype2::particles::IntegrationScheme : int {
   Static            = 0,
   ExplicitEuler     = 1,
@@ -34,7 +28,7 @@ enum class exahype2::particles::IntegrationScheme : int {
 };
 
 /**
- * One bit per force. A set of forces is the sum of its members.
+ * Assigns one bit per force, so the sum of its members stores a set of forces.
  */
 enum class exahype2::particles::ForceType : int {
   None            = 0,
@@ -45,9 +39,6 @@ enum class exahype2::particles::ForceType : int {
 };
 
 TARGET_DECLARE
-/**
- * Motion parameters of a tracer set. forceMethod is the sum of the enabled ForceType values.
- */
 struct exahype2::particles::Forces final {
   exahype2::particles::InterpolationScheme interpolationScheme{exahype2::particles::InterpolationScheme::None};
   exahype2::particles::IntegrationScheme   integrationScheme{exahype2::particles::IntegrationScheme::Static};

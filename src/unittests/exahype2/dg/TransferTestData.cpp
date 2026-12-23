@@ -8,9 +8,6 @@ const double exahype2::dg::unittests::TransferSetup::QuadratureNodes[NodesPerAxi
 };
 const double exahype2::dg::unittests::TransferSetup::QuadratureWeights[NodesPerAxis] = {0.5, 0.5};
 
-/**
- * Returns a profile that is linear in every coordinate with a slope that depends on the axis and the value.
- */
 double
 exahype2::dg::unittests::getLinearTransferProfile(const double* const coordinates, const int axes, const int value) {
   double result = 1.0 + value;
@@ -20,18 +17,11 @@ exahype2::dg::unittests::getLinearTransferProfile(const double* const coordinate
   return result;
 }
 
-/**
- * Returns the constant of one value without an exact binary representation.
- */
 double
 exahype2::dg::unittests::getTransferConstantOf(const int value) {
   return 1.0 / 3.0 + 0.1 * value;
 }
 
-/**
- * Writes the coordinates of node in block. A negative block spans the unit interval on every axis.
- * Any other block spans the child interval block. The lowest axis runs fastest in node and in block.
- */
 void
 exahype2::dg::unittests::setTransferCoordinatesOf(
   double* const coordinates,

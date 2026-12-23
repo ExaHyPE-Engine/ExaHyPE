@@ -23,10 +23,6 @@ namespace exahype2 {
   struct VoteOnRefinement;
 } // namespace exahype2
 
-/**
- * Refinement votes of one solver, one command per slot of the cell connectivity. Every vote method
- * computes the commands on the device and merges them into requests.
- */
 class exahype2::RefinementVotes final {
 public:
   RefinementVotes()                                        = default;
@@ -102,10 +98,6 @@ namespace exahype2 {
   );
 } // namespace exahype2
 
-/**
- * Calls the refinement criterion of Derived on one cell of a grid under construction and adds one
- * to the accumulator when the command differs from Keep. The patch of the cell is still empty.
- */
 template <typename Derived, typename StoragePrecision>
 struct exahype2::VoteOnGridConstruction final {
   peano4::CellConnectivity            cellConnectivity{};
@@ -117,10 +109,6 @@ struct exahype2::VoteOnGridConstruction final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, int& accumulator) const;
 };
 
-/**
- * Calls the refinement criterion of Derived on the patch of one listed cell and adds one to the
- * accumulator when the command differs from Keep.
- */
 template <typename Derived, typename SolutionView>
 struct exahype2::VoteOnRefinement final {
   peano4::CellConnectivity            cellConnectivity{};

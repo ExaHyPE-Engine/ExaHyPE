@@ -16,10 +16,6 @@
 namespace {
   void barrier() { tarch::mpi::barrier(tarch::mpi::Rank::getInstance().getCommunicator()); }
 
-  /**
-   * The path, the existence and the content of a file as the global master read it back after the
-   * collective write. Every other rank keeps the path alone.
-   */
   struct ReadBackFile final {
     std::string path{};
     bool        exists{false};
@@ -40,9 +36,6 @@ namespace {
     return file;
   }
 
-  /**
-   * Removes the files of names on the global master once every rank finished its write.
-   */
   void removeOnGlobalMaster(const std::vector<std::string>& names) {
     barrier();
     if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
@@ -53,10 +46,6 @@ namespace {
     barrier();
   }
 
-  /**
-   * Writes mesh as the snapshot at the time 0 and returns the .xmf file of the snapshot. The function
-   * removes every file of the series.
-   */
   ReadBackFile writeAndReadBack(const tarch::plotter::Mesh& mesh, const std::string& filename) {
     tarch::plotter::HDF5FileWriter writer;
     writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.0);
@@ -71,9 +60,6 @@ namespace {
     VALIDATE(xmfFile.content.find(expectedSubstring) != std::string::npos, xmfFile.path, expectedSubstring);
   }
 
-  /**
-   * Checks that the writer pads the vector field (1.5, -1.5) with a zero third component.
-   */
   void validatePaddedVectorField(const hsize_t components, const std::vector<float>& values) {
     VALIDATE_EQUALS(components, 3);
     VALIDATE(values[0] == 1.5F and values[1] == -1.5F and values[2] == 0.0F, values[0], values[1], values[2]);
@@ -277,7 +263,7 @@ UNIT_TEST("The grid of a collective write over ranks with different cell counts 
   }
 }
 
-UNIT_TEST("A mesh without points, cells and fields writes a valid empty grid") {
+UNIT_TEST("An empty mesh writes a valid empty grid") {
   GIVEN("An empty mesh on every rank") {
     const std::string          filename = "HDF5TestEmpty";
     const tarch::plotter::Mesh mesh;

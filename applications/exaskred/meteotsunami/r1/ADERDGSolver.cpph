@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Forcing.h"
 #include "applications/exaskred/Limiting.h"
@@ -19,8 +20,8 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
     {{"bathymetry", std::string(parameters.bathymetryFile)}}
   );
 
-  // The raster covers the channel only. The mesh covers the enclosing square. The clamped position
-  // continues the depth up to the mesh boundary.
+  // Clamps the position to the raster of the channel, so the depth continues up to the boundary of the enclosing
+  // square.
   const auto&                           offset = parameters.bathymetryOffset;
   const auto&                           size   = parameters.bathymetrySize;
   tarch::la::Vector<DIMENSIONS, double> rasterPosition;
@@ -48,8 +49,8 @@ applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   for (int unknown = 0; unknown < NumberOfUnknowns + NumberOfAuxiliaryVariables; unknown++) {
     Qoutside[unknown] = Qinside[unknown];
   }
-  // The channel walls close the domain across its width. The domain stays open along the direction
-  // the disturbance travels. Only the transverse momentum reflects.
+  // Reflects only the transverse momentum, because the channel walls close the domain across its width and the
+  // disturbance travels along the open first axis.
   if (normal != 0) {
     Qoutside[Shortcuts::hu + 1] = -Qinside[Shortcuts::hu + 1];
   }
@@ -137,9 +138,6 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
   );
 }
 
-/**
- * Writes the rotation, the bed drag and the atmospheric pressure gradient into S.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   const double* const NOALIAS                                   Q,
@@ -168,9 +166,8 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
     minimumWaterHeight
   );
 
-  // The pressure disturbance is a sine of one period with a two-step damping. It moves along the
-  // first axis at a fixed speed. The step envelope is constant between its two levels. It adds
-  // nothing to the gradient away from the point where it jumps.
+  // Leaves the derivative of the step envelope out of the gradient, because the envelope is constant between its two
+  // levels.
   const double                          amplitude = parameters.pressureAmplitude;
   const double                          speed     = parameters.pressureSpeed;
   const double                          period    = parameters.pressurePeriod;
@@ -220,11 +217,6 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   );
 }
 
-/**
- * Returns false where the water is too shallow for the polynomial. A film below the dry threshold
- * keeps a finite momentum whose velocity grows until the admissible time step underflows. A cell
- * over ground shallower than the coastal depth switches to the subcell scheme before it dries.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                                   Q,
@@ -259,7 +251,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
 ) {
   static_assert(
     NumberOfObservables <= NumberOfUnknowns,
-    "ExaSkred supports a number_of_dmp_observables up to the number of unknowns only"
+    "Expected at most as many observables for the discrete maximum principle as unknowns of the solver"
   );
   for (int observable = 0; observable < NumberOfObservables; observable++) {
     observables[observable] = Q[observable];

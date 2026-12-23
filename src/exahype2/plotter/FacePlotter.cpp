@@ -8,10 +8,6 @@ exahype2::plotter::FacePlotter::FacePlotter(std::string filename, std::vector<ex
   ASSERTION(not _filename.empty());
 }
 
-/**
- * Returns the sorted faces this rank writes. The rank of the lower cell writes a face. The rank of
- * the upper cell writes every face except an interior face at a rank boundary.
- */
 std::vector<int>
 exahype2::plotter::FacePlotter::getPlottedFaces(const peano4::CellConnectivity& cellConnectivity) {
   std::vector<int> faces;

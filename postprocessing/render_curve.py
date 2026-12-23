@@ -25,14 +25,11 @@ except ImportError:
 LABEL_FIELD = "Subdomain"
 CURVE_INDEX_FIELD = "CurveIndex"
 REQUIRED_FIELDS = (LABEL_FIELD, CURVE_INDEX_FIELD)
-# The cells show their subdomain colour at this opacity and the curve stays readable on top.
 CELL_OPACITY = 0.5
-# The legend lists every subdomain up to this number of subdomains.
 LARGEST_LEGEND = 12
 
 
 def cell_polygons(snapshot: MeshSnapshot) -> np.ndarray:
-    """Returns the first four corners of every cell of a 2D snapshot, one row of four points per cell."""
     if snapshot.points.shape[1] != 2:
         raise ValueError(
             f"Terminated because the snapshot is {snapshot.points.shape[1]}D. "
@@ -50,7 +47,6 @@ def cell_polygons(snapshot: MeshSnapshot) -> np.ndarray:
 def patch_centres_along_curve(
     snapshot: MeshSnapshot, polygons: np.ndarray
 ) -> np.ndarray:
-    """Returns the centre of every patch in the order the curve visits the patches."""
     indices = np.asarray(snapshot.cell_data[CURVE_INDEX_FIELD]).reshape(
         len(polygons), -1
     )[:, 0]
@@ -69,7 +65,6 @@ def patch_centres_along_curve(
 def patch_boxes(
     snapshot: MeshSnapshot, polygons: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Returns the lower corner and the size of every patch and the first cell of every patch."""
     indices = np.asarray(snapshot.cell_data[CURVE_INDEX_FIELD]).reshape(
         len(polygons), -1
     )[:, 0]
@@ -86,7 +81,6 @@ def patch_boxes(
     np.maximum.at(high, membership, cell_low + cell_size)
     size = high - low
     cells_per_axis = np.rint(np.sqrt(np.bincount(membership))).astype(int)
-    # The first cell along x starts at the lower corner of its patch.
     first_width = np.full(patches, np.inf)
     starts_patch = np.isclose(
         cell_low[:, 0], low[membership, 0], rtol=0.0, atol=1.0e-9 * size[membership, 0]
@@ -107,7 +101,6 @@ def patch_boxes(
 
 
 def label_colours(labels: np.ndarray) -> np.ndarray:
-    """Returns one colour per cell from a categorical colour map over the label values."""
     values = labels.astype(int)
     number_of_labels = int(values.max()) + 1 if len(values) else 1
     colormap = matplotlib.colormaps["tab20" if number_of_labels > 10 else "tab10"]
@@ -117,7 +110,6 @@ def label_colours(labels: np.ndarray) -> np.ndarray:
 def render_curve(
     snapshot: MeshSnapshot, title: str, output: Path, dpi: int = 300
 ) -> dict:
-    """Draws the patches coloured by subdomain and joins the patch centres along the curve."""
     polygons = cell_polygons(snapshot)
     if len(polygons) == 0:
         raise ValueError(
@@ -150,7 +142,6 @@ def render_curve(
         linewidth=0.9,
         solid_joinstyle="round",
     )
-    # A circle marks the first patch of the curve and a square the last one.
     axes.scatter(*centres[0], color="black", marker="o", s=24, zorder=3)
     axes.scatter(*centres[-1], color="black", marker="s", s=24, zorder=3)
     axes.set_xlim(low[:, 0].min(), (low[:, 0] + size[:, 0]).max())
@@ -191,13 +182,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Solver name (searched below the working directory), index or snapshot file, or output directory",
     )
     parser.add_argument(
-        "--step", type=int, default=-1, help="Snapshot index (default: last)"
+        "--step",
+        type=int,
+        default=-1,
+        help="Snapshot index to render (default: last)",
     )
     parser.add_argument(
         "--output-dir", default=".", help="Output directory of the image (default: .)"
     )
     parser.add_argument(
-        "--dpi", type=int, default=300, help="DPI of raster outputs (default: 300)"
+        "--dpi",
+        type=int,
+        default=300,
+        help="Resolution in dots per inch (default: 300)",
     )
     return parser
 

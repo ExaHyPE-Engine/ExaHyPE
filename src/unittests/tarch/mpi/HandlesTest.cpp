@@ -11,10 +11,6 @@
 namespace {
   constexpr int ValuesPerRecord = 2;
 
-  /**
-   * Sums the first values and keeps the maximum of the second values of every record. The
-   * parameter types follow MPI_User_function.
-   */
   void reduceRecords(
     void*                          incoming,
     void*                          accumulating,
@@ -54,11 +50,11 @@ UNIT_TEST("A split by parity numbers the ranks of each half by their global orde
   }
 }
 
-UNIT_TEST("A split returns MPI_COMM_NULL to a rank whose colour is MPI_UNDEFINED") {
+UNIT_TEST("A split returns the null communicator to a rank with the undefined colour") {
   GIVEN("The rank of this process") {
     const auto& rank = tarch::mpi::Rank::getInstance();
 
-    WHEN("The global master splits off a communicator of its own and every other rank passes MPI_UNDEFINED") {
+    WHEN("The global master splits off a communicator of its own and every other rank passes the undefined colour") {
       MPI_Comm master = MPI_COMM_NULL;
       tarch::mpi::splitCommunicator(
         rank.getCommunicator(),
@@ -113,7 +109,7 @@ UNIT_TEST("The communicator returns the tag upper bound as an attribute of at le
   GIVEN("The communicator of this process") {
     const MPI_Comm communicator = tarch::mpi::Rank::getInstance().getCommunicator();
 
-    WHEN("The rank reads the attribute MPI_TAG_UB") {
+    WHEN("The rank reads the attribute of the tag upper bound") {
       int* tagUpperBound = nullptr;
       int  found         = 0;
       tarch::mpi::getAttribute(communicator, MPI_TAG_UB, static_cast<void*>(&tagUpperBound), &found);
@@ -127,17 +123,17 @@ UNIT_TEST("The communicator returns the tag upper bound as an attribute of at le
   }
 }
 
-UNIT_TEST("The function createInfo() returns an info object that takes a key and freeInfo() resets the handle") {
+UNIT_TEST("An info object takes a key and freeing it resets its handle") {
   GIVEN("A null info handle") {
     MPI_Info info = MPI_INFO_NULL;
 
-    WHEN("The function createInfo() creates an info object, setInfo() sets a key and freeInfo() frees the object") {
+    WHEN("The test creates an info object, sets a key and frees the object") {
       tarch::mpi::createInfo(&info);
       const bool isCreated = info != MPI_INFO_NULL;
       tarch::mpi::setInfo(info, "cb_nodes", "1");
       tarch::mpi::freeInfo(&info);
 
-      THEN("The handle differs from MPI_INFO_NULL until freeInfo() resets it to MPI_INFO_NULL") {
+      THEN("The handle differs from the null handle until the free resets it to the null handle") {
         VALIDATE(isCreated);
         VALIDATE(info == MPI_INFO_NULL);
       }

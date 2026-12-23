@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the nodal Lagrange bases on the Gauss-Legendre and the Gauss-Lobatto points."""
+
 from abc import abstractmethod
 
 import mpmath as mp
@@ -26,14 +28,11 @@ class LagrangeBasis:
 
     @abstractmethod
     def init_dictionary_with_default_parameters(self, dictionary):
-        assert False, "A DG basis must provide its default parameters"
+        assert False, "Expected the default parameters of the DG basis in a subclass"
 
 
 class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
-    """Computes reference operators from a subclass's quadrature.
-
-    The mass matrix is diagonal for Gauss-Legendre nodes and lumped for other bases.
-    """
+    """Computes reference operators from a subclass's quadrature."""
 
     def __init__(self, polynomial_order):
         super().__init__(polynomial_order)
@@ -42,61 +41,51 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
     def __str__(self):
         d = {}
         self.init_dictionary_with_default_parameters(d)
-        return "<{}.{} object>: {}".format(
-            self.__class__.__module__, self.__class__.__name__, d
-        )
+        return f"<{self.__class__.__module__}.{self.__class__.__name__} object>: {d}"
 
     __repr__ = __str__
 
     QuadraturePoints1DDocumentation = r"""
-  Stores the nodal coordinates over the unit interval.
+  Returns the nodal coordinates over the unit interval.
 """
 
     QuadratureWeights1DDocumentation = r"""
-  Stores the integral of each Lagrange polynomial over the unit interval.
+  Returns the integral of each Lagrange polynomial over the unit interval.
 """
 
     MassMatrix1DDocumentation = r"""
-  Stores the reference mass diagonal as quadrature weights.
-  The diagonal is exact for Legendre nodes and lumped for Lobatto nodes.
+  Returns the reference mass diagonal, exact for Legendre nodes and lumped for Lobatto nodes.
 """
 
     StiffnessOperator1DDocumentation = r"""
-  Stores @f$ K_{ij} = w_j \, \partial_x \phi_i(x_j) @f$ over the unit interval.
-  Multiplication by nodal values of f gives @f$ \int_0^1 \partial_x \phi_i \, f \, dx @f$.
+  Returns @f$ K_{ij} = w_j \, \partial_x \phi_i(x_j) @f$ over the unit interval.
 """
 
     BasisFunctionValuesLeft1DDocumentation = r"""
-  Stores each Lagrange polynomial's value at x=0.
-  Reversing the array gives the values at x=1 for symmetric node sets.
+  Returns the value of each Lagrange polynomial at the left endpoint.
 """
 
     InversePicardOperator1DDocumentation = r"""
-  Stores the inverse of @f$ \phi_i(1) \phi_j(1) - K_{ij} @f$, the temporal operator of the
-  ADER-DG predictor, packed row major.
+  Returns the inverse of @f$ \phi_i(1) \phi_j(1) - K_{ij} @f$, the temporal operator of the
+  ADER-DG predictor, in row-major order.
 """
 
     DerivativeOperator1DDocumentation = r"""
-  Maps nodal polynomial values to their derivatives on the unit interval.
+  Returns the operator that maps nodal polynomial values to their derivatives on the unit interval.
 """
 
     def __compute_mass_matrix_diagonal(self):
         return list(self.quadrature_weights)
 
     def __average_with_negated_mirror_entries(self, operator):
-        """Returns the operator with every entry averaged with its negated mirror entry.
-
-        The nodes mirror at the centre of the unit interval and a derivative operator changes its
-        sign under that mirror. The average makes the two entries of a pair exact negatives and
-        the centre entry zero.
-        """
+        """Returns the operator with every entry averaged with its negated mirror entry."""
         dofs_per_axis = self.dofs_per_axis
         quadrature_points = self.quadrature_points
         for node in range(dofs_per_axis):
             assert mp.almosteq(
                 quadrature_points[node] + quadrature_points[dofs_per_axis - 1 - node],
                 1,
-            ), "The nodes of a DG basis must mirror at the centre of the unit interval"
+            ), "Expected the nodes of a DG basis to mirror at the centre of the unit interval"
         last = dofs_per_axis - 1
         return [
             [
@@ -197,12 +186,7 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
 
     @property
     def rounded_quadrature_points(self):
-        """Returns the quadrature points as doubles that mirror exactly at one half.
-
-        Every point at or above one half rounds to the nearest double. Its mirror point is one minus
-        that double without a rounding error. A point minus one half then is the exact negative of
-        its mirror point minus one half.
-        """
+        """Returns the quadrature points as doubles that mirror exactly at one half."""
         points = [float(point) for point in self.quadrature_points]
         last = len(points) - 1
         for node in range(len(points) // 2):
@@ -214,15 +198,15 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
     @property
     @abstractmethod
     def quadrature_points(self):
-        assert False, "A DG basis must provide its quadrature points"
+        assert False, "Expected the quadrature points of the DG basis in a subclass"
 
     @property
     @abstractmethod
     def quadrature_weights(self):
-        assert False, "A DG basis must provide its quadrature weights"
+        assert False, "Expected the quadrature weights of the DG basis in a subclass"
 
     def value1D(self, x, number):
-        """Returns the value of shape function ``number`` at x."""
+        """Returns the value of one shape function at a point."""
         quadrature_points = self.quadrature_points
         numerator = 1.0
         for i in range(0, self.dofs_per_axis):
@@ -237,7 +221,7 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
         return numerator / denominator
 
     def derivative1D(self, x, number):
-        """Returns the derivative of shape function ``number`` at x."""
+        """Returns the derivative of one shape function at a point."""
         quadrature_points = self.quadrature_points
         result = 0.0
         for j in range(0, self.dofs_per_axis):

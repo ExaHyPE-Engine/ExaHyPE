@@ -10,9 +10,6 @@
 namespace {
   using TimeoutPoint = std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<double>>;
 
-  /**
-   * Warns about and aborts a wait on a request that the pending-request table does not track.
-   */
   void reportUntrackedWait(
     const char*                 operation,
     const std::source_location& location,
@@ -34,7 +31,8 @@ namespace {
 
     if (diagnostics.getTimeoutWarning() > std::chrono::seconds(0) and now >= nextWarning) {
       LOG_WARNING(
-        operation << " at " << location.file_name() << ":" << location.line() << " still waits for MPI request"
+        "Detected a long wait in " << operation << " at " << location.file_name() << ":" << location.line()
+                                   << " for an MPI request"
       );
       nextWarning = now + diagnostics.getTimeoutWarning();
     }
@@ -44,9 +42,9 @@ namespace {
       and now - startedWaiting >= diagnostics.getDeadlockTimeout()
     ) {
       std::ostringstream message;
-      message << operation << " at " << location.file_name() << ":" << location.line()
-              << " deadlocked while waiting for MPI request after " << diagnostics.getDeadlockTimeout().count()
-              << " second(s)";
+      message << "Terminated because the wait in " << operation << " at " << location.file_name() << ":"
+              << location.line() << " for an MPI request exceeded the deadlock timeout of "
+              << diagnostics.getDeadlockTimeout().count() << " second(s)";
       diagnostics.plotMessageQueues();
       tarch::terminateWithError(message.str(), tarch::mpi::Diagnostics::DeadlockExitCode, location);
     }
@@ -99,10 +97,6 @@ tarch::mpi::test(MPI_Request* request, int* flag, MPI_Status* status, std::sourc
   return result;
 }
 
-/**
- * Waits for one request in a loop of MPI_Test() calls. A wait that never finishes reports its
- * operation and its partner. The reports need a timeout that a caller has configured.
- */
 int
 tarch::mpi::wait(MPI_Request* request, MPI_Status* status, std::source_location location) {
   int                    flag           = 0;
@@ -113,7 +107,7 @@ tarch::mpi::wait(MPI_Request* request, MPI_Status* status, std::source_location 
   while (not flag) {
     tarch::mpi::test(request, &flag, status, location);
     if (not flag) {
-      // The timeout check costs more than the request test and runs on the stride of the pacing.
+      // Checks the timeout on the stride of the pacing, because the check costs more than the request test.
       if (pacing.reportProgressNow()) {
         if (not tarch::mpi::Diagnostics::getInstance().reportRequest(request, "MPI_Wait", location)) {
           reportUntrackedWait("MPI_Wait", location, startedWaiting, nextWarning, waitingStarted);

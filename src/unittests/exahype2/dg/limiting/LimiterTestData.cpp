@@ -15,10 +15,6 @@ namespace {
     return (x - QuadratureNodes[other]) / (QuadratureNodes[node] - QuadratureNodes[other]);
   }
 
-  /**
-   * Overwrites every entry of table and its point mirror with their mean. The generator of the
-   * projection tables does the same. The butterfly projections of the limiter require that symmetry.
-   */
   void averageMirrorPairs(std::vector<double>& table, const int rows, const int columns) {
     ASSERTION(table.size() == static_cast<std::size_t>(rows) * columns, table.size(), rows, columns);
     for (int row = 0; row < rows; row++) {
@@ -38,7 +34,7 @@ exahype2::dg::limiting::unittests::SubcellProjections::SubcellProjections() {
   constexpr int SubcellsPerAxis = StubLayout::SubcellsPerAxis;
   for (int node = 0; node < NodesPerAxis; node++) {
     quadraturePoints[static_cast<std::size_t>(node)] = QuadratureNodes[node];
-    // A node takes the value of the subcell it lies in.
+
     const int subcellOfNode = static_cast<int>(QuadratureNodes[node] * SubcellsPerAxis);
     for (int subcell = 0; subcell < SubcellsPerAxis; subcell++) {
       nodesToSubcells[static_cast<std::size_t>(node) * SubcellsPerAxis + subcell] =

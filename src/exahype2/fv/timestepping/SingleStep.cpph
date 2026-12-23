@@ -6,12 +6,6 @@
 #include "tarch/Assertions.h"
 
 TARGET_DECLARE
-/**
- * Advances one volume of inputPatch into the NumberOfData values of updatedState outside
- * inputPatch and returns the largest wave speed of the update. volume is the linearised index of
- * the volume with the first axis fastest and bit f of boundaryFaces marks face f of the patch on
- * the domain boundary. terms is the ring of the reconstruction or a NoTermRing.
- */
 template <
   typename Reconstruction,
   typename SolverType,
