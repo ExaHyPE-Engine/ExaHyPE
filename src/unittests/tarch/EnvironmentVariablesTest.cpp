@@ -1,11 +1,11 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/EnvironmentVariables.h"
 
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  constexpr const char* VariableName = "PEANO_ENVIRONMENT_VARIABLES_TEST";
+  constexpr const char* VariableName = "EXAHYPE_ENVIRONMENT_VARIABLES_TEST";
 } // namespace
 
 UNIT_TEST("An environment variable returns its latest value") {

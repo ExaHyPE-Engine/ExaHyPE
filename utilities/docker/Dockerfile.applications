@@ -1,10 +1,13 @@
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 ARG IMAGE_PREFIX=ghcr.io/exahype-engine
 ARG EXAHYPE_TAG=latest
 
 FROM ${IMAGE_PREFIX}/exahype:${EXAHYPE_TAG}
 
-COPY applications/ /exahype2/applications
+COPY applications/ /exahype/applications
 
-WORKDIR /exahype2/applications
+WORKDIR /exahype/applications
 
 CMD ["/bin/bash", "-l"]

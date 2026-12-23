@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+template <typename T>
+INLINE_METHOD std::string
+exahype::runner::Format::getNumber(const T& value) {
+  std::ostringstream result;
+  result << value;
+  return result.str();
+}

@@ -1,5 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 set(TARCH_TEST_SOURCES
   tarch/AssertionsTest.cpp
@@ -55,85 +55,85 @@ set(TARCH_TEST_SOURCES
   tarch/testing/UnitTestTest.cpp
 )
 
-set(PEANO4_TEST_SOURCES
-  peano4/CellConnectivityTest.cpp
-  peano4/HaloExchangeTest.cpp
-  peano4/LoopTest.cpp
-  peano4/MigrationExchangeTest.cpp
-  peano4/RefinementRequestTest.cpp
-  peano4/SpacetreeTest.cpp
-  peano4/TestGrids.cpp
+set(PEANO_TEST_SOURCES
+  peano/CellConnectivityTest.cpp
+  peano/HaloExchangeTest.cpp
+  peano/LoopTest.cpp
+  peano/MigrationExchangeTest.cpp
+  peano/RefinementRequestTest.cpp
+  peano/SpacetreeTest.cpp
+  peano/TestGrids.cpp
 
-  peano4/communication/CommunicationManagerTest.cpp
-  peano4/communication/HaloExchangeKernelsTest.cpp
-  peano4/communication/MigrationExchangeKernelsTest.cpp
+  peano/communication/CommunicationManagerTest.cpp
+  peano/communication/HaloExchangeKernelsTest.cpp
+  peano/communication/MigrationExchangeKernelsTest.cpp
 
-  peano4/grid/AutomatonStateTest.cpp
-  peano4/grid/GridVertexTest.cpp
-  peano4/grid/LatticeIndexMapTest.cpp
+  peano/grid/AutomatonStateTest.cpp
+  peano/grid/GridVertexTest.cpp
+  peano/grid/LatticeIndexMapTest.cpp
 
-  peano4/sfc/GrammarTest.cpp
-  peano4/sfc/SpaceFillingCurveTest.cpp
+  peano/sfc/GrammarTest.cpp
+  peano/sfc/SpaceFillingCurveTest.cpp
 
-  peano4/topology/ChunkedTasksTest.cpp
-  peano4/topology/TreeTest.cpp
+  peano/topology/ChunkedTasksTest.cpp
+  peano/topology/TreeTest.cpp
 )
 
-set(EXAHYPE2_TEST_SOURCES
-  exahype2/CurviTest.cpp
-  exahype2/ErrorMeasurementTest.cpp
-  exahype2/LevelJumpsTest.cpp
-  exahype2/MultiresolutionDetailTest.cpp
-  exahype2/RefinementRequestsTest.cpp
-  exahype2/RefinementVotesTest.cpp
-  exahype2/SolverRepositoryTest.cpp
-  exahype2/TimeSteppingTest.cpp
+set(EXAHYPE_TEST_SOURCES
+  exahype/CurviTest.cpp
+  exahype/ErrorMeasurementTest.cpp
+  exahype/LevelJumpsTest.cpp
+  exahype/MultiresolutionDetailTest.cpp
+  exahype/RefinementRequestsTest.cpp
+  exahype/RefinementVotesTest.cpp
+  exahype/SolverRepositoryTest.cpp
+  exahype/TimeSteppingTest.cpp
 
-  exahype2/dg/BasisTest.cpp
-  exahype2/dg/KernelTestData.cpp
-  exahype2/dg/KernelsTest.cpp
-  exahype2/dg/TracingTest.cpp
-  exahype2/dg/TransferTestData.cpp
+  exahype/dg/BasisTest.cpp
+  exahype/dg/KernelTestData.cpp
+  exahype/dg/KernelsTest.cpp
+  exahype/dg/TracingTest.cpp
+  exahype/dg/TransferTestData.cpp
 
-  exahype2/dg/ader/CorrectorTest.cpp
-  exahype2/dg/ader/LinearPredictorTest.cpp
-  exahype2/dg/ader/NonlinearPredictorTest.cpp
-  exahype2/dg/ader/PredictorTest.cpp
-  exahype2/dg/ader/SolverTest.cpp
+  exahype/dg/ader/CorrectorTest.cpp
+  exahype/dg/ader/LinearPredictorTest.cpp
+  exahype/dg/ader/NonlinearPredictorTest.cpp
+  exahype/dg/ader/PredictorTest.cpp
+  exahype/dg/ader/SolverTest.cpp
 
-  exahype2/dg/limiting/DetectorTest.cpp
-  exahype2/dg/limiting/LimiterStatusTest.cpp
-  exahype2/dg/limiting/LimiterTestData.cpp
-  exahype2/dg/limiting/SubcellLimiterTest.cpp
-  exahype2/dg/limiting/SubcellSchemeTest.cpp
+  exahype/dg/limiting/DetectorTest.cpp
+  exahype/dg/limiting/LimiterStatusTest.cpp
+  exahype/dg/limiting/LimiterTestData.cpp
+  exahype/dg/limiting/SubcellLimiterTest.cpp
+  exahype/dg/limiting/SubcellSchemeTest.cpp
 
-  exahype2/dg/rk/SolverTest.cpp
-  exahype2/dg/rk/StagesTest.cpp
+  exahype/dg/rk/SolverTest.cpp
+  exahype/dg/rk/StagesTest.cpp
 
-  exahype2/fv/FiniteVolumeSchemeTest.cpp
-  exahype2/fv/HaloProfileTestData.cpp
-  exahype2/fv/KernelsTest.cpp
-  exahype2/fv/SolverTest.cpp
-  exahype2/fv/TracingTest.cpp
+  exahype/fv/FiniteVolumeSchemeTest.cpp
+  exahype/fv/HaloProfileTestData.cpp
+  exahype/fv/KernelsTest.cpp
+  exahype/fv/SolverTest.cpp
+  exahype/fv/TracingTest.cpp
 
-  exahype2/fv/limiter/SlopeLimiterTest.cpp
+  exahype/fv/limiter/SlopeLimiterTest.cpp
 
-  exahype2/particles/ForcesTest.cpp
-  exahype2/particles/ParticleErrorMeasurementTest.cpp
-  exahype2/particles/ParticleSetTest.cpp
-  exahype2/particles/TrajectoryDatabaseTest.cpp
-  exahype2/particles/TrajectoryRecordingTest.cpp
+  exahype/particles/ForcesTest.cpp
+  exahype/particles/ParticleErrorMeasurementTest.cpp
+  exahype/particles/ParticleSetTest.cpp
+  exahype/particles/TrajectoryDatabaseTest.cpp
+  exahype/particles/TrajectoryRecordingTest.cpp
 
-  exahype2/plotter/FacePlotterTest.cpp
-  exahype2/plotter/ParticlePlotterTest.cpp
-  exahype2/plotter/PatchPlotterTest.cpp
+  exahype/plotter/FacePlotterTest.cpp
+  exahype/plotter/ParticlePlotterTest.cpp
+  exahype/plotter/PatchPlotterTest.cpp
 
-  exahype2/runner/ConsoleTest.cpp
-  exahype2/runner/RunnerTest.cpp
-  exahype2/runner/RuntimeParametersTest.cpp
-  exahype2/runner/StatisticsTest.cpp
+  exahype/runner/ConsoleTest.cpp
+  exahype/runner/RunnerTest.cpp
+  exahype/runner/RuntimeParametersTest.cpp
+  exahype/runner/StatisticsTest.cpp
 
-  exahype2/terms/TermsTest.cpp
+  exahype/terms/TermsTest.cpp
 )
 
 set(GPU_TEST_SOURCES
@@ -143,46 +143,46 @@ set(GPU_TEST_SOURCES
   tarch/accelerator/ScratchTest.cpp
   tarch/la/FixedPointSumTest.cpp
 
-  peano4/CellConnectivityTest.cpp
-  peano4/HaloExchangeTest.cpp
-  peano4/MigrationExchangeTest.cpp
-  peano4/communication/HaloExchangeKernelsTest.cpp
-  peano4/communication/MigrationExchangeKernelsTest.cpp
+  peano/CellConnectivityTest.cpp
+  peano/HaloExchangeTest.cpp
+  peano/MigrationExchangeTest.cpp
+  peano/communication/HaloExchangeKernelsTest.cpp
+  peano/communication/MigrationExchangeKernelsTest.cpp
 
-  exahype2/ErrorMeasurementTest.cpp
-  exahype2/LevelJumpsTest.cpp
-  exahype2/MultiresolutionDetailTest.cpp
-  exahype2/RefinementVotesTest.cpp
-  exahype2/dg/BasisTest.cpp
-  exahype2/dg/KernelsTest.cpp
-  exahype2/dg/TracingTest.cpp
-  exahype2/dg/ader/LinearPredictorTest.cpp
-  exahype2/dg/ader/NonlinearPredictorTest.cpp
-  exahype2/dg/ader/SolverTest.cpp
-  exahype2/dg/limiting/DetectorTest.cpp
-  exahype2/dg/limiting/SubcellLimiterTest.cpp
-  exahype2/dg/limiting/SubcellSchemeTest.cpp
-  exahype2/dg/rk/SolverTest.cpp
-  exahype2/dg/rk/StagesTest.cpp
-  exahype2/fv/FiniteVolumeSchemeTest.cpp
-  exahype2/fv/SolverTest.cpp
-  exahype2/fv/TracingTest.cpp
-  exahype2/particles/ParticleErrorMeasurementTest.cpp
-  exahype2/particles/ParticleSetTest.cpp
-  exahype2/particles/TrajectoryRecordingTest.cpp
-  exahype2/plotter/ParticlePlotterTest.cpp
+  exahype/ErrorMeasurementTest.cpp
+  exahype/LevelJumpsTest.cpp
+  exahype/MultiresolutionDetailTest.cpp
+  exahype/RefinementVotesTest.cpp
+  exahype/dg/BasisTest.cpp
+  exahype/dg/KernelsTest.cpp
+  exahype/dg/TracingTest.cpp
+  exahype/dg/ader/LinearPredictorTest.cpp
+  exahype/dg/ader/NonlinearPredictorTest.cpp
+  exahype/dg/ader/SolverTest.cpp
+  exahype/dg/limiting/DetectorTest.cpp
+  exahype/dg/limiting/SubcellLimiterTest.cpp
+  exahype/dg/limiting/SubcellSchemeTest.cpp
+  exahype/dg/rk/SolverTest.cpp
+  exahype/dg/rk/StagesTest.cpp
+  exahype/fv/FiniteVolumeSchemeTest.cpp
+  exahype/fv/SolverTest.cpp
+  exahype/fv/TracingTest.cpp
+  exahype/particles/ParticleErrorMeasurementTest.cpp
+  exahype/particles/ParticleSetTest.cpp
+  exahype/particles/TrajectoryRecordingTest.cpp
+  exahype/plotter/ParticlePlotterTest.cpp
 )
-if(_peano_gpu_backend STREQUAL "cuda")
+if(_exahype_gpu_backend STREQUAL "cuda")
   list(APPEND TARCH_TEST_SOURCES tarch/accelerator/cuda/ReductionTest.cpp)
   set_source_files_properties(tarch/accelerator/cuda/ReductionTest.cpp ${GPU_TEST_SOURCES} PROPERTIES LANGUAGE CUDA)
-elseif(_peano_gpu_backend STREQUAL "hip")
+elseif(_exahype_gpu_backend STREQUAL "hip")
   list(APPEND TARCH_TEST_SOURCES tarch/accelerator/hip/ReductionTest.cpp)
   set_source_files_properties(tarch/accelerator/hip/ReductionTest.cpp ${GPU_TEST_SOURCES} PROPERTIES LANGUAGE HIP)
-elseif(_peano_gpu_backend STREQUAL "sycl")
+elseif(_exahype_gpu_backend STREQUAL "sycl")
   list(APPEND TARCH_TEST_SOURCES tarch/accelerator/sycl/ReductionTest.cpp)
-elseif(_peano_gpu_backend STREQUAL "kokkos")
+elseif(_exahype_gpu_backend STREQUAL "kokkos")
   list(APPEND TARCH_TEST_SOURCES tarch/accelerator/kokkos/ReductionTest.cpp)
-elseif(_peano_gpu_backend STREQUAL "ompt")
+elseif(_exahype_gpu_backend STREQUAL "ompt")
   list(APPEND TARCH_TEST_SOURCES tarch/accelerator/ompt/ReductionTest.cpp)
 endif()
 
@@ -206,7 +206,7 @@ foreach(candidate_ranks 4 3 2)
 endforeach()
 
 foreach(mode IN LISTS SUPPORTED_BUILD_TYPES)
-  peano_add_target(
+  exahype_add_target(
     TYPE            OBJECT_LIBRARY
     NAME            TarchUnitTests${mode}
     MODE            ${mode}
@@ -218,17 +218,17 @@ foreach(mode IN LISTS SUPPORTED_BUILD_TYPES)
   foreach(dimensions IN LISTS SUPPORTED_DIMENSIONS)
     set(target "UnitTests${mode}${dimensions}D")
 
-    peano_add_target(
+    exahype_add_target(
       TYPE            EXECUTABLE
       NAME            ${target}
       MODE            ${mode}
       DIMENSION       ${dimensions}
-      SOURCES         Main.cpp ${PEANO4_TEST_SOURCES} ${EXAHYPE2_TEST_SOURCES}
+      SOURCES         Main.cpp ${PEANO_TEST_SOURCES} ${EXAHYPE_TEST_SOURCES}
       LINK_LIBRARIES  TarchUnitTests${mode} ExaHyPE${mode}${dimensions}D
       NO_INSTALL
     )
 
-    foreach(library IN ITEMS tarch peano4 exahype2)
+    foreach(library IN ITEMS tarch peano exahype)
       set(test "${target}-${library}")
       set(test_working_directory "${CMAKE_CURRENT_BINARY_DIR}/${test}")
       file(MAKE_DIRECTORY "${test_working_directory}")

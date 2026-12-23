@@ -1,11 +1,11 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/accelerator.h"
 #include "tarch/la/Vector.h"
 
-namespace applications::exahype2::exaskred::shallowwater {
+namespace applications::exaskred::shallowwater {
   template <typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD T regularisedVelocity(
     const T      waterHeight,
@@ -50,6 +50,6 @@ namespace applications::exahype2::exaskred::shallowwater {
     const double                                 minimumWaterHeight,
     T* const NOALIAS                             BTimesDeltaQ
   );
-} // namespace applications::exahype2::exaskred::shallowwater
+} // namespace applications::exaskred::shallowwater
 
 #include "ShallowWater.cpph"

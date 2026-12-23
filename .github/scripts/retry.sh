@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Repeats a failed command once a minute for up to an hour, so a job survives a short outage of a service.
 # Usage: bash .github/scripts/retry.sh [--stdin <variable>] <command> [<argument>...]
 

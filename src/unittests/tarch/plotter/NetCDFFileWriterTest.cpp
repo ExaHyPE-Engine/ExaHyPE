@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/plotter/NetCDFFileWriter.h"
 
 #include "tarch/mpi/Collectives.h"
@@ -8,7 +8,7 @@
 #include "tarch/testing/UnitTest.h"
 #include "unittests/tarch/plotter/Meshes.h"
 
-#ifdef PEANO_WITH_NETCDF
+#ifdef EXAHYPE_WITH_NETCDF
 
 #include <netcdf.h>
 

@@ -1,0 +1,5 @@
+The origin and license of this file have not been verified yet.
+
+The ExaHyPE Team is clarifying who holds the rights to this file and under which
+terms it may be used. Until then, do not assume that it is covered by the
+ExaHyPE license and do not redistribute it separately from ExaHyPE.

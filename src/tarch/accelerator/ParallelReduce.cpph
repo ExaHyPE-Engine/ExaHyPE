@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 namespace tarch::accelerator {
   /**
@@ -108,7 +108,7 @@ namespace tarch::accelerator {
         const Functor&   functor,
         ValueType* const partialValues
       ) {
-#if defined(PEANO_OPENMP_TASKLOOP_SUPPORTED)
+#if defined(EXAHYPE_OPENMP_TASKLOOP_SUPPORTED)
         const auto numberOfTaskItems = static_cast<unsigned long>(numberOfTasks);
 #pragma omp taskloop default(none) num_tasks(numberOfTasks) \
   firstprivate(numberOfTasks, numberOfTaskItems, numberOfBlocks, rangeSize) shared(functor, partialValues)

@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 domain_size = 1.0
 size = [domain_size, domain_size, domain_size]
@@ -66,8 +66,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["applications", "exahype2", "exagrype"],
+project = exahype.Project(
+    namespace=["applications", "exagrype"],
     project_name="GaugeWave",
     dimensions=3,
     offset=offset,
@@ -99,30 +99,30 @@ unknowns = {
 }
 
 if args.solver == "fv":
-    solver = exahype2.fv.Solver(
+    solver = exahype.fv.Solver(
         name="CCZ4Solver",
         patch_size=args.degrees_of_freedom,
         unknowns=unknowns,
         auxiliary_variables=0,
-        time_stepping=exahype2.TimeStepping.Adaptive(0.1),
-        scheme=exahype2.fv.Godunov(),
+        time_stepping=exahype.TimeStepping.Adaptive(0.1),
+        scheme=exahype.fv.Godunov(),
     )
 elif args.solver == "aderdg":
-    solver = exahype2.dg.ader.Solver(
+    solver = exahype.dg.ader.Solver(
         name="CCZ4Solver",
         order=args.degrees_of_freedom - 1,
         unknowns=unknowns,
         auxiliary_variables=0,
-        time_stepping=exahype2.TimeStepping.Adaptive(0.1),
+        time_stepping=exahype.TimeStepping.Adaptive(0.1),
     )
 else:
-    solver = exahype2.dg.rk.Solver(
+    solver = exahype.dg.rk.Solver(
         name="CCZ4Solver",
         rk_order=min(args.degrees_of_freedom - 1, 4),
         dg_order=args.degrees_of_freedom - 1,
         unknowns=unknowns,
         auxiliary_variables=0,
-        time_stepping=exahype2.TimeStepping.Adaptive(0.1),
+        time_stepping=exahype.TimeStepping.Adaptive(0.1),
     )
 
 solver.set_pde_terms(

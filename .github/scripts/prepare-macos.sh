@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Installs the build tools, libraries and Python packages of the CI jobs on a macOS runner, because these jobs run outside our images.
 # Usage: bash .github/scripts/prepare-macos.sh
 

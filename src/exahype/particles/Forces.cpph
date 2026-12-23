@@ -1,0 +1,142 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+#include "tarch/la/Scalar.h"
+#include "tarch/la/ScalarOperations.h"
+#include "tarch/la/VectorOperations.h"
+
+TARGET_DECLARE
+INLINE_METHOD GPU_CALLABLE_METHOD bool
+exahype::particles::Forces::enables(const exahype::particles::ForceType force) const {
+  return (forceMethod & static_cast<int>(force)) == static_cast<int>(force);
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD double
+exahype::particles::getMass(const exahype::particles::Particle& particle) {
+  return particle.getData(exahype::particles::ParticleMassAttribute);
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD double
+exahype::particles::getRadius(const exahype::particles::Particle& particle) {
+  return particle.getData(exahype::particles::ParticleRadiusAttribute);
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD double
+exahype::particles::getFluidDensity(const exahype::particles::Particle& particle) {
+  return particle.getData(exahype::particles::FluidDensityAttribute);
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+exahype::particles::getFluidVelocity(const exahype::particles::Particle& particle) {
+  tarch::la::Vector<DIMENSIONS, double> velocity;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    velocity(axis) = particle.getData(exahype::particles::FluidVelocityAttribute + axis);
+  }
+  return velocity;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+exahype::particles::getVelocity(const exahype::particles::Particle& particle) {
+  tarch::la::Vector<DIMENSIONS, double> velocity;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    velocity(axis) = particle.getData(exahype::particles::ParticleVelocityAttribute + axis);
+  }
+  return velocity;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+exahype::particles::getAcceleration(const exahype::particles::Particle& particle) {
+  tarch::la::Vector<DIMENSIONS, double> acceleration;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    acceleration(axis) = particle.getData(exahype::particles::ParticleAccelerationAttribute + axis);
+  }
+  return acceleration;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype::particles::setVelocity(
+  exahype::particles::Particle&               particle,
+  const tarch::la::Vector<DIMENSIONS, double>& velocity
+) {
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    particle.setData(exahype::particles::ParticleVelocityAttribute + axis, velocity(axis));
+  }
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype::particles::setAcceleration(
+  exahype::particles::Particle&               particle,
+  const tarch::la::Vector<DIMENSIONS, double>& acceleration
+) {
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    particle.setData(exahype::particles::ParticleAccelerationAttribute + axis, acceleration(axis));
+  }
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD exahype::particles::State
+exahype::particles::getState(const exahype::particles::Particle& particle) {
+  exahype::particles::State state;
+  state.position     = particle.getX();
+  state.velocity     = exahype::particles::getVelocity(particle);
+  state.acceleration = exahype::particles::getAcceleration(particle);
+  return state;
+}
+
+/**
+ * Writes the velocity and the acceleration of state. The caller sets the position.
+ */
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype::particles::setState(exahype::particles::Particle& particle, const exahype::particles::State& state) {
+  exahype::particles::setVelocity(particle, state.velocity);
+  exahype::particles::setAcceleration(particle, state.acceleration);
+}
+
+/**
+ * Writes the acceleration of the enabled forces at position into particle. A particle without mass
+ * is a tracer with zero acceleration.
+ */
+INLINE_METHOD GPU_CALLABLE_METHOD void
+exahype::particles::applyForces(
+  exahype::particles::Particle&               particle,
+  const tarch::la::Vector<DIMENSIONS, double>& position,
+  const exahype::particles::Forces&           forces,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainWidth
+) {
+  const double mass = exahype::particles::getMass(particle);
+  if (tarch::la::smallerEquals(mass, 0.0)) {
+    exahype::particles::setAcceleration(particle, tarch::la::Vector<DIMENSIONS, double>(0.0));
+    return;
+  }
+
+  tarch::la::Vector<DIMENSIONS, double> totalForce(0.0);
+  if (forces.enables(exahype::particles::ForceType::CentralGravity)) {
+    tarch::la::Vector<DIMENSIONS, double> distanceVector;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      distanceVector(axis) = position(axis) - (domainOffset(axis) + domainWidth(axis) / 2.0);
+    }
+    const double distance       = tarch::la::norm2(distanceVector);
+    const double forceMagnitude = mass * forces.gravitationalParameter / (distance * distance);
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      totalForce(axis) += -forceMagnitude * distanceVector(axis) / distance;
+    }
+  }
+  if (forces.enables(exahype::particles::ForceType::Buoyancy)) {
+    const double radius = exahype::particles::getRadius(particle);
+    const double volume = (4.0 / 3.0) * tarch::la::PI * radius * radius * radius;
+    totalForce(DIMENSIONS - 1) += exahype::particles::getFluidDensity(particle) * volume * forces.gravityMagnitude;
+  }
+  if (forces.enables(exahype::particles::ForceType::StokesDrag)) {
+    const double radius         = exahype::particles::getRadius(particle);
+    const double relaxationTime = mass / (6.0 * tarch::la::PI * forces.dynamicViscosity * radius + 1e-12);
+    const tarch::la::Vector<DIMENSIONS, double> relativeVelocity =
+      exahype::particles::getVelocity(particle) - exahype::particles::getFluidVelocity(particle);
+    totalForce += -(mass / relaxationTime) * relativeVelocity;
+  }
+  if (forces.enables(exahype::particles::ForceType::ConstantGravity)) {
+    totalForce(DIMENSIONS - 1) += -mass * forces.gravityMagnitude;
+  }
+
+  exahype::particles::setAcceleration(particle, totalForce / mass);
+}
+TARGET_DECLARE_END

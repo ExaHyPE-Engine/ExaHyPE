@@ -1,8 +1,8 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "DevicePropertiesCache.h"
 
-#if defined(PEANO_WITH_GPU_BACKEND_HIP)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_HIP)
 
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/hip/ErrorCheck.h"

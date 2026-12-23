@@ -1,7 +1,7 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
-namespace applications::exahype2::exaskred::riemann {
+namespace applications::exaskred::riemann {
   namespace {
     constexpr int    NewtonIterations     = 1;
     constexpr double NewtonTolerance      = 1e-5;
@@ -893,4 +893,4 @@ namespace applications::exahype2::exaskred::riemann {
 
     return std::max(std::abs(waveSpeeds[0]), std::max(std::abs(waveSpeeds[1]), std::abs(waveSpeeds[2])));
   }
-} // namespace applications::exahype2::exaskred::riemann
+} // namespace applications::exaskred::riemann

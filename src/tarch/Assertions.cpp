@@ -1,8 +1,8 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "Assertions.h"
 
-#if PEANO_ASSERTIONS
+#if EXAHYPE_ASSERTIONS
 #include "tarch/Termination.h"
 
 void

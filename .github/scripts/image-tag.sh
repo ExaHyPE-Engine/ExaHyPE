@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Prints a tag that hashes the files of an image and the tag of its parent, so a change of either one leads to a new image.
 # Usage: bash .github/scripts/image-tag.sh <image> [<Git reference, HEAD by default>]
 

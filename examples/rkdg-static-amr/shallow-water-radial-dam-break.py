@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -32,8 +32,8 @@ args = parse_arguments()
 
 order = args.degrees_of_freedom - 1
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "rkdg"],
+project = exahype.Project(
+    namespace=["examples", "rkdg"],
     project_name="ShallowWaterRadialDamBreak",
     dimensions=2,
     size=[1.0, 1.0, 1.0],
@@ -48,14 +48,14 @@ project = exahype2.Project(
 if project.dimensions != 2:
     raise ValueError("The RKDG static AMR dam break test runs in 2D only")
 
-solver = exahype2.dg.rk.Solver(
+solver = exahype.dg.rk.Solver(
     name="RKDGSolver",
     rk_order=2,
     dg_order=order,
     unknowns=4,
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.8),
-    basis=exahype2.dg.GaussLegendre,
+    time_stepping=exahype.TimeStepping.Adaptive(0.8),
+    basis=exahype.dg.GaussLegendre,
 )
 
 solver.set_pde_terms(
@@ -78,12 +78,12 @@ solver.set_pde_terms(
   Qoutside[3] = r < 0.1 ? 0.0 : 0.05;
 """,
     refinement_criterion="""
-  auto result = ::exahype2::RefinementCommand::Keep;
+  auto result = ::exahype::RefinementCommand::Keep;
   const double firstSquare  = (x[0] - 0.5) * (x[0] - 0.5);
   const double secondSquare = (x[1] - 0.5) * (x[1] - 0.5);
   const double r            = std::sqrt(firstSquare + secondSquare);
   if (r < 0.2) {
-    result = ::exahype2::RefinementCommand::Refine;
+    result = ::exahype::RefinementCommand::Refine;
   }
   return result;
 """,

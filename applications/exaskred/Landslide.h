@@ -1,11 +1,11 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/accelerator.h"
 #include "tarch/la/Vector.h"
 
-namespace applications::exahype2::exaskred::landslide {
+namespace applications::exaskred::landslide {
   /**
    * Material and coupling constants of the landslide layer, built from the generated constants of a
    * scenario.
@@ -26,43 +26,43 @@ namespace applications::exahype2::exaskred::landslide {
   INLINE_METHOD GPU_CALLABLE_METHOD void sanitiseDryState(
     const T* const NOALIAS                                      QIn,
     T* const NOALIAS                                            QOut,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   INLINE_METHOD GPU_CALLABLE_METHOD double getSubmergedGravity(
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isSubmergedByBathymetry(
     const T* const NOALIAS                                      Q,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveGravity(
     const T* const NOALIAS                                      Q,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getInterfaceEffectiveGravity(
     const T* const NOALIAS                                      QL,
     const T* const NOALIAS                                      QR,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
     const T* const NOALIAS                                      Q,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const bool                                                  submerged
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
     const T* const NOALIAS                                      Q,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
@@ -73,7 +73,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                gravity,
     T* const NOALIAS                                            F
   );
@@ -86,7 +86,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     T* const NOALIAS                                            F
   );
 
@@ -98,7 +98,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                gravity
   );
 
@@ -110,7 +110,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
@@ -121,7 +121,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                gravity,
     const bool                                                  submerged,
     const double                                                sourceEigenvalueScaling
@@ -135,7 +135,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                sourceEigenvalueScaling
   );
 
@@ -148,7 +148,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                gravity,
     T* const NOALIAS                                            BTimesDeltaQ
   );
@@ -162,7 +162,7 @@ namespace applications::exahype2::exaskred::landslide {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     T* const NOALIAS                                            BTimesDeltaQ
   );
 
@@ -174,7 +174,7 @@ namespace applications::exahype2::exaskred::landslide {
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     const double                                                t,
     const double                                                dt,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                gravity,
     const bool                                                  submerged,
     T* const NOALIAS                                            S
@@ -188,9 +188,9 @@ namespace applications::exahype2::exaskred::landslide {
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     const double                                                t,
     const double                                                dt,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     T* const NOALIAS                                            S
   );
-} // namespace applications::exahype2::exaskred::landslide
+} // namespace applications::exaskred::landslide
 
 #include "Landslide.cpph"

@@ -1,10 +1,10 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
 from pathlib import Path
 
-import exahype2
+import exahype
 
 """
 This is a convergence test for time integration methods in particle tracing using orbital mechanics.
@@ -55,8 +55,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name=".",
     dimensions=2,
     size=[3.0, 3.0, 3.0],
@@ -125,13 +125,13 @@ analytical_solution = """
   solution[9] = mass; // m
 """
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns=2,
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
+    scheme=exahype.fv.Godunov(),
 )
 
 fv_solver.set_pde_terms(
@@ -169,7 +169,7 @@ tracer_particles.insert_with_data(
 
 fv_solver.trace(
     tracer_particles,
-    forces=exahype2.particles.Forces(
+    forces=exahype.particles.Forces(
         integration_scheme=integration_schemes[args.integration],
         force_method="1",  # Central gravitational force towards the centre of the domain
         interpolation_scheme=interpolation_methods[args.interpolation],

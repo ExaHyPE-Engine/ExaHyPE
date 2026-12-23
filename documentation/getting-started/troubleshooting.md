@@ -5,16 +5,16 @@ problem? Open an [issue](https://github.com/ExaHyPE-Engine/ExaHyPE/issues).
 
 ## Building the Libraries
 
-**CMake warns `Disabling PEANO_WITH_HDF5 because CMake cannot find an HDF5 installation`.**
+**CMake warns `Disabling EXAHYPE_WITH_HDF5 because CMake cannot find an HDF5 installation`.**
 
 You can still build, but without HDF5 output, and the option stays off in the CMake cache. Install
 HDF5 with parallel I/O, tell CMake where it is and switch the option on again:
 
 ```bash
-cmake .. -DPEANO_WITH_HDF5=ON -DHDF5_ROOT=/path/to/hdf5
+cmake .. -DEXAHYPE_WITH_HDF5=ON -DHDF5_ROOT=/path/to/hdf5
 ```
 
-**CMake stops with `Cannot offload with PEANO_WITH_GPU_BACKEND=ompt and GNU`.**
+**CMake stops with `Cannot offload with EXAHYPE_WITH_GPU_BACKEND=ompt and GNU`.**
 
 Use Clang, the NVIDIA HPC SDK or the Intel compiler for the OpenMP target backend, for example with
 `-DCMAKE_CXX_COMPILER=clang++`.
@@ -34,8 +34,8 @@ cmake --build . --target ExaHyPERelease2D --parallel 8
 
 Clang takes the standard library from a GCC installation, and so do the Intel and AMD compilers. Run
 `clang++ -v` to see which one. To pick a newer one, add
-`--gcc-install-dir=/path/to/gcc/lib/gcc/x86_64-linux-gnu/14` to `PEANO_EXTRA_CXX_FLAGS` and
-`PEANO_EXTRA_LINK_FLAGS`. On a module system, load the newer GCC module after the compiler module.
+`--gcc-install-dir=/path/to/gcc/lib/gcc/x86_64-linux-gnu/14` to `EXAHYPE_EXTRA_CXX_FLAGS` and
+`EXAHYPE_EXTRA_LINK_FLAGS`. On a module system, load the newer GCC module after the compiler module.
 
 **Intel MPI calls the wrong compiler.**
 
@@ -74,7 +74,7 @@ aborts under ExaHyPE's task graph.
 
 The archive ships neither `libLLVM.so` nor `LLVMgold.so`. Build AdaptiveCpp with
 `ACPP_COMPILER_FEATURE_PROFILE=minimal` and link ExaHyPE with
-`-DPEANO_EXTRA_LINK_FLAGS=-fuse-ld=lld`.
+`-DEXAHYPE_EXTRA_LINK_FLAGS=-fuse-ld=lld`.
 
 **An Intel GPU does not initialise.**
 
@@ -83,7 +83,7 @@ Use an older oneAPI on such nodes.
 
 ## Building an Application
 
-**Python stops with `ModuleNotFoundError: No module named 'exahype2'`.**
+**Python stops with `ModuleNotFoundError: No module named 'exahype'`.**
 
 Activate the virtual environment that you created during the [Installation](installation.md), or
 add the folder `api` of the checkout to the search path:
@@ -92,16 +92,16 @@ add the folder `api` of the checkout to the search path:
 export PYTHONPATH=/path/to/ExaHyPE/api
 ```
 
-**The script stops with `Terminated because a CMake build directory with the file 'PeanoConfig.cmake' cannot be found`.**
+**The script stops with `Terminated because a CMake build directory with the file 'ExaHyPEConfig.cmake' cannot be found`.**
 
 Is your script outside the checkout? Point it to the build directory of the libraries:
 
 ```bash
-export PEANO_BUILD_DIR=/path/to/ExaHyPE/build
+export EXAHYPE_BUILD_DIR=/path/to/ExaHyPE/build
 ```
 
-Do you see `Terminated because the file '<path>/PeanoConfig.cmake' cannot be found` instead? Then
-`PEANO_BUILD_DIR` points to a folder that CMake has not configured. Correct the path. For the
+Do you see `Terminated because the file '<path>/ExaHyPEConfig.cmake' cannot be found` instead? Then
+`EXAHYPE_BUILD_DIR` points to a folder that CMake has not configured. Correct the path. For the
 details, see [Select a Build Directory](installation.md#select-a-build-directory).
 
 **The script stops with `ninja: error: '.../libExaHyPEAsserts2D.a', needed by '.../ExaHyPE', missing`.**
@@ -134,7 +134,7 @@ Open it to find the cells where it happened, then check these points:
 - Does your maximum eigenvalue bound every wave speed of your PDE?
 - Does your initial condition set every variable, the auxiliary variables included?
 - Do your boundary conditions set every variable of the outer state?
-- Is the factor of `exahype2.TimeStepping.Adaptive` too large? Most finite-volume examples use 0.5.
+- Is the factor of `exahype.TimeStepping.Adaptive` too large? Most finite-volume examples use 0.5.
 
 Do you see `Terminated because the maximum eigenvalue is not finite or negative in a cell` instead? Then
 your solution or your maximum eigenvalue became invalid, for example NaN. Check the same points.
@@ -144,7 +144,7 @@ cells where the new solution is unphysical or oscillates, and recomputes them wi
 scheme on subcells:
 
 ```python
-solver.add_subcell_limiter(exahype2.fv.Godunov(), number_of_dmp_observables=1)
+solver.add_subcell_limiter(exahype.fv.Godunov(), number_of_dmp_observables=1)
 solver.set_pde_terms(physical_admissibility=True, dmp_observables=True)
 ```
 
@@ -159,7 +159,7 @@ You only get them from a `Debug` build, and only if you ask for them. Build your
 `--build-mode Debug` and switch them on at run time:
 
 ```bash
-PEANO_LOG_DEBUG=1 ./ExaHyPE
+EXAHYPE_LOG_DEBUG=1 ./ExaHyPE
 ```
 
 To select the messages of single components, read

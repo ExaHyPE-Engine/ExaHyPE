@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
 from FWave import fWave
@@ -7,7 +7,7 @@ from PDE import flux
 from PDE import max_eigenvalue
 from PDE import source_term
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -275,8 +275,8 @@ reconstruction = calculate_pressure + compute_usq + """
   }
 """
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="IsothermalStratification",
     dimensions=2,
     size=[40_000, 40_000, 40_000],
@@ -291,13 +291,13 @@ project = exahype2.Project(
 if project.dimensions != 2:
     raise ValueError("The isothermal stratification test runs in 2D only")
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.MUSCLHancock(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
+    scheme=exahype.fv.MUSCLHancock(),
 )
 
 # The f-wave face solver includes gravity. MUSCL-Hancock also needs the

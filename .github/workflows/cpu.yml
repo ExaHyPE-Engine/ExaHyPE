@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 name: CPU
 
 on:
@@ -81,7 +84,7 @@ jobs:
       mode: ${{ matrix.mode }}
       curve: ${{ matrix.toolchain.curve }}
       cmake-options: >-
-        -DPEANO_WITH_CPU_ARCH=${{ matrix.toolchain.arch }} -DPEANO_WITH_FPE=${{ matrix.toolchain.fpe }}
+        -DEXAHYPE_WITH_CPU_ARCH=${{ matrix.toolchain.arch }} -DEXAHYPE_WITH_FPE=${{ matrix.toolchain.fpe }}
         ${{ matrix.toolchain.cmake-options || '' }}
       environment: ${{ matrix.toolchain.environment || '' }}
       build-only: false

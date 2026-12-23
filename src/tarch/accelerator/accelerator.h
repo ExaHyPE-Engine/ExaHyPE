@@ -1,27 +1,27 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/accelerator/Device.h"
 #include "tarch/accelerator/MemoryLocation.h"
 
-#if defined(PEANO_WITH_GPU_BACKEND_KOKKOS)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_KOKKOS)
 #include "tarch/accelerator/kokkos/Abort.h"
-#elif defined(PEANO_WITH_GPU_BACKEND_CUDA)
+#elif defined(EXAHYPE_WITH_GPU_BACKEND_CUDA)
 #include "tarch/accelerator/cuda/Abort.h"
-#elif defined(PEANO_WITH_GPU_BACKEND_HIP)
+#elif defined(EXAHYPE_WITH_GPU_BACKEND_HIP)
 #include "tarch/accelerator/hip/Abort.h"
-#elif defined(PEANO_WITH_GPU_BACKEND_SYCL)
+#elif defined(EXAHYPE_WITH_GPU_BACKEND_SYCL)
 #include "tarch/accelerator/sycl/Abort.h"
-#elif defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#elif defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)
 #include "tarch/accelerator/ompt/Abort.h"
 #endif
 
 namespace tarch::accelerator {
-#if not defined(PEANO_WITH_GPU_BACKEND_KOKKOS) and not defined(PEANO_WITH_GPU_BACKEND_CUDA) \
-  and not defined(PEANO_WITH_GPU_BACKEND_HIP) and not defined(PEANO_WITH_GPU_BACKEND_SYCL) \
-  and not defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#if not defined(EXAHYPE_WITH_GPU_BACKEND_KOKKOS) and not defined(EXAHYPE_WITH_GPU_BACKEND_CUDA) \
+  and not defined(EXAHYPE_WITH_GPU_BACKEND_HIP) and not defined(EXAHYPE_WITH_GPU_BACKEND_SYCL) \
+  and not defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)
   TARGET_DECLARE
   inline GPU_CALLABLE_METHOD void abort(const char* message) {
     std::fputs(message, stderr);

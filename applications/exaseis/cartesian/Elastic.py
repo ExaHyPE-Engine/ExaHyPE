@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 POINT_SOURCE_LOCATION = (0.0, 2.0, 0.0)
 
@@ -108,9 +108,9 @@ def refinement_criterion():
     return """
   const tarch::la::Vector<DIMENSIONS, double> sourceLocation{{{}, {}, {}}};
   if (tarch::la::equals(t, 0.0) and tarch::la::norm2(x - sourceLocation) < 1.0) {{
-    return ::exahype2::RefinementCommand::Refine;
+    return ::exahype::RefinementCommand::Refine;
   }}
-  return ::exahype2::RefinementCommand::Keep;
+  return ::exahype::RefinementCommand::Keep;
 """.format(*POINT_SOURCE_LOCATION)
 
 
@@ -135,7 +135,7 @@ def init_point_source():
 
 def riemann_solver():
     return """
-  return applications::exahype2::exaseis::solveElasticRiemannProblem<
+  return applications::exaseis::solveElasticRiemannProblem<
     Shortcuts,
     {{COMPUTE_PRECISION}},
     DGOrder + 1,

@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "CompilerSpecificSettings.h"
 
 #if defined(__APPLE__)
@@ -10,32 +10,32 @@
 // The Microsoft compiler reports the language level in _MSVC_LANG. Its __cplusplus stays at 199711L
 // without /Zc:__cplusplus.
 #if defined(_MSVC_LANG)
-#define PEANO_CPLUSPLUS _MSVC_LANG
+#define TARCH_CPLUSPLUS _MSVC_LANG
 #else
-#define PEANO_CPLUSPLUS __cplusplus
+#define TARCH_CPLUSPLUS __cplusplus
 #endif
-#if PEANO_CPLUSPLUS < 202002L
-#error "Peano must be compiled as C++20 or newer (e.g. -std=c++20 or /std:c++20)"
+#if TARCH_CPLUSPLUS < 202002L
+#error "ExaHyPE must be compiled as C++20 or newer (e.g. -std=c++20 or /std:c++20)"
 #endif
-#undef PEANO_CPLUSPLUS
+#undef TARCH_CPLUSPLUS
 
 #if not defined(__cpp_lib_filesystem) or __cpp_lib_filesystem < 201703L
-#error "Peano needs a standard library providing <filesystem> (__cpp_lib_filesystem >= 201703L): libstdc++ >= 9 (we require >= 12), libc++ >= 9, or MSVC STL"
+#error "ExaHyPE needs a standard library providing <filesystem> (__cpp_lib_filesystem >= 201703L): libstdc++ >= 9 (we require >= 12), libc++ >= 9, or MSVC STL"
 #endif
 #if not defined(__cpp_lib_source_location) or __cpp_lib_source_location < 201907L
-#error "Peano needs std::source_location (__cpp_lib_source_location >= 201907L): libstdc++ >= 11 or a recent libc++ (LLVM >= 16)"
+#error "ExaHyPE needs std::source_location (__cpp_lib_source_location >= 201907L): libstdc++ >= 11 or a recent libc++ (LLVM >= 16)"
 #endif
 #if not defined(__cpp_lib_ranges) or __cpp_lib_ranges < 201911L
-#error "Peano needs the C++20 ranges library (__cpp_lib_ranges >= 201911L)"
+#error "ExaHyPE needs the C++20 ranges library (__cpp_lib_ranges >= 201911L)"
 #endif
 
 #if defined(_GLIBCXX_RELEASE) and _GLIBCXX_RELEASE < 12
-#error "Peano requires libstdc++ >= 12 (as shipped with GCC >= 12). When building with Clang or Intel, load a GCC >= 12 toolchain so a recent libstdc++ is used"
+#error "ExaHyPE requires libstdc++ >= 12 (as shipped with GCC >= 12). When building with Clang or Intel, load a GCC >= 12 toolchain so a recent libstdc++ is used"
 #endif
 
 // Below a macOS 10.15 deployment target the <filesystem> headers exist without their symbols.
 #if defined(__APPLE__) and defined(__MAC_OS_X_VERSION_MIN_REQUIRED) and __MAC_OS_X_VERSION_MIN_REQUIRED < 101500
-#error "Peano needs a macOS 10.15+ deployment target for std::filesystem (set CMAKE_OSX_DEPLOYMENT_TARGET)"
+#error "ExaHyPE needs a macOS 10.15+ deployment target for std::filesystem (set CMAKE_OSX_DEPLOYMENT_TARGET)"
 #endif
 // clang-format on
 

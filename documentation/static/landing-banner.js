@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
 // Plays and pauses the banner video of the landing page on a click, or on Enter or Space.
 document.addEventListener("DOMContentLoaded", () => {
   for (const player of document.querySelectorAll(".landing-banner")) {

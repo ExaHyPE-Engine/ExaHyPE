@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org> -->
+<!-- SPDX-License-Identifier: BSD-3-Clause -->
 <doxygenlayout version="1.0">
   <navindex>
     <tab type="mainpage" visible="no" title=""/>
@@ -9,7 +11,7 @@
       <tab type="modulemembers" visible="no" title="" intro=""/>
     </tab>
     <tab type="namespaces" visible="yes" title="Architecture">
-      <tab type="namespacelist" visible="yes" title="Layers and Components" intro="The C++ code consists of three layers, and every layer calls only the layers below it. exahype2 contains the solver families, the time stepping, the runner and the tracers. peano4 contains the spacetree, the cell connectivity of a rank and the halo and migration exchange. tarch contains the technical architecture: The accelerator interface and the GPU backends, MPI, tasking, logging, assertions and the file writers. Every namespace below corresponds to a folder of src."/>
+      <tab type="namespacelist" visible="yes" title="Layers and Components" intro="The C++ code consists of three layers, and every layer calls only the layers below it. exahype contains the solver families, the time stepping, the runner and the tracers. peano contains the spacetree, the cell connectivity of a rank and the halo and migration exchange. tarch contains the technical architecture: The accelerator interface and the GPU backends, MPI, tasking, logging, assertions and the file writers. Every namespace below corresponds to a folder of src."/>
       <tab type="namespacemembers" visible="no" title="" intro=""/>
     </tab>
     <tab type="concepts" visible="no" title="">

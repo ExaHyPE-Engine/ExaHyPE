@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Installs the compilers and libraries of ROCm 7.2.3 from the package repository of AMD into /opt/rocm-7.2.3.
 # Usage: utilities/spack/compilers/amd/install-rocm.sh
 

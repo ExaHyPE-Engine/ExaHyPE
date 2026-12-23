@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 namespace tarch::accelerator {
   INLINE_METHOD int getThreadOfTeam([[maybe_unused]] const tarch::accelerator::CPUTeam& team) { return 0; }
@@ -31,7 +31,7 @@ namespace tarch::accelerator {
   }
 
   INLINE_METHOD unsigned char* getTeamScratchOfThread() {
-    alignas(PEANO_WITH_ALIGNMENT) thread_local unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
+    alignas(EXAHYPE_WITH_ALIGNMENT) thread_local unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
     return teamScratch;
   }
 

@@ -1,9 +1,9 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import math
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -81,8 +81,8 @@ else:
         [414895.5, 6904495.5],
     )
 
-project = exahype2.Project(
-    namespace=["applications", "exahype2", "exaskred"],
+project = exahype.Project(
+    namespace=["applications", "exaskred"],
     project_name="CoupledTafjord",
     dimensions=2,
     offset=domain_offset,
@@ -97,7 +97,7 @@ project = exahype2.Project(
 if project.dimensions != 2:
     raise ValueError("The coupled Tafjord application is two-dimensional")
 
-aderdg_solver = exahype2.dg.ader.Solver(
+aderdg_solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=dg_order,
     unknowns={
@@ -108,8 +108,8 @@ aderdg_solver = exahype2.dg.ader.Solver(
         "z": 1,
     },
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.20),
-    basis=exahype2.dg.GaussLegendre,
+    time_stepping=exahype.TimeStepping.Adaptive(0.20),
+    basis=exahype.dg.GaussLegendre,
     linear=False,
 )
 aderdg_solver.set_pde_terms(
@@ -129,7 +129,7 @@ aderdg_solver.set_pde_terms(
     physical_admissibility=True,
 )
 aderdg_solver.add_subcell_limiter(
-    exahype2.fv.Godunov(),
+    exahype.fv.Godunov(),
     number_of_dmp_observables=6,
     dmp_relaxation_parameter=0.0,
     dmp_differences_scaling=1.0e-3,

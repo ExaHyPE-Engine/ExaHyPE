@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 #include "tarch/la/ScalarOperations.h"
 
@@ -9,7 +9,7 @@ TARGET_DECLARE
  * axes returns the same bits.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-examples::exahype2::aderdg::grmhd::dotProduct(const double* const first, const double* const second) {
+examples::aderdg::grmhd::dotProduct(const double* const first, const double* const second) {
   return tarch::la::sumInOrderOfMagnitude(
     tarch::la::productRoundedOnce(first[0], second[0]),
     tarch::la::productRoundedOnce(first[1], second[1]),
@@ -23,7 +23,7 @@ examples::exahype2::aderdg::grmhd::dotProduct(const double* const first, const d
  * negated for an odd permutation.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::crossProduct(
+examples::aderdg::grmhd::crossProduct(
   const double* const first,
   const double* const second,
   const double        scale,
@@ -44,16 +44,16 @@ examples::exahype2::aderdg::grmhd::crossProduct(
  * permuted product bitwise.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::multiplyMatrixVector(
+examples::aderdg::grmhd::multiplyMatrixVector(
   const double (&matrix)[3][3],
   const double* const vector,
   double* const       result
 ) {
   ASSERTION(result != vector);
 
-  result[0] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[0], vector);
-  result[1] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[1], vector);
-  result[2] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[2], vector);
+  result[0] = examples::aderdg::grmhd::dotProduct(matrix[0], vector);
+  result[1] = examples::aderdg::grmhd::dotProduct(matrix[1], vector);
+  result[2] = examples::aderdg::grmhd::dotProduct(matrix[2], vector);
 }
 
 /**
@@ -64,7 +64,7 @@ examples::exahype2::aderdg::grmhd::multiplyMatrixVector(
  * inverse bitwise.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-examples::exahype2::aderdg::grmhd::invertMatrix3x3(const double (&matrix)[3][3], double (&inverse)[3][3]) {
+examples::aderdg::grmhd::invertMatrix3x3(const double (&matrix)[3][3], double (&inverse)[3][3]) {
   ASSERTION(matrix[0][1] == matrix[1][0] and matrix[0][2] == matrix[2][0] and matrix[1][2] == matrix[2][1]);
   const double diagonal[3]    = {matrix[0][0], matrix[1][1], matrix[2][2]};
   const double offDiagonal[3] = {matrix[1][2], matrix[0][2], matrix[0][1]};
@@ -104,7 +104,7 @@ examples::exahype2::aderdg::grmhd::invertMatrix3x3(const double (&matrix)[3][3],
  * A&A 473, 11-30.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+examples::aderdg::grmhd::evaluateRecoveryFunction(
   const double  squaredVelocity,
   double* const residual,
   double* const residualDerivative,
@@ -154,7 +154,7 @@ examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
  * when it exceeds its iterations.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::findSquaredVelocity(
+examples::aderdg::grmhd::findSquaredVelocity(
   double* const       v2,
   const double* const lowerStart,
   const double* const upperStart,
@@ -178,7 +178,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   double upperResidual      = 0.0;
   double residualDerivative = 0.0;
 
-  examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+  examples::aderdg::grmhd::evaluateRecoveryFunction(
     *lowerStart,
     &lowerResidual,
     &residualDerivative,
@@ -196,7 +196,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
     return;
   }
 
-  examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+  examples::aderdg::grmhd::evaluateRecoveryFunction(
     *upperStart,
     &upperResidual,
     &residualDerivative,
@@ -237,7 +237,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   double step         = previousStep;
 
   double residual = 0.0;
-  examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+  examples::aderdg::grmhd::evaluateRecoveryFunction(
     v2[0],
     &residual,
     &residualDerivative,
@@ -278,7 +278,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
       return;
     }
 
-    examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+    examples::aderdg::grmhd::evaluateRecoveryFunction(
       v2[0],
       &residual,
       &residualDerivative,
@@ -313,7 +313,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
  * slot of E. The suffixes Cov and Contr mark the covariant and the contravariant components.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, const double* const V) {
+examples::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, const double* const V) {
   constexpr double AdiabaticIndex = 4.0 / 3.0;
 
   const double rho       = V[Shortcuts::rho];
@@ -329,27 +329,27 @@ examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, 
   };
 
   double       gContr[3][3];
-  const double determinant = examples::exahype2::aderdg::grmhd::invertMatrix3x3(gCov, gContr);
+  const double determinant = examples::aderdg::grmhd::invertMatrix3x3(gCov, gContr);
   ASSERTION(determinant > 0.0, determinant);
 
   const double rootDeterminant        = std::sqrt(determinant);
   const double inverseRootDeterminant = 1. / rootDeterminant;
 
   double vContr[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
+  examples::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
 
   double bCov[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
+  examples::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
 
   double vCrossBCov[3];
   double vCrossBContr[3];
-  examples::exahype2::aderdg::grmhd::crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
-  examples::exahype2::aderdg::grmhd::crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
+  examples::aderdg::grmhd::crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
+  examples::aderdg::grmhd::crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
 
-  const double vDotB = examples::exahype2::aderdg::grmhd::dotProduct(vCov, bContr);
-  const double v2    = examples::exahype2::aderdg::grmhd::dotProduct(vContr, vCov);
-  const double e2    = examples::exahype2::aderdg::grmhd::dotProduct(vCrossBContr, vCrossBCov);
-  const double b2    = examples::exahype2::aderdg::grmhd::dotProduct(bContr, bCov);
+  const double vDotB = examples::aderdg::grmhd::dotProduct(vCov, bContr);
+  const double v2    = examples::aderdg::grmhd::dotProduct(vContr, vCov);
+  const double e2    = examples::aderdg::grmhd::dotProduct(vCrossBContr, vCrossBCov);
+  const double b2    = examples::aderdg::grmhd::dotProduct(bContr, bCov);
   ASSERTION(v2 < 1.0, v2);
 
   const double electromagneticEnergy = 0.5 * (b2 + e2);
@@ -388,11 +388,7 @@ examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, 
  * set the velocity to zero and raise the state to the atmosphere.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
-  const double* const Q,
-  double* const       V,
-  double (&gContr)[3][3]
-) {
+examples::aderdg::grmhd::convertConservedToPrimitive(const double* const Q, double* const V, double (&gContr)[3][3]) {
   constexpr double AdiabaticIndex      = 4.0 / 3.0;
   constexpr double AtmospherePressure  = 1e-12;
   constexpr double AtmosphereDensity   = 1e-11;
@@ -415,7 +411,7 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
     {spatialMetric[2], spatialMetric[4], spatialMetric[5]}
   };
 
-  const double determinant = examples::exahype2::aderdg::grmhd::invertMatrix3x3(gCov, gContr);
+  const double determinant = examples::aderdg::grmhd::invertMatrix3x3(gCov, gContr);
   ASSERTION(determinant > 0.0, determinant);
 
   const double rootDeterminant        = std::sqrt(determinant);
@@ -446,13 +442,13 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   bool failed = false;
 
   double sContr[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, sCov, sContr);
+  examples::aderdg::grmhd::multiplyMatrixVector(gContr, sCov, sContr);
   double bCov[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
+  examples::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
 
-  const double s2  = examples::exahype2::aderdg::grmhd::dotProduct(sCov, sContr);
-  const double b2  = examples::exahype2::aderdg::grmhd::dotProduct(bContr, bCov);
-  const double sb  = examples::exahype2::aderdg::grmhd::dotProduct(sCov, bContr);
+  const double s2  = examples::aderdg::grmhd::dotProduct(sCov, sContr);
+  const double b2  = examples::aderdg::grmhd::dotProduct(bContr, bCov);
+  const double sb  = examples::aderdg::grmhd::dotProduct(sCov, bContr);
   const double sb2 = sb * sb;
 
   // The root finder follows method 3 of Del Zanna et al. (2007), A&A 473, 11-30.
@@ -465,7 +461,7 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double tolerance = 1.0e-15;
   double       w         = 0;
   double       v2        = 0;
-  examples::exahype2::aderdg::grmhd::findSquaredVelocity(
+  examples::aderdg::grmhd::findSquaredVelocity(
     &v2,
     &lowerStart,
     &upperStart,

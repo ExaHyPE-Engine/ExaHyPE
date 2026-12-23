@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+#include "peano/CellConnectivity.h"
+
+TARGET_DECLARE
+template <typename T>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+peano::communication::GatherHaloHalves<T>::operator()(const int index) const {
+  const int entry   = index / halfSize;
+  const int element = index - entry * halfSize;
+  send[index]       = pool.getChunk(entries[entry].face)[entries[entry].side * halfSize + element];
+}
+
+template <typename T>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+peano::communication::ScatterHaloHalves<T>::operator()(const int index) const {
+  const int entry                                                                    = index / halfSize;
+  const int element                                                                  = index - entry * halfSize;
+  pool.getChunk(entries[entry].face)[(1 - entries[entry].side) * halfSize + element] = received[index];
+}
+TARGET_DECLARE_END

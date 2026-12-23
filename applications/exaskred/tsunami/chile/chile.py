@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -26,8 +26,8 @@ def parse_arguments():
 args = parse_arguments()
 dg_order = args.degrees_of_freedom - 1
 
-project = exahype2.Project(
-    namespace=["applications", "exahype2", "exaskred"],
+project = exahype.Project(
+    namespace=["applications", "exaskred"],
     project_name="ChileTsunami",
     dimensions=2,
     offset=[3000000.0, 0.0],
@@ -42,12 +42,12 @@ project = exahype2.Project(
 if project.dimensions != 2:
     raise ValueError("The Chile tsunami application is two-dimensional")
 
-aderdg_solver = exahype2.dg.ader.Solver(
+aderdg_solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=dg_order,
     unknowns={"h": 1, "hu": project.dimensions, "b": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
 )
 
 aderdg_solver.set_pde_terms(
@@ -63,7 +63,7 @@ aderdg_solver.set_pde_terms(
     subcell_riemann_solver=True,
     physical_admissibility=True,
 )
-aderdg_solver.add_subcell_limiter(exahype2.fv.Godunov())
+aderdg_solver.add_subcell_limiter(exahype.fv.Godunov())
 
 project.add_solver(aderdg_solver)
 

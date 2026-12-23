@@ -1,5 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 cmake_minimum_required(VERSION 3.31)
 
@@ -53,10 +53,62 @@ escape_for_cpp_string_literal("${GIT_COMMIT_MESSAGE}" GIT_COMMIT_MESSAGE_ESCAPED
 
 message(STATUS "Revision: ${GIT_BRANCH} -m \"${GIT_COMMIT_MESSAGE}\" (${GIT_COMMIT_HASH}) ${GIT_COMMIT_TIMESTAMP}")
 
+# The version is the nearest release tag v<YEAR>.<MONTH>.<PATCH>, optionally with a suffix -rc<N> for a release
+# candidate. A Git checkout asks git describe; a GitHub source archive holds the output of git describe in
+# .git_archival.txt. A commit after a release reports for example 2027.1.0-14-gabc123def: 14 commits after the
+# release 2027.1.0. A commit without a release tag in its history reports a development version.
+set(EXAHYPE_GIT_DESCRIBE "")
+find_package(Git QUIET)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git" AND GIT_FOUND)
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" describe --tags --dirty --always --abbrev=9 --match "v[0-9]*"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE EXAHYPE_GIT_DESCRIBE
+    RESULT_VARIABLE _exahype_describe_result
+    ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+  if(NOT _exahype_describe_result EQUAL 0)
+    set(EXAHYPE_GIT_DESCRIBE "")
+  endif()
+elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git_archival.txt")
+  # A copy that git archive did not write still holds the placeholders $Format:...$ and gives no version. An archive of
+  # a commit without a release tag in its history has an empty describe-name and gives the commit hash.
+  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/.git_archival.txt" _exahype_archival_describe REGEX "^describe-name:")
+  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/.git_archival.txt" _exahype_archival_node REGEX "^node:")
+  string(REGEX REPLACE "^describe-name:[ ]*" "" EXAHYPE_GIT_DESCRIBE "${_exahype_archival_describe}")
+  string(REGEX REPLACE "^node:[ ]*" "" _exahype_archival_node "${_exahype_archival_node}")
+  if(EXAHYPE_GIT_DESCRIBE STREQUAL "" AND _exahype_archival_node MATCHES "^[0-9a-f]+$")
+    string(SUBSTRING "${_exahype_archival_node}" 0 9 EXAHYPE_GIT_DESCRIBE)
+  endif()
+  if(EXAHYPE_GIT_DESCRIBE MATCHES "Format:")
+    set(EXAHYPE_GIT_DESCRIBE "")
+  endif()
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/.git_archival.txt")
+
+if(EXAHYPE_GIT_DESCRIBE MATCHES "^v([0-9]+)\\.([0-9]+)\\.([0-9]+)(-rc[0-9]+)?(-[0-9]+-g[0-9a-f]+)?(-dirty)?$")
+  set(EXAHYPE_VERSION "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+  string(SUBSTRING "${EXAHYPE_GIT_DESCRIBE}" 1 -1 EXAHYPE_VERSION_STRING)
+elseif(EXAHYPE_GIT_DESCRIBE)
+  set(EXAHYPE_VERSION "0.0.0")
+  set(EXAHYPE_VERSION_STRING "development version ${EXAHYPE_GIT_DESCRIBE}")
+else()
+  set(EXAHYPE_VERSION "0.0.0")
+  set(EXAHYPE_VERSION_STRING "unknown version")
+endif()
+escape_for_cpp_string_literal("${EXAHYPE_VERSION_STRING}" EXAHYPE_VERSION_STRING_ESCAPED)
+message(STATUS "Version: ${EXAHYPE_VERSION_STRING}")
+
+# The engine and the Python code generator print the same banner.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/api/exahype/banner.txt" EXAHYPE_BANNER)
+string(REGEX REPLACE "\n$" "" EXAHYPE_BANNER "${EXAHYPE_BANNER}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/api/exahype/banner.txt")
+
 # CMAKE_NOT_USING_CONFIG_FLAGS stops CMake from caching flags for its predefined build types.
 set(CMAKE_NOT_USING_CONFIG_FLAGS TRUE)
-project(Peano
-  DESCRIPTION "Peano is an open source framework for solvers on dynamically adaptive Cartesian meshes"
+project(ExaHyPE
+  VERSION ${EXAHYPE_VERSION}
+  DESCRIPTION "ExaHyPE is an open-source simulation engine for dynamically adaptive simulations of hyperbolic PDEs"
   LANGUAGES
     C
     CXX
@@ -95,31 +147,31 @@ include(CTest)
 include(CheckCXXSourceCompiles)
 include(CheckCXXCompilerFlag)
 
-include(PeanoInstallHeaders)
-include(PeanoEnableGPULanguage)
-include(PeanoTarget)
-include(PeanoHostDependencies)
-include(PeanoOptions)
-include(PeanoFlags)
-include(PeanoDetectCPUArch)
-include(PeanoIPO)
-include(PeanoOpenMPFeatures)
+include(ExaHyPEInstallHeaders)
+include(ExaHyPEEnableGPULanguage)
+include(ExaHyPETarget)
+include(ExaHyPEHostDependencies)
+include(ExaHyPEOptions)
+include(ExaHyPEFlags)
+include(ExaHyPEDetectCPUArch)
+include(ExaHyPEIPO)
+include(ExaHyPEOpenMPFeatures)
 
-peano_create_options_target()
-peano_apply_flags()
-peano_find_host_dependencies()
-peano_check_openmp_features()
-peano_resolve_gpu_backend()
-peano_detect_cpu_architecture()
-peano_resolve_ipo()
+exahype_create_options_target()
+exahype_apply_flags()
+exahype_find_host_dependencies()
+exahype_check_openmp_features()
+exahype_resolve_gpu_backend()
+exahype_detect_cpu_architecture()
+exahype_resolve_ipo()
 
-if(_peano_gpu_backend STREQUAL "cuda")
-  peano_enable_cuda_language()
-elseif(_peano_gpu_backend STREQUAL "hip")
-  peano_enable_hip_language()
+if(_exahype_gpu_backend STREQUAL "cuda")
+  exahype_enable_cuda_language()
+elseif(_exahype_gpu_backend STREQUAL "hip")
+  exahype_enable_hip_language()
 endif()
-if(NOT _peano_gpu_backend STREQUAL "no")
-  peano_find_gpu_backend()
+if(NOT _exahype_gpu_backend STREQUAL "no")
+  exahype_find_gpu_backend()
 endif()
 
 add_subdirectory(src)
@@ -128,8 +180,9 @@ include(CMakePackageConfigHelpers)
 
 write_basic_package_version_file(
   ${PROJECT_NAME}ConfigVersion.cmake
-  VERSION ${GIT_COMMIT_HASH}
-  COMPATIBILITY SameMajorVersion
+  VERSION ${PROJECT_VERSION}
+  # Bugfix releases of the same YEAR.MONTH release are compatible. A development version is 0.0.0.
+  COMPATIBILITY SameMinorVersion
 )
 
 configure_package_config_file(

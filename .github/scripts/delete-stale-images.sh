@@ -1,5 +1,8 @@
 #!/bin/bash
-# Deletes every image version that is neither latest nor in use, because the registry keeps all versions forever.
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
+# Deletes every image version that is neither latest, nor a release, nor in use, because the registry keeps all versions forever.
 # Usage: GH_TOKEN=<token> bash .github/scripts/delete-stale-images.sh [--dry-run]
 
 set -euo pipefail
@@ -80,6 +83,8 @@ for Image in ${Images}; do
     Keep=false
     for Tag in ${Tags//,/ }; do
       if [ "${Tag}" = latest ] || [ -n "${Used[${Image}:${Tag}]:-}" ]; then
+        Keep=true
+      elif [[ "${Tag}" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
         Keep=true
       fi
     done

@@ -1,0 +1,48 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+#include "exahype/TimeStepping.h"
+
+INLINE_METHOD exahype::runner::SolverStatistic
+exahype::runner::makeValueStatistic(const char* const label, const double value) {
+  return {label, exahype::runner::SolverStatistic::Kind::Value, value, value, 0};
+}
+
+INLINE_METHOD exahype::runner::SolverStatistic
+exahype::runner::makeRangeStatistic(const char* const label, const double minimum, const double maximum) {
+  return {label, exahype::runner::SolverStatistic::Kind::Value, minimum, maximum, 0};
+}
+
+INLINE_METHOD exahype::runner::SolverStatistic
+exahype::runner::makeCountStatistic(const char* const label, const long value) {
+  return {label, exahype::runner::SolverStatistic::Kind::Count, 0.0, 0.0, value};
+}
+
+/**
+ * Returns the statistics of one solver for the time step report.
+ */
+template <typename Solver, typename AppendAdditionalStatistics>
+INLINE_METHOD std::pair<std::string, std::vector<exahype::runner::SolverStatistic>>
+exahype::runner::makeSolverStatistics(
+  const char* const                 solverName,
+  const Solver&                     solver,
+  const AppendAdditionalStatistics& appendAdditionalStatistics
+) {
+  const exahype::TimeStepping&                  timeStepping = solver.getTimeStepping();
+  std::vector<exahype::runner::SolverStatistic> statistics;
+  statistics.push_back(exahype::runner::makeValueStatistic("dt", timeStepping.getTimeStepSizeOfLastStep()));
+  statistics.push_back(
+    exahype::runner::makeRangeStatistic("h", timeStepping.getMinMeshWidth(), timeStepping.getMaxMeshWidth())
+  );
+  appendAdditionalStatistics(statistics);
+  if (timeStepping.getRule() == exahype::TimeStepping::Rule::Adaptive) {
+    statistics.push_back(exahype::runner::makeValueStatistic("λ_max", timeStepping.getMaxEigenvalue()));
+  }
+  if constexpr (requires {
+                  requires Solver::HasLimiter;
+                  solver.getNumberOfTroubledCells();
+                }) {
+    statistics.push_back(exahype::runner::makeCountStatistic("Troubled", solver.getNumberOfTroubledCells()));
+  }
+  return {solverName, statistics};
+}

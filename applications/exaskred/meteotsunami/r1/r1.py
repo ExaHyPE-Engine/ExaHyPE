@@ -1,9 +1,9 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import math
 
-import exahype2
+import exahype
 
 
 def manning_coefficient(depth, roughness_length=0.003):
@@ -37,8 +37,8 @@ channel_offset = [-39870.0, 0.0]
 channel_size = [379700.0, 100e3]
 mesh_side = max(channel_size)
 
-project = exahype2.Project(
-    namespace=["applications", "exahype2", "exaskred"],
+project = exahype.Project(
+    namespace=["applications", "exaskred"],
     project_name="MeteotsunamiR1",
     dimensions=2,
     offset=[
@@ -56,12 +56,12 @@ project = exahype2.Project(
 if project.dimensions != 2:
     raise ValueError("The R1 meteotsunami application is two-dimensional")
 
-aderdg_solver = exahype2.dg.ader.Solver(
+aderdg_solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=max(1, args.degrees_of_freedom - 1),
     unknowns={"h": 1, "hu": project.dimensions, "b": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.6),
+    time_stepping=exahype.TimeStepping.Adaptive(0.6),
 )
 aderdg_solver.set_pde_terms(
     initial_condition=True,
@@ -79,7 +79,7 @@ aderdg_solver.set_pde_terms(
     physical_admissibility=True,
 )
 aderdg_solver.add_subcell_limiter(
-    exahype2.fv.Godunov(),
+    exahype.fv.Godunov(),
     number_of_dmp_observables=4,
     dmp_relaxation_parameter=1.0e-2,
     dmp_differences_scaling=1.0e-3,

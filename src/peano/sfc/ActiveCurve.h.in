@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+#pragma once
+
+#include "peano/sfc/SpaceFillingCurve.h"
+#include "peano/sfc/curves/@EXAHYPE_WITH_SPACE_FILLING_CURVE@Grammar.h"
+
+namespace peano::sfc {
+  /**
+   * The space-filling curve that the grid traverses. CMake selects it through
+   * EXAHYPE_WITH_SPACE_FILLING_CURVE.
+   */
+  using ActiveCurve = peano::sfc::SpaceFillingCurve<peano::sfc::@EXAHYPE_WITH_SPACE_FILLING_CURVE@Grammar>;
+} // namespace peano::sfc

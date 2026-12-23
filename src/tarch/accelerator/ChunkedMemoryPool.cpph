@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 #include "tarch/Assertions.h"
 #include "tarch/MemoryUsage.h"
@@ -31,7 +31,7 @@ tarch::accelerator::ChunkedMemoryPool<T>::ConstView::getChunk(const int slot) co
 template <typename T>
 INLINE_METHOD int
 tarch::accelerator::ChunkedMemoryPool<T>::getPaddedChunkSizeOf(const int chunkSize) noexcept {
-  const auto alignment            = static_cast<std::size_t>(PEANO_WITH_ALIGNMENT);
+  const auto alignment            = static_cast<std::size_t>(EXAHYPE_WITH_ALIGNMENT);
   const auto elementsPerAlignment = alignment / std::gcd(alignment, sizeof(T));
   return static_cast<int>(
     (static_cast<std::size_t>(chunkSize) + elementsPerAlignment - 1) / elementsPerAlignment * elementsPerAlignment
@@ -120,7 +120,7 @@ tarch::accelerator::ChunkedMemoryPool<T>::appendSegment() {
   }
   auto& segment = _segments.emplace_back(_location);
   segment.allocate(static_cast<std::size_t>(getSegmentSize()) * static_cast<std::size_t>(_paddedChunkSize));
-  ASSERTION(reinterpret_cast<std::uintptr_t>(segment.getData()) % PEANO_WITH_ALIGNMENT == 0, _segments.size());
+  ASSERTION(reinterpret_cast<std::uintptr_t>(segment.getData()) % EXAHYPE_WITH_ALIGNMENT == 0, _segments.size());
   _segmentBasesOnHost.push_back(segment.getData());
 }
 
@@ -342,7 +342,7 @@ tarch::accelerator::ChunkedMemoryPool<T>::getLocation() const noexcept {
 template <typename T>
 INLINE_METHOD bool
 tarch::accelerator::ChunkedMemoryPool<T>::isHostAccessible() const noexcept {
-#if defined(PEANO_WITH_GPU_BACKEND)
+#if defined(EXAHYPE_WITH_GPU_BACKEND)
   return _location != tarch::MemoryLocation::Device;
 #else
   return true;

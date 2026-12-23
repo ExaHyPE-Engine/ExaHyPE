@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -30,8 +30,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="EulerPointExplosion",
     dimensions=2,
     size=[2.0, 2.0, 2.0],
@@ -89,12 +89,12 @@ max_eigenvalue = """
 
 # Density and pressure have the symmetries of the blast and show its fronts.
 refinement_criterion = """
-  return ::exahype2::refineOnDetail(
+  return ::exahype::refineOnDetail(
     Q,
-    ::exahype2::getVolumeCentresInUnitInterval<PatchSize>(),
+    ::exahype::getVolumeCentresInUnitInterval<PatchSize>(),
     NumberOfUnknowns + NumberOfAuxiliaryVariables,
     2.0e-2,
-    ::exahype2::DefaultCoarsenSafetyFactor,
+    ::exahype::DefaultCoarsenSafetyFactor,
     [](const double* const values) { return values[Shortcuts::rho]; },
     [](const double* const values) {
       const double momentumSquared =
@@ -108,13 +108,13 @@ refinement_criterion = """
   );
 """
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.8),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.8),
+    scheme=exahype.fv.Godunov(),
 )
 
 fv_solver.set_pde_terms(

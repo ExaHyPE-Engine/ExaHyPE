@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/accelerator/ChunkedMemoryPool.h"
 
 #include "tarch/accelerator/Buffer.h"
@@ -208,7 +208,7 @@ UNIT_TEST("Every chunk starts aligned at its own address and the first two chunk
 
       THEN("Every address is aligned and unique and the first two chunks lie one padded chunk apart") {
         for (int slot = 0; slot < pool.getCapacity(); slot++) {
-          VALIDATE_EQUALS(reinterpret_cast<std::uintptr_t>(pool.getChunk(slot)) % PEANO_WITH_ALIGNMENT, 0, slot);
+          VALIDATE_EQUALS(reinterpret_cast<std::uintptr_t>(pool.getChunk(slot)) % EXAHYPE_WITH_ALIGNMENT, 0, slot);
         }
         VALIDATE_EQUALS(static_cast<int>(addresses.size()), pool.getCapacity());
         VALIDATE(pool.getChunk(1) - pool.getChunk(0) == pool.getPaddedChunkSize());
@@ -231,7 +231,7 @@ UNIT_TEST("A pool stores chunks of floats and of integers") {
       THEN("Both elements store their values and the second integer chunk starts on the alignment") {
         VALIDATE_EQUALS(floatPool.getChunk(1)[2], 2.5F);
         VALIDATE_EQUALS(integerPool.getChunk(0)[6], 42);
-        VALIDATE_EQUALS(reinterpret_cast<std::uintptr_t>(integerPool.getChunk(1)) % PEANO_WITH_ALIGNMENT, 0);
+        VALIDATE_EQUALS(reinterpret_cast<std::uintptr_t>(integerPool.getChunk(1)) % EXAHYPE_WITH_ALIGNMENT, 0);
       }
     }
   }
@@ -296,7 +296,7 @@ UNIT_TEST("A pool counts its segments and segment table in its memory location a
         VALIDATE_EQUALS(pool.getSegment(0).getSizeInBytes(), segmentBytes);
         VALIDATE_EQUALS(pool.getAllocatedBytes().host, segmentBytes + tableBytes + hostArrayBytes);
         VALIDATE_EQUALS(pool.getAllocatedBytes().device, 0);
-#if defined(PEANO_WITH_GPU_BACKEND)
+#if defined(EXAHYPE_WITH_GPU_BACKEND)
         VALIDATE_EQUALS(devicePool.getAllocatedBytes().device, segmentBytes + tableBytes);
         VALIDATE_EQUALS(devicePool.getAllocatedBytes().host, hostArrayBytes);
 #else

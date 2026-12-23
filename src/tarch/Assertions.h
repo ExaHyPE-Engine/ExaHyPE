@@ -1,10 +1,10 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/CompilerSpecificSettings.h"
 
-#if PEANO_ASSERTIONS
+#if EXAHYPE_ASSERTIONS
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/accelerator/accelerator.h"
 

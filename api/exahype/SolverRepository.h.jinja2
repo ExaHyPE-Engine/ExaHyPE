@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+#pragma once
+{% for header in SOLVER_HEADERS %}
+#include "{{ header }}"
+{%- endfor %}
+
+#include "exahype/runner/Runner.h"
+#include "exahype/runner/Statistics.h"
+#include "peano/RefinementRequest.h"
+#include "tarch/accelerator/MemoryLocation.h"
+
+namespace peano {
+  struct Regrid;
+} // namespace peano
+
+namespace tarch::mpi {
+  class ReductionRecord;
+} // namespace tarch::mpi
+
+namespace tarch::reader {
+  class JSONReader;
+} // namespace tarch::reader
+
+namespace {{ NAMESPACE | join("::") }} {
+{%- for item in SOLVERS %}
+  extern {{ NAMESPACE | join("::") }}::{{ item[0] }} {{ item[1] }};
+{%- endfor %}
+
+  void loadRuntimeParameters(tarch::reader::JSONReader* reader, int& argc, char** argv);
+  void startSimulation();
+  void finishSimulation();
+
+  void                    allocate();
+  ::tarch::AllocatedBytes getAllocatedBytes();
+
+  void requestRefinementForGridConstruction();
+  void initialise();
+  void performTimeStep();
+  void regrid(const peano::Regrid& regrid);
+  void plot();
+  void recordLastTimeStamp();
+  void addLocalValuesToGlobalReduction(::tarch::mpi::ReductionRecord& record);
+  void readValuesFromGlobalReduction(const ::tarch::mpi::ReductionRecord& record);
+
+  const std::vector<peano::RefinementRequest>& getRefinementRequests();
+
+  double        getMinTimeStamp();
+  double        getMaxTimeStamp();
+  std::uint64_t getNumberOfSolverCells();
+  std::uint64_t getNumberOfCellDOFs();
+
+  ::exahype::runner::SolverStatistics     getSolverStatistics();
+  ::exahype::runner::ConfigurationSummary getConfigurationSummary();
+} // namespace {{ NAMESPACE | join("::") }}

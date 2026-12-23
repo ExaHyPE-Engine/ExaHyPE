@@ -1,5 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 from __future__ import annotations
 
@@ -521,7 +521,7 @@ def render_slice_figure(
 def build_parser() -> argparse.ArgumentParser:
     default_jobs = max(1, os.cpu_count() or 1)
     parser = argparse.ArgumentParser(
-        description="Renders ExaHyPE 2 / Peano 4 plotter output (VTKHDF, HDF5/XDMF, "
+        description="Renders ExaHyPE plotter output (VTKHDF, HDF5/XDMF, "
         "NetCDF/UGRID or VTU) to image files"
     )
     parser.add_argument(

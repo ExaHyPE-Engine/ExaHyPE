@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 """Checks that every tensor product of the operator tables returns the same bits for every order
 of the axes and matches the product of its weights. Checks that the rounded quadrature points
 mirror exactly at one half."""
@@ -7,9 +7,9 @@ mirror exactly at one half."""
 import itertools
 import sys
 
-from exahype2.dg.basis import GaussLegendreBasis
-from exahype2.dg.basis import GaussLobattoBasis
-from exahype2.dg.operator_tables import tensor_product
+from exahype.dg.basis import GaussLegendreBasis
+from exahype.dg.basis import GaussLobattoBasis
+from exahype.dg.operator_tables import tensor_product
 
 WEIGHTS = [
     0.11846344252809454,

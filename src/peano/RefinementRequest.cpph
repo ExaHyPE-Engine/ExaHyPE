@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+INLINE_METHOD peano::RefinementRequest::RefinementControl
+peano::RefinementRequest::getRefinementControl() const noexcept {
+  return static_cast<RefinementControl>(refinementControl);
+}
+
+INLINE_METHOD void
+peano::RefinementRequest::setRefinementControl(const RefinementControl value) noexcept {
+  refinementControl = static_cast<std::uint8_t>(value);
+}

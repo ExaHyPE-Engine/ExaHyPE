@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 // The functions implement the compressible Euler equations for a 2D Riemann problem. The subcell
 // scheme of a troubled cell evaluates the same functions.
@@ -16,7 +16,7 @@ namespace {
   constexpr double DensityFloor = 1.0e-12;
 
   INLINE_METHOD GPU_CALLABLE_METHOD double momentumSquared(const double* const Q) {
-    using Shortcuts = tutorials::exahype2::limiting::ADERDGSolver::Shortcuts;
+    using Shortcuts = tutorials::limiting::ADERDGSolver::Shortcuts;
     double result   = 0.0;
     for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
       result += Q[Shortcuts::j + dimension] * Q[Shortcuts::j + dimension];
@@ -28,7 +28,7 @@ namespace {
    * Returns the reciprocal of the density, bounded by a density floor.
    */
   INLINE_METHOD GPU_CALLABLE_METHOD double flooredInverseDensity(const double* const Q) {
-    using Shortcuts = tutorials::exahype2::limiting::ADERDGSolver::Shortcuts;
+    using Shortcuts = tutorials::limiting::ADERDGSolver::Shortcuts;
     // The maximum function takes references. A device function reads a namespace constant only by value.
     const double densityFloor = DensityFloor;
     return 1.0 / std::max(Q[Shortcuts::rho], densityFloor);
@@ -36,7 +36,7 @@ namespace {
 } // namespace
 
 INLINE_METHOD void
-tutorials::exahype2::limiting::ADERDGSolver::initialCondition(
+tutorials::limiting::ADERDGSolver::initialCondition(
   double* const NOALIAS                        Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -52,7 +52,7 @@ tutorials::exahype2::limiting::ADERDGSolver::initialCondition(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::limiting::ADERDGSolver::boundaryConditions(
+tutorials::limiting::ADERDGSolver::boundaryConditions(
   const double* const NOALIAS                  Qinside,
   double* const NOALIAS                        Qoutside,
   const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
@@ -72,7 +72,7 @@ tutorials::exahype2::limiting::ADERDGSolver::boundaryConditions(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::limiting::ADERDGSolver::flux(
+tutorials::limiting::ADERDGSolver::flux(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -95,7 +95,7 @@ tutorials::exahype2::limiting::ADERDGSolver::flux(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-tutorials::exahype2::limiting::ADERDGSolver::maxEigenvalue(
+tutorials::limiting::ADERDGSolver::maxEigenvalue(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,

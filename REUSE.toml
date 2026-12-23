@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
+# Copyright and licensing of files without an SPDX header (images, videos, data, JSON,
+# notebooks, documentation pages) and of third-party files that we keep unmodified. Every other
+# file carries its own SPDX header. Check with `reuse lint`, see https://reuse.software.
+version = 1
+SPDX-PackageName = "ExaHyPE"
+SPDX-PackageSupplier = "ExaHyPE Team <https://exahype.org>"
+SPDX-PackageDownloadLocation = "https://github.com/ExaHyPE-Engine/ExaHyPE"
+
+# ExaHyPE files without comment syntax
+
+[[annotations]]
+path = [
+  "NOTICE",
+  ".git_archival.txt",
+  "api/exahype/banner.txt",
+  "documentation/**/*.png",
+  "documentation/**/*.jpg",
+  "documentation/**/*.mp4",
+  "documentation/**/*.md",
+  "documentation/templates/**/*.rst",
+  "applications/**/*.png",
+  "applications/**/config.json",
+  "tutorials/**/*.png",
+  "tutorials/**/*.ipynb",
+]
+SPDX-FileCopyrightText = "ExaHyPE Team <https://exahype.org>"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = [
+  "documentation/branding/cheese-logo.png",
+  "documentation/branding/eu-logo.png",
+  "documentation/branding/excalibur-logo.png",
+  "documentation/branding/funding-logos.png",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "The respective funding organisations"
+SPDX-License-Identifier = "LicenseRef-FunderLogo"
+
+# Third-party files, kept unmodified
+
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = "Contributor Covenant contributors <https://www.contributor-covenant.org>"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Simulation input data
+
+[[annotations]]
+path = [
+  "applications/exaseis/Scenario/specs/TPV*/*.nc",
+  "applications/exaskred/tsunami/artificial/bathymetry/*.nc",
+]
+SPDX-FileCopyrightText = "ExaHyPE Team <https://exahype.org>"
+SPDX-License-Identifier = "BSD-3-Clause"
+SPDX-FileComment = "TPV files: parameters of the SCEC benchmarks, https://strike.scec.org/cvws/benchmark_descriptions.html"
+
+[[annotations]]
+path = "applications/exaseis/Scenario/specs/Husavik/*.nc"
+SPDX-FileCopyrightText = [
+  "Leonhard Rannabauer <https://zenodo.org/records/6386282>",
+  "Bo Li, Alice-Agnes Gabriel, Thomas Ulrich, Claudia Abril et al. <https://zenodo.org/records/7990543>",
+]
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = [
+  "applications/exaskred/meteotsunami/gulf-of-mexico/bathymetry/GulfOfMexicoBathymetry.nc",
+  "applications/exaskred/tsunami/chile/bathymetry/ChileBathymetry.nc",
+  "applications/exaskred/tsunami/tohoku/bathymetry/TohokuBathymetry.nc",
+]
+SPDX-FileCopyrightText = "GEBCO Compilation Group <https://www.gebco.net>"
+SPDX-License-Identifier = "LicenseRef-GEBCO"
+
+# TODO: The origin and license of the following data have not been verified yet.
+[[annotations]]
+path = [
+  "applications/exaseis/Scenario/specs/Zugspitze/*.nc",
+  "applications/exaskred/landslide/tafjord/bathymetry/*.nc",
+  "applications/exaskred/meteotsunami/r1/bathymetry/*.nc",
+  "applications/exaskred/tsunami/chile/bathymetry/ChileDisplacement.nc",
+  "applications/exaskred/tsunami/tohoku/bathymetry/TohokuDisplacement.nc",
+]
+SPDX-FileCopyrightText = "Unverified"
+SPDX-License-Identifier = "LicenseRef-Unverified"

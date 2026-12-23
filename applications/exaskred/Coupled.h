@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "applications/exaskred/AugmentedState.h"
@@ -9,7 +9,7 @@
 #include "tarch/accelerator/accelerator.h"
 #include "tarch/la/Vector.h"
 
-namespace applications::exahype2::exaskred::coupled {
+namespace applications::exaskred::coupled {
   /**
    * Maps the indices h, hu and z that the landslide kernels read to the granular layer of the
    * coupled state.
@@ -52,7 +52,7 @@ namespace applications::exahype2::exaskred::coupled {
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getSlideGravity(
     const T* const NOALIAS                                      Q,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight
   );
 
@@ -60,7 +60,7 @@ namespace applications::exahype2::exaskred::coupled {
   INLINE_METHOD GPU_CALLABLE_METHOD void sanitiseDryLayers(
     const T* const NOALIAS                                      QIn,
     T* const NOALIAS                                            QOut,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight
   );
 
@@ -78,7 +78,7 @@ namespace applications::exahype2::exaskred::coupled {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight,
     T* const NOALIAS                                            F
   );
@@ -91,7 +91,7 @@ namespace applications::exahype2::exaskred::coupled {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight,
     const double                                                sourceEigenvalueScaling
   );
@@ -105,7 +105,7 @@ namespace applications::exahype2::exaskred::coupled {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight,
     T* const NOALIAS                                            BTimesDeltaQ
   );
@@ -118,7 +118,7 @@ namespace applications::exahype2::exaskred::coupled {
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     const double                                                t,
     const double                                                dt,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight,
     T* const NOALIAS                                            S
   );
@@ -132,7 +132,7 @@ namespace applications::exahype2::exaskred::coupled {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight,
     T* const NOALIAS                                            FL,
     T* const NOALIAS                                            FR
@@ -147,11 +147,11 @@ namespace applications::exahype2::exaskred::coupled {
     const double                                                t,
     const double                                                dt,
     const int                                                   normal,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                minimumWaterHeight,
     T* const NOALIAS                                            FL,
     T* const NOALIAS                                            FR
   );
-} // namespace applications::exahype2::exaskred::coupled
+} // namespace applications::exaskred::coupled
 
 #include "Coupled.cpph"

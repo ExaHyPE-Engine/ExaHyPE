@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org> -->
+<!-- SPDX-License-Identifier: BSD-3-Clause -->
+
 ## Used Commands for the Projection
 
 ### 1. Transform to tif

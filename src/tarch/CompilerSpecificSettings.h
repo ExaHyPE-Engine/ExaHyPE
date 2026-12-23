@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #if defined(__linux__)
@@ -11,20 +11,20 @@
 #define LITTLE_ENDIAN
 #endif
 
-#if not defined(PEANO_WITH_ALIGNMENT)
-#error "Peano compiles inside its CMake build only"
+#if not defined(EXAHYPE_WITH_ALIGNMENT)
+#error "ExaHyPE compiles inside its CMake build only"
 #endif
 
-#if not defined(PEANO_WITH_SIMDLEN)
-#error "Peano compiles inside its CMake build only"
+#if not defined(EXAHYPE_WITH_SIMDLEN)
+#error "ExaHyPE compiles inside its CMake build only"
 #endif
 
-#if not defined(PEANO_ASSERTIONS)
-#define PEANO_ASSERTIONS 0
+#if not defined(EXAHYPE_ASSERTIONS)
+#define EXAHYPE_ASSERTIONS 0
 #endif
 
-#if not defined(PEANO_DEBUG)
-#define PEANO_DEBUG 0
+#if not defined(EXAHYPE_DEBUG)
+#define EXAHYPE_DEBUG 0
 #endif
 
 #if defined(_MSC_VER)
@@ -42,12 +42,12 @@
 
 #if defined(__SPIR__) or defined(__SPIRV__)
 #define SIMD(...) // The spir64 device pass of icpx rejects the simdlen clause.
-#elif defined(PEANO_WITH_FPE) and defined(__clang__) and not defined(__INTEL_LLVM_COMPILER)
-#define SIMD(...) // Clang cannot vectorise under the strict exception behaviour of PEANO_WITH_FPE and would warn.
+#elif defined(EXAHYPE_WITH_FPE) and defined(__clang__) and not defined(__INTEL_LLVM_COMPILER)
+#define SIMD(...) // Clang cannot vectorise under the strict exception behaviour of EXAHYPE_WITH_FPE and would warn.
 #elif defined(_MSC_VER) and not defined(__clang__)
 #define SIMD(...) // MSVC reads the pragma only with -openmp:experimental.
 #else
-#define SIMD(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(PEANO_WITH_SIMDLEN))
+#define SIMD(...) _PRAGMA(omp simd __VA_ARGS__ simdlen(EXAHYPE_WITH_SIMDLEN))
 #endif
 
 #if defined(__clang__) or defined(__NVCOMPILER) or defined(__CUDA_ARCH__)

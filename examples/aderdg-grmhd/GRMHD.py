@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 max_eigenvalue = r"""
   // The eigenvalues are the advection speed and the two fast magnetosonic speeds along normal. The
@@ -8,7 +8,7 @@ max_eigenvalue = r"""
 
   double primitives[NumberOfUnknowns];
   double gContr[3][3];
-  examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(Q, primitives, gContr);
+  examples::aderdg::grmhd::convertConservedToPrimitive(Q, primitives, gContr);
 
   const double rho       = primitives[Shortcuts::rho];
   const double vCov[3]   = {primitives[Shortcuts::vel + 0], primitives[Shortcuts::vel + 1], primitives[Shortcuts::vel + 2]};
@@ -24,16 +24,16 @@ max_eigenvalue = r"""
   };
 
   double vContr[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
+  examples::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
 
   double bCov[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
+  examples::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
 
   // The comoving magnetic field b has b^2 = B^2 (1 - v^2) + (v B)^2.
-  const double v2                          = examples::exahype2::aderdg::grmhd::dotProduct(vContr, vCov);
+  const double v2                          = examples::aderdg::grmhd::dotProduct(vContr, vCov);
   const double inverseLorentzFactorSquared = 1.0 - v2;
-  const double b2                          = examples::exahype2::aderdg::grmhd::dotProduct(bContr, bCov);
-  const double vDotB                       = examples::exahype2::aderdg::grmhd::dotProduct(vContr, bCov);
+  const double b2                          = examples::aderdg::grmhd::dotProduct(bContr, bCov);
+  const double vDotB                       = examples::aderdg::grmhd::dotProduct(vContr, bCov);
   const double comovingB2                  = b2 * inverseLorentzFactorSquared + vDotB * vDotB;
 
   const double enthalpyFactor           = AdiabaticIndex / (AdiabaticIndex - 1.0);
@@ -72,7 +72,7 @@ flux = r"""
 
   double       primitives[NumberOfUnknowns];
   double       gContr[3][3];
-  const double determinant = examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(Q, primitives, gContr);
+  const double determinant = examples::aderdg::grmhd::convertConservedToPrimitive(Q, primitives, gContr);
 
   const double rho                 = primitives[Shortcuts::rho];
   const double vCov[3]             = {primitives[Shortcuts::vel + 0], primitives[Shortcuts::vel + 1], primitives[Shortcuts::vel + 2]};
@@ -92,22 +92,22 @@ flux = r"""
   const double inverseRootDeterminant = 1. / rootDeterminant;
 
   double vContr[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
+  examples::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
 
   double sContr[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, &Q[Shortcuts::vel], sContr);
+  examples::aderdg::grmhd::multiplyMatrixVector(gContr, &Q[Shortcuts::vel], sContr);
 
   double bCov[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
+  examples::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
 
   double vCrossBCov[3];
   double vCrossBContr[3];
-  examples::exahype2::aderdg::grmhd::crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
-  examples::exahype2::aderdg::grmhd::crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
+  examples::aderdg::grmhd::crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
+  examples::aderdg::grmhd::crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
 
-  const double v2 = examples::exahype2::aderdg::grmhd::dotProduct(vContr, vCov);
-  const double e2 = examples::exahype2::aderdg::grmhd::dotProduct(vCrossBContr, vCrossBCov);
-  const double b2 = examples::exahype2::aderdg::grmhd::dotProduct(bContr, bCov);
+  const double v2 = examples::aderdg::grmhd::dotProduct(vContr, vCov);
+  const double e2 = examples::aderdg::grmhd::dotProduct(vCrossBContr, vCrossBCov);
+  const double b2 = examples::aderdg::grmhd::dotProduct(bContr, bCov);
 
   const double electromagneticEnergy = 0.5 * (b2 + e2);
   const double lorentzFactor         = 1.0 / std::sqrt(1.0 - v2);
@@ -187,7 +187,7 @@ ncp = r"""
 
   double       primitives[NumberOfUnknowns];
   double       gContr[3][3];
-  const double determinant = examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(Q, primitives, gContr);
+  const double determinant = examples::aderdg::grmhd::convertConservedToPrimitive(Q, primitives, gContr);
 
   const double rootDeterminant        = std::sqrt(determinant);
   const double inverseRootDeterminant = 1. / rootDeterminant;
@@ -200,22 +200,22 @@ ncp = r"""
   const double bContr[3] = {primitives[Shortcuts::B + 0], primitives[Shortcuts::B + 1], primitives[Shortcuts::B + 2]};
 
   double bCov[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
+  examples::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
 
   double vContr[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
+  examples::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
 
   double sContr[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, &Q[Shortcuts::vel], sContr);
+  examples::aderdg::grmhd::multiplyMatrixVector(gContr, &Q[Shortcuts::vel], sContr);
 
   double vCrossBCov[3];
   double vCrossBContr[3];
-  examples::exahype2::aderdg::grmhd::crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
-  examples::exahype2::aderdg::grmhd::crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
+  examples::aderdg::grmhd::crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
+  examples::aderdg::grmhd::crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
 
-  const double v2 = examples::exahype2::aderdg::grmhd::dotProduct(vContr, vCov);
-  const double e2 = examples::exahype2::aderdg::grmhd::dotProduct(vCrossBContr, vCrossBCov);
-  const double b2 = examples::exahype2::aderdg::grmhd::dotProduct(bContr, bCov);
+  const double v2 = examples::aderdg::grmhd::dotProduct(vContr, vCov);
+  const double e2 = examples::aderdg::grmhd::dotProduct(vCrossBContr, vCrossBCov);
+  const double b2 = examples::aderdg::grmhd::dotProduct(bContr, bCov);
 
   const double electromagneticEnergy = 0.5 * (b2 + e2);
   const double lorentzFactor         = 1.0 / std::sqrt(1.0 - v2);

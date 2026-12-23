@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 #include "tarch/Assertions.h"
 
@@ -8,7 +8,7 @@ TARGET_DECLARE
  * Returns the Coriolis parameter of a sphere that rotates with angularVelocity at latitudeInDegrees.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::forcing::getCoriolisParameterOnSphere(
+applications::exaskred::forcing::getCoriolisParameterOnSphere(
   const double latitudeInDegrees,
   const double angularVelocity
 ) {
@@ -20,7 +20,7 @@ applications::exahype2::exaskred::forcing::getCoriolisParameterOnSphere(
  * Returns the Manning bed drag as the rate that multiplies the momentum.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::forcing::getManningFriction(
+applications::exaskred::forcing::getManningFriction(
   const double waterHeight,
   const double momentumX,
   const double momentumY,

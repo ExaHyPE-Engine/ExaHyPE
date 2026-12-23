@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "accelerator.h"
 
 #include "tarch/Assertions.h"
@@ -128,12 +128,12 @@ tarch::accelerator::reportMissingTaskloopSupportOnce() {
 
 void*
 tarch::accelerator::allocateHeapMemory(const std::size_t sizeInBytes) {
-  return ::operator new(sizeInBytes, std::align_val_t(PEANO_WITH_ALIGNMENT));
+  return ::operator new(sizeInBytes, std::align_val_t(EXAHYPE_WITH_ALIGNMENT));
 }
 
 void
 tarch::accelerator::freeHeapMemory(void* const data) {
-  ::operator delete(data, std::align_val_t(PEANO_WITH_ALIGNMENT));
+  ::operator delete(data, std::align_val_t(EXAHYPE_WITH_ALIGNMENT));
 }
 
 void
@@ -273,7 +273,7 @@ tarch::accelerator::getCurrentDevice() {
   return currentDevice;
 }
 
-#if not defined(PEANO_WITH_GPU_BACKEND)
+#if not defined(EXAHYPE_WITH_GPU_BACKEND)
 void*
 tarch::accelerator::allocateDeviceMemory(const std::size_t sizeInBytes, [[maybe_unused]] const int device) {
   return tarch::accelerator::allocateHeapMemory(sizeInBytes);
@@ -337,4 +337,4 @@ tarch::accelerator::copyFromPinnedMemory(
 void
 tarch::accelerator::waitForDevice() {}
 
-#endif // PEANO_WITH_GPU_BACKEND
+#endif // EXAHYPE_WITH_GPU_BACKEND

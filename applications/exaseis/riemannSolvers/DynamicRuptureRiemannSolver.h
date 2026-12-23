@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "ElasticRiemannSolver.h"
@@ -7,7 +7,7 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
-namespace applications::exahype2::exaseis {
+namespace applications::exaseis {
   struct FaultPlane;
 
   template <typename Value>
@@ -26,11 +26,11 @@ namespace applications::exahype2::exaseis {
   INLINE_METHOD GPU_CALLABLE_METHOD void solveFaultInterface(
     const Value*                                                leftData,
     const Value*                                                rightData,
-    const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
-    const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+    const applications::exaseis::FaceNodeSide<Value>& left,
+    const applications::exaseis::FaceNodeSide<Value>& right,
     double                                                      t,
-    applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
-    applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
+    applications::exaseis::InterfaceValues<Value>&    leftInterface,
+    applications::exaseis::InterfaceValues<Value>&    rightInterface
   );
 
   template <
@@ -52,12 +52,12 @@ namespace applications::exahype2::exaseis {
     Value*       FL,
     Value*       FR
   );
-} // namespace applications::exahype2::exaseis
+} // namespace applications::exaseis
 
 /**
  * The fault lies orthogonal to the axis normal at position along that axis, in mesh coordinates.
  */
-struct applications::exahype2::exaseis::FaultPlane final {
+struct applications::exaseis::FaultPlane final {
   int    normal{0};
   double position{0.0};
 

@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "Constants.h"
@@ -7,9 +7,9 @@
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/accelerator.h"
 
-namespace applications::exahype2::exagrype {
+namespace applications::exagrype {
   template <class Shortcuts>
   INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(const double* NOALIAS Q, int normal);
-} // namespace applications::exahype2::exagrype
+} // namespace applications::exagrype
 
 #include "applications/exagrype/MaxEigenvalue.cpph"

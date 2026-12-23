@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -30,8 +30,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    namespace=["examples", "aderdg"],
     project_name="PeriodicAdvection",
     dimensions=2,
     size=[1.0, 1.0, 1.0],
@@ -61,12 +61,12 @@ initial_conditions = """
 # The detail indicator follows the bump across periodic boundaries and coarsens
 # its wake.
 refinement_criterion = """
-  return ::exahype2::refineOnDetail(
+  return ::exahype::refineOnDetail(
     Q,
     Quadrature<double>::getQuadraturePoints1D(),
     NumberOfUnknowns + NumberOfAuxiliaryVariables,
     1.0e-2,
-    ::exahype2::DefaultCoarsenSafetyFactor,
+    ::exahype::DefaultCoarsenSafetyFactor,
     [](const double* const values) { return 1.0 + values[Shortcuts::q]; }
   );
 """
@@ -75,12 +75,12 @@ flux = """
   F[Shortcuts::q] = Q[Shortcuts::q];
 """
 
-solver = exahype2.dg.ader.Solver(
+solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=(args.degrees_of_freedom - 1),
     unknowns={"q": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
     linear=True,
 )
 

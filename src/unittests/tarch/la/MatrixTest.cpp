@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/la/Matrix.h"
 
 #include "tarch/la/MatrixMatrixOperations.h"
@@ -558,7 +558,7 @@ UNIT_TEST("A generic five by five matrix supports the operations of the square m
   }
 }
 
-#if not defined(PEANO_WITH_FPE)
+#if not defined(EXAHYPE_WITH_FPE)
 UNIT_TEST("A NaN entry makes every tolerance comparison of matrices report a difference, whatever the tolerance") {
   GIVEN("The tolerance of the largest double, a finite matrix, a copy with a NaN and square matrices with a NaN") {
     constexpr double NotANumber = std::numeric_limits<double>::quiet_NaN();

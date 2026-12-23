@@ -68,8 +68,8 @@ All ranks run every unit test and go through the same blocks together. For tests
 ## Running the Tests
 
 Run all tests with `make test` or `ctest`. You get one entry per build mode, dimension, library and
-rank layout, for example `UnitTestsRelease2D-peano4-3Ranks`. Run the entries of one layer with
-`ctest -R exahype2`. The executable itself takes three options:
+rank layout, for example `UnitTestsRelease2D-peano-3Ranks`. Run the entries of one layer with
+`ctest -R exahype`. The executable itself takes three options:
 
 | Option | Effect |
 |---|---|
@@ -87,6 +87,6 @@ Rank 0 prints the report:
 ## Test Conventions
 
 - Test only the public interface of the code: Call the public functions that an application calls.
-- Describe a grid through `peano4::sfc::ActiveCurve::SubdivisionFactor`. Your change also has to pass
-  the tests of a build with `-DPEANO_WITH_SPACE_FILLING_CURVE=Hilbert`.
+- Describe a grid through `peano::sfc::ActiveCurve::SubdivisionFactor`. Your change also has to pass
+  the tests of a build with `-DEXAHYPE_WITH_SPACE_FILLING_CURVE=Hilbert`.
 - Compare host and device results with `VALIDATE_NUMERICAL_BUFFERS_EQUALS`.

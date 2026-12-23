@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "Log.h"
 
 #include "tarch/Assertions.h"
@@ -336,7 +336,7 @@ tarch::instrumentation::Log::configureDebugFilter() {
     bool                     debugEnabledByDefault = false;
     std::vector<std::string> debugScopePrefixes;
 
-    const std::optional<std::string> rawFilter = tarch::getEnvironmentVariable("PEANO_LOG_DEBUG");
+    const std::optional<std::string> rawFilter = tarch::getEnvironmentVariable("EXAHYPE_LOG_DEBUG");
     if (rawFilter.has_value()) {
       std::string_view remaining(*rawFilter);
       while (not remaining.empty()) {

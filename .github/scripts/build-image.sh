@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Builds an image and pushes it under a tag of its source files, so later runs with the same sources reuse it.
 # Usage: GHCR_TOKEN=<token> bash .github/scripts/build-image.sh <image>
 

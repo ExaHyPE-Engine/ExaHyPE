@@ -1,7 +1,7 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
-#if defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)
 
 namespace tarch::accelerator {
   TARGET_DECLARE
@@ -194,13 +194,13 @@ namespace tarch::accelerator {
 #pragma omp target teams num_teams(numberOfTeams) thread_limit(threads) firstprivate(functor) device(device)
     {
 #if defined(__INTEL_LLVM_COMPILER)
-      alignas(PEANO_WITH_ALIGNMENT) unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
+      alignas(EXAHYPE_WITH_ALIGNMENT) unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
       int                                         teamVotes[tarch::accelerator::OMPTThreadsPerTeam];
 #endif
 #pragma omp parallel num_threads(threads)
       {
 #if not defined(__INTEL_LLVM_COMPILER)
-        alignas(PEANO_WITH_ALIGNMENT) static unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
+        alignas(EXAHYPE_WITH_ALIGNMENT) static unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
         static int                                         teamVotes[tarch::accelerator::OMPTThreadsPerTeam];
 #pragma omp allocate(teamScratch, teamVotes) allocator(omp_pteam_mem_alloc)
 #endif
@@ -213,4 +213,4 @@ namespace tarch::accelerator {
   }
 } // namespace tarch::accelerator
 
-#endif // defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#endif // defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)

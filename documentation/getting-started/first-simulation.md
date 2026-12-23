@@ -86,10 +86,10 @@ help text.
 ### Debug Messages
 
 Build your application with `--build-mode Debug` to get debug messages. Pick the ones you want to see
-at run time with the environment variable `PEANO_LOG_DEBUG`:
+at run time with the environment variable `EXAHYPE_LOG_DEBUG`:
 
 ```bash
-PEANO_LOG_DEBUG=exahype2::dg,tarch::mpi ./ExaHyPE
+EXAHYPE_LOG_DEBUG=exahype::dg,tarch::mpi ./ExaHyPE
 ```
 
 You select them by scope: The namespace, the class and the function that the message comes from. Run
@@ -101,7 +101,7 @@ with `--verbose` to see it.
 | `1`, `true`, `on`, `yes`, `all` or `*` | Shows every debug message |
 | A comma-separated list of prefixes | Shows the messages whose scope starts with one of the prefixes |
 
-A prefix can be a namespace (`exahype2::dg`), a class (`peano4::Spacetree`) or a single
+A prefix can be a namespace (`exahype::dg`), a class (`peano::Spacetree`) or a single
 function.
 
 ## Look at the Result

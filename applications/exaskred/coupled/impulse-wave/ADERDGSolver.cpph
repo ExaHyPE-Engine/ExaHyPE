@@ -1,17 +1,16 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "applications/exaskred/Coupled.h"
 #include "applications/exaskred/LandslideLimiting.h"
 
 TARGET_DECLARE
-namespace applications::exahype2::exaskred {
-  INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics getSlidePhysics();
-  INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
-  getWaterAdmissibilityPhysics();
-} // namespace applications::exahype2::exaskred
+namespace applications::exaskred {
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exaskred::landslide::Physics getSlidePhysics();
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exaskred::landslide::Physics getWaterAdmissibilityPhysics();
+} // namespace applications::exaskred
 
-INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
-applications::exahype2::exaskred::getSlidePhysics() {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exaskred::landslide::Physics
+applications::exaskred::getSlidePhysics() {
   return {
     g,
     hThresholdSlide,
@@ -29,13 +28,13 @@ applications::exahype2::exaskred::getSlidePhysics() {
  * Returns the physical parameters under which the admissibility check of the granular layer tests
  * the water layer. These parameters combine the dry threshold of the water with zero friction.
  */
-INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
-applications::exahype2::exaskred::getWaterAdmissibilityPhysics() {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exaskred::landslide::Physics
+applications::exaskred::getWaterAdmissibilityPhysics() {
   return {g, hThresholdWater, 0.0, 0.0, rhoWater, rhoWater, 0.0, 0.0, 0.0};
 }
 
 INLINE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::initialCondition(
+applications::exaskred::ADERDGSolver::initialCondition(
   double* const NOALIAS                                         Q,
   const tarch::la::Vector<DIMENSIONS, double>&                  x,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -58,7 +57,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
+applications::exaskred::ADERDGSolver::boundaryConditions(
   const double* const NOALIAS                                   Qinside,
   double* const NOALIAS                                         Qoutside,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -76,19 +75,19 @@ applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   Qoutside[Shortcuts::z]        = Qinside[Shortcuts::z];
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD ::exahype2::RefinementCommand
-applications::exahype2::exaskred::ADERDGSolver::refinementCriterion(
+INLINE_METHOD GPU_CALLABLE_METHOD ::exahype::RefinementCommand
+applications::exaskred::ADERDGSolver::refinementCriterion(
   [[maybe_unused]] const double* const NOALIAS                  Q,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   [[maybe_unused]] const double                                 t,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
-  return ::exahype2::RefinementCommand::Keep;
+  return ::exahype::RefinementCommand::Keep;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::flux(
+applications::exaskred::ADERDGSolver::flux(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& x,
   const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -98,21 +97,21 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
   double* const NOALIAS                        F,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  applications::exahype2::exaskred::coupled::flux<Shortcuts, NumberOfUnknowns>(
+  applications::exaskred::coupled::flux<Shortcuts, NumberOfUnknowns>(
     Q,
     x,
     h,
     t,
     dt,
     normal,
-    applications::exahype2::exaskred::getSlidePhysics(),
+    applications::exaskred::getSlidePhysics(),
     hThresholdWater,
     F
   );
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
+applications::exaskred::ADERDGSolver::maxEigenvalue(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& x,
   const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -121,21 +120,21 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
   const int                                    normal,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  return applications::exahype2::exaskred::coupled::maxEigenvalue<Shortcuts>(
+  return applications::exaskred::coupled::maxEigenvalue<Shortcuts>(
     Q,
     x,
     h,
     t,
     dt,
     normal,
-    applications::exahype2::exaskred::getSlidePhysics(),
+    applications::exaskred::getSlidePhysics(),
     hThresholdWater,
     PNPM / static_cast<double>(DIMENSIONS)
   );
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
+applications::exaskred::ADERDGSolver::nonconservativeProduct(
   const double* const NOALIAS                  Q,
   const double* const NOALIAS                  deltaQ,
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -146,7 +145,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
   double* const NOALIAS                        BTimesDeltaQ,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  applications::exahype2::exaskred::coupled::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
+  applications::exaskred::coupled::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
     Q,
     deltaQ,
     x,
@@ -154,14 +153,14 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    applications::exahype2::exaskred::getSlidePhysics(),
+    applications::exaskred::getSlidePhysics(),
     hThresholdWater,
     BTimesDeltaQ
   );
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
+applications::exaskred::ADERDGSolver::diffusiveSourceTerm(
   const double* const NOALIAS                  Q,
   const double* const NOALIAS                  deltaQ,
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -171,15 +170,15 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
   double* const NOALIAS                        S,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  applications::exahype2::exaskred::coupled::diffusiveSourceTerm<
+  applications::exaskred::coupled::diffusiveSourceTerm<
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
-  >(Q, deltaQ, x, h, t, dt, applications::exahype2::exaskred::getSlidePhysics(), hThresholdWater, S);
+  >(Q, deltaQ, x, h, t, dt, applications::exaskred::getSlidePhysics(), hThresholdWater, S);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
+applications::exaskred::ADERDGSolver::solveRiemannProblem(
   const double* const NOALIAS                  QL,
   const double* const NOALIAS                  QR,
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -193,16 +192,16 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   double* const NOALIAS                        FR,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  return applications::exahype2::exaskred::coupled::solveRiemannProblem<
+  return applications::exaskred::coupled::solveRiemannProblem<
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables,
     DGOrder
-  >(QL, QR, x, h, t, dt, normal, applications::exahype2::exaskred::getSlidePhysics(), hThresholdWater, FL, FR);
+  >(QL, QR, x, h, t, dt, normal, applications::exaskred::getSlidePhysics(), hThresholdWater, FL, FR);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
+applications::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   const double* const NOALIAS                  QL,
   const double* const NOALIAS                  QR,
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -216,11 +215,11 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   double* const NOALIAS                        FR,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  return applications::exahype2::exaskred::coupled::solveSubcellRiemannProblem<
+  return applications::exaskred::coupled::solveSubcellRiemannProblem<
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
-  >(QL, QR, x, h, t, dt, normal, applications::exahype2::exaskred::getSlidePhysics(), hThresholdWater, FL, FR);
+  >(QL, QR, x, h, t, dt, normal, applications::exaskred::getSlidePhysics(), hThresholdWater, FL, FR);
 }
 
 /**
@@ -228,41 +227,41 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
  * also needs an integrable friction stiffness and a bounded height curvature.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
+applications::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                                   Q,
   const int                                                     numberOfStates,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
   const tarch::la::Vector<DIMENSIONS, double>&                  h,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
-  using SlideLayer = applications::exahype2::exaskred::coupled::SlideLayer<Shortcuts>;
-  if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell<
+  using SlideLayer = applications::exaskred::coupled::SlideLayer<Shortcuts>;
+  if (not applications::exaskred::landslide::isAdmissibleGranularLayerCell<
         Shortcuts,
         NumberOfUnknowns,
         NumberOfAuxiliaryVariables
-      >(Q, numberOfStates, h, applications::exahype2::exaskred::getWaterAdmissibilityPhysics(), 0.0)) {
+      >(Q, numberOfStates, h, applications::exaskred::getWaterAdmissibilityPhysics(), 0.0)) {
     return false;
   }
-  if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell<
+  if (not applications::exaskred::landslide::isAdmissibleGranularLayerCell<
         SlideLayer,
         NumberOfUnknowns,
         NumberOfAuxiliaryVariables
-      >(Q, numberOfStates, h, applications::exahype2::exaskred::getSlidePhysics(), maxFrictionStiffnessRatio)) {
+      >(Q, numberOfStates, h, applications::exaskred::getSlidePhysics(), maxFrictionStiffnessRatio)) {
     return false;
   }
   const int nodesPerAxis = static_cast<int>(std::sqrt(static_cast<double>(numberOfStates)) + 0.5);
   if (numberOfStates > 1 and nodesPerAxis * nodesPerAxis == numberOfStates) {
-    return applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D<
+    return applications::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D<
       SlideLayer,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables
-    >(Q, nodesPerAxis, applications::exahype2::exaskred::getSlidePhysics(), maxHeightCurvatureRatio);
+    >(Q, nodesPerAxis, applications::exaskred::getSlidePhysics(), maxHeightCurvatureRatio);
   }
   return true;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
+applications::exaskred::ADERDGSolver::mapDMPObservables(
   double* const NOALIAS                     observables,
   const double* const NOALIAS               Q,
   [[maybe_unused]] const RuntimeParameters& parameters
@@ -280,7 +279,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
  * Returns at least waterDMPRelaxation for the water observables.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
+applications::exaskred::ADERDGSolver::dmpRelaxationParameter(
   const int                                 observable,
   const double                              specifiedRelaxationParameter,
   [[maybe_unused]] const RuntimeParameters& parameters
@@ -288,10 +287,10 @@ applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   if (observable < 3) {
     return std::max(specifiedRelaxationParameter, waterDMPRelaxation);
   }
-  return applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
+  return applications::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
     observable - 3,
     specifiedRelaxationParameter,
-    applications::exahype2::exaskred::getSlidePhysics()
+    applications::exaskred::getSlidePhysics()
   );
 }
 TARGET_DECLARE_END

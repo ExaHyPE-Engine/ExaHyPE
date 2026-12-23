@@ -1,10 +1,10 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import os
 import sys
 
-import exahype2
+import exahype
 
 sys.path.insert(0, os.path.abspath("../../applications/exaseis/cartesian"))
 import Elastic
@@ -34,8 +34,8 @@ def parse_arguments():
 args = parse_arguments()
 order = args.degrees_of_freedom
 
-project = exahype2.Project(
-    ["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    ["examples", "aderdg"],
     "LOH1",
     executable="coupled_LOH1",
     dimensions=3,
@@ -55,27 +55,27 @@ if project.dimensions != 3:
 # solver owns the slab of one finest cell below the upper domain boundary.
 solver_interface_plane = (
     "(DomainOffset(1) + DomainSize(1) - DomainSize(1)"
-    " / std::pow(peano4::sfc::ActiveCurve::SubdivisionFactor, parameters.gridLevels))"
+    " / std::pow(peano::sfc::ActiveCurve::SubdivisionFactor, parameters.gridLevels))"
 )
 
-hpSolver = exahype2.dg.ader.Solver(
+hpSolver = exahype.dg.ader.Solver(
     name="hpElastic",
     order=order,
     unknowns={"v": 3, "sigma": 6},
     auxiliary_variables={"rho": 1, "cp": 1, "cs": 1},
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
     linear=True,
     point_sources=1,
     precision="fp64",
 )
 hpSolver.restrict_to_cells("x(1) < " + solver_interface_plane)
 
-lpSolver = exahype2.dg.ader.Solver(
+lpSolver = exahype.dg.ader.Solver(
     name="lpElastic",
     order=order,
     unknowns={"v": 3, "sigma": 6},
     auxiliary_variables={"rho": 1, "cp": 1, "cs": 1},
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
     linear=True,
     point_sources=1,
     precision="fp32",
@@ -96,7 +96,7 @@ for theSolver in [hpSolver, lpSolver]:
 
     theSolver.add_includes(
         "applications/exaseis/riemannSolvers/ElasticRiemannSolver.h",
-        "peano4/sfc/ActiveCurve.h",
+        "peano/sfc/ActiveCurve.h",
     )
 
     project.add_solver(theSolver)
@@ -127,7 +127,7 @@ if args.use_tracers:
     )
     hpSolver.trace(
         tracer_particles,
-        exahype2.particles.Forces(
+        exahype.particles.Forces(
             interpolation_scheme=2,
             integration_scheme=0,
             force_method=0,

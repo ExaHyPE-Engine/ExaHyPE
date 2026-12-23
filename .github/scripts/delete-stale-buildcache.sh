@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Deletes every untagged Spack build and every one that the images have replaced with a newer build, because the registry keeps all versions forever.
 # Usage: GH_TOKEN=<token> bash .github/scripts/delete-stale-buildcache.sh [--dry-run]
 

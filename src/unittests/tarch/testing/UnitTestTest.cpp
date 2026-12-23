@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/testing/UnitTest.h"
 
 namespace {
@@ -46,7 +46,7 @@ UNIT_TEST("Integers of different signedness compare by value and -1 differs from
     constexpr int          MinusOne        = -1;
     constexpr unsigned int LargestUnsigned = std::numeric_limits<unsigned int>::max();
     const std::string      name("peano");
-    static constexpr char  OtherName[] = "peano4";
+    static constexpr char  OtherName[] = "exahype";
     constexpr double       Value       = 2.5;
 
     WHEN("The test compares the threes, -1 with the largest unsigned integer, the two strings and 2.5 with itself") {
@@ -145,7 +145,7 @@ UNIT_TEST("Buffers of different sizes differ whatever their entries") {
   }
 }
 
-#if not defined(PEANO_WITH_FPE)
+#if not defined(EXAHYPE_WITH_FPE)
 UNIT_TEST("A NaN on either side of a numerical comparison fails the check") {
   GIVEN("A NaN, the value one, the buffer 1, 2 and the buffer 1, NaN") {
     constexpr double          NotANumber = std::numeric_limits<double>::quiet_NaN();

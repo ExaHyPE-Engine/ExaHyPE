@@ -1,6 +1,6 @@
 # Installation
 
-Build the ExaHyPE libraries once with CMake and install the Python package `exahype2`. For each
+Build the ExaHyPE libraries once with CMake and install the Python package `exahype`. For each
 application, you then generate C++ code with Python and compile it against the libraries.
 
 ## Requirements
@@ -62,15 +62,15 @@ Run `ccmake ..` to browse every option with its documentation. These are the mai
 
 | Option | Default | Effect |
 |---|---|---|
-| `PEANO_WITH_GPU_BACKEND` | `none` | GPU backend: `none`, `native` (CUDA, HIP or SYCL), `kokkos`, `acpp` (AdaptiveCpp) or `ompt` (OpenMP target) |
-| `PEANO_WITH_GPU_ARCH` | `none` | Device architecture, such as `sm_80`, `gfx90a` or `spir64` |
-| `PEANO_WITH_CPU_ARCH` | `native` | Instruction set of the host code |
-| `PEANO_WITH_HDF5` | `ON` | HDF5 support |
-| `PEANO_WITH_NETCDF` | `ON` | NetCDF support |
-| `PEANO_WITH_ZLIB` | `ON` | Compression of VTU snapshots with zlib |
-| `PEANO_WITH_FPE` | `OFF` | Traps on floating-point exceptions |
-| `PEANO_WITH_SANITIZER` | `none` | `address`, `undefined`, `address+undefined` or `thread` |
-| `PEANO_WITH_SPACE_FILLING_CURVE` | `Peano` | `Peano` (three children per axis) or `Hilbert` (two children per axis) |
+| `EXAHYPE_WITH_GPU_BACKEND` | `none` | GPU backend: `none`, `native` (CUDA, HIP or SYCL), `kokkos`, `acpp` (AdaptiveCpp) or `ompt` (OpenMP target) |
+| `EXAHYPE_WITH_GPU_ARCH` | `none` | Device architecture, such as `sm_80`, `gfx90a` or `spir64` |
+| `EXAHYPE_WITH_CPU_ARCH` | `native` | Instruction set of the host code |
+| `EXAHYPE_WITH_HDF5` | `ON` | HDF5 support |
+| `EXAHYPE_WITH_NETCDF` | `ON` | NetCDF support |
+| `EXAHYPE_WITH_ZLIB` | `ON` | Compression of VTU snapshots with zlib |
+| `EXAHYPE_WITH_FPE` | `OFF` | Traps on floating-point exceptions |
+| `EXAHYPE_WITH_SANITIZER` | `none` | `address`, `undefined`, `address+undefined` or `thread` |
+| `EXAHYPE_WITH_SPACE_FILLING_CURVE` | `Peano` | `Peano` (three children per axis) or `Hilbert` (two children per axis) |
 | `BUILD_TESTING` | `OFF` | Builds the unit tests |
 
 ## Compilers and GPU Backends
@@ -79,11 +79,11 @@ Choose the compiler with `CC` and `CXX` (or `CMAKE_C_COMPILER` and `CMAKE_CXX_CO
 GPU backend and the device with two CMake options:
 
 ```bash
-CC=clang CXX=clang++ cmake .. -DPEANO_WITH_GPU_BACKEND=ompt -DPEANO_WITH_GPU_ARCH=sm_80
+CC=clang CXX=clang++ cmake .. -DEXAHYPE_WITH_GPU_BACKEND=ompt -DEXAHYPE_WITH_GPU_ARCH=sm_80
 ```
 
-- `PEANO_WITH_GPU_BACKEND` is `none`, `native`, `kokkos`, `acpp` or `ompt`.
-- `PEANO_WITH_GPU_ARCH` is an NVIDIA architecture (`sm_75` to `sm_121`), an AMD architecture
+- `EXAHYPE_WITH_GPU_BACKEND` is `none`, `native`, `kokkos`, `acpp` or `ompt`.
+- `EXAHYPE_WITH_GPU_ARCH` is an NVIDIA architecture (`sm_75` to `sm_121`), an AMD architecture
   (`gfx906` to `gfx950`) or `spir64` for Intel GPUs.
 
 That is all you set. CMake works out the offloading flags and passes them on to your applications.
@@ -132,16 +132,16 @@ access, install the library first and point CMake to it.
 ### Host Architecture
 
 By default, ExaHyPE optimises the host code for the CPU you compile on. If you run on a different one,
-set the target yourself, for example with `-DPEANO_WITH_CPU_ARCH=znver3`.
+set the target yourself, for example with `-DEXAHYPE_WITH_CPU_ARCH=znver3`.
 
 ### Further Compiler Flags
 
-Add your own flags to every target with `PEANO_EXTRA_CXX_FLAGS`, `PEANO_EXTRA_C_FLAGS`,
-`PEANO_EXTRA_CUDA_FLAGS`, `PEANO_EXTRA_HIP_FLAGS`, `PEANO_EXTRA_DEFINITIONS` and
-`PEANO_EXTRA_LINK_FLAGS`. Separate several flags with semicolons:
+Add your own flags to every target with `EXAHYPE_EXTRA_CXX_FLAGS`, `EXAHYPE_EXTRA_C_FLAGS`,
+`EXAHYPE_EXTRA_CUDA_FLAGS`, `EXAHYPE_EXTRA_HIP_FLAGS`, `EXAHYPE_EXTRA_DEFINITIONS` and
+`EXAHYPE_EXTRA_LINK_FLAGS`. Separate several flags with semicolons:
 
 ```bash
-cmake .. -DPEANO_EXTRA_CXX_FLAGS="-ffast-math;-g" -DPEANO_EXTRA_LINK_FLAGS="-ltbb"
+cmake .. -DEXAHYPE_EXTRA_CXX_FLAGS="-ffast-math;-g" -DEXAHYPE_EXTRA_LINK_FLAGS="-ltbb"
 ```
 
 A compiler or a GPU backend fails to build? See
@@ -169,8 +169,12 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-You get the packages `exahype2` and `postprocessing` in editable mode, so your changes in the checkout
+You get the packages `exahype` and `postprocessing` in editable mode, so your changes in the checkout
 take effect right away.
+
+Does your project still import `exahype2`, the former name of the package? This works for now and prints
+a warning. Replace `exahype2` with `exahype` in your imports, because a future release removes the old
+name.
 
 ## Select a Build Directory
 
@@ -179,10 +183,10 @@ libraries on its own. It searches the folder you run it in and all parent folder
 direct subfolders.
 
 If you have several build directories, for example one for the CPU and one for a GPU, pick one with
-`PEANO_BUILD_DIR`. You also need this when your application is outside the checkout:
+`EXAHYPE_BUILD_DIR`. You also need this when your application is outside the checkout:
 
 ```bash
-export PEANO_BUILD_DIR=/path/to/ExaHyPE/build-cuda
+export EXAHYPE_BUILD_DIR=/path/to/ExaHyPE/build-cuda
 ```
 
 ## Install the Libraries
@@ -192,5 +196,5 @@ cmake .. -DCMAKE_INSTALL_PREFIX=/path/to/install
 make -j$(getconf _NPROCESSORS_ONLN) install
 ```
 
-You find the libraries, the headers, the Python API and `PeanoConfig.cmake` in the installation
-directory. To build an application against it, set `PEANO_BUILD_DIR=/path/to/install`.
+You find the libraries, the headers, the Python API and `ExaHyPEConfig.cmake` in the installation
+directory. To build an application against it, set `EXAHYPE_BUILD_DIR=/path/to/install`.

@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+TARGET_DECLARE
+/**
+ * Returns whether a cell of this status recomputes its step on the subcell scheme.
+ */
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
+exahype::dg::limiting::runsSubcellScheme(const exahype::dg::limiting::LimiterStatus status) {
+  return static_cast<int>(status) >= static_cast<int>(exahype::dg::limiting::LimiterStatus::Limited);
+}
+
+/**
+ * Returns the more limited of two statuses. A face half merged across threads or ranks does not
+ * depend on the order of the merges.
+ */
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype::dg::limiting::LimiterStatus
+exahype::dg::limiting::mergeLimiterStatus(
+  const exahype::dg::limiting::LimiterStatus left,
+  const exahype::dg::limiting::LimiterStatus right
+) {
+  return static_cast<int>(left) > static_cast<int>(right) ? left : right;
+}
+
+/**
+ * Returns the status a cell takes from a neighbour of status neighbourStatus in a spreading
+ * round. Troubled gives Limited, Limited gives Halo, and every other status gives Regular.
+ */
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype::dg::limiting::LimiterStatus
+exahype::dg::limiting::spreadLimiterStatus(const exahype::dg::limiting::LimiterStatus neighbourStatus) {
+  const int loweredStatus = static_cast<int>(neighbourStatus) - 1;
+  return loweredStatus > static_cast<int>(exahype::dg::limiting::LimiterStatus::Regular)
+    ? static_cast<exahype::dg::limiting::LimiterStatus>(loweredStatus)
+    : exahype::dg::limiting::LimiterStatus::Regular;
+}
+TARGET_DECLARE_END

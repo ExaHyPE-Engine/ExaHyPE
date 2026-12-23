@@ -1,5 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 @PACKAGE_INIT@
 
@@ -9,73 +9,75 @@ else()
   list(APPEND CMAKE_MODULE_PATH "@CMAKE_SOURCE_DIR@/cmake")
 endif()
 
-set(PEANO_CMAKE_C_COMPILER "@CMAKE_C_COMPILER@")
-set(PEANO_CMAKE_C_COMPILER_ID "@CMAKE_C_COMPILER_ID@")
-set(PEANO_CMAKE_C_COMPILER_VERSION "@CMAKE_C_COMPILER_VERSION@")
-set(PEANO_CMAKE_C_COMPILER_FRONTEND_VARIANT "@CMAKE_C_COMPILER_FRONTEND_VARIANT@")
-set(PEANO_CMAKE_CXX_COMPILER "@CMAKE_CXX_COMPILER@")
-set(PEANO_CMAKE_CXX_COMPILER_ID "@CMAKE_CXX_COMPILER_ID@")
-set(PEANO_CMAKE_CXX_COMPILER_VERSION "@CMAKE_CXX_COMPILER_VERSION@")
-set(PEANO_CMAKE_CXX_COMPILER_FRONTEND_VARIANT "@CMAKE_CXX_COMPILER_FRONTEND_VARIANT@")
+set(EXAHYPE_CMAKE_C_COMPILER "@CMAKE_C_COMPILER@")
+set(EXAHYPE_CMAKE_C_COMPILER_ID "@CMAKE_C_COMPILER_ID@")
+set(EXAHYPE_CMAKE_C_COMPILER_VERSION "@CMAKE_C_COMPILER_VERSION@")
+set(EXAHYPE_CMAKE_C_COMPILER_FRONTEND_VARIANT "@CMAKE_C_COMPILER_FRONTEND_VARIANT@")
+set(EXAHYPE_CMAKE_CXX_COMPILER "@CMAKE_CXX_COMPILER@")
+set(EXAHYPE_CMAKE_CXX_COMPILER_ID "@CMAKE_CXX_COMPILER_ID@")
+set(EXAHYPE_CMAKE_CXX_COMPILER_VERSION "@CMAKE_CXX_COMPILER_VERSION@")
+set(EXAHYPE_CMAKE_CXX_COMPILER_FRONTEND_VARIANT "@CMAKE_CXX_COMPILER_FRONTEND_VARIANT@")
 
 # A generated project must use the compilers that built the core.
-get_property(_peano_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
-foreach(_peano_language C CXX)
-  if(_peano_language IN_LIST _peano_languages)
-    set(_peano_built_with
-      "${PEANO_CMAKE_${_peano_language}_COMPILER_ID} ${PEANO_CMAKE_${_peano_language}_COMPILER_VERSION}")
-    set(_peano_project_uses
-      "${CMAKE_${_peano_language}_COMPILER_ID} ${CMAKE_${_peano_language}_COMPILER_VERSION}")
-    if(PEANO_CMAKE_${_peano_language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-      string(APPEND _peano_built_with " with the command line of MSVC")
+get_property(_exahype_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
+foreach(_exahype_language C CXX)
+  if(_exahype_language IN_LIST _exahype_languages)
+    set(_exahype_built_with
+      "${EXAHYPE_CMAKE_${_exahype_language}_COMPILER_ID} ${EXAHYPE_CMAKE_${_exahype_language}_COMPILER_VERSION}")
+    set(_exahype_project_uses
+      "${CMAKE_${_exahype_language}_COMPILER_ID} ${CMAKE_${_exahype_language}_COMPILER_VERSION}")
+    if(EXAHYPE_CMAKE_${_exahype_language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+      string(APPEND _exahype_built_with " with the command line of MSVC")
     endif()
-    if(CMAKE_${_peano_language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-      string(APPEND _peano_project_uses " with the command line of MSVC")
+    if(CMAKE_${_exahype_language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+      string(APPEND _exahype_project_uses " with the command line of MSVC")
     endif()
-    if(NOT _peano_project_uses STREQUAL _peano_built_with)
+    if(NOT _exahype_project_uses STREQUAL _exahype_built_with)
       message(FATAL_ERROR
-        "Peano was built with the ${_peano_language} compiler ${_peano_built_with} "
-        "(${PEANO_CMAKE_${_peano_language}_COMPILER}). This project uses ${_peano_project_uses} "
-        "(${CMAKE_${_peano_language}_COMPILER}). Build the project with the compiler of Peano, or "
-        "build Peano again with the compiler of the project")
+        "ExaHyPE was built with the ${_exahype_language} compiler ${_exahype_built_with} "
+        "(${EXAHYPE_CMAKE_${_exahype_language}_COMPILER}). This project uses ${_exahype_project_uses} "
+        "(${CMAKE_${_exahype_language}_COMPILER}). Build the project with the compiler of ExaHyPE, or "
+        "build ExaHyPE again with the compiler of the project")
     endif()
   endif()
 endforeach()
 
 include(CMakeFindDependencyMacro)
-include(PeanoEnableGPULanguage)
-include(PeanoTarget)
-include(PeanoHostDependencies)
-include(PeanoIPO)
+include(ExaHyPEEnableGPULanguage)
+include(ExaHyPETarget)
+include(ExaHyPEHostDependencies)
+include(ExaHyPEIPO)
 
 # A generated project uses the link-time optimisation decision of the core build.
 set(IPO_SUPPORTED "@IPO_SUPPORTED@")
-set(PEANO_IPO_REASON [=[@PEANO_IPO_REASON@]=])
-peano_report_ipo()
+set(EXAHYPE_IPO_REASON [=[@EXAHYPE_IPO_REASON@]=])
+exahype_report_ipo()
 
-set(PEANO_WITH_FPE "@PEANO_WITH_FPE@")
-set(PEANO_WITH_HDF5 "@PEANO_WITH_HDF5@")
-set(PEANO_WITH_NETCDF "@PEANO_WITH_NETCDF@")
-set(PEANO_WITH_ZLIB "@PEANO_WITH_ZLIB@")
+set(EXAHYPE_WITH_FPE "@EXAHYPE_WITH_FPE@")
+set(EXAHYPE_WITH_HDF5 "@EXAHYPE_WITH_HDF5@")
+set(EXAHYPE_WITH_NETCDF "@EXAHYPE_WITH_NETCDF@")
+set(EXAHYPE_WITH_ZLIB "@EXAHYPE_WITH_ZLIB@")
 
-peano_find_host_dependencies()
+exahype_find_host_dependencies()
 
 include("${CMAKE_CURRENT_LIST_DIR}/@PROJECT_NAME@Targets.cmake")
 
-set(PEANO_WITH_GPU_BACKEND "@_peano_gpu_backend@")
-set(PEANO_WITH_GPU_ARCH "@PEANO_WITH_GPU_ARCH@")
-set(PEANO_WITH_SIMDLEN "@PEANO_WITH_SIMDLEN@")
-set(PEANO_CMAKE_GENERATOR "@CMAKE_GENERATOR@")
-set(PEANO_CMAKE_GENERATOR_PLATFORM "@CMAKE_GENERATOR_PLATFORM@")
-set(PEANO_CMAKE_GENERATOR_TOOLSET "@CMAKE_GENERATOR_TOOLSET@")
-set(PEANO_ACPP_TARGETS "@ACPP_TARGETS@")
-set(PEANO_ACPP_DEBUG_LEVEL "@ACPP_DEBUG_LEVEL@")
-set(PEANO_ACPP_COMPILER_FEATURE_PROFILE "@ACPP_COMPILER_FEATURE_PROFILE@")
-set(PEANO_ADAPTIVECPP_DIR "@AdaptiveCpp_DIR@")
-set(PEANO_KOKKOS_DIR "@Kokkos_DIR@")
+set(EXAHYPE_VERSION "@PROJECT_VERSION@")
+set(EXAHYPE_VERSION_STRING "@EXAHYPE_VERSION_STRING@")
+set(EXAHYPE_WITH_GPU_BACKEND "@_exahype_gpu_backend@")
+set(EXAHYPE_WITH_GPU_ARCH "@EXAHYPE_WITH_GPU_ARCH@")
+set(EXAHYPE_WITH_SIMDLEN "@EXAHYPE_WITH_SIMDLEN@")
+set(EXAHYPE_CMAKE_GENERATOR "@CMAKE_GENERATOR@")
+set(EXAHYPE_CMAKE_GENERATOR_PLATFORM "@CMAKE_GENERATOR_PLATFORM@")
+set(EXAHYPE_CMAKE_GENERATOR_TOOLSET "@CMAKE_GENERATOR_TOOLSET@")
+set(EXAHYPE_ACPP_TARGETS "@ACPP_TARGETS@")
+set(EXAHYPE_ACPP_DEBUG_LEVEL "@ACPP_DEBUG_LEVEL@")
+set(EXAHYPE_ACPP_COMPILER_FEATURE_PROFILE "@ACPP_COMPILER_FEATURE_PROFILE@")
+set(EXAHYPE_ADAPTIVECPP_DIR "@AdaptiveCpp_DIR@")
+set(EXAHYPE_KOKKOS_DIR "@Kokkos_DIR@")
 
-if(NOT PEANO_WITH_GPU_BACKEND STREQUAL "no")
-  peano_find_gpu_backend()
+if(NOT EXAHYPE_WITH_GPU_BACKEND STREQUAL "no")
+  exahype_find_gpu_backend()
 endif()
 
 check_required_components(@PROJECT_NAME@)

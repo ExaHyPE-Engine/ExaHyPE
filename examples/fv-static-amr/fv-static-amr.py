@@ -1,9 +1,9 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -38,8 +38,8 @@ args = parse_arguments()
 
 periodic = args.periodic_bc == "on"
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="EulerCircularDisc",
     dimensions=2,
     size=[1.0, 1.0, 1.0],
@@ -75,7 +75,7 @@ boundary_conditions = """
 """
 
 refinement_criterion = """
-  auto result = ::exahype2::RefinementCommand::Keep;
+  auto result = ::exahype::RefinementCommand::Keep;
 
   // The refined disc lies at the domain corner. With periodic boundaries the refinement also covers
   // the far side of every axis. With reflecting walls the refinement stays in the corner as the
@@ -84,7 +84,7 @@ refinement_criterion = """
 
   if (tarch::la::equals(t, 0.0)) {
     if (tarch::la::norm2(x - circleCentre) < 0.1) {
-      result = ::exahype2::RefinementCommand::Refine;
+      result = ::exahype::RefinementCommand::Refine;
     }
   }
 
@@ -137,13 +137,13 @@ flux = r"""
   F[Shortcuts::rhoE] = (Q[Shortcuts::rhoE] + p) * u_n;
 """.format(compute_primitive_variables=compute_primitive_variables)
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
+    scheme=exahype.fv.Godunov(),
     precision=args.precision,
 )
 

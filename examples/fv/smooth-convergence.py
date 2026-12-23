@@ -1,11 +1,11 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
 from PDE import flux
 from PDE import max_eigenvalue
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -49,8 +49,8 @@ boundary_conditions = """
   Qoutside[Shortcuts::rhoE]     = Qinside[Shortcuts::rhoE];
 """
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="SmoothConvergence",
     dimensions=2,
     size=[0.2, 0.2, 0.2],
@@ -62,13 +62,13 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="MUSCLHancockSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.MUSCLHancock(limiter=exahype2.fv.Limiter.vanalbada),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
+    scheme=exahype.fv.MUSCLHancock(limiter=exahype.fv.Limiter.vanalbada),
 )
 
 fv_solver.set_pde_terms(

@@ -18,7 +18,7 @@ python3 gauge_wave.py --solver rkdg --degrees-of-freedom 4 --grid-levels 2
 | `-lmin`, `--min-grid-levels`, `-lmax`, `--max-grid-levels` | The coarsest and the finest level |
 | `-et`, `--end-time` | The terminal time, 0.5 by default |
 
-Select the build of the libraries with the environment variable `PEANO_BUILD_DIR`.
+Select the build of the libraries with the environment variable `EXAHYPE_BUILD_DIR`.
 
 ## Unknowns
 
