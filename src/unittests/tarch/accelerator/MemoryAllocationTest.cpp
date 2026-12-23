@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/accelerator/MemoryBlocks.h"
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/accelerator/accelerator.h"
@@ -23,7 +23,7 @@ UNIT_TEST("Raw data of every memory location returns the bytes copied into it") 
     WHEN("Every memory location copies the integers into raw data and back and frees it and a null pointer") {
       std::array<bool, MemoryLocations.size()> allocationWorked{};
       std::array<bool, MemoryLocations.size()> copiedCorrectly{};
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
       std::array<std::size_t, MemoryLocations.size()> trackedSizes{};
 #endif
       for (std::size_t entry = 0; entry < MemoryLocations.size(); entry++) {
@@ -35,7 +35,7 @@ UNIT_TEST("Raw data of every memory location returns the bytes copied into it") 
         tarch::accelerator::copyTo(rawData, source.data(), ByteCount, location, device);
         tarch::accelerator::copyFrom(rawData, target.data(), ByteCount, location, device);
 
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
         trackedSizes[entry] = tarch::accelerator::MemoryBlocks::getInstance().getSizeOfMemoryBlock(rawData);
 #endif
         copiedCorrectly[entry]  = target == source;
@@ -49,7 +49,7 @@ UNIT_TEST("Raw data of every memory location returns the bytes copied into it") 
         for (std::size_t entry = 0; entry < MemoryLocations.size(); entry++) {
           VALIDATE(allocationWorked[entry], tarch::toString(MemoryLocations[entry]));
           VALIDATE(copiedCorrectly[entry], tarch::toString(MemoryLocations[entry]));
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
           VALIDATE(trackedSizes[entry] == ByteCount, tarch::toString(MemoryLocations[entry]), trackedSizes[entry]);
 #endif
         }
@@ -65,7 +65,7 @@ UNIT_TEST("Typed memory of every memory location returns the elements copied int
     WHEN("Every memory location copies the integers into typed memory and back and frees it and a null pointer") {
       std::array<bool, MemoryLocations.size()> allocationWorked{};
       std::array<bool, MemoryLocations.size()> copiedCorrectly{};
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
       std::array<std::size_t, MemoryLocations.size()> trackedSizes{};
 #endif
       for (std::size_t entry = 0; entry < MemoryLocations.size(); entry++) {
@@ -77,7 +77,7 @@ UNIT_TEST("Typed memory of every memory location returns the elements copied int
         tarch::copyTo(data, source.data(), ElementCount, location);
         tarch::copyFrom(data, target.data(), ElementCount, location);
 
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
         trackedSizes[entry] = tarch::accelerator::MemoryBlocks::getInstance().getSizeOfMemoryBlock(data);
 #endif
         allocationWorked[entry] = data != nullptr;
@@ -91,7 +91,7 @@ UNIT_TEST("Typed memory of every memory location returns the elements copied int
         for (std::size_t entry = 0; entry < MemoryLocations.size(); entry++) {
           VALIDATE(allocationWorked[entry], tarch::toString(MemoryLocations[entry]));
           VALIDATE(copiedCorrectly[entry], tarch::toString(MemoryLocations[entry]));
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
           VALIDATE(trackedSizes[entry] == ByteCount, tarch::toString(MemoryLocations[entry]), trackedSizes[entry]);
 #endif
         }

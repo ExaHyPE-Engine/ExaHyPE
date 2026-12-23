@@ -1,12 +1,15 @@
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 cff-version: 1.2.0
-title: Peano
+title: ExaHyPE
 message: >-
   If you use this software, please cite it using the
   metadata from this file.
 type: software
 authors:
-  - given-names: Tobias
-    family-names: Weinzierl
+  - given-names: Michael
+    family-names: Bader
   - given-names: Neil
     family-names: Albuquerque
   - given-names: Sean
@@ -25,6 +28,8 @@ authors:
     family-names: Flynn
   - given-names: Jonathan
     family-names: Frawley
+  - given-names: Yashas
+    family-names: Tejaskumar Gandhi
   - given-names: Uzmar
     family-names: Gomez
   - given-names: Mladen
@@ -61,13 +66,13 @@ authors:
     family-names: Shende
   - given-names: Timothy
     family-names: Stokes
-  - given-names: Yashas
-    family-names: Tejaskumar Gandhi
   - given-names: Adam
     family-names: Tuft
   - given-names: Mark
     family-names: Turner
   - given-names: Marion
+    family-names: Weinzierl
+  - given-names: Tobias
     family-names: Weinzierl
   - given-names: Mario
     family-names: Wille
@@ -75,9 +80,77 @@ authors:
     family-names: Wunderlich
   - given-names: Han
     family-names: Zhang
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.14536562
+    description: Concept DOI of all ExaHyPE releases on Zenodo
 repository-code: 'https://github.com/ExaHyPE-Engine/ExaHyPE'
 url: 'https://exahype.org'
 abstract: >-
-  Peano is an open-source framework for solvers on
-  dynamically adaptive Cartesian meshes.
-license: BSD-4-Clause
+  ExaHyPE is an open-source simulation engine for high-performance,
+  dynamically adaptive simulations of hyperbolic partial differential
+  equations with ADER discontinuous Galerkin, Runge-Kutta discontinuous
+  Galerkin and finite-volume schemes on CPUs and GPUs.
+keywords:
+  - hyperbolic PDEs
+  - ADER-DG
+  - finite volumes
+  - adaptive mesh refinement
+  - high-performance computing
+  - GPU
+license: BSD-3-Clause
+references:
+  - type: article
+    title: >-
+      ExaHyPE: An engine for parallel dynamically adaptive simulations
+      of wave problems
+    authors:
+      - family-names: Reinarz
+        given-names: Anne
+      - family-names: Charrier
+        given-names: Dominic E.
+      - family-names: Bader
+        given-names: Michael
+      - family-names: Bovard
+        given-names: Luke
+      - family-names: Dumbser
+        given-names: Michael
+      - family-names: Duru
+        given-names: Kenneth
+      - family-names: Fambri
+        given-names: Francesco
+      - family-names: Gabriel
+        given-names: Alice-Agnes
+      - family-names: Gallard
+        given-names: Jean-Matthieu
+      - family-names: Köppel
+        given-names: Sven
+      - family-names: Krenz
+        given-names: Lukas
+      - family-names: Rannabauer
+        given-names: Leonhard
+      - family-names: Rezzolla
+        given-names: Luciano
+      - family-names: Samfass
+        given-names: Philipp
+      - family-names: Tavelli
+        given-names: Maurizio
+      - family-names: Weinzierl
+        given-names: Tobias
+    journal: Computer Physics Communications
+    volume: 254
+    start: 107251
+    year: 2020
+    doi: 10.1016/j.cpc.2020.107251
+  - type: article
+    title: >-
+      The Peano Software - Parallel, Automaton-based, Dynamically
+      Adaptive Grid Traversals
+    authors:
+      - family-names: Weinzierl
+        given-names: Tobias
+    journal: ACM Transactions on Mathematical Software
+    volume: 45
+    issue: 2
+    year: 2019
+    doi: 10.1145/3319797

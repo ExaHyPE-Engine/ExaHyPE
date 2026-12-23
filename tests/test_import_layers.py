@@ -1,26 +1,26 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import ast
 import os
 import sys
 
 API = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "api")
-PACKAGE = os.path.join(API, "exahype2")
+PACKAGE = os.path.join(API, "exahype")
 
 LAYERS = {
-    "exahype2.log": 0,
-    "exahype2.codegen": 0,
-    "exahype2.precision": 0,
-    "exahype2.state": 3,
-    "exahype2.pde_terms": 3,
-    "exahype2.particles": 3,
-    "exahype2.time_stepping": 3,
-    "exahype2.solver": 3,
-    "exahype2.fv": 4,
-    "exahype2.dg": 4,
-    "exahype2.main": 5,
-    "exahype2.project": 5,
-    "exahype2": 6,
+    "exahype.log": 0,
+    "exahype.codegen": 0,
+    "exahype.precision": 0,
+    "exahype.state": 3,
+    "exahype.pde_terms": 3,
+    "exahype.particles": 3,
+    "exahype.time_stepping": 3,
+    "exahype.solver": 3,
+    "exahype.fv": 4,
+    "exahype.dg": 4,
+    "exahype.main": 5,
+    "exahype.project": 5,
+    "exahype": 6,
 }
 
 
@@ -42,7 +42,7 @@ def module_name(path):
 
 
 def imported_modules(path, module):
-    """Returns the exahype2 modules that a file imports, with relative imports resolved."""
+    """Returns the exahype modules that a file imports, with relative imports resolved."""
     package = module if path.endswith("__init__.py") else module.rpartition(".")[0]
     with open(path) as source:
         tree = ast.parse(source.read(), path)
@@ -50,7 +50,7 @@ def imported_modules(path, module):
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             result += [
-                alias.name for alias in node.names if alias.name.startswith("exahype2")
+                alias.name for alias in node.names if alias.name.startswith("exahype")
             ]
         elif isinstance(node, ast.ImportFrom):
             if node.level == 0:
@@ -61,7 +61,7 @@ def imported_modules(path, module):
                 )
                 if node.module:
                     base += "." + node.module
-            if not base.startswith("exahype2"):
+            if not base.startswith("exahype"):
                 continue
             if node.module is None:
                 result += [base + "." + alias.name for alias in node.names]
@@ -78,7 +78,7 @@ def main():
                 continue
             path = os.path.join(directory, name)
             module = module_name(path)
-            if module == "exahype2":
+            if module == "exahype":
                 continue
             for imported in imported_modules(path, module):
                 if layer_of(imported) > layer_of(module):

@@ -1,9 +1,9 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import CurvilinearElastic
 
 FAULT_PLANE = (
-    "applications::exahype2::exaseis::FaultPlane{"
+    "applications::exaseis::FaultPlane{"
     "parameters.faultNormal, parameters.faultPosition}"
 )
 
@@ -30,7 +30,7 @@ def riemann_solver():
   const bool isFaultFace = """
         + fault_face_predicate()
         + """;
-  return applications::exahype2::exaseis::solveDynamicRuptureRiemannProblem<
+  return applications::exaseis::solveDynamicRuptureRiemannProblem<
     Shortcuts,
     {{COMPUTE_PRECISION}},
     DGOrder + 1,
@@ -44,9 +44,9 @@ def riemann_solver():
 def userIncludes():
     return [
         "applications/exaseis/riemannSolvers/DynamicRuptureRiemannSolver.h",
-        "exahype2/Curvi.h",
-        "exahype2/dg/Basis.h",
-        "peano4/sfc/ActiveCurve.h",
+        "exahype/Curvi.h",
+        "exahype/dg/Basis.h",
+        "peano/sfc/ActiveCurve.h",
         "tarch/reader/NetCDFFieldSampler.h",
     ]
 

@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -30,8 +30,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="FreeStream",
     dimensions=2,
     size=[10.0, 10.0, 10.0],
@@ -75,11 +75,11 @@ refinement_criterion = """
 
   const double cellReach = 0.5 * tarch::la::norm2(h);
 
-  auto result = ::exahype2::RefinementCommand::Keep;
+  auto result = ::exahype::RefinementCommand::Keep;
   if (radius - cellReach <= frontRadius and radius + cellReach >= innerRadius) {
-    result = ::exahype2::RefinementCommand::Refine;
+    result = ::exahype::RefinementCommand::Refine;
   } else if (Q != nullptr and radius + cellReach < innerRadius) {
-    result = ::exahype2::RefinementCommand::Erase;
+    result = ::exahype::RefinementCommand::Erase;
   }
 
   return result;
@@ -93,13 +93,13 @@ flux = """
   F[Shortcuts::u + normal] = Q[Shortcuts::p];
 """
 
-solver = exahype2.fv.Solver(
+solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"p": 1, "u": project.dimensions},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.8),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.8),
+    scheme=exahype.fv.Godunov(),
 )
 
 solver.set_pde_terms(

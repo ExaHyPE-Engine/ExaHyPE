@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 name: Sanitizers
 
 on:
@@ -36,7 +39,7 @@ jobs:
       cxx: ${{ matrix.toolchain.cxx }}
       mode: Asserts
       curve: ${{ matrix.toolchain.curve }}
-      cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=ON -DPEANO_WITH_SANITIZER=address+undefined
+      cmake-options: -DEXAHYPE_WITH_CPU_ARCH=x86-64-v3 -DEXAHYPE_WITH_FPE=ON -DEXAHYPE_WITH_SANITIZER=address+undefined
       # Switches the memory patcher of Open MPI off because it rewrites the allocation functions that the address sanitizer intercepts, and MPI then stops with a segmentation fault.
       environment: >-
         ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 OMPI_MCA_pml=ob1

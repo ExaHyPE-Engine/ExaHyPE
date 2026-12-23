@@ -1,10 +1,10 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/CompileTarget.h"
 
-namespace applications::exahype2::exaseis {
+namespace applications::exaseis {
   template <typename Value>
   struct FaceNodeSide;
 
@@ -24,37 +24,37 @@ namespace applications::exahype2::exaseis {
   concept HasDisplacement = requires { Shortcuts::u; };
 
   template <typename Shortcuts, typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaseis::FaceNodeSide<Value> getFaceNodeSide(
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exaseis::FaceNodeSide<Value> getFaceNodeSide(
     const Value* Q,
     int          normal
   );
 
   template <typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void rotateIntoLocalBasis(
-    const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+    const applications::exaseis::FaceNodeSide<Value>& side,
     const Value*                                                physicalVector,
     Value*                                                      localVector
   );
 
   template <typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void solveInteriorInterface(
-    const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
-    const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
-    applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
-    applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
+    const applications::exaseis::FaceNodeSide<Value>& left,
+    const applications::exaseis::FaceNodeSide<Value>& right,
+    applications::exaseis::InterfaceValues<Value>&    leftInterface,
+    applications::exaseis::InterfaceValues<Value>&    rightInterface
   );
 
   template <typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaseis::InterfaceValues<Value> getBoundaryInterface(
-    const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exaseis::InterfaceValues<Value> getBoundaryInterface(
+    const applications::exaseis::FaceNodeSide<Value>& side,
     bool                                                        isLowerFace,
     Value                                                       reflection
   );
 
   template <typename Shortcuts, typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void writeFluxFluctuation(
-    const applications::exahype2::exaseis::FaceNodeSide<Value>&    side,
-    const applications::exahype2::exaseis::InterfaceValues<Value>& interface,
+    const applications::exaseis::FaceNodeSide<Value>&    side,
+    const applications::exaseis::InterfaceValues<Value>& interface,
     bool                                                           isLeftSide,
     Value*                                                         flux
   );
@@ -93,14 +93,14 @@ namespace applications::exahype2::exaseis {
     Value*       FL,
     Value*       FR
   );
-} // namespace applications::exahype2::exaseis
+} // namespace applications::exaseis
 
 /**
  * The material and the state on one side of a face node. The velocity and the traction are in the
  * local basis of normal, firstTangent and secondTangent.
  */
 template <typename Value>
-struct applications::exahype2::exaseis::FaceNodeSide final {
+struct applications::exaseis::FaceNodeSide final {
   Value density{};
   Value pressureWaveSpeed{};
   Value shearWaveSpeed{};
@@ -121,7 +121,7 @@ struct applications::exahype2::exaseis::FaceNodeSide final {
  * The velocity and the traction the interface imposes on one side, in the local basis.
  */
 template <typename Value>
-struct applications::exahype2::exaseis::InterfaceValues final {
+struct applications::exaseis::InterfaceValues final {
   Value velocity[3]{};
   Value traction[3]{};
 };

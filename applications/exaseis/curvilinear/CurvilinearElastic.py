@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 
 def initial(pointwise_initial_conditions):
@@ -21,8 +21,8 @@ def initial(pointwise_initial_conditions):
   };
 
   int nodeOffset = 0;
-  peano4::dForEach(NodesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& index) {
-    const tarch::la::Vector<DIMENSIONS, double> curvilinearPosition = (*_curvi)(::exahype2::dg::getQuadraturePoint(
+  peano::dForEach(NodesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& index) {
+    const tarch::la::Vector<DIMENSIONS, double> curvilinearPosition = (*_curvi)(::exahype::dg::getQuadraturePoint(
       x,
       h,
       index,
@@ -86,7 +86,7 @@ def initial(pointwise_initial_conditions):
   // Replaces the position derivatives of every node by the inverse metric and stores their
   // determinant as the Jacobian.
   nodeOffset = 0;
-  peano4::dForEach(NodesPerAxis, [&]([[maybe_unused]] const tarch::la::Vector<DIMENSIONS, int>& index) {
+  peano::dForEach(NodesPerAxis, [&]([[maybe_unused]] const tarch::la::Vector<DIMENSIONS, int>& index) {
     {{STORAGE_PRECISION}}* const metric = Q + nodeOffset + Shortcuts::metricDerivative;
     const auto curveXDerivativeQ = metric[0];
     const auto curveYDerivativeQ = metric[1];
@@ -195,13 +195,13 @@ def multiplyMaterialParameterMatrix():
 
 def refinement_criterion():
     return """
-  return ::exahype2::RefinementCommand::Keep;
+  return ::exahype::RefinementCommand::Keep;
 """
 
 
 def riemann_solver():
     return """
-  return applications::exahype2::exaseis::solveElasticRiemannProblem<
+  return applications::exaseis::solveElasticRiemannProblem<
     Shortcuts,
     {{COMPUTE_PRECISION}},
     DGOrder + 1,
@@ -214,16 +214,16 @@ def riemann_solver():
 def userIncludes():
     return [
         "applications/exaseis/riemannSolvers/ElasticRiemannSolver.h",
-        "exahype2/Curvi.h",
-        "exahype2/dg/Basis.h",
-        "peano4/sfc/ActiveCurve.h",
+        "exahype/Curvi.h",
+        "exahype/dg/Basis.h",
+        "peano/sfc/ActiveCurve.h",
         "tarch/reader/NetCDFFieldSampler.h",
     ]
 
 
 def abstractUserDefinitions():
     return """
-std::unique_ptr<::exahype2::Curvi> {{NAMESPACE | join("::")}}::{{CLASSNAME}}::_curvi;
+std::unique_ptr<::exahype::Curvi> {{NAMESPACE | join("::")}}::{{CLASSNAME}}::_curvi;
 
 tarch::la::Vector<DIMENSIONS, double> {{NAMESPACE | join("::")}}::{{CLASSNAME}}::invertProjection(
   const tarch::la::Vector<DIMENSIONS, double> coordinates
@@ -238,7 +238,7 @@ def abstractDeclarations():
   tarch::la::Vector<DIMENSIONS, double> invertProjection(tarch::la::Vector<DIMENSIONS, double> coordinates);
 
 protected:
-  static std::unique_ptr<::exahype2::Curvi> _curvi;
+  static std::unique_ptr<::exahype::Curvi> _curvi;
 """
 
 
@@ -248,10 +248,10 @@ def init_grid_step_implementation(scenario_perturbations):
   // level keeps these faces.
   tarch::la::Vector<DIMENSIONS, double> coarsestCellSize = DomainSize;
   while (max(coarsestCellSize) > parameters.maxAdmissiblePatchSize) {
-    coarsestCellSize /= static_cast<double>(peano4::sfc::ActiveCurve::SubdivisionFactor);
+    coarsestCellSize /= static_cast<double>(peano::sfc::ActiveCurve::SubdivisionFactor);
   }
 
   // The grid initialisation runs once per refinement round and rebuilds the curvilinear mapping
   // every time.
-  _curvi = std::make_unique<::exahype2::Curvi>(DomainOffset, DomainSize, coarsestCellSize);
+  _curvi = std::make_unique<::exahype::Curvi>(DomainOffset, DomainSize, coarsestCellSize);
 """ + scenario_perturbations

@@ -1,16 +1,16 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "applications/exaskred/Landslide.h"
 #include "tarch/accelerator/accelerator.h"
 #include "tarch/la/Vector.h"
 
-namespace applications::exahype2::exaskred::landslide {
+namespace applications::exaskred::landslide {
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleGranularLayerState(
     const T* const NOALIAS                                      Q,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
@@ -18,7 +18,7 @@ namespace applications::exahype2::exaskred::landslide {
     const T* const NOALIAS                                      Q,
     const int                                                   numberOfStates,
     const tarch::la::Vector<DIMENSIONS, double>&                cellSize,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                maxFrictionToWaveSpeedRatio
   );
 
@@ -26,7 +26,7 @@ namespace applications::exahype2::exaskred::landslide {
   INLINE_METHOD GPU_CALLABLE_METHOD bool hasAdmissibleGranularLayerHeightCurvature2D(
     const T* const NOALIAS                                      Q,
     const int                                                   nodesPerAxis,
-    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const applications::exaskred::landslide::Physics& physics,
     const double                                                maxCurvatureRatio
   );
 
@@ -39,8 +39,8 @@ namespace applications::exahype2::exaskred::landslide {
   INLINE_METHOD GPU_CALLABLE_METHOD double getGranularLayerDMPRelaxationParameter(
     const int                                                   observable,
     const double                                                specifiedRelaxationParameter,
-    const applications::exahype2::exaskred::landslide::Physics& physics
+    const applications::exaskred::landslide::Physics& physics
   );
-} // namespace applications::exahype2::exaskred::landslide
+} // namespace applications::exaskred::landslide
 
 #include "LandslideLimiting.cpph"

@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -36,8 +36,8 @@ displacement_grid_spacing = min(
     798000.0 / (400 - 1),
 )
 
-project = exahype2.Project(
-    namespace=["applications", "exahype2", "exaskred"],
+project = exahype.Project(
+    namespace=["applications", "exaskred"],
     project_name="TohokuTsunami",
     dimensions=2,
     offset=[-499000.0, -949000.0],
@@ -52,12 +52,12 @@ project = exahype2.Project(
 if project.dimensions != 2:
     raise ValueError("The Tohoku tsunami application is two-dimensional")
 
-aderdg_solver = exahype2.dg.ader.Solver(
+aderdg_solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=dg_order,
     unknowns={"h": 1, "hu": project.dimensions, "b": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.6),
+    time_stepping=exahype.TimeStepping.Adaptive(0.6),
 )
 
 aderdg_solver.set_pde_terms(
@@ -75,7 +75,7 @@ aderdg_solver.set_pde_terms(
     physical_admissibility=True,
 )
 aderdg_solver.add_subcell_limiter(
-    exahype2.fv.Godunov(),
+    exahype.fv.Godunov(),
     number_of_dmp_observables=4,
     dmp_relaxation_parameter=10000.0,
     dmp_differences_scaling=10000.0,
@@ -107,7 +107,7 @@ if args.use_probes:
     )
     aderdg_solver.trace(
         probe_particles,
-        exahype2.particles.Forces(
+        exahype.particles.Forces(
             interpolation_scheme=2,
             integration_scheme=0,
             force_method=0,

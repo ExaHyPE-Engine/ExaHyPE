@@ -1,16 +1,16 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "Format.h"
 
 #include "tarch/Termination.h"
 #include "tarch/plotter/VTUFileWriter.h"
 
-#if defined(PEANO_WITH_HDF5)
+#if defined(EXAHYPE_WITH_HDF5)
 #include "tarch/plotter/HDF5FileWriter.h"
 #include "tarch/plotter/VTKHDFFileWriter.h"
 #endif
 
-#if defined(PEANO_WITH_NETCDF)
+#if defined(EXAHYPE_WITH_NETCDF)
 #include "tarch/plotter/NetCDFFileWriter.h"
 #endif
 
@@ -66,13 +66,13 @@ tarch::plotter::isAvailable(const tarch::plotter::Format format) {
     return true;
   case tarch::plotter::Format::HDF5:
   case tarch::plotter::Format::VTKHDF:
-#if defined(PEANO_WITH_HDF5)
+#if defined(EXAHYPE_WITH_HDF5)
     return true;
 #else
     return false;
 #endif
   case tarch::plotter::Format::NetCDF:
-#if defined(PEANO_WITH_NETCDF)
+#if defined(EXAHYPE_WITH_NETCDF)
     return true;
 #else
     return false;
@@ -95,13 +95,13 @@ tarch::plotter::createFileWriter(const tarch::plotter::Format format) {
   switch (format) {
   case tarch::plotter::Format::VTU:
     return std::make_unique<tarch::plotter::VTUFileWriter>();
-#if defined(PEANO_WITH_HDF5)
+#if defined(EXAHYPE_WITH_HDF5)
   case tarch::plotter::Format::HDF5:
     return std::make_unique<tarch::plotter::HDF5FileWriter>();
   case tarch::plotter::Format::VTKHDF:
     return std::make_unique<tarch::plotter::VTKHDFFileWriter>();
 #endif
-#if defined(PEANO_WITH_NETCDF)
+#if defined(EXAHYPE_WITH_NETCDF)
   case tarch::plotter::Format::NetCDF:
     return std::make_unique<tarch::plotter::NetCDFFileWriter>();
 #endif

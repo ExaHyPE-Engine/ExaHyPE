@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 /**
  * Returns whether a state is finite, has a non-negative height and is at rest when dry. A dry state
@@ -7,9 +7,9 @@
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
-  const T* const NOALIAS                                      Q,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::isAdmissibleGranularLayerState(
+  const T* const NOALIAS                            Q,
+  const applications::exaskred::landslide::Physics& physics
 ) {
   for (int entry = 0; entry < NumberOfUnknowns + NumberOfAuxiliaryVariables; entry++) {
     if (not std::isfinite(static_cast<double>(Q[entry]))) {
@@ -46,17 +46,17 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
-  const T* const NOALIAS                                      Q,
-  const int                                                   numberOfStates,
-  const tarch::la::Vector<DIMENSIONS, double>&                cellSize,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                maxFrictionToWaveSpeedRatio
+applications::exaskred::landslide::isAdmissibleGranularLayerCell(
+  const T* const NOALIAS                            Q,
+  const int                                         numberOfStates,
+  const tarch::la::Vector<DIMENSIONS, double>&      cellSize,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      maxFrictionToWaveSpeedRatio
 ) {
   constexpr int StateSize = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   for (int state = 0; state < numberOfStates; state++) {
     const T* const stateQ = Q + state * StateSize;
-    if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState<
+    if (not applications::exaskred::landslide::isAdmissibleGranularLayerState<
           Shortcuts,
           NumberOfUnknowns,
           NumberOfAuxiliaryVariables
@@ -108,11 +108,11 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D(
-  const T* const NOALIAS                                      Q,
-  const int                                                   nodesPerAxis,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                maxCurvatureRatio
+applications::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D(
+  const T* const NOALIAS                            Q,
+  const int                                         nodesPerAxis,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      maxCurvatureRatio
 ) {
   if (maxCurvatureRatio <= 0.0 or nodesPerAxis < 3) {
     return true;
@@ -167,7 +167,7 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
  */
 template <class Shortcuts, typename ObservableT, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(
+applications::exaskred::landslide::mapGranularLayerDMPObservables(
   ObservableT* const NOALIAS observables,
   const T* const NOALIAS     Q
 ) {
@@ -182,10 +182,10 @@ applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(
  * maximum principle.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
-  const int                                                   observable,
-  const double                                                specifiedRelaxationParameter,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
+  const int                                         observable,
+  const double                                      specifiedRelaxationParameter,
+  const applications::exaskred::landslide::Physics& physics
 ) {
   const double dryHeight = std::max(physics.dryHeightThreshold, 0.0);
   if (observable == 0) {

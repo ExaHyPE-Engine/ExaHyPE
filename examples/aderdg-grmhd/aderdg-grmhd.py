@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
 from GRMHD import flux
@@ -7,7 +7,7 @@ from GRMHD import max_eigenvalue
 from GRMHD import ncp
 from numpy import pi
 
-import exahype2
+import exahype
 
 available_scenarios = ["AlfvenWave", "MichelSphericalAccretion"]
 
@@ -57,7 +57,7 @@ if args.end_time is not None:
 
 initial = (
     """
-  examples::exahype2::aderdg::grmhd::"""
+  examples::aderdg::grmhd::"""
     + function_name
     + """(
     x, 0.,
@@ -68,7 +68,7 @@ initial = (
 
 boundary_condition = (
     """
-  examples::exahype2::aderdg::grmhd::"""
+  examples::aderdg::grmhd::"""
     + function_name
     + """(
     x, t,
@@ -79,7 +79,7 @@ boundary_condition = (
 
 analytical_solution = (
     """
-  examples::exahype2::aderdg::grmhd::"""
+  examples::aderdg::grmhd::"""
     + function_name
     + """(
     x, t,
@@ -88,8 +88,8 @@ analytical_solution = (
 """
 )
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    namespace=["examples", "aderdg"],
     project_name=args.scenario,
     dimensions=dimensions,
     offset=(offset + [0.0, 0.0, 0.0])[:3],
@@ -104,7 +104,7 @@ project = exahype2.Project(
 if project.dimensions != dimensions:
     raise ValueError(f"The scenario {args.scenario} runs in {dimensions}D only")
 
-solver = exahype2.dg.ader.Solver(
+solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=order,
     unknowns={
@@ -118,8 +118,8 @@ solver = exahype2.dg.ader.Solver(
         "gij": 6,
     },
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
-    basis=exahype2.dg.GaussLegendre,
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
+    basis=exahype.dg.GaussLegendre,
     linear=False,
 )
 

@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/accelerator/Buffer.h"
 
 #include "tarch/accelerator/ParallelFor.h"
@@ -213,7 +213,7 @@ UNIT_TEST("Heap and pinned buffers count host bytes and a device buffer counts d
       VALIDATE_EQUALS(heap.getAllocatedBytes().device, 0);
       VALIDATE_EQUALS(pinned.getAllocatedBytes().host, Bytes);
       VALIDATE_EQUALS(pinned.getAllocatedBytes().device, 0);
-#if defined(PEANO_WITH_GPU_BACKEND)
+#if defined(EXAHYPE_WITH_GPU_BACKEND)
       VALIDATE_EQUALS(device.getAllocatedBytes().host, 0);
       VALIDATE_EQUALS(device.getAllocatedBytes().device, Bytes);
 #else

@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -30,8 +30,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "rkdg"],
+project = exahype.Project(
+    namespace=["examples", "rkdg"],
     project_name="AcousticPointExplosion",
     dimensions=2,
     size=[2.0, 2.0, 2.0],
@@ -43,13 +43,13 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 
-solver = exahype2.dg.rk.Solver(
+solver = exahype.dg.rk.Solver(
     name="RKDGSolver",
     rk_order=2,
     dg_order=args.degrees_of_freedom - 1,
     unknowns={"p": 1, "u": project.dimensions},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
     linear=True,
 )
 
@@ -74,12 +74,12 @@ solver.set_pde_terms(
   Qoutside[Shortcuts::u + normal] = -Qinside[Shortcuts::u + normal];
 """,
     refinement_criterion="""
-  return ::exahype2::refineOnDetail(
+  return ::exahype::refineOnDetail(
     Q,
     Quadrature<double>::getQuadraturePoints1D(),
     NumberOfUnknowns + NumberOfAuxiliaryVariables,
     1.0e-2,
-    ::exahype2::DefaultCoarsenSafetyFactor,
+    ::exahype::DefaultCoarsenSafetyFactor,
     [](const double* const values) { return 1.0 + values[Shortcuts::p]; },
     [](const double* const values) {
       const double velocitySquared =

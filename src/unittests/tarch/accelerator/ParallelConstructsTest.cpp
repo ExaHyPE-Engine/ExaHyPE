@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/accelerator/Device.h"
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/accelerator/ParallelFor.h"
@@ -1201,7 +1201,7 @@ UNIT_TEST("The number of host tasks follows the time per item within the bounds 
   }
 }
 
-#if not defined(PEANO_WITH_GPU_BACKEND)
+#if not defined(EXAHYPE_WITH_GPU_BACKEND)
 UNIT_TEST("Every call of a host reduction merges the sums of its blocks in block order") {
   GIVEN("Entries of 50 reciprocal terms each and the sum over the blocks of the most host tasks in block order") {
     constexpr int Entries         = 10000;

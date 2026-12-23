@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Fails with the reason why a group of jobs did not succeed, because GitHub counts skipped jobs as a success.
 # Usage: bash .github/scripts/report-result.sh <group> <result>
 

@@ -1,10 +1,10 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import os
 import sys
 
-import exahype2
+import exahype
 
 sys.path.insert(0, os.path.abspath("../curvilinear"))
 sys.path.insert(0, os.path.abspath("../pml"))
@@ -59,8 +59,8 @@ end_time = my_scenario.end_time if args.end_time is None else args.end_time
 
 my_scenario.generate_required_files()
 
-project = exahype2.Project(
-    ["applications", "exahype2", "exaseis"],
+project = exahype.Project(
+    ["applications", "exaseis"],
     "pml",
     dimensions=3,
     offset=my_scenario.domain_offset,
@@ -76,7 +76,7 @@ if project.dimensions != 3:
     raise ValueError("The PML dynamic rupture ExaSeis application is three-dimensional")
 DynamicRuptureElastic.add_runtime_parameters(project)
 
-theSolver = exahype2.dg.ader.Solver(
+theSolver = exahype.dg.ader.Solver(
     name="ElasticSolver",
     order=order,
     unknowns={"v": 3, "sigma": 6, "u": 3, "pml": 27},
@@ -90,8 +90,8 @@ theSolver = exahype2.dg.ader.Solver(
         "curveGrid": 3,
         **my_scenario.auxiliary_variables,
     },
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
-    basis=exahype2.dg.GaussLobatto,
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
+    basis=exahype.dg.GaussLobatto,
     linear=True,
     precision=args.precision,
     initialise_patches=True,
@@ -142,7 +142,7 @@ tracer_particles.dump_into_database(
 )
 theSolver.trace(
     tracer_particles,
-    exahype2.particles.Forces(
+    exahype.particles.Forces(
         interpolation_scheme=2,
         integration_scheme=0,
         force_method=0,

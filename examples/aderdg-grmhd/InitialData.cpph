@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 TARGET_DECLARE
 /**
@@ -7,7 +7,7 @@ TARGET_DECLARE
  * black hole in Kerr-Schild coordinates at x. The metric follows De Felice and Clarke, section 11.4.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::evaluateKerrSchildMetric(
+examples::aderdg::grmhd::evaluateKerrSchildMetric(
   const tarch::la::Vector<DIMENSIONS, double>& x,
   double* const                                lapse,
   double* const                                rootDeterminant,
@@ -59,10 +59,7 @@ examples::exahype2::aderdg::grmhd::evaluateKerrSchildMetric(
  * http://dx.doi.org/10.1007/BF00649949. V stores the pressure in the slot of E.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
-  const tarch::la::Vector<DIMENSIONS, double>& x,
-  double* const                                V
-) {
+examples::aderdg::grmhd::setMichelAccretionPrimitives(const tarch::la::Vector<DIMENSIONS, double>& x, double* const V) {
   constexpr double AdiabaticIndex          = 4.0 / 3.0;
   constexpr int    MaximumNewtonIterations = 50;
   constexpr double CriticalDensity         = 0.0625;
@@ -75,7 +72,7 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
   double rootDeterminant = 0.0;
   double shift[3];
   double gCov[3][3];
-  examples::exahype2::aderdg::grmhd::evaluateKerrSchildMetric(x, &lapse, &rootDeterminant, shift, gCov);
+  examples::aderdg::grmhd::evaluateKerrSchildMetric(x, &lapse, &rootDeterminant, shift, gCov);
 
   const double r = tarch::la::norm2(x);
 
@@ -151,7 +148,7 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
   };
 
   double vCov[3];
-  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, vContr, vCov);
+  examples::aderdg::grmhd::multiplyMatrixVector(gCov, vContr, vCov);
 
   const double rho = CriticalDensity * std::pow(temperature / criticalTemperature, PolytropicIndex);
   const double p   = rho * temperature;
@@ -188,7 +185,7 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::setMichelAccretionState(
+examples::aderdg::grmhd::setMichelAccretionState(
   const tarch::la::Vector<DIMENSIONS, double>& x,
   [[maybe_unused]] const double                t,
   double* const                                Q
@@ -198,15 +195,15 @@ examples::exahype2::aderdg::grmhd::setMichelAccretionState(
   ASSERTION(Q != nullptr);
 
   double V[NumberOfVariables];
-  examples::exahype2::aderdg::grmhd::setMichelAccretionPrimitives(x, V);
-  examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(Q, V);
+  examples::aderdg::grmhd::setMichelAccretionPrimitives(x, V);
+  examples::aderdg::grmhd::convertPrimitiveToConserved(Q, V);
 }
 
 /**
  * Writes the state of the circularly polarised Alfven wave at the time t into Q.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-examples::exahype2::aderdg::grmhd::setAlfvenWaveState(
+examples::aderdg::grmhd::setAlfvenWaveState(
   const tarch::la::Vector<DIMENSIONS, double>& x,
   const double                                 t,
   double* const                                Q
@@ -252,6 +249,6 @@ examples::exahype2::aderdg::grmhd::setAlfvenWaveState(
   V[Shortcuts::gij + 4] = 0.;
   V[Shortcuts::gij + 5] = 1.;
 
-  examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(Q, V);
+  examples::aderdg::grmhd::convertPrimitiveToConserved(Q, V);
 }
 TARGET_DECLARE_END

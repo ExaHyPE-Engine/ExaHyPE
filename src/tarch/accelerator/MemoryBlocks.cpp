@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "MemoryBlocks.h"
 
 #include "tarch/Termination.h"
@@ -22,7 +22,7 @@ tarch::accelerator::MemoryBlocks::clear() {
 
 void
 tarch::accelerator::MemoryBlocks::checkForMemoryLeaks() {
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
   const std::scoped_lock lock(_memoryBlockMutex);
 
   if (not _memoryBlockTable.empty()) {
@@ -42,7 +42,7 @@ tarch::accelerator::MemoryBlocks::checkForMemoryLeaks() {
 
 void
 tarch::accelerator::MemoryBlocks::bookmarkMemoryBlock(void* memoryBlock, std::size_t size) {
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
   LOG_DEBUG("Bookmarked memory block at " << memoryBlock << " with " << size << " bytes");
   const std::scoped_lock lock(_memoryBlockMutex);
   _memoryBlockTable[memoryBlock] = size;
@@ -51,7 +51,7 @@ tarch::accelerator::MemoryBlocks::bookmarkMemoryBlock(void* memoryBlock, std::si
 
 void
 tarch::accelerator::MemoryBlocks::removeMemoryBlock(void* memoryBlock) {
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
   const std::scoped_lock lock(_memoryBlockMutex);
   const auto             memoryBlockEntry = _memoryBlockTable.find(memoryBlock);
   if (memoryBlockEntry == _memoryBlockTable.end()) {
@@ -68,7 +68,7 @@ tarch::accelerator::MemoryBlocks::removeMemoryBlock(void* memoryBlock) {
  */
 std::size_t
 tarch::accelerator::MemoryBlocks::getSizeOfMemoryBlock(void* memoryBlock) const {
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
   const std::scoped_lock lock(_memoryBlockMutex);
   const auto             memoryBlockEntry = _memoryBlockTable.find(memoryBlock);
   if (memoryBlockEntry == _memoryBlockTable.end()) {

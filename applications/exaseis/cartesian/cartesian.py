@@ -1,10 +1,10 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
 import Elastic
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -38,8 +38,8 @@ def parse_arguments():
 args = parse_arguments()
 order = args.degrees_of_freedom
 
-project = exahype2.Project(
-    ["applications", "exahype2", "exaseis"],
+project = exahype.Project(
+    ["applications", "exaseis"],
     "Cartesian",
     dimensions=3,
     offset=[-4.5, 0.0, -4.5],  # kilometres
@@ -54,13 +54,13 @@ project = exahype2.Project(
 if project.dimensions != 3:
     raise ValueError("The Cartesian ExaSeis application is three-dimensional")
 
-theSolver = exahype2.dg.ader.Solver(
+theSolver = exahype.dg.ader.Solver(
     name="elastic",
     order=order,
     unknowns={"v": 3, "sigma": 6},
     auxiliary_variables={"rho": 1, "cp": 1, "cs": 1},
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
-    basis=exahype2.dg.GaussLobatto if args.lobatto else exahype2.dg.GaussLegendre,
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
+    basis=exahype.dg.GaussLobatto if args.lobatto else exahype.dg.GaussLegendre,
     linear=True,
     precision=args.precision,
     point_sources=1,
@@ -104,7 +104,7 @@ if args.use_tracers:
     )
     theSolver.trace(
         tracer_particles,
-        exahype2.particles.Forces(
+        exahype.particles.Forces(
             interpolation_scheme=2,
             integration_scheme=0,
             force_method=0,

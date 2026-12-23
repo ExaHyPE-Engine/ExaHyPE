@@ -1,12 +1,12 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/CompileTarget.h"
 
-namespace examples::exahype2::aderdg::grmhd {
-  using Shortcuts = examples::exahype2::aderdg::ADERDGSolverVariableShortcuts;
+namespace examples::aderdg::grmhd {
+  using Shortcuts = examples::aderdg::ADERDGSolverVariableShortcuts;
 
   INLINE_METHOD GPU_CALLABLE_METHOD double dotProduct(const double* first, const double* second);
 
@@ -60,6 +60,6 @@ namespace examples::exahype2::aderdg::grmhd {
     double*       V,
     double (&gContr)[3][3]
   );
-} // namespace examples::exahype2::aderdg::grmhd
+} // namespace examples::aderdg::grmhd
 
 #include "PDE.cpph"

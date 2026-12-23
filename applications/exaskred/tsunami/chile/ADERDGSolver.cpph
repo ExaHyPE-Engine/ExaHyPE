@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Limiting.h"
 #include "applications/exaskred/ShallowWater.h"
@@ -8,7 +8,7 @@
 
 TARGET_DECLARE
 INLINE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::initialCondition(
+applications::exaskred::ADERDGSolver::initialCondition(
   double* const NOALIAS                                         Q,
   const tarch::la::Vector<DIMENSIONS, double>&                  x,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -45,7 +45,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
+applications::exaskred::ADERDGSolver::boundaryConditions(
   const double* const NOALIAS                                   Qinside,
   double* const NOALIAS                                         Qoutside,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -60,19 +60,19 @@ applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   Qoutside[Shortcuts::b]      = Qinside[Shortcuts::b];
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD ::exahype2::RefinementCommand
-applications::exahype2::exaskred::ADERDGSolver::refinementCriterion(
+INLINE_METHOD GPU_CALLABLE_METHOD ::exahype::RefinementCommand
+applications::exaskred::ADERDGSolver::refinementCriterion(
   [[maybe_unused]] const double* const NOALIAS                  Q,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   [[maybe_unused]] const double                                 t,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
-  return ::exahype2::RefinementCommand::Keep;
+  return ::exahype::RefinementCommand::Keep;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::flux(
+applications::exaskred::ADERDGSolver::flux(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& x,
   const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -82,20 +82,11 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
   double* const NOALIAS                        F,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  ::applications::exahype2::exaskred::shallowwater::flux<Shortcuts, NumberOfUnknowns>(
-    Q,
-    x,
-    h,
-    t,
-    dt,
-    normal,
-    hThreshold,
-    F
-  );
+  ::applications::exaskred::shallowwater::flux<Shortcuts, NumberOfUnknowns>(Q, x, h, t, dt, normal, hThreshold, F);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
+applications::exaskred::ADERDGSolver::maxEigenvalue(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& x,
   const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -104,20 +95,11 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
   const int                                    normal,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  return ::applications::exahype2::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
-    Q,
-    x,
-    h,
-    t,
-    dt,
-    normal,
-    g,
-    hThreshold
-  );
+  return ::applications::exaskred::shallowwater::maxEigenvalue<Shortcuts>(Q, x, h, t, dt, normal, g, hThreshold);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
+applications::exaskred::ADERDGSolver::nonconservativeProduct(
   const double* const NOALIAS                  Q,
   const double* const NOALIAS                  deltaQ,
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -128,7 +110,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
   double* const NOALIAS                        BTimesDeltaQ,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  ::applications::exahype2::exaskred::shallowwater::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
+  ::applications::exaskred::shallowwater::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
     Q,
     deltaQ,
     x,
@@ -143,7 +125,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
+applications::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   const double* const NOALIAS                  QL,
   const double* const NOALIAS                  QR,
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -157,7 +139,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   double* const NOALIAS                        FR,
   [[maybe_unused]] const RuntimeParameters&    parameters
 ) {
-  return ::applications::exahype2::exaskred::riemann::augmentedState<Shortcuts, Shortcuts::b, true>(
+  return ::applications::exaskred::riemann::augmentedState<Shortcuts, Shortcuts::b, true>(
     QL,
     QR,
     x,
@@ -173,7 +155,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
+applications::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                                   Q,
   const int                                                     numberOfStates,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -181,21 +163,21 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   if (numberOfStates == 1) {
-    return ::applications::exahype2::exaskred::limiting::isAdmissibleState<
+    return ::applications::exaskred::limiting::isAdmissibleState<
       Shortcuts,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables
     >(Q, 0.0);
   }
-  return ::applications::exahype2::exaskred::limiting::isWetCell<
-    Shortcuts,
-    NumberOfUnknowns,
-    NumberOfAuxiliaryVariables
-  >(Q, numberOfStates, hThreshold);
+  return ::applications::exaskred::limiting::isWetCell<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(
+    Q,
+    numberOfStates,
+    hThreshold
+  );
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
+applications::exaskred::ADERDGSolver::solveRiemannProblem(
   const double* const NOALIAS                  QL,
   const double* const NOALIAS                  QR,
   const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -217,7 +199,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
                                const double                                 timeStepSize,
                                const int                                    normal
                              ) {
-    return ::applications::exahype2::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
+    return ::applications::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
       Q,
       facePosition,
       faceSize,
@@ -232,7 +214,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
     []([[maybe_unused]] const double* const NOALIAS QLeft, [[maybe_unused]] const double* const NOALIAS QRight) {
       return g;
     };
-  return ::applications::exahype2::exaskred::riemann::wellBalancedRusanov<
+  return ::applications::exaskred::riemann::wellBalancedRusanov<
     Shortcuts,
     Shortcuts::b,
     NumberOfUnknowns,

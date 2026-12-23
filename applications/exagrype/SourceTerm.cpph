@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 /**
  * Writes the algebraic right-hand side of the first-order CCZ4 system.
@@ -7,7 +7,7 @@
  */
 template <class Shortcuts>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, double* const NOALIAS S) {
+applications::exagrype::sourceTerm(const double* const NOALIAS Q, double* const NOALIAS S) {
   ASSERTION(Q != nullptr and S != nullptr);
   const double alpha = std::fmax(1e-4, Q[Shortcuts::alpha]);
 

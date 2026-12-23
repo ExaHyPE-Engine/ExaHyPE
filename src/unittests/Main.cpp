@@ -1,6 +1,6 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
-#include "peano4/Init.h"
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+#include "peano/Init.h"
 #include "tarch/FloatingPointExceptions.h"
 #include "tarch/Init.h"
 #include "tarch/NonCriticalAssertions.h"
@@ -22,7 +22,7 @@ main(int argc, char** argv) {
   // Every thread has its own floating-point environment and arms its own trap. The MPI
   // finalisation in tarch::shutdown() can raise a floating-point exception.
   std::optional<tarch::FloatingPointExceptions::ScopedTrap> testProcessTrap(std::in_place, __FILE__, __LINE__);
-  peano4::init(domainOffset, domainSize);
+  peano::init(domainOffset, domainSize);
 
   int returnCode = EXIT_SUCCESS;
 
@@ -40,7 +40,7 @@ main(int argc, char** argv) {
 #pragma omp barrier
   }
 
-  peano4::shutdown();
+  peano::shutdown();
   testProcessTrap.reset();
   tarch::shutdown();
   return returnCode;

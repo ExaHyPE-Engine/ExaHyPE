@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Re-runs the unsuccessful jobs of a run unless a build, a test or another command of this repository failed, because a re-run could hide a real defect.
 # Usage: GH_TOKEN=<token> SUMMARY_JOBS=<job>,<job> bash .github/scripts/rerun-dropped-jobs.sh <run id> <run attempt> <head repository> <head branch> <head commit>
 

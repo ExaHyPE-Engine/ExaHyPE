@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+INLINE_METHOD peano::grid::GridVertex::State
+peano::grid::GridVertex::getState() const noexcept {
+  return static_cast<State>(state);
+}
+
+INLINE_METHOD void
+peano::grid::GridVertex::setState(const State value) noexcept {
+  state = static_cast<std::uint8_t>(value);
+}
+
+#if EXAHYPE_DEBUG
+INLINE_METHOD const tarch::la::Vector<DIMENSIONS, double>&
+peano::grid::GridVertex::getX() const noexcept {
+  return x;
+}
+
+INLINE_METHOD void
+peano::grid::GridVertex::setX(const tarch::la::Vector<DIMENSIONS, double>& value) noexcept {
+  x = value;
+}
+
+INLINE_METHOD double
+peano::grid::GridVertex::getX(const int axis) const noexcept {
+  return x[axis];
+}
+
+INLINE_METHOD void
+peano::grid::GridVertex::setX(const int axis, const double value) noexcept {
+  x[axis] = value;
+}
+#endif

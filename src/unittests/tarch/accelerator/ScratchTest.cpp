@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/accelerator/Scratch.h"
 
 #include "tarch/accelerator/Buffer.h"
@@ -117,7 +117,7 @@ UNIT_TEST(
         VALIDATE(teams >= 1 and teams <= workItems, teams, workItems);
         VALIDATE_EQUALS(teamsOfZeroItems, 1);
         VALIDATE_EQUALS(teamsOfOneItem, 1);
-#if defined(PEANO_WITH_GPU_BACKEND)
+#if defined(EXAHYPE_WITH_GPU_BACKEND)
         VALIDATE(teams <= std::max(1, concurrentTeams), teams, concurrentTeams);
 #else
         VALIDATE_EQUALS(teams, workItems);

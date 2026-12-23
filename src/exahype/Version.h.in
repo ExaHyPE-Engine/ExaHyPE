@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+#pragma once
+
+/**
+ * Version, revision and banner of the ExaHyPE build. CMake generates this header from the Git
+ * checkout and api/exahype/banner.txt.
+ */
+namespace exahype::version {
+  /**
+   * Version of the build, from the nearest release tag v<YEAR>.<MONTH>.<PATCH>: 2027.1.0 for the
+   * release, 2027.1.0-14-gabc123def for the 14th commit after it, and a development version without
+   * a release tag in the history.
+   */
+  inline constexpr char String[]           = "@EXAHYPE_VERSION_STRING_ESCAPED@";
+  inline constexpr char GitBranch[]        = "@GIT_BRANCH_ESCAPED@";
+  inline constexpr char GitCommitHash[]    = "@GIT_COMMIT_HASH_ESCAPED@";
+  inline constexpr char GitCommitMessage[] = "@GIT_COMMIT_MESSAGE_ESCAPED@";
+  /// ASCII art of the name ExaHyPE. The engine and the Python code generator print it.
+  inline constexpr char Banner[] = R"ExaHyPE(@EXAHYPE_BANNER@)ExaHyPE";
+  inline constexpr char Website[] = "https://exahype.org";
+} // namespace exahype::version

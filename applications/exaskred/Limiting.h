@@ -1,10 +1,10 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/accelerator.h"
 
-namespace applications::exahype2::exaskred::limiting {
+namespace applications::exaskred::limiting {
   template <typename T>
   struct CellStatistics {
     bool finite         = true;
@@ -18,7 +18,7 @@ namespace applications::exahype2::exaskred::limiting {
   };
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::limiting::CellStatistics<T> collectCellStatistics(
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exaskred::limiting::CellStatistics<T> collectCellStatistics(
     const T* const Q,
     const int      numberOfStates
   );
@@ -40,6 +40,6 @@ namespace applications::exahype2::exaskred::limiting {
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleState(const T* const Q, const double minimumWaterHeight);
-} // namespace applications::exahype2::exaskred::limiting
+} // namespace applications::exaskred::limiting
 
 #include "Limiting.cpph"

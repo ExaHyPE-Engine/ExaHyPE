@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 // The function bodies are compilable stubs of the exercises in the notebook of this folder. With the
 // stubs, the water stays at rest. The notebook contains the solutions at its end.
@@ -9,7 +9,7 @@
 
 TARGET_DECLARE
 INLINE_METHOD void
-tutorials::exahype2::swe::ADERDGSolver::initialCondition(
+tutorials::swe::ADERDGSolver::initialCondition(
   double* const NOALIAS                        Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -24,7 +24,7 @@ tutorials::exahype2::swe::ADERDGSolver::initialCondition(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::swe::ADERDGSolver::boundaryConditions(
+tutorials::swe::ADERDGSolver::boundaryConditions(
   const double* const NOALIAS                  Qinside,
   double* const NOALIAS                        Qoutside,
   const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
@@ -41,8 +41,8 @@ tutorials::exahype2::swe::ADERDGSolver::boundaryConditions(
   Qoutside[Shortcuts::b]      = Qinside[Shortcuts::b];
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD ::exahype2::RefinementCommand
-tutorials::exahype2::swe::ADERDGSolver::refinementCriterion(
+INLINE_METHOD GPU_CALLABLE_METHOD ::exahype::RefinementCommand
+tutorials::swe::ADERDGSolver::refinementCriterion(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -50,11 +50,11 @@ tutorials::exahype2::swe::ADERDGSolver::refinementCriterion(
   const RuntimeParameters&                     parameters
 ) {
   // TODO Exercise 2: Refine the mesh over the bump. Keep the mesh as is for now.
-  return ::exahype2::RefinementCommand::Keep;
+  return ::exahype::RefinementCommand::Keep;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-tutorials::exahype2::swe::ADERDGSolver::maxEigenvalue(
+tutorials::swe::ADERDGSolver::maxEigenvalue(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -70,7 +70,7 @@ tutorials::exahype2::swe::ADERDGSolver::maxEigenvalue(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::swe::ADERDGSolver::flux(
+tutorials::swe::ADERDGSolver::flux(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -88,7 +88,7 @@ tutorials::exahype2::swe::ADERDGSolver::flux(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::swe::ADERDGSolver::nonconservativeProduct(
+tutorials::swe::ADERDGSolver::nonconservativeProduct(
   const double* const NOALIAS                  Q,
   const double* const NOALIAS                  deltaQ,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,

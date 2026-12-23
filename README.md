@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org> -->
+<!-- SPDX-License-Identifier: BSD-3-Clause -->
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./documentation/branding/exahype-logo-dark.png">
@@ -13,7 +16,7 @@
   <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=Static%20Checks%20Result&label=Static%20Checks" alt="Static Checks"></a>
   <br>
   <a href="https://doi.org/10.5281/zenodo.14536563"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.14536563.svg" alt="DOI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Modified%20BSD-blue.svg" alt="License: Modified BSD"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-BSD--3--Clause-blue.svg" alt="License: BSD-3-Clause"></a>
 </p>
 
 <p align="center">
@@ -112,7 +115,17 @@ If you use ExaHyPE in your research, please cite it. Find the citation data in
 
 ## License
 
-ExaHyPE is available under the Modified BSD License. Find the terms in [LICENSE](LICENSE).
+ExaHyPE is available under the [BSD 3-Clause License](LICENSE). The repository follows the
+[REUSE specification](https://reuse.software): Every file states its copyright and licence in an SPDX
+header or in [REUSE.toml](REUSE.toml). Find all licence texts in [LICENSES](LICENSES).
+
+## Acknowledgements
+
+ExaHyPE originated from the [Peano framework](https://github.com/peano-framework/peano)
+(www.peano-framework.org), developed at the Technical University of Munich and Durham University. We
+thank all Peano developers for this foundation. The parts derived from Peano remain subject to the
+original Peano licence, see [NOTICE](NOTICE). Find everyone who contributed to ExaHyPE in
+[AUTHORS.md](AUTHORS.md).
 
 ## Funding
 

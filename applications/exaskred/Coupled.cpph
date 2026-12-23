@@ -1,24 +1,24 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 /**
  * Returns whether a water column above minimumWaterHeight covers the granular layer.
  */
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::coupled::isSlideSubmerged(const T* const NOALIAS Q, const double minimumWaterHeight) {
+applications::exaskred::coupled::isSlideSubmerged(const T* const NOALIAS Q, const double minimumWaterHeight) {
   return std::isfinite(static_cast<double>(Q[Shortcuts::h])) and Q[Shortcuts::h] > static_cast<T>(minimumWaterHeight);
 }
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::coupled::getSlideGravity(
-  const T* const NOALIAS                                      Q,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight
+applications::exaskred::coupled::getSlideGravity(
+  const T* const NOALIAS                            Q,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight
 ) {
-  return applications::exahype2::exaskred::coupled::isSlideSubmerged<Shortcuts>(Q, minimumWaterHeight)
-    ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
+  return applications::exaskred::coupled::isSlideSubmerged<Shortcuts>(Q, minimumWaterHeight)
+    ? applications::exaskred::landslide::getSubmergedGravity(physics)
     : physics.gravity;
 }
 
@@ -28,11 +28,11 @@ applications::exahype2::exaskred::coupled::getSlideGravity(
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::coupled::sanitiseDryLayers(
-  const T* const NOALIAS                                      QIn,
-  T* const NOALIAS                                            QOut,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight
+applications::exaskred::coupled::sanitiseDryLayers(
+  const T* const NOALIAS                            QIn,
+  T* const NOALIAS                                  QOut,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight
 ) {
   for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
     QOut[i] = QIn[i];
@@ -57,21 +57,21 @@ applications::exahype2::exaskred::coupled::sanitiseDryLayers(
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::coupled::gatherWaterView(const T* const NOALIAS Q, T* const NOALIAS view) {
-  view[applications::exahype2::exaskred::coupled::WaterView::h]  = Q[Shortcuts::h];
-  view[applications::exahype2::exaskred::coupled::WaterView::hu] = Q[Shortcuts::hu];
-  view[applications::exahype2::exaskred::coupled::WaterView::hv] = Q[Shortcuts::hu + 1];
-  view[applications::exahype2::exaskred::coupled::WaterView::b]  = Q[Shortcuts::z] + Q[Shortcuts::lsh];
+applications::exaskred::coupled::gatherWaterView(const T* const NOALIAS Q, T* const NOALIAS view) {
+  view[applications::exaskred::coupled::WaterView::h]  = Q[Shortcuts::h];
+  view[applications::exaskred::coupled::WaterView::hu] = Q[Shortcuts::hu];
+  view[applications::exaskred::coupled::WaterView::hv] = Q[Shortcuts::hu + 1];
+  view[applications::exaskred::coupled::WaterView::b]  = Q[Shortcuts::z] + Q[Shortcuts::lsh];
 }
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::coupled::gatherSlideView(const T* const NOALIAS Q, T* const NOALIAS view) {
-  view[applications::exahype2::exaskred::coupled::SlideView::h]          = Q[Shortcuts::lsh];
-  view[applications::exahype2::exaskred::coupled::SlideView::hu]         = Q[Shortcuts::lshu];
-  view[applications::exahype2::exaskred::coupled::SlideView::hv]         = Q[Shortcuts::lshu + 1];
-  view[applications::exahype2::exaskred::coupled::SlideView::z]          = Q[Shortcuts::z];
-  view[applications::exahype2::exaskred::coupled::SlideView::WaterDepth] = Q[Shortcuts::h];
+applications::exaskred::coupled::gatherSlideView(const T* const NOALIAS Q, T* const NOALIAS view) {
+  view[applications::exaskred::coupled::SlideView::h]          = Q[Shortcuts::lsh];
+  view[applications::exaskred::coupled::SlideView::hu]         = Q[Shortcuts::lshu];
+  view[applications::exaskred::coupled::SlideView::hv]         = Q[Shortcuts::lshu + 1];
+  view[applications::exaskred::coupled::SlideView::z]          = Q[Shortcuts::z];
+  view[applications::exaskred::coupled::SlideView::WaterDepth] = Q[Shortcuts::h];
 }
 
 /**
@@ -81,18 +81,18 @@ applications::exahype2::exaskred::coupled::gatherSlideView(const T* const NOALIA
  */
 template <class Shortcuts, int NumberOfUnknowns, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::coupled::flux(
-  const T* const NOALIAS                                      Q,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight,
-  T* const NOALIAS                                            F
+applications::exaskred::coupled::flux(
+  const T* const NOALIAS                            Q,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight,
+  T* const NOALIAS                                  F
 ) {
-  applications::exahype2::exaskred::shallowwater::flux<Shortcuts, NumberOfUnknowns>(
+  applications::exaskred::shallowwater::flux<Shortcuts, NumberOfUnknowns>(
     Q,
     x,
     h,
@@ -104,8 +104,8 @@ applications::exahype2::exaskred::coupled::flux(
   );
 
   T slideFlux[NumberOfUnknowns];
-  applications::exahype2::exaskred::landslide::flux<
-    applications::exahype2::exaskred::coupled::SlideLayer<Shortcuts>,
+  applications::exaskred::landslide::flux<
+    applications::exaskred::coupled::SlideLayer<Shortcuts>,
     NumberOfUnknowns
   >(Q,
     x,
@@ -114,7 +114,7 @@ applications::exahype2::exaskred::coupled::flux(
     dt,
     normal,
     physics,
-    applications::exahype2::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
+    applications::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
     slideFlux);
   F[Shortcuts::lsh]      = slideFlux[Shortcuts::lsh];
   F[Shortcuts::lshu]     = slideFlux[Shortcuts::lshu];
@@ -123,19 +123,19 @@ applications::exahype2::exaskred::coupled::flux(
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::coupled::maxEigenvalue(
-  const T* const NOALIAS                                      Q,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight,
-  const double                                                sourceEigenvalueScaling
+applications::exaskred::coupled::maxEigenvalue(
+  const T* const NOALIAS                            Q,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight,
+  const double                                      sourceEigenvalueScaling
 ) {
   const double waterSpeed =
-    static_cast<double>(applications::exahype2::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
+    static_cast<double>(applications::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
       Q,
       x,
       h,
@@ -145,8 +145,8 @@ applications::exahype2::exaskred::coupled::maxEigenvalue(
       physics.gravity,
       minimumWaterHeight
     ));
-  const double slideSpeed = applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue<
-    applications::exahype2::exaskred::coupled::SlideLayer<Shortcuts>
+  const double slideSpeed = applications::exaskred::landslide::getEffectiveMaxEigenvalue<
+    applications::exaskred::coupled::SlideLayer<Shortcuts>
   >(Q,
     x,
     h,
@@ -154,8 +154,8 @@ applications::exahype2::exaskred::coupled::maxEigenvalue(
     dt,
     normal,
     physics,
-    applications::exahype2::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
-    applications::exahype2::exaskred::coupled::isSlideSubmerged<Shortcuts>(Q, minimumWaterHeight),
+    applications::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
+    applications::exaskred::coupled::isSlideSubmerged<Shortcuts>(Q, minimumWaterHeight),
     sourceEigenvalueScaling);
   return std::fmax(waterSpeed, slideSpeed);
 }
@@ -167,17 +167,17 @@ applications::exahype2::exaskred::coupled::maxEigenvalue(
  */
 template <class Shortcuts, int NumberOfUnknowns, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::coupled::nonconservativeProduct(
-  const T* const NOALIAS                                      Q,
-  const T* const NOALIAS                                      deltaQ,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight,
-  T* const NOALIAS                                            BTimesDeltaQ
+applications::exaskred::coupled::nonconservativeProduct(
+  const T* const NOALIAS                            Q,
+  const T* const NOALIAS                            deltaQ,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight,
+  T* const NOALIAS                                  BTimesDeltaQ
 ) {
   for (int i = 0; i < NumberOfUnknowns; i++) {
     BTimesDeltaQ[i] = T{};
@@ -194,8 +194,8 @@ applications::exahype2::exaskred::coupled::nonconservativeProduct(
   }
 
   T slideProduct[NumberOfUnknowns];
-  applications::exahype2::exaskred::landslide::nonconservativeProduct<
-    applications::exahype2::exaskred::coupled::SlideLayer<Shortcuts>,
+  applications::exaskred::landslide::nonconservativeProduct<
+    applications::exaskred::coupled::SlideLayer<Shortcuts>,
     NumberOfUnknowns
   >(Q,
     deltaQ,
@@ -205,26 +205,26 @@ applications::exahype2::exaskred::coupled::nonconservativeProduct(
     dt,
     normal,
     physics,
-    applications::exahype2::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
+    applications::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
     slideProduct);
   BTimesDeltaQ[Shortcuts::lshu + normal] = slideProduct[Shortcuts::lshu + normal];
 }
 
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::coupled::diffusiveSourceTerm(
-  const T* const NOALIAS                                      Q,
-  const T* const NOALIAS                                      deltaQ,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight,
-  T* const NOALIAS                                            S
+applications::exaskred::coupled::diffusiveSourceTerm(
+  const T* const NOALIAS                            Q,
+  const T* const NOALIAS                            deltaQ,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight,
+  T* const NOALIAS                                  S
 ) {
-  applications::exahype2::exaskred::landslide::diffusiveSourceTerm<
-    applications::exahype2::exaskred::coupled::SlideLayer<Shortcuts>,
+  applications::exaskred::landslide::diffusiveSourceTerm<
+    applications::exaskred::coupled::SlideLayer<Shortcuts>,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
   >(Q,
@@ -234,8 +234,8 @@ applications::exahype2::exaskred::coupled::diffusiveSourceTerm(
     t,
     dt,
     physics,
-    applications::exahype2::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
-    applications::exahype2::exaskred::coupled::isSlideSubmerged<Shortcuts>(Q, minimumWaterHeight),
+    applications::exaskred::coupled::getSlideGravity<Shortcuts>(Q, physics, minimumWaterHeight),
+    applications::exaskred::coupled::isSlideSubmerged<Shortcuts>(Q, minimumWaterHeight),
     S);
 }
 
@@ -247,27 +247,27 @@ applications::exahype2::exaskred::coupled::diffusiveSourceTerm(
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, int Order, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::coupled::solveRiemannProblem(
-  const T* const NOALIAS                                      QL,
-  const T* const NOALIAS                                      QR,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight,
-  T* const NOALIAS                                            FL,
-  T* const NOALIAS                                            FR
+applications::exaskred::coupled::solveRiemannProblem(
+  const T* const NOALIAS                            QL,
+  const T* const NOALIAS                            QR,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight,
+  T* const NOALIAS                                  FL,
+  T* const NOALIAS                                  FR
 ) {
   constexpr int NumberOfFaceNodes = Order + 1;
   constexpr int NumberOfData      = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   constexpr int LayerUnknowns     = 3;
 
-  T waterViewL[NumberOfFaceNodes * applications::exahype2::exaskred::coupled::WaterView::Size];
-  T waterViewR[NumberOfFaceNodes * applications::exahype2::exaskred::coupled::WaterView::Size];
-  T slideViewL[NumberOfFaceNodes * applications::exahype2::exaskred::coupled::SlideView::Size];
-  T slideViewR[NumberOfFaceNodes * applications::exahype2::exaskred::coupled::SlideView::Size];
+  T waterViewL[NumberOfFaceNodes * applications::exaskred::coupled::WaterView::Size];
+  T waterViewR[NumberOfFaceNodes * applications::exaskred::coupled::WaterView::Size];
+  T slideViewL[NumberOfFaceNodes * applications::exaskred::coupled::SlideView::Size];
+  T slideViewR[NumberOfFaceNodes * applications::exaskred::coupled::SlideView::Size];
   T waterFluxL[NumberOfFaceNodes * LayerUnknowns];
   T waterFluxR[NumberOfFaceNodes * LayerUnknowns];
   T slideFluxL[NumberOfFaceNodes * LayerUnknowns];
@@ -279,11 +279,11 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
   const auto addRemovedLayersToBed =
     [](const T* const NOALIAS Q, const T* const NOALIAS sanitisedQ, T* const NOALIAS waterView) {
       if (std::isfinite(static_cast<double>(Q[Shortcuts::h])) and Q[Shortcuts::h] > sanitisedQ[Shortcuts::h]) {
-        waterView[applications::exahype2::exaskred::coupled::WaterView::b] +=
+        waterView[applications::exaskred::coupled::WaterView::b] +=
           Q[Shortcuts::h] - sanitisedQ[Shortcuts::h];
       }
       if (std::isfinite(static_cast<double>(Q[Shortcuts::lsh])) and Q[Shortcuts::lsh] > sanitisedQ[Shortcuts::lsh]) {
-        waterView[applications::exahype2::exaskred::coupled::WaterView::b] +=
+        waterView[applications::exaskred::coupled::WaterView::b] +=
           Q[Shortcuts::lsh] - sanitisedQ[Shortcuts::lsh];
       }
     };
@@ -291,41 +291,41 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
   for (int node = 0; node < NumberOfFaceNodes; node++) {
     T sanitisedL[NumberOfData];
     T sanitisedR[NumberOfData];
-    applications::exahype2::exaskred::coupled::sanitiseDryLayers<
+    applications::exaskred::coupled::sanitiseDryLayers<
       Shortcuts,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables
     >(QL + node * NumberOfData, sanitisedL, physics, minimumWaterHeight);
-    applications::exahype2::exaskred::coupled::sanitiseDryLayers<
+    applications::exaskred::coupled::sanitiseDryLayers<
       Shortcuts,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables
     >(QR + node * NumberOfData, sanitisedR, physics, minimumWaterHeight);
-    applications::exahype2::exaskred::coupled::gatherWaterView<Shortcuts>(
+    applications::exaskred::coupled::gatherWaterView<Shortcuts>(
       sanitisedL,
-      waterViewL + node * applications::exahype2::exaskred::coupled::WaterView::Size
+      waterViewL + node * applications::exaskred::coupled::WaterView::Size
     );
-    applications::exahype2::exaskred::coupled::gatherWaterView<Shortcuts>(
+    applications::exaskred::coupled::gatherWaterView<Shortcuts>(
       sanitisedR,
-      waterViewR + node * applications::exahype2::exaskred::coupled::WaterView::Size
+      waterViewR + node * applications::exaskred::coupled::WaterView::Size
     );
     addRemovedLayersToBed(
       QL + node * NumberOfData,
       sanitisedL,
-      waterViewL + node * applications::exahype2::exaskred::coupled::WaterView::Size
+      waterViewL + node * applications::exaskred::coupled::WaterView::Size
     );
     addRemovedLayersToBed(
       QR + node * NumberOfData,
       sanitisedR,
-      waterViewR + node * applications::exahype2::exaskred::coupled::WaterView::Size
+      waterViewR + node * applications::exaskred::coupled::WaterView::Size
     );
-    applications::exahype2::exaskred::coupled::gatherSlideView<Shortcuts>(
+    applications::exaskred::coupled::gatherSlideView<Shortcuts>(
       sanitisedL,
-      slideViewL + node * applications::exahype2::exaskred::coupled::SlideView::Size
+      slideViewL + node * applications::exaskred::coupled::SlideView::Size
     );
-    applications::exahype2::exaskred::coupled::gatherSlideView<Shortcuts>(
+    applications::exaskred::coupled::gatherSlideView<Shortcuts>(
       sanitisedR,
-      slideViewR + node * applications::exahype2::exaskred::coupled::SlideView::Size
+      slideViewR + node * applications::exaskred::coupled::SlideView::Size
     );
 
     const T* const nodeFL = FL + node * NumberOfUnknowns;
@@ -346,19 +346,19 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
                                  const double                                 timeStepSize,
                                  const int                                    direction
                                ) {
-    return applications::exahype2::exaskred::shallowwater::maxEigenvalue<
-      applications::exahype2::exaskred::coupled::WaterView
+    return applications::exaskred::shallowwater::maxEigenvalue<
+      applications::exaskred::coupled::WaterView
     >(Q, facePosition, faceSize, time, timeStepSize, direction, physics.gravity, minimumWaterHeight);
   };
   const auto waterGravity =
     [&physics]([[maybe_unused]] const T* const NOALIAS QLeft, [[maybe_unused]] const T* const NOALIAS QRight) {
       return physics.gravity;
     };
-  const double waterWaveSpeed = applications::exahype2::exaskred::riemann::wellBalancedRusanov<
-    applications::exahype2::exaskred::coupled::WaterView,
-    applications::exahype2::exaskred::coupled::WaterView::b,
+  const double waterWaveSpeed = applications::exaskred::riemann::wellBalancedRusanov<
+    applications::exaskred::coupled::WaterView,
+    applications::exaskred::coupled::WaterView::b,
     LayerUnknowns,
-    applications::exahype2::exaskred::coupled::WaterView::Size - LayerUnknowns,
+    applications::exaskred::coupled::WaterView::Size - LayerUnknowns,
     Order
   >(waterViewL, waterViewR, x, h, t, dt, normal, waterEigenvalue, waterGravity, waterFluxL, waterFluxR);
 
@@ -371,25 +371,25 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
                                  const int                                    direction
                                ) {
     const double gravity =
-      Q[applications::exahype2::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight)
-      ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
+      Q[applications::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight)
+      ? applications::exaskred::landslide::getSubmergedGravity(physics)
       : physics.gravity;
-    return applications::exahype2::exaskred::landslide::getFluxEigenvalue<
-      applications::exahype2::exaskred::coupled::SlideView
+    return applications::exaskred::landslide::getFluxEigenvalue<
+      applications::exaskred::coupled::SlideView
     >(Q, facePosition, faceSize, time, timeStepSize, direction, physics, gravity);
   };
   const auto slideGravityAtFace = [minimumWaterHeight,
                                    &physics](const T* const NOALIAS QLeft, const T* const NOALIAS QRight) {
     const bool bothSubmerged =
-      QLeft[applications::exahype2::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight)
-      and QRight[applications::exahype2::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight);
-    return bothSubmerged ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics) : physics.gravity;
+      QLeft[applications::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight)
+      and QRight[applications::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight);
+    return bothSubmerged ? applications::exaskred::landslide::getSubmergedGravity(physics) : physics.gravity;
   };
-  const double slideWaveSpeed = applications::exahype2::exaskred::riemann::wellBalancedRusanov<
-    applications::exahype2::exaskred::coupled::SlideView,
-    applications::exahype2::exaskred::coupled::SlideView::z,
+  const double slideWaveSpeed = applications::exaskred::riemann::wellBalancedRusanov<
+    applications::exaskred::coupled::SlideView,
+    applications::exaskred::coupled::SlideView::z,
     LayerUnknowns,
-    applications::exahype2::exaskred::coupled::SlideView::Size - LayerUnknowns,
+    applications::exaskred::coupled::SlideView::Size - LayerUnknowns,
     Order
   >(slideViewL, slideViewR, x, h, t, dt, normal, slideEigenvalue, slideGravityAtFace, slideFluxL, slideFluxR);
 
@@ -414,31 +414,31 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::coupled::solveSubcellRiemannProblem(
-  const T* const NOALIAS                                      QL,
-  const T* const NOALIAS                                      QR,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                minimumWaterHeight,
-  T* const NOALIAS                                            FL,
-  T* const NOALIAS                                            FR
+applications::exaskred::coupled::solveSubcellRiemannProblem(
+  const T* const NOALIAS                            QL,
+  const T* const NOALIAS                            QR,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      minimumWaterHeight,
+  T* const NOALIAS                                  FL,
+  T* const NOALIAS                                  FR
 ) {
   constexpr int NumberOfData  = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   constexpr int LayerUnknowns = 3;
 
   T sanitisedL[NumberOfData];
   T sanitisedR[NumberOfData];
-  applications::exahype2::exaskred::coupled::sanitiseDryLayers<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(
+  applications::exaskred::coupled::sanitiseDryLayers<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(
     QL,
     sanitisedL,
     physics,
     minimumWaterHeight
   );
-  applications::exahype2::exaskred::coupled::sanitiseDryLayers<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(
+  applications::exaskred::coupled::sanitiseDryLayers<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(
     QR,
     sanitisedR,
     physics,
@@ -451,46 +451,46 @@ applications::exahype2::exaskred::coupled::solveSubcellRiemannProblem(
   const auto addRemovedLayersToBed =
     [](const T* const NOALIAS Q, const T* const NOALIAS sanitisedQ, T* const NOALIAS waterView) {
       if (std::isfinite(static_cast<double>(Q[Shortcuts::h])) and Q[Shortcuts::h] > sanitisedQ[Shortcuts::h]) {
-        waterView[applications::exahype2::exaskred::coupled::WaterView::b] +=
+        waterView[applications::exaskred::coupled::WaterView::b] +=
           Q[Shortcuts::h] - sanitisedQ[Shortcuts::h];
       }
       if (std::isfinite(static_cast<double>(Q[Shortcuts::lsh])) and Q[Shortcuts::lsh] > sanitisedQ[Shortcuts::lsh]) {
-        waterView[applications::exahype2::exaskred::coupled::WaterView::b] +=
+        waterView[applications::exaskred::coupled::WaterView::b] +=
           Q[Shortcuts::lsh] - sanitisedQ[Shortcuts::lsh];
       }
     };
 
-  T waterViewL[applications::exahype2::exaskred::coupled::WaterView::Size];
-  T waterViewR[applications::exahype2::exaskred::coupled::WaterView::Size];
-  T slideViewL[applications::exahype2::exaskred::coupled::SlideView::Size];
-  T slideViewR[applications::exahype2::exaskred::coupled::SlideView::Size];
-  applications::exahype2::exaskred::coupled::gatherWaterView<Shortcuts>(sanitisedL, waterViewL);
-  applications::exahype2::exaskred::coupled::gatherWaterView<Shortcuts>(sanitisedR, waterViewR);
+  T waterViewL[applications::exaskred::coupled::WaterView::Size];
+  T waterViewR[applications::exaskred::coupled::WaterView::Size];
+  T slideViewL[applications::exaskred::coupled::SlideView::Size];
+  T slideViewR[applications::exaskred::coupled::SlideView::Size];
+  applications::exaskred::coupled::gatherWaterView<Shortcuts>(sanitisedL, waterViewL);
+  applications::exaskred::coupled::gatherWaterView<Shortcuts>(sanitisedR, waterViewR);
   addRemovedLayersToBed(QL, sanitisedL, waterViewL);
   addRemovedLayersToBed(QR, sanitisedR, waterViewR);
-  applications::exahype2::exaskred::coupled::gatherSlideView<Shortcuts>(sanitisedL, slideViewL);
-  applications::exahype2::exaskred::coupled::gatherSlideView<Shortcuts>(sanitisedR, slideViewR);
+  applications::exaskred::coupled::gatherSlideView<Shortcuts>(sanitisedL, slideViewL);
+  applications::exaskred::coupled::gatherSlideView<Shortcuts>(sanitisedR, slideViewR);
 
   T waterFluxL[LayerUnknowns];
   T waterFluxR[LayerUnknowns];
   T slideFluxL[LayerUnknowns];
   T slideFluxR[LayerUnknowns];
 
-  const auto waterWaveSpeed = applications::exahype2::exaskred::riemann::augmentedState<
-    applications::exahype2::exaskred::coupled::WaterView,
-    applications::exahype2::exaskred::coupled::WaterView::b,
+  const auto waterWaveSpeed = applications::exaskred::riemann::augmentedState<
+    applications::exaskred::coupled::WaterView,
+    applications::exaskred::coupled::WaterView::b,
     false
   >(waterViewL, waterViewR, x, h, t, dt, normal, physics.gravity, minimumWaterHeight, waterFluxL, waterFluxR);
 
   const bool bothSubmerged =
-    slideViewL[applications::exahype2::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight)
-    and slideViewR[applications::exahype2::exaskred::coupled::SlideView::WaterDepth]
+    slideViewL[applications::exaskred::coupled::SlideView::WaterDepth] > static_cast<T>(minimumWaterHeight)
+    and slideViewR[applications::exaskred::coupled::SlideView::WaterDepth]
       > static_cast<T>(minimumWaterHeight);
   const double faceSlideGravity =
-    bothSubmerged ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics) : physics.gravity;
-  const auto slideWaveSpeed = applications::exahype2::exaskred::riemann::augmentedState<
-    applications::exahype2::exaskred::coupled::SlideView,
-    applications::exahype2::exaskred::coupled::SlideView::z,
+    bothSubmerged ? applications::exaskred::landslide::getSubmergedGravity(physics) : physics.gravity;
+  const auto slideWaveSpeed = applications::exaskred::riemann::augmentedState<
+    applications::exaskred::coupled::SlideView,
+    applications::exaskred::coupled::SlideView::z,
     false
   >(slideViewL, slideViewR, x, h, t, dt, normal, faceSlideGravity, physics.dryHeightThreshold, slideFluxL, slideFluxR);
 

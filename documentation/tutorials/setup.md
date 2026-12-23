@@ -53,7 +53,7 @@ brew install cmake libomp open-mpi hdf5-mpi
 ```
 
 Homebrew builds NetCDF against its serial HDF5. On macOS, replace `cmake ..` below with
-`cmake .. -DPEANO_WITH_NETCDF=OFF -DOpenMP_ROOT=$(brew --prefix libomp)`.
+`cmake .. -DEXAHYPE_WITH_NETCDF=OFF -DOpenMP_ROOT=$(brew --prefix libomp)`.
 
 Then clone, build and start JupyterLab in the same terminal:
 

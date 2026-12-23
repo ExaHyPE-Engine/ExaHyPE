@@ -1,8 +1,8 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/accelerator/Device.h"
 
-#if defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)
 
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/accelerator.h"
@@ -73,4 +73,4 @@ tarch::accelerator::Device::getIdOfCurrentDevice() const {
   return {};
 }
 
-#endif // defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#endif // defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)

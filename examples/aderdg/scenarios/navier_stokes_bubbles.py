@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import os
 import sys
 
@@ -163,7 +163,7 @@ class NavierStokesBubbles(Scenario):
     def mapQuantities(self):
         return (
             """
-void examples::exahype2::aderdg::ADERDGSolver::mapQuantities(
+void examples::aderdg::ADERDGSolver::mapQuantities(
   [[maybe_unused]] const double* const NOALIAS  Q, // Q[4+3]
   [[maybe_unused]] double* const NOALIAS  outputQuantities // Q[4+3]
 ){

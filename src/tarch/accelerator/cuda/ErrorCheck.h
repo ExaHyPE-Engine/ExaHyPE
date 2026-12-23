@@ -1,8 +1,8 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
-#if defined(PEANO_WITH_GPU_BACKEND_CUDA)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_CUDA)
 
 #include <cuda_runtime.h>
 
@@ -15,4 +15,4 @@ namespace tarch::accelerator::cuda {
     tarch::accelerator::cuda::checkError((ans), #ans, __FILE__, __LINE__); \
   } while (0)
 
-#endif // defined(PEANO_WITH_GPU_BACKEND_CUDA)
+#endif // defined(EXAHYPE_WITH_GPU_BACKEND_CUDA)

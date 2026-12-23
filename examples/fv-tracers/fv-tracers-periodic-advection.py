@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -31,8 +31,8 @@ args = parse_arguments()
 
 # A constant velocity field moves the tracers across the periodic boundaries on the
 # right and at the top.
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name=".",
     dimensions=2,
     size=[1.0, 1.0, 1.0],
@@ -58,13 +58,13 @@ boundary_conditions = """
   }
 """
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"v": project.dimensions},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
+    scheme=exahype.fv.Godunov(),
     precision=args.precision,
 )
 
@@ -104,7 +104,7 @@ tracers.insert_by_coordinates([[0.9, 0.5, 0.0], [0.5, 0.9, 0.0], [0.7, 0.8, 0.0]
 # explicit Euler step without forces moves each tracer with that velocity.
 fv_solver.trace(
     tracers,
-    forces=exahype2.particles.Forces(
+    forces=exahype.particles.Forces(
         interpolation_scheme=2,
         integration_scheme=1,
         force_method=0,

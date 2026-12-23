@@ -9,7 +9,7 @@ message, see [Text Conventions](text-conventions.md#messages). For the unit test
 
 The build mode sets two preprocessor switches:
 
-| Mode | `PEANO_ASSERTIONS` | `PEANO_DEBUG` | Effect |
+| Mode | `EXAHYPE_ASSERTIONS` | `EXAHYPE_DEBUG` | Effect |
 |---|---|---|---|
 | `Release` | 0 | 0 | Assertions and debug messages compile to empty statements |
 | `Asserts` | 1 | 0 | Assertions run |

@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 /**
  * Normalises each node's conformal metric and removes the traces of A_tilde and D_kij.
@@ -8,7 +8,7 @@
  */
 template <class Shortcuts>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exagrype::enforceCCZ4Constraints(
+applications::exagrype::enforceCCZ4Constraints(
   double* const NOALIAS Q,
   const int             numberOfDOFs,
   const int             strideBetweenDOFs

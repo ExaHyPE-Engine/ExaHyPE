@@ -1,10 +1,10 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import os
 import sys
 
-import exahype2
+import exahype
 
 sys.path.insert(0, os.path.abspath("../curvilinear"))
 
@@ -49,8 +49,8 @@ end_time = my_scenario.end_time if args.end_time is None else args.end_time
 
 my_scenario.generate_required_files()
 
-project = exahype2.Project(
-    ["applications", "exahype2", "exaseis"],
+project = exahype.Project(
+    ["applications", "exaseis"],
     "pml",
     dimensions=3,
     offset=my_scenario.domain_offset,
@@ -65,7 +65,7 @@ project = exahype2.Project(
 if project.dimensions != 3:
     raise ValueError("The PML ExaSeis application is three-dimensional")
 
-theSolver = exahype2.dg.ader.Solver(
+theSolver = exahype.dg.ader.Solver(
     name="ElasticSolver",
     order=order,
     unknowns={"v": 3, "sigma": 6, "pml": 27},
@@ -78,8 +78,8 @@ theSolver = exahype2.dg.ader.Solver(
         "metricDerivative": 9,
         "curveGrid": 3,
     },
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
-    basis=exahype2.dg.GaussLobatto,
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
+    basis=exahype.dg.GaussLobatto,
     linear=True,
     precision=args.precision,
     point_sources=1,
@@ -128,7 +128,7 @@ if args.use_tracers:
     )
     theSolver.trace(
         tracer_particles,
-        exahype2.particles.Forces(
+        exahype.particles.Forces(
             interpolation_scheme=2,
             integration_scheme=0,
             force_method=0,

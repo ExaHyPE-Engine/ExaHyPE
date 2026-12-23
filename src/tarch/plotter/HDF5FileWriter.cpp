@@ -1,8 +1,8 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "HDF5FileWriter.h"
 
-#ifdef PEANO_WITH_HDF5
+#ifdef EXAHYPE_WITH_HDF5
 
 #include "tarch/Termination.h"
 #include "tarch/mpi/Collectives.h"

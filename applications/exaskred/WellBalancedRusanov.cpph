@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 /**
  * Replaces the physical fluxes FL and FR of the nodes of one Galerkin face by a well-balanced
@@ -19,7 +19,7 @@ template <
   typename InterfaceGravity
 >
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::riemann::wellBalancedRusanov(
+applications::exaskred::riemann::wellBalancedRusanov(
   const T* const NOALIAS                       QL,
   const T* const NOALIAS                       QR,
   const tarch::la::Vector<DIMENSIONS, double>& x,

@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "PDE.h"
@@ -7,7 +7,7 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
-namespace examples::exahype2::aderdg::grmhd {
+namespace examples::aderdg::grmhd {
   INLINE_METHOD GPU_CALLABLE_METHOD void evaluateKerrSchildMetric(
     const tarch::la::Vector<DIMENSIONS, double>& x,
     double*                                      lapse,
@@ -32,6 +32,6 @@ namespace examples::exahype2::aderdg::grmhd {
     double                                       t,
     double*                                      Q
   );
-} // namespace examples::exahype2::aderdg::grmhd
+} // namespace examples::aderdg::grmhd
 
 #include "InitialData.cpph"

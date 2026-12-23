@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+#pragma once
+
+#include "{{SOLVER_NAME}}.h"
+{% for include in SOLVER_CONCEPT_INCLUDES %}
+#include "{{include}}"
+{%- endfor %}
+
+{{SOLVER_CONCEPT_ASSERTION}}
+{%- if SOLVER_PDE_TERM_ASSERTIONS %}
+
+{{SOLVER_PDE_TERM_ASSERTIONS}}
+{%- endif %}

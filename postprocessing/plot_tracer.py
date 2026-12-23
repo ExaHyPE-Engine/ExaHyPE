@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import csv
 import sys
@@ -10,7 +10,7 @@ def PlotTracer(argv=None):
 
     Plots one variable of one tracer over time.
 
-    The input is a CSV database the ExaHyPE 2 tracers write.
+    The input is a CSV database the ExaHyPE tracers write.
 
     @param argv Argument list to parse. Defaults to sys.argv[1:].
     """

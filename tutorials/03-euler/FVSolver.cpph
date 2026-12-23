@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 TARGET_DECLARE
 namespace {
@@ -20,7 +20,7 @@ namespace {
 } // namespace
 
 INLINE_METHOD void
-tutorials::exahype2::euler::FVSolver::initialCondition(
+tutorials::euler::FVSolver::initialCondition(
   double* const NOALIAS                        Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -35,8 +35,8 @@ tutorials::exahype2::euler::FVSolver::initialCondition(
   Q[Shortcuts::E]     = 2.5;
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD ::exahype2::RefinementCommand
-tutorials::exahype2::euler::FVSolver::refinementCriterion(
+INLINE_METHOD GPU_CALLABLE_METHOD ::exahype::RefinementCommand
+tutorials::euler::FVSolver::refinementCriterion(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -55,13 +55,13 @@ tutorials::exahype2::euler::FVSolver::refinementCriterion(
     (cellCentre[0] >= LeadingEdge and cellCentre[0] <= TrailingEdge) ? airfoilSymmetric(cellCentre[0]) : 0.0;
 
   if (nearChord and std::abs(cellCentre[1]) <= halfThickness + RefinementMargin) {
-    return ::exahype2::RefinementCommand::Refine;
+    return ::exahype::RefinementCommand::Refine;
   }
-  return ::exahype2::RefinementCommand::Keep;
+  return ::exahype::RefinementCommand::Keep;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::euler::FVSolver::boundaryConditions(
+tutorials::euler::FVSolver::boundaryConditions(
   const double* const NOALIAS                  Qinside,
   double* const NOALIAS                        Qoutside,
   const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
@@ -84,7 +84,7 @@ tutorials::exahype2::euler::FVSolver::boundaryConditions(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-tutorials::exahype2::euler::FVSolver::maxEigenvalue(
+tutorials::euler::FVSolver::maxEigenvalue(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -106,7 +106,7 @@ tutorials::exahype2::euler::FVSolver::maxEigenvalue(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::euler::FVSolver::flux(
+tutorials::euler::FVSolver::flux(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,

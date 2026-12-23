@@ -1,56 +1,23 @@
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 [project]
-name = "Peano"
-version = "4.0.0"
-description = "Peano Python API"
+name = "ExaHyPE"
+description = "ExaHyPE Python API"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
-authors = [
-  { name = "Tobias Weinzierl", email = "tobias.weinzierl@durham.ac.uk" },
-  { name = "Neil Albuquerque" },
-  { name = "Sean Baccas" },
-  { name = "Cristian Barrera-Hinojosa" },
-  { name = "Alexander Belozerov" },
-  { name = "Johannes Bockhorst" },
-  { name = "Yakup Budanaz" },
-  { name = "Dominic Etienne Charrier" },
-  { name = "Thomas Flynn" },
-  { name = "Jonathan Frawley" },
-  { name = "Uzmar Gomez" },
-  { name = "Mladen Ivkovic" },
-  { name = "Lando Jahn" },
-  { name = "Simon Jokel" },
-  { name = "Sven Köppel" },
-  { name = "Chung Loi" },
-  { name = "Marc Marot-Lassauzaie" },
-  { name = "Nikita Mashaev" },
-  { name = "Eike Mueller" },
-  { name = "Daniel Nagy" },
-  { name = "Dmitry Nikolaenko" },
-  { name = "Miren Radia" },
-  { name = "Pawel Radtke" },
-  { name = "Anne Reinarz" },
-  { name = "Philipp Samfass" },
-  { name = "Holger Schulz" },
-  { name = "Ujwal Shende" },
-  { name = "Timothy Stokes" },
-  { name = "Yashas Tejaskumar Gandhi" },
-  { name = "Adam Tuft" },
-  { name = "Mark Turner" },
-  { name = "Marion Weinzierl" },
-  { name = "Mario Wille" },
-  { name = "Florian Wunderlich" },
-  { name = "Han Zhang" },
-]
+authors = [{ name = "ExaHyPE Team" }]
 classifiers = [
   "Programming Language :: Python :: 3",
   "License :: OSI Approved :: BSD License",
   "Operating System :: OS Independent",
 ]
-dynamic = ["readme", "dependencies"]
+dynamic = ["version", "readme", "dependencies"]
 
 [project.urls]
 "Homepage" = "https://exahype.org"
 "Documentation" = "https://exahype.readthedocs.io"
+"Repository" = "https://github.com/ExaHyPE-Engine/ExaHyPE"
 
 [project.scripts]
 apply-black = "postprocessing.apply_black:main"
@@ -70,14 +37,19 @@ render-solution = "postprocessing.render_solution:main"
 render-curve = "postprocessing.render_curve:main"
 
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=64", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.dynamic]
 readme = { file = ["README.md"], content-type = "text/markdown" }
 dependencies = { file = ["requirements.txt"] }
 
+# The version is the nearest release tag v<YEAR>.<MONTH>.<PATCH>, see CONTRIBUTING.md. A source archive
+# without Git history reads it from .git_archival.txt.
+[tool.setuptools_scm]
+fallback_version = "0.0.0"
+
 [tool.ruff.lint.isort]
-known-first-party = ["exahype2", "postprocessing"]
+known-first-party = ["exahype", "postprocessing"]
 force-single-line = true
 lines-between-types = 1

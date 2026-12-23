@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 TARGET_DECLARE
 namespace {
@@ -9,7 +9,7 @@ namespace {
 } // namespace
 
 INLINE_METHOD void
-tutorials::exahype2::acoustic::ADERDGSolver::initialCondition(
+tutorials::acoustic::ADERDGSolver::initialCondition(
   double* const NOALIAS                        Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -21,7 +21,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::initialCondition(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::acoustic::ADERDGSolver::boundaryConditions(
+tutorials::acoustic::ADERDGSolver::boundaryConditions(
   const double* const NOALIAS                  Qinside,
   double* const NOALIAS                        Qoutside,
   const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
@@ -36,7 +36,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::boundaryConditions(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-tutorials::exahype2::acoustic::ADERDGSolver::maxEigenvalue(
+tutorials::acoustic::ADERDGSolver::maxEigenvalue(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -49,7 +49,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::maxEigenvalue(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::acoustic::ADERDGSolver::flux(
+tutorials::acoustic::ADERDGSolver::flux(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -66,7 +66,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::flux(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-tutorials::exahype2::acoustic::ADERDGSolver::pointSource(
+tutorials::acoustic::ADERDGSolver::pointSource(
   const double* const NOALIAS Q,
   const double* const         x,
   const double                t,
@@ -87,7 +87,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::pointSource(
 }
 
 INLINE_METHOD void
-tutorials::exahype2::acoustic::ADERDGSolver::initPointSourceLocations(
+tutorials::acoustic::ADERDGSolver::initPointSourceLocations(
   double                   location[NumberOfPointSources][DIMENSIONS],
   const RuntimeParameters& parameters
 ) {

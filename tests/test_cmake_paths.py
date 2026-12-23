@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 """Checks that the CMakeLists.txt of a project with Windows paths contains forward slashes only. A
 CMake string reads a backslash as the start of an escape sequence."""
 
@@ -7,7 +7,7 @@ import os
 import sys
 import tempfile
 
-from exahype2.codegen.makefile import Makefile
+from exahype.codegen.makefile import Makefile
 
 
 def count_backslashes():

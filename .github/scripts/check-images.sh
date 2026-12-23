@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Passes the references of all images and the list of images to build to the later jobs, so a run builds only the images whose sources have changed.
 # Usage: GHCR_TOKEN=<token> bash .github/scripts/check-images.sh [--no-build] <image>...
 

@@ -1,11 +1,11 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 #include "tarch/Assertions.h"
 
 TARGET_DECLARE
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::projection::AlbersEqualArea::getParallelRadius(
+applications::exaskred::projection::AlbersEqualArea::getParallelRadius(
   const double latitude,
   const double eccentricitySquared
 ) {
@@ -14,7 +14,7 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::getParallelRadius
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::projection::AlbersEqualArea::getAuthalicMeasure(
+applications::exaskred::projection::AlbersEqualArea::getAuthalicMeasure(
   const double latitude,
   const double eccentricity
 ) {
@@ -27,7 +27,7 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::getAuthalicMeasur
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::projection::AlbersEqualArea::getAuthalicMeasureDerivative(
+applications::exaskred::projection::AlbersEqualArea::getAuthalicMeasureDerivative(
   const double latitude,
   const double eccentricity
 ) {
@@ -41,7 +41,7 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::getAuthalicMeasur
  * Returns the metric coordinates of the geographic point at longitudeInDegrees and latitudeInDegrees.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD std::pair<double, double>
-applications::exahype2::exaskred::projection::AlbersEqualArea::forward(
+applications::exaskred::projection::AlbersEqualArea::forward(
   const double longitudeInDegrees,
   const double latitudeInDegrees
 ) const {
@@ -70,7 +70,7 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::forward(
  * Returns the longitude and the latitude in degrees of the metric point (x, y).
  */
 INLINE_METHOD GPU_CALLABLE_METHOD std::pair<double, double>
-applications::exahype2::exaskred::projection::AlbersEqualArea::inverse(const double x, const double y) const {
+applications::exaskred::projection::AlbersEqualArea::inverse(const double x, const double y) const {
   ASSERTION(eccentricity > 0.0 and eccentricity < 1.0, eccentricity);
   const double eccentricitySquared         = eccentricity * eccentricity;
   const double oneMinusEccentricitySquared = 1.0 - eccentricitySquared;
@@ -116,7 +116,7 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::inverse(const dou
  * Jacobian of forward().
  */
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, double>
-applications::exahype2::exaskred::projection::AlbersEqualArea::inverseJacobian(const double x, const double y) const {
+applications::exaskred::projection::AlbersEqualArea::inverseJacobian(const double x, const double y) const {
   ASSERTION(eccentricity > 0.0 and eccentricity < 1.0, eccentricity);
   const double eccentricitySquared = eccentricity * eccentricity;
   const double firstParallel       = firstStandardParallel * DegreesToRadians;

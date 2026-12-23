@@ -79,10 +79,10 @@ docker build -t ghcr.io/exahype-engine/<image> -f utilities/docker/Dockerfile.<i
 ## Spack
 
 Install ExaHyPE with Spack if you cannot use Docker. It builds everything from source and works without
-root rights. In the Spack repository `utilities/spack` (namespace `Peano`) you
+root rights. In the Spack repository `utilities/spack` (namespace `exahype`) you
 find:
 
-- The package `exahype2`.
+- The package `exahype`.
 - The packages `adaptivecpp`, `kokkos` and `llvm` that the container images use.
 - One Spack environment per compiler image, in `compilers`.
 
@@ -94,43 +94,43 @@ Then add the folder as a repository:
 ```bash
 cd /path/to/ExaHyPE/utilities/spack
 spack repo add .
-spack list exahype2
+spack list exahype
 ```
 
-If the last command prints `exahype2`, it worked.
+If the last command prints `exahype`, it worked.
 
 ### Install ExaHyPE
 
 Install ExaHyPE for the CPU:
 
 ```bash
-spack install exahype2
+spack install exahype
 ```
 
 Or install it for an NVIDIA GPU, here with the architecture `sm_80`:
 
 ```bash
-spack install exahype2 +cuda cuda_arch=80 gpu_backend=native
+spack install exahype +cuda cuda_arch=80 gpu_backend=native
 ```
 
-To see every version and variant first, run `spack info exahype2`.
+To see every version and variant first, run `spack info exahype`.
 
-You get the branch `main` and the Python packages of `requirements.txt`. Run `spack load exahype2`
-before you build an application: This sets `PEANO_BUILD_DIR` to the installation and puts the
+You get the branch `main` and the Python packages of `requirements.txt`. Run `spack load exahype`
+before you build an application: This sets `EXAHYPE_BUILD_DIR` to the installation and puts the
 Python API on the `PYTHONPATH`.
 
 | Variant | Default | Effect |
 |---|---|---|
-| `hdf5` | On | Builds with HDF5 support (`PEANO_WITH_HDF5`) |
-| `netcdf` | On | Builds with NetCDF support (`PEANO_WITH_NETCDF`) |
+| `hdf5` | On | Builds with HDF5 support (`EXAHYPE_WITH_HDF5`) |
+| `netcdf` | On | Builds with NetCDF support (`EXAHYPE_WITH_NETCDF`) |
 | `cuda` | Off | Builds for an NVIDIA GPU together with `cuda_arch` |
 | `gpu_backend` | `native` | The GPU backend of a CUDA build: `native`, `kokkos`, `acpp` or `ompt` |
 
 ### Remove the Installation and the Repository
 
 ```bash
-spack uninstall -y exahype2
-spack repo remove Peano
+spack uninstall -y exahype
+spack repo remove exahype
 ```
 
 To free more disk space, remove all packages of your Spack installation that you did not install

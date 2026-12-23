@@ -1,15 +1,15 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import euler
 
-import exahype2
+import exahype
 
 arguments = euler.standard_arguments(end_time=0.1, degrees_of_freedom=4)
 order = arguments.degrees_of_freedom - 1
 gamma = 1.4
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    namespace=["examples", "aderdg"],
     project_name="EulerPointExplosion",
     dimensions=2,
     size=[2.0, 2.0, 2.0],
@@ -49,12 +49,12 @@ boundary_conditions = """
 """
 
 refinement_criterion = f"""
-  return ::exahype2::refineOnDetail(
+  return ::exahype::refineOnDetail(
     Q,
     Quadrature<double>::getQuadraturePoints1D(),
     NumberOfUnknowns + NumberOfAuxiliaryVariables,
     2.0e-2,
-    ::exahype2::DefaultCoarsenSafetyFactor,
+    ::exahype::DefaultCoarsenSafetyFactor,
     [](const double* const values) {{ return values[Shortcuts::rho]; }},
     [](const double* const values) {{
       constexpr double Gamma = {gamma};
@@ -75,12 +75,12 @@ refinement_criterion = f"""
   );
 """
 
-solver = exahype2.dg.ader.Solver(
+solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=order,
     unknowns=unknowns,
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
 )
 solver.set_pde_terms(
     flux=euler.flux(gamma),

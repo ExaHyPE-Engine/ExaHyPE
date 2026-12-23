@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 """
 This is a particle tracing simulation for volcanic plume rise using the Euler equations.
@@ -95,8 +95,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name=".",
     dimensions=2,
     size=[1.0, 1.0, 1.0],
@@ -214,13 +214,13 @@ source_term = """
   S[3] = -GRAVITY * Q[2];
 """
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"rho": 1, "rhoU": 1, "rhoV": 1, "rhoE": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.4),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.4),
+    scheme=exahype.fv.Godunov(),
 )
 
 fv_solver.set_pde_terms(
@@ -263,7 +263,7 @@ tracer_particles.insert_from_file("InitTracers.dat", scale_factor=1.0)
 
 fv_solver.trace(
     tracer_particles,
-    forces=exahype2.particles.Forces(
+    forces=exahype.particles.Forces(
         integration_scheme=integration_schemes[args.integration],
         interpolation_scheme=interpolation_methods[args.interpolation],
     ),

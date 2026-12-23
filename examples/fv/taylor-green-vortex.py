@@ -1,12 +1,12 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import math
 
 from PDE import flux
 from PDE import max_eigenvalue
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -60,8 +60,8 @@ analytical_solution = """
   solution[Shortcuts::rhoE] = pressure / (GAMMA - 1.0) + 0.5 * (solution[Shortcuts::rhoU + 0] * solution[Shortcuts::rhoU + 0] + solution[Shortcuts::rhoU + 1] * solution[Shortcuts::rhoU + 1]);
 """
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="TaylorGreenVortex",
     dimensions=2,
     size=[2 * math.pi, 2 * math.pi, 2 * math.pi],
@@ -73,13 +73,13 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 
-fv_solver = exahype2.fv.Solver(
+fv_solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.MUSCLHancock(limiter=exahype2.fv.Limiter.vanalbada),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
+    scheme=exahype.fv.MUSCLHancock(limiter=exahype.fv.Limiter.vanalbada),
 )
 
 fv_solver.set_pde_terms(

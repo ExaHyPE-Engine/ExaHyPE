@@ -1,5 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 set(HEADER_EXTENSIONS_TO_GLOB
   "*.h"
@@ -13,19 +13,19 @@ set(HEADER_EXTENSIONS_TO_GLOB
 )
 
 add_subdirectory(tarch)
-add_subdirectory(peano4)
-add_subdirectory(exahype2)
+add_subdirectory(peano)
+add_subdirectory(exahype)
 if(BUILD_TESTING)
   add_subdirectory(unittests)
 endif()
 
 foreach(mode IN LISTS SUPPORTED_BUILD_TYPES)
   foreach(dim IN LISTS SUPPORTED_DIMENSIONS)
-    add_library(PeanoRuntime${mode}${dim}D INTERFACE)
-    target_link_libraries(PeanoRuntime${mode}${dim}D INTERFACE
+    add_library(ExaHyPERuntime${mode}${dim}D INTERFACE)
+    target_link_libraries(ExaHyPERuntime${mode}${dim}D INTERFACE
       ExaHyPE${mode}${dim}D
     )
-    install(TARGETS PeanoRuntime${mode}${dim}D
+    install(TARGETS ExaHyPERuntime${mode}${dim}D
       EXPORT ${PROJECT_NAME}Targets
     )
   endforeach()

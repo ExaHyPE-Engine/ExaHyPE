@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import os
 import sys
 
@@ -64,7 +64,7 @@ class ElasticRickerPulse(Scenario):
   // Width of a cell on the finest level. The pulse starts centred in the leftmost cell.
   double h = DomainSize[0];
   for (int level = 0; level < parameters.maxGridLevels; level++) {
-    h /= peano4::SubdivisionFactor;
+    h /= peano::SubdivisionFactor;
   }
 
   // The P-wave moves with speed PWaveSpeed. The pulse lies in the periodic image closest to x.

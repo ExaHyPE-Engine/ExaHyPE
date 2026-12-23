@@ -1,20 +1,20 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Matrix.h"
 
-namespace applications::exahype2::exaskred::projection {
+namespace applications::exaskred::projection {
   struct AlbersEqualArea;
-} // namespace applications::exahype2::exaskred::projection
+} // namespace applications::exaskred::projection
 
 TARGET_DECLARE
 /**
  * Maps geographic coordinates on an ellipsoid to the metric coordinates of the mesh and back with
  * the Albers equal-area conic projection.
  */
-struct applications::exahype2::exaskred::projection::AlbersEqualArea final {
+struct applications::exaskred::projection::AlbersEqualArea final {
   double referenceLongitude{0.0};
   double referenceLatitude{0.0};
   double firstStandardParallel{0.0};

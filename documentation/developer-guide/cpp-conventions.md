@@ -40,13 +40,13 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 
 ## Namespaces, Files and Includes
 
-- Write every name with its full namespace, as `exahype2::runner::BlockIndent`, also inside
-  `exahype2::runner`. Use a leading `::` only where an enclosing namespace hides the name.
-- Join nested namespaces, as `namespace peano4::grid`.
+- Write every name with its full namespace, as `exahype::runner::BlockIndent`, also inside
+  `exahype::runner`. Use a leading `::` only where an enclosing namespace hides the name.
+- Join nested namespaces, as `namespace peano::grid`.
 - Use `using` only for a type alias. Avoid `using namespace` and namespaces called `internal` or
   `detail`. Put the helpers of one translation unit into an anonymous namespace of its `.cpp`.
 - Declare a class inside its namespace block in the header. Define it outside the block with its
-  full name, as `struct peano4::RefinementRequest {`. Treat free functions in the same way. In a
+  full name, as `struct peano::RefinementRequest {`. Treat free functions in the same way. In a
   `.cpp`, open only an anonymous namespace block.
 - Mark the declaration and the definition of an inline function with `INLINE_METHOD`, and with
   `GPU_CALLABLE_METHOD` when a kernel calls it. This includes functions that launch `parallelFor` or
@@ -104,9 +104,9 @@ For the headers, the macros and the build modes, see [Logging and Assertions](lo
 
 ## Layers, Backends and Solver Families
 
-- Let the layers depend only downwards: `tarch`, then `peano4`, then `exahype2`. Never mention a
+- Let the layers depend only downwards: `tarch`, then `peano`, then `exahype`. Never mention a
   higher layer in a lower one, neither in code nor in a comment, an assertion message, a log string
-  or a template. Keep `tarch` and `peano4` free of solver and PDE words, such as flux, solver,
+  or a template. Keep `tarch` and `peano` free of solver and PDE words, such as flux, solver,
   Riemann or time step.
 - Never distinguish CPU from GPU builds in an application. Keep it free of `COMPILE_IF_ON_DEVICE`,
   `COMPILE_IF_ON_HOST`, `DEVICE_VARIABLE` and every other switch on the backend. The code generator
@@ -123,10 +123,10 @@ For the headers, the macros and the build modes, see [Logging and Assertions](lo
 ## Dimension-Generic Loops
 
 Write code that runs in 2D and 3D alike. We build every core library for both, and the preprocessor
-macro `DIMENSIONS` is either 2 or 3. Use the loops of `peano4/Loop.h` in place of nested `for` loops:
+macro `DIMENSIONS` is either 2 or 3. Use the loops of `peano/Loop.h` in place of nested `for` loops:
 
 ```cpp
-peano4::dForEach(20, [&](const tarch::la::Vector<DIMENSIONS, int>& k) {
+peano::dForEach(20, [&](const tarch::la::Vector<DIMENSIONS, int>& k) {
   // k is the d-dimensional index of the current entry of the 20^d patch.
   const tarch::la::Vector<DIMENSIONS, double> somePosition =
     offset + tarch::la::convertScalar<double>(k) * h;
@@ -136,11 +136,11 @@ peano4::dForEach(20, [&](const tarch::la::Vector<DIMENSIONS, int>& k) {
 
 | Function | Use it to |
 |---|---|
-| `peano4::dForEach` | Visit every index of a d-dimensional range. It also takes a vector of per-axis ranges. |
-| `peano4::dForEachCorner` | Visit the 2^d corners of a cube together with their linearised index |
-| `peano4::dLinearised()` | Convert a d-dimensional index into one integer |
-| `peano4::dDelinearised()` | Convert the integer back |
-| `peano4::dLinearisedExclusive()`, `peano4::dDelinearisedExclusive()` | Do the same for the indices of a face. These indices skip one dimension. |
+| `peano::dForEach` | Visit every index of a d-dimensional range. It also takes a vector of per-axis ranges. |
+| `peano::dForEachCorner` | Visit the 2^d corners of a cube together with their linearised index |
+| `peano::dLinearised()` | Convert a d-dimensional index into one integer |
+| `peano::dDelinearised()` | Convert the integer back |
+| `peano::dLinearisedExclusive()`, `peano::dDelinearisedExclusive()` | Do the same for the indices of a face. These indices skip one dimension. |
 
 Both loops run where you call them, so pass a host lambda in host code and a device lambda in a kernel.
 
@@ -163,8 +163,8 @@ Use these macros where compilers differ. They depend on the predefined macros of
 | Macro | Effect |
 |---|---|
 | `INLINE_METHOD` | Forces the inlining of a function |
-| `SIMD(...)` | `omp simd` with the vector length `PEANO_WITH_SIMDLEN`; empty for Clang with floating-point traps and on SPIR-V devices |
+| `SIMD(...)` | `omp simd` with the vector length `EXAHYPE_WITH_SIMDLEN`; empty for Clang with floating-point traps and on SPIR-V devices |
 | `UNROLL(n)` | The unroll pragma of the compiler |
-| `PEANO_ASSERTIONS`, `PEANO_DEBUG` | 0 unless the build mode defines them |
+| `EXAHYPE_ASSERTIONS`, `EXAHYPE_DEBUG` | 0 unless the build mode defines them |
 
 Found a new difference between compilers? Add a macro to this header.

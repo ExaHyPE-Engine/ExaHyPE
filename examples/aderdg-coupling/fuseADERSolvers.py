@@ -1,10 +1,10 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 import os
 import sys
 
-import exahype2
+import exahype
 
 sys.path.insert(0, os.path.abspath("../aderdg/"))
 sys.path.insert(0, os.path.abspath("../aderdg/scenarios"))
@@ -70,10 +70,10 @@ scenario = scenario_factories[args.scenario]()
 order = args.degrees_of_freedom - 1
 end_time = scenario._end_time if args.end_time is None else args.end_time
 
-basis = exahype2.dg.GaussLegendre if args.polynomials == 0 else exahype2.dg.GaussLobatto
+basis = exahype.dg.GaussLegendre if args.polynomials == 0 else exahype.dg.GaussLobatto
 
-project = exahype2.Project(
-    ["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    ["examples", "aderdg"],
     "ADERDGCoupling",
     dimensions=scenario._dimensions,
     size=[scenario._domain_size for _ in range(3)],
@@ -94,7 +94,7 @@ if project.dimensions != scenario._dimensions:
 # The plane between the two solvers is a cell boundary of the coarsest level and therefore of
 # every finer level.
 interface_plane = (
-    "(DomainOffset(0) + DomainSize(0) / peano4::sfc::ActiveCurve::SubdivisionFactor)"
+    "(DomainOffset(0) + DomainSize(0) / peano::sfc::ActiveCurve::SubdivisionFactor)"
 )
 
 solvers = []
@@ -106,12 +106,12 @@ for name, precision, predicate in (
         "x(0) > " + interface_plane,
     ),
 ):
-    solver = exahype2.dg.ader.Solver(
+    solver = exahype.dg.ader.Solver(
         name=name,
         order=order,
         unknowns=scenario._equation.num_unknowns,
         auxiliary_variables=scenario._equation.num_auxiliary_variables,
-        time_stepping=exahype2.TimeStepping.Adaptive(0.9),
+        time_stepping=exahype.TimeStepping.Adaptive(0.9),
         basis=basis,
         linear=scenario._equation.is_linear,
         precision=precision,
@@ -128,7 +128,7 @@ for name, precision, predicate in (
         solver.set_pde_terms(analytical_solution=scenario.analytical_solution())
         solver.measure_error(file="Error_" + name, every=scenario._end_time / 100.0)
     solver.restrict_to_cells(predicate)
-    solver.add_includes("peano4/sfc/ActiveCurve.h")
+    solver.add_includes("peano/sfc/ActiveCurve.h")
     project.add_solver(solver)
     solvers.append(solver)
 

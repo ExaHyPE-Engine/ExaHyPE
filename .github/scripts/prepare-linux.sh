@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Frees disk space and adds swap space on a Linux runner, so the images and the builds fit on it.
 # Usage: bash .github/scripts/prepare-linux.sh
 

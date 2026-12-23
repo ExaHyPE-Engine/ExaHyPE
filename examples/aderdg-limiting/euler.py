@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def standard_arguments(
@@ -192,8 +192,8 @@ def dmp_observables(gamma):
 
 def subcell_scheme(limiter_solver_name):
     if limiter_solver_name == "muscl-hancock":
-        return exahype2.fv.MUSCLHancock()
-    return exahype2.fv.Godunov()
+        return exahype.fv.MUSCLHancock()
+    return exahype.fv.Godunov()
 
 
 def add_limiter(

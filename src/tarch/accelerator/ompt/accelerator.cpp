@@ -1,8 +1,8 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/accelerator/accelerator.h"
 
-#if defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)
 
 #include "tarch/Assertions.h"
 
@@ -79,4 +79,4 @@ tarch::accelerator::copyFromPinnedMemory(
 void
 tarch::accelerator::waitForDevice() {}
 
-#endif // defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#endif // defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)

@@ -1,10 +1,10 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/CompileTarget.h"
 
-namespace applications::exahype2::exaskred::forcing {
+namespace applications::exaskred::forcing {
   INLINE_METHOD GPU_CALLABLE_METHOD double getCoriolisParameterOnSphere(
     double latitudeInDegrees,
     double angularVelocity
@@ -18,6 +18,6 @@ namespace applications::exahype2::exaskred::forcing {
     double manningCoefficient,
     double minimumWaterHeight
   );
-} // namespace applications::exahype2::exaskred::forcing
+} // namespace applications::exaskred::forcing
 
 #include "Forcing.cpph"

@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "tarch/la/Vector.h"
 
 #include "tarch/la/VectorCompare.h"
@@ -8,7 +8,7 @@
 #include "tarch/la/VectorVectorOperations.h"
 #include "tarch/testing/UnitTest.h"
 
-#if defined(PEANO_WITH_GPU_BACKEND_SYCL)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_SYCL)
 #include <sycl/sycl.hpp>
 #endif
 
@@ -811,7 +811,7 @@ UNIT_TEST("The vectors of one to four entries store their entries in compact lay
       static_assert(std::is_trivially_copyable_v<tarch::la::Vector<3, double>>);
       static_assert(sizeof(tarch::la::VectorCompare<2>) == sizeof(double));
 
-#if defined(PEANO_WITH_GPU_BACKEND_SYCL)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_SYCL)
       static_assert(sycl::is_device_copyable_v<tarch::la::Vector<1, int>>);
       static_assert(sycl::is_device_copyable_v<tarch::la::Vector<2, int>>);
       static_assert(sycl::is_device_copyable_v<tarch::la::Vector<1, double>>);
@@ -1062,7 +1062,7 @@ UNIT_TEST("The vectors of two to four entries copy an array or a bit set into th
   }
 }
 
-#if not defined(PEANO_WITH_FPE)
+#if not defined(EXAHYPE_WITH_FPE)
 UNIT_TEST("A NaN component makes every tolerance comparison of vectors report a difference, whatever the tolerance") {
   GIVEN("The tolerance of the largest double, a finite vector, a copy with a NaN and a generic vector with a NaN") {
     constexpr double NotANumber = std::numeric_limits<double>::quiet_NaN();

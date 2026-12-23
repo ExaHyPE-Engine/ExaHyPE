@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "TaskGraph.h"
 
 #include "tarch/Assertions.h"
@@ -7,11 +7,11 @@
 #include "tarch/tasking/Task.h"
 
 namespace {
-#if not defined(PEANO_OPENMP_DEPEND_ITERATOR_SUPPORTED)
+#if not defined(EXAHYPE_OPENMP_DEPEND_ITERATOR_SUPPORTED)
   std::atomic<bool> loggedConservativeSpawnTaskFallback{false};
 #endif
 
-#if not defined(PEANO_OPENMP_TASKWAIT_DEPEND_SUPPORTED)
+#if not defined(EXAHYPE_OPENMP_TASKWAIT_DEPEND_SUPPORTED)
   std::atomic<bool> loggedConservativeDependencyWaitFallback{false};
 #endif
 
@@ -112,7 +112,7 @@ tarch::tasking::spawnTask(
     filteredInDependencies.pushBack(token);
   }
 
-#if defined(PEANO_OPENMP_DEPEND_ITERATOR_SUPPORTED)
+#if defined(EXAHYPE_OPENMP_DEPEND_ITERATOR_SUPPORTED)
   const int                           numberOfInputDependencies  = filteredInDependencies.getSize();
   const int                           numberOfOutputDependencies = filteredOutDependencies.getSize();
   [[maybe_unused]] char* const* const inTokenData                = filteredInDependencies.getData();
@@ -255,7 +255,7 @@ tarch::tasking::waitForDependency(void* const dependency) {
  */
 void
 tarch::tasking::waitForDependencies(const tarch::tasking::DependencyTokens dependencies) {
-#if defined(PEANO_OPENMP_TASKWAIT_DEPEND_SUPPORTED)
+#if defined(EXAHYPE_OPENMP_TASKWAIT_DEPEND_SUPPORTED)
   DependencyList filteredDependencies(dependencies.size());
   for (void* const dependency : dependencies) {
     if (dependency == nullptr) {

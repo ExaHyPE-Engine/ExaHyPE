@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 # Plots the time-frequency misfits of two tracer signals, a common measure in seismology of how
 # well two signals match (https://doi.org/10.1111/j.1365-246X.2009.04177.x). The phase misfit and
 # the envelope misfit compare the phases and the amplitudes of the signals over time and frequency.
@@ -118,7 +118,7 @@ def plot_time_frequency_misfits(argv=None):
 
     Plots the time-frequency misfits of one variable between two tracer files.
 
-    The inputs are the CSV databases the ExaHyPE 2 tracers write.
+    The inputs are the CSV databases the ExaHyPE tracers write.
 
     @param argv Argument list to parse. Defaults to sys.argv[1:].
     """

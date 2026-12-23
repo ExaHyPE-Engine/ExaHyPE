@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -30,8 +30,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="PeriodicAdvection",
     dimensions=2,
     size=[1.0, 1.0, 1.0],
@@ -50,12 +50,12 @@ initial_conditions = """
 """
 
 refinement_criterion = """
-  return ::exahype2::refineOnDetail(
+  return ::exahype::refineOnDetail(
     Q,
-    ::exahype2::getVolumeCentresInUnitInterval<PatchSize>(),
+    ::exahype::getVolumeCentresInUnitInterval<PatchSize>(),
     NumberOfUnknowns + NumberOfAuxiliaryVariables,
     1.0e-2,
-    ::exahype2::DefaultCoarsenSafetyFactor,
+    ::exahype::DefaultCoarsenSafetyFactor,
     [](const double* const values) { return 1.0 + values[Shortcuts::q]; }
   );
 """
@@ -64,13 +64,13 @@ flux = """
   F[Shortcuts::q] = Q[Shortcuts::q];
 """
 
-solver = exahype2.fv.Solver(
+solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"q": 1},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.8),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.8),
+    scheme=exahype.fv.Godunov(),
 )
 
 solver.set_pde_terms(

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Runs a command inside an image, or on the runner itself for an empty image reference, because the macOS and Windows jobs run outside our images.
 # Usage: GHCR_TOKEN=<token> bash .github/scripts/in-image.sh <image reference> <command>
 

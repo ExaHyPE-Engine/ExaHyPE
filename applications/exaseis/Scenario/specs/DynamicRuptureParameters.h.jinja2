@@ -1,10 +1,10 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/CompileTarget.h"
 
-namespace applications::exahype2::exaseis {
+namespace applications::exaseis {
   template <typename Shortcuts, typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void writeInitialStress(
     const Value*  Q,
@@ -38,6 +38,6 @@ namespace applications::exahype2::exaseis {
   constexpr double CohesionBoxCentreZ         = {{f_cz}};
   constexpr double CohesionBoxHalfWidthZ      = {{f_wz}};
   TARGET_DECLARE_END
-} // namespace applications::exahype2::exaseis
+} // namespace applications::exaseis
 
 #include "DynamicRuptureParameters.cpph"

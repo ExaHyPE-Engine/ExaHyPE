@@ -1,8 +1,8 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "FloatingPointExceptions.h"
 
-#if defined(PEANO_WITH_FPE)
+#if defined(EXAHYPE_WITH_FPE)
 
 #include "tarch/mpi/Rank.h"
 
@@ -10,7 +10,7 @@
 #include <sys/ucontext.h>
 #include <unistd.h>
 
-#if not defined(PEANO_FPE_SYMBOLISER)
+#if not defined(EXAHYPE_FPE_SYMBOLISER)
 #error "A floating-point exception symboliser is required"
 #endif
 #endif
@@ -276,8 +276,8 @@ namespace {
     }
 
     std::ostringstream command;
-    command << quoteForShell(PEANO_FPE_SYMBOLISER) << " -C -f -i -e " << quoteForShell(objectFile) << " 0x" << std::hex
-            << address << std::dec << " 2>/dev/null";
+    command << quoteForShell(EXAHYPE_FPE_SYMBOLISER) << " -C -f -i -e " << quoteForShell(objectFile) << " 0x"
+            << std::hex << address << std::dec << " 2>/dev/null";
 
     FILE* const symboliserOutput = popen(command.str().c_str(), "r");
     if (symboliserOutput == nullptr) {

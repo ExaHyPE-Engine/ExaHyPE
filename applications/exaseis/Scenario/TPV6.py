@@ -1,5 +1,5 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 from .DynamicRuptureScenario import DynamicRuptureScenario
 
 
@@ -10,7 +10,7 @@ class TPV6(DynamicRuptureScenario):
     Spontaneous rupture on a vertical strike-slip fault in a bimaterial halfspace,
     with high shear modulus contrast across the fault (a "well-posed" problem).
 
-    The description of the scenario can be found at: https://strike.scec.org/cvws/tpv6docs.html
+    The description of the scenario can be found at: https://strike.scec.org/cvws/tpv67docs.html
     """
 
     domain_offset = [3.8, 0.0, 3.8]  # centers the fault which is at 20.

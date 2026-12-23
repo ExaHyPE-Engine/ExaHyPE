@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import euler
 
-import exahype2
+import exahype
 
 arguments = euler.standard_arguments(
     end_time=10.0,
@@ -15,8 +15,8 @@ limiter_patch_size = 2 * order + 1
 gamma = 1.4
 auxiliary_variables = {"volumeFraction": 1}
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    namespace=["examples", "aderdg"],
     project_name="EulerAirfoil",
     dimensions=2,
     size=[120.0, 120.0, 120.0],
@@ -99,8 +99,8 @@ refinement_criterion = """
     x[1] + 0.5 * h[1] >= -RefinementHalfWidth
     and x[1] - 0.5 * h[1] <= RefinementHalfWidth;
   return overlapsChord and overlapsAirfoilBand
-    ? ::exahype2::RefinementCommand::Refine
-    : ::exahype2::RefinementCommand::Keep;
+    ? ::exahype::RefinementCommand::Refine
+    : ::exahype::RefinementCommand::Keep;
 """
 
 flux = euler.flux(gamma)
@@ -150,12 +150,12 @@ static_geometry_admissibility = euler.physical_admissibility(
 limiter_scheme = euler.subcell_scheme(arguments.limiter_solver)
 
 if arguments.limiter_mode == "fv":
-    limiter_solver = exahype2.fv.Solver(
+    limiter_solver = exahype.fv.Solver(
         name="FVSolver",
         patch_size=limiter_patch_size,
         unknowns=unknowns,
         auxiliary_variables=auxiliary_variables,
-        time_stepping=exahype2.TimeStepping.Adaptive(0.5),
+        time_stepping=exahype.TimeStepping.Adaptive(0.5),
         scheme=limiter_scheme,
     )
     limiter_solver.set_pde_terms(
@@ -168,13 +168,13 @@ if arguments.limiter_mode == "fv":
     )
     project.add_solver(limiter_solver)
 else:
-    solver = exahype2.dg.ader.Solver(
+    solver = exahype.dg.ader.Solver(
         name="ADERDGSolver",
         order=order,
         unknowns=unknowns,
         auxiliary_variables=auxiliary_variables,
-        time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-        basis=exahype2.dg.GaussLobatto,
+        time_stepping=exahype.TimeStepping.Adaptive(0.5),
+        basis=exahype.dg.GaussLobatto,
     )
     solver.set_pde_terms(
         flux=flux,

@@ -1,20 +1,20 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
-#if defined(PEANO_WITH_GPU_BACKEND_CUDA)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_CUDA)
 #include "tarch/accelerator/cuda/Device.h"
 #endif
 
-#if defined(PEANO_WITH_GPU_BACKEND_HIP)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_HIP)
 #include "tarch/accelerator/hip/Device.h"
 #endif
 
-#if defined(PEANO_WITH_GPU_BACKEND_KOKKOS)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_KOKKOS)
 #include "tarch/accelerator/kokkos/Device.h"
 #endif
 
-#if defined(PEANO_WITH_GPU_BACKEND_SYCL)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_SYCL)
 #include "tarch/accelerator/sycl/Device.h"
 #endif
 
@@ -24,22 +24,22 @@
 #define TARGET_DECLARE_END
 #define GPU_CALLABLE_METHOD
 
-#if defined(PEANO_WITH_GPU_BACKEND_SYCL) and defined(ACPP_UNIVERSAL_TARGET)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_SYCL) and defined(ACPP_UNIVERSAL_TARGET)
 #undef GPU_CALLABLE_METHOD
 #define GPU_CALLABLE_METHOD ACPP_UNIVERSAL_TARGET
 #endif
 
-#if defined(PEANO_WITH_GPU_BACKEND_CUDA) or defined(PEANO_WITH_GPU_BACKEND_HIP)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_CUDA) or defined(EXAHYPE_WITH_GPU_BACKEND_HIP)
 #undef GPU_CALLABLE_METHOD
 #define GPU_CALLABLE_METHOD __host__ __device__
 #endif
 
-#if defined(PEANO_WITH_GPU_BACKEND_KOKKOS)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_KOKKOS)
 #undef GPU_CALLABLE_METHOD
 #define GPU_CALLABLE_METHOD KOKKOS_FUNCTION
 #endif
 
-#if defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)
 #undef TARGET_DECLARE
 #undef TARGET_DECLARE_END
 #define TARGET_DECLARE _Pragma("omp declare target")
@@ -50,10 +50,10 @@
 #endif
 #endif
 
-#if defined(PEANO_WITH_GPU_BACKEND_KOKKOS)
+#if defined(EXAHYPE_WITH_GPU_BACKEND_KOKKOS)
 #define COMPILE_IF_ON_DEVICE(CODE) KOKKOS_IF_ON_DEVICE(CODE)
 #define COMPILE_IF_ON_HOST(CODE) KOKKOS_IF_ON_HOST(CODE)
-#elif defined(PEANO_WITH_GPU_BACKEND_SYCL) and defined(ACPP_UNIVERSAL_TARGET)
+#elif defined(EXAHYPE_WITH_GPU_BACKEND_SYCL) and defined(ACPP_UNIVERSAL_TARGET)
 #define COMPILE_IF_ON_DEVICE(CODE) __acpp_if_target_device(CODE)
 #define COMPILE_IF_ON_HOST(CODE) __acpp_if_target_host(CODE)
 #else
@@ -68,7 +68,7 @@
 #endif
 #endif
 
-#if (defined(__CUDA_ARCH__) or defined(__HIP_DEVICE_COMPILE__)) and not defined(PEANO_WITH_GPU_BACKEND_OMPT)
+#if (defined(__CUDA_ARCH__) or defined(__HIP_DEVICE_COMPILE__)) and not defined(EXAHYPE_WITH_GPU_BACKEND_OMPT)
 #define DEVICE_VARIABLE __device__
 #else
 #define DEVICE_VARIABLE

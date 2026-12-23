@@ -1,0 +1,10 @@
+GEBCO Grid terms of use
+
+The GEBCO Grid is placed in the public domain and may be used free of charge.
+If the data are used in a presentation or publication, acknowledge the source
+as requested by GEBCO, for example:
+
+GEBCO Compilation Group: GEBCO Grid, https://www.gebco.net
+
+The GEBCO Grid must not be used for navigation or for any purpose relating to
+safety at sea. Full terms of use: https://www.gebco.net

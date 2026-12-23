@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+#include "SolverRepository.h"
+
+#include "RuntimeParameters.h"
+
+#include "exahype/SolverRepository.h"
+#include "exahype/runner/RuntimeParameters.h"
+#include "exahype/runner/Statistics.h"
+#include "peano/CellConnectivity.h"
+#include "peano/Regrid.h"
+#include "peano/Spacetree.h"
+{% for solver in SOLVERS %}
+{{ NAMESPACE | join("::") }}::{{ solver[0] }} {{ NAMESPACE | join("::") }}::{{ solver[1] }};
+{%- endfor %}
+
+namespace {
+  ::exahype::SolverRepository<
+    {{ NAMESPACE | join("::") }}::RuntimeParameters,
+{%- for solver in SOLVERS %}
+    {{ NAMESPACE | join("::") }}::{{ solver[0] }}{{ "," if not loop.last }}
+{%- endfor %}
+  >
+    solverRepository{
+{%- for solver in SOLVERS %}
+      {{ NAMESPACE | join("::") }}::{{ solver[1] }}{{ "," if not loop.last }}
+{%- endfor %}
+    };
+
+  const peano::CellConnectivity& getCellConnectivity() {
+    return ::peano::Spacetree::getInstance().getCellConnectivity();
+  }
+} // namespace
+
+void {{ NAMESPACE | join("::") }}::loadRuntimeParameters(
+  tarch::reader::JSONReader* const reader,
+  int&                             argc,
+  char** const                     argv
+) {
+  solverRepository.setParameters(RuntimeParameters::load(reader, argc, argv));
+}
+
+void {{ NAMESPACE | join("::") }}::startSimulation() {
+{%- for coupling in COUPLINGS %}
+  {{ coupling.FIRST }}.coupleWith(
+    {{ coupling.SECOND }},
+    std::vector<double>{ {{ coupling.FROM_SECOND | join(", ") }} },
+    std::vector<double>{ {{ coupling.FROM_FIRST | join(", ") }} }
+  );
+{%- endfor %}
+  solverRepository.startSimulation();
+}
+
+void {{ NAMESPACE | join("::") }}::finishSimulation() { solverRepository.finishSimulation(); }
+
+void {{ NAMESPACE | join("::") }}::allocate() { solverRepository.allocate(getCellConnectivity()); }
+
+::tarch::AllocatedBytes {{ NAMESPACE | join("::") }}::getAllocatedBytes() { return solverRepository.getAllocatedBytes(); }
+
+void {{ NAMESPACE | join("::") }}::requestRefinementForGridConstruction() {
+  solverRepository.requestRefinementForGridConstruction(getCellConnectivity());
+}
+
+void {{ NAMESPACE | join("::") }}::initialise() { solverRepository.initialise(getCellConnectivity()); }
+
+void {{ NAMESPACE | join("::") }}::performTimeStep() { solverRepository.performTimeStep(getCellConnectivity()); }
+
+void {{ NAMESPACE | join("::") }}::regrid(const peano::Regrid& regrid) { solverRepository.regrid(getCellConnectivity(), regrid); }
+
+void {{ NAMESPACE | join("::") }}::plot() {
+  solverRepository.plot(
+    getCellConnectivity(),
+    ::exahype::runner::RuntimeParameters::getInstance().getPlotFormat(),
+    ::exahype::runner::RuntimeParameters::getInstance().getOutputPath()
+  );
+}
+
+void {{ NAMESPACE | join("::") }}::recordLastTimeStamp() { solverRepository.recordLastTimeStamp(getCellConnectivity()); }
+
+void {{ NAMESPACE | join("::") }}::addLocalValuesToGlobalReduction(::tarch::mpi::ReductionRecord& record) {
+  solverRepository.addLocalValuesToGlobalReduction(record);
+}
+
+void {{ NAMESPACE | join("::") }}::readValuesFromGlobalReduction(const ::tarch::mpi::ReductionRecord& record) {
+  solverRepository.readValuesFromGlobalReduction(record);
+}
+
+const std::vector<peano::RefinementRequest>& {{ NAMESPACE | join("::") }}::getRefinementRequests() {
+  return solverRepository.getRefinementRequests();
+}
+
+double {{ NAMESPACE | join("::") }}::getMinTimeStamp() { return solverRepository.getMinTimeStamp(); }
+
+double {{ NAMESPACE | join("::") }}::getMaxTimeStamp() { return solverRepository.getMaxTimeStamp(); }
+
+std::uint64_t {{ NAMESPACE | join("::") }}::getNumberOfSolverCells() { return solverRepository.getNumberOfSolverCells(getCellConnectivity()); }
+
+std::uint64_t {{ NAMESPACE | join("::") }}::getNumberOfCellDOFs() { return solverRepository.getNumberOfCellDOFs(getCellConnectivity()); }
+
+::exahype::runner::SolverStatistics {{ NAMESPACE | join("::") }}::getSolverStatistics() {
+  ::exahype::runner::SolverStatistics result;
+{%- for solver in SOLVERS %}
+  result.push_back(
+    ::exahype::runner::makeSolverStatistics(
+      "{{ solver[0] }}",
+      {{ solver[1] }},
+{%- if solver[3] %}
+      [](std::vector<::exahype::runner::SolverStatistic>& additionalStatistics) {
+        {{ solver[1] }}.appendTracerStatistics(additionalStatistics);
+      }
+{%- else %}
+      []([[maybe_unused]] const std::vector<::exahype::runner::SolverStatistic>& additionalStatistics) {}
+{%- endif %}
+    )
+  );
+{%- endfor %}
+  return result;
+}
+
+::exahype::runner::ConfigurationSummary {{ NAMESPACE | join("::") }}::getConfigurationSummary() {
+  ::exahype::runner::ConfigurationSummary result;
+{%- for solver in SOLVERS %}
+  {
+    ::exahype::runner::ConfigurationEntries configurationEntries;
+{%- for statistic_label, statistic_value in solver[2] %}
+    configurationEntries.emplace_back("{{ statistic_label }}", "{{ statistic_value }}");
+{%- endfor %}
+    configurationEntries.emplace_back("Degrees of Freedom", std::to_string({{ solver[1] }}.getNumberOfDOFs()));
+    result.emplace_back("Solver \"{{ solver[0] }}\"", std::move(configurationEntries));
+  }
+{%- endfor %}
+  return result;
+}

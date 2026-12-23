@@ -1,15 +1,15 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import euler
 
-import exahype2
+import exahype
 
 arguments = euler.standard_arguments(end_time=0.4)
 order = arguments.degrees_of_freedom - 1
 gamma = 1.4
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    namespace=["examples", "aderdg"],
     project_name="EulerCornerBlast",
     dimensions=2,
     size=[1.0, 1.0, 1.0],
@@ -64,16 +64,16 @@ refinement_criterion = """
     x[0] - 0.5 * h[0] <= RefinedRegionExtent
     and x[1] - 0.5 * h[1] <= RefinedRegionExtent;
   return overlapsBlastRegion
-    ? ::exahype2::RefinementCommand::Refine
-    : ::exahype2::RefinementCommand::Keep;
+    ? ::exahype::RefinementCommand::Refine
+    : ::exahype::RefinementCommand::Keep;
 """
 
-solver = exahype2.dg.ader.Solver(
+solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=order,
     unknowns=unknowns,
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
+    time_stepping=exahype.TimeStepping.Adaptive(0.5),
 )
 solver.set_pde_terms(
     flux=euler.flux(gamma),

@@ -1,11 +1,11 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "VTUFileWriter.h"
 
 #include "tarch/Termination.h"
 #include "tarch/mpi/Rank.h"
 
-#ifdef PEANO_WITH_ZLIB
+#ifdef EXAHYPE_WITH_ZLIB
 #include "tarch/accelerator/ParallelFor.h"
 #include "tarch/accelerator/Range.h"
 
@@ -41,7 +41,7 @@ namespace {
     return result;
   }
 
-#ifdef PEANO_WITH_ZLIB
+#ifdef EXAHYPE_WITH_ZLIB
   constexpr std::size_t BlockBytes = std::size_t{1} << 16;
 
   /**
@@ -196,7 +196,7 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
   };
 
   for (auto& array : arrays) {
-#ifdef PEANO_WITH_ZLIB
+#ifdef EXAHYPE_WITH_ZLIB
     compressInBlocks(getBytes(array), array);
 #else
     array.header = {array.bytes};
@@ -204,7 +204,7 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
   }
 
   std::string compressorAttribute;
-#ifdef PEANO_WITH_ZLIB
+#ifdef EXAHYPE_WITH_ZLIB
   compressorAttribute = " compressor=\"vtkZLibDataCompressor\"";
 #endif
 
@@ -254,7 +254,7 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
       reinterpret_cast<const char*>(array.header.data()),
       static_cast<std::streamsize>(array.header.size() * sizeof(std::uint64_t))
     );
-#ifdef PEANO_WITH_ZLIB
+#ifdef EXAHYPE_WITH_ZLIB
     for (const auto& block : array.compressedBlocks) {
       out.write(reinterpret_cast<const char*>(block.data()), static_cast<std::streamsize>(block.size()));
     }

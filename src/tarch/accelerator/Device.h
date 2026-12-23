@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
 #include "tarch/accelerator/CompileTarget.h"
@@ -7,7 +7,7 @@
 namespace tarch::accelerator {
   class Device;
 
-#if not defined(PEANO_WITH_GPU_BACKEND)
+#if not defined(EXAHYPE_WITH_GPU_BACKEND)
   // One host thread runs a whole team. The scratch is a buffer of TeamScratchBytes of that thread.
   struct CPUTeam {
     unsigned char* scratch{nullptr};

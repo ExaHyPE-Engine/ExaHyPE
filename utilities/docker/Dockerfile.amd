@@ -1,4 +1,7 @@
 # syntax=docker/dockerfile:1
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 ARG IMAGE_PREFIX=ghcr.io/exahype-engine
 ARG BASE_TAG=latest
 ARG SPACK_TAG=latest
@@ -13,8 +16,8 @@ RUN bash /tmp/install-rocm.sh && rm /tmp/install-rocm.sh
 WORKDIR /opt/spack-environment
 
 COPY utilities/spack/compilers/amd/spack.yaml spack.yaml
-COPY utilities/spack/repo.yaml /opt/spack-peano/repo.yaml
-COPY utilities/spack/packages /opt/spack-peano/packages
+COPY utilities/spack/repo.yaml /opt/spack-exahype/repo.yaml
+COPY utilities/spack/packages /opt/spack-exahype/packages
 
 RUN --mount=type=secret,id=spack_buildcache_user,env=SPACK_BUILDCACHE_USER \
     --mount=type=secret,id=spack_buildcache_token,env=SPACK_BUILDCACHE_TOKEN \
@@ -25,7 +28,7 @@ RUN --mount=type=secret,id=spack_buildcache_user,env=SPACK_BUILDCACHE_USER \
     fi && \
     spack env activate . && \
     spack compiler find && \
-    spack repo add /opt/spack-peano && \
+    spack repo add /opt/spack-exahype && \
     spack external find curl cmake ccache git ninja && \
     spack concretize && \
     spack install --fail-fast --concurrent-packages 1 && \

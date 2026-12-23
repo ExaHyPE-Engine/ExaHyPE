@@ -1,5 +1,5 @@
-// This file is part of the ExaHyPE2 project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 
 /**
  * Copies a state and zeroes the depth and momenta of a layer that is dry or not finite. The
@@ -7,10 +7,10 @@
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::sanitiseDryState(
-  const T* const NOALIAS                                      QIn,
-  T* const NOALIAS                                            QOut,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::sanitiseDryState(
+  const T* const NOALIAS                            QIn,
+  T* const NOALIAS                                  QOut,
+  const applications::exaskred::landslide::Physics& physics
 ) {
   for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
     QOut[i] = QIn[i];
@@ -30,9 +30,7 @@ applications::exahype2::exaskred::landslide::sanitiseDryState(
  * Returns the gravity of a fully submerged slide, reduced by buoyancy.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getSubmergedGravity(
-  const applications::exahype2::exaskred::landslide::Physics& physics
-) {
+applications::exaskred::landslide::getSubmergedGravity(const applications::exaskred::landslide::Physics& physics) {
   const double densityRatio   = physics.waterDensity / physics.slideDensity;
   const double buoyancyFactor = std::fmax(0.0, 1.0 - densityRatio);
   return physics.gravity * buoyancyFactor;
@@ -40,21 +38,21 @@ applications::exahype2::exaskred::landslide::getSubmergedGravity(
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::landslide::isSubmergedByBathymetry(
-  const T* const NOALIAS                                      Q,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::isSubmergedByBathymetry(
+  const T* const NOALIAS                            Q,
+  const applications::exaskred::landslide::Physics& physics
 ) {
   return std::isfinite(static_cast<double>(Q[Shortcuts::z])) and Q[Shortcuts::z] < static_cast<T>(physics.waterLevel);
 }
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getEffectiveGravity(
-  const T* const NOALIAS                                      Q,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::getEffectiveGravity(
+  const T* const NOALIAS                            Q,
+  const applications::exaskred::landslide::Physics& physics
 ) {
-  return applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics)
-    ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
+  return applications::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics)
+    ? applications::exaskred::landslide::getSubmergedGravity(physics)
     : physics.gravity;
 }
 
@@ -64,14 +62,14 @@ applications::exahype2::exaskred::landslide::getEffectiveGravity(
  */
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
-  const T* const NOALIAS                                      QL,
-  const T* const NOALIAS                                      QR,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::getInterfaceEffectiveGravity(
+  const T* const NOALIAS                            QL,
+  const T* const NOALIAS                            QR,
+  const applications::exaskred::landslide::Physics& physics
 ) {
-  return applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(QL, physics)
-      and applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(QR, physics)
-    ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
+  return applications::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(QL, physics)
+      and applications::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(QR, physics)
+    ? applications::exaskred::landslide::getSubmergedGravity(physics)
     : physics.gravity;
 }
 
@@ -81,10 +79,10 @@ applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
  */
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
-  const T* const NOALIAS                                      Q,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const bool                                                  submerged
+applications::exaskred::landslide::getWaterFrictionDragSourceSpeed(
+  const T* const NOALIAS                            Q,
+  const applications::exaskred::landslide::Physics& physics,
+  const bool                                        submerged
 ) {
   if (
     not submerged or not std::isfinite(static_cast<double>(Q[Shortcuts::h]))
@@ -104,14 +102,14 @@ applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
-  const T* const NOALIAS                                      Q,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::getWaterFrictionDragSourceSpeed(
+  const T* const NOALIAS                            Q,
+  const applications::exaskred::landslide::Physics& physics
 ) {
-  return applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed<Shortcuts>(
+  return applications::exaskred::landslide::getWaterFrictionDragSourceSpeed<Shortcuts>(
     Q,
     physics,
-    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics)
+    applications::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics)
   );
 }
 
@@ -120,14 +118,14 @@ applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
  */
 template <class Shortcuts, int NumberOfUnknowns, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::flux(
+applications::exaskred::landslide::flux(
   const T* const NOALIAS                                        Q,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   [[maybe_unused]] const double                                 t,
   [[maybe_unused]] const double                                 dt,
   const int                                                     normal,
-  const applications::exahype2::exaskred::landslide::Physics&   physics,
+  const applications::exaskred::landslide::Physics&             physics,
   const double                                                  gravity,
   T* const NOALIAS                                              F
 ) {
@@ -154,17 +152,17 @@ applications::exahype2::exaskred::landslide::flux(
 
 template <class Shortcuts, int NumberOfUnknowns, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::flux(
-  const T* const NOALIAS                                      Q,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  T* const NOALIAS                                            F
+applications::exaskred::landslide::flux(
+  const T* const NOALIAS                            Q,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  T* const NOALIAS                                  F
 ) {
-  applications::exahype2::exaskred::landslide::flux<Shortcuts, NumberOfUnknowns>(
+  applications::exaskred::landslide::flux<Shortcuts, NumberOfUnknowns>(
     Q,
     x,
     h,
@@ -172,21 +170,21 @@ applications::exahype2::exaskred::landslide::flux(
     dt,
     normal,
     physics,
-    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
+    applications::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
     F
   );
 }
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getFluxEigenvalue(
+applications::exaskred::landslide::getFluxEigenvalue(
   const T* const NOALIAS                                        Q,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   [[maybe_unused]] const double                                 t,
   [[maybe_unused]] const double                                 dt,
   const int                                                     normal,
-  const applications::exahype2::exaskred::landslide::Physics&   physics,
+  const applications::exaskred::landslide::Physics&             physics,
   const double                                                  gravity
 ) {
   if (
@@ -204,16 +202,16 @@ applications::exahype2::exaskred::landslide::getFluxEigenvalue(
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getFluxEigenvalue(
-  const T* const NOALIAS                                      Q,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics
+applications::exaskred::landslide::getFluxEigenvalue(
+  const T* const NOALIAS                            Q,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics
 ) {
-  return applications::exahype2::exaskred::landslide::getFluxEigenvalue<Shortcuts>(
+  return applications::exaskred::landslide::getFluxEigenvalue<Shortcuts>(
     Q,
     x,
     h,
@@ -221,7 +219,7 @@ applications::exahype2::exaskred::landslide::getFluxEigenvalue(
     dt,
     normal,
     physics,
-    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics)
+    applications::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics)
   );
 }
 
@@ -232,20 +230,20 @@ applications::exahype2::exaskred::landslide::getFluxEigenvalue(
  */
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
-  const T* const NOALIAS                                      Q,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                gravity,
-  const bool                                                  submerged,
-  const double                                                sourceEigenvalueScaling
+applications::exaskred::landslide::getEffectiveMaxEigenvalue(
+  const T* const NOALIAS                            Q,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      gravity,
+  const bool                                        submerged,
+  const double                                      sourceEigenvalueScaling
 ) {
   const double fluxSpeed =
-    applications::exahype2::exaskred::landslide::getFluxEigenvalue<Shortcuts>(Q, x, h, t, dt, normal, physics, gravity);
+    applications::exaskred::landslide::getFluxEigenvalue<Shortcuts>(Q, x, h, t, dt, normal, physics, gravity);
 
   if (
     not std::isfinite(static_cast<double>(Q[Shortcuts::h])) or not std::isfinite(static_cast<double>(Q[Shortcuts::hu]))
@@ -259,24 +257,24 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
     std::sqrt(static_cast<double>(Q[Shortcuts::hu] * Q[Shortcuts::hu] + Q[Shortcuts::hu + 1] * Q[Shortcuts::hu + 1]));
   const double sourceSpeed = 2.0 * gravity * momentum * physics.inverseTurbulentFrictionLength
       / static_cast<double>(Q[Shortcuts::h] * Q[Shortcuts::h])
-    + applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed<Shortcuts>(Q, physics, submerged);
+    + applications::exaskred::landslide::getWaterFrictionDragSourceSpeed<Shortcuts>(Q, physics, submerged);
 
   return std::fmax(fluxSpeed, h[normal] * sourceEigenvalueScaling * sourceSpeed);
 }
 
 template <class Shortcuts, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
-  const T* const NOALIAS                                      Q,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                sourceEigenvalueScaling
+applications::exaskred::landslide::getEffectiveMaxEigenvalue(
+  const T* const NOALIAS                            Q,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  const double                                      sourceEigenvalueScaling
 ) {
-  return applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue<Shortcuts>(
+  return applications::exaskred::landslide::getEffectiveMaxEigenvalue<Shortcuts>(
     Q,
     x,
     h,
@@ -284,8 +282,8 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
     dt,
     normal,
     physics,
-    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
-    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics),
+    applications::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
+    applications::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics),
     sourceEigenvalueScaling
   );
 }
@@ -295,7 +293,7 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
  */
 template <class Shortcuts, int NumberOfUnknowns, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::nonconservativeProduct(
+applications::exaskred::landslide::nonconservativeProduct(
   const T* const NOALIAS                                        Q,
   const T* const NOALIAS                                        deltaQ,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -303,7 +301,7 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
   [[maybe_unused]] const double                                 t,
   [[maybe_unused]] const double                                 dt,
   const int                                                     normal,
-  const applications::exahype2::exaskred::landslide::Physics&   physics,
+  const applications::exaskred::landslide::Physics&             physics,
   const double                                                  gravity,
   T* const NOALIAS                                              BTimesDeltaQ
 ) {
@@ -324,18 +322,18 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
 
 template <class Shortcuts, int NumberOfUnknowns, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::nonconservativeProduct(
-  const T* const NOALIAS                                      Q,
-  const T* const NOALIAS                                      deltaQ,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const int                                                   normal,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  T* const NOALIAS                                            BTimesDeltaQ
+applications::exaskred::landslide::nonconservativeProduct(
+  const T* const NOALIAS                            Q,
+  const T* const NOALIAS                            deltaQ,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const int                                         normal,
+  const applications::exaskred::landslide::Physics& physics,
+  T* const NOALIAS                                  BTimesDeltaQ
 ) {
-  applications::exahype2::exaskred::landslide::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
+  applications::exaskred::landslide::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
     Q,
     deltaQ,
     x,
@@ -344,7 +342,7 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
     dt,
     normal,
     physics,
-    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
+    applications::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
     BTimesDeltaQ
   );
 }
@@ -356,14 +354,14 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
  */
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
+applications::exaskred::landslide::diffusiveSourceTerm(
   const T* const NOALIAS                                        Q,
   const T* const NOALIAS                                        deltaQ,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
   [[maybe_unused]] const double                                 t,
   const double                                                  dt,
-  const applications::exahype2::exaskred::landslide::Physics&   physics,
+  const applications::exaskred::landslide::Physics&             physics,
   const double                                                  gravity,
   const bool                                                    submerged,
   T* const NOALIAS                                              S
@@ -427,17 +425,17 @@ applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
 
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
-  const T* const NOALIAS                                      Q,
-  const T* const NOALIAS                                      deltaQ,
-  const tarch::la::Vector<DIMENSIONS, double>&                x,
-  const tarch::la::Vector<DIMENSIONS, double>&                h,
-  const double                                                t,
-  const double                                                dt,
-  const applications::exahype2::exaskred::landslide::Physics& physics,
-  T* const NOALIAS                                            S
+applications::exaskred::landslide::diffusiveSourceTerm(
+  const T* const NOALIAS                            Q,
+  const T* const NOALIAS                            deltaQ,
+  const tarch::la::Vector<DIMENSIONS, double>&      x,
+  const tarch::la::Vector<DIMENSIONS, double>&      h,
+  const double                                      t,
+  const double                                      dt,
+  const applications::exaskred::landslide::Physics& physics,
+  T* const NOALIAS                                  S
 ) {
-  applications::exahype2::exaskred::landslide::diffusiveSourceTerm<
+  applications::exaskred::landslide::diffusiveSourceTerm<
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
@@ -448,7 +446,7 @@ applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
     t,
     dt,
     physics,
-    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
-    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics),
+    applications::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
+    applications::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics),
     S);
 }

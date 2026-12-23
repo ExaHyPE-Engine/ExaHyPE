@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Points the tag latest of every image to the build of the newest commit on main, because Docker pulls this tag by default.
 # Usage: GHCR_TOKEN=<token> bash .github/scripts/tag-latest.sh <image>...
 

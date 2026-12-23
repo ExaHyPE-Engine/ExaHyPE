@@ -1,10 +1,10 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #pragma once
 
-#if defined(PEANO_WITH_FPE) and defined(_MSC_VER)
+#if defined(EXAHYPE_WITH_FPE) and defined(_MSC_VER)
 #pragma float_control(precise, on)
-#elif defined(PEANO_WITH_FPE) and (defined(__clang__) or defined(__INTEL_COMPILER) or defined(__INTEL_LLVM_COMPILER))
+#elif defined(EXAHYPE_WITH_FPE) and (defined(__clang__) or defined(__INTEL_COMPILER) or defined(__INTEL_LLVM_COMPILER))
 // GCC warns about this pragma in C++. Only the compilers that accept it see it.
 #pragma STDC FENV_ACCESS ON
 #endif

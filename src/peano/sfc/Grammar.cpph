@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
+
+INLINE_METHOD constexpr int
+peano::sfc::Grammar::getAxis(const Step step) {
+  return static_cast<int>(step) / 2;
+}
+
+INLINE_METHOD constexpr int
+peano::sfc::Grammar::getDirection(const Step step) {
+  return static_cast<int>(step) % 2 == 0 ? -1 : 1;
+}
+
+/**
+ * Builds one production from the left-hand side and the right-hand side. Child non-terminals and
+ * turtle steps alternate on the right-hand side. A step at a child position or a child at a step
+ * position does not compile.
+ */
+template <class NonTerminal, class... Symbols>
+INLINE_METHOD constexpr peano::sfc::Production<NonTerminal, (sizeof...(Symbols) + 1) / 2>
+peano::sfc::Grammar::production(const NonTerminal leftHandSide, Symbols... symbols) {
+  static_assert(sizeof...(Symbols) % 2 == 1, "A rule of the space-filling curve must end with a child");
+  peano::sfc::Production<NonTerminal, (sizeof...(Symbols) + 1) / 2> result{leftHandSide, {}, {}};
+  peano::sfc::Grammar::placeSymbols<0>(result, symbols...);
+  return result;
+}
+
+template <std::size_t Position, class NonTerminal, int NumberOfChildren>
+INLINE_METHOD constexpr void
+peano::sfc::Grammar::placeSymbols([[maybe_unused]] peano::sfc::Production<NonTerminal, NumberOfChildren>& result) {}
+
+/**
+ * Writes the symbol at Position into the child array or the step array of the
+ * production and recurses over the remaining symbols.
+ */
+template <std::size_t Position, class NonTerminal, int NumberOfChildren, class Symbol, class... Symbols>
+INLINE_METHOD constexpr void
+peano::sfc::Grammar::placeSymbols(
+  peano::sfc::Production<NonTerminal, NumberOfChildren>& result,
+  const Symbol                                           symbol,
+  Symbols... symbols
+) {
+  if constexpr (Position % 2 == 0) {
+    static_assert(
+      std::is_same_v<Symbol, NonTerminal>,
+      "A rule of the space-filling curve must alternate children and steps"
+    );
+    result.children[Position / 2] = symbol;
+  } else {
+    static_assert(
+      std::is_same_v<Symbol, peano::sfc::Grammar::Step>,
+      "A rule of the space-filling curve must alternate children and steps"
+    );
+    result.steps[Position / 2] = symbol;
+  }
+  peano::sfc::Grammar::placeSymbols<Position + 1>(result, symbols...);
+}

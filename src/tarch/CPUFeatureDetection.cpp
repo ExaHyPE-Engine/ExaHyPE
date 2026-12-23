@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "CPUFeatureDetection.h"
 
 #if defined(__x86_64__) or defined(_M_X64) or defined(__i386) or defined(_M_IX86)

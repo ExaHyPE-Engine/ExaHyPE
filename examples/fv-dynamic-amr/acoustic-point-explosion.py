@@ -1,8 +1,8 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
-import exahype2
+import exahype
 
 
 def parse_arguments():
@@ -30,8 +30,8 @@ def parse_arguments():
 
 args = parse_arguments()
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "fv"],
+project = exahype.Project(
+    namespace=["examples", "fv"],
     project_name="AcousticPointExplosion",
     dimensions=2,
     size=[2.0, 2.0, 2.0],
@@ -76,12 +76,12 @@ flux = """
 # Pressure and velocity magnitude are symmetric under axis permutations. The unit offsets bound the
 # relative detail near the zero background.
 refinement_criterion = """
-  return ::exahype2::refineOnDetail(
+  return ::exahype::refineOnDetail(
     Q,
-    ::exahype2::getVolumeCentresInUnitInterval<PatchSize>(),
+    ::exahype::getVolumeCentresInUnitInterval<PatchSize>(),
     NumberOfUnknowns + NumberOfAuxiliaryVariables,
     5.0e-3,
-    ::exahype2::DefaultCoarsenSafetyFactor,
+    ::exahype::DefaultCoarsenSafetyFactor,
     [](const double* const values) { return 1.0 + values[Shortcuts::p]; },
     [](const double* const values) {
       const double velocitySquared =
@@ -91,13 +91,13 @@ refinement_criterion = """
   );
 """
 
-solver = exahype2.fv.Solver(
+solver = exahype.fv.Solver(
     name="FVSolver",
     patch_size=args.degrees_of_freedom,
     unknowns={"p": 1, "u": project.dimensions},
     auxiliary_variables=0,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.8),
-    scheme=exahype2.fv.Godunov(),
+    time_stepping=exahype.TimeStepping.Adaptive(0.8),
+    scheme=exahype.fv.Godunov(),
 )
 
 solver.set_pde_terms(

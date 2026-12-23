@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  Check:
+    name: Check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/check-release.sh "${GITHUB_REF_NAME}"
+
+  Image-Tags:
+    name: Image Tags
+    needs: Check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: >-
+          bash .github/scripts/tag-release.sh "${GITHUB_REF_NAME#v}"
+          arm base spack amd gcc intel llvm nvidia exahype tutorials applications
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # A maintainer reviews the generated notes and publishes the draft. Zenodo archives the published release.
+  Draft-Release:
+    name: Draft Release
+    needs: [Check, Image-Tags]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      # A release candidate v<YEAR>.<MONTH>.<PATCH>-rc<N> becomes a pre-release.
+      - run: |
+          Options=(--draft --verify-tag --generate-notes --title "ExaHyPE ${GITHUB_REF_NAME#v}")
+          if [[ "${GITHUB_REF_NAME}" == *-rc* ]]; then
+            Options+=(--prerelease)
+          fi
+          gh release create "${GITHUB_REF_NAME}" "${Options[@]}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

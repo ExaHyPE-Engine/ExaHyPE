@@ -1,5 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 
 file(GLOB_RECURSE HEADERS ${HEADER_EXTENSIONS_TO_GLOB})
 
@@ -82,22 +82,22 @@ set(SOURCES
   testing/UnitTest.cpp
 )
 
-install_peano_headers(
+install_exahype_headers(
   PATTERNS ${HEADER_EXTENSIONS_TO_GLOB}
 )
 
 set(TARCH_COMPILE_DEFINITIONS)
 if(
-  PEANO_WITH_FPE
+  EXAHYPE_WITH_FPE
   AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
   AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i.86)$"
 )
-  find_program(PEANO_FPE_SYMBOLISER NAMES llvm-addr2line addr2line REQUIRED)
-  list(APPEND TARCH_COMPILE_DEFINITIONS PEANO_FPE_SYMBOLISER="${PEANO_FPE_SYMBOLISER}")
+  find_program(EXAHYPE_FPE_SYMBOLISER NAMES llvm-addr2line addr2line REQUIRED)
+  list(APPEND TARCH_COMPILE_DEFINITIONS EXAHYPE_FPE_SYMBOLISER="${EXAHYPE_FPE_SYMBOLISER}")
 endif()
 
 foreach(mode IN LISTS SUPPORTED_BUILD_TYPES)
-  peano_add_target(
+  exahype_add_target(
     TYPE STATIC_LIBRARY
     NAME Tarch${mode}
     MODE ${mode}

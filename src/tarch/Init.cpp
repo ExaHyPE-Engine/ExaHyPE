@@ -1,5 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
-// use, please see the copyright notice at www.peano-framework.org
+// SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+// SPDX-License-Identifier: BSD-3-Clause
 #include "Init.h"
 
 #include "tarch/Termination.h"
@@ -12,7 +12,7 @@
 #include "tarch/mpi/Rank.h"
 #include "tarch/tasking/Runtime.h"
 
-#ifdef PEANO_WITH_HDF5
+#ifdef EXAHYPE_WITH_HDF5
 #include <hdf5.h>
 #endif
 
@@ -43,7 +43,7 @@ tarch::init(int* argc, char*** argv, const tarch::InitConfiguration& configurati
     tarch::accelerator::setCurrentDevice(tarch::mpi::Rank::getInstance().getRankOnNode() % numberOfDevices);
   }
 
-#ifdef PEANO_WITH_HDF5
+#ifdef EXAHYPE_WITH_HDF5
   // HDF5 detects its floating-point types at its first call. The detection fails on Windows while a trap is armed.
   if (H5open() < 0) {
     tarch::terminateWithError("The HDF5 library cannot start");
@@ -54,7 +54,7 @@ tarch::init(int* argc, char*** argv, const tarch::InitConfiguration& configurati
 void
 tarch::shutdown() {
   tarch::accelerator::Device::getInstance().shutdown();
-#if PEANO_DEBUG
+#if EXAHYPE_DEBUG
   tarch::accelerator::MemoryBlocks::getInstance().checkForMemoryLeaks();
   tarch::accelerator::MemoryBlocks::getInstance().clear();
 #endif

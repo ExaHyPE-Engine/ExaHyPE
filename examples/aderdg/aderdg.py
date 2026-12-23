@@ -1,10 +1,10 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
 import argparse
 
 import scenarios
 
-import exahype2
+import exahype
 
 available_precisions = (
     "float",
@@ -83,8 +83,8 @@ else:
 order = args.degrees_of_freedom - 1
 end_time = scenario._end_time if args.end_time is None else args.end_time
 
-project = exahype2.Project(
-    namespace=["examples", "exahype2", "aderdg"],
+project = exahype.Project(
+    namespace=["examples", "aderdg"],
     project_name=scenario.__class__.__name__,
     dimensions=scenario._dimensions,
     size=[scenario._domain_size for _ in range(3)],
@@ -102,13 +102,13 @@ if project.dimensions != scenario._dimensions:
     )
 
 equation = scenario._equation
-solver = exahype2.dg.ader.Solver(
+solver = exahype.dg.ader.Solver(
     name="ADERDGSolver",
     order=order,
     unknowns=equation.num_unknowns,
     auxiliary_variables=equation.num_auxiliary_variables,
-    time_stepping=exahype2.TimeStepping.Adaptive(0.9),
-    basis=exahype2.dg.GaussLegendre,
+    time_stepping=exahype.TimeStepping.Adaptive(0.9),
+    basis=exahype.dg.GaussLegendre,
     linear=equation.is_linear,
     precision=args.precision,
 )

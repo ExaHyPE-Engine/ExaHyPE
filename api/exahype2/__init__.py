@@ -1,36 +1,50 @@
-# This file is part of the ExaHyPE2 project. For conditions of distribution and
-# use, please see the copyright notice at www.peano-framework.org
+# SPDX-FileCopyrightText: ExaHyPE Team <https://exahype.org>
+# SPDX-License-Identifier: BSD-3-Clause
+"""
+Deprecated alias of the Python package exahype.
+"""
+
 import importlib
+import importlib.abc
+import importlib.util
+import sys
+import warnings
 
-_LAZY_MODULES = {
-    "codegen": "exahype2.codegen",
-    "dg": "exahype2.dg",
-    "fv": "exahype2.fv",
-    "particles": "exahype2.particles",
-}
-
-_LAZY_ATTRIBUTES = {
-    "log": (".log", "log"),
-    "Main": (".main", "Main"),
-    "Precision": (".precision", "Precision"),
-    "Project": (".project", "Project"),
-    "TimeStepping": (".time_stepping", "TimeStepping"),
-}
-
-__all__ = list(_LAZY_MODULES.keys()) + list(_LAZY_ATTRIBUTES.keys())
+_OLD = __name__
+_NEW = "exahype"
 
 
-def __getattr__(name):
-    if name in _LAZY_MODULES:
-        value = importlib.import_module(_LAZY_MODULES[name])
-        globals()[name] = value
-        return value
+class _AliasLoader(importlib.abc.Loader):
+    """Returns the exahype module of an exahype2 module name."""
 
-    if name in _LAZY_ATTRIBUTES:
-        module_name, attribute_name = _LAZY_ATTRIBUTES[name]
-        module = importlib.import_module(module_name, __name__)
-        value = getattr(module, attribute_name)
-        globals()[name] = value
-        return value
+    def create_module(self, spec):
+        module = importlib.import_module(_NEW + spec.name[len(_OLD) :])
+        self._spec = module.__spec__
+        return module
 
-    raise AttributeError(f"The module {__name__!r} cannot find the attribute {name!r}")
+    def exec_module(self, module):
+        module.__spec__ = self._spec
+
+
+class _AliasFinder(importlib.abc.MetaPathFinder):
+    """Maps every module name exahype2.<module> onto the module exahype.<module>."""
+
+    def find_spec(self, fullname, path=None, target=None):
+        if not fullname.startswith(_OLD + "."):
+            return None
+        if importlib.util.find_spec(_NEW + fullname[len(_OLD) :]) is None:
+            return None
+        return importlib.util.spec_from_loader(fullname, _AliasLoader())
+
+
+warnings.warn(
+    "The Python package 'exahype2' is now called 'exahype'. Replace 'exahype2' with "
+    "'exahype' in your imports. A future release removes the alias 'exahype2'.",
+    FutureWarning,
+    stacklevel=2,
+)
+
+if not any(isinstance(finder, _AliasFinder) for finder in sys.meta_path):
+    sys.meta_path.insert(0, _AliasFinder())
+
+sys.modules[_OLD] = importlib.import_module(_NEW)
