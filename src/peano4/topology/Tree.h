@@ -12,6 +12,12 @@ namespace peano4 {
   struct RefinementRequest;
 } // namespace peano4
 
+/**
+ * @namespace peano4::topology
+ *
+ * Contains the spacetree over flat cell, vertex and face arrays and the chunked tasks that build
+ * it.
+ */
 namespace peano4::topology {
   struct TreeCell;
   struct TopologyNode;
@@ -20,11 +26,6 @@ namespace peano4::topology {
   INLINE_METHOD int getCellsPerAxis(int level);
 } // namespace peano4::topology
 
-/**
- * One cell of the tree of a rank. The children of a refined cell are ChildrenPerCell consecutive
- * cells that start at childrenBlock. Two adjacent cells point to the same vertex or face index for
- * the entity between them.
- */
 struct peano4::topology::TreeCell final {
   int parent{-1};
   int childrenBlock{-1};
@@ -37,28 +38,17 @@ struct peano4::topology::TreeCell final {
   std::array<int, peano4::FacesPerCell>    faceIndices{};
 };
 
-/**
- * One node of the ownership table for one cell. The ranks from firstOwner to lastOwner own the
- * leaves below the cell. childrenBlock is the index of the first child node or -1.
- */
 struct peano4::topology::TopologyNode final {
   int firstOwner{-1};
   int lastOwner{-1};
   int childrenBlock{-1};
 };
 
-/**
- * Spacetree over flat cell, vertex and face arrays that reference each other by index. A caller
- * visits the cells in any order. Concurrent descents into disjoint subtrees write disjoint state.
- */
 class peano4::topology::Tree final {
 public:
   static constexpr int RootCell{0};
 
-  /**
-   * Lists the flagged vertices of every level from the base depth down in ascending order of
-   * serialiseLatticeKey().
-   */
+  // Sorts the flagged vertices of every level by hash key, so two plans that flag the same vertices compare equal.
   using RefinementPlan = std::vector<std::vector<tarch::la::Vector<DIMENSIONS, int>>>;
 
   Tree(

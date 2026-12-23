@@ -33,9 +33,6 @@ namespace {
     peano4::FaceKind::Intermediate
   };
 
-  /**
-   * Stores the face keys this rank sends to one neighbour and the keys the neighbour sends back.
-   */
   struct KeysOfNeighbour final {
     bool                      refined{false};
     int                       neighbourRank{-1};
@@ -62,9 +59,6 @@ namespace {
       + cellConnectivity.getLevelJumps(peano4::Adjacency::Remote).size;
   }
 
-  /**
-   * Returns 1 for every face in a remote span and 0 for every other face.
-   */
   std::vector<char> getRemoteFaceMarks(const peano4::CellConnectivity& cellConnectivity) {
     std::vector<char> remote(static_cast<std::size_t>(cellConnectivity.getNumberOfFaces()), 0);
     for (const auto kind : FaceKinds) {
@@ -75,9 +69,6 @@ namespace {
     return remote;
   }
 
-  /**
-   * Returns for every face how often it appears among the faces of the cells.
-   */
   std::vector<int> getFaceReferenceCounts(const peano4::CellConnectivity& cellConnectivity) {
     std::vector<int> counts(static_cast<std::size_t>(cellConnectivity.getNumberOfFaces()), 0);
     for (const int cell : cellConnectivity.getCells()) {
@@ -126,11 +117,6 @@ namespace {
     }
   }
 
-  /**
-   * Checks the slot moves of a regrid with live data. The regrid frees the slot of every old cell that
-   * disappears. The regrid assigns every created slot to a cell of the new level. Every prolongation
-   * and restriction reads freed slots and writes a created one.
-   */
   void validateTheMoves(
     const peano4::CellConnectivity& cellConnectivity,
     const peano4::Regrid&           regrid,
@@ -191,10 +177,6 @@ namespace {
     }
   }
 
-  /**
-   * Returns whether two cells, possibly on different levels, touch along a part of a face: Their
-   * boxes touch along exactly one axis and overlap along every other axis.
-   */
   bool areFaceNeighbours(const peano4::CellConnectivity& cellConnectivity, const int first, const int second) {
     const int  finerLevel = std::max(cellConnectivity.getCellLevel(first), cellConnectivity.getCellLevel(second));
     const auto getExtent  = [&cellConnectivity, finerLevel](const int cell, const int axis) {
@@ -218,12 +200,6 @@ namespace {
     return touchingAxes == 1;
   }
 
-  /**
-   * The cell counts and the first curve indices of all ranks. cellsAfterAGap lists the cells of this
-   * rank whose curve index differs from the index of their predecessor plus one.
-   * cellsApartFromTheirPredecessor lists the cells of this rank whose predecessor on the curve lies
-   * outside their face neighbours.
-   */
   struct CurveIndices final {
     std::vector<int> cellsAfterAGap{};
     std::vector<int> cellsApartFromTheirPredecessor{};
@@ -231,9 +207,6 @@ namespace {
     std::vector<int> firstIndexOfRank{};
   };
 
-  /**
-   * Collects the curve indices of every rank. Every rank calls this function.
-   */
   CurveIndices getCurveIndices(const peano4::CellConnectivity& cellConnectivity) {
     CurveIndices                     curveIndices;
     std::vector<std::pair<int, int>> cellsAlongCurve;
@@ -276,9 +249,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Writes the centre along the first axis, the width along the last axis and the first face of one cell.
-   */
   struct WriteCellGeometry final {
     peano4::CellConnectivity cellConnectivity{};
     const int*               cells{nullptr};
@@ -338,7 +308,7 @@ UNIT_TEST("On the regular grid the ranks own every cell once and every face poin
 
         VALIDATE(cellConnectivity.getFaces(peano4::Adjacency::Remote, peano4::FaceKind::Boundary).isEmpty());
         VALIDATE_EQUALS(globalBoundaryFaces, 2 * DIMENSIONS * facesPerNormal);
-        // An exchanged face lies in the cell connectivity of both ranks. The sum over the ranks counts it twice.
+        // Halves the exchanged faces, because an exchanged face lies in the cell connectivity of both ranks.
         VALIDATE_EQUALS(
           globalInteriorFaces - globalExchangedFaces / 2,
           DIMENSIONS * facesPerNormal * (cellsPerAxis - 1)
@@ -410,8 +380,7 @@ UNIT_TEST("On a domain centred at the origin the centres of mirror cells and of 
     const int      cellsPerAxis     = peano4::topology::getCellsPerAxis(Depth);
 
     WHEN("The ranks gather the centres of the cells and of the faces along every axis by their maximum") {
-      // A mirror cell can lie on another rank. The maximum over the ranks gathers the centres of all
-      // cells and faces of one axis.
+      // Gathers the centres by their maximum over the ranks, because a mirror cell can lie on another rank.
       std::vector<std::vector<double>> centresOfCells;
       std::vector<std::vector<double>> centresOfFaces;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -456,7 +425,7 @@ UNIT_TEST("Every face of the periodic grid is interior") {
       const int   globalFaces          = peano4::unittests::getGlobalSumOf(cellConnectivity.getNumberOfFaces());
       const int   globalExchangedFaces = peano4::unittests::getGlobalSumOf(getNumberOfExchangedFaces(cellConnectivity));
 
-      THEN("Every face is an interior face with a cell below the upper wall and the faces match the lattice") {
+      THEN("Every face is interior, touches a cell and lies below the upper wall, and the faces match the lattice") {
         VALIDATE_EQUALS(getNumberOfFacesOfKind(cellConnectivity, peano4::FaceKind::Boundary), 0);
         VALIDATE_EQUALS(globalFaces - globalExchangedFaces / 2, DIMENSIONS * peano4::power(cellsPerAxis, DIMENSIONS));
         for (int face = 0; face < cellConnectivity.getNumberOfFaces(); face++) {
@@ -490,7 +459,7 @@ UNIT_TEST("Every face between the centre block and a coarse cell is one level ju
       const int globalCoarseCells = peano4::unittests::getGlobalSumOf(cellsOfLevel(Depth));
       const int globalFineCells   = peano4::unittests::getGlobalSumOf(cellsOfLevel(Depth + 1));
       const int globalLevelJumps  = peano4::unittests::getGlobalSumOf(getNumberOfLevelJumps(cellConnectivity));
-      // A rank may own cells of one of the two levels only.
+      // Derives the levels from the owned cells, because a rank may own cells of one of the two levels alone.
       const int minimumLevel = cellsOfLevel(Depth) > 0 ? Depth : Depth + 1;
       const int maximumLevel = cellsOfLevel(Depth + 1) > 0 ? Depth + 1 : Depth;
 
@@ -563,7 +532,7 @@ UNIT_TEST("Every face between the centre block and a coarse cell is one level ju
   }
 }
 
-UNIT_TEST("On a grid with level jumps the cell centre beside every face returns the bits of the centre of its cell") {
+UNIT_TEST("On a grid with level jumps the cell centre beside every face has the bits of the centre of its cell") {
   GIVEN("The regular test grid") {
     peano4::unittests::buildRegularGrid(Depth);
 
@@ -588,13 +557,13 @@ UNIT_TEST("On a grid with level jumps the cell centre beside every face returns 
   }
 }
 
-UNIT_TEST("Every span contains only entries of its adjacency and its level or kind and the spans cover every list") {
+UNIT_TEST("Local and remote lists of cells, faces and level jumps contain only matching entries and cover every cell") {
   GIVEN("The test grid with the block refined around its centre") {
     peano4::unittests::buildRegularGrid(Depth);
     peano4::unittests::refineGrid({peano4::unittests::getRefinementOfCentreCell(Depth)});
     const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
 
-    WHEN("Every rank marks the faces of its remote spans") {
+    WHEN("Every rank marks the faces of its remote lists") {
       const auto remote            = getRemoteFaceMarks(cellConnectivity);
       const auto cellHasRemoteFace = [&cellConnectivity, &remote](const int cell) {
         bool hasRemoteFace = false;
@@ -605,7 +574,7 @@ UNIT_TEST("Every span contains only entries of its adjacency and its level or ki
         return hasRemoteFace;
       };
 
-      THEN("A span lists only entries of its adjacency and its level or kind and the level spans list every cell") {
+      THEN("A list contains either local or remote entries of its level or kind and the level lists cover every cell") {
         int cellsInLevelSpans = 0;
         for (const auto adjacency : {peano4::Adjacency::Local, peano4::Adjacency::Remote}) {
           const bool remoteSpan = adjacency == peano4::Adjacency::Remote;
@@ -659,7 +628,7 @@ UNIT_TEST("Every span contains only entries of its adjacency and its level or ki
   }
 }
 
-UNIT_TEST("A regrid with live data keeps the slots of surviving cells and fills freed slots before the range grows") {
+UNIT_TEST("A regrid with live data keeps the slots of surviving cells and fills freed slots before adding slots") {
   GIVEN("The test grid with live data, the slot of every coarse cell by its lattice position and the cell count") {
     peano4::unittests::buildRegularGrid(Depth);
     auto&       spacetree        = peano4::Spacetree::getInstance();
@@ -834,14 +803,14 @@ UNIT_TEST("The curve indices number every cell once rank after rank and consecut
   }
 }
 
-UNIT_TEST("A kernel reading the device twin of the cell connectivity derives the geometry and the faces of the host") {
+UNIT_TEST("A kernel reading the device copy of the cell connectivity derives the geometry and the faces of the host") {
   GIVEN("The test grid with the block refined around its centre") {
     peano4::unittests::buildRegularGrid(Depth);
     peano4::unittests::refineGrid({peano4::unittests::getRefinementOfCentreCell(Depth)});
     const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
     const auto  cells            = cellConnectivity.getCells();
 
-    WHEN("A kernel writes the centre, the width and the first face of every cell from the device twin") {
+    WHEN("A kernel writes the centre, the width and the first face of every cell from the device copy") {
       const auto                         numberOfCells = static_cast<std::size_t>(cells.size);
       tarch::accelerator::Buffer<double> centres(numberOfCells, tarch::MemoryLocation::Device);
       tarch::accelerator::Buffer<double> widths(numberOfCells, tarch::MemoryLocation::Device);
@@ -860,7 +829,7 @@ UNIT_TEST("A kernel reading the device twin of the cell connectivity derives the
       const auto widthsOnHost  = widths.getValues();
       const auto facesOnHost   = faces.getValues();
 
-      THEN("Every value equals its host value and the getters of the twin return the values of the host") {
+      THEN("Every value equals its host value and the getters of the device copy return the values of the host") {
         for (int index = 0; index < cells.size; index++) {
           const int cell = cells[index];
           VALIDATE_EQUALS(

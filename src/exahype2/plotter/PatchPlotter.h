@@ -17,12 +17,17 @@ namespace tarch::accelerator {
   class ChunkedMemoryPool;
 } // namespace tarch::accelerator
 
+/**
+ * @namespace exahype2::plotter
+ *
+ * Contains the plotters that write the patches, the face traces and the particles of a solver.
+ */
 namespace exahype2::plotter {
   struct DataField;
   class PatchPlotter;
 
   /**
-   * Lists the corner positions of a quadrangle and a hexahedron in the corner order of VTK.
+   * Follows the corner order of VTK, because the plot files store the corners of a cell in this order.
    */
   constexpr std::array<std::array<int, 3>, 8> CellCorners{
     {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}}
@@ -35,9 +40,7 @@ struct exahype2::plotter::DataField final {
 };
 
 /**
- * Writes the patches of the grid cells of a rank into the snapshots of one plot series. The function
- * plotVolumes() writes one plot cell per finite volume and every volume corner once. The function
- * plotNodes() writes nodal values at the plot points of every patch.
+ * Writes the solution in the volumes or at the nodes of the cells into the snapshots of a plot series.
  */
 class exahype2::plotter::PatchPlotter final {
 public:

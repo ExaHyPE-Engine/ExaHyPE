@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -28,7 +27,9 @@ VULTURE_DIAGNOSTIC = re.compile(
 def confidence(value: str) -> int:
     number = int(value)
     if not 0 <= number <= 100:
-        raise argparse.ArgumentTypeError("The confidence is a percentage")
+        raise argparse.ArgumentTypeError(
+            f"Terminated because the value is {number}. Pass a percentage from 0 to 100"
+        )
     return number
 
 
@@ -54,7 +55,6 @@ def vulture_command(
 
 
 def vulture_findings(output: str) -> list[Finding]:
-    """Returns the unused code vulture reports, one finding per line of its output."""
     return [
         Finding(
             os.path.abspath(match.group("path")),

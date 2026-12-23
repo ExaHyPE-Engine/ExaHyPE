@@ -7,7 +7,7 @@ set(PEANO_RELEASE_DEFINITIONS -DPEANO_ASSERTIONS=0 -DPEANO_DEBUG=0 -DNDEBUG CACH
 set(PEANO_ASSERTS_DEFINITIONS -DPEANO_ASSERTIONS=1 -DPEANO_DEBUG=0          CACHE INTERNAL "" FORCE)
 set(PEANO_DEBUG_DEFINITIONS   -DPEANO_ASSERTIONS=1 -DPEANO_DEBUG=1          CACHE INTERNAL "" FORCE)
 
-# cl, clang-cl and icx on Windows read the options of MSVC. clang-cl ignores -O3 and -fomit-frame-pointer.
+# Selects the options of MSVC for cl, clang-cl and icx on Windows, because clang-cl ignores -O3 and -fomit-frame-pointer.
 foreach(language C CXX)
   if(CMAKE_${language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     set(PEANO_${language}_FLAGS_RELEASE /O2                       CACHE INTERNAL "")
@@ -63,7 +63,7 @@ function(peano_apply_flags)
 
   list(APPEND PEANO_CUDA_WARNINGS
     -Werror=all-warnings
-    -Wreorder # nvcc checks the member initialisation order of device code.
+    -Wreorder
     -Wdefault-stream-launch
     -Wext-lambda-captures-this
     #-Xptxas=--warn-on-spills # Diagnose device register spills.
@@ -79,10 +79,7 @@ function(peano_apply_flags)
       list(REMOVE_ITEM _peano_options -W -Wall -Wextra -Werror)
       set(_peano_options /W4 ${_peano_options} /WX /fp:precise)
     elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(NVHPC|PGI)$")
-      # NVHPC and PGI reject some of the GCC warning flags. They get a warning list of their own.
-      # NVHPC follows the IEEE 754 floating-point rules only with -Kieee.
-      # When NVHPC inlines functions on its own, it drops stores in the kernels that keep data in a
-      # lower precision than they compute in. -Mnoautoinline turns this inlining off.
+      # Passes separate warnings, strict IEEE 754 arithmetic and no automatic inlining, because NVHPC rejects some GCC warnings, breaks the IEEE 754 rules by default and drops stores when it inlines kernels that keep data in a lower precision than they compute in.
       set(_peano_options ${PEANO_NVHPC_WARNINGS} -Kieee -Mnoautoinline)
     elseif(CMAKE_${language}_COMPILER_ID STREQUAL "IntelLLVM")
       set(_peano_options ${PEANO_${language}_WARNINGS} -ffp-model=precise -ffp-contract=on)
@@ -114,8 +111,7 @@ function(peano_apply_flags)
     ${PEANO_EXTRA_LINK_FLAGS}
   )
   if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-    # Without /DEBUG, the linker drops the debug information of /Z7.
-    # /OPT:REF and /OPT:ICF remove the unused and duplicate functions that /DEBUG keeps.
+    # Keeps the debug information, which the linker would otherwise drop, and removes the unused and duplicate functions that stay in the binary with it.
     target_link_options(PeanoOptions INTERFACE /DEBUG /OPT:REF /OPT:ICF)
   endif()
 
@@ -129,24 +125,25 @@ function(peano_apply_flags)
     elseif(PEANO_WITH_SANITIZER STREQUAL "thread")
       set(_peano_sanitize_flag -fsanitize=thread)
     else()
-      message(FATAL_ERROR "PEANO_WITH_SANITIZER accepts none, address, undefined, address+undefined or thread only (got '${PEANO_WITH_SANITIZER}')")
+      message(FATAL_ERROR
+        "Cannot select the sanitiser PEANO_WITH_SANITIZER='${PEANO_WITH_SANITIZER}'. "
+        "Set PEANO_WITH_SANITIZER to none, address, undefined, address+undefined or thread"
+      )
     endif()
-    # Frame pointers and line tables retain source locations in optimised sanitizer reports.
+    # Keeps the source locations in the sanitiser reports of an optimised build.
     set(PEANO_SANITIZER_FLAGS ${_peano_sanitize_flag} -g -fno-omit-frame-pointer)
     target_compile_options(PeanoOptions INTERFACE
       $<$<COMPILE_LANGUAGE:C>:${PEANO_SANITIZER_FLAGS}>
       $<$<COMPILE_LANGUAGE:CXX>:${PEANO_SANITIZER_FLAGS}>
     )
     target_link_options(PeanoOptions INTERFACE ${_peano_sanitize_flag})
-    # The libstdc++ assertions detect library precondition violations that the sanitizers miss.
+    # Detects wrong calls of the standard library that the sanitisers miss.
     target_compile_definitions(PeanoOptions INTERFACE _GLIBCXX_ASSERTIONS)
   endif()
 
   if(PEANO_WITH_FPE)
     target_compile_definitions(PeanoOptions INTERFACE PEANO_WITH_FPE)
-    # Frame pointers and debug information keep fault locations in fatal reports. Strict exception
-    # semantics forbid speculative operations. A trap would report the exceptions of such an
-    # operation.
+    # Keeps the fault locations in the reports and forbids speculative operations, because the traps would report their exceptions too.
     foreach(language C CXX)
       if(CMAKE_${language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
         set(_peano_options /fp:except /Z7)
@@ -171,10 +168,7 @@ function(peano_apply_flags)
   endif()
 
   if(PEANO_WITH_GPU_BACKEND STREQUAL "kokkos")
-    # Clang's device pass keeps the team body of a Kokkos kernel out of line under its default
-    # inline threshold and spills the per-volume arrays of that body to local memory.
-    # This threshold inlines the body as nvcc does. Clang applies an LLVM option to the host pass
-    # and the device pass alike.
+    # Inlines the team body of a Kokkos kernel, because Clang would otherwise keep it out of line and spill the arrays of each volume to local memory.
     target_compile_options(PeanoOptions INTERFACE
       $<$<COMPILE_LANG_AND_ID:CXX,Clang>:-mllvm;-inline-threshold=100000>
     )

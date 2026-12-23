@@ -1,16 +1,17 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the generator of the C++ calls that move tracers through a DG solution."""
+
 import textwrap
 
 
 def render_tracer_update(tracer, quadrature):
-    """Returns the C++ call that moves one tracer set through the DG solution or samples the
-    face traces on the plane of the set. ``quadrature`` is the generated quadrature table
-    class. A set with a database or an error measurement samples the face traces only when one
-    of them has a snapshot due."""
+    """Returns the C++ call that moves one tracer set through the solution or samples the face traces
+    on the plane of the set.
+    """
     if tracer["FACE_TRACES"]:
         fields = "".join(
-            ", {}".format(field) for field in tracer["FACE_TRACES"]["DIFFERENCE_FIELDS"]
+            f", {field}" for field in tracer["FACE_TRACES"]["DIFFERENCE_FIELDS"]
         )
         sampling = (
             "projectSolutionOntoPlane(cellConnectivity, {normal}, {position});\n"
@@ -50,7 +51,7 @@ def render_tracer_update(tracer, quadrature):
         return "if ({}) {{\n{}\n}}".format(
             " or ".join(records), textwrap.indent(sampling, "  ")
         )
-    fields = "".join(", {}".format(field) for field in tracer["FIELDS"])
+    fields = "".join(f", {field}" for field in tracer["FIELDS"])
     return (
         "::exahype2::dg::traceParticles<NodesPerAxis, NumberOfData, {number_of_data}{fields}>(\n"
         "  cellConnectivity,\n"

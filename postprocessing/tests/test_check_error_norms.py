@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import math
 import pathlib
 import tempfile
@@ -37,14 +36,14 @@ class ReadErrorNormsTest(unittest.TestCase):
         self.assertEqual(header, HEADER)
         self.assertEqual(rows, [["1.0", "2.0", "3.0", "4.0"]])
 
-    def test_a_database_without_measurements_yields_no_rows(self):
+    def test_a_database_without_measurements_yields_zero_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             path = write_database(directory, ["t, l1-error, l2-error, linf-error\n"])
             header, rows = read_error_norms(path)
         self.assertEqual(header, HEADER)
         self.assertEqual(rows, [])
 
-    def test_an_empty_database_yields_neither_header_nor_rows(self):
+    def test_an_empty_database_yields_an_empty_header_and_zero_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             path = write_database(directory, [])
             header, rows = read_error_norms(path)

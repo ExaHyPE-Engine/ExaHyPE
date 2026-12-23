@@ -17,9 +17,6 @@ namespace {
   constexpr double WaveSpeed      = 3.0;
   constexpr double UntouchedValue = -7.0;
 
-  /**
-   * A solver whose wave speed is nonzero only at the end of the time step of the tests.
-   */
   struct WaveSpeedSolver final {
     struct RuntimeParameters final {};
 
@@ -48,8 +45,8 @@ namespace {
   constexpr int CellStateSize       = CellLayout::NodesPerCell * CellLayout::NumberOfData;
 
   /**
-   * The nodes lie at the two ends of the reference interval. A face integral changes only the nodes
-   * on that face.
+   * Places the nodes at the two ends of the reference interval, so a face integral reaches the nodes on that face
+   * alone.
    */
   struct Tables final {
     double faceQuadratureWeights[CellLayout::NodesPerFace]{};
@@ -118,10 +115,6 @@ namespace {
     }
   }
 
-  /**
-   * Writes the expected cell state after the correction. Every face subtracts its flux difference
-   * times the time step size over the cell extent from the nodes on that face.
-   */
   void setExpectedCellState(double (&expected)[CellStateSize]) {
     constexpr double Contribution = TimeStepSize / CellExtent;
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
@@ -137,10 +130,6 @@ namespace {
     }
   }
 
-  /**
-   * Corrects every node of cell as a corrector team does: The face integrals of the node and, with
-   * ReportEigenvalues, the wave speeds of the node at the end of the time step.
-   */
   template <bool ReportEigenvalues>
   exahype2::dg::MaxEigenvalueStatistics correct(Cell& cell, const Tables& tables) {
     double inverseCellSize[DIMENSIONS];
@@ -212,7 +201,7 @@ UNIT_TEST("The face integrals change the nodes on each face by the flux differen
 }
 
 UNIT_TEST("Faces whose flux differences are zero leave every node of the cell untouched bitwise") {
-  GIVEN("Tables with nodes at both ends of the reference interval, zero fluxes and a cell state of rounded values") {
+  GIVEN("Tables with nodes at both ends of the reference interval, zero fluxes and a cell state of inexact values") {
     const Tables tables = getTables();
     Cell         cell;
     fill(cell);
@@ -260,7 +249,7 @@ UNIT_TEST("The correction evaluates the wave speeds of the updated state at the 
 }
 
 UNIT_TEST(
-  "A corrector launch runs at least one team, at most one team per cell and at most one team per getTeamThreads() nodes"
+  "A corrector launch runs at least one team, at most one team per cell and at most one per team-sized group of nodes"
 ) {
   GIVEN("The threads of a corrector team") {
     const int threads = CorrectorOfWaveSpeedSolver::getTeamThreads();

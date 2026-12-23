@@ -33,10 +33,6 @@ namespace {
     return table;
   }
 
-  /**
-   * Writes content to a new file whose name contains a per-run identifier. Two processes never overwrite
-   * each other's file. The caller deletes the file.
-   */
   std::string writeConfiguration(const std::string& content) {
     static const std::string testRunIdentifier =
       std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-"
@@ -46,7 +42,7 @@ namespace {
       / std::filesystem::path("parameter-table-" + testRunIdentifier + "-" + std::to_string(counter++) + ".json");
     std::ofstream output(path);
     if (not output.is_open()) {
-      tarch::terminateWithError("The test cannot create the temporary file '" + path.string() + "'");
+      tarch::terminateWithError("Terminated because the temporary file '" + path.string() + "' cannot be created");
     }
     output << content;
     return path.string();
@@ -69,10 +65,6 @@ namespace {
     std::vector<std::string> _arguments;
   };
 
-  /**
-   * Deletes the configuration file and configures the runtime parameters with an empty configuration file path. Later
-   * configurations skip the deleted file.
-   */
   void deleteConfigurationFile(const std::string& configuration) {
     std::filesystem::remove(configuration);
     Arguments withoutConfigurationFile{"ExaHyPE", "--configFile", ""};
@@ -150,16 +142,16 @@ UNIT_TEST("The admissible patch sizes divide the longest domain edge by the subd
   }
 }
 
-UNIT_TEST("A terminal time reads Unbounded for the largest double and its number otherwise") {
-  GIVEN("The largest double and the terminal time two") {
+UNIT_TEST("A terminal time reads Unbounded for the largest double-precision number and its number otherwise") {
+  GIVEN("The largest double-precision number and the terminal time two") {
     constexpr double LargestDouble = std::numeric_limits<double>::max();
     constexpr double TerminalTime  = 2.0;
 
-    WHEN("The function formatTerminalTime() formats both values") {
+    WHEN("The runtime parameters format both values as terminal times") {
       const std::string unboundedTerminalTime = RuntimeParameters::formatTerminalTime(LargestDouble);
       const std::string formattedTerminalTime = RuntimeParameters::formatTerminalTime(TerminalTime);
 
-      THEN("The largest double reads Unbounded and two reads 2") {
+      THEN("The largest double-precision number reads Unbounded and two reads 2") {
         VALIDATE_EQUALS(unboundedTerminalTime, std::string("Unbounded"));
         VALIDATE_EQUALS(formattedTerminalTime, std::string("2"));
       }
@@ -258,7 +250,7 @@ UNIT_TEST("A maximum terminal time from the command line or the environment lowe
   }
 }
 
-UNIT_TEST("A step budget leaves the solvers without a terminal time") {
+UNIT_TEST("A step budget makes the terminal time of the solvers unbounded") {
   GIVEN("The runtime parameters with the generated minimum and maximum terminal time ten") {
     auto& parameters = RuntimeParameters::getInstance();
     parameters.setGeneratedDefaults(10.0, 10.0, -1, -1, "");
@@ -280,7 +272,7 @@ UNIT_TEST("A step budget leaves the solvers without a terminal time") {
       Arguments    withoutBudget{"ExaHyPE", "-nt", "0"};
       parameters.configure(withoutBudget.argc, withoutBudget.argv.data());
 
-      THEN("The solver terminal time is the largest double") {
+      THEN("The solver terminal time is the largest double-precision number") {
         VALIDATE_EQUALS(solverTerminalTime, std::numeric_limits<double>::max());
       }
     }
@@ -329,7 +321,7 @@ UNIT_TEST("The table reads the command line and keeps the other arguments") {
       "1,2"
     };
 
-    WHEN("The table over the storage loads the command line without a configuration file") {
+    WHEN("The table over the storage loads only the command line") {
       getTableOf(storage).load(nullptr, arguments.argc, arguments.argv.data());
 
       THEN("Every entry stores its value from the command line, the verbose flag its default and only -lmax remains") {
@@ -362,7 +354,7 @@ UNIT_TEST("The table reads the configuration file before the command line") {
     WHEN("The table over the storage loads the configuration file and the command line") {
       getTableOf(storage).load(&reader, arguments.argc, arguments.argv.data());
 
-      THEN("The file sets its entries, the command line overrides the count and argv keeps the name only") {
+      THEN("The file sets its entries, the command line overrides the count and keeps only the program name") {
         VALIDATE_NUMERICAL_EQUALS(storage.speed, 4.0);
         VALIDATE_EQUALS(storage.verbose, true);
         VALIDATE_NUMERICAL_EQUALS(storage.offset(0), 3.0);

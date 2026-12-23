@@ -3,7 +3,6 @@
 
 include_guard(GLOBAL)
 
-# Install the public headers of the current source directory into the package include tree.
 function(install_peano_headers)
   set(options)
   set(oneValueArgs INSTALL_SUBDIR)

@@ -13,9 +13,6 @@
 namespace {
   using Setup = exahype2::fv::unittests::HaloProfileSetup;
 
-  /**
-   * A solver stand-in with the patch layout that the transfer reads.
-   */
   struct PatchLayout final {
     struct RuntimeParameters final {};
 

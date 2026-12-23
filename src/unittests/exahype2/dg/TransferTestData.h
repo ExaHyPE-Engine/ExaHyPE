@@ -21,9 +21,6 @@ namespace exahype2::dg::unittests {
   INLINE_METHOD void fillTransferConstant(double* values);
 } // namespace exahype2::dg::unittests
 
-/**
- * The Gauss-Legendre basis of the transfer tests.
- */
 struct exahype2::dg::unittests::TransferSetup final {
   static constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
   static constexpr int ChildrenPerCell   = peano4::ChildrenPerCell;
@@ -36,9 +33,6 @@ struct exahype2::dg::unittests::TransferSetup final {
   static const double QuadratureWeights[NodesPerAxis];
 };
 
-/**
- * The transfer operators of the basis in the layout of the generated tables.
- */
 struct exahype2::dg::unittests::TransferOperators final {
   exahype2::dg::AMRMatrices1D<TransferSetup::NodesPerAxis> prolongation{
     exahype2::dg::transposePerChild<TransferSetup::NodesPerAxis>(

@@ -10,10 +10,7 @@ namespace exahype2 {
 } // namespace exahype2
 
 /**
- * Maps a cartesian domain onto a curvilinear domain with the same cell connections and back.
- * applyPerturbation() moves a domain face along its normal and split() moves an interior cell
- * boundary. Both stretch the cells along that axis linearly. Each axis takes at most one of these
- * transformations.
+ * Maps the Cartesian domain onto a curvilinear one, so the cells follow surfaces such as a topography.
  */
 class exahype2::Curvi final {
 public:

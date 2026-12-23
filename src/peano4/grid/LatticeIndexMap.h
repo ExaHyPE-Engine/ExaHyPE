@@ -8,11 +8,6 @@ namespace peano4::grid {
   class LatticeIndexMap;
 } // namespace peano4::grid
 
-/**
- * Hash map from non-negative lattice keys to entity indices, with open addressing over a key array
- * of power-of-two length. A map that reserve() sizes for the entities of a level fills without a
- * rehash.
- */
 class peano4::grid::LatticeIndexMap final {
 public:
   static constexpr std::int64_t EmptyKey{-1};
@@ -21,12 +16,12 @@ public:
 
   static constexpr int NoEntry{-1};
 
-  LatticeIndexMap()                                  = default;
-  LatticeIndexMap(const LatticeIndexMap&)            = default;
-  LatticeIndexMap(LatticeIndexMap&&)                 = default;
-  LatticeIndexMap& operator=(const LatticeIndexMap&) = default;
-  LatticeIndexMap& operator=(LatticeIndexMap&&)      = default;
-  ~LatticeIndexMap()                                 = default;
+  LatticeIndexMap()                                        = default;
+  LatticeIndexMap(const LatticeIndexMap& other)            = default;
+  LatticeIndexMap(LatticeIndexMap&& other)                 = default;
+  LatticeIndexMap& operator=(const LatticeIndexMap& other) = default;
+  LatticeIndexMap& operator=(LatticeIndexMap&& other)      = default;
+  ~LatticeIndexMap()                                       = default;
 
   void reserve(std::size_t numberOfEntries);
   void clear();

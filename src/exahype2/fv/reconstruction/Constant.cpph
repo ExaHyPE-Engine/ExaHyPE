@@ -6,10 +6,6 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Evaluates the flux and the largest wave speed of the state at centreOffset of patch along
- * every axis.
- */
 template <
   typename SolverType,
   int  NumberOfUnknowns,
@@ -42,8 +38,8 @@ exahype2::fv::reconstruction::Constant::StateTerms<
   ) {
   constexpr int                         NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   const StoragePrecision* NOALIAS const state        = patch + centreOffset;
-  // The compiler unrolls the copy of the state into registers. The fluxes below only read them. The
-  // compiler then evaluates every expression of the state that does not depend on the normal once.
+  // Copies the state into a local array, so the compiler keeps it in registers and evaluates every expression of the
+  // state that does not depend on the normal once.
   ComputePrecision stateForCompute[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
   for (int unknown = 0; unknown < NumberOfData; unknown++) {
     stateForCompute[unknown] = static_cast<ComputePrecision>(state[unknown]);
@@ -66,11 +62,6 @@ exahype2::fv::reconstruction::Constant::StateTerms<
   }
 }
 
-/**
- * Returns the flux of state along normal and writes its largest wave speed into maxEigenvalue. The
- * call reads both from the ring entry of an interior volume. It evaluates every other flux into
- * fluxBuffer.
- */
 template <typename SolverType, int NumberOfUnknowns, bool EvaluateFlux, typename Terms, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD const ComputePrecision*
 exahype2::fv::reconstruction::Constant::getFluxAndMaxEigenvalue(
@@ -111,11 +102,6 @@ exahype2::fv::reconstruction::Constant::getFluxAndMaxEigenvalue(
   return fluxBuffer;
 }
 
-/**
- * Returns the largest wave speed of state along normal from the entry of volume in the terms. The
- * call evaluates the wave speed of a halo state and every wave speed with a NoTermRing. The volume
- * -1 marks a halo state.
- */
 template <typename SolverType, typename Terms, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD ComputePrecision
 exahype2::fv::reconstruction::Constant::getMaxEigenvalue(
@@ -142,11 +128,6 @@ exahype2::fv::reconstruction::Constant::getMaxEigenvalue(
   return SolverType::maxEigenvalue(state, volumeCentre, volumeSize, timeStamp, timeStepSize, normal, parameters);
 }
 
-/**
- * Adds the flux divergence of one volume to outputState with a Rusanov flux or the Riemann
- * solver of the solver class. The call reads the flux and the wave speed of an interior neighbour
- * from the terms that contain them. The time-stepping policy evaluates the source.
- */
 template <
   typename SolverType,
   int  NumberOfVolumesPerAxis,
@@ -251,8 +232,7 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
     }
   }
 
-  // Every axis writes its flux difference into its own update. The updates of an unknown add with
-  // tarch::la::sumInOrderOfValue() in 3D and enter outputState once. Mirrored and swapped volumes
+  // Keeps one update per axis and adds the updates in the order of their values, so mirrored and swapped volumes
   // receive mirrored and swapped states.
   StateUpdatePrecision axisUpdates[DIMENSIONS][NumberOfUnknowns];
 
@@ -375,8 +355,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
           rightGoingFluxRightFace,
           parameters
         ));
-      // A solver that defines solveRiemannProblem need not define maxEigenvalue. The wave speed
-      // the Riemann solver returns is the only eigenvalue this branch reads.
+      // Reads the wave speeds that the Riemann solver returns, because a solver with its own Riemann solver may leave
+      // the largest eigenvalue undefined.
       if constexpr (EvaluateMaxEigenvalue) {
         exahype2::fv::accumulateMaxEigenvalue(maxEigenvalueAfterTimeStep, maxWaveSpeedLeft);
         exahype2::fv::accumulateMaxEigenvalue(maxEigenvalueAfterTimeStep, maxWaveSpeedRight);
@@ -386,8 +366,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
         (static_cast<GeometryPrecision>(timeStepSize) * static_cast<GeometryPrecision>(NumberOfVolumesPerAxis))
         / static_cast<GeometryPrecision>(patchSize(normal))
       );
-      // productRoundedOnce() rounds the term of the axis before it joins the sum. Both axis orders then
-      // add the same rounded terms with and without fused multiply-adds.
+      // Rounds each term of an axis once before it joins the sum, so both axis orders add the same rounded terms with
+      // and without fused multiply-adds.
       SIMD(aligned(rightGoingFluxLeftFace, leftGoingFluxRightFace : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         const ComputePrecision fluxFromLeftInterface = rightGoingFluxLeftFace[unknown];
@@ -509,9 +489,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
          * static_cast<GeometryPrecision>(0.5))
         / static_cast<GeometryPrecision>(patchSize(normal))
       );
-      // A fused multiply-add pairs the Rusanov diffusion of a face with its flux. Every compiler then
-      // rounds the face flux once. productRoundedOnce() rounds the term of the axis before it joins
-      // the sum. Both axis orders then add the same rounded terms.
+      // Pairs the Rusanov diffusion of a face with its flux in a fused multiply-add and rounds each term of an axis
+      // once, so every compiler and both axis orders add the same rounded terms.
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         const ComputePrecision leftJump  = centreStateForCompute[unknown] - leftState[unknown];
         const ComputePrecision rightJump = rightState[unknown] - centreStateForCompute[unknown];
@@ -530,8 +509,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
     }
   }
 
-  // A SIMD loop over fewer unknowns than PEANO_WITH_SIMDLEN cannot vectorise. The SIMD loop adds the
-  // unknowns of whole vectors. The second loop adds the remaining unknowns.
+  // Splits the unknowns into whole vectors and a remainder, because a SIMD loop over fewer unknowns than one vector
+  // contains cannot vectorise.
   constexpr int UnknownsInVectors = NumberOfUnknowns - NumberOfUnknowns % PEANO_WITH_SIMDLEN;
   SIMD()
   for (int unknown = 0; unknown < UnknownsInVectors; unknown++) {
@@ -554,7 +533,7 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
     outputState[unknown] =
       static_cast<StoragePrecision>(static_cast<StateUpdatePrecision>(outputState[unknown]) + update);
   }
-  // The assertion stays out of the SIMD loop. The body of that loop must not emit diagnostics.
+  // Checks the result in a separate loop, because the body of the SIMD loop must not emit diagnostics.
   for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
     ASSERTION(std::isfinite(outputState[unknown]), unknown, outputState[unknown]);
   }

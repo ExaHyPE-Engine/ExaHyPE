@@ -1,4 +1,4 @@
-// This file is part of the Peano project. For conditions of distribution and
+// This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 {%- set runtime_parameters = NAMESPACE | join("::") ~ "::RuntimeParameters" %}
 {%- set string_parameters = RUNTIME_PARAMETERS | selectattr("is_string") | list %}
@@ -9,10 +9,6 @@
 
 namespace {
 {%- if string_parameters %}
-  /**
-   * Stores the characters of the string parameters. Every string parameter points into
-   * loadedStrings.
-   */
   struct StringValues final {
 {%- for parameter in string_parameters %}
     std::string {{ parameter.name }}{ {{- parameter.default_value -}} };

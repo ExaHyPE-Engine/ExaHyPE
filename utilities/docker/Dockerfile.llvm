@@ -13,7 +13,7 @@ COPY utilities/spack/compilers/llvm/spack.yaml spack.yaml
 COPY utilities/spack/repo.yaml /opt/spack-peano/repo.yaml
 COPY utilities/spack/packages /opt/spack-peano/packages
 
-# Clang 22 embeds PTX only with --cuda-include-ptx. The CUDA driver compiles the PTX for every GPU newer than sm_75.
+# Embeds PTX into every binary, because the CUDA driver compiles it for the GPUs that are newer than sm_75.
 RUN --mount=type=secret,id=spack_buildcache_user,env=SPACK_BUILDCACHE_USER \
     --mount=type=secret,id=spack_buildcache_token,env=SPACK_BUILDCACHE_TOKEN \
     . /opt/spack/share/spack/setup-env.sh && \

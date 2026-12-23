@@ -44,10 +44,6 @@ peano4::grid::AutomatonState::toString() const {
   return out.str();
 }
 
-/**
- * Derives the states of the children of a cell. The array fineGridStates stores the children by
- * their linearised position in the parent, with the first axis running fastest.
- */
 void
 peano4::grid::AutomatonState::refineState(
   const peano4::grid::AutomatonState& coarseGrid,

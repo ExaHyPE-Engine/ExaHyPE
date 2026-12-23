@@ -4,10 +4,6 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Returns the sum of the three products of the components of first and second. Every order of the
- * axes returns the same bits.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::dotProduct(const double* const first, const double* const second) {
   return tarch::la::sumInOrderOfMagnitude(
@@ -17,11 +13,6 @@ examples::exahype2::aderdg::grmhd::dotProduct(const double* const first, const d
   );
 }
 
-/**
- * Writes scale times the cross product of first and second into result. Every product rounds on
- * its own before the difference. A permutation of the axes returns the permuted result bitwise,
- * negated for an odd permutation.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::crossProduct(
   const double* const first,
@@ -39,10 +30,6 @@ examples::exahype2::aderdg::grmhd::crossProduct(
   }
 }
 
-/**
- * Writes the product of matrix and vector into result. A permutation of the axes returns the
- * permuted product bitwise.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::multiplyMatrixVector(
   const double (&matrix)[3][3],
@@ -56,13 +43,6 @@ examples::exahype2::aderdg::grmhd::multiplyMatrixVector(
   result[2] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[2], vector);
 }
 
-/**
- * Writes the inverse of the symmetric matrix into inverse and returns the determinant of matrix. The
- * determinant is the product of the diagonal entries plus twice the product of the off-diagonal
- * entries minus the sum of every diagonal entry times the square of the off-diagonal entry outside
- * its row and column. A permutation of the axes returns the same determinant and the permuted
- * inverse bitwise.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::invertMatrix3x3(const double (&matrix)[3][3], double (&inverse)[3][3]) {
   ASSERTION(matrix[0][1] == matrix[1][0] and matrix[0][2] == matrix[2][0] and matrix[1][2] == matrix[2][1]);
@@ -98,11 +78,6 @@ examples::exahype2::aderdg::grmhd::invertMatrix3x3(const double (&matrix)[3][3],
   return determinant;
 }
 
-/**
- * Writes the enthalpy w, the residual of the recovery equation and its derivative at the squared
- * velocity squaredVelocity. The equation follows choice 3 of section 3.2 in Del Zanna et al. (2007),
- * A&A 473, 11-30.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
   const double  squaredVelocity,
@@ -148,11 +123,6 @@ examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
   residualDerivative[0] = wb * (wb + 2.0 * dlogw * (w[0] * v2 + vb2));
 }
 
-/**
- * Writes the squared velocity between lowerStart and upperStart into v2, found with a safeguarded
- * Newton method. The method sets failed when the residuals at both starts have the same sign or
- * when it exceeds its iterations.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   double* const       v2,
@@ -260,7 +230,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
       previousStep = step;
       step         = 0.5 * (upperBound - lowerBound);
       v2[0]        = lowerBound + step;
-      // The midpoint of a bracket that spans two adjacent doubles rounds onto one of its ends.
+      // Stops at a bracket of two adjacent doubles, because its midpoint rounds onto one of its ends.
       if (lowerBound == v2[0] or upperBound == v2[0]) {
         return;
       }
@@ -308,10 +278,6 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   v2[0]     = 0.;
 }
 
-/**
- * Converts the primitive variables V into the conserved variables Q. V stores the pressure in the
- * slot of E. The suffixes Cov and Contr mark the covariant and the contravariant components.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, const double* const V) {
   constexpr double AdiabaticIndex = 4.0 / 3.0;
@@ -321,7 +287,6 @@ examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, 
   const double p         = V[Shortcuts::E];
   const double bContr[3] = {V[Shortcuts::B + 0], V[Shortcuts::B + 1], V[Shortcuts::B + 2]};
 
-  // The six metric components fill the symmetric 3x3 matrix.
   const double gCov[3][3] = {
     {V[Shortcuts::gij + 0], V[Shortcuts::gij + 1], V[Shortcuts::gij + 2]},
     {V[Shortcuts::gij + 1], V[Shortcuts::gij + 3], V[Shortcuts::gij + 4]},
@@ -381,12 +346,6 @@ examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, 
   Q[Shortcuts::gij + 5]   = V[Shortcuts::gij + 5];
 }
 
-/**
- * Converts the conserved variables Q into the primitive variables V, writes the inverse of the
- * spatial metric into gContr and returns the determinant of the spatial metric. V stores the
- * pressure in the slot of E. A failed recovery and a density or pressure below the atmosphere values
- * set the velocity to zero and raise the state to the atmosphere.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double* const Q,
@@ -421,7 +380,8 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double rootDeterminant        = std::sqrt(determinant);
   const double inverseRootDeterminant = 1. / rootDeterminant;
 
-  // Q stores the fluid values multiplied by the root of the metric determinant.
+  // Divides the fluid values by the root of the metric determinant, because the conserved state stores them multiplied
+  // by it.
   double fluidValues[NumberOfFluidValues];
   for (int i = 0; i < NumberOfFluidValues; i++) {
     fluidValues[i] = inverseRootDeterminant * Q[i];
@@ -455,13 +415,12 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double sb  = examples::exahype2::aderdg::grmhd::dotProduct(sCov, bContr);
   const double sb2 = sb * sb;
 
-  // The root finder follows method 3 of Del Zanna et al. (2007), A&A 473, 11-30.
   const double e = fluidValues[Shortcuts::E] + density;
 
   const double lowerStart = 0.;
   const double upperStart = 1.0 - 1e-10;
-  // The tolerance lies above the spacing of doubles near v2. The root finder stops before
-  // MaximumIterations.
+  // Sets the tolerance above the spacing of doubles near the squared velocity, so the root finder stops before its
+  // iteration limit.
   const double tolerance = 1.0e-15;
   double       w         = 0;
   double       v2        = 0;

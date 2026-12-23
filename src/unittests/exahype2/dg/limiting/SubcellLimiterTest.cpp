@@ -39,7 +39,7 @@ namespace {
   TARGET_DECLARE
   constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
   /**
-   * The smallest depth whose regular grid has at least three cells per axis.
+   * Picks the smallest depth, so the regular grid has at least three cells per axis.
    */
   constexpr int    Depth              = SubdivisionFactor >= 3 ? 1 : 2;
   constexpr int    CellsPerAxis       = peano4::power(SubdivisionFactor, Depth);
@@ -66,9 +66,6 @@ namespace {
     return 1.0 / (QuadratureNodes[node] - QuadratureNodes[other]);
   }
 
-  /**
-   * Returns a new device table with the values converted to Precision.
-   */
   template <typename Precision>
   Precision* getTableOf(const std::vector<double>& values) {
     std::vector<Precision> converted(values.size());
@@ -100,9 +97,6 @@ namespace {
     return result;
   }
 
-  /**
-   * The Gauss-Legendre quadrature tables of order one in the layout of the generated tables.
-   */
   template <typename Precision>
   class Quadrature final {
   public:
@@ -142,9 +136,6 @@ namespace {
     inline static Precision* InverseQuadratureWeightsInCell = nullptr;
   };
 
-  /**
-   * The Gauss-Legendre operators of order one in the layout of the generated tables.
-   */
   template <typename Precision>
   class DGMatrices final {
   public:
@@ -168,7 +159,6 @@ namespace {
           picard[entry]                        = getBasisValue(1.0, row) * getBasisValue(1.0, column) - value;
         }
       }
-      // The Picard operator of two nodes inverts in closed form.
       const double              determinant = picard[0] * picard[3] - picard[1] * picard[2];
       const std::vector<double> inversePicard{
         picard[3] / determinant,
@@ -213,9 +203,6 @@ namespace {
     inline static Precision* WeightedRestrictionMatrix1D   = nullptr;
   };
 
-  /**
-   * The projection tables of exahype2::dg::limiting::unittests::SubcellProjections on the device.
-   */
   template <typename Precision>
   class SubcellProjection final {
   public:
@@ -223,7 +210,7 @@ namespace {
       static_assert(
         NodesPerAxis == exahype2::dg::limiting::unittests::StubLayout::NodesPerAxis
           and SubcellsPerAxis == exahype2::dg::limiting::unittests::StubLayout::SubcellsPerAxis,
-        "The subcell limiter test and the limiter test data use the same polynomial order"
+        "Expected the same polynomial order in the subcell limiter test and in its test data"
       );
       const exahype2::dg::limiting::unittests::SubcellProjections projections{};
       QuadraturePoints1D = getTableOf<Precision>(projections.quadraturePoints);
@@ -249,9 +236,6 @@ namespace {
   using SolverOf =
     exahype2::dg::ader::Solver<Solver, double, double, exahype2::dg::limiting::SubcellLimiter<Solver, double, double>>;
 
-  /**
-   * The PDE terms of every test solver. A constant state stays constant under these terms.
-   */
   struct CommonTerms {
     struct RuntimeParameters final {};
 
@@ -386,9 +370,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver that rejects the candidate of the cell at the origin corner of the domain.
-   */
   struct CornerSolver final : SolverOf<CornerSolver>, CommonTerms {
     static constexpr int  DGOrder                    = ::Order;
     static constexpr int  NumberOfUnknowns           = 1;
@@ -445,9 +426,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Increments the accumulator for every node of one cell that differs from the constant state.
-   */
   template <typename Pool>
   struct CountMismatchesAgainstTheConstantState final {
     static constexpr int NodesInCell = exahype2::dg::getNodesPerCell(NodesPerAxis);
@@ -467,9 +445,6 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Counts the nodes of every cell whose value differs from the constant by more than tolerance.
-   */
   template <typename Solver>
   int getNumberOfMismatches(
     const Solver&                   solver,
@@ -489,9 +464,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Reduces the values of solver over all ranks in the one allreduce that ends a step of a run.
-   */
   template <typename Solver>
   void finishStep(Solver& solver) {
     tarch::mpi::ReductionRecord record;
@@ -500,10 +472,6 @@ namespace {
     solver.readValuesFromGlobalReduction(record);
   }
 
-  /**
-   * Initialises solver on the regular grid, runs steps time steps and returns the cell
-   * connectivity of this rank.
-   */
   template <typename Solver>
   const peano4::CellConnectivity& advance(Solver& solver, const int steps) {
     const auto& cellConnectivity = buildGrid();
@@ -531,7 +499,7 @@ UNIT_TEST("An accepted free stream stays on the Galerkin scheme bitwise") {
       const int   mismatches = peano4::unittests::getGlobalSumOf(getNumberOfMismatches(solver, cellConnectivity, 0.0));
       const int   cells      = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
 
-      THEN("Every node keeps the constant bitwise, every cell stays regular and the time stamp is TimeStepFactor") {
+      THEN("Every node keeps the constant bitwise, every cell stays regular and the time stamp is one half") {
         VALIDATE_EQUALS(mismatches, 0);
         VALIDATE_EQUALS(cells, RegularCells);
         VALIDATE_EQUALS(solver.getLimiter().getNumberOfTroubledCells(), 0);
@@ -570,7 +538,7 @@ UNIT_TEST("A rejected free stream recomputes every cell on the subcell scheme an
 }
 
 UNIT_TEST("One troubled cell spreads two rings of neighbours onto the subcell scheme") {
-  static_assert(CellsPerAxis >= 3, "The test needs at least three cells per axis");
+  static_assert(CellsPerAxis >= 3, "Expected at least three cells per axis in the test");
   GIVEN("A solver that rejects the candidate of the cell at the origin corner of the domain") {
     CornerSolver solver;
 
@@ -595,7 +563,7 @@ UNIT_TEST("One troubled cell spreads two rings of neighbours onto the subcell sc
   }
 }
 
-UNIT_TEST("The subgrid boundary conditions fill the boundary faces of the cells on the subcell scheme only") {
+UNIT_TEST("The subgrid boundary conditions fill only the boundary faces of the cells on the subcell scheme") {
   GIVEN("A regular grid, a halo of ones in lower and twos in upper face halves and every other cell limited") {
     using Scheme                      = exahype2::dg::limiting::SubcellScheme<CornerSolver, double>;
     constexpr int    ValuesPerHalf    = Scheme::HaloValuesPerFace / 2;
@@ -681,7 +649,7 @@ UNIT_TEST("A plot of cells on the subcell scheme writes every file and allocates
         std::filesystem::remove_all(outputDirectory);
       }
 
-      THEN("Every cell lies on the subcell scheme, the file exists and the host bytes grow for device data only") {
+      THEN("Every cell lies on the subcell scheme, the file exists and the host bytes grow only for device data") {
         const auto& solution = solver.getSolution();
         VALIDATE_EQUALS(solver.getLimiter().getNumberOfCellsOnSubcellScheme(), cellConnectivity.getCells().size);
         VALIDATE(fileExists, vtuPath.string());
@@ -710,7 +678,7 @@ UNIT_TEST("A release frees every pool that the allocation reserved, the pools of
       const std::size_t limiterBytesAfterTheAllocation = solver.getLimiter().getAllocatedBytes().getTotal();
       solver.release();
 
-      THEN("The solver and its limiter occupy bytes between the allocation and the release only") {
+      THEN("The solver and its limiter occupy bytes only between the allocation and the release") {
         VALIDATE_EQUALS(bytesBeforeTheAllocation, std::size_t{0});
         VALIDATE(bytesAfterTheAllocation > 0);
         VALIDATE(limiterBytesAfterTheAllocation > 0);

@@ -35,18 +35,10 @@ namespace tarch::accelerator {
     COMPILE_IF_ON_HOST(return 1;)
   }
 
-  /**
-   * Waits for every thread of the team on a device. One host thread runs a whole team. The call
-   * returns at once on the host.
-   */
   INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier([[maybe_unused]] const tarch::accelerator::CUDATeam& team) {
     COMPILE_IF_ON_DEVICE(__syncthreads();)
   }
 
-  /**
-   * Returns whether condition is true in every thread of the team. Every thread receives the same
-   * value. The call waits for every thread of the team like teamBarrier().
-   */
   INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInEveryThreadOfTeam(
     [[maybe_unused]] const tarch::accelerator::CUDATeam& team,
     const bool                                           condition
@@ -55,10 +47,6 @@ namespace tarch::accelerator {
     COMPILE_IF_ON_HOST(return condition;)
   }
 
-  /**
-   * Returns whether condition is true in any thread of the team. Every thread receives the same
-   * value. The call waits for every thread of the team like teamBarrier().
-   */
   INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInAnyThreadOfTeam(
     [[maybe_unused]] const tarch::accelerator::CUDATeam& team,
     const bool                                           condition
@@ -67,11 +55,6 @@ namespace tarch::accelerator {
     COMPILE_IF_ON_HOST(return condition;)
   }
 
-  /**
-   * Returns the threads per team of a launch that asks for requested threads. The count rounds
-   * requested up to whole warps and stops at CUDABlockSize. TeamRange::BackendDefault asks for
-   * CUDABlockSize threads.
-   */
   INLINE_METHOD int getTeamThreads(const int requested) {
     if (requested == tarch::accelerator::TeamRange::BackendDefault) {
       return tarch::accelerator::CUDABlockSize;
@@ -81,10 +64,6 @@ namespace tarch::accelerator {
     return std::min(tarch::accelerator::CUDABlockSize, warps * tarch::accelerator::ThreadsPerWarp);
   }
 
-  /**
-   * Returns the shared memory per team of a launch that asks for requested bytes.
-   * TeamRange::BackendDefault asks for TeamScratchBytes.
-   */
   INLINE_METHOD int getTeamScratchBytes(const int requested) {
     if (requested == tarch::accelerator::TeamRange::BackendDefault) {
       return tarch::accelerator::TeamScratchBytes;
@@ -104,6 +83,7 @@ namespace tarch::accelerator {
       functor(i);
     }
   }
+
   template <typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
     const tarch::accelerator::CUDATeam&   team,
@@ -117,6 +97,7 @@ namespace tarch::accelerator {
       functor(index / extentY, index % extentY);
     }
   }
+
   template <typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
     const tarch::accelerator::CUDATeam&   team,
@@ -133,13 +114,8 @@ namespace tarch::accelerator {
   }
 
 #if defined(__CUDACC__)
-  // INLINE_METHOD on a redeclared function template fails under nvcc. The launchers that
-  // ParallelFor.h declares use plain inline.
-  /**
-   * Launches the loop on the stream of the current device and returns. The stream runs launches
-   * and copies in order. A caller that reads device memory on the host without copyFrom() or a
-   * reduction calls waitForDevice() first.
-   */
+  // Declares the launch templates below plain inline, because the CUDA compiler rejects the forced-inline attribute on
+  // a redeclared function template.
   template <typename Functor>
   inline void parallelFor(const tarch::accelerator::Range& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);
@@ -185,10 +161,6 @@ namespace tarch::accelerator {
     );
   }
 
-  /**
-   * Launches one block per team on the stream of the current device. Returns before the kernel
-   * completes like the loop over a Range.
-   */
   template <typename Functor>
   inline void parallelFor(const tarch::accelerator::TeamRange& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);

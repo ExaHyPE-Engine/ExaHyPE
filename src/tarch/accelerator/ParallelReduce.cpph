@@ -2,10 +2,6 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 namespace tarch::accelerator {
-  /**
-   * Combines the partial value of the thread into the target of the reducer. One host thread
-   * runs a whole team. Its partial value is the result of the team.
-   */
   template <typename Reducer>
   INLINE_METHOD void reduceOverTeam(
     [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
@@ -29,6 +25,7 @@ namespace tarch::accelerator {
     }
     reducer.target = Reducer::combine(reducer.target, teamAccumulator);
   }
+
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
@@ -46,6 +43,7 @@ namespace tarch::accelerator {
     }
     reducer.target = Reducer::combine(reducer.target, teamAccumulator);
   }
+
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
@@ -67,11 +65,6 @@ namespace tarch::accelerator {
     reducer.target = Reducer::combine(reducer.target, teamAccumulator);
   }
 
-  /**
-   * Reduces over the range on the host threads. The partial values merge in an order that depends
-   * on the thread count alone. Inside a parallel region the time per item of the previous call with
-   * this functor type sets the number of tasks. An empty range returns at once.
-   */
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::Range& range,
@@ -87,7 +80,7 @@ namespace tarch::accelerator {
       static std::atomic<double> secondsPerItem{0.0};
       const auto                 startTime       = std::chrono::steady_clock::now();
       const int                  numberOfThreads = omp_get_num_threads();
-      // The blocks fix the merge order of the partial values for every number of tasks.
+      // Merges the partial values in fixed blocks, so the merge order stays the same for every number of tasks.
       const int numberOfBlocks =
         std::max(1, std::min(range.n, tarch::accelerator::MaximumHostTasksPerThread * numberOfThreads));
       const int numberOfTasks = tarch::accelerator::getNumberOfHostTasks(
@@ -99,8 +92,8 @@ namespace tarch::accelerator {
       std::vector<ValueType> partials(static_cast<std::size_t>(numberOfBlocks), Reducer::identity());
       ValueType* const       partialValues = partials.data();
       ASSERTION(numberOfTasks <= numberOfBlocks, numberOfTasks, numberOfBlocks);
-      // GCC and icpx fail to compile a task body that inherits always_inline from the enclosing
-      // function. The tasks start in a lambda.
+      // Starts the tasks in a lambda, because GCC and the Intel compiler fail to compile a task body that inherits
+      // forced inlining from the enclosing function.
       [](
         const int        numberOfTasks,
         const int        numberOfBlocks,
@@ -239,10 +232,6 @@ namespace tarch::accelerator {
     reducer.target = Reducer::combine(reducer.target, accumulator);
   }
 
-  /**
-   * Runs every team on one host thread and reduces the partial values of the teams like a range
-   * reduction.
-   */
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::TeamRange& range,

@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the configuration of the a posteriori subcell limiter with its finite-volume scheme."""
+
 from exahype2.dg.operator_tables import flatten
 from exahype2.dg.operator_tables import table
 from exahype2.fv.scheme import Godunov
@@ -10,11 +12,7 @@ from .projection_matrices import create_subcell_projection_matrices
 
 
 class SubcellLimiting:
-    """The a-posteriori subcell limiter of a discontinuous Galerkin solver.
-
-    The limiter reads the ``physical_admissibility``, ``dmp_observables``,
-    ``dmp_relaxation_parameter`` and ``subcell_riemann_solver`` PDE terms of the solver.
-    """
+    """Configures the a posteriori subcell limiter of a discontinuous Galerkin solver."""
 
     @property
     def subcell_limiter_is_enabled(self):
@@ -27,40 +25,37 @@ class SubcellLimiting:
         dmp_relaxation_parameter=0.0,
         dmp_differences_scaling=0.0,
     ):
-        """Enables a-posteriori limiting with the finite-volume ``scheme``.
-
-        The discrete maximum principle widens the range of the previous step over a cell and
-        its neighbours by the larger of ``dmp_relaxation_parameter`` and
-        ``dmp_differences_scaling`` times that range (Dumbser et al., arXiv:1406.7416,
-        equation 23).
-        """
+        """Enables a posteriori limiting with a finite-volume scheme."""
         if self.subcell_limiter_is_enabled:
-            raise RuntimeError("A solver takes one subcell limiter only")
+            raise RuntimeError(
+                f"Terminated because the solver {self._name} already has a subcell limiter. "
+                "Add one subcell limiter per solver"
+            )
         if not isinstance(scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
-                "The subcell limiter supports the schemes exahype2.fv.Godunov() and "
-                "exahype2.fv.MUSCLHancock() only"
+                f"Terminated because the scheme of the subcell limiter is {scheme!r}. "
+                "Choose the Godunov or the MUSCL-Hancock scheme"
             )
         if self.precision.storage not in ("float", "double"):
             raise ValueError(
-                "The subcell limiter supports float and double solution storage only"
+                f"Terminated because the storage precision of the solver {self._name} is "
+                f"'{self.precision.storage}'. Store the solution in single or double precision for the subcell limiter"
             )
         subcells_per_axis = 2 * self._order + 1
         if scheme.halo_width > subcells_per_axis:
             raise ValueError(
-                "The subcell scheme's halo width ({}) must not exceed the {} "
-                "subcells per axis. Increase the order or choose a scheme with a narrower "
-                "stencil".format(scheme.halo_width, subcells_per_axis)
+                f"Terminated because the halo width {scheme.halo_width} of the subcell scheme exceeds the "
+                f"{subcells_per_axis} subcells per axis. Increase the order or choose a scheme with a narrower stencil"
             )
         if number_of_dmp_observables < 0:
             raise ValueError(
-                "The subcell limiter expects a non-negative number of "
-                "discrete-maximum-principle observables"
+                "Terminated because the number of observables of the discrete maximum principle is "
+                f"{number_of_dmp_observables}. Pass a non-negative number"
             )
         if dmp_relaxation_parameter < 0.0 or dmp_differences_scaling < 0.0:
             raise ValueError(
-                "The subcell limiter expects non-negative relaxation parameters of the "
-                "discrete maximum principle"
+                "Terminated because the relaxation parameters of the discrete maximum principle are "
+                f"{dmp_relaxation_parameter} and {dmp_differences_scaling}. Pass non-negative values"
             )
 
         self._subcell_limiter_scheme = scheme
@@ -80,19 +75,21 @@ class SubcellLimiting:
             "physical_admissibility"
         ):
             raise ValueError(
-                "The subcell limiter needs the physical_admissibility PDE term or a positive "
-                "number of DMP observables"
+                f"Terminated because the subcell limiter of the solver {self._name} has 0 observables of the "
+                "discrete maximum principle. Pass a physical admissibility test or a positive number of observables"
             )
         if self._subcell_limiter_uses_dmp and not self.pde_terms.is_set(
             "dmp_observables"
         ):
             raise ValueError(
-                "A discrete maximum principle needs the dmp_observables PDE term"
+                f"Terminated because the subcell limiter of the solver {self._name} has "
+                f"{self._subcell_limiter_number_of_dmp_observables} observables of the discrete maximum principle. "
+                "Pass the observables as a PDE term"
             )
         if getattr(self, "_initialise_patches", False):
             raise ValueError(
-                "The subcell limiter needs the pointwise initial condition and cannot work "
-                "with initialise_patches=True"
+                f"Terminated because the solver {self._name} has a subcell limiter and an initial condition per "
+                "patch. Use a pointwise initial condition with the subcell limiter"
             )
 
     def _subcell_limiter_includes(self):
@@ -105,41 +102,31 @@ class SubcellLimiting:
         ] + list(self._subcell_limiter_scheme.subcell_scheme().includes)
 
     def _subcell_limiter_cpp_type(self):
-        """Returns the C++ limiter type of this solver, or ``void`` without a limiter."""
+        """Returns the C++ limiter type of this solver."""
         if not self.subcell_limiter_is_enabled:
             return "void"
-        return "::exahype2::dg::limiting::SubcellLimiter<{}, {}, {}>".format(
-            self._solver_type(), self.precision.storage, self.precision.compute
-        )
+        return f"::exahype2::dg::limiting::SubcellLimiter<{self._solver_type()}, {self.precision.storage}, {self.precision.compute}>"
 
     def _subcell_limiter_constants(self):
-        """Returns the C++ constants and type aliases of the subcell layout and the scheme, or
-        an empty list without a limiter."""
+        """Returns the C++ constants and type aliases of the subcell layout and the scheme, or an empty
+        list for an unlimited solver.
+        """
         if not self.subcell_limiter_is_enabled:
             return []
         scheme = self._subcell_limiter_scheme.subcell_scheme()
         return [
-            "static constexpr int  PatchSize                  = {};".format(
-                2 * self._order + 1
-            ),
-            "static constexpr int  NumberOfObservables        = {};".format(
-                self._subcell_limiter_number_of_dmp_observables
-            ),
-            "using Reconstruction         = {};".format(scheme.reconstruction),
-            "using FallbackReconstruction = {};".format(
-                scheme.fallback_reconstruction or "void"
-            ),
-            "using TimeIntegration        = {};".format(scheme.time_stepping),
+            f"static constexpr int  PatchSize                  = {2 * self._order + 1};",
+            f"static constexpr int  NumberOfObservables        = {self._subcell_limiter_number_of_dmp_observables};",
+            f"using Reconstruction         = {scheme.reconstruction};",
+            f"using FallbackReconstruction = {scheme.fallback_reconstruction or 'void'};",
+            f"using TimeIntegration        = {scheme.time_stepping};",
         ]
 
     def _subcell_limiter_arguments(self):
-        """Returns the constructor arguments of the limiter as C++ text, empty without one."""
+        """Returns the constructor arguments of the limiter as C++ text, or an empty text for an unlimited solver."""
         if not self.subcell_limiter_is_enabled:
             return ""
-        return "{}, {}".format(
-            repr(float(self._subcell_limiter_dmp_relaxation_parameter)),
-            repr(float(self._subcell_limiter_dmp_differences_scaling)),
-        )
+        return f"{repr(float(self._subcell_limiter_dmp_relaxation_parameter))}, {repr(float(self._subcell_limiter_dmp_differences_scaling))}"
 
     def _subcell_limiter_table_class(self):
         """Returns the projection tables of the limiter as an entry of the operator tables."""
@@ -150,7 +137,7 @@ class SubcellLimiting:
         return {
             "name": "SubcellProjection",
             "documentation": (
-                "1D projections between the nodes and the subcells of the limiter, flattened\n"
+                "Stores the 1D projections between the nodes and the subcells of the limiter, flattened\n"
                 "with the input node as the leading index."
             ),
             "tables": [
@@ -163,21 +150,21 @@ class SubcellLimiting:
                     "NodesToSubcells1D",
                     flatten(nodes_to_subcells),
                     """
-  Averaging operator from the nodal polynomial onto the subcells.
+  Returns the operator that averages the nodal polynomial over the subcells.
 """,
                 ),
                 table(
                     "SubcellsToNodes1D",
                     flatten(subcells_to_nodes),
                     """
-  Projection operator from the subcell averages onto the nodes. It keeps the cell mean.
+  Returns the operator that projects the subcell averages onto the nodes and keeps the cell mean.
 """,
                 ),
                 table(
                     "NodesToLobatto1D",
                     flatten(nodes_to_lobatto),
                     """
-  Evaluation operator of the nodal polynomial at the same number of Gauss-Lobatto nodes.
+  Returns the operator that evaluates the nodal polynomial at the same number of Gauss-Lobatto nodes.
 """,
                 ),
             ],

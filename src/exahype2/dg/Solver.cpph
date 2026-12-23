@@ -15,10 +15,6 @@
 #include "tarch/database/SnapshotDatabase.h"
 #include "tarch/la/Vector.h"
 
-/**
- * timeStepFactor is the CFL relaxation of an adaptive rule or the normalised time step size of
- * a fixed rule.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::Solver(
   const double                                     timeStepFactor,
@@ -48,10 +44,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::requestRefine
   );
 }
 
-/**
- * Allocates the operator tables, the pools and the exchanges. Every rank calls this at the same
- * time. The exchanges of every solver then take the same MPI tags.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -96,9 +88,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::allocate(
   measureMeshWidths(cellConnectivity);
 }
 
-/**
- * Writes the initial condition of Derived on the host into every cell and votes on the refinement.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -129,11 +118,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::initialise(
   voteOnRefinement(cellConnectivity, requests, parameters);
 }
 
-/**
- * Moves the solution into the slots of the new cell connectivity and measures the wave speeds of the
- * new grid. readValuesFromGlobalReduction() recomputes the time step size. The next time step fills
- * the face pools.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -213,9 +197,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   );
 }
 
-/**
- * Writes one snapshot with one plot point per node. Every rank calls this at the same time.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -237,9 +218,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
   plotFaces(cellConnectivity, format, outputDirectory, parameters);
 }
 
-/**
- * Frees every buffer and operator table.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::release() {
@@ -291,15 +269,11 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::openErrorMeas
 ) {
   static_assert(
     exahype2::terms::HasMeasuredUnknowns<Derived>,
-    "The error measurement of the solver expects an analytical solution and the unknowns to measure"
+    "Expected an analytical solution and a selection of measured unknowns for the error measurement"
   );
   _errorMeasurement.open(fileName, timeDeltaBetweenSnapshots);
 }
 
-/**
- * Records the error norms at the last time stamp of a run. The time loop calls it once after its
- * last time step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -350,18 +324,12 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedB
     );
 }
 
-/**
- * Returns the number of values of one cell, auxiliary variables included.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDOFs() const {
   return ValuesPerCell;
 }
 
-/**
- * Returns the number of cells the solver advances on this rank.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfCells(
@@ -370,9 +338,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfCe
   return getCellsOnHost(cellConnectivity).size;
 }
 
-/**
- * Returns the slots of the cells the solver advances, in device memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
@@ -385,9 +350,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
   }
 }
 
-/**
- * Returns the slots of the local or the remote cells the solver advances, in device memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
@@ -407,9 +369,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
   }
 }
 
-/**
- * Returns the slots of the cells the solver advances, in host memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCellsOnHost(
@@ -422,10 +381,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCellsOnHos
   }
 }
 
-/**
- * Returns the local or the remote interior, boundary and hanging faces beside a cell the solver
- * advances, in device memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getRiemannFaces(
@@ -445,10 +400,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getRiemannFac
   }
 }
 
-/**
- * Runs operation on the local or the remote level jumps from the coarsest level down. A solver with
- * a cell predicate runs it only on the level jumps whose coarse side the predicate owns.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename Operation>
 INLINE_METHOD void
@@ -471,10 +422,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::interpolateCo
   }
 }
 
-/**
- * Runs operation on the local or the remote level jumps from the finest level up. A solver with a
- * cell predicate runs it only on the level jumps whose coarse side the predicate owns.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename Operation>
 INLINE_METHOD void
@@ -497,28 +444,18 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::restrictFineF
   }
 }
 
-/**
- * Returns the solution pool if host code reads it. Otherwise returns its copy in _solutionOnHost.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD const typename exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::CellPool&
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::downloadSolution() {
   return std::as_const(_solution).download(_solutionOnHost);
 }
 
-/**
- * Returns the face state pool if host code reads it. Otherwise returns its copy in _faceStatesOnHost.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD const typename exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::StatePool&
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::downloadFaceStates() {
   return std::as_const(_faceStates).download(_faceStatesOnHost);
 }
 
-/**
- * Overwrites the face states with the solution, interpolates them across the level jumps and
- * writes the boundary states. Every rank calls this at the same time.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -563,10 +500,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSoluti
   );
 }
 
-/**
- * Overwrites the face states on the plane at position along normal with the solution and fills
- * both halves of every level jump on the plane. Every rank calls this at the same time.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSolutionOntoPlane(
@@ -616,9 +549,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSoluti
   _stateExchange.wait();
 }
 
-/**
- * Solves the Riemann problems on the local or the remote faces of getRiemannFaces().
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -646,10 +576,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::solveRiemannP
   );
 }
 
-/**
- * Advances the time stamp. An adaptive rule raises the wave speeds of this rank and
- * readValuesFromGlobalReduction() sets the next time step size. A fixed rule sets this size at once.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::closeTimeStep(
@@ -665,9 +591,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::closeTimeStep
   }
 }
 
-/**
- * Adds the mesh widths and the wave speeds of this rank to the reduction of the step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValuesToGlobalReduction(
@@ -676,11 +599,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValue
   _timeStepping.addLocalValuesToGlobalReduction(record);
 }
 
-/**
- * Reads the reduced mesh widths and wave speeds. Before the terminal time, new wave speeds set the
- * size of the next step. New mesh widths reset a fixed time step size once the time stepping has
- * started.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::readValuesFromGlobalReduction(
@@ -700,9 +618,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::readValuesFro
   }
 }
 
-/**
- * Records the error norms of the solution when a snapshot is due at the time stamp.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -734,10 +649,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::measureError(
   }
 }
 
-/**
- * Casts the refinement votes of the cells the solver advances. The first call after a regrid
- * returns at once.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -772,9 +683,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::voteOnRefinem
   }
 }
 
-/**
- * Plots the solution on the faces that plotsFace() of Derived selects.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -803,11 +711,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plotFaces(
   }
 }
 
-/**
- * Lists the cells the cell predicate owns and the Riemann faces beside them, the local entries
- * first. Marks the coarse face of every level jump whose coarse side the predicate owns. Only a solver
- * with a cell predicate lists cells and marks faces.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -870,10 +773,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::rebuildOwners
   }
 }
 
-/**
- * Passes the smallest and the largest cell width of this rank to the time stepping. The reduction
- * of the step reduces them over all ranks.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::measureMeshWidths(

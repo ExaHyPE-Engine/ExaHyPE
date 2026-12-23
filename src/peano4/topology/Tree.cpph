@@ -5,21 +5,22 @@
 #include "tarch/Assertions.h"
 #include "tarch/Termination.h"
 
-/**
- * Returns the number of cells along one axis of a grid level: The subdivision
- * factor of the active curve to the power of the level.
- */
 INLINE_METHOD int
 peano4::topology::getCellsPerAxis(const int level) {
   if (level < 0) {
-    tarch::terminateWithError("The grid level has to be non-negative");
+    tarch::terminateWithError(
+      "Terminated because the grid level is " + std::to_string(level) + ". Choose a non-negative grid level"
+    );
   }
 
   constexpr int SubdivisionFactor = peano4::sfc::ActiveCurve::SubdivisionFactor;
   int           result            = 1;
   for (int currentLevel = 0; currentLevel < level; currentLevel++) {
     if (result > std::numeric_limits<int>::max() / SubdivisionFactor) {
-      tarch::terminateWithError("The cells per axis of a grid level must fit into a 32-bit integer");
+      tarch::terminateWithError(
+        "Terminated because the number of cells per axis on grid level " + std::to_string(level)
+        + " exceeds the range of a 32-bit integer. Reduce the grid level"
+      );
     }
     result *= SubdivisionFactor;
   }
@@ -48,10 +49,6 @@ peano4::topology::Tree::getChild(const int cellIndex, const int linearisedChildP
   return _cells[cellIndex].childrenBlock + linearisedChildPosition;
 }
 
-/**
- * Packs a lattice position into one hash key with LatticeKeyBitsPerAxis bits per axis, enough for
- * every level the cell indices address.
- */
 INLINE_METHOD std::int64_t
 peano4::topology::Tree::serialiseLatticeKey(const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) {
   std::int64_t key = 0;
@@ -62,9 +59,6 @@ peano4::topology::Tree::serialiseLatticeKey(const tarch::la::Vector<DIMENSIONS, 
   return key;
 }
 
-/**
- * Returns the lattice position that serialiseLatticeKey() packs into latticeKey.
- */
 INLINE_METHOD tarch::la::Vector<DIMENSIONS, int>
 peano4::topology::Tree::deserialiseLatticeKey(const std::int64_t latticeKey) {
   constexpr std::int64_t             AxisMask = (std::int64_t{1} << LatticeKeyBitsPerAxis) - 1;
@@ -75,11 +69,6 @@ peano4::topology::Tree::deserialiseLatticeKey(const std::int64_t latticeKey) {
   return latticeIndex;
 }
 
-/**
- * Returns the index of the cell at the level and lattice position or -1 for an empty position.
- * The dense levels compute the index in closed form. The finer levels look it up in their lattice
- * map.
- */
 INLINE_METHOD int
 peano4::topology::Tree::getCellAt(const int level, const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) const {
   ASSERTION(level >= 0, level);
@@ -117,27 +106,17 @@ peano4::topology::Tree::getCellAt(const int level, const tarch::la::Vector<DIMEN
   return _cellLevelOffsets[level] + getInterleavedIndex(level, latticeIndex);
 }
 
-/**
- * Returns whether a level lies between the spawn level and the base depth of a partitioned rank.
- * The rank stores the entities of such a level block by block.
- */
 INLINE_METHOD bool
 peano4::topology::Tree::usesBlockLayout(const int level) const {
   return not _materialisesWholeDomain and level > _spawnLevel and level <= _depth;
 }
 
-/**
- * Returns the number of cells per axis of one spawn-level block on a block level.
- */
 INLINE_METHOD int
 peano4::topology::Tree::getCellsPerAxisOfBlock(const int level) const {
   ASSERTION(usesBlockLayout(level), level);
   return getCellsPerAxisOfLevel(level) / getCellsPerAxisOfLevel(_spawnLevel);
 }
 
-/**
- * Returns the slot of the materialised block at a spawn-level lattice position or -1.
- */
 INLINE_METHOD int
 peano4::topology::Tree::getBlockSlotAt(const tarch::la::Vector<DIMENSIONS, int>& blockLattice) const {
   const auto spawnCellIndex = static_cast<std::size_t>(getInterleavedIndex(_spawnLevel, blockLattice));
@@ -145,10 +124,6 @@ peano4::topology::Tree::getBlockSlotAt(const tarch::la::Vector<DIMENSIONS, int>&
   return _blockSlotOfSpawnCell[spawnCellIndex];
 }
 
-/**
- * Returns the digit interleave of a lattice position with one table read per axis. On a block level,
- * the position is relative to its block.
- */
 INLINE_METHOD int
 peano4::topology::Tree::getInterleavedIndex(const int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const {
   ASSERTION(
@@ -172,10 +147,6 @@ peano4::topology::Tree::getInterleavedIndex(const int level, const tarch::la::Ve
   return interleavedIndex;
 }
 
-/**
- * Returns the index of the vertex at the given level and canonical lattice position or -1 for an
- * empty position.
- */
 INLINE_METHOD int
 peano4::topology::Tree::getVertexAt(const int level, const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) const {
   ASSERTION(level >= 0, level);
@@ -187,7 +158,7 @@ peano4::topology::Tree::getVertexAt(const int level, const tarch::la::Vector<DIM
     return _sparseVertexIndexOfLattice[mapLevelIndex].find(serialiseLatticeKey(latticeIndex));
   }
   const int cellsPerAxisOnLevel = getCellsPerAxisOfLevel(level);
-  // The build stores a periodic vertex at its canonical position only. The query wraps too.
+  // Wraps the query to the canonical position, because the build stores a periodic vertex only there.
   tarch::la::Vector<DIMENSIONS, int> canonicalLattice(0);
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     ASSERTION(latticeIndex(axis) >= 0 and latticeIndex(axis) <= cellsPerAxisOnLevel, level, axis, latticeIndex(axis));
@@ -195,8 +166,8 @@ peano4::topology::Tree::getVertexAt(const int level, const tarch::la::Vector<DIM
       (_periodicBoundaries[axis] and latticeIndex(axis) == cellsPerAxisOnLevel) ? 0 : latticeIndex(axis);
   }
   if (usesBlockLayout(level)) {
-    // The lowest materialised block around a vertex on a block boundary owns the vertex. On a
-    // periodic axis, the last block is the lower neighbour of the first one.
+    // Searches the lowest materialised block around the vertex, because that block owns a vertex on a block boundary
+    // and on a periodic axis the last block is the lower neighbour of the first one.
     const int                          cellsPerAxisOfBlock = getCellsPerAxisOfBlock(level);
     const int                          blocksPerAxis       = getCellsPerAxisOfLevel(_spawnLevel);
     tarch::la::Vector<DIMENSIONS, int> upperBlock(0);
@@ -258,10 +229,6 @@ peano4::topology::Tree::getVertexAt(const int level, const tarch::la::Vector<DIM
   return _vertexLevelOffsets[level] + rowMajorIndex;
 }
 
-/**
- * Returns the index of the face with the given normal at the given level and canonical face lattice
- * position or -1 for an empty position.
- */
 INLINE_METHOD int
 peano4::topology::Tree::getFaceAt(
   const int                                 level,
@@ -278,7 +245,7 @@ peano4::topology::Tree::getFaceAt(
     return _sparseFaceIndexOfLattice[mapLevelIndex][normal].find(serialiseLatticeKey(faceLattice));
   }
   const int cellsPerAxisOnLevel = getCellsPerAxisOfLevel(level);
-  // The build stores a periodic face at its canonical position only. The query wraps too.
+  // Wraps the query to the canonical position, because the build stores a periodic face only there.
   tarch::la::Vector<DIMENSIONS, int> canonicalLattice(0);
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     ASSERTION(
@@ -293,8 +260,8 @@ peano4::topology::Tree::getFaceAt(
       : faceLattice(axis);
   }
   if (usesBlockLayout(level)) {
-    // The lower materialised block at a face on a block boundary of the normal axis owns the face.
-    // On a periodic axis, the last block is the lower neighbour of the first one.
+    // Searches the lower materialised block at the face, because that block owns a face on a block boundary of the
+    // normal axis and on a periodic axis the last block is the lower neighbour of the first one.
     const int                          cellsPerAxisOfBlock = getCellsPerAxisOfBlock(level);
     const int                          blocksPerAxis       = getCellsPerAxisOfLevel(_spawnLevel);
     tarch::la::Vector<DIMENSIONS, int> block(0);
@@ -417,9 +384,6 @@ peano4::topology::Tree::getTopologyNodeAt(
   return topologyNode;
 }
 
-/**
- * Returns the first rank whose curve interval intersects the cell.
- */
 INLINE_METHOD int
 peano4::topology::Tree::getOwnerOfCellAt(
   const int                                 level,
@@ -440,10 +404,6 @@ peano4::topology::Tree::getOwnerOfCellAt(
   return topologyNode < 0 ? _rank : _topologyNodes[topologyNode].firstOwner;
 }
 
-/**
- * Returns whether the rank owns a leaf below the cell. The ranks own contiguous intervals of the
- * curve. The range from the first to the last owner of the cell answers the query.
- */
 INLINE_METHOD bool
 peano4::topology::Tree::subtreeTouchesRank(const int cellIndex, const int rank) const {
   const auto& cell = getCell(cellIndex);
@@ -454,9 +414,6 @@ peano4::topology::Tree::subtreeTouchesRank(const int cellIndex, const int rank) 
   return rank >= _topologyNodes[topologyNode].firstOwner and rank <= _topologyNodes[topologyNode].lastOwner;
 }
 
-/**
- * Returns whether several ranks own leaves below the spawn-level block.
- */
 INLINE_METHOD bool
 peano4::topology::Tree::isSplitBlockAt(const tarch::la::Vector<DIMENSIONS, int>& blockLattice) const {
   if (_topologyNodes.empty()) {
@@ -476,10 +433,6 @@ peano4::topology::Tree::isVertexRefinedInPlan(
     and _buildFlagKeys[planLevel].find(serialiseLatticeKey(vertexLattice)) != peano4::grid::LatticeIndexMap::NoEntry;
 }
 
-/**
- * Returns whether this rank materialises the spawn-level block of the cell. A partitioned rank
- * materialises its own blocks and one ring of neighbour blocks.
- */
 INLINE_METHOD bool
 peano4::topology::Tree::isLocalBlockOfCell(
   const int                                 level,

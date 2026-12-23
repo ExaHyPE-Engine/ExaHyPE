@@ -6,9 +6,6 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Returns twice the non-negative value.
-   */
   template <typename Value>
   constexpr Value getTwiceTheNonNegative(const Value value) {
     ASSERTION(value >= Value{0}, value, tarch::la::Vector<2, int>(1));
@@ -16,7 +13,7 @@ namespace {
   }
 } // namespace
 
-UNIT_TEST("A constexpr function with an assertion on a vector parameter evaluates at compile time and at run time") {
+UNIT_TEST("A constexpr function whose assertion reports a vector evaluates at compile time and at run time") {
   GIVEN("The integer 21 and the double 1.5") {
     constexpr int    IntegerValue = 21;
     constexpr double DoubleValue  = 1.5;

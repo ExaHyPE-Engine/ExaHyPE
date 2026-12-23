@@ -1,15 +1,10 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-// The two functions decide whether a cell is troubled. They use the constants and the helper
-// functions of the solver file in this folder.
-
 TARGET_DECLARE
 namespace {
-  // A state with a pressure at or below this floor fails the admissibility test.
   constexpr double PressureFloor = 1.0e-12;
 
-  // The observables of the discrete maximum principle lie at these positions.
   constexpr int Density  = 0;
   constexpr int Velocity = 1;
   constexpr int Pressure = 1 + DIMENSIONS;
@@ -25,7 +20,6 @@ tutorials::exahype2::limiting::ADERDGSolver::isPhysicallyAdmissible(
 ) {
   constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
 
-  // The array stores consecutive states: The nodes or the subcells of a candidate, or one subcell.
   const double* state = Q;
   for (int stateNumber = 0; stateNumber < numberOfStates; ++stateNumber, state += NumberOfData) {
     for (int unknown = 0; unknown < NumberOfData; ++unknown) {

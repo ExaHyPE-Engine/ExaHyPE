@@ -11,11 +11,6 @@ namespace exahype2::dg::ader {
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The threads that run the predictor of one cell. A team of teamThreads threads runs groups
- * cells at once, threads threads per cell. hasCell is false on a thread whose group lies beyond the
- * last cell. Such a thread takes part in every barrier and computes nothing.
- */
 struct exahype2::dg::ader::TeamWorkers final {
   int                                   thread{0};
   int                                   threads{1};

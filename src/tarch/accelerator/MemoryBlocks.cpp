@@ -27,15 +27,15 @@ tarch::accelerator::MemoryBlocks::checkForMemoryLeaks() {
 
   if (not _memoryBlockTable.empty()) {
     LOG_WARNING(
-      "Rank " << tarch::mpi::Rank::getInstance().getRank() << " ends with " << _memoryBlockTable.size()
-              << " unfreed memory blocks"
+      "Detected " << _memoryBlockTable.size() << " unfreed memory blocks on rank "
+                  << tarch::mpi::Rank::getInstance().getRank() << " at the end of the run"
     );
   } else {
-    LOG_INFO("Did not detect any memory leaks on rank " << tarch::mpi::Rank::getInstance().getRank());
+    LOG_INFO("Freed all memory blocks on rank " << tarch::mpi::Rank::getInstance().getRank());
   }
 
   for (const auto& [memoryBlock, size] : _memoryBlockTable) {
-    LOG_DEBUG("Memory block at " << memoryBlock << " contains " << size << " bytes");
+    LOG_DEBUG("Found an unfreed memory block at " << memoryBlock << " with " << size << " bytes");
   }
 #endif
 }
@@ -43,7 +43,7 @@ tarch::accelerator::MemoryBlocks::checkForMemoryLeaks() {
 void
 tarch::accelerator::MemoryBlocks::bookmarkMemoryBlock(void* memoryBlock, std::size_t size) {
 #if PEANO_DEBUG
-  LOG_DEBUG("Bookmarked memory block at " << memoryBlock << " with " << size << " bytes");
+  LOG_DEBUG("Bookmarked the memory block at " << memoryBlock << " with " << size << " bytes");
   const std::scoped_lock lock(_memoryBlockMutex);
   _memoryBlockTable[memoryBlock] = size;
 #endif
@@ -55,24 +55,24 @@ tarch::accelerator::MemoryBlocks::removeMemoryBlock(void* memoryBlock) {
   const std::scoped_lock lock(_memoryBlockMutex);
   const auto             memoryBlockEntry = _memoryBlockTable.find(memoryBlock);
   if (memoryBlockEntry == _memoryBlockTable.end()) {
-    tarch::terminateWithError("The memory block table removes each registered block once only");
+    std::ostringstream message;
+    message << "Terminated because the program frees the unregistered memory block at " << memoryBlock;
+    tarch::terminateWithError(message.str());
   }
-  LOG_DEBUG("Removed memory block at " << memoryBlock);
+  LOG_DEBUG("Removed the memory block at " << memoryBlock);
   _memoryBlockTable.erase(memoryBlockEntry);
 #endif
 }
 
-/**
- * Returns the size of a bookmarked memory block, or zero outside a debug build. An unknown block
- * terminates a debug build.
- */
 std::size_t
 tarch::accelerator::MemoryBlocks::getSizeOfMemoryBlock(void* memoryBlock) const {
 #if PEANO_DEBUG
   const std::scoped_lock lock(_memoryBlockMutex);
   const auto             memoryBlockEntry = _memoryBlockTable.find(memoryBlock);
   if (memoryBlockEntry == _memoryBlockTable.end()) {
-    tarch::terminateWithError("The memory block table reports the size of registered blocks only");
+    std::ostringstream message;
+    message << "Terminated because the program queries the size of the unregistered memory block at " << memoryBlock;
+    tarch::terminateWithError(message.str());
   }
   return memoryBlockEntry->second;
 #else

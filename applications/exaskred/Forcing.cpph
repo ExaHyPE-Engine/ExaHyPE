@@ -4,9 +4,6 @@
 #include "tarch/Assertions.h"
 
 TARGET_DECLARE
-/**
- * Returns the Coriolis parameter of a sphere that rotates with angularVelocity at latitudeInDegrees.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::forcing::getCoriolisParameterOnSphere(
   const double latitudeInDegrees,
@@ -16,9 +13,6 @@ applications::exahype2::exaskred::forcing::getCoriolisParameterOnSphere(
   return 2.0 * angularVelocity * std::sin(std::numbers::pi_v<double> * latitudeInDegrees / 180.0);
 }
 
-/**
- * Returns the Manning bed drag as the rate that multiplies the momentum.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::forcing::getManningFriction(
   const double waterHeight,

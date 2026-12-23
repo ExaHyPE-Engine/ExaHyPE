@@ -1,5 +1,7 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the coloured terminal log of the code generation."""
+
 import logging
 import sys
 

@@ -4,14 +4,14 @@ import argparse
 import os
 import sys
 
-import CurvilinearElastic
+import curvilinear_elastic
 
 import exahype2
 
 sys.path.insert(0, os.path.abspath(".."))
-import Scenario
+import scenario
 
-available_scenarios = {"LOH1": Scenario.LOH1(), "Zugspitze": Scenario.Zugspitze()}
+available_scenarios = {"LOH1": scenario.LOH1(), "Zugspitze": scenario.Zugspitze()}
 
 
 def parse_arguments():
@@ -20,7 +20,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="show this help message and continue with project help",
+        help="Shows this help message and continues with the project help",
     )
     parser.add_argument(
         "-s", "--scenario", choices=available_scenarios.keys(), default="LOH1"
@@ -48,7 +48,7 @@ my_scenario.generate_required_files()
 
 project = exahype2.Project(
     ["applications", "exahype2", "exaseis"],
-    "curvi",
+    "Curvilinear",
     dimensions=3,
     offset=my_scenario.domain_offset,
     size=my_scenario.domain_size,
@@ -60,7 +60,10 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The curvilinear ExaSeis application is three-dimensional")
+    raise ValueError(
+        "Terminated because the curvilinear ExaSeis application runs in 3D and the value of "
+        f"--dimensions is {project.dimensions}. Pass --dimensions 3"
+    )
 
 theSolver = exahype2.dg.ader.Solver(
     name="ElasticSolver",
@@ -83,33 +86,35 @@ theSolver = exahype2.dg.ader.Solver(
 )
 
 theSolver.set_pde_terms(
-    initial_condition=CurvilinearElastic.initial(my_scenario.initial_conditions()),
-    boundary_conditions=CurvilinearElastic.boundary(),
-    max_eigenvalue=CurvilinearElastic.eigenvalue(),
-    refinement_criterion=CurvilinearElastic.refinement_criterion(),
-    flux=CurvilinearElastic.flux(),
-    ncp=CurvilinearElastic.ncp(),
-    material_parameters=CurvilinearElastic.multiplyMaterialParameterMatrix(),
-    riemann_solver=CurvilinearElastic.riemann_solver(),
+    initial_condition=curvilinear_elastic.initial(my_scenario.initial_conditions()),
+    boundary_conditions=curvilinear_elastic.boundary(),
+    max_eigenvalue=curvilinear_elastic.eigenvalue(),
+    refinement_criterion=curvilinear_elastic.refinement_criterion(),
+    flux=curvilinear_elastic.flux(),
+    ncp=curvilinear_elastic.ncp(),
+    material_parameters=curvilinear_elastic.multiplyMaterialParameterMatrix(),
+    riemann_solver=curvilinear_elastic.riemann_solver(),
     point_source=my_scenario.point_source(),
     point_source_locations=my_scenario.init_point_source(),
 )
 
-theSolver.add_declarations(CurvilinearElastic.abstractDeclarations())
-theSolver.add_definitions(CurvilinearElastic.abstractUserDefinitions())
+theSolver.add_declarations(curvilinear_elastic.abstractDeclarations())
+theSolver.add_definitions(curvilinear_elastic.abstractUserDefinitions())
 theSolver.on_start_grid_initialisation(
-    CurvilinearElastic.init_grid_step_implementation(my_scenario.domain_perturbations())
+    curvilinear_elastic.init_grid_step_implementation(
+        my_scenario.domain_perturbations()
+    )
 )
-theSolver.add_includes(*CurvilinearElastic.userIncludes())
+theSolver.add_includes(*curvilinear_elastic.userIncludes())
 
 project.add_solver(theSolver)
 project.output.makefile.add_include_directory("../../..")
 
 if args.use_tracers:
-    # invertProjection maps the physical tracer coordinates to mesh positions.
     tracer_particles = project.add_tracer(
         name="Tracer", particle_attributes=theSolver.state.unknowns
     )
+    # Inverts the curvilinear mapping, because the solver reads the tracers at mesh positions.
     tracer_particles.insert_by_coordinates(
         my_scenario.tracer_coordinates, transform="invertProjection"
     )

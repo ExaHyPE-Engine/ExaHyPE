@@ -13,7 +13,7 @@ namespace tarch::accelerator {
   TARGET_DECLARE
   inline GPU_CALLABLE_METHOD void abort(const char* message) {
 #if defined(__SPIR__)
-    // The Intel compiler rejects printf("%s", message) in device code. Its device printf prints only string literals.
+    // Reports the message through a failed assertion, because the device code of Intel prints only string literals.
     COMPILE_IF_ON_DEVICE(__assert_fail(message, __FILE__, __LINE__, __func__);)
 #else
     COMPILE_IF_ON_DEVICE(printf("%s", message); __builtin_trap();)

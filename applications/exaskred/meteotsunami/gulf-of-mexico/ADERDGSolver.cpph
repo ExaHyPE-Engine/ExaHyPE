@@ -29,8 +29,8 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   }
   const double sampled = bathymetrySampler.sampleBilinear("bathymetry", rasterPosition);
 
-  // The raster marks unsurveyed cells with a fill value below any real sea floor. These cells
-  // become open ocean of the reference depth.
+  // Treats a value below the deepest sea floor as open ocean of the reference depth, because the raster marks
+  // unsurveyed cells with such a fill value.
   const double referenceDepth = parameters.referenceOceanDepth;
   const bool   surveyed       = std::isfinite(sampled) and sampled >= -parameters.deepestSeaFloor;
   const double bathymetry     = surveyed ? sampled : -referenceDepth;
@@ -139,9 +139,6 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
   );
 }
 
-/**
- * Writes the rotation, the bed drag and the atmospheric pressure gradient into S.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   const double* const NOALIAS                                   Q,
@@ -160,8 +157,6 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
     return;
   }
 
-  // The raster uses this projection. Its inverse maps the mesh coordinates to geographic
-  // coordinates.
   const applications::exahype2::exaskred::projection::AlbersEqualArea projection{
     .referenceLongitude     = parameters.projectionCentralMeridian,
     .referenceLatitude      = parameters.projectionOriginLatitude,
@@ -185,8 +180,6 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
     minimumWaterHeight
   );
 
-  // The storm centre moves at a fixed speed along the straight line between the two projected
-  // track points. The disturbance moves rigidly with it.
   const auto   trackStart = projection.forward(parameters.trackStartLongitude, parameters.trackStartLatitude);
   const auto   trackEnd   = projection.forward(parameters.trackEndLongitude, parameters.trackEndLatitude);
   const double runX       = trackEnd.first - trackStart.first;
@@ -196,9 +189,6 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   const auto   centre  = projection.inverse(trackStart.first + travelled * runX, trackStart.second + travelled * runY);
   const double bearing = std::atan2(runY, runX);
 
-  // The anomaly is a Gaussian times the along-track offset in a frame that travels with the storm
-  // and turns with its track. Both maps are linear in the geographic offsets. Only the inverse
-  // Jacobian of the projection reads the shape of the earth.
   const double bearingSine     = std::sin(bearing);
   const double bearingCosine   = std::cos(bearing);
   const double convergence     = std::cos(centre.second * std::numbers::pi_v<double> / 180.0);
@@ -267,11 +257,6 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   );
 }
 
-/**
- * Returns false at the boundaries and over the shelf and the coast. A cell there switches to the
- * subcell scheme before its water column thins. The augmented Riemann solver of that scheme
- * supports wetting and drying.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                  Q,
@@ -289,8 +274,8 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
     >(Q, minimumWaterHeight);
   }
 
-  // A boundary condition is not a solution of the equations. Beyond the survey, the bed continues
-  // its rim at a constant depth.
+  // Rejects the cells at the boundaries of the domain and of the survey, because a boundary condition does not solve
+  // the equations and the bed beyond the survey continues its rim at a constant depth.
   const auto& rasterOffset = parameters.bathymetryOffset;
   const auto& rasterSize   = parameters.bathymetrySize;
   for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
@@ -321,7 +306,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
 ) {
   static_assert(
     NumberOfObservables <= NumberOfUnknowns,
-    "ExaSkred supports a number_of_dmp_observables up to the number of unknowns only"
+    "Expected at most as many observables for the discrete maximum principle as unknowns of the solver"
   );
   for (int observable = 0; observable < NumberOfObservables; observable++) {
     observables[observable] = Q[observable];

@@ -6,9 +6,6 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Returns the double that rank adds. Even ranks add negative and odd ranks add positive values.
-   */
   double getDoubleOfRank(const int rank) { return rank % 2 == 0 ? -1.5 - rank : 0.25 * rank; }
 } // namespace
 

@@ -36,11 +36,6 @@ namespace peano4::communication {
 } // namespace peano4::communication
 
 TARGET_DECLARE
-/**
- * Writes the values that the transfer prepares from the parents of the prolongations. Work item w
- * writes the item w % Transfer::PreparationItemsPerChunk of the prolongation
- * e = w / Transfer::PreparationItemsPerChunk at prepared + e * Transfer::PreparedValuesPerChunk.
- */
 template <typename Transfer>
 struct peano4::communication::PrepareProlongations final {
   const peano4::Prolongation* prolongations{nullptr};
@@ -50,11 +45,6 @@ struct peano4::communication::PrepareProlongations final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int workItem) const;
 };
 
-/**
- * Writes the values that the transfer prepares from the children of the restrictions. Work item w
- * writes the item w % Transfer::PreparationItemsPerChunk of the restriction
- * e = w / Transfer::PreparationItemsPerChunk at prepared + e * Transfer::PreparedValuesPerChunk.
- */
 template <typename Transfer>
 struct peano4::communication::PrepareRestrictions final {
   const peano4::Restriction* restrictions{nullptr};
@@ -64,12 +54,6 @@ struct peano4::communication::PrepareRestrictions final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int workItem) const;
 };
 
-/**
- * Writes the values that the transfer prepares from the parent or the children of the sent cells.
- * Work item w writes the item w % Transfer::PreparationItemsPerChunk of the sent cell
- * e = w / Transfer::PreparationItemsPerChunk at prepared + e * Transfer::PreparedValuesPerChunk.
- * Only the work items of sent cells write values.
- */
 template <typename Transfer>
 struct peano4::communication::PrepareSentCells final {
   const peano4::TransferredCell* cells{nullptr};
@@ -79,12 +63,6 @@ struct peano4::communication::PrepareSentCells final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int workItem) const;
 };
 
-/**
- * Fills the chunks of the children from the chunks of their parents. Work item w fills the item
- * w % Transfer::WorkItemsPerChunk of the child of the prolongation
- * e = w / Transfer::WorkItemsPerChunk. The transfer reads the prepared values of e at
- * prepared + e * Transfer::PreparedValuesPerChunk.
- */
 template <typename T, typename Transfer>
 struct peano4::communication::ProlongChunks final {
   const peano4::Prolongation*                             prolongations{nullptr};
@@ -95,12 +73,6 @@ struct peano4::communication::ProlongChunks final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int workItem) const;
 };
 
-/**
- * Fills the chunks of the parents from the chunks of their children. Work item w fills the item
- * w % Transfer::WorkItemsPerChunk of the parent of the restriction
- * e = w / Transfer::WorkItemsPerChunk. The transfer reads the prepared values of e at
- * prepared + e * Transfer::PreparedValuesPerChunk.
- */
 template <typename T, typename Transfer>
 struct peano4::communication::RestrictChunks final {
   const peano4::Restriction*                              restrictions{nullptr};
@@ -111,11 +83,6 @@ struct peano4::communication::RestrictChunks final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int workItem) const;
 };
 
-/**
- * Writes the chunks of the sent cells into the send buffer. Work item w writes the item
- * w % Transfer::WorkItemsPerChunk of the sent cell e = w / Transfer::WorkItemsPerChunk. The
- * transfer reads the prepared values of e at prepared + e * Transfer::PreparedValuesPerChunk.
- */
 template <typename T, typename Transfer>
 struct peano4::communication::GatherChunks final {
   const peano4::TransferredCell* cells{nullptr};
@@ -127,9 +94,6 @@ struct peano4::communication::GatherChunks final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int workItem) const;
 };
 
-/**
- * Copies one received element into the slot of its cell.
- */
 template <typename T>
 struct peano4::communication::ScatterChunks final {
   const int*                                              slots{nullptr};

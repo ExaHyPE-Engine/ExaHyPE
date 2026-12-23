@@ -6,17 +6,13 @@
 #include "tarch/Termination.h"
 #include "tarch/instrumentation/Info.h"
 
-/**
- * Appends the coordinates in filename, multiplied by scale. Every non-empty line contains exactly
- * DIMENSIONS values.
- */
 void
 exahype2::particles::FileReader::readDatFile(const std::string& filename, const double scale) {
   ASSERTION(not filename.empty());
   ASSERTION(std::isfinite(scale), scale);
   std::fstream input(filename, std::ios::in);
   if (not input) {
-    tarch::terminateWithError("The particle reader cannot open the file '" + filename + "'");
+    tarch::terminateWithError("Terminated because the file '" + filename + "' cannot be opened");
   }
 
   std::string line;
@@ -31,8 +27,8 @@ exahype2::particles::FileReader::readDatFile(const std::string& filename, const 
     for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
       if (not(currentLine >> newEntry(dimension))) {
         tarch::terminateWithError(
-          "Line " + std::to_string(lineNumber) + " of the particle file expects " + std::to_string(DIMENSIONS)
-          + " coordinates"
+          "Terminated because line " + std::to_string(lineNumber) + " of the file '" + filename + "' contains '" + line
+          + "'. Write " + std::to_string(DIMENSIONS) + " numbers per line, one coordinate per axis"
         );
       }
       newEntry(dimension) *= scale;
@@ -41,13 +37,13 @@ exahype2::particles::FileReader::readDatFile(const std::string& filename, const 
     std::string trailingValue;
     if (currentLine >> trailingValue) {
       tarch::terminateWithError(
-        "Line " + std::to_string(lineNumber) + " of the particle file expects " + std::to_string(DIMENSIONS)
-        + " coordinates"
+        "Terminated because line " + std::to_string(lineNumber) + " of the file '" + filename + "' contains '" + line
+        + "'. Write " + std::to_string(DIMENSIONS) + " numbers per line, one coordinate per axis"
       );
     }
     _data.push_back(newEntry);
   }
-  LOG_INFO("Read " << _data.size() << " particle positions from file " << filename);
+  LOG_INFO("Read " << _data.size() << " particle positions from the file '" << filename << "'");
 }
 
 bool
@@ -55,10 +51,6 @@ exahype2::particles::FileReader::empty() const {
   return _data.empty();
 }
 
-/**
- * Returns the coordinates inside the closed voxel of centre x and width h, and erases them from the
- * reader if remove is set.
- */
 std::list<tarch::la::Vector<DIMENSIONS, double>>
 exahype2::particles::FileReader::getParticlesWithinVoxel(
   const tarch::la::Vector<DIMENSIONS, double>& x,

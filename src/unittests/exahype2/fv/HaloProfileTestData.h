@@ -15,9 +15,6 @@ namespace exahype2::fv::unittests {
 } // namespace exahype2::fv::unittests
 
 TARGET_DECLARE
-/**
- * The patch and halo extents of the transfer tests.
- */
 struct exahype2::fv::unittests::HaloProfileSetup final {
   static constexpr int DOFsPerAxis       = 3;
   static constexpr int HaloSize          = 2;

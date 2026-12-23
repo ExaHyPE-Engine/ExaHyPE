@@ -17,10 +17,6 @@
 #include "tarch/mpi/Rank.h"
 #include "tarch/mpi/ReductionRecord.h"
 
-/**
- * Returns the CFL factor of the ADER-DG scheme of the given polynomial order. The factors up to
- * order 4 stem from the von Neumann analysis of Dumbser, Balsara, Toro and Munz (2008).
- */
 INLINE_METHOD constexpr double
 exahype2::dg::ader::getCFLFactor(const int order) {
   /*static*/ constexpr double Factors[] = {
@@ -51,14 +47,10 @@ INLINE_METHOD exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePreci
   const std::vector<exahype2::plotter::DataField>& plottedFields
 ) :
   Base(timeStepFactor, name, plottedFields) {
-  static_assert(not HasLimiter, "The solver with a limiter expects the relaxation parameters of the limiter");
-  static_assert(Derived::DGOrder >= 0 and Derived::DGOrder < 16, "The ADER-DG solver supports the orders 0 to 15 only");
+  static_assert(not HasLimiter, "Expected the relaxation parameters of the limiter for a solver with a limiter");
+  static_assert(Derived::DGOrder >= 0 and Derived::DGOrder < 16, "Expected an ADER-DG order from 0 to 15");
 }
 
-/**
- * relaxationParameter and differencesScaling widen the range of the discrete maximum
- * principle of the limiter.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::Solver(
   const double                                     timeStepFactor,
@@ -69,8 +61,8 @@ INLINE_METHOD exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePreci
 ) :
   Base(timeStepFactor, name, plottedFields),
   _limiter(std::in_place, relaxationParameter, differencesScaling) {
-  static_assert(HasLimiter, "Only a solver with a limiter takes relaxation parameters");
-  static_assert(Derived::DGOrder >= 0 and Derived::DGOrder < 16, "The ADER-DG solver supports the orders 0 to 15 only");
+  static_assert(HasLimiter, "Expected relaxation parameters only for a solver with a limiter");
+  static_assert(Derived::DGOrder >= 0 and Derived::DGOrder < 16, "Expected an ADER-DG order from 0 to 15");
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
@@ -125,10 +117,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   return result;
 }
 
-/**
- * Writes the initial condition into every cell and, with a limiter, into every subgrid.
- * initPointSourceLocations() runs after the initial condition.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -141,7 +129,7 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   if constexpr (Derived::NumberOfPointSources > 0) {
     static_assert(
       exahype2::terms::HasPointSourceLocations<Derived, Derived::NumberOfPointSources>,
-      "The point sources of the solver expect their locations"
+      "Expected the locations of the point sources of the solver"
     );
     double locations[Derived::NumberOfPointSources][DIMENSIONS];
     Derived::initPointSourceLocations(locations, parameters);
@@ -157,11 +145,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   }
 }
 
-/**
- * Advances every cell by the time step size that the previous time step proposed. The ranks
- * exchange the face halves while the local cells predict and the restricted fluxes while the local
- * cells correct. A solver with a coupling partner runs the time steps of both solvers.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -223,10 +206,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   this->voteOnRefinement(cellConnectivity, requests, parameters);
 }
 
-/**
- * Returns the number of cells on all ranks that the limiter marked as troubled in the time step of
- * the last adopted reduction, or zero without a limiter.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD int
 exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::getNumberOfTroubledCells() const {
@@ -237,11 +216,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   }
 }
 
-/**
- * Couples this solver with partner across the faces between their cells. Every time step of this
- * solver then advances both solvers with the smaller time step size. fromPartnerMatrix and
- * toPartnerMatrix store the input node as the major index.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename Partner>
 INLINE_METHOD void
@@ -252,9 +226,12 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
 ) {
   static_assert(
     exahype2::terms::HasCellPredicate<Derived> and exahype2::terms::HasCellPredicate<typename Partner::DerivedType>,
-    "Each coupled solver expects its cells through restrict_to_cells"
+    "Expected a test that selects the cells of each coupled solver"
   );
-  static_assert(Partner::NumberOfData == NumberOfData, "Coupled solvers store the same number of values per node");
+  static_assert(
+    Partner::NumberOfData == NumberOfData,
+    "Expected the same number of values per node in coupled solvers"
+  );
   ASSERTION(not _drivenByPartner and not _coupledTimeStep);
   setCouplingMatrix(fromPartnerMatrix);
   partner.setCouplingMatrix(toPartnerMatrix);
@@ -356,9 +333,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   };
 }
 
-/**
- * Stores the matrix that maps the partner's face nodes onto this solver's face nodes.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD void
 exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::setCouplingMatrix(
@@ -379,10 +353,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   _drivenByPartner = true;
 }
 
-/**
- * Copies the partner's face states and fluxes on the local or the remote coupling faces into the
- * partner's halves in this solver's pools.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename Partner>
 INLINE_METHOD void
@@ -416,11 +386,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   );
 }
 
-/**
- * Lists every interior face between a cell this solver owns and a cell it does not own, the local
- * faces first. The far cell of an exchanged face is the owned cell mirrored across the face. A
- * coupling face on a level jump is a fatal error.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -464,8 +429,9 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
         }
         if (kind != peano4::FaceKind::Interior) {
           tarch::terminateWithError(
-            "The coupling face " + toString(cellConnectivity.getFaceLattice(face)) + " on level "
-            + std::to_string(cellConnectivity.getFaceLevel(face)) + " must lie away from level jumps"
+            "Terminated because the coupling face " + toString(cellConnectivity.getFaceLattice(face)) + " on level "
+            + std::to_string(cellConnectivity.getFaceLevel(face))
+            + " lies on a level jump. Move the coupling face away from level jumps"
           );
         }
         couplingFaces.push_back(face);
@@ -480,9 +446,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   }
 }
 
-/**
- * Moves the solution and, with a limiter, the statuses and the subgrids through the regrid.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -500,10 +463,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   reservePredictorScratch(cellConnectivity);
 }
 
-/**
- * Writes one snapshot. With a limiter, every plot cell stores its status. A limited cell plots at
- * every node the subcell that contains the node.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -532,9 +491,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   }
 }
 
-/**
- * Returns the time step size of the CFL condition of the ADER-DG scheme on the scaled wave speed.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD double
 exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::getTimeStepSizeFromCFL() const {
@@ -545,9 +501,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   }
 }
 
-/**
- * Returns the normalised fraction of the admissible mesh width a fixed rule advances by.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD double
 exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::getFixedTimeStepSize() const {
@@ -589,12 +542,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   };
 }
 
-/**
- * Runs the space-time predictor of the local or the remote cells. A solver with a limiter marks
- * every cell whose Picard iteration diverges or stops at its sweep limit for the limiter. A solver
- * without a limiter terminates the run on a diverged cell and continues an unconverged cell with
- * the last iterate.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -617,7 +564,7 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
     if (counts.divergedCells > 0) {
       ASSERTION(counts.firstDivergedCell >= 0, counts.firstDivergedCell, counts.divergedCells);
       std::ostringstream message;
-      message << "The space-time predictor diverges at t = " << this->_timeStepping.getTimeStamp()
+      message << "Terminated because the space-time predictor diverges at t = " << this->_timeStepping.getTimeStamp()
               << " in the cell with the centre " << toString(cellConnectivity.getCellCentre(counts.firstDivergedCell))
               << " (diverged cells on this rank: " << counts.divergedCells
               << "). Add a subcell limiter to the solver or lower its time step factor";
@@ -628,10 +575,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   _unconvergedPredictions += counts.unconvergedCells;
 }
 
-/**
- * Adds the values of the base solver and of the limiter and the unconverged predictions of this rank
- * since the last reduction to record.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD void
 exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::addLocalValuesToGlobalReduction(
@@ -648,11 +591,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   }
 }
 
-/**
- * Reads the reduced values of the base solver and of the limiter. The global master warns when the
- * Picard iteration of any cell stopped at its sweep limit since the last reduction. With a limiter,
- * the predictor marks these cells in divergenceMarks and counts zero cells.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD void
 exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::readValuesFromGlobalReduction(
@@ -666,18 +604,14 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
     const auto globalPredictions = record.getSum(_unconvergedPredictionsSlot);
     if (globalPredictions > 0 and tarch::mpi::Rank::getInstance().isGlobalMaster()) {
       LOG_WARNING(
-        "The Picard iteration of " << globalPredictions
-                                   << " cells reaches its sweep limit at t = " << this->_timeStepping.getTimeStamp()
-                                   << " before it converges. The cells continue with the last iterate"
+        "Detected "
+        << globalPredictions << " cells at t = " << this->_timeStepping.getTimeStamp()
+        << " whose Picard iteration reached the sweep limit before convergence. The run proceeds with the last iterate"
       );
     }
   }
 }
 
-/**
- * Runs the predictor kernel and returns the numbers of the diverged and the unconverged cells.
- * With a limiter, the kernel marks these cells in divergenceMarks and returns zero counts.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename DivergenceMarks, typename RuntimeParameters>
 INLINE_METHOD exahype2::dg::ader::PredictionCounts
@@ -718,10 +652,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   return counts;
 }
 
-/**
- * Interpolates the face halves that the predictor writes across the local or the remote level
- * jumps. A predictor without face fluxes writes the state halves only.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 INLINE_METHOD void
 exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::interpolatePredictedHalves(
@@ -747,10 +677,6 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   }
 }
 
-/**
- * Adds the face integrals of the local or the remote cells to their solution and returns the
- * wave-speed maxima of the updated solution. With a limiter, the maxima are zero.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 template <typename RuntimeParameters>
 INLINE_METHOD exahype2::dg::MaxEigenvalueStatistics

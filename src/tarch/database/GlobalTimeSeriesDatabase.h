@@ -8,6 +8,9 @@ namespace tarch::database {
   class GlobalTimeSeriesDatabase;
 } // namespace tarch::database
 
+/**
+ * Records global values over time and writes them into a CSV file with one row per snapshot.
+ */
 class tarch::database::GlobalTimeSeriesDatabase final : public tarch::database::SnapshotDatabase {
 public:
   explicit GlobalTimeSeriesDatabase(double timeDelta = 0.0);

@@ -10,7 +10,8 @@ namespace {
   constexpr double NumericalZero{1e-10};
 
   /**
-   * A rank without a fault adds this value to the minimum reduction of the fault bits.
+   * Marks a rank with a physical eigenvalue by the largest bits, so the minimum reduction of the fault bits returns
+   * the bits of a rank with a fault.
    */
   constexpr std::uint64_t NoFaultBits = std::numeric_limits<std::uint64_t>::max();
 
@@ -88,10 +89,6 @@ exahype2::TimeStepping::raiseMaxScaledEigenvalue(const double eigenvalue) {
   _maxEigenvaluesRaised = true;
 }
 
-/**
- * Stores the mesh width extrema of the cells of this rank. readValuesFromGlobalReduction() reads
- * their extrema over all ranks.
- */
 void
 exahype2::TimeStepping::setLocalMeshWidths(const double localMinimum, const double localMaximum) {
   ASSERTION(localMinimum > 0.0, localMinimum);
@@ -101,10 +98,6 @@ exahype2::TimeStepping::setLocalMeshWidths(const double localMinimum, const doub
   _localMeshWidthsSet = true;
 }
 
-/**
- * Adds the mesh widths and the eigenvalue maxima of this rank to record. A negative or non-finite
- * maximum also adds its bit pattern to a minimum. Every rank then reads the same fault.
- */
 void
 exahype2::TimeStepping::addLocalValuesToGlobalReduction(tarch::mpi::ReductionRecord& record) {
   const bool eigenvalueIsPhysical = exahype2::MaxEigenvalueReduction::isPhysicalValue(_maxEigenvalueOfThisStep);
@@ -125,11 +118,6 @@ exahype2::TimeStepping::addLocalValuesToGlobalReduction(tarch::mpi::ReductionRec
   _firstFaultSlot          = record.addMinima(faults);
 }
 
-/**
- * Reads the mesh widths and the eigenvalue maxima of all ranks from record after its allreduce.
- * Each set of values changes only if some rank set it since its previous
- * addLocalValuesToGlobalReduction(). A fault of one rank overwrites the maximum on every rank.
- */
 void
 exahype2::TimeStepping::readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record) {
   _hasNewMaxEigenvalues = record.getMaximum(_firstFlagSlot) != 0U;
@@ -176,10 +164,6 @@ exahype2::TimeStepping::advanceTimeStamp(const double timeStepSize) {
   _timeStepSizeOfLastStep = timeStepSize;
 }
 
-/**
- * Stores timeStepSizeFromCFL as the size of the next step. The terminal time clips this size. A
- * size that is not finite or not above NumericalZero enters the next step unclipped.
- */
 void
 exahype2::TimeStepping::setAdmissibleTimeStepSize(const double timeStepSizeFromCFL) {
   ASSERTION(_rule == Rule::Adaptive);
@@ -195,8 +179,8 @@ exahype2::TimeStepping::setAdmissibleTimeStepSize(const double timeStepSizeFromC
   }
   const double timeStepSizeToTerminalTime = _limits.terminalTime - _timeStamp;
   ASSERTION(std::isfinite(timeStepSizeToTerminalTime), timeStepSizeToTerminalTime, _timeStamp);
-  // A step size within rounding of the remaining time grows to the remaining time. This step ends
-  // the run at the terminal time.
+  // Grows a step size within rounding of the remaining time to the remaining time, so the step ends the run at the
+  // terminal time.
   const double terminalTimeTolerance = NumericalZero * std::max(1.0, std::abs(_limits.terminalTime));
   if (timeStepSizeToTerminalTime - timeStepSizeFromCFL <= terminalTimeTolerance) {
     _admissibleTimeStepSizeOfNextStep = timeStepSizeToTerminalTime;

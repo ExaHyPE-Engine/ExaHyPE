@@ -40,10 +40,6 @@ namespace {
   constexpr int HaloValuesPerFace = Scheme::HaloValuesPerFace;
   constexpr int HaloValuesPerCell = peano4::FacesPerCell * HaloValuesPerFace;
 
-  /**
-   * The stub solver whose initial condition writes the centre and the size of a subcell into its first values and
-   * counts the visits of the subcell in its last value.
-   */
   struct SamplingStubSolver final : exahype2::dg::limiting::unittests::StubSolver {
     static constexpr int NumberOfAuxiliaryVariables = 2 * DIMENSIONS;
 
@@ -62,10 +58,6 @@ namespace {
     }
   };
 
-  /**
-   * The stub solver with a subcell Riemann solver that takes the unknown of the left state as the flux on both sides
-   * of a face.
-   */
   struct UpwindStubSolver final : exahype2::dg::limiting::unittests::StubSolver {
     static INLINE_METHOD GPU_CALLABLE_METHOD double solveSubcellRiemannProblem(
       const double* const                                           QL,
@@ -119,9 +111,6 @@ namespace {
     return halo;
   }
 
-  /**
-   * Returns the number of entries of values within the tolerance of value.
-   */
   int getNumberOfEntriesNear(const double* const values, const int count, const double value) {
     int result = 0;
     for (int entry = 0; entry < count; entry++) {
@@ -637,7 +626,7 @@ UNIT_TEST(
           subgridUnknownsOnFace[face]  = getNumberOfEntriesNear(haloHalves[faceNumber], HaloValuesPerFace, 5.0);
         }
 
-        THEN("The subgrid stays and every face receives the values of the subgrid only") {
+        THEN("The subgrid stays and every face receives only the values of the subgrid") {
           VALIDATE_NUMERICAL_BUFFERS_EQUALS(subcells, getConstantSubgrid(5.0, 0.125));
           for (std::size_t face = 0; face < previousUnknownsOnFace.size(); face++) {
             VALIDATE_EQUALS(previousUnknownsOnFace[face], 0, face);

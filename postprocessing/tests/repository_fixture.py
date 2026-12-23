@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import os
 import subprocess
 import sys
@@ -8,16 +7,12 @@ import tempfile
 
 import postprocessing
 
-# The directory that contains the postprocessing package. A script of the package runs from it
-# with -m.
 PACKAGE_PARENT = os.path.dirname(
     os.path.dirname(os.path.abspath(postprocessing.__file__))
 )
 
 
 class TemporaryRepository:
-    """A temporary directory with a clang-format style file that marks a repository root."""
-
     def __init__(self):
         self._directory = tempfile.TemporaryDirectory()
         self.root = self._directory.name
@@ -35,7 +30,6 @@ class TemporaryRepository:
             return file.read()
 
     def run(self, module, *arguments):
-        """Runs a script of the package on the repository and returns the completed process."""
         search_path = [
             PACKAGE_PARENT,
             *filter(None, os.environ.get("PYTHONPATH", "").split(os.pathsep)),

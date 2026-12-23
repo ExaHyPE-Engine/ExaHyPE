@@ -38,9 +38,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Slots of one reduction record, in three contiguous segments of sums, minima and maxima.
-   */
   enum SumSlot {
     SumOfCells,
     SumOfRefinedCells,
@@ -98,10 +95,6 @@ namespace {
     return value + entry.suffix + (entry.detail.empty() ? "" : "  (" + entry.detail + ")");
   }
 
-  /**
-   * Renders every non-empty row under its section title. The free memory joins the line of the
-   * resident memory if both are non-empty.
-   */
   std::vector<std::string> renderRows(const std::array<std::string, exahype2::runner::GridSnapshot::RowCount>& texts) {
     using GridSnapshot = exahype2::runner::GridSnapshot;
     const bool joinFree =
@@ -137,31 +130,18 @@ exahype2::runner::getGlobalStatistics() {
   return instance;
 }
 
-/**
- * Records the host and device bytes of the solvers of this rank. addLocalValuesToGlobalReduction()
- * adds them to the sums over the ranks.
- */
 void
 exahype2::runner::GlobalStatistics::setLocalSolverBytes(const std::size_t hostBytes, const std::size_t deviceBytes) {
   _localSolverHostBytes   = static_cast<std::uint64_t>(hostBytes);
   _localSolverDeviceBytes = static_cast<std::uint64_t>(deviceBytes);
 }
 
-/**
- * Records the solver cells and degrees of freedom of this rank, summed over the solvers.
- * addLocalValuesToGlobalReduction() adds them to the sums over the ranks.
- */
 void
 exahype2::runner::GlobalStatistics::setLocalCellUpdates(const std::uint64_t solverCells, const std::uint64_t cellDOFs) {
   _localSolverCells = solverCells;
   _localCellDOFs    = cellDOFs;
 }
 
-/**
- * Adds the local statistics of this rank to record. Only the node master adds the node memory and
- * every node counts once. A non-negative cell width and a stationary counter with a sign bias keep
- * their order under an unsigned minimum.
- */
 void
 exahype2::runner::GlobalStatistics::addLocalValuesToGlobalReduction(
   tarch::mpi::ReductionRecord& record,
@@ -230,10 +210,6 @@ exahype2::runner::GlobalStatistics::addLocalValuesToGlobalReduction(
   _firstMaximumSlot = record.addMaxima(maxima);
 }
 
-/**
- * Reads the global statistics from record after its allreduce. addLocalValuesToGlobalReduction()
- * added the local statistics to this record.
- */
 void
 exahype2::runner::GlobalStatistics::readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record) {
   const auto getSum     = [this, &record](const SumSlot slot) { return record.getSum(_firstSumSlot + slot); };
@@ -246,7 +222,7 @@ exahype2::runner::GlobalStatistics::readValuesFromGlobalReduction(const tarch::m
 
   _globalNumberOfInnerUnrefinedCells = getSum(SumOfCells);
   _globalNumberOfInnerRefinedCells   = getSum(SumOfRefinedCells);
-  // The ranks on both sides of a rank boundary face count it. The grid contains half of their sum.
+  // Halves the sum of the rank boundary faces, because the ranks on both sides of such a face count it.
   ASSERTION(getSum(SumOfRankBoundaryFaces) % 2 == 0, getSum(SumOfRankBoundaryFaces));
   ASSERTION(
     getSum(SumOfRankBoundaryFaces) / 2 <= getSum(SumOfFaces),
@@ -373,10 +349,6 @@ exahype2::runner::GlobalStatistics::getGlobalAvailableMemoryInBytes() const {
   return _globalAvailableMemoryInBytes;
 }
 
-/**
- * Returns the percentage of the ideal speed-up that the domain decomposition allows. The mean rank
- * load is the even load. The heaviest rank sets the makespan.
- */
 double
 exahype2::runner::GlobalStatistics::getGlobalInterRankBalance() const {
   const auto numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
@@ -407,10 +379,6 @@ exahype2::runner::GlobalStatistics::getGlobalNumberOfStationaryRegrids() const {
   return _globalNumberOfStationaryRegrids;
 }
 
-/**
- * Reads the global grid statistics into one snapshot. The MPI rows stay empty on a single rank.
- * The GPU rows stay empty in a build without a GPU backend.
- */
 exahype2::runner::GridSnapshot
 exahype2::runner::collectGridSnapshot() {
   const auto&                    statistics = exahype2::runner::getGlobalStatistics();
@@ -484,9 +452,6 @@ exahype2::runner::collectGridSnapshot() {
   return snapshot;
 }
 
-/**
- * Renders every row with a value under its section title.
- */
 std::vector<std::string>
 exahype2::runner::describeGridSnapshot(const exahype2::runner::GridSnapshot& snapshot) {
   std::array<std::string, GridSnapshot::RowCount> texts{};
@@ -499,10 +464,6 @@ exahype2::runner::describeGridSnapshot(const exahype2::runner::GridSnapshot& sna
   return renderRows(texts);
 }
 
-/**
- * Renders every row with a value in after, with the suffix and the detail of after. A changed value
- * reads "before → after".
- */
 std::vector<std::string>
 exahype2::runner::describeGridTransition(
   const exahype2::runner::GridSnapshot& before,

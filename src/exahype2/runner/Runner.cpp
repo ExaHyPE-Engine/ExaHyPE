@@ -215,7 +215,9 @@ exahype2::runner::Runner::getStepName(const Step step) {
   case Step::DynamicAMR:
     return PhaseName::DynamicAMR;
   }
-  tarch::terminateWithError("Terminated because the run reached an undefined step");
+  tarch::terminateWithError(
+    "Terminated because the run reached the unknown step " + std::to_string(static_cast<int>(step))
+  );
 }
 
 int
@@ -251,7 +253,7 @@ exahype2::runner::Runner::launch(
       std::string joined;
       for (const auto& key : unrecognisedKeys) {
         joined += joined.empty() ? "" : ", ";
-        joined += key;
+        joined += "\"" + key + "\"";
       }
       tarch::terminateWithError(
         "Terminated because the configuration file '" + parameters.getConfigFilePath() + "' contains unknown keys ("
@@ -999,7 +1001,9 @@ exahype2::runner::Runner::runTimeLoop() {
       justWroteSnapshot = true;
       action            = Action::Plot;
     } else if (
-      not stepLimited and snapshotInterval > 0.0 and keepTimeStepping
+      not stepLimited and snapshotInterval > 0.0
+      and keepTimeStepping
+      // Stops one snapshot early, because the final plot at termination writes the last numbered snapshot.
       and (completedTimeSteps == 0 or completedPlots < snapshots - 1)
       and (minStamp >= nextMinPlot or maxStamp >= nextMaxPlot)
     ) {

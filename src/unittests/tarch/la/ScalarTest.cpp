@@ -161,7 +161,7 @@ UNIT_TEST("The maximum and the minimum of three values are the largest and the s
   }
 }
 
-UNIT_TEST("The power of a scalar raises its base to the exponent") {
+UNIT_TEST("The power with the exponent one half is the square root of the base") {
   GIVEN("The base four and the exponent one half") {
     constexpr double Base     = 4.0;
     constexpr double Exponent = 0.5;
@@ -218,7 +218,7 @@ UNIT_TEST("The order and magnitude keys and the comparisons follow the order of 
 }
 
 UNIT_TEST(
-  "productRoundedOnce() returns the rounded product of doubles, floats and integers and positive zero for a zero factor"
+  "The product rounded once multiplies doubles, floats and integers and gives positive zero for a zero factor"
 ) {
   GIVEN("The products of 0.1 and 0.7 in double and in single precision") {
     const double doubleProduct = 0.1 * 0.7;
@@ -239,8 +239,8 @@ UNIT_TEST(
 ) {
   GIVEN("Summands whose sum and factors whose product depend on the order and three values of distinct magnitude") {
     static constexpr int Permutations[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
-    // The two ones add up before the large summand. The opposite summands of equal magnitude add
-    // first and cancel exactly.
+    // Expects 1e16 + 2 and an exact cancellation, because the two ones add up before the large summand and the
+    // opposite summands of equal magnitude add first.
     const double summands[3]           = {1.0e16, 1.0, 1.0};
     const double expectedSum           = 1.0e16 + 2.0;
     const double cancellingSummands[3] = {1.0e16, -1.0e16, 1.0 / 3.0};
@@ -287,7 +287,7 @@ UNIT_TEST(
       }
     }
 
-    THEN("orderByMagnitude() sorts the three values in every order by their magnitude") {
+    THEN("Sorting by magnitude returns the three values in ascending magnitude for every order") {
       for (const auto& order : Permutations) {
         double smallest = orderedValues[order[0]];
         double middle   = orderedValues[order[1]];
@@ -437,7 +437,7 @@ UNIT_TEST("Every order of the entries returns the same fixed-point sum and negat
       values[entry] = std::sin(1.0 + entry) * std::pow(10.0, entry % 7 - 3);
       sumInIndexOrder += values[entry];
     }
-    // Seven and the size are coprime. The stride seven then visits every entry once.
+    // Uses the stride seven, because it is coprime to the size and so visits every entry once.
     for (int entry = 0; entry < Size; entry++) {
       reversed[entry]    = values[Size - 1 - entry];
       interleaved[entry] = values[(entry * 7) % Size];
@@ -481,7 +481,7 @@ UNIT_TEST("Every order of the values returns the same fixed-point mean and negat
       values[entry] = std::sin(1.0 + entry) * std::pow(10.0, entry % 5 - 2);
       meanInIndexOrder += values[entry] / Count;
     }
-    // Two and the count are coprime. The stride two then visits every entry once.
+    // Uses the stride two, because it is coprime to the count and so visits every entry once.
     for (int entry = 0; entry < Count; entry++) {
       reversed[entry]    = values[Count - 1 - entry];
       interleaved[entry] = values[(entry * 2) % Count];
@@ -513,7 +513,8 @@ UNIT_TEST("The fixed-point mean of values on its grid returns their exact mean r
     constexpr int NumberOfSets = 16;
 
     WHEN("The fixed-point mean and the double division of the exact sum take every set") {
-      // Integer multiples of 2^-20 below 2^-3 sum exactly in a double. A double division rounds once.
+      // Compares with a double, because integer multiples of 2^-20 below 2^-3 sum exactly in it and its division rounds
+      // once.
       std::vector<std::uint64_t> means;
       std::vector<std::uint64_t> expectedMeans;
       for (int entry = 0; entry < NumberOfSets; entry++) {

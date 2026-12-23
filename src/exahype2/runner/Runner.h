@@ -21,6 +21,12 @@ namespace tarch::reader {
   class JSONReader;
 } // namespace tarch::reader
 
+/**
+ * @namespace exahype2::runner
+ *
+ * Contains the runner of an application with its command line, its runtime parameters, its time
+ * loop and its statistics.
+ */
 namespace exahype2::runner {
   struct SolverRepositoryCallbacks;
   class Runner;
@@ -66,6 +72,9 @@ struct exahype2::runner::SolverRepositoryCallbacks {
   std::function<exahype2::runner::ConfigurationSummary()> getConfigurationSummary{};
 };
 
+/**
+ * Runs a simulation from the grid construction through the time loop to the final summary.
+ */
 class exahype2::runner::Runner final {
 public:
   enum class Step : int { CreateGrid = 0, AllocateMemory, InitGrid, PlotSolution, TimeStep, DynamicAMR };

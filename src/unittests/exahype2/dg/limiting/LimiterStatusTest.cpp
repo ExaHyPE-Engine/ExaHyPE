@@ -53,7 +53,7 @@ UNIT_TEST("Only a limited or a troubled cell runs the subcell scheme") {
     constexpr auto Limited  = exahype2::dg::limiting::LimiterStatus::Limited;
     constexpr auto Troubled = exahype2::dg::limiting::LimiterStatus::Troubled;
 
-    THEN("The limited and the troubled status run the subcell scheme, the regular and the halo status do not") {
+    THEN("The limited and the troubled status run the subcell scheme, but the regular and the halo status do not") {
       VALIDATE(not exahype2::dg::limiting::runsSubcellScheme(Regular));
       VALIDATE(not exahype2::dg::limiting::runsSubcellScheme(Halo));
       VALIDATE(exahype2::dg::limiting::runsSubcellScheme(Limited));

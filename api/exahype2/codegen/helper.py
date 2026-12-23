@@ -1,5 +1,7 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the rendering of the templates and the protection of the files that a user adds."""
+
 import os
 
 from functools import lru_cache
@@ -10,22 +12,18 @@ from exahype2.log import log
 
 
 def write_file(directory, protected_files, fully_qualified_filename):
-    """Returns whether generation may write the requested file.
-
-    Generated files are overwritten unless their normalised path, relative to
-    ``directory``, is registered as protected user source.
-    """
+    """Returns whether generation may write the requested file."""
     relative_filename = os.path.normpath(
         os.path.relpath(fully_qualified_filename, directory)
     )
     if relative_filename in protected_files:
-        log.debug("Preserve user-provided file %s", relative_filename)
+        log.debug("Kept the user's file '%s'", relative_filename)
         return False
     return True
 
 
 class KeepUndefined(jinja2.Undefined):
-    """Re-emits an unresolved marker as ``{{NAME}}``, so a later render pass resolves it."""
+    """Keeps an unresolved marker in the output for a later render pass."""
 
     def __str__(self):
         return "{{" + self._undefined_name + "}}"

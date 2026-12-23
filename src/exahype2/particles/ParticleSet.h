@@ -9,12 +9,14 @@
 #include "tarch/accelerator/accelerator.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace exahype2::particles
+ *
+ * Contains the tracer particles with their particle sets, their forces and their integration.
+ */
 namespace exahype2::particles {
   struct Particle;
 
-  /**
-   * Compile-time list of particle data entries.
-   */
   template <int... Fields>
   struct FieldList final {};
 
@@ -38,10 +40,6 @@ namespace exahype2::particles {
   );
 } // namespace exahype2::particles
 
-/**
- * View of one particle. The array values stores the DIMENSIONS coordinates first and then
- * numberOfData data entries.
- */
 struct exahype2::particles::Particle final {
   double* values{nullptr};
   int     numberOfData{0};
@@ -54,11 +52,6 @@ struct exahype2::particles::Particle final {
   INLINE_METHOD GPU_CALLABLE_METHOD void setData(int index, double value);
 };
 
-/**
- * Trivially copyable view of a particle set for a kernel. markAsMovedOutOfCell() records in the slot
- * array that a kernel moved the particle out of its cell. ParticleSet::relocateParticlesMovedOutOfCells()
- * reads the marks.
- */
 template <int NumberOfData>
 struct exahype2::particles::ParticleSetView final {
   static constexpr int ValuesPerParticle = DIMENSIONS + NumberOfData;
@@ -80,11 +73,6 @@ struct exahype2::particles::ParticleSetView final {
   ) const;
 };
 
-/**
- * Copies the values of the particle movedParticles[entry] into movedValues and moves the particle
- * fillers[entry] from the tail of the set into the vacated entry. A kernel calls it once per
- * moved particle.
- */
 template <int NumberOfData>
 struct exahype2::particles::CompactParticlesMovedOutOfCells final {
   exahype2::particles::ParticleSetView<NumberOfData> particles{};
@@ -97,9 +85,7 @@ struct exahype2::particles::CompactParticlesMovedOutOfCells final {
 TARGET_DECLARE_END
 
 /**
- * Particles of one rank in a host array and a device copy. A kernel that writes the device copy
- * leaves the host values stale until download(). insert() and relocate() run on the host and move
- * every particle to the rank that owns its cell.
+ * Stores the particles in the cells of a rank and sends each particle that leaves them to its new rank.
  */
 template <int NumberOfData>
 class exahype2::particles::ParticleSet final {

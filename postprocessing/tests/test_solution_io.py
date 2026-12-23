@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import json
 import tempfile
 import unittest
@@ -42,7 +41,6 @@ QUAD_CONNECTIVITY = [0, 1, 4, 3, 1, 2, 5, 4]
 
 
 def write_vtkhdf(path, times):
-    """Writes a growing VTKHDF file whose steps repeat the same two-quad mesh."""
     number_of_steps = len(times)
     with h5py.File(path, "w") as handle:
         group = handle.create_group("VTKHDF")
@@ -80,7 +78,6 @@ def write_vtkhdf(path, times):
 
 
 def write_bare_hdf5(path):
-    """Writes one step in the bare HDF5 layout, whose topology stores element codes."""
     with h5py.File(path, "w") as handle:
         geometry = handle.create_group("geometry")
         points = np.asarray(QUAD_POINTS, dtype=float)
@@ -175,7 +172,6 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(_local_tag("{http://www.w3.org/XML}Grid"), "Grid")
 
     def test_decode_xdmf_topology_reads_a_uniform_stream(self):
-        # Element code 5 is a quadrilateral with four corners.
         cells = _decode_xdmf_topology(np.asarray([5, 0, 1, 4, 3, 5, 1, 2, 5, 4]))
         np.testing.assert_array_equal(cells, [[0, 1, 4, 3], [1, 2, 5, 4]])
 
@@ -454,7 +450,7 @@ class SolutionSourceTest(unittest.TestCase):
             SolutionSource.open(self.path).variables, ["pressure", "velocity"]
         )
 
-    def test_describe_names_the_source_and_its_time_span(self):
+    def test_describe_shows_the_source_and_its_time_span(self):
         description = SolutionSource.open(self.path).describe()
         self.assertIn("VTKHDF", description)
         self.assertIn("2 snapshots", description)

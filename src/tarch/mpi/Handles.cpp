@@ -32,16 +32,13 @@ tarch::mpi::splitCommunicatorByType(
   return result;
 }
 
-/**
- * Posts the non-blocking duplication and completes it with tarch::mpi::wait(), like the collectives.
- */
 int
 tarch::mpi::duplicateCommunicator(MPI_Comm communicator, MPI_Comm* newCommunicator, std::source_location location) {
   MPI_Request request = MPI_REQUEST_NULL;
   const int   result  = MPI_Comm_idup(communicator, newCommunicator, &request);
   tarch::mpi::checkReturnValue(result, "MPI_Comm_idup", location);
   tarch::mpi::Diagnostics::getInstance().registerRequest(&request, "MPI_Comm_idup", -1, -1, location);
-  // tarch::mpi::wait() completes the request in its MPI_Test loop.
+  // Suppresses the MPI checker, because the polling loop of the wait completes the request.
   return tarch::mpi::wait(&request, MPI_STATUS_IGNORE, location); // NOLINT(clang-analyzer-optin.mpi.MPI-Checker)
 }
 

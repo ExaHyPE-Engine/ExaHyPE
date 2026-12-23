@@ -316,7 +316,7 @@ UNIT_TEST("A run that ends at the time stamp zero plots the initial condition on
 }
 
 UNIT_TEST("A failed run plots its final state once if plotting is on") {
-  GIVEN("Solvers whose third time step raises a non-critical assertion on the last rank") {
+  GIVEN("Solvers whose third time step triggers a non-critical assertion on the last rank") {
     constexpr int FailingTimeStep = 3;
 
     WHEN("Every rank runs the program with one snapshot") {

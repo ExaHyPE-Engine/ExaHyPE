@@ -10,9 +10,8 @@
 
 /**
  * @file
- * The nodal Lagrange basis of a discontinuous Galerkin cell. The nodes of a cell lie at the
- * tensor-product quadrature points and are linearised with the first axis fastest. Every node
- * stores Values consecutive values.
+ * Defines the nodal Lagrange basis of a discontinuous Galerkin cell on tensor-product quadrature
+ * points.
  */
 TARGET_DECLARE
 namespace exahype2::dg {
@@ -36,10 +35,6 @@ namespace exahype2::dg {
     return peano4::power(nodesPerAxis, axis);
   }
 
-  /**
-   * Returns the first node of line among the lines of nodes along axis in the linearised node order
-   * of a cell. Line i of an axis runs through face node i of a face normal to the axis.
-   */
   constexpr int getFirstNodeOfLine(const int nodesPerAxis, const int axis, const int line) {
     const int stride = exahype2::dg::getNodeStrideOfAxis(nodesPerAxis, axis);
     return (line / stride) * stride * nodesPerAxis + line % stride;
@@ -218,17 +213,11 @@ namespace exahype2::dg {
   );
 
   /**
-   * PairedProducts rounds the product of every degree of freedom of a line on its own. An identity
-   * matrix then copies the values bitwise. Butterfly multiplies the sums and the differences of
-   * mirrored degrees of freedom with half the products of PairedProducts. Butterfly requires a
-   * matrix that is its own mirror image.
+   * Selects between products rounded one by one and a butterfly in symmetric pairs, because the butterfly keeps the
+   * projection bitwise mirror symmetric.
    */
   enum class ProjectionRule { PairedProducts, Butterfly };
 
-  /**
-   * Line makes every line of a projection one work item. ValueOfLine makes every value of every
-   * line one work item. Both return the same bits.
-   */
   enum class ProjectionItem { Line, ValueOfLine };
 
   template <
@@ -298,10 +287,6 @@ namespace exahype2::dg {
   );
 } // namespace exahype2::dg
 
-/**
- * The node counts of a cell of Derived and its node strides padded to the SIMD width. Every
- * padding lane is zero.
- */
 template <typename Derived>
 struct exahype2::dg::PaddedLayout final {
   static constexpr int NodesPerAxis           = Derived::DGOrder + 1;
@@ -315,11 +300,6 @@ struct exahype2::dg::PaddedLayout final {
   static constexpr int SpaceTimeNodes         = NodesPerCell * NodesPerAxis;
 };
 
-/**
- * Stores the derivative operator of a line in the sums and differences of its mirror node pairs.
- * Entry [i][p] of sumWeights is half the sum of the weights of the nodes p and NodesPerAxis - 1 - p
- * in row i of the operator. Entry [i][p] of differenceWeights is half their difference.
- */
 template <int NodesPerAxis, typename ComputePrecision>
 struct exahype2::dg::DerivativeWeightsOfNodePairs final {
   static constexpr int Pairs     = NodesPerAxis / 2;
@@ -329,11 +309,6 @@ struct exahype2::dg::DerivativeWeightsOfNodePairs final {
   ComputePrecision differenceWeights[NodesPerAxis][PairSlots]{};
 };
 
-/**
- * Stores a projection matrix in the sums and differences of its mirror input pairs. Entry [p][d] of
- * sumWeights is half the sum of the entries of the inputs p and InputDOFs - 1 - p for the output d
- * of the lower half. Entry [p][d] of differenceWeights is half their difference.
- */
 template <int InputDOFs, int OutputDOFs, typename Value>
 struct exahype2::dg::ProjectionWeightsOfDOFPairs final {
   static constexpr int Pairs     = InputDOFs / 2;
@@ -344,10 +319,6 @@ struct exahype2::dg::ProjectionWeightsOfDOFPairs final {
   Value differenceWeights[PairSlots][LowerDOFs]{};
 };
 
-/**
- * The operator tables of one Lagrange basis. Every matrix is stored row major with NodesPerAxis
- * columns. The quadrature points are also the time nodes of the space-time predictor.
- */
 template <typename Precision>
 struct exahype2::dg::BasisTables final {
   const Precision* quadraturePoints{nullptr};
@@ -365,10 +336,6 @@ struct exahype2::dg::BasisTables final {
 TARGET_DECLARE_END
 
 namespace exahype2::dg {
-  /**
-   * The 1D transfer matrices of the child intervals, stored as [child][row][column]. The transfer
-   * operator between a cell and its children is a tensor product of them.
-   */
   template <int NodesPerAxis>
   using AMRMatrices1D =
     std::array<double, static_cast<std::size_t>(peano4::SubdivisionFactor * NodesPerAxis * NodesPerAxis)>;

@@ -540,7 +540,7 @@ UNIT_TEST("A generic five by five matrix supports the operations of the square m
     }
   }
 
-  GIVEN("A five by five matrix of 25 divisors of 100000 from 1 to 100000") {
+  GIVEN("A five by five matrix of 25 products of powers of two and five from 1 to 100000") {
     const tarch::la::Matrix<5, 5, double> divisors = {1.0,     2.0,     4.0,     5.0,     10.0,   20.0,    25.0,
                                                       50.0,    100.0,   125.0,   200.0,   250.0,  400.0,   500.0,
                                                       1000.0,  2000.0,  2500.0,  4000.0,  5000.0, 10000.0, 20000.0,

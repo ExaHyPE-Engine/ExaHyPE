@@ -33,7 +33,7 @@ UNIT_TEST("The parser rejects text around a number, a leading plus sign and numb
         parsed[i] = tarch::reader::parseDouble(texts[i]).has_value();
       }
 
-      THEN("The parser returns std::nullopt for each text") {
+      THEN("The parser returns an empty result for each text") {
         for (std::size_t i = 0; i < texts.size(); ++i) {
           VALIDATE(not parsed[i], texts[i]);
         }

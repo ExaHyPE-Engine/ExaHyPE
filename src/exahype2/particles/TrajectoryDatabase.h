@@ -10,9 +10,7 @@ namespace exahype2::particles {
 } // namespace exahype2::particles
 
 /**
- * Series of position snapshots with optional data per particle, appended to a CSV file. A pair of
- * integers identifies a particle. addParticleSnapshot() locks _mutex while the threads of a
- * traversal add snapshots concurrently.
+ * Records the trajectories of the particles and writes them into one CSV file per rank.
  */
 class exahype2::particles::TrajectoryDatabase final : public tarch::database::SnapshotDatabase {
 public:

@@ -41,6 +41,7 @@ jobs:
         check:
           - { name: Clang Format, command: python3 -m postprocessing.apply_clang_format --check }
           - { name: Black, command: python3 -m postprocessing.apply_black --check }
+          - { name: Conventions, command: python3 -m postprocessing.check_conventions }
           - { name: Includes, command: python3 -m postprocessing.check_includes }
           - { name: Imports, command: python3 -m postprocessing.check_imports }
           - { name: Python Lint, command: python3 -m postprocessing.check_python_lint }
@@ -67,6 +68,7 @@ jobs:
           "python3 -m compileall -q -f ./
           && python3 tests/test_import_layers.py
           && PYTHONPATH=api python3 tests/test_operator_tables.py
+          && PYTHONPATH=api python3 tests/test_face_traces.py
           && PYTHONPATH=api python3 tests/test_cmake_paths.py"
 
   Postprocessing:

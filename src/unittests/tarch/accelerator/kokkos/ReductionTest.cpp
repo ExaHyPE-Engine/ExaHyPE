@@ -19,8 +19,8 @@ UNIT_TEST("A Kokkos reduction sums every element of a device array") {
   GIVEN("A device array of 1024 ones") {
     const std::vector<int> host(ElementCount, 1);
 
-    // allocateMemory() places device memory in Kokkos::DefaultExecutionSpace::memory_space. A device
-    // kernel reads the raw pointer.
+    // Allocates with the device location, so the memory lies in the space of the default execution space and a kernel
+    // can read the raw pointer.
     int* const deviceInput = tarch::allocateMemory<int>(ElementCount, tarch::MemoryLocation::Device);
     tarch::copyTo(deviceInput, host.data(), ElementCount, tarch::MemoryLocation::Device);
 

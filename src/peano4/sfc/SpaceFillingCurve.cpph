@@ -13,9 +13,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::Child::getPositionWithinParent() c
   return result;
 }
 
-/**
- * Returns the children of a cell in curve order for one curve state.
- */
 template <class CurveGrammar>
 INLINE_METHOD const typename peano4::sfc::SpaceFillingCurve<CurveGrammar>::ChildSequence&
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::getChildren(const int state) {
@@ -56,10 +53,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::productionsAreInSymbolOrder() {
   return true;
 }
 
-/**
- * Returns whether the turtle walk of every production stays within DIMENSIONS axes and visits every
- * child position once.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr bool
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::everyProductionTilesTheCell() {
@@ -89,10 +82,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::everyProductionTilesTheCell() {
   return true;
 }
 
-/**
- * Returns whether, within every production, the exit point of each child meets the entry point of
- * the next child.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr bool
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::childrenConnect() {
@@ -118,10 +107,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::childrenConnect() {
   return true;
 }
 
-/**
- * Returns the child positions that the turtle steps of one production visit, shifted so that the
- * lowest position is the origin.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr std::array<
   typename peano4::sfc::SpaceFillingCurve<CurveGrammar>::Position,
@@ -147,11 +132,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::getPositions(const int state) {
   return positions;
 }
 
-/**
- * Returns for every state the limit point of the curve within the given child, in cell widths.
- * Child 0 yields the entry points and the last child the exit points. The loop iterates to the
- * fixed point of a contraction.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr std::array<
   typename peano4::sfc::SpaceFillingCurve<CurveGrammar>::Point,

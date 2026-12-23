@@ -1,11 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Normalises each node's conformal metric and removes the traces of A_tilde and D_kij.
- * Clamps the lapse and the conformal factor to positive values.
- * The conformal metric must be positive definite.
- */
 template <class Shortcuts>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exagrype::enforceCCZ4Constraints(

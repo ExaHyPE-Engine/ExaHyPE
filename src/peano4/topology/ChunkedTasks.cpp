@@ -7,18 +7,11 @@
 #include "tarch/tasking/Runtime.h"
 #include "tarch/tasking/TaskGraph.h"
 
-/**
- * Returns a strict upper bound of the chunk count of runChunkedTasks().
- */
 int
 peano4::topology::getMaximumNumberOfChunks() {
   return 2 * std::max(tarch::tasking::Runtime::getInstance().getNumberOfThreads(), 1) + 1;
 }
 
-/**
- * Returns the number of chunks for runChunkedTasks(). There are at most two per thread and at least
- * minimumItemsPerChunk items per chunk, or one chunk for a shorter range.
- */
 int
 peano4::topology::getNumberOfChunks(const int numberOfItems, const int minimumItemsPerChunk) {
   ASSERTION(numberOfItems >= 0, numberOfItems);
@@ -30,11 +23,6 @@ peano4::topology::getNumberOfChunks(const int numberOfItems, const int minimumIt
   return std::min(2 * numberOfThreads, std::max(1, numberOfItems / minimumItemsPerChunk));
 }
 
-/**
- * Runs processRange(chunkNumber, begin, end) as one task per chunk, or in the calling thread for a
- * single chunk. The chunk number stays below getMaximumNumberOfChunks(). The chunks cover the range
- * in order and per-chunk buffers concatenate to the order of a serial loop.
- */
 void
 peano4::topology::runChunkedTasks(
   const int                                 numberOfItems,

@@ -6,13 +6,14 @@
 
 namespace {
   /**
-   * Redirects stream into a string buffer for the lifetime of the object.
+   * Redirects a stream into a string buffer for the lifetime of the object.
    */
   class StreamCapture final {
   public:
     explicit StreamCapture(std::ostream& stream) :
       _stream(&stream),
       _originalBuffer(stream.rdbuf(_buffer.rdbuf())) {}
+
     StreamCapture(const StreamCapture& other)            = delete;
     StreamCapture(StreamCapture&& other)                 = delete;
     StreamCapture& operator=(const StreamCapture& other) = delete;

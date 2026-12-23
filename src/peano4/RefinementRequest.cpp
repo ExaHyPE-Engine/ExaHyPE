@@ -18,10 +18,6 @@ static_assert(offsetof(peano4::RefinementRequest, refinementControl) == 0);
 static_assert(offsetof(peano4::RefinementRequest, level) > offsetof(peano4::RefinementRequest, refinementControl));
 static_assert(offsetof(peano4::RefinementRequest, latticeIndex) > offsetof(peano4::RefinementRequest, level));
 
-/**
- * Orders requests by refinement control, then level, then lattice position. The key covers every
- * field. Sorting therefore yields the same sequence for every insertion order.
- */
 bool
 peano4::RefinementRequest::operator<(const RefinementRequest& other) const noexcept {
   if (refinementControl != other.refinementControl) {

@@ -16,7 +16,8 @@ namespace tarch::plotter {
 } // namespace tarch::plotter
 
 /**
- * Leaves the new entries of a number type uninitialised in a resize().
+ * Leaves the new entries of a number type uninitialised when a container grows, so every caller has to write them
+ * before it reads them.
  */
 template <typename T>
 class tarch::plotter::DefaultInitialisingAllocator : public std::allocator<T> {
@@ -38,10 +39,6 @@ public:
   INLINE_METHOD void construct(U* pointer, Arguments&&... arguments);
 };
 
-/**
- * Stores the points, the cells and the fields of the part of a plot that one rank writes. The array
- * offsets lists the end of every cell in connectivity.
- */
 struct tarch::plotter::Mesh final {
   struct Field final {
     std::string                       name{};

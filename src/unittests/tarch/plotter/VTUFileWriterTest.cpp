@@ -9,20 +9,12 @@
 #include "unittests/tarch/plotter/Meshes.h"
 
 namespace {
-  /**
-   * The path, the existence and the content of a written file as a rank read it back.
-   */
   struct ReadBackFile final {
     std::string path{};
     bool        exists{false};
     std::string content{};
   };
 
-  /**
-   * Stores the piece of this rank, the parallel file and the series file of the snapshot at the time 0.
-   * Every rank other than the global master leaves the records of the parallel file and the series file
-   * empty.
-   */
   struct Snapshot final {
     ReadBackFile piece{};
     ReadBackFile parallelFile{};
@@ -52,9 +44,6 @@ namespace {
     return getPath(filename + "-" + snapshotTime + "-rank-" + std::to_string(rank) + ".vtu");
   }
 
-  /**
-   * Writes mesh as the snapshot at the time 0, reads its files back and removes them.
-   */
   Snapshot writeAndReadBack(const tarch::plotter::Mesh& mesh, const std::string& filename) {
     tarch::plotter::VTUFileWriter writer;
     writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.0);
@@ -73,9 +62,6 @@ namespace {
     VALIDATE(file.content.find(expectedSubstring) != std::string::npos, file.path, expectedSubstring);
   }
 
-  /**
-   * Checks the parallel file and the series file of the snapshot at the time 0 on the global master.
-   */
   void validateSeries(const Snapshot& snapshot, const std::string& filename) {
     if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
       validateFileContent(snapshot.parallelFile, "<VTKFile type=\"PUnstructuredGrid\"");
@@ -164,7 +150,7 @@ UNIT_TEST("Two unit cubes write their cell field") {
   }
 }
 
-UNIT_TEST("A mesh without points, cells and fields writes a valid empty piece") {
+UNIT_TEST("An empty mesh writes a valid empty piece") {
   GIVEN("An empty mesh") {
     const std::string          filename = "VTUTestEmpty";
     const tarch::plotter::Mesh mesh;

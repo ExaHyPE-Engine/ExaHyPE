@@ -2,7 +2,7 @@
 # use, please see the copyright notice at www.peano-framework.org
 import argparse
 
-import Elastic
+import elastic
 
 import exahype2
 
@@ -13,7 +13,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="show this help message and continue with project help",
+        help="Shows this help message and continues with the project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=2.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=5)
@@ -23,7 +23,7 @@ def parse_arguments():
         "-lob",
         "--lobatto",
         action="store_true",
-        help="use Gauss-Lobatto quadrature nodes, otherwise defaults to Gauss-Legendre",
+        help="Uses Gauss-Lobatto quadrature nodes in place of Gauss-Legendre nodes",
     )
     parser.add_argument(
         "-ut", "--use-tracers", action=argparse.BooleanOptionalAction, default=True
@@ -52,7 +52,10 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The Cartesian ExaSeis application is three-dimensional")
+    raise ValueError(
+        "Terminated because the Cartesian ExaSeis application runs in 3D and the value of "
+        f"--dimensions is {project.dimensions}. Pass --dimensions 3"
+    )
 
 theSolver = exahype2.dg.ader.Solver(
     name="elastic",
@@ -67,17 +70,17 @@ theSolver = exahype2.dg.ader.Solver(
 )
 
 theSolver.set_pde_terms(
-    initial_condition=Elastic.initial(),
-    boundary_conditions=Elastic.boundary(),
-    max_eigenvalue=Elastic.eigenvalue(),
-    flux=Elastic.flux(),
-    refinement_criterion=Elastic.refinement_criterion(),
-    riemann_solver=Elastic.riemann_solver(),
-    point_source=Elastic.point_source(),
-    point_source_locations=Elastic.init_point_source(),
+    initial_condition=elastic.initial(),
+    boundary_conditions=elastic.boundary(),
+    max_eigenvalue=elastic.eigenvalue(),
+    flux=elastic.flux(),
+    refinement_criterion=elastic.refinement_criterion(),
+    riemann_solver=elastic.riemann_solver(),
+    point_source=elastic.point_source(),
+    point_source_locations=elastic.init_point_source(),
 )
 
-theSolver.add_includes("applications/exaseis/riemannSolvers/ElasticRiemannSolver.h")
+theSolver.add_includes("applications/exaseis/riemann-solvers/ElasticRiemannSolver.h")
 
 project.add_solver(theSolver)
 project.output.makefile.add_include_directory("../../..")

@@ -56,11 +56,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getAlloca
   return Base::getAllocatedBytes() + _estimates.getAllocatedBytes() + _stageScratch.getAllocatedBytes();
 }
 
-/**
- * Advances every cell by the time step size that the previous time step proposed. The open of a
- * stage and the final combination add the face integrals of the stage before. Both read the
- * restricted fluxes that the ranks exchange in that stage.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -111,9 +106,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::performTi
   this->voteOnRefinement(cellConnectivity, requests, parameters);
 }
 
-/**
- * Moves the solution through the regrid and grows the estimate pool with the slot range.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -128,10 +120,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   reserveStageScratch(cellConnectivity);
 }
 
-/**
- * Returns the time step size of the CFL condition of Cockburn and Shu on the scaled wave
- * speed, damped by the square of the polynomial degree.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getTimeStepSizeFromCFL() const {
@@ -145,10 +133,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getTimeSt
   }
 }
 
-/**
- * Returns the normalised fraction of the admissible mesh width a fixed rule advances by,
- * damped by the square of the Runge-Kutta order.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getFixedTimeStepSize() const {
@@ -164,11 +148,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getEstima
   return _estimates;
 }
 
-/**
- * Adds the face integrals of the stage before to the estimate of every local or remote cell. Writes
- * the volume terms of the stage state into the estimate of the stage and the face states and fluxes
- * of that state into the own face halves of the cell.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -212,10 +191,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::openStage
   );
 }
 
-/**
- * Adds the face integrals of the last stage to its estimate and the weighted estimates to the
- * solution of every cell. Returns the wave-speed maxima of the new solution.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD exahype2::dg::MaxEigenvalueStatistics

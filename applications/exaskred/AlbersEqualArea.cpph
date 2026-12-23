@@ -37,9 +37,6 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::getAuthalicMeasur
   return 2.0 * (1.0 - eccentricitySquared) * std::cos(latitude) / (denominator * denominator);
 }
 
-/**
- * Returns the metric coordinates of the geographic point at longitudeInDegrees and latitudeInDegrees.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD std::pair<double, double>
 applications::exahype2::exaskred::projection::AlbersEqualArea::forward(
   const double longitudeInDegrees,
@@ -66,9 +63,6 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::forward(
   return {pointDistance * std::sin(coneAngle), originDistance - pointDistance * std::cos(coneAngle)};
 }
 
-/**
- * Returns the longitude and the latitude in degrees of the metric point (x, y).
- */
 INLINE_METHOD GPU_CALLABLE_METHOD std::pair<double, double>
 applications::exahype2::exaskred::projection::AlbersEqualArea::inverse(const double x, const double y) const {
   ASSERTION(eccentricity > 0.0 and eccentricity < 1.0, eccentricity);
@@ -90,7 +84,6 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::inverse(const dou
   const double pointMeasure =
     (constant - pointDistance * pointDistance * cone * cone / (semiMajorAxis * semiMajorAxis)) / cone;
 
-  // Newton's method on the authalic measure starts from the latitude of the sphere.
   double latitude = std::asin(pointMeasure / 2.0);
   for (int iteration = 0; iteration < LatitudeIterations; iteration++) {
     const double sinLatitude        = std::sin(latitude);
@@ -110,11 +103,6 @@ applications::exahype2::exaskred::projection::AlbersEqualArea::inverse(const dou
   return {(referenceLongitude * DegreesToRadians + coneAngle / cone) * RadiansToDegrees, latitude * RadiansToDegrees};
 }
 
-/**
- * Returns the derivatives of longitude and latitude with respect to the metric coordinates in
- * degrees per metre, the longitude derivatives in row zero. The matrix is the inverse of the
- * Jacobian of forward().
- */
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, double>
 applications::exahype2::exaskred::projection::AlbersEqualArea::inverseJacobian(const double x, const double y) const {
   ASSERTION(eccentricity > 0.0 and eccentricity < 1.0, eccentricity);

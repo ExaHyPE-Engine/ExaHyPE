@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-"""Runs the cases of the test scripts. A case that hangs fails after an hour with its stacks."""
-
 import os
 import shutil
 import signal
@@ -15,7 +13,6 @@ DEBUGGER_TIME_LIMIT = 300
 
 
 def run_case(command, cwd, env):
-    """Runs a command. Raises a subprocess error when it fails or runs too long."""
     process = subprocess.Popen(command, cwd=cwd, env=env)
     try:
         code = process.wait(timeout=TIME_LIMIT)
@@ -38,8 +35,6 @@ def run_case(command, cwd, env):
 
 
 def case_processes(root, folder):
-    """Returns the ID and name of a process, of every process that runs an executable
-    of the case folder and of their descendants."""
     listing = process_listing()
     folder = Path(folder).resolve()
     parents = {pid: parent for pid, parent, _, _ in listing}
@@ -61,7 +56,6 @@ def case_processes(root, folder):
 
 
 def process_listing():
-    """Returns the ID, parent ID, name and executable of every process."""
     if sys.platform == "win32":
         query = (
             "Get-CimInstance Win32_Process | ForEach-Object "
@@ -89,7 +83,6 @@ def process_listing():
 
 
 def linux_process_listing():
-    """Returns the ID, parent ID, name and executable of every process."""
     lines = []
     for entry in Path("/proc").iterdir():
         if entry.name.isdigit():
@@ -108,7 +101,6 @@ def linux_process_listing():
 
 
 def print_stacks(pid):
-    """Prints the stacks of all threads of a process."""
     if sys.platform == "win32":
         cdb = shutil.which("cdb") or str(
             Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
@@ -124,7 +116,6 @@ def print_stacks(pid):
 
 
 def run_tool(command):
-    """Returns the output of a tool, or why the tool could not run."""
     try:
         return subprocess.run(
             command,
@@ -138,7 +129,6 @@ def run_tool(command):
 
 
 def end_processes(processes):
-    """Ends every process of a case."""
     for pid, _ in reversed(processes):
         if sys.platform == "win32":
             run_tool(["taskkill", "/F", "/T", "/PID", str(pid)])

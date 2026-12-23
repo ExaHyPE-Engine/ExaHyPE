@@ -23,10 +23,10 @@ UNIT_TEST("Adopting the rank -1 leaves the non-critical assertion rank at -1 and
 }
 
 UNIT_TEST("A reset clears a non-critical assertion and lets this rank record the next one") {
-  GIVEN("A non-critical assertion that this rank has raised") {
+  GIVEN("A non-critical assertion that this rank has triggered") {
     const int rank = tarch::mpi::Rank::getInstance().getRank();
     tarch::triggerNonCriticalAssertion(
-      "Terminated because a unit test raises this non-critical assertion on purpose",
+      "Terminated because a unit test triggers this non-critical assertion on purpose",
       "Received the rank " + std::to_string(rank)
     );
     const int rankBeforeReset = tarch::getNonCriticalAssertionRank();

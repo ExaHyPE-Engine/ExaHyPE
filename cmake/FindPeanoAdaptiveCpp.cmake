@@ -44,14 +44,17 @@ if(ACPP_TARGETS STREQUAL "")
   elseif(PEANO_WITH_GPU_ARCH STREQUAL "spir64")
     set(ACPP_TARGETS "generic" CACHE STRING "" FORCE)
   else()
-    message(FATAL_ERROR "PEANO_WITH_GPU_BACKEND=acpp needs PEANO_WITH_GPU_ARCH=sm_<capability>, gfx<architecture> or spir64")
+    message(FATAL_ERROR
+      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
+      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
+    )
   endif()
 endif()
 
 find_package(AdaptiveCpp CONFIG QUIET)
 
 if(NOT AdaptiveCpp_FOUND)
-  message(STATUS "AdaptiveCpp ${ACPP_VERSION} not found; fetching sources...")
+  message(STATUS "Fetching the sources of AdaptiveCpp ${ACPP_VERSION}")
   include(FetchContent)
   set(FETCHCONTENT_QUIET ON)
   _adaptivecpp_build_parallel_args(AdaptiveCpp_BUILD_PARALLEL_ARGS AdaptiveCpp_BUILD_JOBS)
@@ -93,7 +96,7 @@ if(NOT AdaptiveCpp_FOUND)
     # ERROR_QUIET
   )
   if(result)
-    message(FATAL_ERROR "CMake step for AdaptiveCpp failed: ${result}")
+    message(FATAL_ERROR "Cannot configure AdaptiveCpp: ${result}")
   endif()
 
   execute_process(
@@ -103,10 +106,10 @@ if(NOT AdaptiveCpp_FOUND)
     # ERROR_QUIET
   )
   if(result)
-    message(FATAL_ERROR "Build step for AdaptiveCpp failed: ${result}")
+    message(FATAL_ERROR "Cannot build AdaptiveCpp: ${result}")
   endif()
 
-  message(STATUS "AdaptiveCpp was successfully installed at ${adaptivecpp_INSTALL_DIR}")
+  message(STATUS "Installed AdaptiveCpp at ${adaptivecpp_INSTALL_DIR}")
   find_package(AdaptiveCpp CONFIG REQUIRED HINTS ${adaptivecpp_INSTALL_DIR})
 endif()
 

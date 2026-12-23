@@ -5,5 +5,5 @@
   "numberOfSnapshots": 0,
   "outputPath": "solutions",
   "timeStepLogInterval": 10.0,
-  "bathymetryFile": "bathymetry/R1BathymetryDepth50m.nc"
+  "bathymetryFile": "bathymetry/r1-bathymetry-depth-50m.nc"
 }

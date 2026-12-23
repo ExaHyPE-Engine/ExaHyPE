@@ -20,19 +20,14 @@
 
 namespace {
   /**
-   * Smallest depth at which the first cell of level one covers at least three cells per axis.
+   * Picks the smallest depth, so the first cell of level one covers at least three cells per axis.
    */
   constexpr int Depth = peano4::SubdivisionFactor >= 3 ? 2 : 3;
 
-  /**
-   * Builds the regular grid with the first cell of level one refined and level jumps around it.
-   * The curve starts in that cell. On more than one rank the first rank then owns refined cells
-   * only beside coarse cells of another rank.
-   */
   const peano4::CellConnectivity& buildCellConnectivityWithLevelJumps() {
     peano4::unittests::buildRegularGrid(Depth);
-    // A request refines the cells up to the ring radius around its cell. The requested cells
-    // therefore stay one ring radius inside the far side of the first cell of level one.
+    // Keeps the requested cells one ring radius inside the far side of the first cell of level one, because a request
+    // refines the cells up to the ring radius around its cell.
     const int ringRadius            = (peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre() - 1) / 2;
     const int requestedCellsPerAxis = peano4::power(peano4::SubdivisionFactor, Depth - 1) - ringRadius;
     ASSERTION(requestedCellsPerAxis >= 1, requestedCellsPerAxis);
@@ -58,10 +53,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Returns every level jump of cellConnectivity. The remote level jumps follow the local ones in
-   * memory.
-   */
   tarch::Span<const peano4::LevelJump> getEveryLevelJump(const peano4::CellConnectivity& cellConnectivity) {
     const auto local  = cellConnectivity.getLevelJumps(peano4::Adjacency::Local);
     const auto remote = cellConnectivity.getLevelJumps(peano4::Adjacency::Remote);
@@ -69,11 +60,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Counts the visits of every level jump. missedEarlierVisits counts per visit the launched level
-   * jumps that are still unvisited and write a face the visited level jump reads. That face is its
-   * coarse face with readsCoarseFace and one of its fine faces otherwise.
-   */
   struct RecordVisit final {
     tarch::Span<const peano4::LevelJump> levelJumps{};
     const int*                           launched{nullptr};
@@ -116,11 +102,11 @@ namespace {
   }
 } // namespace
 
-UNIT_TEST("containsIntermediateFace() returns false on every level of a grid whose level jumps span one level") {
+UNIT_TEST("The check for intermediate faces answers no on every level of a grid whose level jumps span one level") {
   GIVEN("A grid refined in the first cell of level one") {
     const auto& cellConnectivity = buildCellConnectivityWithLevelJumps();
 
-    WHEN("containsIntermediateFace() checks every level of the local and of the remote faces") {
+    WHEN("The check for intermediate faces runs on every level of the local and of the remote faces") {
       std::vector<bool> intermediateFacesOfEveryLevel;
       std::vector<bool> containsIntermediateFace;
       for (const auto adjacency : {peano4::Adjacency::Local, peano4::Adjacency::Remote}) {
@@ -132,7 +118,7 @@ UNIT_TEST("containsIntermediateFace() returns false on every level of a grid who
         }
       }
 
-      THEN("The grid lists zero intermediate faces and containsIntermediateFace() returns false on every level") {
+      THEN("The grid lists zero intermediate faces and the check answers no on every level") {
         for (std::size_t entry = 0; entry < intermediateFacesOfEveryLevel.size(); entry++) {
           VALIDATE(not intermediateFacesOfEveryLevel[entry], entry);
         }

@@ -86,23 +86,24 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         metavar=("LABEL", "LOG"),
         default=[],
-        help='Label and log files or glob patterns of one series. Repeat for several series, for example --series "81^3" "level4/*.log"',
+        help='Label and log files or glob patterns of one series, such as "81^3" "level4/*.log". Repeat the option for several series (default: none)',
     )
     parser.add_argument(
         "--top-axis",
         nargs=2,
         metavar=("LABEL", "PER_NODE"),
-        help='Label and count per node of a top axis, for example "Number of Cores" 48',
+        help='Label and count per node of a top axis, such as "Number of Cores" 48 (default: none)',
     )
     parser.add_argument(
-        "--title", default=None, help="Title above the two panels, such as the machine"
+        "--title",
+        default=None,
+        help="Title above the two panels, such as the machine (default: none)",
     )
     parser.add_argument(
         "-o",
         "--output",
         default="scaling",
-        help="Output path without suffix (default: scaling). The figure goes to <output>.pdf, "
-        ".svg and .png",
+        help="Output path without suffix of the .pdf, .svg and .png files (default: scaling)",
     )
     parser.add_argument(
         "--theme",
@@ -114,15 +115,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI})",
+        help=f"Resolution in dots per inch (default: {DEFAULT_DPI})",
     )
     return parser
 
 
 def _read_run(text: str) -> Run | None:
-    """Returns the node count, the thread layout, the grid and the averages of a log, or nothing if
-    the run ended early.
-    """
     nodes = NODES.search(text)
     dimensions = DIMENSIONS.search(text)
     cells = CELLS.findall(text)
@@ -149,7 +147,6 @@ def _read_run(text: str) -> Run | None:
 
 
 def _read_runs(patterns: list[str]) -> list[Run]:
-    """Returns one run per node count, sorted by the node count."""
     paths = []
     for pattern in patterns:
         paths.extend(
@@ -192,7 +189,6 @@ def _read_runs(patterns: list[str]) -> list[Run]:
 
 
 def _parallel_efficiency(runs: list[Run]) -> list[float]:
-    """Returns the parallel efficiency of every run against the run with the fewest nodes."""
     reference = runs[0]
     return [
         run.degrees_of_freedom_per_second
@@ -210,9 +206,6 @@ def _grid_label(run: Run) -> str:
 
 
 def _series_label(label: str) -> str:
-    """
-    Returns a label in math text when it is a power such as 81^3.
-    """
     if re.fullmatch(r"[0-9]+\^[0-9]+", label):
         return f"${label}$"
     return label
@@ -264,7 +257,6 @@ def _create_figure(
     title: str | None,
     theme: str = "light",
 ):
-    """Returns a figure with the throughput and the parallel efficiency of every series."""
     colours = THEMES[theme]
     plt.rcParams.update(
         {

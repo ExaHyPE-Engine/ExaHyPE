@@ -4,10 +4,18 @@
 
 #include "tarch/CompilerSpecificSettings.h"
 
+/**
+ * @namespace tarch::reader
+ *
+ * Contains the readers of CSV, JSON and NetCDF files.
+ */
 namespace tarch::reader {
   class CSVReader;
 } // namespace tarch::reader
 
+/**
+ * Reads the rows of a CSV file and converts their entries into numbers.
+ */
 class tarch::reader::CSVReader final {
 public:
   explicit CSVReader(const std::string& filepath, int skipFirstNLines = 0);

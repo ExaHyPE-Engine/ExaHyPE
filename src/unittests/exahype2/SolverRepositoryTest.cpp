@@ -24,11 +24,6 @@ namespace {
     int value{0};
   };
 
-  /**
-   * With OwnsCells, the solver reports its own number of cells. Without it, the repository counts
-   * every cell of the cell connectivity. The initialisation adds parameterIncrement to the runtime
-   * parameter value.
-   */
   template <bool OwnsCells>
   struct RecordingSolver final {
     exahype2::TimeStepping timeStepping{
@@ -52,25 +47,31 @@ namespace {
 
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
     [[nodiscard]] int getNumberOfDOFs() const { return numberOfDOFs; }
+
     [[nodiscard]] int getNumberOfCells([[maybe_unused]] const peano4::CellConnectivity& cellConnectivity) const
       requires OwnsCells
     {
       return numberOfCells;
     }
+
     [[nodiscard]] tarch::AllocatedBytes getAllocatedBytes() const { return allocatedBytes; }
 
     void startSimulation(const RuntimeParameters& parameters) {
       phaseCalls++;
       parameterValueOfStart = parameters.value;
     }
+
     void finishSimulation([[maybe_unused]] const RuntimeParameters& parameters) { phaseCalls++; }
+
     void allocate(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const RuntimeParameters&        parameters
     ) {
       phaseCalls++;
     }
+
     void release() { phaseCalls++; }
+
     void requestRefinementForGridConstruction(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] exahype2::RefinementRequests&   requests,
@@ -78,6 +79,7 @@ namespace {
     ) {
       phaseCalls++;
     }
+
     void initialise(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] exahype2::RefinementRequests&   requests,
@@ -87,6 +89,7 @@ namespace {
       parameters.value += parameterIncrement;
       parameterValueOfInitialisation = parameters.value;
     }
+
     void performTimeStep(
       const peano4::CellConnectivity& cellConnectivity,
       exahype2::RefinementRequests&   requests,
@@ -96,6 +99,7 @@ namespace {
       parameterValueOfTimeStep = parameters.value;
       requests.merge(timeStepCommand, cellConnectivity.getCells());
     }
+
     void regrid(
       const peano4::CellConnectivity&           cellConnectivity,
       [[maybe_unused]] const peano4::Regrid&    regrid,
@@ -105,6 +109,7 @@ namespace {
       phaseCalls++;
       requests.merge(regridCommand, cellConnectivity.getCells());
     }
+
     void plot(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const tarch::plotter::Format    format,
@@ -113,16 +118,19 @@ namespace {
     ) {
       phaseCalls++;
     }
+
     void recordLastTimeStamp(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const RuntimeParameters&        parameters
     ) {
       phaseCalls++;
     }
+
     void addLocalValuesToGlobalReduction(tarch::mpi::ReductionRecord& record) {
       phaseCalls++;
       slot = record.addSum(1);
     }
+
     void readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record) {
       phaseCalls++;
       reducedValue = record.getSum(slot);
@@ -137,8 +145,12 @@ namespace {
   using RepositoryOfCountingAndPlainSolver = exahype2::SolverRepository<RuntimeParameters, CountingSolver, PlainSolver>;
 } // namespace
 
-UNIT_TEST("The repository reduces the values of every solver and counts every cell for a solver without a cell count") {
-  GIVEN("Two solvers with time stamps, degrees of freedom and bytes, the first with a cell count and a regular grid") {
+UNIT_TEST(
+  "The repository reduces the values of every solver and counts every grid cell unless a solver counts its own cells"
+) {
+  GIVEN(
+    "A regular grid and two solvers with time stamps, degrees of freedom and bytes, the first with its own cell count"
+  ) {
     CountingSolver coarse;
     PlainSolver    fine;
     coarse.timeStepping.advanceTimeStamp(0.5);
@@ -216,7 +228,7 @@ UNIT_TEST("Every phase call reaches every solver once and the requests of an emp
 }
 
 UNIT_TEST("A solver that overwrites the runtime parameters in its initialisation passes them to every later call") {
-  GIVEN("A repository with the runtime parameter value three over two solvers, the first of which adds four to it") {
+  GIVEN("A repository with the runtime parameter value three over two solvers whose first adds four to it") {
     PlainSolver first;
     PlainSolver second;
     first.parameterIncrement = 4;
@@ -322,7 +334,7 @@ UNIT_TEST("A regrid deletes the erase request of every cell that it refines for 
       runRegridStep(Depth, exahype2::RefinementCommand::Erase);
       const bool eraseOfTheNextRegridRequestsEveryCell = repository.getRefinementRequests() == eraseRequests;
 
-      THEN("Only the erase that follows the second refinement in one regrid deletes its erase requests") {
+      THEN("Only the erase that follows the second refinement in one regrid loses its erase requests") {
         VALIDATE(not eraseRequests.empty() or numberOfRanks > 1);
         VALIDATE(firstEraseRequestsEveryCell);
         VALIDATE(refinementRequestsAChange);

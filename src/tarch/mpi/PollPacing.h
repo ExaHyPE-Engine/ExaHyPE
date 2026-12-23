@@ -8,11 +8,6 @@ namespace tarch::mpi {
   class PollPacing;
 } // namespace tarch::mpi
 
-/**
- * Paces the timeout bookkeeping of a polling wait. The clock read and the walk over the
- * pending-request table run on a stride that doubles while the wait lasts. A caller tests its
- * request on every iteration and paces the bookkeeping only.
- */
 class tarch::mpi::PollPacing final {
 public:
   INLINE_METHOD bool reportProgressNow();

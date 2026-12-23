@@ -6,10 +6,6 @@
 #include "tarch/plotter/CellTypes.h"
 #include "tarch/plotter/Mesh.h"
 
-/**
- * Appends numberOfSquares quadrangles of unit size with their lower left corners at x, x + 2, x + 4
- * and so forth on the axis y = 0.
- */
 void
 tarch::plotter::unittests::appendUnitSquares(tarch::plotter::Mesh& mesh, const double x, const int numberOfSquares) {
   ASSERTION(numberOfSquares >= 0, numberOfSquares);
@@ -28,10 +24,6 @@ tarch::plotter::unittests::appendUnitSquares(tarch::plotter::Mesh& mesh, const d
   }
 }
 
-/**
- * Appends one hexahedron of unit size with its lower corner at x on the axis. The bottom face comes
- * first and the top face follows in the same orientation.
- */
 void
 tarch::plotter::unittests::appendUnitCube(tarch::plotter::Mesh& mesh, const double x) {
   const std::int32_t firstPoint = static_cast<std::int32_t>(mesh.pointsXYZ.size() / 3);

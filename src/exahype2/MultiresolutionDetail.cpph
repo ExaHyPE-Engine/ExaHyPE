@@ -17,12 +17,6 @@ exahype2::getVolumeCentresInUnitInterval() {
   return centres;
 }
 
-/**
- * Returns the largest relative residual max_v |s(v) - s_hat(v)| / (|s(v)| + floor) of the
- * least-squares affine fit s_hat to the indicator s over the AoS patch Q. The node positions in
- * nodesInUnitInterval lie in [0,1] and are symmetric about one half. A reflected or axis-swapped
- * patch returns the bitwise identical detail if the indicator is invariant under that change.
- */
 template <std::size_t NumberOfNodesPerAxis, typename Value, typename Indicator>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 exahype2::computeMultiresolutionDetail(
@@ -44,7 +38,7 @@ exahype2::computeMultiresolutionDetail(
   constexpr int NumberOfNodes   = static_cast<int>(NumberOfNodesPerAxis);
   constexpr int NumberOfVolumes = peano4::power(NumberOfNodes, DIMENSIONS);
 
-  // The upper half negates the lower half. The coordinates are antisymmetric to the last bit.
+  // Computing both halves separately would break the bitwise symmetry.
   double nodeCoordinate[NumberOfNodes];
   for (int i = 0; i < NumberOfNodes / 2; i++) {
     ASSERTION(nodesInUnitInterval[i] >= 0.0 and nodesInUnitInterval[i] <= 1.0, i, nodesInUnitInterval[i]);
@@ -55,7 +49,6 @@ exahype2::computeMultiresolutionDetail(
     nodeCoordinate[NumberOfNodes / 2] = 0.0;
   }
 
-  // The slope denominator is the same for every axis. Mirrored coordinates square to the same bits.
   double nodeCoordinateSquareSum = 0.0;
   for (int i = 0; i < NumberOfNodes; i++) {
     nodeCoordinateSquareSum += nodeCoordinate[i] * nodeCoordinate[i];
@@ -76,8 +69,7 @@ exahype2::computeMultiresolutionDetail(
     return std::numeric_limits<double>::infinity();
   }
 
-  // The fixed-point sum returns the same bits for every order of its summands. The values permuted
-  // by a reflection or an axis swap then give the bitwise identical mean.
+  // Summing the values in their order would break the bitwise symmetry.
   const double mean = tarch::la::sumInFixedPoint(values, NumberOfVolumes) / static_cast<double>(NumberOfVolumes);
 
   double slope[DIMENSIONS];
@@ -87,8 +79,6 @@ exahype2::computeMultiresolutionDetail(
       const int linearised = peano4::dLinearised(counter, NumberOfNodes);
       products[linearised] = values[linearised] * nodeCoordinate[counter(d)];
     });
-    // A reflection along d negates every product. The fixed-point sum then negates the numerator to
-    // the last bit.
     const double slopeNumerator = tarch::la::sumInFixedPoint(products, NumberOfVolumes);
     slope[d]                    = (slopeDenominator > 0.0) ? slopeNumerator / slopeDenominator : 0.0;
   }
@@ -96,12 +86,9 @@ exahype2::computeMultiresolutionDetail(
   double maxRelativeResidual = 0.0;
   peano4::dForEach(NumberOfNodes, [&](const tarch::la::Vector<DIMENSIONS, int>& counter) {
     const int linearised = peano4::dLinearised(counter, NumberOfNodes);
-    // A reflection negates a slope together with its coordinate. Each term then keeps its bits. An
-    // axis swap permutes the terms of a sum that keeps its bits.
-    double correction[DIMENSIONS];
+    double    correction[DIMENSIONS];
     for (int d = 0; d < DIMENSIONS; d++) {
-      // A compiler may fuse a plain product into the plain sum of 2D. The ordered sum of 3D reads
-      // rounded products.
+      // Fusing a plain product into the 2D sum, as a compiler may do, would break the bitwise symmetry.
       if constexpr (DIMENSIONS == 2) {
         correction[d] = tarch::la::productRoundedOnce(slope[d], nodeCoordinate[counter(d)]);
       } else {
@@ -121,10 +108,6 @@ exahype2::computeMultiresolutionDetail(
 }
 
 TARGET_DECLARE
-/**
- * Returns the refinement command for a detail of computeMultiresolutionDetail(). A caller applies
- * the admissible patch sizes to the returned command.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand
 exahype2::getRefinementCommandFromDetail(const double detail, const double eps, const double coarsenSafetyFactor) {
   ASSERTION(eps > 0.0, eps);
@@ -139,10 +122,6 @@ exahype2::getRefinementCommandFromDetail(const double detail, const double eps, 
 }
 TARGET_DECLARE_END
 
-/**
- * Returns the refinement command for the largest detail of the indicators over the AoS patch Q,
- * or Keep for the null Q of the grid construction.
- */
 template <std::size_t NumberOfNodesPerAxis, typename Value, typename... Indicators>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand
 exahype2::refineOnDetail(
@@ -155,7 +134,7 @@ exahype2::refineOnDetail(
 ) {
   static_assert(
     sizeof...(Indicators) > 0,
-    "The refinement criterion on the detail of the solution expects at least one indicator"
+    "Expected at least one indicator for the refinement criterion on the detail of the solution"
   );
 
   if (Q == nullptr) {

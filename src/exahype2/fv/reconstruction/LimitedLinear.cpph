@@ -6,10 +6,6 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Returns the neighbour offset volumes away along normal, read from the patch or from the halo of
- * the lower or upper face.
- */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD const StoragePrecision*
@@ -37,11 +33,6 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::getNeighbourAlongNormal(
   return &faceInputPatches[normal + DIMENSIONS][static_cast<std::ptrdiff_t>(overlapIndex * NumberOfData)];
 }
 
-/**
- * Reconstructs the two face states of centreState and evolves them by half a time step. A
- * SolverType with limitedDifference or reconstruct overrides the limiter or the linear
- * reconstruction. Auxiliary variables keep their reconstructed values.
- */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 template <
   typename SolverType,
@@ -211,8 +202,8 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
     const auto inverseSize = static_cast<ComputePrecision>(
       static_cast<GeometryPrecision>(1.0) / static_cast<GeometryPrecision>(volumeSize(normal))
     );
-    // A fused multiply-add pairs the half step with the state it advances. Every compiler then
-    // rounds the evolved states the same way.
+    // Pairs the half step with the state it advances in a fused multiply-add, so every compiler rounds the evolved
+    // states the same way.
     const GeometryPrecision halfStepFactor = static_cast<GeometryPrecision>(0.5)
       * static_cast<GeometryPrecision>(timeStepSize) * static_cast<GeometryPrecision>(inverseSize);
     SIMD()
@@ -256,9 +247,6 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evolveFaceStates(
   }
 }
 
-/**
- * Writes the Rusanov flux into faceFlux and returns its maximum wave speed.
- */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 template <typename SolverType, int NumberOfUnknowns, bool EvaluateFlux, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD ComputePrecision
@@ -289,8 +277,8 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::rusanovFaceFlux(
     SolverType::flux(rightState, faceCentre, volumeSize, timeStamp, timeStepSize, normal, rightFluxes, parameters);
   }
 
-  // A fused multiply-add pairs the Rusanov diffusion with the average flux of two exact halves.
-  // Every compiler then rounds the face flux the same way.
+  // Pairs the Rusanov diffusion with the average flux of two exact halves in a fused multiply-add, so every compiler
+  // rounds the face flux the same way.
   const ComputePrecision diffusionFactor = -static_cast<ComputePrecision>(0.5) * maxEigenvalue;
   for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
     const ComputePrecision averageFlux = EvaluateFlux ? static_cast<ComputePrecision>(0.5) * leftFluxes[unknown]
@@ -301,9 +289,6 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::rusanovFaceFlux(
   return maxEigenvalue;
 }
 
-/**
- * Evolves the face states of one state along every axis from the state and its two neighbours.
- */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 template <
   typename SolverType,
@@ -386,11 +371,6 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::StateTerms<
   }
 }
 
-/**
- * Evaluates the terms of the face between the lower and the upper evolved state into face. side
- * is 0 for the lower and 1 for the upper face of the volume with volumeIndex. A face of that
- * volume on the domain boundary reaches the Riemann solver of the solver class as such.
- */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 template <
   typename SolverType,
@@ -469,12 +449,6 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::evaluateFaceTerms(
   }
 }
 
-/**
- * Advances one volume with the MUSCL-Hancock update. A custom Riemann solver adds the
- * non-conservative product over the face jump to its fluxes. The evolved states of the interior
- * neighbours and the terms of the lower face come from the ring when it contains them and the terms
- * of the upper face go into the ring for the neighbour above.
- */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 template <
   typename SolverType,
@@ -510,7 +484,10 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
   [[maybe_unused]] Terms&                       terms,
   const typename SolverType::RuntimeParameters& parameters
 ) {
-  static_assert(not EvaluateDiffusiveSource, "The limited linear reconstruction cannot add a diffusive source term");
+  static_assert(
+    not EvaluateDiffusiveSource,
+    "Expected a solver without a diffusive source term for the limited linear reconstruction"
+  );
 
   constexpr int  NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   constexpr bool StoresTerms  = Terms::Lookahead > 0;
@@ -524,8 +501,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
   const double halfTimeStamp = timeStamp + 0.5 * timeStepSize;
   ASSERTION(std::isfinite(halfTimeStamp), timeStamp, timeStepSize);
 
-  // Every axis writes its flux difference into its own update. The updates of an unknown add with
-  // tarch::la::sumInOrderOfValue() in 3D and enter outputState once. Mirrored and swapped volumes
+  // Keeps one update per axis and adds the updates in the order of their values, so mirrored and swapped volumes
   // receive mirrored and swapped states.
   StateUpdatePrecision axisUpdates[DIMENSIONS][NumberOfUnknowns];
 
@@ -563,8 +539,8 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
       1
     );
 
-    // The evolved states come from the ring for the volume and its interior neighbours. This call
-    // evolves a halo neighbour and, without a ring, every state.
+    // Evolves a halo neighbour here and, without a ring, every state, because the ring stores the evolved states of the
+    // volume and its interior neighbours.
     [[maybe_unused]] ComputePrecision leftNeighbourMinus[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
     [[maybe_unused]] ComputePrecision leftNeighbourPlus[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
     [[maybe_unused]] ComputePrecision centreMinusBuffer[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
@@ -669,16 +645,16 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
         parameters);
     }
 
-    // The offset of a face from the patch centre is a multiple of half the volume width. Two faces
-    // that mirror at the patch centre therefore get exactly negated offsets.
+    // Measures the offset of a face from the patch centre in half volume widths, so two faces that mirror at the patch
+    // centre get exactly negated offsets.
     const double lowerFaceOffset = static_cast<double>(volumeIndex(normal)) - 0.5 * NumberOfVolumesPerAxis;
     auto         leftFaceCentre(volumeCentre);
     leftFaceCentre(normal) = std::fma(lowerFaceOffset, volumeSize(normal), patchCentre(normal));
     auto rightFaceCentre(volumeCentre);
     rightFaceCentre(normal) = std::fma(lowerFaceOffset + 1.0, volumeSize(normal), patchCentre(normal));
 
-    // The lower face comes from the ring when the neighbour below is an interior volume that
-    // evaluated it as its upper face. This call evaluates the upper face and stores it in the ring.
+    // Takes the lower face from the ring when the neighbour below is an interior volume, because that volume evaluated
+    // it as its upper face.
     [[maybe_unused]] Face leftFaceBuffer;
     [[maybe_unused]] Face rightFaceBuffer;
     const Face*           leftFace         = &leftFaceBuffer;
@@ -763,15 +739,15 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     }
 
     if constexpr (EvaluateCustomRiemann) {
-      // A solver with solveRiemannProblem need not define maxEigenvalue. This branch reads the wave
-      // speeds of the Riemann solver only.
+      // Reads the wave speeds of the Riemann solver, because a solver with its own Riemann solver may leave the
+      // largest eigenvalue undefined.
       if constexpr (EvaluateMaxEigenvalue) {
         exahype2::fv::accumulateMaxEigenvalue(maxEigenvalueAfterTimeStep, leftFace->maxWaveSpeed);
         exahype2::fv::accumulateMaxEigenvalue(maxEigenvalueAfterTimeStep, rightFace->maxWaveSpeed);
       }
 
-      // productRoundedOnce() rounds the term of the axis before it joins the sum. Both axis orders then
-      // add the same rounded terms with and without fused multiply-adds.
+      // Rounds each term of an axis once before it joins the sum, so both axis orders add the same rounded terms with
+      // and without fused multiply-adds.
       SIMD()
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         ComputePrecision divergence = leftFace->rightGoingFlux[unknown] - rightFace->leftGoingFlux[unknown];
@@ -801,8 +777,8 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
         }
       }
 
-      // productRoundedOnce() rounds the term of the axis before it joins the sum. Both axis orders then
-      // add the same rounded terms with and without fused multiply-adds.
+      // Rounds each term of an axis once before it joins the sum, so both axis orders add the same rounded terms with
+      // and without fused multiply-adds.
       SIMD()
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         ComputePrecision divergence = leftFace->flux[unknown] - rightFace->flux[unknown];
@@ -816,8 +792,8 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     strideInVolumes *= NumberOfVolumesPerAxis;
   }
 
-  // A SIMD loop over fewer unknowns than PEANO_WITH_SIMDLEN cannot vectorise. The SIMD loop adds the
-  // unknowns of whole vectors. The second loop adds the remaining unknowns.
+  // Splits the unknowns into whole vectors and a remainder, because a SIMD loop over fewer unknowns than one vector
+  // contains cannot vectorise.
   constexpr int UnknownsInVectors = NumberOfUnknowns - NumberOfUnknowns % PEANO_WITH_SIMDLEN;
   SIMD()
   for (int unknown = 0; unknown < UnknownsInVectors; unknown++) {
@@ -840,7 +816,7 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     outputState[unknown] =
       static_cast<StoragePrecision>(static_cast<StateUpdatePrecision>(outputState[unknown]) + update);
   }
-  // The assertion stays out of the SIMD loop. The body of that loop must not emit diagnostics.
+  // Checks the result in a separate loop, because the body of the SIMD loop must not emit diagnostics.
   for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
     ASSERTION(std::isfinite(outputState[unknown]), unknown, outputState[unknown]);
   }

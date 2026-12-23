@@ -32,10 +32,6 @@ namespace exahype2::dg::rk {
 } // namespace exahype2::dg::rk
 
 TARGET_DECLARE
-/**
- * The Butcher tableau of the explicit Runge-Kutta scheme of one order. Order one is the explicit
- * Euler scheme, two the midpoint scheme, three Kutta's scheme and four the three-eighths rule.
- */
 template <>
 struct exahype2::dg::rk::ButcherTableau<1> final {
   static constexpr int                                            Stages = 1;
@@ -72,10 +68,6 @@ struct exahype2::dg::rk::ButcherTableau<4> final {
   };
 };
 
-/**
- * One Runge-Kutta stage of one cell of Derived. The estimates of a cell store NumberOfUnknowns
- * values per node, one block per stage.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::rk::Stage final {
 public:
@@ -170,11 +162,6 @@ private:
   );
 };
 
-/**
- * Adds the face integrals of the stage before to its estimate and opens the stage on every listed
- * cell. The flux halves that one cell writes and those that the other cells read are disjoint.
- * scratch stores one stage state per scratch chunk of the dispatch.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::rk::OpenStage final {
   using Kernel     = exahype2::dg::rk::Stage<Derived, ComputePrecision>;
@@ -207,11 +194,6 @@ struct exahype2::dg::rk::OpenStage final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Adds the face integrals of the last stage to its estimate and the weighted estimates to the
- * solution of every listed cell. Postprocesses every cell and reduces the wave-speed maxima with an
- * adaptive rule.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::rk::CombineStages final {
   using Kernel     = exahype2::dg::rk::Stage<Derived, ComputePrecision>;

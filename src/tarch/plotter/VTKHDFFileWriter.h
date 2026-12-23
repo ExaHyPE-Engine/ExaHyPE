@@ -9,9 +9,7 @@ namespace tarch::plotter {
 } // namespace tarch::plotter
 
 /**
- * Appends one step to a file of the VTKHDF format
- * (https://docs.vtk.org/en/latest/vtk_file_formats/vtkhdf_file_format) per call of write(). The
- * meshes of all ranks form one part of the step.
+ * Writes all snapshots of a series into a single VTKHDF file.
  */
 class tarch::plotter::VTKHDFFileWriter final : public tarch::plotter::FileWriter {
 public:

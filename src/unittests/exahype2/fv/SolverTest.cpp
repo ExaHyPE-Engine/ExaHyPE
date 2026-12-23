@@ -43,10 +43,6 @@ namespace {
 
   struct RuntimeParameters final {};
 
-  /**
-   * LinearSolverFor evolves one unknown on constant subcells from a linear initial condition without
-   * flux. Under the fixed rule it reports the wave speed zero.
-   */
   template <exahype2::TimeStepping::Rule Rule>
   struct LinearSolverFor final : exahype2::fv::Solver<LinearSolverFor<Rule>, double, double> {
     using Base = exahype2::fv::Solver<LinearSolverFor<Rule>, double, double>;
@@ -148,10 +144,6 @@ namespace {
   constexpr double PostprocessedWaveSpeed = 2.0;
   TARGET_DECLARE_END
 
-  /**
-   * PostprocessingSolver works like LinearSolverFor and writes PostprocessedValue into every updated
-   * volume in its patch postprocessing. Its wave speed on such a volume is PostprocessedWaveSpeed.
-   */
   struct PostprocessingSolver final : exahype2::fv::Solver<PostprocessingSolver, double, double> {
     using Base = exahype2::fv::Solver<PostprocessingSolver, double, double>;
 
@@ -243,9 +235,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * Reduces the values of solver over all ranks in the one allreduce that ends a step of a run.
-   */
   template <typename Solver>
   void finishStep(Solver& solver) {
     tarch::mpi::ReductionRecord record;
@@ -254,10 +243,6 @@ namespace {
     solver.readValuesFromGlobalReduction(record);
   }
 
-  /**
-   * Applies the refinement requests to the standing grid and moves the solver data through the
-   * regrid. Every slot the regrid keeps then contains its data. The reduction of the step follows.
-   */
   template <typename Solver>
   void regridWithLiveData(
     Solver&                                       solver,
@@ -267,7 +252,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid");
+      tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());
@@ -301,10 +286,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Adds one to the accumulator for every volume of one cell whose value differs from the profile
-   * at the centre of the volume of level that covers it.
-   */
   struct CountMismatchesAgainstTheProfile final {
     peano4::CellConnectivity         cellConnectivity{};
     LinearSolver::Patches::ConstView solution{};
@@ -345,9 +326,6 @@ namespace {
     }
   };
 
-  /**
-   * Adds one to the accumulator for every value of one cell that differs from PostprocessedValue.
-   */
   struct CountValuesWithoutPostprocessing final {
     peano4::CellConnectivity                 cellConnectivity{};
     PostprocessingSolver::Patches::ConstView solution{};
@@ -363,10 +341,6 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Returns the number of volumes whose value differs from the profile at the centre of the
-   * covering volume of level.
-   */
   template <typename SolverType>
   int getNumberOfMismatchesAgainstTheProfileOfLevel(
     const SolverType&               solver,
@@ -382,9 +356,6 @@ namespace {
     return mismatches;
   }
 
-  /**
-   * Counts the values of every cell that the patch postprocessing has not overwritten.
-   */
   int getNumberOfValuesWithoutPostprocessing(
     const PostprocessingSolver&     solver,
     const peano4::CellConnectivity& cellConnectivity
@@ -406,7 +377,7 @@ UNIT_TEST("The initialisation writes the initial condition into every volume") {
     solver.setLimits(getLimitsOfTheDomain());
     solver.allocate(cellConnectivity, RuntimeParameters{});
 
-    WHEN("The solver initialises every cell with an erase request") {
+    WHEN("The solver initialises the grid while every cell has an erase request") {
       exahype2::RefinementRequests requests;
       requests.clear(cellConnectivity.getNumberOfSlots());
       requests.merge(exahype2::RefinementCommand::Erase, cellConnectivity.getCells());
@@ -418,7 +389,7 @@ UNIT_TEST("The initialisation writes the initial condition into every volume") {
       );
       const std::vector<peano4::RefinementRequest> remainingRequests = requests.getRefinementRequests(cellConnectivity);
 
-      THEN("Every volume stores the profile, the grid stays regular and the refinement requests stay empty") {
+      THEN("Every volume stores the profile, the grid stays regular and the solver overrules every erase request") {
         VALIDATE_EQUALS(mismatches, 0);
         VALIDATE_EQUALS(cells, RegularCells);
         VALIDATE_EQUALS(solver.getNumberOfDOFs(), ValuesPerPatch);
@@ -432,8 +403,8 @@ UNIT_TEST("The initialisation writes the initial condition into every volume") {
   }
 }
 
-UNIT_TEST("A time step without flux keeps the solution and advances the time stamp") {
-  GIVEN("A solver without flux initialised on a regular grid") {
+UNIT_TEST("A time step with zero flux keeps the solution and advances the time stamp") {
+  GIVEN("A solver with zero flux initialised on a regular grid") {
     const auto&  cellConnectivity = buildGrid();
     LinearSolver solver;
     solver.setLimits(getLimitsOfTheDomain());
@@ -485,7 +456,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
 }
 
 UNIT_TEST("Recording the last time stamp appends the row of that time stamp to the error file once") {
-  GIVEN("A solver without flux that measures its error into a file, after its initialisation and three time steps") {
+  GIVEN("A solver with zero flux that measures its error into a file, after its initialisation and three time steps") {
     constexpr double  TimeBetweenTwoRecords = 100.0;
     const auto&       cellConnectivity      = buildGrid();
     const std::string fileName       = (tarch::testing::getWritableTestDirectory() / "FVSolverTestError").string();
@@ -503,7 +474,7 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
     }
-    // Only the global master writes the error file.
+    // Reads the error file on the global master alone, because that rank writes it.
     const std::size_t linesBeforeTheRecord = isGlobalMaster ? readLinesOf(fileName + ".csv").size() : 0;
 
     WHEN("The solver records the last time stamp twice") {
@@ -527,7 +498,7 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
 }
 
 UNIT_TEST("A refinement and the erase back keep the solution") {
-  GIVEN("A solver without flux on a regular grid after one time step, with live solver data") {
+  GIVEN("A solver with zero flux on a regular grid after one time step, with live solver data") {
     const auto&  cellConnectivity = buildGrid();
     LinearSolver solver;
     solver.setLimits(getLimitsOfTheDomain());
@@ -715,7 +686,7 @@ UNIT_TEST("A release frees every pool that the allocation reserved") {
       const tarch::AllocatedBytes solutionBytes           = solver.getSolution().getAllocatedBytes();
       solver.release();
 
-      THEN("The pools occupy the bytes of the solution and more between the allocation and the release only") {
+      THEN("The pools occupy the bytes of the solution and more only between the allocation and the release") {
         VALIDATE_EQUALS(bytesBeforeTheAllocation, std::size_t{0});
         VALIDATE(solutionBytes.getTotal() > 0);
         VALIDATE(bytesAfterTheAllocation.host >= solutionBytes.host);

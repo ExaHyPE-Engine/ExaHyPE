@@ -61,9 +61,6 @@ namespace {
     timeStepping.readValuesFromGlobalReduction(record);
   }
 
-  /**
-   * Reduces the local statistics over all ranks in one reduction record with fresh memory figures.
-   */
   void reduceOverTheRanks(exahype2::runner::GlobalStatistics& statistics) {
     tarch::mpi::ReductionRecord record;
     statistics.addLocalValuesToGlobalReduction(record, true);
@@ -71,16 +68,15 @@ namespace {
     statistics.readValuesFromGlobalReduction(record);
   }
 
-  /**
-   * A solver with a fixed time step rule. The solver reports zero wave speeds.
-   */
   struct PlainSolver final {
     PlainSolver() {
       timeStepping.advanceTimeStamp(0.25);
       timeStepping.setLocalMeshWidths(0.5, 1.5);
       reduceOverTheRanks(timeStepping);
     }
+
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
+
     exahype2::TimeStepping timeStepping{
       exahype2::TimeStepping::Rule::Fixed,
       1.0,
@@ -92,14 +88,17 @@ namespace {
 namespace exahype2::runner::unittests {
   struct LimitedSolver final {
     static constexpr bool HasLimiter = true;
+
     LimitedSolver() {
       timeStepping.advanceTimeStamp(0.125);
       timeStepping.setLocalMeshWidths(1.0, 3.0);
       timeStepping.raiseMaxEigenvalue(7.0);
       reduceOverTheRanks(timeStepping);
     }
+
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
     [[nodiscard]] long getNumberOfTroubledCells() const { return troubledCells; }
+
     exahype2::TimeStepping timeStepping{
       exahype2::TimeStepping::Rule::Adaptive,
       1.0,
@@ -108,20 +107,19 @@ namespace exahype2::runner::unittests {
     long troubledCells{0};
   };
 
-  /**
-   * A solver with an adaptive time step rule and without a limiter. The solver offers a troubled cell
-   * count all the same.
-   */
   struct UnlimitedSolver final {
     static constexpr bool HasLimiter = false;
+
     UnlimitedSolver() {
       timeStepping.advanceTimeStamp(0.125);
       timeStepping.setLocalMeshWidths(1.0, 3.0);
       timeStepping.raiseMaxEigenvalue(7.0);
       reduceOverTheRanks(timeStepping);
     }
+
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
     [[nodiscard]] long getNumberOfTroubledCells() const { return 0; }
+
     exahype2::TimeStepping timeStepping{
       exahype2::TimeStepping::Rule::Adaptive,
       1.0,
@@ -246,7 +244,7 @@ UNIT_TEST("A filled row renders as value, suffix and bracketed detail under its 
     snapshot.entries[GridSnapshot::GridLevels] = {"2 .. 4", "", ""};
     snapshot.entries[GridSnapshot::MemoryFree] = {"4.29 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridSnapshot() writes the snapshot") {
+    WHEN("The console describes the snapshot") {
       const auto lines = exahype2::runner::describeGridSnapshot(snapshot);
 
       THEN("The grid section lists the cells with their detail and the levels, the memory section the free memory") {
@@ -275,7 +273,7 @@ UNIT_TEST("A transition writes an arrow for a changed value and the value alone 
     before.entries[GridSnapshot::MemoryFree]      = {"4.29 GiB", "", " of 15.56 GiB"};
     after.entries[GridSnapshot::MemoryFree]       = {"4.10 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridTransition() writes the transition between the snapshots") {
+    WHEN("The console describes the transition between the snapshots") {
       const auto lines = exahype2::runner::describeGridTransition(before, after);
 
       THEN("Every changed row shows both values with an arrow between them and the levels show their one value") {
@@ -302,7 +300,7 @@ UNIT_TEST("The free memory continues the line of the resident memory below the g
     before.entries[GridSnapshot::MemoryFree]     = {"13.45 GiB", "", " of 15.56 GiB"};
     after.entries[GridSnapshot::MemoryFree]      = {"13.42 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridSnapshot() writes the first snapshot and describeGridTransition() the transition") {
+    WHEN("The console describes the first snapshot and the transition") {
       const auto snapshot   = exahype2::runner::describeGridSnapshot(before);
       const auto transition = exahype2::runner::describeGridTransition(before, after);
 
@@ -336,7 +334,9 @@ UNIT_TEST("A value, a range and a count statistic store their label, their kind 
       const auto range = exahype2::runner::makeRangeStatistic(RangeLabel, Minimum, Maximum);
       const auto count = exahype2::runner::makeCountStatistic(CountLabel, Count);
 
-      THEN("The value and the range store their bounds with the kind Value and the count its number with Count") {
+      THEN(
+        "The value and the range store their bounds as value statistics and the count its number as a count statistic"
+      ) {
         VALIDATE_EQUALS(value.label, std::string("dt"));
         VALIDATE(value.kind == exahype2::runner::SolverStatistic::Kind::Value);
         VALIDATE_NUMERICAL_EQUALS(value.minimum, 2.0);
@@ -351,7 +351,7 @@ UNIT_TEST("A value, a range and a count statistic store their label, their kind 
   }
 }
 
-UNIT_TEST("A solver without an eigenvalue reports the time step size and the mesh width range") {
+UNIT_TEST("A solver with the fixed rule reports the time step size and the mesh width range") {
   GIVEN("A solver with the fixed rule after the time step one quarter on mesh widths from one half to 1.5") {
     const PlainSolver solver;
 
@@ -371,11 +371,11 @@ UNIT_TEST("A solver without an eigenvalue reports the time step size and the mes
   }
 }
 
-UNIT_TEST("A solver with an eigenvalue and a limiter appends the largest eigenvalue and the troubled cells") {
+UNIT_TEST("A solver with the adaptive rule and a limiter appends the largest eigenvalue and the troubled cells") {
   GIVEN("A solver with the adaptive rule, the largest eigenvalue seven and a limiter") {
     exahype2::runner::unittests::LimitedSolver solver;
 
-    WHEN("The test makes the statistics of the solver without troubled cells and with five troubled cells") {
+    WHEN("The test makes the statistics of the solver with zero and with five troubled cells") {
       const auto calm      = exahype2::runner::makeSolverStatistics("Limited", solver, appendNothing);
       solver.troubledCells = 5;
       const auto troubled  = exahype2::runner::makeSolverStatistics("Limited", solver, appendNothing);
@@ -394,8 +394,8 @@ UNIT_TEST("A solver with an eigenvalue and a limiter appends the largest eigenva
   }
 }
 
-UNIT_TEST("The statistics of a solver with HasLimiter false skip the troubled cell count of the solver") {
-  GIVEN("A solver with the adaptive rule, HasLimiter false and a troubled cell count") {
+UNIT_TEST("The statistics of a solver that runs unlimited skip the troubled cell count of the solver") {
+  GIVEN("A solver with the adaptive rule that runs unlimited and offers a troubled cell count") {
     const exahype2::runner::unittests::UnlimitedSolver solver;
 
     WHEN("The test makes the statistics of the solver") {

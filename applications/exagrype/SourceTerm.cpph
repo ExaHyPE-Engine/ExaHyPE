@@ -1,10 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Writes the algebraic right-hand side of the first-order CCZ4 system.
- * The conformal metric must be positive definite.
- */
 template <class Shortcuts>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, double* const NOALIAS S) {
@@ -111,7 +107,6 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
      {Q[Shortcuts::grad_gamma_tilde + 14], Q[Shortcuts::grad_gamma_tilde + 16], Q[Shortcuts::grad_gamma_tilde + 17]}}
   };
 
-  // Derivative of the inverse conformal metric, from d_k(g^ml g_lj) = 0.
   double dgup[3][3][3] = {};
   for (int k = 0; k < 3; k++) {
     for (int m = 0; m < 3; m++) {
@@ -174,7 +169,6 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  // The Ricci tensor includes the symmetrised derivative of the Z4 vector.
   double ricciPlusNablaZSrc[3][3] = {};
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
@@ -300,7 +294,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  // K1 enters as K1/alpha. The damping then stays finite where the lapse collapses.
+  // Divides the damping constant by the lapse, so the damping stays finite where the lapse collapses.
   double dtTraceK = -nablanablaalphaSrc + alpha * (rPlusTwoNablaZSrc + traceK * traceK - 2.0 * CCZ4C * theta * traceK)
     - 3.0 * alpha * CCZ4K1 * (1. + CCZ4K2) * theta / alpha;
 

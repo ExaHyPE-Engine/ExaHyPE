@@ -5,10 +5,6 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Packs a lattice position like Tree::serialiseLatticeKey(). Neighbouring positions differ in their
-   * low bits only.
-   */
   std::int64_t getLatticeKey(const int firstAxisPosition, const int secondAxisPosition) {
     constexpr int BitsPerAxis = 21;
     return static_cast<std::int64_t>(firstAxisPosition)
@@ -21,7 +17,7 @@ UNIT_TEST("An empty map contains zero entries, also after a reservation") {
     peano4::grid::LatticeIndexMap map;
     const std::int64_t            key = getLatticeKey(17, 4);
 
-    THEN("The map stores zero entries and returns NoEntry for the key zero and the lattice key") {
+    THEN("The map stores zero entries and does not find the key zero or the lattice key") {
       VALIDATE_EQUALS(map.getSize(), 0);
       VALIDATE_EQUALS(map.find(0), peano4::grid::LatticeIndexMap::NoEntry);
       VALIDATE_EQUALS(map.find(key), peano4::grid::LatticeIndexMap::NoEntry);
@@ -452,7 +448,7 @@ UNIT_TEST("An erased slot takes an entry again and the growth that drops the tom
   }
 }
 
-UNIT_TEST("An empty map counts zero bytes and a reserved map its key and value arrays before and after clear()") {
+UNIT_TEST("An empty map counts zero bytes and a reserved map its key and value arrays before and after a clear") {
   GIVEN("An empty map and the capacity 16 that a reservation of five entries takes") {
     constexpr std::size_t Capacity = 16;
 

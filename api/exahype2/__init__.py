@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the Python API that configures a project, generates its C++ code and builds it."""
+
 import importlib
 
 _LAZY_MODULES = {
@@ -33,4 +35,7 @@ def __getattr__(name):
         globals()[name] = value
         return value
 
-    raise AttributeError(f"The module {__name__!r} cannot find the attribute {name!r}")
+    raise AttributeError(
+        f"Terminated because the attribute {name!r} of the module {__name__!r} cannot be found. "
+        f"Choose one of {', '.join(__all__)}"
+    )

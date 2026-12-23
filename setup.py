@@ -20,9 +20,7 @@ def _package_directory(package):
 
 
 def _data_files(package):
-    """Every non-Python file owned by this package, relative to its directory,
-    recursing through plain subdirectories but stopping at nested packages
-    (which ship their own data)."""
+    """Returns every non-Python file of a package, without the files of nested packages."""
     base = _package_directory(package)
     patterns = []
     for directory, subdirectories, filenames in os.walk(base):

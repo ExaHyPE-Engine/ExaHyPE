@@ -1,18 +1,11 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-// The functions implement the compressible Euler equations for a 2D Riemann problem. The subcell
-// scheme of a troubled cell evaluates the same functions.
-//
-// The state contains the density, the two components of the momentum and the total energy, in this
-// order.
-
 TARGET_DECLARE
 namespace {
   constexpr double Gamma         = 1.4;
   constexpr double ShockPosition = 0.111;
-  // A high-order candidate can reach vacuum at a shock before the limiter rejects it. The limiter rejects every density
-  // up to this floor.
+  // Floors the density, because a high-order candidate can reach vacuum at a shock before the limiter rejects it.
   constexpr double DensityFloor = 1.0e-12;
 
   INLINE_METHOD GPU_CALLABLE_METHOD double momentumSquared(const double* const Q) {
@@ -24,12 +17,10 @@ namespace {
     return result;
   }
 
-  /**
-   * Returns the reciprocal of the density, bounded by a density floor.
-   */
   INLINE_METHOD GPU_CALLABLE_METHOD double flooredInverseDensity(const double* const Q) {
     using Shortcuts = tutorials::exahype2::limiting::ADERDGSolver::Shortcuts;
-    // The maximum function takes references. A device function reads a namespace constant only by value.
+    // Copies the floor into a local, because the maximum function takes references and a device function reads a
+    // namespace constant only by value.
     const double densityFloor = DensityFloor;
     return 1.0 / std::max(Q[Shortcuts::rho], densityFloor);
   }
@@ -61,7 +52,6 @@ tutorials::exahype2::limiting::ADERDGSolver::boundaryConditions(
   const int                                    normal,
   const RuntimeParameters&                     parameters
 ) {
-  // The outside state is the initial state at the face centre for all times.
   const bool   inLowPressureCorner = faceCentre[0] < -ShockPosition and faceCentre[1] < -ShockPosition;
   const double pressure            = inLowPressureCorner ? 0.1 : 1.0;
 
@@ -106,8 +96,8 @@ tutorials::exahype2::limiting::ADERDGSolver::maxEigenvalue(
 ) {
   const double inverseDensity = flooredInverseDensity(Q);
   const double pressure       = (Gamma - 1.0) * (Q[Shortcuts::E] - 0.5 * inverseDensity * momentumSquared(Q));
-  // The solver computes the time step size before the limiter checks the cell. The eigenvalue of a
-  // candidate with negative pressure has to stay finite.
+  // Takes the absolute value under the root, because the solver computes the time step size before the limiter checks
+  // the cell and a candidate with negative pressure needs a finite eigenvalue.
   const double soundSpeed     = std::sqrt(std::abs(Gamma * pressure * inverseDensity));
   const double normalVelocity = Q[Shortcuts::j + normal] * inverseDensity;
 

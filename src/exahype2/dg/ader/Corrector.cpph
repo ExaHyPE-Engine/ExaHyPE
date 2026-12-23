@@ -9,21 +9,12 @@
 #include "tarch/accelerator/Reducer.h"
 #include "tarch/accelerator/Scratch.h"
 
-/**
- * Returns the threads per team of a corrector launch. Every thread of a team corrects its own
- * nodes.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::ader::Corrector<Derived, StoragePrecision, ComputePrecision>::getTeamThreads() {
   return tarch::accelerator::getTeamThreads(tarch::accelerator::TeamRange::BackendDefault);
 }
 
-/**
- * Returns the number of teams of a corrector dispatch over cells. The host launches one team per
- * cell. A device launches at most as many teams as it runs at once and at most one team per
- * getTeamThreads() nodes.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::ader::Corrector<Derived, StoragePrecision, ComputePrecision>::getNumberOfTeams(const int cells) {
@@ -35,11 +26,6 @@ exahype2::dg::ader::Corrector<Derived, StoragePrecision, ComputePrecision>::getN
 }
 
 TARGET_DECLARE
-/**
- * Subtracts the face integrals of one node from the unknowns of that node of cellValues.
- * faceFluxes points to the flux half of every face that the cell reads. inverseCellSize is the
- * reciprocal cell extent along every axis.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::Corrector<Derived, StoragePrecision, ComputePrecision>::correctNode(
@@ -82,8 +68,6 @@ exahype2::dg::ader::CorrectCells<Derived, ReportEigenvalues, StoragePrecision, C
   const int threads     = tarch::accelerator::getNumberOfThreadsPerTeam(team);
   const int cellsOfTeam = entry < cells.size ? (cells.size - 1 - entry) / numberOfTeams + 1 : 0;
 
-  // The threads of the team divide the nodes of all its cells among themselves. A thread reads the
-  // width and the face fluxes of a cell only when its next node lies in another cell.
   exahype2::dg::MaxEigenvalueStatistics statisticsOfThread;
   int                                   cellOfThread = -1;
   int                                   slot         = -1;

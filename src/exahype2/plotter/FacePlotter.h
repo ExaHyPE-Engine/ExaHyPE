@@ -21,8 +21,7 @@ namespace exahype2::plotter {
 } // namespace exahype2::plotter
 
 /**
- * Writes the two halves of every selected face of a rank into the snapshots of a plot series.
- * Every field becomes one point field of the lower and one of the upper cell.
+ * Writes the solution on selected faces into the snapshots of a plot series.
  */
 class exahype2::plotter::FacePlotter final {
 public:

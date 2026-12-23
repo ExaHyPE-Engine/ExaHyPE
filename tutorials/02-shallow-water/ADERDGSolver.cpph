@@ -1,12 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-// The function bodies are compilable stubs of the exercises in the notebook of this folder. With the
-// stubs, the water stays at rest. The notebook contains the solutions at its end.
-//
-// The state contains the water height, the two components of the momentum h*u and the bathymetry, in
-// this order.
-
 TARGET_DECLARE
 INLINE_METHOD void
 tutorials::exahype2::swe::ADERDGSolver::initialCondition(
@@ -15,8 +9,7 @@ tutorials::exahype2::swe::ADERDGSolver::initialCondition(
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   const RuntimeParameters&                     parameters
 ) {
-  // TODO Exercise 1: Set up the dam-break initial state.
-  // For now we start from flat water at rest so the code runs.
+  // TODO Exercise 1: Replace the flat water at rest by the dam-break initial state.
   Q[Shortcuts::h]      = 1.0;
   Q[Shortcuts::hu + 0] = 0.0;
   Q[Shortcuts::hu + 1] = 0.0;
@@ -33,8 +26,7 @@ tutorials::exahype2::swe::ADERDGSolver::boundaryConditions(
   const int                                    normal,
   const RuntimeParameters&                     parameters
 ) {
-  // TODO Exercise 1: Prescribe the outside state. As a safe default, we copy
-  // the inside state. This gives a crude outflow condition.
+  // TODO Exercise 1: Prescribe the outside state in place of this copy of the inside state.
   Qoutside[Shortcuts::h]      = Qinside[Shortcuts::h];
   Qoutside[Shortcuts::hu + 0] = Qinside[Shortcuts::hu + 0];
   Qoutside[Shortcuts::hu + 1] = Qinside[Shortcuts::hu + 1];
@@ -49,7 +41,7 @@ tutorials::exahype2::swe::ADERDGSolver::refinementCriterion(
   const double                                 time,
   const RuntimeParameters&                     parameters
 ) {
-  // TODO Exercise 2: Refine the mesh over the bump. Keep the mesh as is for now.
+  // TODO Exercise 2: Refine the mesh over the bump.
   return ::exahype2::RefinementCommand::Keep;
 }
 
@@ -63,9 +55,7 @@ tutorials::exahype2::swe::ADERDGSolver::maxEigenvalue(
   const int                                    normal,
   const RuntimeParameters&                     parameters
 ) {
-  // TODO Exercise 1: Return max(|u_n + sqrt(g h)|, |u_n - sqrt(g h)|),
-  // where u_n = hu[normal] / h and g = 9.81. A positive placeholder keeps the
-  // time-step computation well defined until you implement the real value.
+  // TODO Exercise 1: Return max(|u_n + sqrt(g h)|, |u_n - sqrt(g h)|) with u_n = hu[normal] / h and g = 9.81.
   return 1.0;
 }
 
@@ -99,7 +89,7 @@ tutorials::exahype2::swe::ADERDGSolver::nonconservativeProduct(
   double* const NOALIAS                        BTimesDeltaQ,
   const RuntimeParameters&                     parameters
 ) {
-  // TODO Exercise 2: Implement the bathymetry term B(Q)·∇Q. The term stays zero for now.
+  // TODO Exercise 2: Implement the bathymetry term B(Q)·∇Q.
   BTimesDeltaQ[Shortcuts::h]      = 0.0;
   BTimesDeltaQ[Shortcuts::hu + 0] = 0.0;
   BTimesDeltaQ[Shortcuts::hu + 1] = 0.0;

@@ -14,9 +14,6 @@
 #endif
 
 namespace {
-  /**
-   * Returns fresh private pages of the given size, or nullptr when the system refuses them.
-   */
   void* mapPrivatePages(const std::size_t bytes) {
 #if defined(_WIN32)
     return VirtualAlloc(nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -104,8 +101,7 @@ UNIT_TEST("The resident set of the process grows with fresh pages it writes") {
     constexpr std::size_t WrittenBytes = 64 * tarch::MiB;
 
     WHEN("The process writes every page of a private anonymous mapping of this size") {
-      // The heap may serve a vector from freed pages that stay resident. The pages therefore come
-      // from a mapping of their own.
+      // Maps pages of their own, because the heap may serve a vector from freed pages that stay resident.
       const auto    before   = tarch::getMemoryUsageInBytes();
       void* const   mapping  = mapPrivatePages(WrittenBytes);
       const bool    isMapped = mapping != nullptr;

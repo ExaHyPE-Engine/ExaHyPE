@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the finite-volume solver on patches of volumes."""
+
 import exahype2.pde_terms
 import exahype2.solver
 
@@ -66,8 +68,8 @@ class Solver(exahype2.solver.Solver):
         self.scheme = Godunov() if scheme is None else scheme
         if not isinstance(self.scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
-                "The finite-volume solver supports the schemes exahype2.fv.Godunov() and "
-                "exahype2.fv.MUSCLHancock(...) only"
+                f"Terminated because the scheme of the finite-volume solver is {self.scheme!r}. "
+                "Choose the Godunov or the MUSCL-Hancock scheme"
             )
         if (
             isinstance(patch_size, bool)
@@ -75,8 +77,8 @@ class Solver(exahype2.solver.Solver):
             or patch_size < 1
         ):
             raise ValueError(
-                "The finite-volume solver expects a positive integer patch_size "
-                "(got {!r})".format(patch_size)
+                f"Terminated because the patch size of the finite-volume solver is {patch_size!r}. "
+                "Pass a positive integer"
             )
         self._patch_size = patch_size
 
@@ -84,8 +86,7 @@ class Solver(exahype2.solver.Solver):
         return super().statistics_metadata() + [("Patch Size", self._patch_size)]
 
     def _provides_max_eigenvalue(self):
-        """Returns true for the max_eigenvalue PDE term and for a Riemann solver. A Riemann solver
-        returns the maximum wave speed of every face."""
+        """Returns whether a PDE term or a Riemann solver provides the largest eigenvalue."""
         return self.pde_terms.is_set("max_eigenvalue") or self.pde_terms.is_set(
             "riemann_solver"
         )
@@ -96,15 +97,15 @@ class Solver(exahype2.solver.Solver):
             "max_eigenvalue"
         ):
             raise ValueError(
-                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term".format(
-                    self._name
-                )
+                f"Terminated because the solver {self._name} needs the largest eigenvalue or a Riemann solver as a "
+                "PDE term. Pass one of these PDE terms"
             )
         if isinstance(self.scheme, MUSCLHancock) and self.pde_terms.is_set(
             "diffusive_source"
         ):
             raise ValueError(
-                "The MUSCL-Hancock scheme cannot add diffusive source terms"
+                f"Terminated because the solver {self._name} combines the MUSCL-Hancock scheme with a diffusive "
+                "source. Remove the diffusive source"
             )
 
     def _solver_family_includes(self):
@@ -114,9 +115,8 @@ class Solver(exahype2.solver.Solver):
         return includes
 
     def _render_tracer_update(self, tracer, d):
-        """Returns the C++ call that moves one tracer set through the patches of the solution.
-        After a time step, the patches contain the updated solution."""
-        fields = "".join(", {}".format(field) for field in tracer["FIELDS"])
+        """Returns the C++ call that moves one tracer set through the patches of the solution."""
+        fields = "".join(f", {field}" for field in tracer["FIELDS"])
         return (
             "::exahype2::fv::traceParticles<PatchSize, NumberOfData, {number_of_data}{fields}>(\n"
             "  cellConnectivity,\n"
@@ -133,27 +133,19 @@ class Solver(exahype2.solver.Solver):
         )
 
     def _solver_family_class(self):
-        return "::exahype2::fv::Solver<{}, {}, {}>".format(
-            self._solver_type(), self.precision.storage, self.precision.compute
-        )
+        return f"::exahype2::fv::Solver<{self._solver_type()}, {self.precision.storage}, {self.precision.compute}>"
 
     def _solver_family_constants(self):
         scheme = self.scheme.subcell_scheme()
         return [
-            "static constexpr int PatchSize                  = {};".format(
-                self._patch_size
-            ),
-            "static constexpr int NumberOfUnknowns           = {};".format(
-                self.state.unknowns
-            ),
-            "static constexpr int NumberOfAuxiliaryVariables = {};".format(
-                self.state.auxiliary_variables
-            ),
+            f"static constexpr int PatchSize                  = {self._patch_size};",
+            f"static constexpr int NumberOfUnknowns           = {self.state.unknowns};",
+            f"static constexpr int NumberOfAuxiliaryVariables = {self.state.auxiliary_variables};",
             "static constexpr int NumberOfData               = NumberOfUnknowns + NumberOfAuxiliaryVariables;",
-            "using Reconstruction  = {};".format(scheme.reconstruction),
-            "using TimeIntegration = {};".format(scheme.time_stepping),
+            f"using Reconstruction  = {scheme.reconstruction};",
+            f"using TimeIntegration = {scheme.time_stepping};",
             "static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = "
-            "::exahype2::TimeStepping::Rule::{};".format(self.time_stepping.rule),
+            f"::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
         ]
 
     def _add_solver_family_entries(self, d):

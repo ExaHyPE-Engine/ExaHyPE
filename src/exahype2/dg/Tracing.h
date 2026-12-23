@@ -86,10 +86,6 @@ namespace exahype2::dg {
 } // namespace exahype2::dg
 
 TARGET_DECLARE
-/**
- * Writes the face values at the position of one particle on the plane into the particle. A field
- * of Fields receives the jump across the face, every other field the average of both sides.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, typename Fields, typename Pool>
 struct exahype2::dg::TraceFaceValues final {
   peano4::CellConnectivity                                   cellConnectivity{};
@@ -102,10 +98,6 @@ struct exahype2::dg::TraceFaceValues final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int index) const;
 };
 
-/**
- * Interpolates the fields of Fields to one particle and moves the particle by timeStepSize. With
- * samplesOnly the kernel stops after the interpolation.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, typename Fields, typename Pool>
 struct exahype2::dg::TraceParticles final {
   peano4::CellConnectivity                                   cellConnectivity{};

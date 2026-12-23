@@ -6,18 +6,13 @@
 namespace tarch::accelerator {
   TARGET_DECLARE
   /**
-   * The value of a custom reduction padded to whole eight-byte words. A device reduction over a
-   * value of another size reads it at misaligned addresses.
+   * Pads the value of a custom reduction to whole eight-byte words, so a device reduction reads it aligned.
    */
   template <typename Op>
   struct alignas(8) PaddedReductionValue final {
     typename Op::ValueType value{};
   };
 
-  /**
-   * Combines the partial value of every thread of the team into the target of the reducer. The
-   * partial values pass through the team scratch and merge in thread order.
-   */
   template <typename Reducer>
   INLINE_METHOD void reduceOverTeam(
     const tarch::accelerator::OMPTTeam& team,
@@ -27,7 +22,7 @@ namespace tarch::accelerator {
     using ValueType = typename Reducer::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread"
+      "Expected team scratch for one reduction value per thread"
     );
     ValueType* const partials      = reinterpret_cast<ValueType*>(team.scratch);
     partials[omp_get_thread_num()] = threadValue;
@@ -62,6 +57,7 @@ namespace tarch::accelerator {
     }
 #pragma omp barrier
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
@@ -81,6 +77,7 @@ namespace tarch::accelerator {
     }
 #pragma omp barrier
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
@@ -98,6 +95,7 @@ namespace tarch::accelerator {
     target += partial;
 #pragma omp barrier
   }
+
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::OMPTTeam&  team,
@@ -108,7 +106,7 @@ namespace tarch::accelerator {
     using ValueType = typename Op::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread"
+      "Expected team scratch for one reduction value per thread"
     );
     ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for nowait
@@ -150,6 +148,7 @@ namespace tarch::accelerator {
     }
 #pragma omp barrier
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
@@ -171,6 +170,7 @@ namespace tarch::accelerator {
     }
 #pragma omp barrier
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
@@ -190,6 +190,7 @@ namespace tarch::accelerator {
     target += partial;
 #pragma omp barrier
   }
+
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::OMPTTeam&   team,
@@ -200,7 +201,7 @@ namespace tarch::accelerator {
     using ValueType = typename Op::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread"
+      "Expected team scratch for one reduction value per thread"
     );
     ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for collapse(2) nowait
@@ -246,6 +247,7 @@ namespace tarch::accelerator {
     }
 #pragma omp barrier
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
@@ -269,6 +271,7 @@ namespace tarch::accelerator {
     }
 #pragma omp barrier
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
@@ -290,6 +293,7 @@ namespace tarch::accelerator {
     target += partial;
 #pragma omp barrier
   }
+
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::OMPTTeam&   team,
@@ -300,7 +304,7 @@ namespace tarch::accelerator {
     using ValueType = typename Op::ValueType;
     static_assert(
       sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread"
+      "Expected team scratch for one reduction value per thread"
     );
     ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for collapse(3) nowait
@@ -345,6 +349,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Max<T>::combine(reducer.target, accumulator);
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::Range& range,
@@ -364,6 +369,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Min<T>::combine(reducer.target, accumulator);
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::Range& range,
@@ -383,6 +389,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Sum<T>::combine(reducer.target, accumulator);
   }
+
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::Range&     range,
@@ -431,6 +438,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Max<T>::combine(reducer.target, accumulator);
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::RangeMD<2>& range,
@@ -455,6 +463,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Min<T>::combine(reducer.target, accumulator);
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::RangeMD<2>& range,
@@ -479,6 +488,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Sum<T>::combine(reducer.target, accumulator);
   }
+
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::RangeMD<2>& range,
@@ -528,6 +538,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Max<T>::combine(reducer.target, accumulator);
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::RangeMD<3>& range,
@@ -556,6 +567,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Min<T>::combine(reducer.target, accumulator);
   }
+
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::RangeMD<3>& range,
@@ -584,6 +596,7 @@ namespace tarch::accelerator {
     }
     reducer.target = tarch::accelerator::Sum<T>::combine(reducer.target, accumulator);
   }
+
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
     const tarch::accelerator::RangeMD<3>& range,
@@ -609,8 +622,8 @@ namespace tarch::accelerator {
 
   template <typename Reducer, typename Functor>
 #if defined(__INTEL_LLVM_COMPILER)
-  // The OpenMP outlining pass of the Intel compiler icpx crashes on a host function that contains a
-  // forcibly inlined team launch and a host parallel region.
+  // Declares the launch plain inline, because the OpenMP outlining pass of icpx crashes on a host function that
+  // contains a forcibly inlined team launch and a host parallel region.
   inline
 #else
   INLINE_METHOD
@@ -626,8 +639,9 @@ namespace tarch::accelerator {
     const int        threads       = tarch::accelerator::getTeamThreads(range.threads);
     const auto       resultBytes   = static_cast<std::size_t>(range.n) * sizeof(ValueType);
     ValueType* const teamResults   = static_cast<ValueType*>(tarch::accelerator::lockReductionScratch(resultBytes));
-    // The Intel compiler icpx places a static with omp_pteam_mem_alloc in global memory for all
-    // teams. Clang moves a local of the teams region onto the stack of every thread.
+    // Keeps the team scratch in a local of the teams region with the Intel compiler and in a static with the per-team
+    // allocator otherwise, because the Intel compiler places such a static in global memory for all teams and Clang
+    // moves such a local onto the stack of every thread.
 #pragma omp target teams num_teams(numberOfTeams) thread_limit(threads) is_device_ptr(teamResults) \
   firstprivate(functor) device(device)
     {
@@ -639,8 +653,8 @@ namespace tarch::accelerator {
 #pragma omp parallel num_threads(threads)
       {
 #if not defined(__INTEL_LLVM_COMPILER)
-        // A static of a class type with default member initialisers needs an initialisation at run
-        // time. teamAccumulatorBytes therefore stores the accumulator of the team as raw bytes.
+        // Stores the accumulator of the team as raw bytes, because a static of a class type with default member
+        // initialisers needs an initialisation at run time.
         alignas(PEANO_WITH_ALIGNMENT) static unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
         static int                                         teamVotes[tarch::accelerator::OMPTThreadsPerTeam];
         alignas(ValueType) static unsigned char            teamAccumulatorBytes[sizeof(ValueType)];

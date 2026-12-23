@@ -8,9 +8,6 @@
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/Scratch.h"
 
-/**
- * Returns the threads per team of a launch that asks for one thread per subcell of a cell.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::getTeamThreads() {
@@ -39,10 +36,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::sampleInitialC
   );
 }
 
-/**
- * Averages the nodal polynomial of a cell onto its subcells. The projection applies nodesToSubcells
- * along every axis. nodesToSubcells is its own mirror image.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -63,11 +56,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectNodesOn
   >(nodes, subcells, nodesToSubcells);
 }
 
-/**
- * Writes the projection of projectNodesOntoSubcells() into subcells. The threads of team divide the
- * values of the lines of every projection stage among themselves. scratch provides
- * SubcellProjectionScratchValues values.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -87,11 +75,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectNodesOn
   }
 }
 
-/**
- * Writes the subgrid onto the halo halves. A cell that ran the Galerkin scheme in the previous step
- * first projects its previous solution onto the subgrid. In the first step, every subgrid stores
- * the sampled initial condition.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -112,10 +95,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
   Subgrid::projectOntoFaces(subcells, haloHalves);
 }
 
-/**
- * Runs projectSubgridOntoFaces() on a host thread and projectSubgridOntoFacesWithThreadsOfTeam() on
- * a device.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -149,11 +128,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
   );)
 }
 
-/**
- * Runs projectSubgridOntoFaces() with the threads of team. The threads divide the values of the
- * lines of every projection stage and the values of the face layers among themselves. scratch
- * provides SubcellProjectionScratchValues values.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -176,12 +150,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubgrid
   Subgrid::projectOntoFacesInTeam(team, subcells, haloHalves);
 }
 
-/**
- * Advances the subgrid by one step, projects it onto the nodes and returns the wave speeds of the
- * evolved subgrid under an adaptive time step rule. A solver with a fallback reconstruction repeats
- * the step with it when an evolved subcell fails the physical admissibility test. Bit f of
- * boundaryFaces marks face f on the domain boundary.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -248,9 +216,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::recompute(
   }
 }
 
-/**
- * Runs recompute() on a host thread and recomputeWithThreadsOfTeam() on a device.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -303,11 +268,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::recomputeInTea
   return statistics;
 }
 
-/**
- * Runs every phase of recompute() with the threads of team. The threads divide the subcells and the
- * nodes of the cell among themselves. The projection onto the nodes then overwrites evolvedSubcells
- * with ScratchValuesPerRecomputedCell values. Every thread returns the wave speeds of its subcells.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -403,9 +363,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::recomputeWithT
   return statistics;
 }
 
-/**
- * Returns the physical and scaled wave speeds of one subcell of a cell.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -435,10 +392,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::reduceMaxEigen
   return result;
 }
 
-/**
- * Returns the physical and scaled wave-speed maxima over the subcells of a cell. The scaled wave
- * speeds divide by the cell extents. They bound the same time step as the nodal maxima.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -469,10 +422,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::reduceMaxEigen
   return result;
 }
 
-/**
- * Calls functor(values, x, h) for every subcell in linearised order. x is the centre of the
- * subcell. h is its size.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename Value, typename Functor>
 INLINE_METHOD constexpr void
@@ -494,9 +443,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::forEachSubcell
   });
 }
 
-/**
- * Runs the finite-volume scheme with the reconstruction Reconstruct on one subgrid.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename Reconstruct, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -513,7 +459,7 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::advanceSubcell
 ) {
   static_assert(
     Reconstruct::HaloSize == Derived::Reconstruction::HaloSize,
-    "The fallback reconstruction of the limiter needs the halo width of the primary reconstruction"
+    "Expected the halo width of the primary reconstruction for the fallback reconstruction of the limiter"
   );
   static_cast<void>(SubgridScheme<Reconstruct>::update(
     subcells,
@@ -528,10 +474,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::advanceSubcell
   ));
 }
 
-/**
- * Projects the subcell averages of a cell back onto its nodes. The projection applies
- * subcellsToNodes along every axis. subcellsToNodes is its own mirror image.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -552,11 +494,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubcell
   >(subcells, nodes, subcellsToNodes);
 }
 
-/**
- * Writes the projection of projectSubcellsOntoNodes() into nodes. The threads of team divide the
- * values of the lines of every projection stage among themselves. scratch provides
- * NodeProjectionScratchValues values.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -576,11 +513,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubcell
   }
 }
 
-/**
- * Runs stage of projectSubcellsOntoNodes() for the values firstItem, firstItem + itemStride and so
- * on of the lines of every projection. weights contains the pair weights of subcellsToNodes. The
- * stages before it have written their values into scratch.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -608,11 +540,6 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubcell
   >(stage, subcells, nodes, subcellsToNodes, weights, scratch, firstItem, itemStride);
 }
 
-/**
- * Runs stage of projectNodesOntoSubcells() for the values firstItem, firstItem + itemStride and so
- * on of the lines of every projection. weights contains the pair weights of nodesToSubcells. The
- * stages before it have written their values into scratch.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void

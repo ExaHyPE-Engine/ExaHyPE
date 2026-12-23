@@ -1,5 +1,7 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the generated C++ class of a header template and an implementation template."""
+
 import os
 
 from copy import deepcopy
@@ -15,13 +17,7 @@ from .helper import write_file
 
 
 class TemplatedFile:
-    """Renders ``header_template`` and, when given, ``implementation_template`` into
-    ``subdirectory/class_name`` with the template's own suffix.
-
-    The dictionary receives ``CLASSNAME``, ``NAMESPACE`` and ``FULL_QUALIFIED_NAMESPACE``;
-    ``apply_iteratively`` renders the result again while it contains a Jinja2 tag and differs from
-    the previous result.
-    """
+    """Renders a header template and an optional implementation template into one generated class."""
 
     def __init__(
         self,
@@ -52,7 +48,7 @@ class TemplatedFile:
         )
         if not write_file(directory, protected_files, target):
             return
-        log.debug("Write %s", target)
+        log.debug("Writing the file '%s'", target)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         text = get_jinja2_template(template_file, jinja2.DebugUndefined).render(self.d)
         if self.apply_iteratively:

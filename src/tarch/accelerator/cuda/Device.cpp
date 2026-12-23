@@ -49,9 +49,6 @@ tarch::accelerator::Device::init() {
   return isInitialised();
 }
 
-/**
- * Synchronises and resets the device of this rank. The rank creates a context on this device only.
- */
 void
 tarch::accelerator::Device::shutdown() {
   ASSERTION(
@@ -78,20 +75,12 @@ tarch::accelerator::Device::getNumberOfDevices() const {
   return numberOfDevices;
 }
 
-/**
- * Returns the threads the current device runs at once. These are its multiprocessors times the
- * resident threads of one multiprocessor.
- */
 int
 tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
   const cudaDeviceProp& properties = tarch::accelerator::cuda::DevicePropertiesCache::getProperties();
   return std::max(1, properties.multiProcessorCount * properties.maxThreadsPerMultiProcessor);
 }
 
-/**
- * Returns whether the MPI library sends and receives CUDA device buffers, or std::nullopt for an
- * MPI library that cannot answer this query.
- */
 std::optional<bool>
 tarch::accelerator::Device::isMPIGPUAware() const {
 #if defined(OPEN_MPI) and defined(MPIX_CUDA_AWARE_SUPPORT)
@@ -105,10 +94,6 @@ tarch::accelerator::Device::isMPIGPUAware() const {
 #endif
 }
 
-/**
- * Returns the PCI bus address of the current device. The ranks of one node that use the same GPU
- * return the same address.
- */
 std::string
 tarch::accelerator::Device::getIdOfCurrentDevice() const {
   std::array<char, 32> busAddress{};

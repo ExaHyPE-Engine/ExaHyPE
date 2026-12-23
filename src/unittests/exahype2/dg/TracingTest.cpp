@@ -82,9 +82,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * A regular grid with a solution of constant velocity along the first axis.
-   */
   struct Grid final {
     const peano4::CellConnectivity&    cellConnectivity;
     CellPool                           solution{ValuesPerCell};
@@ -109,10 +106,6 @@ namespace {
   using FacePool = tarch::accelerator::ChunkedMemoryPool<double>;
 
   TARGET_DECLARE
-  /**
-   * Writes the linear field into the lower half of the nodes of one face and the field plus
-   * upperShift into its upper half.
-   */
   struct FillFaceStates final {
     peano4::CellConnectivity cellConnectivity{};
     FacePool::View           faceStates{};
@@ -148,9 +141,6 @@ namespace {
     );
   }
 
-  /**
-   * Returns the forces of a tracer that moves with the fluid velocity.
-   */
   exahype2::particles::Forces getFluidTracer() {
     exahype2::particles::Forces forces;
     forces.interpolationScheme = exahype2::particles::InterpolationScheme::PiecewiseLinear;
@@ -168,9 +158,6 @@ namespace {
     return values;
   }
 
-  /**
-   * Inserts into the set one particle at 0.1 along every axis whose attributes all equal 42.
-   */
   template <typename SampleSet>
   void insertParticleWithAttributes42(const Grid& grid, SampleSet& particles) {
     std::vector<double> values(SampleSet::ValuesPerParticle, 42.0);
@@ -178,10 +165,6 @@ namespace {
     particles.insert(grid.cellConnectivity, values);
   }
 
-  /**
-   * Samples the first unknown of the fluid into the first attribute of every particle of the set.
-   * The particles keep their positions.
-   */
   template <typename SampleSet>
   void sampleIntoTheFirstAttribute(const Grid& grid, SampleSet& particles) {
     constexpr int               Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
@@ -201,10 +184,6 @@ namespace {
     particles.download();
   }
 
-  /**
-   * Checks that every particle of the set stores the velocity two in its first attribute and keeps its other attributes
-   * and its position.
-   */
   template <typename SampleSet>
   void validateSampledParticles(const SampleSet& particles) {
     constexpr int Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
@@ -252,7 +231,7 @@ UNIT_TEST("The interpolation writes unknown k into the k-th named entry and leav
       }
     }
 
-    WHEN("The test calls interpolateFields() for the entry zero with the scheme None") {
+    WHEN("The test interpolates into the entry zero with the interpolation switched off") {
       exahype2::dg::interpolateFields<NodesPerAxis, NumberOfData, double, 0>(
         exahype2::particles::InterpolationScheme::None,
         centre,
@@ -266,7 +245,7 @@ UNIT_TEST("The interpolation writes unknown k into the k-th named entry and leav
       THEN("The entry zero stays zero") { VALIDATE_NUMERICAL_EQUALS(data[0], 0.0); }
     }
 
-    WHEN("The test calls interpolateFields() with an empty field list and the piecewise linear scheme") {
+    WHEN("The test interpolates with an empty field list and the piecewise linear scheme") {
       exahype2::dg::interpolateFields<NodesPerAxis, NumberOfData, double>(
         exahype2::particles::InterpolationScheme::PiecewiseLinear,
         centre,

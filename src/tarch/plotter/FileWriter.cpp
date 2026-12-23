@@ -26,7 +26,8 @@ namespace {
   }
 
   /**
-   * Returns value as a float without raising a floating-point exception.
+   * Clamps a double to the range of a float before the cast, so the cast triggers neither an underflow nor an
+   * overflow exception.
    */
   float narrow(const double value) {
     if (std::abs(value) < static_cast<double>(std::numeric_limits<float>::min())) {
@@ -73,28 +74,29 @@ namespace {
     for (std::size_t field = 0; field < fields.size(); field++) {
       const std::string& name = fields[field].name;
       if (name.empty()) {
-        tarch::terminateWithError("A plot field needs a name");
+        tarch::terminateWithError("Terminated because the name of a plot field is empty. Give every plot field a name");
       }
 
       const std::size_t illegalPosition = name.find_first_of(IllegalCharacters);
       if (illegalPosition != std::string::npos) {
         tarch::terminateWithError(
-          "A plot field name cannot contain whitespace, quotes, '<', '>', '&', '/' or '\\' (got '" + name + "')"
+          "Terminated because the plot field name '" + name
+          + "' contains whitespace, a quote, '<', '>', '&', '/' or '\\'. Remove these characters from the name"
         );
       }
 
       for (std::size_t otherField = 0; otherField < field; otherField++) {
         if (fields[otherField].name == name) {
-          tarch::terminateWithError("The plot field name '" + name + "' may appear once only");
+          tarch::terminateWithError(
+            "Terminated because the plot field name '" + name
+            + "' occurs more than once. Give every plot field a different name"
+          );
         }
       }
     }
   }
 } // namespace
 
-/**
- * Returns the shortest decimal representation of time that reads back as the same double.
- */
 std::string
 tarch::plotter::getExactTimeStamp(const double time) {
   std::array<char, 32> buffer{};
@@ -115,9 +117,6 @@ tarch::plotter::FileWriter::getDoublePrecisionOutput() {
   return _doublePrecisionOutput;
 }
 
-/**
- * Terminates for a field name that a file format cannot store.
- */
 void
 tarch::plotter::FileWriter::validateMesh(const tarch::plotter::Mesh& mesh) {
   validateFieldNames(mesh.pointFields);
@@ -156,18 +155,15 @@ tarch::plotter::FileWriter::createOutputDirectory(const std::string& outputDirec
     std::filesystem::create_directories(outputDirectory, filesystemError);
     if (filesystemError) {
       tarch::terminateWithError(
-        "The plotter cannot create the output directory '" + outputDirectory + "'. " + filesystemError.message()
+        "Terminated because the output directory '" + outputDirectory + "' cannot be created ("
+        + filesystemError.message() + ")"
       );
     }
   }
-  // The other ranks wait in the barrier until the global master creates the directory.
+  // Waits in a barrier, so the directory that the global master creates exists before any rank writes.
   tarch::mpi::barrier(tarch::mpi::Rank::getInstance().getCommunicator());
 }
 
-/**
- * Returns filename followed by time with six decimals. Every dot of the result becomes an
- * underscore.
- */
 std::string
 tarch::plotter::FileWriter::getSnapshotName(const std::string& filename, const double time) {
   std::ostringstream stream;
@@ -177,10 +173,6 @@ tarch::plotter::FileWriter::getSnapshotName(const std::string& filename, const d
   return name;
 }
 
-/**
- * Returns a new MPI info object with the MPI-IO hints that enable collective buffering. Only ROMIO
- * reads these keys. The caller frees the object.
- */
 MPI_Info
 tarch::plotter::FileWriter::createMPIFileHints() {
   MPI_Info hints = MPI_INFO_NULL;

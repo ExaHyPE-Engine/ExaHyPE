@@ -3,8 +3,7 @@
 
 include_guard(GLOBAL)
 
-# Reports an OpenMP construct as unsupported when a warning or remark mentions it. A compiler
-# that warns about a construct ignores it. The probe runs at every configuration.
+# Treats a warning or remark about a construct as missing support, because the compiler then ignores the construct.
 function(_peano_check_openmp_construct construct_name construct_keyword probe_source out_var)
   string(MAKE_C_IDENTIFIER "${construct_name}" _peano_probe_identifier)
   set(_peano_probe_file "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/PeanoOpenMPProbe_${_peano_probe_identifier}.cpp")
@@ -24,18 +23,17 @@ function(_peano_check_openmp_construct construct_name construct_keyword probe_so
   endif()
 
   if(_peano_probe_supported)
-    message(STATUS "OpenMP ${construct_name} is supported")
+    message(STATUS "Found OpenMP ${construct_name}")
   elseif(_peano_probe_compiles)
-    message(STATUS "OpenMP ${construct_name} is accepted but ignored by this compiler; Peano uses the fallback")
+    message(STATUS "Using the fallback for OpenMP ${construct_name} because the compiler ignores the construct")
   else()
-    message(STATUS "OpenMP ${construct_name} is not supported; Peano uses the fallback")
+    message(STATUS "Using the fallback for OpenMP ${construct_name} because the compiler rejects the construct")
   endif()
 
   set(${out_var} ${_peano_probe_supported} PARENT_SCOPE)
 endfunction()
 
-# Probes the OpenMP tasking constructs that the task graph uses. A compiler without one
-# of them builds Peano with its fallback. This fallback is correct but slower.
+# Probes the tasking constructs of the task graph, because Peano replaces every missing one by a correct but slower fallback.
 function(peano_check_openmp_features)
   _peano_check_openmp_construct(
     "task depend(iterator)"

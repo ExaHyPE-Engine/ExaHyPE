@@ -25,6 +25,11 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2::fv
+ *
+ * Contains the finite-volume solver with its patch update, its kernels and its particle tracing.
+ */
 namespace exahype2::fv {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   class Solver;
@@ -41,10 +46,7 @@ namespace exahype2::fv {
 } // namespace exahype2::fv
 
 /**
- * Finite-volume solver on the cells of one rank, with the patch layout, the schemes and the PDE terms as
- * static members of Derived. StoragePrecision is the type of the patches and faces and
- * ComputePrecision the type the kernels compute in. Patches exchange data only through the face
- * pool and every patch writes its own half of each face.
+ * Solves a system of PDEs with a finite-volume scheme on one patch of volumes per cell.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::fv::Solver {

@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the matrices that the limiter needs to project and to sample a polynomial."""
+
 from exahype2.dg.basis import GaussLobattoBasis
 from exahype2.dg.matrices import dg_to_fv as average_onto_subcells
 from exahype2.dg.matrices import fv_to_dg as project_from_subcells
@@ -7,10 +9,8 @@ from exahype2.dg.matrices import quadrature_conversion
 
 
 def create_subcell_projection_matrices(basis):
-    """Returns ``(dg_to_fv, fv_to_dg)`` for one axis of the DG ``basis``.
-
-    ``dg_to_fv`` averages the polynomial over each subcell. ``fv_to_dg`` projects the subcell
-    averages back and conserves the cell mean.
+    """Returns the matrix that averages a polynomial over each subcell and the matrix that projects the
+    averages back conservatively.
     """
     nodes = basis.quadrature_points
     weights = basis.quadrature_weights
@@ -24,10 +24,8 @@ def create_subcell_projection_matrices(basis):
 
 
 def create_dmp_sampling_matrices(basis):
-    """Returns ``(dg_to_lobatto, dg_to_subcells)`` for the discrete maximum principle.
-
-    ``dg_to_lobatto`` samples the polynomial at the Gauss-Lobatto nodes, which include the cell
-    boundary. ``dg_to_subcells`` averages it over each subcell.
+    """Returns the matrices that sample a polynomial at the Gauss-Lobatto nodes and at the subcells for
+    the discrete maximum principle.
     """
     nodes = basis.quadrature_points
     weights = basis.quadrature_weights
@@ -44,11 +42,7 @@ def create_dmp_sampling_matrices(basis):
 
 
 def _symmetrise_mirror_pairs(matrix):
-    """Overwrites each entry and its point mirror with their average.
-
-    The rounded entries then are equal under reflection, so the matrix maps a mirror-symmetric
-    solution to a mirror-symmetric result.
-    """
+    """Overwrites each entry and its point mirror with their average."""
     number_of_rows = len(matrix)
     number_of_columns = len(matrix[0])
     for row in range(number_of_rows):

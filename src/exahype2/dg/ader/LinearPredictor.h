@@ -22,10 +22,6 @@ namespace exahype2::dg::ader {
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The Cauchy-Kovalewski space-time predictor of a linear system. The threads of one cell split its
- * nodes and lines. Every buffer uses the padded strides of exahype2::dg::PaddedLayout.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::LinearPredictor final {
 public:
@@ -38,11 +34,11 @@ public:
   static constexpr bool EvaluateSource             = exahype2::terms::HasSourceTerm<Derived, ComputePrecision>;
   static constexpr bool EvaluateMaterialParameters = exahype2::terms::HasMaterialParameters<Derived, ComputePrecision>;
   static constexpr bool EvaluatePointSources       = exahype2::terms::HasPointSource<Derived, ComputePrecision>;
-  // Point sources enter through the time-averaged flux.
+  // Accumulates the flux for point sources too, because they enter through the time-averaged flux.
   static constexpr bool AccumulatesFlux   = EvaluateFlux or EvaluateNonconservativeProduct or EvaluatePointSources;
   static constexpr bool AccumulatesSource = EvaluateSource;
-  // A Riemann solver of Derived or of a coupling partner reads the face fluxes of the predictor.
-  // Only a solver with a cell predicate has a coupling partner.
+  // Writes the face fluxes for a Riemann solver of the user or of a coupling partner, because the built-in linear
+  // Riemann solver reads only the face states and a solver gets a coupling partner through its cell restriction.
   static constexpr bool WritesFaceFluxes =
     exahype2::terms::HasRiemannSolver<Derived, ComputePrecision> or exahype2::terms::HasCellPredicate<Derived>;
 

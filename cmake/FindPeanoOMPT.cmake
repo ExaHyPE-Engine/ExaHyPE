@@ -8,7 +8,10 @@ if(TARGET PeanoOptions)
   set(OFFLOADING_FLAGS "")
   set(OFFLOADING_COMPILE_FLAGS "")
   if(NOT DEFINED PEANO_WITH_GPU_ARCH OR "${PEANO_WITH_GPU_ARCH}" STREQUAL "none")
-    message(FATAL_ERROR "PEANO_WITH_GPU_ARCH must be set to one of: sm_<cc>, gfx<arch>, spir64")
+    message(FATAL_ERROR
+      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
+      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
+    )
   endif()
 
   if(${CMAKE_CXX_COMPILER_ID} MATCHES ".*[Cc]lang")
@@ -19,14 +22,11 @@ if(TARGET PeanoOptions)
     elseif(PEANO_WITH_GPU_VENDOR STREQUAL "intel")
       set(OFFLOADING_FLAGS -fopenmp-targets=spir64)
     endif()
-    # With -fopenmp-cuda-mode clang keeps every local of a device function in the private memory of
-    # its thread. The threads of a team exchange data through a team scratch that the OpenMP backend
-    # allocates with omp_pteam_mem_alloc.
+    # Keeps every local of a device function in the private memory of its thread, because the threads of a team exchange data only through the team scratch.
     list(APPEND OFFLOADING_COMPILE_FLAGS -fopenmp-cuda-mode)
-    # The ADER-DG predictor kernel needs more OpenMP optimiser iterations than the default.
+    # Allows more iterations of the OpenMP optimiser, because the ADER-DG predictor kernel needs more than the default.
     list(APPEND OFFLOADING_COMPILE_FLAGS -mllvm=-openmp-opt-max-iterations=1024)
-    # These remarks report the variables the OpenMP optimiser leaves in team memory and the kernels it
-    # cannot optimise.
+    # Reports the variables that the OpenMP optimiser leaves in team memory and the kernels that it cannot optimise.
     list(APPEND OFFLOADING_COMPILE_FLAGS -Rpass-missed=openmp-opt -Rpass-analysis=openmp-opt)
 
   elseif(${CMAKE_CXX_COMPILER_ID} MATCHES "NVHPC|PGI")

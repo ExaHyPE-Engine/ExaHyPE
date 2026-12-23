@@ -4,9 +4,6 @@
 #include "tarch/Assertions.h"
 
 TARGET_DECLARE
-/**
- * Returns getWorkersWithThreadsOfTeam() on a device. The host runs one cell on one thread.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ader::TeamWorkers
 exahype2::dg::ader::getWorkers(
   [[maybe_unused]] const tarch::accelerator::TeamHandle& team,
@@ -18,11 +15,6 @@ exahype2::dg::ader::getWorkers(
   return workers;
 }
 
-/**
- * Returns the calling thread as a worker of a team that runs cells on groups of threadsPerCell
- * consecutive threads. Only the threads of full groups receive a cell. A team smaller than
- * threadsPerCell runs one cell on all of its threads.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ader::TeamWorkers
 exahype2::dg::ader::getWorkersWithThreadsOfTeam(const tarch::accelerator::TeamHandle& team, const int threadsPerCell) {
   exahype2::dg::ader::TeamWorkers workers;
@@ -38,9 +30,6 @@ exahype2::dg::ader::getWorkersWithThreadsOfTeam(const tarch::accelerator::TeamHa
   return workers;
 }
 
-/**
- * Waits until every thread of the team reaches this point. A team of one thread returns at once.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::teamBarrier(const exahype2::dg::ader::TeamWorkers& workers) {
   if (workers.teamThreads > 1) {
@@ -49,10 +38,6 @@ exahype2::dg::ader::teamBarrier(const exahype2::dg::ader::TeamWorkers& workers) 
   }
 }
 
-/**
- * Returns whether condition is true in any thread of the team. Every thread receives the same
- * value. A team of one thread returns condition.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 exahype2::dg::ader::isTrueInAnyThreadOfTeam(const exahype2::dg::ader::TeamWorkers& workers, const bool condition) {
   if (workers.teamThreads == 1) {

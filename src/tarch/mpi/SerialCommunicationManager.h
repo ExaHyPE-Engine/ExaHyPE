@@ -8,10 +8,6 @@ namespace tarch::mpi {
   class SerialCommunicationManager;
 } // namespace tarch::mpi
 
-/**
- * Runs the registered pollers inside progress(). A caller that waits for communication keeps
- * calling progress().
- */
 class tarch::mpi::SerialCommunicationManager final : public tarch::mpi::AbstractCommunicationManager {
 public:
   SerialCommunicationManager()                                             = default;

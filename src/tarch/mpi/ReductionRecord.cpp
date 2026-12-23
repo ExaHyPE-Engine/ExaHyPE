@@ -9,14 +9,8 @@
 namespace {
   constexpr std::uint64_t SignBit = std::uint64_t{1} << 63;
 
-  /**
-   * Number of leading entries of a packed record. They store the sizes of the three segments.
-   */
   constexpr int HeaderSize = 3;
 
-  /**
-   * Returns a key whose unsigned order matches the order of value.
-   */
   std::uint64_t toOrderedKey(const double value) {
     const auto bits = std::bit_cast<std::uint64_t>(value);
     return (bits & SignBit) != 0 ? ~bits : (bits | SignBit);
@@ -26,10 +20,6 @@ namespace {
     return std::bit_cast<double>((key & SignBit) != 0 ? (key & ~SignBit) : ~key);
   }
 
-  /**
-   * Sums, minimises and maximises the three segments of one packed record. The header of the record
-   * stores the segment sizes. The parameter types follow MPI_User_function.
-   */
   void reducePackedRecords(
     void*                          incoming,
     void*                          accumulating,
@@ -73,10 +63,6 @@ tarch::mpi::ReductionRecord::addMaximum(const std::uint64_t value) {
   return static_cast<int>(_maxima.size()) - 1;
 }
 
-/**
- * Adds every value to the sums and returns the slot of the first. The other values follow it in
- * consecutive slots.
- */
 int
 tarch::mpi::ReductionRecord::addSums(const std::span<const std::uint64_t> values) {
   ASSERTION(not values.empty());
@@ -84,10 +70,6 @@ tarch::mpi::ReductionRecord::addSums(const std::span<const std::uint64_t> values
   return static_cast<int>(_sums.size() - values.size());
 }
 
-/**
- * Adds every value to the minima and returns the slot of the first. The other values follow it in
- * consecutive slots.
- */
 int
 tarch::mpi::ReductionRecord::addMinima(const std::span<const std::uint64_t> values) {
   ASSERTION(not values.empty());
@@ -95,10 +77,6 @@ tarch::mpi::ReductionRecord::addMinima(const std::span<const std::uint64_t> valu
   return static_cast<int>(_minima.size() - values.size());
 }
 
-/**
- * Adds every value to the maxima and returns the slot of the first. The other values follow it in
- * consecutive slots.
- */
 int
 tarch::mpi::ReductionRecord::addMaxima(const std::span<const std::uint64_t> values) {
   ASSERTION(not values.empty());
@@ -116,10 +94,6 @@ tarch::mpi::ReductionRecord::addMaximumOfDouble(const double value) {
   return addMaximum(toOrderedKey(value));
 }
 
-/**
- * Replaces every value by its sum, minimum or maximum over the ranks of communicator. Every rank of
- * communicator calls this function with a record of the same layout.
- */
 void
 tarch::mpi::ReductionRecord::allreduce(MPI_Comm communicator) {
   std::vector<std::uint64_t> packed;
@@ -132,7 +106,7 @@ tarch::mpi::ReductionRecord::allreduce(MPI_Comm communicator) {
   packed.insert(packed.end(), _maxima.begin(), _maxima.end());
   ASSERTION(packed.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()), packed.size());
 
-  // One element of the record type spans the whole record. The operation then sees the header in
+  // Spans the whole record with one element of the record type, so the operation receives the header in
   // every call of a pipelined reduction.
   MPI_Datatype recordType = MPI_DATATYPE_NULL;
   MPI_Op       operation  = MPI_OP_NULL;

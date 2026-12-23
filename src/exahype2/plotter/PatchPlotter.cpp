@@ -51,12 +51,6 @@ exahype2::plotter::PatchPlotter::hashLatticeKey(const std::array<std::int64_t, D
   return result;
 }
 
-/**
- * Returns a mesh with numberOfPoints points and uninitialised arrays that the caller writes. The
- * data fields become point fields or cell fields, followed by the cell fields RefinementLevel,
- * Subdomain, CurveIndex and, with writesStatus, LimiterStatus. A single-precision plot file stores
- * the curve indices of up to 2^24 grid cells exactly.
- */
 tarch::plotter::Mesh
 exahype2::plotter::PatchPlotter::createMesh(
   const int         numberOfPatches,
@@ -90,8 +84,7 @@ exahype2::plotter::PatchPlotter::createMesh(
 }
 
 /**
- * Writes mesh as the snapshot at timeStamp. Every rank calls this at the same time with the same
- * format.
+ * Writes collectively, so a rank that skips the call stalls the others.
  */
 void
 exahype2::plotter::PatchPlotter::write(

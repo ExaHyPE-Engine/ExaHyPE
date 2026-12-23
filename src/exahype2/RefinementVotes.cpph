@@ -12,9 +12,6 @@
 #include "tarch/la/ScalarOperations.h"
 #include "tarch/la/VectorOperations.h"
 
-/**
- * Votes on every cell of cellConnectivity with a null patch and merges the votes.
- */
 template <typename Derived, typename StoragePrecision>
 INLINE_METHOD void
 exahype2::RefinementVotes::voteOnGridConstruction(
@@ -39,11 +36,6 @@ exahype2::RefinementVotes::voteOnGridConstruction(
   merge(cellConnectivity, votes, cellConnectivity.getCells(), requests);
 }
 
-/**
- * Returns true when the limits let at least one cell of cellConnectivity refine or erase. A cell
- * refines only when its width exceeds minAdmissiblePatchSize. It erases only when the width of its
- * parent stays within maxAdmissiblePatchSize.
- */
 INLINE_METHOD bool
 exahype2::RefinementVotes::canRefineOrErase(
   const peano4::CellConnectivity& cellConnectivity,
@@ -66,11 +58,6 @@ exahype2::RefinementVotes::canRefineOrErase(
   return aCellCanRefine or aCellCanErase;
 }
 
-/**
- * Votes on every cell of cellConnectivity from its patch in solution and merges the votes. The
- * function launches the vote kernel only if the limits let a cell refine or erase. Otherwise it
- * merges Keep for every cell.
- */
 template <typename Derived, typename SolutionView>
 INLINE_METHOD void
 exahype2::RefinementVotes::voteOnEveryCell(
@@ -156,10 +143,6 @@ exahype2::RefinementVotes::reserve(const int numberOfSlots) {
   }
 }
 
-/**
- * Merges the commands of the listed cells into requests. The argument votes counts the commands
- * that differ from Keep. Without such a command, the commands stay on the device.
- */
 INLINE_METHOD void
 exahype2::RefinementVotes::merge(
   const peano4::CellConnectivity& cellConnectivity,
@@ -206,10 +189,6 @@ exahype2::VoteOnGridConstruction<Derived, StoragePrecision>::operator()(const in
   accumulator += command == exahype2::RefinementCommand::Keep ? 0 : 1;
 }
 
-/**
- * Returns the vote of Derived on one cell. A cell wider than maxAdmissibleSize refines. A vote of
- * the refinement criterion that leaves the admissible sizes becomes Keep.
- */
 template <typename Derived, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand
 exahype2::voteWithinAdmissibleSizes(

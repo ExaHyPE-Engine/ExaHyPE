@@ -8,10 +8,6 @@ namespace tarch::tasking {
   class FunctorTask;
 } // namespace tarch::tasking
 
-/**
- * Runs a functor without arguments as a task. The class stores the functor by value. Captured
- * state stays valid after the spawning routine returns.
- */
 class tarch::tasking::FunctorTask final : public tarch::tasking::Task {
 public:
   FunctorTask()                              = delete;

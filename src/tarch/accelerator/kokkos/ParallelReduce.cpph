@@ -1,21 +1,24 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#if defined(PEANO_WITH_GPU_BACKEND_KOKKOS)
+
 namespace tarch::accelerator {
   template <typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const tarch::accelerator::Max<T> reducer) {
     return Kokkos::Max<T>(reducer.target);
   }
+
   template <typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const tarch::accelerator::Min<T> reducer) {
     return Kokkos::Min<T>(reducer.target);
   }
+
   template <typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const tarch::accelerator::Sum<T> reducer) {
     return Kokkos::Sum<T>(reducer.target);
   }
 
-  // HostSpace lets Kokkos copy the device result into the caller's host scalar.
   template <typename Op>
   struct KokkosCustomReducer final {
     using reducer          = KokkosCustomReducer<Op>;
@@ -30,6 +33,7 @@ namespace tarch::accelerator {
     INLINE_METHOD GPU_CALLABLE_METHOD void join(value_type& destination, const value_type& source) const {
       destination = Op::combine(destination, source);
     }
+
     INLINE_METHOD GPU_CALLABLE_METHOD void init(value_type& value) const { value = Op::identity(); }
     INLINE_METHOD GPU_CALLABLE_METHOD value_type& reference() const { return *result.data(); }
     INLINE_METHOD GPU_CALLABLE_METHOD result_view_type view() const { return result; }
@@ -45,6 +49,7 @@ namespace tarch::accelerator {
   struct LeagueReduce final {
     Functor functor{};
     int     scratchBytes{0};
+
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
       const tarch::accelerator::KokkosTeam::MemberType& team,
       ValueType&                                        accumulator
@@ -60,6 +65,7 @@ namespace tarch::accelerator {
   template <typename Functor, typename ValueType>
   struct TeamReduce1D final {
     Functor functor{};
+
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int i, ValueType& accumulator) const {
       functor(i, accumulator);
     }
@@ -69,6 +75,7 @@ namespace tarch::accelerator {
   struct TeamReduce2D final {
     Functor functor{};
     int     extentY{0};
+
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int index, ValueType& accumulator) const {
       functor(index / extentY, index % extentY, accumulator);
     }
@@ -79,14 +86,12 @@ namespace tarch::accelerator {
     Functor functor{};
     int     extentY{0};
     int     extentZ{0};
+
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int index, ValueType& accumulator) const {
       functor(index / (extentY * extentZ), (index / extentZ) % extentY, index % extentZ, accumulator);
     }
   };
 
-  /**
-   * Combines the partial value of every thread of the team into the target of the reducer.
-   */
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(
     const tarch::accelerator::KokkosTeam& team,
@@ -159,10 +164,8 @@ namespace tarch::accelerator {
     });
   }
 
-  // Kokkos overwrites the reduction output.
-  //
-  // INLINE_METHOD on a redeclared function template fails under nvcc. The reductions that
-  // ParallelReduce.h declares use plain inline.
+  // Reduces into a partial result and declares the launch templates below plain inline, because Kokkos overwrites the
+  // reduction output and the CUDA compiler rejects the forced-inline attribute on a redeclared function template.
   template <typename Reducer, typename Functor>
   inline void parallelReduce(const tarch::accelerator::Range& range, const Functor functor, const Reducer reducer) {
     ASSERTION(range.n >= 0, range.n);
@@ -249,3 +252,5 @@ namespace tarch::accelerator {
     reducer.target = Reducer::combine(reducer.target, partialResult);
   }
 } // namespace tarch::accelerator
+
+#endif // defined(PEANO_WITH_GPU_BACKEND_KOKKOS)

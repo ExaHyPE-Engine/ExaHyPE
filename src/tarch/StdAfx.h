@@ -3,9 +3,10 @@
 #pragma once
 
 #ifdef __cplusplus
-// NVC++ 25.7 exposes std::bit_cast only if <bit> precedes <algorithm> and <array>.
+// Includes the bit header first, because the NVIDIA compiler 25.7 exposes the bit cast of the standard library only if
+// the bit header precedes the algorithm and array headers.
 #include <bit>
-// The remaining headers of the standard library.
+// Separates the bit header from the sorted headers below, so the include sorting leaves it first.
 #include <algorithm>
 #include <array>
 #include <atomic>

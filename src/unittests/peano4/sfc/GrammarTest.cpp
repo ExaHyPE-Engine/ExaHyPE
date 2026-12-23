@@ -53,7 +53,7 @@ UNIT_TEST("Every turtle step returns the axis it moves along and the direction o
 }
 
 UNIT_TEST("A production separates its child non-terminals from the turtle steps between them") {
-  GIVEN("The left-hand side Third, the children First, Second and Third and the turtle steps Up and Right") {
+  GIVEN("The non-terminal three as left-hand side, the children one, two and three and the steps up and right") {
     using Step = peano4::sfc::Grammar::Step;
 
     constexpr NonTerminal                       LeftHandSide = Third;

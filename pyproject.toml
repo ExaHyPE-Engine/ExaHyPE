@@ -56,6 +56,7 @@ dynamic = ["readme", "dependencies"]
 apply-black = "postprocessing.apply_black:main"
 apply-clang-format = "postprocessing.apply_clang_format:main"
 apply-clang-tidy = "postprocessing.apply_clang_tidy:main"
+check-conventions = "postprocessing.check_conventions:main"
 check-dead-code = "postprocessing.check_dead_code:main"
 check-imports = "postprocessing.check_imports:main"
 check-includes = "postprocessing.check_includes:main"

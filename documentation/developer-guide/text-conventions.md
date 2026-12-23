@@ -12,6 +12,9 @@ Write the way you would explain it to a colleague: Short, clear and concrete.
 - Use full stops as usual in full sentences, documentation strings and comments, but never write one at
   the end of a [message](#messages), whatever the language of the code. A message is any text that the
   code prints or reports, such as a log line, an assertion, an exception, a help text or an `echo`.
+- Leave out the full stop after a short label in a comment, such as `// Supersonic right`.
+- End a list entry with a full stop if it is a full sentence. Leave out the last full stop of a table
+  cell, also after several sentences.
 - Write dimensions as `2D` and `3D`.
 
 ## Documentation Strings
@@ -41,9 +44,15 @@ getter or a setter only if you can say what it does beyond its name, and why.
 Put `/**` and `*/` on lines of their own. Put a Doxygen block directly above the code that it
 describes: Document a declaration in the header and a definition in the `.cpph` or `.cpp` file.
 
-Describe every namespace with one `@namespace` block in the main header of its folder. Start a header
-that declares free functions or several types with a `@file` block. Doxygen builds the page of the
-namespace and of the file from these two blocks.
+Describe every namespace with one `@namespace` block in the main header of its folder, and every
+package and module of `api/exahype2` with a docstring. Start both with `Contains`. Describe the main
+classes of the C++ library as well, such as the solvers, the spacetree, the plotters and the readers,
+and say what a class does for its user. The API references show these sentences in their overviews,
+and a reader finds only a bare name without them. Leave out small structs, kernel functors and
+classes that a user never looks up.
+
+Start a header that declares free functions or several types with a `@file` block. Doxygen shows it in
+its list of files.
 
 ## Comments
 

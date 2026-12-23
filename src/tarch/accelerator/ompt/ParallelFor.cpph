@@ -61,10 +61,6 @@ namespace tarch::accelerator {
 #pragma omp barrier
   }
 
-  /**
-   * Returns whether condition is true in every thread of the team. Every thread receives the same
-   * value.
-   */
   INLINE_METHOD bool isTrueInEveryThreadOfTeam(const tarch::accelerator::OMPTTeam& team, const bool condition) {
     team.votes[omp_get_thread_num()] = condition ? 1 : 0;
 #pragma omp barrier
@@ -76,10 +72,6 @@ namespace tarch::accelerator {
     return isTrueInEveryThread;
   }
 
-  /**
-   * Returns whether condition is true in any thread of the team. Every thread receives the same
-   * value.
-   */
   INLINE_METHOD bool isTrueInAnyThreadOfTeam(const tarch::accelerator::OMPTTeam& team, const bool condition) {
     team.votes[omp_get_thread_num()] = condition ? 1 : 0;
 #pragma omp barrier
@@ -92,11 +84,6 @@ namespace tarch::accelerator {
   }
   TARGET_DECLARE_END
 
-  /**
-   * Returns the threads per team of a launch that asks for requested threads. The count rounds
-   * requested up to whole warps and stops at OMPTThreadsPerTeam. TeamRange::BackendDefault asks
-   * for OMPTThreadsPerTeam threads.
-   */
   INLINE_METHOD int getTeamThreads(const int requested) {
     if (requested == tarch::accelerator::TeamRange::BackendDefault) {
       return tarch::accelerator::OMPTThreadsPerTeam;
@@ -106,10 +93,6 @@ namespace tarch::accelerator {
     return std::min(tarch::accelerator::OMPTThreadsPerTeam, warps * tarch::accelerator::ThreadsPerWarp);
   }
 
-  /**
-   * Returns the team scratch bytes of a launch that asks for requested bytes. Every team provides
-   * TeamScratchBytes.
-   */
   INLINE_METHOD int getTeamScratchBytes(const int requested) {
     ASSERTION(
       requested == tarch::accelerator::TeamRange::BackendDefault
@@ -175,8 +158,8 @@ namespace tarch::accelerator {
 
   template <typename Functor>
 #if defined(__INTEL_LLVM_COMPILER)
-  // The OpenMP outlining pass of the Intel compiler icpx crashes on a host function that contains a
-  // forcibly inlined team launch and a host parallel region.
+  // Declares the launch plain inline, because the OpenMP outlining pass of icpx crashes on a host function that
+  // contains a forcibly inlined team launch and a host parallel region.
   inline
 #else
   INLINE_METHOD
@@ -189,8 +172,9 @@ namespace tarch::accelerator {
     const int device        = tarch::accelerator::getCurrentDevice();
     const int numberOfTeams = range.n;
     const int threads       = tarch::accelerator::getTeamThreads(range.threads);
-    // The Intel compiler icpx places a static with omp_pteam_mem_alloc in global memory for all
-    // teams. Clang moves a local of the teams region onto the stack of every thread.
+    // Keeps the team scratch in a local of the teams region with the Intel compiler and in a static with the per-team
+    // allocator otherwise, because the Intel compiler places such a static in global memory for all teams and Clang
+    // moves such a local onto the stack of every thread.
 #pragma omp target teams num_teams(numberOfTeams) thread_limit(threads) firstprivate(functor) device(device)
     {
 #if defined(__INTEL_LLVM_COMPILER)

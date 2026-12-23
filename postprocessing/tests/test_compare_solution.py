@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import unittest
 
 import numpy as np
@@ -87,7 +86,9 @@ class CompareSolutionTest(unittest.TestCase):
         right = make_snapshot(
             UNIT_QUAD_POINTS, [[0, 1, 2, 3]], cell_data={"q": [[1.5]]}
         )
-        self.assertIn("not present", self.compare(left, right, field="missing"))
+        self.assertIn(
+            "Cannot find the field", self.compare(left, right, field="missing")
+        )
 
     def test_rotated_connectivity_matches_unordered(self):
         node_values = [1.0, 2.0, 3.0, 4.0]
@@ -125,8 +126,6 @@ class CompareSolutionTest(unittest.TestCase):
         self.assertIsNotNone(self.compare(left, right, unordered=True))
 
     def test_rotated_connectivity_matches_unordered_at_tiny_scale(self):
-        # Cells far smaller than any fixed rounding quantum: The canonical vertex order and
-        # the location matching must work from the cell size, not from an absolute scale.
         width = 1.0e-10
         points = [[0.0, 0.0], [width, 0.0], [width, width], [0.0, width]]
         node_values = [1.0, 2.0, 3.0, 4.0]
@@ -135,9 +134,6 @@ class CompareSolutionTest(unittest.TestCase):
         self.assertIsNone(self.compare(left, right, unordered=True))
 
     def test_rotated_connectivity_matches_unordered_for_anisotropic_cell(self):
-        # A 1 x 0.1 cell: The canonical vertex order quantises each axis by the
-        # extent of the cell along that axis. One quantum per cell would collapse
-        # the thin axis and reject the rotated connectivity.
         points = [[0.0, 0.0], [1.0, 0.0], [1.0, 0.1], [0.0, 0.1]]
         node_values = [1.0, 2.0, 3.0, 4.0]
         left = make_snapshot(points, [[0, 1, 2, 3]], node_data={"q": node_values})
@@ -166,9 +162,6 @@ class CompareSolutionTest(unittest.TestCase):
         self.assertIsNone(self.compare(left, right, unordered=True))
 
     def test_rounding_noise_on_a_coincident_coordinate_matches_unordered(self):
-        # Two vertices of a quad agree in one coordinate analytically. Two writers store it with a
-        # difference of one unit in the last place. The tie in the canonical sort must not break
-        # on that difference. The same cell would otherwise compare against a permuted vertex list.
         base = 0.888888888888888888
         noisy = np.nextafter(base, 0.0)
         left = make_snapshot(

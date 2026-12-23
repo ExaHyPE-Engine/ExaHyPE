@@ -25,7 +25,6 @@ LAYERS = {
 
 
 def layer_of(module):
-    """Returns the layer of the longest entry of LAYERS that prefixes the module name."""
     candidate = module
     while candidate:
         if candidate in LAYERS:
@@ -42,7 +41,6 @@ def module_name(path):
 
 
 def imported_modules(path, module):
-    """Returns the exahype2 modules that a file imports, with relative imports resolved."""
     package = module if path.endswith("__init__.py") else module.rpartition(".")[0]
     with open(path) as source:
         tree = ast.parse(source.read(), path)
@@ -82,10 +80,10 @@ def main():
                 continue
             for imported in imported_modules(path, module):
                 if layer_of(imported) > layer_of(module):
-                    violations.append("{} imports {}".format(module, imported))
+                    violations.append(f"{module} imports {imported}")
     for violation in sorted(violations):
         print(violation)
-    print("{} violations".format(len(violations)))
+    print(f"{len(violations)} violations")
     return 1 if violations else 0
 
 

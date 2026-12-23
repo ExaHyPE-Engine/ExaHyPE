@@ -17,8 +17,6 @@ namespace {{ NAMESPACE | join("::") }} {
 {%- for line in TABLE_CLASS_DOCUMENTATION %}
  * {{ line }}
 {%- endfor %}
- * Each table T has an accessor getT() for the host and the device, and a pointer T to the device
- * copy that initialise() allocates.
  */
 template <typename Precision>
 class {{ FULL_QUALIFIED_NAMESPACE }}::{{ CLASSNAME }} final {

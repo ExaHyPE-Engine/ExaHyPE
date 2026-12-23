@@ -11,7 +11,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="show this help message and continue with project help",
+        help="Shows this help message and continues with the project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=6820.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=3)
@@ -19,7 +19,7 @@ def parse_arguments():
     parser.add_argument(
         "--use-probes",
         action="store_true",
-        help="Insert stationary probes and dump tracer data at their positions",
+        help="Inserts stationary probes and dumps tracer data at their positions",
     )
     args, _ = parser.parse_known_args()
     if args.help:
@@ -50,7 +50,10 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The Tohoku tsunami application is two-dimensional")
+    raise ValueError(
+        "Terminated because the Tohoku tsunami application runs in 2D and the value of "
+        f"--dimensions is {project.dimensions}. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",
@@ -84,8 +87,8 @@ aderdg_solver.add_subcell_limiter(
 project.add_solver(aderdg_solver)
 
 for name, kind, value in (
-    ("bathymetryFile", "string", "bathymetry/TohokuBathymetry.nc"),
-    ("displacementFile", "string", "bathymetry/TohokuDisplacement.nc"),
+    ("bathymetryFile", "string", "bathymetry/tohoku-bathymetry.nc"),
+    ("displacementFile", "string", "bathymetry/tohoku-displacement.nc"),
     ("bathymetrySize", ("double", 2), [6998000.0, 3998000.0]),
     ("bathymetryOffset", ("double", 2), [-499000.0, -2490000.0]),
     ("displacementSize", ("double", 2), [498000.0, 798000.0]),

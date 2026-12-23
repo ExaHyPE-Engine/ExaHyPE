@@ -2,6 +2,11 @@
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 
+/**
+ * @namespace tarch::database
+ *
+ * Contains the snapshot database and the global time series database.
+ */
 namespace tarch::database {
   enum class SnapshotRule;
   class SnapshotDatabase;

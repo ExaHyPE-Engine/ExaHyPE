@@ -6,7 +6,10 @@ from .equation import Equation
 class SWE_W_Bathymetry(Equation):
     def __init__(self, dimensions=2):
         if dimensions != 2:
-            raise Exception("SWE must be in 2 dimensions")
+            raise ValueError(
+                "Terminated because the shallow water equations run in 2D and the "
+                f"scenario asks for {dimensions}D. Build the scenario in 2D"
+            )
         self.dimensions = 2
         self.num_unknowns = {"h": 1, "hv": 2, "b": 1}
         self.num_auxiliary_variables = 0

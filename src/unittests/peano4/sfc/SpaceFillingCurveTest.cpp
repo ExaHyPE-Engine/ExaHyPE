@@ -13,10 +13,6 @@ namespace {
   using PeanoCurve   = peano4::sfc::SpaceFillingCurve<peano4::sfc::PeanoGrammar>;
   using HilbertCurve = peano4::sfc::SpaceFillingCurve<peano4::sfc::HilbertGrammar>;
 
-  /**
-   * Appends the leaves of a subtree in curve order, with leaf coordinates
-   * counted in units of the finest cells.
-   */
   template <class Curve>
   void appendLeaves(const int state, const int depth, const Leaf& origin, std::vector<Leaf>& leaves) {
     if (depth == 0) {
@@ -40,10 +36,6 @@ namespace {
     return leaves;
   }
 
-  /**
-   * Advances a serpentine walk over a 3^d block. Axis 0 runs in its current direction. An axis that
-   * reaches a face flips its direction and passes the step on to the next axis.
-   */
   bool advanceSerpentine(Leaf& counter, std::bitset<DIMENSIONS>& positive) {
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       if (positive[axis] and counter[axis] + 1 < 3) {
@@ -59,11 +51,6 @@ namespace {
     return false;
   }
 
-  /**
-   * Appends the leaves of the Peano curve from its closed form. The walk along an axis runs in the
-   * positive direction if the number of set flags of the other axes is even. The middle child along an
-   * axis flips the flag of that axis.
-   */
   void appendSerpentineLeaves(
     const std::bitset<DIMENSIONS>& evenFlags,
     const int                      depth,
@@ -130,10 +117,6 @@ namespace {
     }
   }
 
-  /**
-   * Checks that the leaves visit every cell of the lattice once and that every leaf is a face
-   * neighbour of its predecessor.
-   */
   void validateLeavesFormAHamiltonianPath(const std::vector<Leaf>& leaves, const int cellsPerAxis) {
     VALIDATE_EQUALS(static_cast<int>(leaves.size()), peano4::power(cellsPerAxis, DIMENSIONS));
     std::vector<bool> visited(leaves.size(), false);
@@ -165,7 +148,7 @@ UNIT_TEST("The leaves of every curve visit every cell once, each leaf a face nei
   GIVEN("The depth two") {
     constexpr int Depth = 2;
 
-    WHEN("The function getLeavesOfDepth() lists the leaves of both curves of this depth in curve order") {
+    WHEN("The test lists the leaves of both curves of this depth in curve order") {
       const auto peanoLeaves   = getLeavesOfDepth<PeanoCurve>(Depth);
       const auto hilbertLeaves = getLeavesOfDepth<HilbertCurve>(Depth);
 
@@ -183,7 +166,7 @@ UNIT_TEST("The Peano curve visits its leaves in the order of the serpentine clos
     std::vector<Leaf> expected;
     appendSerpentineLeaves(std::bitset<DIMENSIONS>{}, Depth, Leaf{}, expected);
 
-    WHEN("The function getLeavesOfDepth() lists the leaves of the Peano curve of this depth in curve order") {
+    WHEN("The test lists the leaves of the Peano curve of this depth in curve order") {
       const auto leaves = getLeavesOfDepth<PeanoCurve>(Depth);
 
       THEN("Every leaf of the curve equals the leaf of the closed form at its place") {
@@ -227,7 +210,7 @@ UNIT_TEST("The Hilbert curve visits the cells in the textbook order") {
     };
 #endif
 
-    WHEN("The function getLeavesOfDepth() lists the leaves of the Hilbert curve of this depth in curve order") {
+    WHEN("The test lists the leaves of the Hilbert curve of this depth in curve order") {
       const auto leaves = getLeavesOfDepth<HilbertCurve>(Depth);
 
       THEN("Every leaf of the curve equals the leaf of the textbook order at its place") {

@@ -44,10 +44,6 @@ namespace {
     return true;
   }
 
-  /**
-   * Returns the number of parents whose children all lie on one rank, summed over the ranks. A
-   * parent with children on two ranks never erases.
-   */
   int getNumberOfWhollyOwnedParents() {
     int wholeParents = 0;
     peano4::dForEach(peano4::SubdivisionFactor, [&](const tarch::la::Vector<DIMENSIONS, int>& parentLattice) {
@@ -58,14 +54,8 @@ namespace {
     return peano4::unittests::getGlobalSumOf(wholeParents);
   }
 
-  /**
-   * Returns whether one rank owns every child of the parent of the origin cell.
-   */
   bool isOriginParentWhollyOwned() { return peano4::unittests::getGlobalSumOf(ownsEveryChildOf(Origin) ? 1 : 0) == 1; }
 
-  /**
-   * Votes of one solver, one per slot of the cell connectivity.
-   */
   struct Votes final {
     std::vector<exahype2::RefinementCommand> commands;
 
@@ -78,9 +68,6 @@ namespace {
       }
     }
 
-    /**
-     * Casts the vote on the cell at the lattice origin. One rank owns this cell.
-     */
     void voteOnTheOriginCell(const exahype2::RefinementCommand command) {
       const int cell = getCellAt(Origin);
       if (cell >= 0) {

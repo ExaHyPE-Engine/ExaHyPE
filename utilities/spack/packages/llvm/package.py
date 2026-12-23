@@ -7,7 +7,7 @@ from spack_repo.builtin.packages.llvm.package import Llvm as BuiltinLlvm
 
 
 class Llvm(BuiltinLlvm):
-    """LLVM with the OpenMP device runtime of every GPU target."""
+    """Builds LLVM with the OpenMP device runtime of every GPU target."""
 
     def cmake_args(self):
         args = super().cmake_args()
@@ -18,8 +18,7 @@ class Llvm(BuiltinLlvm):
                 gpuTriples.append("nvptx64-nvidia-cuda")
             if "all" in targets or "amdgpu" in targets:
                 gpuTriples.append("amdgcn-amd-amdhsa")
-            # The runtimes build compiles libomptarget-nvptx.bc and libomptarget-amdgpu.bc only
-            # for the triples in LLVM_RUNTIME_TARGETS.
+            # Lists every GPU target, because LLVM builds the OpenMP device runtime only for the listed ones.
             if gpuTriples:
                 args.append(
                     self.define("LLVM_RUNTIME_TARGETS", ["default"] + gpuTriples)

@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import json
@@ -15,22 +14,12 @@ from pathlib import Path
 
 import numpy as np
 
-# The number of nodes of each XDMF mixed-topology element code in the HDF5 /topology stream.
 XDMF_NODE_COUNTS = {4: 3, 5: 4, 6: 4, 7: 5, 8: 6, 9: 8}
-# XDMF poly types store their node count in the stream.
 XDMF_POLY_TYPES = {1, 2, 3}
 
 
 @dataclass
 class MeshSnapshot:
-    """One snapshot in a common form, whatever format it was read from.
-
-    ``cells`` is an ``(Ncells, k)`` integer array when every cell has the same
-    number of corners, otherwise a list of per-cell index arrays. ``points`` is
-    ``(Npoints, dim)`` with ``dim`` 2 or 3. Scalar fields are 1D, vector and
-    tensor fields keep their component axis.
-    """
-
     name: str
     time: float | None
     points: np.ndarray
@@ -55,14 +44,13 @@ class MeshSnapshot:
         if name in self.cell_data:
             return self.cell_data[name], "cell"
         raise KeyError(
-            f"The solution reader cannot find the field {name!r} in {self.name}"
+            f"Terminated because the field {name!r} cannot be found in the snapshot "
+            f"{self.name!r}"
         )
 
 
 @dataclass
 class SnapshotRef:
-    """A picklable reference to one snapshot that a worker process loads without parsing the index."""
-
     fmt: str
     path: str
     time: float | None
@@ -71,7 +59,6 @@ class SnapshotRef:
 
 
 def _squeeze_field(values: np.ndarray) -> np.ndarray:
-    """Returns a single-column field as a 1D array and every other field unchanged."""
     values = np.asarray(values)
     if values.ndim == 2 and values.shape[1] == 1:
         return values[:, 0]
@@ -79,7 +66,6 @@ def _squeeze_field(values: np.ndarray) -> np.ndarray:
 
 
 def _pack_cells(cell_list: list[np.ndarray]) -> object:
-    """Returns an ``(Ncells, k)`` array when every cell has the same corner count, else a list."""
     if not cell_list:
         return np.empty((0, 0), dtype=np.int64)
     widths = {len(cell) for cell in cell_list}
@@ -96,9 +82,9 @@ def _ordered_field_names(
     ]
 
 
-# The file name elastic-0_500000.h5 encodes the snapshot time 0.5.
 def _time_from_name(path: Path) -> float:
     try:
+        # Reads the time behind the last dash of the file name, with an underscore as the decimal point.
         return float(path.stem.rsplit("-", 1)[1].replace("_", "."))
     except (IndexError, ValueError):
         return float("nan")
@@ -109,7 +95,6 @@ def _time_sort_key(path: Path):
     return (1, 0.0, path.name) if time != time else (0, time, path.name)
 
 
-# A VTKHDF file stores all steps one after the other.
 def _scan_vtkhdf(path: Path) -> tuple[str, list[SnapshotRef]]:
     import h5py
 
@@ -156,8 +141,7 @@ def _load_vtkhdf_step(ref: SnapshotRef) -> MeshSnapshot:
             group["Points"][point_start : point_start + npt, :], dtype=float
         )
 
-        # The Offsets block of every step restarts at zero, has Ncells + 1 entries and
-        # follows the blocks of the earlier steps.
+        # Skips the blocks of the earlier steps, each with one entry more than the step has cells.
         block_start = int(np.sum(n_cells[:step] + 1))
         offsets_block = np.asarray(
             group["Offsets"][block_start : block_start + ncl + 1]
@@ -195,7 +179,6 @@ def _read_vtkhdf_fields(
 def _cells_from_offsets(
     connectivity: np.ndarray, offsets: np.ndarray, num_cells: int
 ) -> object:
-    """Returns the cells of a flat connectivity stream and its num_cells + 1 offsets."""
     if num_cells == 0:
         return np.empty((0, 0), dtype=np.int64)
     widths = np.diff(offsets)
@@ -206,10 +189,12 @@ def _cells_from_offsets(
     )
 
 
-# The temporal XDMF index of an HDF5 run inlines one grid per step.
 def _data_item_ref(index_dir: Path, text: str | None) -> tuple[Path, str]:
     if text is None:
-        raise ValueError("Missing DataItem reference")
+        raise ValueError(
+            "Terminated because a data item of the XDMF file is empty. "
+            "Give every data item a reference to an HDF5 dataset"
+        )
     location = text.strip()
     file_name, dataset = location.split(":/", 1)
     return (index_dir / file_name).resolve(), dataset
@@ -219,9 +204,11 @@ def _grid_to_payload(index_dir: Path, grid: ET.Element) -> dict:
     topology = grid.find("Topology")
     geometry = grid.find("Geometry")
     if topology is None or geometry is None:
-        raise ValueError("XDMF grid is missing Topology or Geometry")
+        raise ValueError(
+            "Terminated because a grid of the XDMF file is incomplete. "
+            "Give every grid a Topology and a Geometry element"
+        )
     topology_ref = _data_item_ref(index_dir, topology.find("DataItem").text)
-    # An XYZ geometry is one interleaved DataItem. An X_Y_Z geometry has one DataItem per axis.
     geometry_refs = [
         _data_item_ref(index_dir, di.text) for di in geometry.findall("DataItem")
     ]
@@ -261,7 +248,9 @@ def _scan_xdmf(path: Path) -> tuple[str, list[SnapshotRef]]:
 
     grid = root.find(".//Grid")
     if grid is None:
-        raise ValueError(f"The solution reader cannot find a Grid element in {path}")
+        raise ValueError(
+            f"Terminated because a Grid element cannot be found in the XDMF file '{path}'"
+        )
     payload = _grid_to_payload(index_dir, grid)
     return path.stem, [
         SnapshotRef("xdmf", str(path), _time_from_name(path), path.stem, payload)
@@ -311,8 +300,6 @@ def _decode_xdmf_topology(topology: np.ndarray) -> object:
     if flat.size == 0:
         return np.empty((0, 0), dtype=np.int64)
 
-    # The elements of a stream of one fixed-arity element type follow at a constant stride. One
-    # reshape splits such a stream.
     first = int(flat[0])
     if first in XDMF_NODE_COUNTS:
         stride = XDMF_NODE_COUNTS[first] + 1
@@ -333,7 +320,10 @@ def _decode_xdmf_topology(topology: np.ndarray) -> object:
         elif cell_type in XDMF_NODE_COUNTS:
             width = XDMF_NODE_COUNTS[cell_type]
         else:
-            raise ValueError(f"Unsupported XDMF topology type {cell_type}")
+            raise ValueError(
+                "Terminated because the XDMF topology contains the unsupported element "
+                f"type {cell_type}"
+            )
         cells.append(flat[index : index + width])
         index += width
     return _pack_cells(cells)
@@ -378,7 +368,6 @@ def _load_bare_hdf5(ref: SnapshotRef) -> MeshSnapshot:
     )
 
 
-# A NetCDF UGRID run writes one .nc file per step and lists the files in a .nc.series JSON index.
 def _scan_netcdf(path: Path) -> tuple[str, list[SnapshotRef]]:
     if str(path).endswith(".nc.series"):
         base = path.name[: -len(".nc.series")]
@@ -451,7 +440,10 @@ def _netcdf_mesh_variable(dataset):
     for variable in dataset.variables.values():
         if getattr(variable, "cf_role", None) == "mesh_topology":
             return variable
-    raise ValueError("The NetCDF reader reads files with a mesh_topology variable only")
+    raise ValueError(
+        "Terminated because a variable with the role 'mesh_topology' cannot be found in the "
+        "NetCDF file. Pass a NetCDF file in the UGRID format"
+    )
 
 
 _COMPONENT_SUFFIX = re.compile(r"^(.*)_(\d+)$")
@@ -461,19 +453,13 @@ _COMPONENT_LONG_NAME = re.compile(r"^(.*) \(component (\d+)\)$")
 def _netcdf_fields(
     dataset, dimension: str, coordinate_names: list[str]
 ) -> dict[str, np.ndarray]:
-    """Groups the variables over ``dimension`` into scalar and vector fields.
-
-    A vector field stacks its components ``name_0``, ``name_1`` ... into one
-    ``(N, components)`` array, guided by the ``long_name`` of each variable.
-    """
     scalars: dict[str, str] = {}
     components: dict[str, dict[int, str]] = {}
     reserved = set(coordinate_names) | {"time"}
     for name, variable in dataset.variables.items():
         if variable.dimensions != (dimension,) or name in reserved:
             continue
-        # A variable named after its own dimension is a CF coordinate variable, here the
-        # dimension-scale placeholder of the plotter.
+        # Skips the coordinate variable that the plotter writes under the name of its dimension.
         if name == dimension:
             continue
         if getattr(variable, "cf_role", None) is not None:
@@ -489,7 +475,6 @@ def _netcdf_fields(
         elif long_name is not None:
             scalars[name] = name
         else:
-            # A file without long_name attributes groups components by their name suffix.
             match = _COMPONENT_SUFFIX.match(name)
             if match and match.group(1):
                 components.setdefault(match.group(1), {})[int(match.group(2))] = name
@@ -507,7 +492,6 @@ def _netcdf_fields(
     return fields
 
 
-# A .pvd collection lists one .pvtu file per step. Each .pvtu file lists one .vtu file per rank.
 def _local_tag(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
@@ -537,9 +521,9 @@ def _scan_vtu(path: Path) -> tuple[str, list[SnapshotRef]]:
 
 
 def _load_vtu(ref: SnapshotRef) -> MeshSnapshot:
-    # VTK reads appended data and multi-piece grids. Without VTK, meshio reads the file.
     path = Path(ref.path)
     try:
+        # Prefers VTK because meshio reads only the first piece of a grid with several pieces.
         return _load_vtu_vtk(ref, path)
     except ImportError:
         return _load_vtu_meshio(ref, path)
@@ -623,8 +607,8 @@ def _load_vtu_meshio(ref: SnapshotRef, path: Path) -> MeshSnapshot:
             import warnings
 
             warnings.warn(
-                f"meshio reads only one of the <Piece> elements of the VTU file {piece.name}. "
-                "The vtk package reads all of them",
+                f"Detected several <Piece> elements in the VTU file '{piece.name}'. "
+                "Reading only the first element. Install the vtk package to read every element",
                 stacklevel=2,
             )
         points, blocks, node_data, cell_data = _read_vtu_piece(piece)
@@ -653,7 +637,6 @@ def _load_vtu_meshio(ref: SnapshotRef, path: Path) -> MeshSnapshot:
 
 
 def _pack_cell_blocks(blocks: list[np.ndarray]) -> object:
-    """Returns the cell blocks as one array when they have one arity, else as a per-cell list."""
     blocks = [block for block in blocks if block.size]
     if not blocks:
         return np.empty((0, 0), dtype=np.int64)
@@ -686,7 +669,6 @@ def _read_vtu_piece(path: Path):
 
 
 def _drop_trivial_z(points: np.ndarray) -> np.ndarray:
-    """Drops a z column of zeros. A planar mesh stored with three columns then reads as 2D."""
     if points.ndim == 2 and points.shape[1] == 3 and np.all(points[:, 2] == 0.0):
         return points[:, :2]
     return points
@@ -717,26 +699,29 @@ def _scan_path(path: Path) -> tuple[str, list[SnapshotRef]]:
         return _scan_netcdf(path)
     if suffix in {".pvd", ".pvtu", ".vtu"}:
         return _scan_vtu(path)
-    raise ValueError(f"Unsupported input type: {path}")
+    raise ValueError(
+        f"Terminated because the type of the file '{path}' is unknown. "
+        "Pass a VTKHDF, XDMF, HDF5, NetCDF or VTU file"
+    )
 
 
-# An index file pattern per format, tried in this order during discovery.
+# Reordering the patterns would change which index a folder with several formats opens.
 INDEX_PATTERNS = ("{name}.vtkhdf", "{name}.xmf", "{name}.nc.series", "{name}.pvd")
 SNAPSHOT_PATTERNS = ("{name}-*.vtkhdf", "{name}-*.xmf", "{name}-*.nc", "{name}-*.h5")
 OUTPUT_SUBFOLDERS = ("", "patch", "face", "particle")
 
 
 class SolutionSource:
-    """A time-ordered series of snapshots, lazily loaded one frame at a time."""
-
     def __init__(
         self, name: str, refs: list[SnapshotRef], path: str | Path | None = None
     ):
         if not refs:
-            raise ValueError(f"The solution reader cannot find a snapshot of {name!r}")
+            raise ValueError(
+                f"Terminated because the snapshots of {name!r} cannot be found"
+            )
         self.name = name
         self.refs = refs
-        self.path = path  # The opened file, index or directory, for messages.
+        self.path = path
         self._cache_index: int | None = None
         self._cache_snapshot: MeshSnapshot | None = None
         self._variables: list[str] | None = None
@@ -776,7 +761,6 @@ class SolutionSource:
         return names.get(self.refs[0].fmt, self.refs[0].fmt) if self.refs else "unknown"
 
     def describe(self) -> str:
-        """Returns a one-line summary of the source, the format, the snapshot count and the time span."""
         where = (
             self.path
             if self.path is not None
@@ -796,7 +780,9 @@ class SolutionSource:
         if path.is_dir():
             return cls.open(_index_in_directory(path))
         if not path.exists():
-            raise FileNotFoundError(f"The solution reader cannot find the file {path}")
+            raise FileNotFoundError(
+                f"Terminated because the file '{path}' cannot be found"
+            )
         name, refs = _scan_path(path)
         refs = [ref for ref in refs if Path(ref.path).exists()]
         return cls(name, refs, path)
@@ -824,16 +810,12 @@ class SolutionSource:
             str(directory) for directory in _candidate_directories(directory)
         )
         raise FileNotFoundError(
-            f"The solution reader cannot find the plotter output of {name!r} in {searched}. "
-            "Run the cells that build and execute the solver first"
+            f"Terminated because the plotter output of {name!r} cannot be found in {searched}. "
+            "Build and run the solver first"
         )
 
     @classmethod
     def locate(cls, spec, directory: str | Path | None = None) -> "SolutionSource":
-        """Returns the source at the path ``spec``, or the one discovered for the solver name ``spec``.
-
-        Returns an object that is not a path, such as a SolutionSource, unchanged.
-        """
         if not isinstance(spec, (str, os.PathLike)):
             return spec
         path = Path(spec)
@@ -841,13 +823,12 @@ class SolutionSource:
             return cls.open(path)
         if path.is_absolute():
             raise FileNotFoundError(
-                f"The solution reader cannot find the file or directory {path}"
+                f"Terminated because the file or folder '{path}' cannot be found"
             )
         return cls.discover(str(spec), directory)
 
 
 def _index_in_directory(directory: Path) -> Path:
-    """Returns the index of the only solver output in a directory or its output sub-folders."""
     candidates: list[Path] = []
     for subfolder in OUTPUT_SUBFOLDERS:
         base = directory / subfolder if subfolder else directory
@@ -858,11 +839,14 @@ def _index_in_directory(directory: Path) -> Path:
         candidates.extend(sorted(_temporal_xmf_files(base)))
     if not candidates:
         raise FileNotFoundError(
-            f"The solution reader cannot find a plotter index under {directory}"
+            f"Terminated because a plotter index cannot be found below the folder '{directory}'"
         )
     if len({path.name for path in candidates}) > 1:
         listing = ", ".join(str(path) for path in candidates)
-        raise ValueError(f"Several solver outputs found; point at one of: {listing}")
+        raise ValueError(
+            f"Terminated because the folder '{directory}' contains several solver outputs. "
+            f"Pass one of them: {listing}"
+        )
     return candidates[0]
 
 
@@ -884,8 +868,7 @@ def _candidate_directories(directory: str | Path | None) -> list[Path]:
     else:
         cwd = Path(".")
         roots = [cwd, Path("output")] + sorted(cwd.glob("*.output"))
-        # The output directory can have any name. The search includes every immediate
-        # sub-directory.
+        # Searches every immediate subfolder because the output folder can have any name.
         roots += [
             child
             for child in sorted(cwd.iterdir())

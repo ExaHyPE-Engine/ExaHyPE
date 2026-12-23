@@ -9,7 +9,6 @@
 namespace {
   constexpr int DOFsPerAxis = exahype2::dg::unittests::KernelTestSetup::DOFsPerAxis;
 
-  // The three-point Gauss-Legendre rule on the unit interval.
   const double QuadratureNodes[DOFsPerAxis]   = {0.5 * (1.0 - std::sqrt(0.6)), 0.5, 0.5 * (1.0 + std::sqrt(0.6))};
   const double QuadratureWeights[DOFsPerAxis] = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
 
@@ -89,10 +88,6 @@ exahype2::dg::unittests::DeviceDeleter::operator()(void* const data) const {
   tarch::freeMemory(data, tarch::MemoryLocation::Device);
 }
 
-/**
- * Returns count values that differ per entry. An offset that is off by any amount changes the
- * result.
- */
 std::vector<double>
 exahype2::dg::unittests::getRamp(const std::size_t count, const double offset, const double increment) {
   std::vector<double> result(count);
@@ -152,7 +147,6 @@ exahype2::dg::unittests::BasisTableSet::BasisTableSet() {
     inverseCellQuadratureWeights[cellNode] = 1.0 / weight;
   });
 
-  // The Picard operator is the end-of-step value minus the temporal stiffness.
   std::vector<double> picardOperator(KernelTestSetup::OperatorCardinality);
   for (int row = 0; row < DOFsPerAxis; row++) {
     for (int column = 0; column < DOFsPerAxis; column++) {

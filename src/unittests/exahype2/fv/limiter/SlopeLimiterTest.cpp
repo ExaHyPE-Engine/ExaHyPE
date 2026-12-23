@@ -5,27 +5,17 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * The forward and the backward difference of one unknown that a limiter receives.
-   */
   template <typename Precision>
   struct DifferencePair final {
     Precision forwardDifference{};
     Precision backwardDifference{};
   };
 
-  /**
-   * Returns the limited difference of Limiter for the pair.
-   */
   template <typename Limiter, typename Precision>
   Precision getLimitedDifferenceOf(const DifferencePair<Precision>& pair) {
     return Limiter::limitedDifference(pair.forwardDifference, pair.backwardDifference);
   }
 
-  /**
-   * Returns the number of sample pairs for which Limiter limits the negated differences in swapped
-   * order to another value than the negated limited difference.
-   */
   template <typename Limiter, typename Precision>
   int countMirroringMismatchesOf() {
     static constexpr Precision Samples[] = {
@@ -137,7 +127,7 @@ UNIT_TEST("Minmod takes the difference of smaller magnitude if both signs agree 
   }
 }
 
-UNIT_TEST("Van Albada limits without a positivity clamp and differences of opposite signs give a small counter-slope") {
+UNIT_TEST("Van Albada gives a smooth slope and differences of opposite signs a small counter-slope") {
   GIVEN("A zero backward difference, the pairs one and one and two and one and differences of opposite signs") {
     static constexpr DifferencePair<double> ZeroBackward{1.0, 0.0};
     static constexpr DifferencePair<double> Equal{1.0, 1.0};
@@ -307,8 +297,8 @@ UNIT_TEST("Every limiter limits single-precision differences in single precision
 }
 
 UNIT_TEST("Every limiter returns the negated limited difference for the negated differences in swapped order") {
-  GIVEN("Ten differences of both signs between 1e-7 and 3.7e5 in magnitude and every pair of them") {
-    WHEN("Every limiter limits every pair and the negated pair in swapped order in double and single precision") {
+  GIVEN("Zero and nine differences of both signs between 1e-7 and 3.7e5 in magnitude and every pair of them") {
+    WHEN("Five limiters limit every pair and its negated pair in swapped order, three also in single precision") {
       const int average             = countMirroringMismatchesOf<exahype2::fv::limiter::Average, double>();
       const int minmod              = countMirroringMismatchesOf<exahype2::fv::limiter::Minmod, double>();
       const int vanAlbada           = countMirroringMismatchesOf<exahype2::fv::limiter::VanAlbada, double>();

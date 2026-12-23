@@ -5,10 +5,9 @@
 #include <mpi.h>
 
 /**
- * Creates, queries and frees MPI communicators, info objects, datatypes and reduction operations.
- * Every call checks the return value of MPI and terminates with the operation and the source
- * location of its caller where MPI fails. MPI splits a communicator only in a blocking call. A split
- * that a rank never joins blocks without a report.
+ * @file
+ * Creates, queries and frees MPI communicators, info objects, datatypes and reduction operations,
+ * and terminates the run where MPI fails.
  */
 namespace tarch::mpi {
   int splitCommunicator(

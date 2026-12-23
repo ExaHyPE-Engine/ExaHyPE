@@ -34,8 +34,8 @@ namespace {
                                ) {};
 } // namespace
 
-UNIT_TEST("The forces write a zero acceleration into a particle without mass") {
-  GIVEN("A particle without mass with the acceleration four along the first axis and the constant gravity") {
+UNIT_TEST("The forces write a zero acceleration into a particle of zero mass") {
+  GIVEN("A particle of zero mass with the acceleration four along the first axis and the constant gravity") {
     Values values;
     auto   particle = values.getParticle();
     particle.setData(exahype2::particles::ParticleMassAttribute, 0.0);
@@ -55,7 +55,7 @@ UNIT_TEST("The forces write a zero acceleration into a particle without mass") {
   }
 }
 
-UNIT_TEST("Every force writes its acceleration into a particle and a sum of forces enables its members only") {
+UNIT_TEST("Every force writes its acceleration into a particle and a sum of forces enables only its members") {
   GIVEN("Forces with the gravity magnitude three, the viscosity two and the gravitational parameter ten") {
     exahype2::particles::Forces forces;
     forces.gravityMagnitude       = 3.0;
@@ -121,7 +121,7 @@ UNIT_TEST("Every force writes its acceleration into a particle and a sum of forc
       forces.forceMethod = static_cast<int>(exahype2::particles::ForceType::ConstantGravity)
         + static_cast<int>(exahype2::particles::ForceType::CentralGravity);
 
-      THEN("The forces enable both gravities only") {
+      THEN("The forces enable only the two gravities") {
         VALIDATE(forces.enables(exahype2::particles::ForceType::ConstantGravity));
         VALIDATE(forces.enables(exahype2::particles::ForceType::CentralGravity));
         VALIDATE(not forces.enables(exahype2::particles::ForceType::Buoyancy));
@@ -281,7 +281,7 @@ UNIT_TEST("The velocity of the midpoint and the Runge-Kutta schemes converges wi
 }
 
 UNIT_TEST("The static scheme keeps the position of a particle without reading its data") {
-  GIVEN("A particle at the domain centre without data entries and the static scheme") {
+  GIVEN("A particle at the domain centre with zero data entries and the static scheme") {
     std::array<double, DIMENSIONS> values{};
     values.fill(0.5);
     exahype2::particles::Particle     particle{values.data(), 0};
@@ -345,7 +345,7 @@ UNIT_TEST("A particle reflects at the walls of an axis that is not periodic and 
     }
   }
 
-  GIVEN("The periodic axes of a domain that is periodic along the last axis only") {
+  GIVEN("The periodic axes of a domain that is periodic only along the last axis") {
     constexpr int LastAxisPeriodic = 1 << (DIMENSIONS - 1);
 
     THEN("The last axis is periodic and the first axis is not") {

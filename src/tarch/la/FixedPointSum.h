@@ -12,9 +12,7 @@ namespace tarch::la {
 } // namespace tarch::la
 
 /**
- * Sums at most MaximumNumberOfTerms doubles as 128-bit integers on a fixed-point grid, on the host
- * and on a device. The magnitude of every term stays at or below twice the bound that clear() sets.
- * Every order of the terms and of merge() returns the same bits.
+ * Sums doubles as 128-bit integers on a fixed-point grid, so the result is independent of the order of the terms.
  */
 template <std::int64_t MaximumNumberOfTerms>
 class tarch::la::FixedPointSum final {
@@ -28,12 +26,13 @@ public:
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double roundQuotient() const;
 
 private:
-  static_assert(MaximumNumberOfTerms > 0, "A fixed-point sum adds at least one term");
+  static_assert(MaximumNumberOfTerms > 0, "Expected a positive maximum number of terms for a fixed-point sum");
 
   static constexpr int TermBits = std::bit_width(static_cast<std::uint64_t>(MaximumNumberOfTerms - 1));
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void negate(std::uint64_t& high, std::uint64_t& low);
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int getBitWidthOf(std::uint64_t value);
+
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getNearestDoubleOf(
     std::uint64_t high,
     std::uint64_t low,

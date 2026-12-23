@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Landslide.h"
 #include "applications/exaskred/LandslideLimiting.h"
@@ -64,8 +65,9 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
 
   if (not bathymetrySampler.covers("bathymetry", {x(0), x(1)})) {
     tarch::terminateWithError(
-      "The bathymetry file '" + std::string(parameters.bathymetryFile) + "' has to cover the point ("
-      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain"
+      "Terminated because the point (" + std::to_string(x(0)) + ", " + std::to_string(x(1))
+      + ") of the domain lies outside the area of the bathymetry file '" + std::string(parameters.bathymetryFile)
+      + "'. Pass a bathymetry that covers the domain with --bathymetryFile, --bathymetrySize and --bathymetryOffset"
     );
   }
 
@@ -88,10 +90,6 @@ applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   }
 }
 
-/**
- * Refines a cell that overlaps the region of the displacement file. Every other cell keeps its
- * level. The initial condition writes the bathymetry and the slide material of every cell.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD ::exahype2::RefinementCommand
 applications::exahype2::exaskred::ADERDGSolver::refinementCriterion(
   [[maybe_unused]] const double* const NOALIAS Q,
@@ -202,10 +200,6 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
   >(Q, deltaQ, x, h, t, dt, applications::exahype2::exaskred::getLandslidePhysics(), S);
 }
 
-/**
- * Returns the wave speed of the well-balanced Rusanov flux between the sanitised face states. The
- * sanitisation keeps the momenta of dry nodes out of the dissipation and the jump terms.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   const double* const NOALIAS                  QL,
@@ -275,9 +269,6 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   >(sanitisedQL, sanitisedQR, x, h, t, dt, normal, maxEigenvalue, interfaceGravity, FL, FR);
 }
 
-/**
- * Returns the wave speed of the augmented Riemann solver between the sanitised subcell states.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   const double* const NOALIAS                  QL,
@@ -325,10 +316,6 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   );
 }
 
-/**
- * Returns whether every state of the granular layer is finite, non-negative, at rest where dry and
- * of integrable friction stiffness. A nodal candidate also needs a bounded height curvature.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                                   Q,

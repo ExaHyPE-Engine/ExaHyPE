@@ -10,7 +10,7 @@
 namespace {
   TARGET_DECLARE
   /**
-   * An odd chunk size makes the pool pad every chunk to the alignment.
+   * Picks an odd chunk size, so the pool has to pad every chunk to the alignment.
    */
   constexpr int ChunkSize = 5;
   TARGET_DECLARE_END
@@ -82,7 +82,7 @@ UNIT_TEST("A pool without a reservation reports a capacity of zero") {
   GIVEN("A heap pool") {
     const Pool pool(ChunkSize, tarch::MemoryLocation::Heap);
 
-    THEN("The pool is a heap pool without a capacity, a segment size, a segment or a byte") {
+    THEN("The heap pool reports zero capacity, segment size, segments and bytes") {
       VALIDATE_EQUALS(pool.getCapacity(), 0);
       VALIDATE_EQUALS(pool.getSegmentSize(), 0);
       VALIDATE_EQUALS(pool.getNumberOfSegments(), 0);
@@ -257,7 +257,7 @@ UNIT_TEST("A view and a const view address every chunk of the pool") {
   }
 }
 
-UNIT_TEST("A kernel writes a device pool through its view and a reduction reads it back without a host access") {
+UNIT_TEST("A kernel writes a device pool through its view and a reduction on the device reads it") {
   GIVEN("A device pool that reserved three segments") {
     constexpr int NumberOfSlots = 3 * MinimumSegmentSize;
     Pool          pool(ChunkSize, tarch::MemoryLocation::Device);
@@ -373,7 +373,7 @@ UNIT_TEST("A release empties a pool and the pool reserves again afterwards") {
   }
 }
 
-UNIT_TEST("Host code reads and writes every chunk of a growing device pool through download() and upload()") {
+UNIT_TEST("Host code reads and writes every chunk of a growing device pool through a download and an upload") {
   GIVEN("A device pool of one segment and one slot whose chunks store their slot number and a heap pool as copy") {
     Pool pool(ChunkSize, tarch::MemoryLocation::Device);
     pool.reserve(MinimumSegmentSize + 1);

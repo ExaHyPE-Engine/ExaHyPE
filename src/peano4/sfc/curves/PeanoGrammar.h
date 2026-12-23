@@ -9,13 +9,6 @@ namespace peano4::sfc {
   struct PeanoGrammar;
 } // namespace peano4::sfc
 
-/**
- * The Peano curve as a turtle grammar after Michael Bader, Space-Filling Curves, Springer 2013,
- * section 3.3, with the axes swapped so that the curve runs along axis 0 first. P enters a cell at
- * its origin corner, and Q, R and S are P reflected along axis 1, axis 0 and both axes. In 3D, every
- * production stacks along axis 2 its own 2D production, the one reflected along both other axes and
- * its own again.
- */
 TARGET_DECLARE
 struct peano4::sfc::PeanoGrammar final : peano4::sfc::Grammar {
   static constexpr std::string_view Name{"Peano"};

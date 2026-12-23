@@ -10,10 +10,6 @@
 #include <netcdf.h>
 
 namespace {
-  /**
-   * Returns a new fixture path in the test directory. The file name contains an identifier that
-   * each process computes once. Two ranks never create the same file.
-   */
   std::filesystem::path getFixturePath(const std::string& stem) {
     static const std::string testRunIdentifier =
       std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-"
@@ -66,9 +62,6 @@ namespace {
     return path.string();
   }
 
-  /**
-   * Writes a 3D fixture that stores its values as value(z, y, x).
-   */
   std::string writeTempNetCDF3DFile(
     const std::string&         stem,
     const std::vector<double>& xValues,
@@ -131,10 +124,12 @@ namespace {
   public:
     explicit RemoveFileOnReturn(const std::string& path) :
       _path(path) {}
+
     RemoveFileOnReturn(const RemoveFileOnReturn& other)            = delete;
     RemoveFileOnReturn(RemoveFileOnReturn&& other)                 = delete;
     RemoveFileOnReturn& operator=(const RemoveFileOnReturn& other) = delete;
     RemoveFileOnReturn& operator=(RemoveFileOnReturn&& other)      = delete;
+
     ~RemoveFileOnReturn() {
       std::error_code errorCode;
       std::filesystem::remove(_path, errorCode);
@@ -189,7 +184,7 @@ UNIT_TEST("A position outside the domain samples to zero") {
   }
 }
 
-UNIT_TEST("covers() accepts the positions that map into the stored extent of a field and rejects the others") {
+UNIT_TEST("A sampler covers exactly the positions that map into the stored extent of a field") {
   GIVEN("A file on [100, 110] x [200, 220], a sampler in its coordinates and a sampler of a 1 by 2 domain") {
     const std::string path =
       writeTempNetCDFFile("peano-netcdf-sampler-covers", {100.0, 110.0}, {200.0, 220.0}, {1.0, 2.0, 3.0, 4.0});
@@ -324,7 +319,7 @@ UNIT_TEST("A sampler without a domain samples at the coordinates of the file") {
   }
 }
 
-UNIT_TEST("A sampler without a domain samples a file axis with one coordinate at this coordinate only") {
+UNIT_TEST("A sampler without a domain samples a file axis with one coordinate only at this coordinate") {
   GIVEN("A sampler without a domain of a file on [100, 110] x {200}") {
     const std::string path =
       writeTempNetCDFFile("peano-netcdf-sampler-one-coordinate", {100.0, 105.0, 110.0}, {200.0}, {10.0, 11.0, 12.0});

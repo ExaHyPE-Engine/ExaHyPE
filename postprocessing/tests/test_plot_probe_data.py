@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import argparse
 import tempfile
 import unittest
@@ -13,7 +12,6 @@ import pandas as pd
 from postprocessing import plot_probe_data
 from postprocessing.plot_probe_data import BASE_COLUMNS_2D
 from postprocessing.plot_probe_data import BASE_COLUMNS_3D
-from postprocessing.plot_probe_data import _build_argument_parser
 from postprocessing.plot_probe_data import _create_plot
 from postprocessing.plot_probe_data import _format_probe_label
 from postprocessing.plot_probe_data import _load_csv
@@ -25,6 +23,7 @@ from postprocessing.plot_probe_data import _select_data_columns
 from postprocessing.plot_probe_data import _select_probe
 from postprocessing.plot_probe_data import _validate_base_columns
 from postprocessing.plot_probe_data import _write_outputs
+from postprocessing.plot_probe_data import build_parser
 from postprocessing.plot_probe_data import main
 
 HEADER_2D = "number(0),number(1),t,x(0),x(1),data(0)\n"
@@ -161,7 +160,7 @@ class PlotProbeDataTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             _select_data_columns(["data(0)"], ["data(9)"])
 
-    def test_format_probe_label_names_the_pair(self):
+    def test_format_probe_label_shows_the_pair(self):
         group = pd.DataFrame({"number(0)": [2], "number(1)": [3]})
         self.assertEqual(_format_probe_label(group), "Probe (2, 3)")
 
@@ -208,15 +207,13 @@ class PlotProbeDataTest(unittest.TestCase):
             plot_probe_data.shutil.which = original
 
     def test_argument_parser_defaults(self):
-        arguments = _build_argument_parser().parse_args(["probe.csv"])
+        arguments = build_parser().parse_args(["probe.csv"])
         self.assertIsNone(arguments.probe)
         self.assertIsNone(arguments.data_columns)
         self.assertEqual(arguments.dpi, plot_probe_data.DEFAULT_DPI)
 
     def test_argument_parser_reads_a_probe_pair(self):
-        arguments = _build_argument_parser().parse_args(
-            ["probe.csv", "--probe", "1", "0"]
-        )
+        arguments = build_parser().parse_args(["probe.csv", "--probe", "1", "0"])
         self.assertEqual(arguments.probe, [1, 0])
 
     def test_main_writes_a_plot_next_to_the_csv(self):
@@ -234,20 +231,17 @@ class PlotProbeDataTest(unittest.TestCase):
             self._run_main([str(path), "--dpi", "0"])
 
     def _run_main(self, arguments):
-        """Runs main() on a prepared command line without touching sys.argv."""
-        original = plot_probe_data._build_argument_parser
-        plot_probe_data._build_argument_parser = lambda: _FixedArgumentParser(arguments)
+        original = plot_probe_data.build_parser
+        plot_probe_data.build_parser = lambda: _FixedArgumentParser(arguments)
         try:
             main()
         finally:
-            plot_probe_data._build_argument_parser = original
+            plot_probe_data.build_parser = original
 
 
 class _FixedArgumentParser:
-    """Parses a prepared command line, so main() runs without touching sys.argv."""
-
     def __init__(self, arguments):
-        self._parser = _build_argument_parser()
+        self._parser = build_parser()
         self._arguments = arguments
 
     def parse_args(self):

@@ -1,6 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from .equation import Equation
 
 
@@ -168,8 +167,7 @@ class NavierStokes(Equation):
 
     def eigenvalues(self):
         return self.eigenvalue_functions() + """
-    // The ADER-DG solver takes the order factor from PNPM, the RKDG solver
-    // from the Cockburn-Shu bound of the Runge-Kutta order.
+    // Uses the CFL factor of the polynomial order for ADER-DG and the Cockburn-Shu bound for RKDG.
     {% if SOLVER_FAMILY == "ader" %}
     constexpr double OrderFactor = PNPM;
     {% else %}
@@ -330,7 +328,7 @@ class NavierStokes(Equation):
             """
             + (
                 """
-  // Gravity acts in y direction in 2D and in z direction in 3D.
+  // Applies gravity in the y direction in 2D and in the z direction in 3D.
   if (normal == DIMENSIONS - 1) {
     T -= (Gravity * (AdiabaticIndex - 1)) / GasConstant;
   } """
@@ -388,7 +386,7 @@ class NavierStokes(Equation):
             + (
                 """
   constexpr auto Gravity = 9.81;
-  // Gravity acts in y direction in 2D and in z direction in 3D.
+  // Applies gravity in the y direction in 2D and in the z direction in 3D.
   S[Shortcuts::j+DIMENSIONS-1] = -1 * rhoPerturbation * Gravity;
 """
                 if self._use_gravity
@@ -410,8 +408,8 @@ class NavierStokes(Equation):
   constexpr int NodesPerFace = (DGOrder+1);
 #endif
 
-  // The weighted node values add in fixed point. A mirrored face then averages the same values in
-  // another order and returns the same bits.
+  // Adds the weighted node values in fixed point, because a mirrored face adds them in another order and has to return
+  // the same bits.
   const auto faceWeights = Quadrature<FaceValue>::getQuadratureWeightsOnFace();
   for (int n = 0; n < ValuesPerNode; n++) {
     double weightedLeft[NodesPerFace];

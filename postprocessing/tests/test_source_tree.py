@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import argparse
 import contextlib
 import io
@@ -55,7 +54,7 @@ class RepositoryTreeTest(unittest.TestCase):
         os.makedirs(nested)
         self.assertEqual(find_repository_root(nested), self.root)
 
-    def test_a_tree_without_style_file_has_no_root(self):
+    def test_the_search_for_the_root_fails_in_a_tree_without_style_file(self):
         with tempfile.TemporaryDirectory() as other:
             with mock.patch("os.path.isfile", return_value=False):
                 with self.assertRaises(FileNotFoundError):
@@ -358,7 +357,7 @@ class DiffTest(unittest.TestCase):
         lines = diff_excerpt(diff).split("\n")
         self.assertEqual(len(lines), 41)
         self.assertEqual(lines[39], "+line 39")
-        self.assertEqual(lines[40], "The diff continues for 5 more lines")
+        self.assertEqual(lines[40], "Skipped 5 more lines of the diff")
 
     def test_a_count_of_one_takes_the_singular(self):
         self.assertEqual(counted(1, "C and C++ file"), "1 C and C++ file")

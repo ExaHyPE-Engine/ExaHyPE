@@ -5,8 +5,8 @@
   "numberOfSnapshots": 10,
   "outputPath": "solutions",
   "timeStepLogInterval": 10.0,
-  "bathymetryFile": "bathymetry/ChileBathymetry.nc",
-  "displacementFile": "bathymetry/ChileDisplacement.nc",
+  "bathymetryFile": "bathymetry/chile-bathymetry.nc",
+  "displacementFile": "bathymetry/chile-displacement.nc",
   "bathymetrySize": [
     7000000.0,
     4000000.0

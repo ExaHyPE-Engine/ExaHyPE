@@ -28,8 +28,6 @@ namespace {
     return (tarch::testing::getWritableTestDirectory() / (filename + ".vtkhdf")).string();
   }
 
-  // The global master calls the read-back helpers once the collective write has closed the file.
-  // Each helper reads a whole dataset.
   std::vector<long long> readInt64Dataset(const hid_t file, const std::string& path) {
     const hid_t            dataset         = H5Dopen(file, path.c_str(), H5P_DEFAULT);
     const hid_t            dataSpace       = H5Dget_space(dataset);
@@ -103,10 +101,6 @@ namespace {
     return bytes;
   }
 
-  /**
-   * The VTKHDF UnstructuredGrid layout that a reader needs to slice each step, as the global master
-   * read it back through the HDF5 C API. The other ranks keep the empty defaults.
-   */
   struct ReadBackGrid final {
     bool                   opened{false};
     long long              numberOfSteps{0};
@@ -126,10 +120,6 @@ namespace {
     std::vector<float>     fieldValues{};
   };
 
-  /**
-   * Reads the grid and the field of fieldPath on the global master and deletes the file. An empty
-   * fieldPath skips the field.
-   */
   ReadBackGrid readAndRemoveOnGlobalMaster(const std::string& filename, const std::string& fieldPath) {
     ReadBackGrid grid;
     barrier();
@@ -162,10 +152,6 @@ namespace {
     return grid;
   }
 
-  /**
-   * The storage sizes of the points and of the field v and the values of v in double precision, as
-   * the global master read them back. The other ranks keep the empty defaults.
-   */
   struct ReadBackPrecision final {
     bool                opened{false};
     std::size_t         pointBytes{0};
@@ -173,9 +159,6 @@ namespace {
     std::vector<double> fieldValues{};
   };
 
-  /**
-   * Reads the storage sizes and the values of the field v on the global master and deletes the file.
-   */
   ReadBackPrecision readPrecisionAndRemoveOnGlobalMaster(const std::string& filename) {
     ReadBackPrecision precision;
     if (isMaster()) {
@@ -209,7 +192,7 @@ namespace {
     const int ranks = getNumberOfRanks();
     VALIDATE(grid.opened);
     VALIDATE_EQUALS(grid.numberOfSteps, 1);
-    // A reader rejects a file whose version lies above the version it supports.
+    // Expects the version 2.0, because a reader rejects a file whose version lies above the version it supports.
     VALIDATE(grid.version.size() == 2 and grid.version[0] == 2 and grid.version[1] == 0);
     VALIDATE(grid.numberOfPoints.size() == 1 and grid.numberOfPoints[0] == 4 * ranks, grid.numberOfPoints.size());
     VALIDATE(grid.numberOfCells.size() == 1 and grid.numberOfCells[0] == ranks, grid.numberOfCells.size());
@@ -268,7 +251,6 @@ namespace {
       VALIDATE_EQUALS(grid.types[2 * rank + 1], QuadrangleType, rank);
       VALIDATE_EQUALS(grid.offsets[2 * rank], 6 * rank, rank);
       VALIDATE_EQUALS(grid.offsets[2 * rank + 1], 6 * rank + 2, rank);
-      // The line refers to the points 6r and 6r+1 and the quadrangle to the points 6r+2 to 6r+5.
       VALIDATE_EQUALS(grid.connectivity[6 * rank + 0], 6 * rank + 0, rank);
       VALIDATE_EQUALS(grid.connectivity[6 * rank + 2], 6 * rank + 2, rank);
       VALIDATE_EQUALS(grid.connectivity[6 * rank + 5], 6 * rank + 5, rank);
@@ -299,7 +281,7 @@ namespace {
       VALIDATE_EQUALS(value, 2.5F);
     }
     VALIDATE_EQUALS(static_cast<int>(grid.points.size()), 8 * ranks * 3);
-    // The top face of every cube lies at z = 1.
+    // Expects a point above z = 0, because the top face of every cube lies at z = 1.
     bool anyNonZeroZ = false;
     for (std::size_t point = 0; point < grid.points.size() / 3; point++) {
       anyNonZeroZ = anyNonZeroZ or grid.points[3 * point + 2] != 0.0F;
@@ -471,7 +453,7 @@ UNIT_TEST("The collective write completes for three cells on the global master a
   }
 }
 
-UNIT_TEST("A mesh without points, cells and fields writes a valid file with an empty grid") {
+UNIT_TEST("An empty mesh writes a valid file with an empty grid") {
   GIVEN("An empty mesh on every rank") {
     const std::string          filename = "VTKHDFTestEmpty";
     const tarch::plotter::Mesh mesh;
@@ -493,7 +475,7 @@ UNIT_TEST("A mesh without points, cells and fields writes a valid file with an e
   }
 }
 
-UNIT_TEST("setDoublePrecisionOutput() selects 4-byte or 8-byte reals for the points and the fields") {
+UNIT_TEST("The precision setting of the output selects 4-byte or 8-byte reals for the points and the fields") {
   GIVEN("A unit square per rank with a cell value below the resolution of single precision away from one") {
     const double         fineValue = 1.0 + 1.0e-12;
     tarch::plotter::Mesh mesh;

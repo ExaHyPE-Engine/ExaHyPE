@@ -1,4 +1,4 @@
-# Each image of utilities/docker with its parent and the files it is built from.
+# Lists each image of utilities/docker with its parent and the files it is built from.
 #
 # Image        Parent    Files
 arm            -         utilities/docker/Dockerfile.arm requirements.txt

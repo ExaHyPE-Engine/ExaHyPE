@@ -24,13 +24,16 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2::dg::ader
+ *
+ * Contains the ADER-DG solver with its linear and nonlinear space-time predictors and its
+ * corrector.
+ */
 namespace exahype2::dg::ader {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
   class Solver;
 
-  /**
-   * The Limiter argument of a solver without a limiter.
-   */
   struct NoLimiter final {};
 
   INLINE_METHOD constexpr double getCFLFactor(int order);
@@ -46,11 +49,10 @@ namespace exahype2::dg::ader {
         };
 } // namespace exahype2::dg::ader
 
-/**
- * The ADER-DG solver family. Derived also declares NumberOfPointSources. Limiter is void or the
- * subcell limiter that checks every corrected cell and recomputes the rejected ones.
- */
 TARGET_DECLARE
+/**
+ * Solves a system of PDEs with the ADER-DG method, with or without a subcell limiter.
+ */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 class exahype2::dg::ader::Solver : public exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision> {
 public:
@@ -227,10 +229,6 @@ private:
   tarch::accelerator::Buffer<ComputePrecision> _couplingMatrix{tarch::MemoryLocation::Device};
 };
 
-/**
- * Runs one time step of a solver and of its coupling partner. Only the member functions of Solver
- * instantiate this type. Derived is complete in these functions.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
 struct exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>::CoupledTimeStep final {
   std::function<

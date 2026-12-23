@@ -623,7 +623,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     const tarch::la::Vector<3, double> first = {1.0, 2.0, 3.0};
     const tarch::la::Vector<3, double> second(first);
 
-    THEN("The vectors are equal and of the greater comparisons only oneGreaterEquals() is true") {
+    THEN("The vectors are equal and of the greater comparisons only greater-or-equal is true") {
       VALIDATE(tarch::la::equals(first, second));
       VALIDATE(not tarch::la::oneGreater(first, second));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -636,7 +636,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     const tarch::la::Vector<3, double> first  = {2.0, 2.0, 3.0};
     const tarch::la::Vector<3, double> second = {1.0, 2.0, 3.0};
 
-    THEN("The first vector is greater in its first entry only") {
+    THEN("The first vector is greater only in its first entry") {
       VALIDATE(not tarch::la::equals(first, second));
       VALIDATE(tarch::la::oneGreater(first, second));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -665,7 +665,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     first(1) = second(1);
     first(2) = second(2) + 0.99 * Tolerance;
 
-    THEN("The vectors are equal within the tolerance and of the greater comparisons only oneGreaterEquals() is true") {
+    THEN("The vectors are equal within the tolerance and of the greater comparisons only greater-or-equal is true") {
       VALIDATE(tarch::la::equals(first, second, Tolerance), first, second, first(2) - second(2));
       VALIDATE(not tarch::la::oneGreater(first, second, Tolerance));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -680,7 +680,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     tarch::la::Vector<3, double>       first     = second;
     first(2)                                     = second(2) + 10.0 * Tolerance;
 
-    THEN("The copy is greater in its last entry only") {
+    THEN("The copy is greater only in its last entry") {
       VALIDATE(not tarch::la::equals(first, second, Tolerance));
       VALIDATE(tarch::la::oneGreater(first, second, Tolerance));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -737,7 +737,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     WHEN("The test takes the index of the first entry in which the vectors differ") {
       const int index = tarch::la::equalsReturnIndex(first, second, Tolerance);
 
-      THEN("equalsReturnIndex() returns the index -1") { VALIDATE_EQUALS(index, -1); }
+      THEN("The index is -1 for vectors that are equal within the tolerance") { VALIDATE_EQUALS(index, -1); }
     }
   }
 }
@@ -1107,7 +1107,7 @@ UNIT_TEST("An entry below a value by less than the tolerance is smaller or equal
     const tarch::la::Vector<4, double> vector4 = {1.0, 2.0, 3.0, 4.0};
     const tarch::la::Vector<5, double> vector5 = {1.0, 2.0, 3.0, 4.0, 5.0};
 
-    THEN("The first entry one is smaller than the value beyond the tolerance above one only") {
+    THEN("The first entry one is smaller only than the value beyond the tolerance above one") {
       VALIDATE(not tarch::la::oneSmaller(vector2, InsideAbove, Tolerance));
       VALIDATE(not tarch::la::oneSmaller(vector3, InsideAbove, Tolerance));
       VALIDATE(not tarch::la::oneSmaller(vector4, InsideAbove, Tolerance));
@@ -1118,7 +1118,7 @@ UNIT_TEST("An entry below a value by less than the tolerance is smaller or equal
       VALIDATE(tarch::la::oneSmaller(vector5, BeyondAbove, Tolerance));
     }
 
-    THEN("The first entry one is smaller than or equal to the value within the tolerance below one only") {
+    THEN("The first entry one is smaller than or equal only to the value within the tolerance below one") {
       VALIDATE(tarch::la::oneSmallerEquals(vector2, InsideBelow, Tolerance));
       VALIDATE(tarch::la::oneSmallerEquals(vector3, InsideBelow, Tolerance));
       VALIDATE(tarch::la::oneSmallerEquals(vector4, InsideBelow, Tolerance));
@@ -1179,7 +1179,8 @@ UNIT_TEST("Every order of the components of a 2D or a 3D vector keeps its square
 
 UNIT_TEST("The squared norm adds the squares in the order of ascending magnitude") {
   GIVEN("A spatial vector with the components 1e8, 1 and 1") {
-    // The squares 1, 1 and 1e16 sum to 1e16 + 2 only in the order of ascending magnitude.
+    // Picks the components 1e8, 1 and 1, because their squares sum to 1e16 + 2 only in the order of ascending
+    // magnitude.
     tarch::la::Vector<3, double> unbalanced;
     unbalanced(0) = 1.0e8;
     unbalanced(1) = 1.0;

@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -37,7 +36,6 @@ def build_parser(description: str) -> argparse.ArgumentParser:
 def tidy_command(
     executable: str, database_directory: str, path: str, arguments: list[str]
 ) -> list[str]:
-    """Returns the clang-tidy call that analyses one translation unit of the filtered database."""
     return [executable, "-p", database_directory, "--quiet", *arguments, path]
 
 
@@ -47,11 +45,6 @@ def analyse(
     jobs: int,
     arguments_of: Callable[[int], list[str]],
 ) -> tuple[list[Finding], list[str]]:
-    """Runs clang-tidy on every translation unit below root that the build directory compiles.
-
-    ``arguments_of`` maps the index of a translation unit to the options of its call. Returns
-    the findings and the translation units.
-    """
     executable = require_tool("clang-tidy", MINIMUM_MAJOR_VERSION)
     with tempfile.TemporaryDirectory() as database_directory:
         units = write_compilation_database(root, build_directory, database_directory)
@@ -66,9 +59,9 @@ def analyse(
         if result.returncode != 0 and not unit_findings:
             lines = result.stderr.strip().splitlines()
             message = (
-                f'The clang-tidy run fails with "{lines[-1]}"'
+                f'Cannot run clang-tidy on the file. The tool reports "{lines[-1]}"'
                 if lines
-                else "The clang-tidy run fails with empty output"
+                else "Cannot run clang-tidy on the file. The tool prints an empty output"
             )
             unit_findings = [Finding(path, 0, message)]
         findings.extend(unit_findings)
@@ -114,13 +107,19 @@ def main() -> None:
                     f"--export-fixes={os.path.join(fixes_directory, f'{index}.yaml')}"
                 ],
             )
-            # The replacements of a header that several translation units include merge once.
+            # Applying the fixes per translation unit would change a common header several times.
             subprocess.run(
                 [applier, "--format", f"--style-config={root}", fixes_directory],
                 check=True,
             )
-    except (FileNotFoundError, ToolError, subprocess.CalledProcessError) as error:
+    except (FileNotFoundError, ToolError) as error:
         print(error)
+        sys.exit(2)
+    except subprocess.CalledProcessError as error:
+        print(
+            "Terminated because clang-apply-replacements stopped with the exit code "
+            f"{error.returncode}"
+        )
         sys.exit(2)
     print(
         f"Applied the fixes of {len(set(findings))} diagnostics in {len(units)} translation units"

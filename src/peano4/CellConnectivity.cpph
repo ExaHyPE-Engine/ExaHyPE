@@ -52,9 +52,6 @@ peano4::CellConnectivity::getCells(const peano4::Adjacency adjacency) const noex
   return {_cells + first, end - first};
 }
 
-/**
- * Returns an empty span for a level without cells.
- */
 INLINE_METHOD tarch::Span<const int>
 peano4::CellConnectivity::getCells(const peano4::Adjacency adjacency, const int level) const noexcept {
   ASSERTION(level >= 0, level);
@@ -71,9 +68,6 @@ peano4::CellConnectivity::getFaces(const peano4::Adjacency adjacency, const pean
   return getFaces(adjacency, kind, kind);
 }
 
-/**
- * Returns the faces of every kind from firstKind to lastKind in the order of FaceKind.
- */
 INLINE_METHOD tarch::Span<const int>
 peano4::CellConnectivity::getFaces(
   const peano4::Adjacency adjacency,
@@ -103,17 +97,11 @@ peano4::CellConnectivity::getLevelJumps(const peano4::Adjacency adjacency) const
   return {_levelJumps + first, end - first};
 }
 
-/**
- * Returns the level jumps whose coarse face lies on level. Their fine faces lie one level below.
- */
 INLINE_METHOD tarch::Span<const peano4::LevelJump>
 peano4::CellConnectivity::getLevelJumps(const peano4::Adjacency adjacency, const int level) const noexcept {
   return getLevelJumps(adjacency, level, level);
 }
 
-/**
- * Returns the level jumps whose coarse face lies on a level from firstLevel to lastLevel.
- */
 INLINE_METHOD tarch::Span<const peano4::LevelJump>
 peano4::CellConnectivity::getLevelJumps(
   const peano4::Adjacency adjacency,
@@ -195,10 +183,6 @@ peano4::CellConnectivity::getCellFace(const int cell, const int faceNumber) cons
   return _facesOfCell[cell * peano4::FacesPerCell + faceNumber];
 }
 
-/**
- * Returns the index of the cell along the space-filling curve over all ranks. The indices of the
- * cells of a rank are consecutive in curve order and follow those of the lower ranks.
- */
 INLINE_METHOD int
 peano4::CellConnectivity::getCellCurveIndex(const int cell) const noexcept {
   ASSERTION(cell >= 0 and cell < _numberOfSlots, cell, _numberOfSlots);
@@ -234,10 +218,6 @@ peano4::CellConnectivity::getFaceLattice(const int face) const noexcept {
   return result;
 }
 
-/**
- * Returns one coordinate of the face centre. A face lies on the lower boundary of its lattice cell
- * along its normal.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 peano4::CellConnectivity::getFaceCentre(const int face, const int axis) const noexcept {
   ASSERTION(face >= 0 and face < _numberOfFaces, face, _numberOfFaces);
@@ -258,10 +238,6 @@ peano4::CellConnectivity::getFaceCentre(const int face) const noexcept {
   return result;
 }
 
-/**
- * Returns the cell width of the level of the face. The face spans one such cell along every axis
- * except its normal.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 peano4::CellConnectivity::getFaceWidth(const int face, const int axis) const noexcept {
   return getWidthOfLevel(getFaceLevel(face), axis);
@@ -283,11 +259,6 @@ peano4::CellConnectivity::getFaceCell(const int face, const int side) const noex
   return _cellsOfFace[face * 2 + side];
 }
 
-/**
- * Returns the centre of a cell beside face at the level of face. side 0 selects the cell below face
- * along its normal and side 1 the cell above it. getCellCentre() returns the same bits for that
- * cell on every rank that stores it.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
 peano4::CellConnectivity::getCellCentreBesideFace(const int face, const int side) const noexcept {
   ASSERTION(face >= 0 and face < _numberOfFaces, face, _numberOfFaces);
@@ -311,12 +282,6 @@ peano4::CellConnectivity::getWidthOfLevel(const int level, const int axis) const
   return _widthOfLevel[level * DIMENSIONS + axis];
 }
 
-/**
- * Returns the position of latticeCoordinate, counted in cell widths of level from the lower domain
- * boundary along axis. The difference between latticeCoordinate and the lattice centre of the level
- * is exact. Two lattice coordinates that mirror at the domain centre therefore return exactly negated
- * offsets from the domain centre. Their positions mirror bitwise when the domain centre is zero.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 peano4::CellConnectivity::getPositionOfLatticeCoordinate(
   const double latticeCoordinate,
@@ -342,10 +307,6 @@ peano4::CellConnectivity::getDomainOffset() const noexcept {
   return result;
 }
 
-/**
- * Returns the cell connectivity whose arrays a kernel reads. A build without a GPU backend returns
- * this cell connectivity.
- */
 INLINE_METHOD const peano4::CellConnectivity&
 peano4::CellConnectivity::onDevice() const noexcept {
   return _deviceTwin == nullptr ? *this : *_deviceTwin;

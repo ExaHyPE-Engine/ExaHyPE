@@ -30,13 +30,22 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 - Put every body of an `if`, an `else` and a loop in braces. Open the brace on the line of the
   statement. Put a space after `if`, `for`, `while` and `switch`.
 - Write `not`, `and` and `or` in place of `!`, `&&` and `||`, also in preprocessor lines.
-- End a file with one newline. Indent with spaces, and end a line without trailing white space.
-  Separate two lines by at most one blank line. Start the code directly after an opening brace and
-  end it directly before a closing one, also in a namespace.
-- Group consecutive one-line declarations of trivial functions, such as getters, `init()` or
-  defaulted constructors, without blank lines. Separate two groups with one blank line. Set a
-  declaration whose parameters span several lines apart with a blank line above and below.
+- Indent with spaces, and end a line without trailing white space.
 - Write the same construct in the same way in every file: Same name, same layout, same comment.
+
+## Blank Lines
+
+These rules come on top of the [rules for every file](general-conventions.md#blank-lines):
+
+- Start the code directly after an opening brace and end it directly before a closing one, also in a
+  namespace.
+- Put one blank line above `public:`, `protected:` and `private:`, unless an opening brace comes
+  directly before.
+- Group consecutive one-line declarations and definitions of trivial functions, such as getters,
+  `init()` or defaulted constructors, without blank lines. Separate two groups with one blank line.
+- Set a definition that spans several lines, and a declaration whose parameters span several lines,
+  apart with a blank line above and below.
+- Put `TARGET_DECLARE` directly above a declaration and `TARGET_DECLARE_END` directly below.
 
 ## Namespaces, Files and Includes
 
@@ -64,7 +73,7 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 - List `public`, `protected` and `private` once each and in this order.
 - Mark a leaf class `final`. Mark an override `override` or `override final`, and never `virtual` as
   well.
-- Keep the constructors, assignments and the destructor in one block.
+- Keep the constructors, assignments and the destructor next to each other.
 - Write a default constructor as `= default`. `T t{};` then zeroes the padding of an object that
   travels over MPI as raw bytes.
 - Give every data member its default value once, as a brace initialiser at its declaration. In the
@@ -136,11 +145,11 @@ peano4::dForEach(20, [&](const tarch::la::Vector<DIMENSIONS, int>& k) {
 
 | Function | Use it to |
 |---|---|
-| `peano4::dForEach` | Visit every index of a d-dimensional range. It also takes a vector of per-axis ranges. |
+| `peano4::dForEach` | Visit every index of a d-dimensional range. It also takes a vector of per-axis ranges |
 | `peano4::dForEachCorner` | Visit the 2^d corners of a cube together with their linearised index |
 | `peano4::dLinearised()` | Convert a d-dimensional index into one integer |
 | `peano4::dDelinearised()` | Convert the integer back |
-| `peano4::dLinearisedExclusive()`, `peano4::dDelinearisedExclusive()` | Do the same for the indices of a face. These indices skip one dimension. |
+| `peano4::dLinearisedExclusive()`, `peano4::dDelinearisedExclusive()` | Do the same for the indices of a face. These indices skip one dimension |
 
 Both loops run where you call them, so pass a host lambda in host code and a device lambda in a kernel.
 

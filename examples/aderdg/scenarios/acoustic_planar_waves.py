@@ -12,8 +12,8 @@ from equations import Acoustic
 
 
 class AcousticPlanarWaves(Scenario):
-    """
-    Scenario reproduced from Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x (Chapter 5, p. 328)
+    """Reproduces the planar waves of Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x
+    (chapter 5, p. 328).
     """
 
     _offset = -1.0
@@ -30,8 +30,7 @@ class AcousticPlanarWaves(Scenario):
     def initial_conditions(self):
         return (
             """
-  // simple translation in positive diagonal direction
-  // tarch::la::sumInOrderOfMagnitude() returns the same bits for every order of the coordinates.
+  // Adds the coordinates in the order of their magnitude, because every order of the axes then gives the same bits.
 #if DIMENSIONS==3
   const double sumOfCoordinates = tarch::la::sumInOrderOfMagnitude(x[0], x[1], x[2]);
 #else
@@ -52,7 +51,7 @@ class AcousticPlanarWaves(Scenario):
             + str(self._rho)
             + """;
 
-  // These are defined by the eigenvector of the plane wave operator
+  // Takes the ratio of pressure to velocity from the eigenvector of the plane wave operator.
 #if DIMENSIONS==3
   const auto kr = K0*std::sqrt(rho/(3*K0)) + 2*std::sqrt(K0*rho/3);
 #else

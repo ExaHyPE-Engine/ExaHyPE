@@ -35,9 +35,6 @@ namespace exahype2::dg::unittests {
 } // namespace exahype2::dg::unittests
 
 TARGET_DECLARE
-/**
- * Sizes of the cells, faces and stages the kernel tests run with.
- */
 struct exahype2::dg::unittests::KernelTestSetup final {
   static constexpr int    RungeKuttaSteps              = 3;
   static constexpr int    RungeKuttaStep               = 1;
@@ -67,13 +64,10 @@ struct exahype2::dg::unittests::KernelTestSetup final {
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * The runtime parameters of every solver of the kernel tests.
- */
 struct exahype2::dg::unittests::RuntimeParameters final {};
 
 /**
- * A solver whose terms depend on the state and the direction. A wrong offset changes the result.
+ * Evaluates terms that depend on the state and the direction, so a wrong offset changes the result.
  */
 struct exahype2::dg::unittests::StubSolver final {
   using RuntimeParameters = exahype2::dg::unittests::RuntimeParameters;
@@ -160,16 +154,10 @@ struct exahype2::dg::unittests::StubSolver final {
 };
 TARGET_DECLARE_END
 
-/**
- * A deleter that frees device memory. A unique pointer with this deleter owns a device buffer.
- */
 struct exahype2::dg::unittests::DeviceDeleter final {
   void operator()(void* data) const;
 };
 
-/**
- * A device copy of a host vector. A build without a GPU backend allocates it in host memory.
- */
 template <typename T>
 class exahype2::dg::unittests::DeviceBuffer final {
 public:
@@ -189,7 +177,7 @@ private:
 };
 
 /**
- * Operator tables with distinct, non-symmetric entries. An index mix-up does not cancel out.
+ * Stores operator tables with distinct, non-symmetric entries, so an index mix-up does not cancel out.
  */
 struct exahype2::dg::unittests::KernelOperators final {
   std::vector<double> quadratureNodes              = std::vector<double>(KernelTestSetup::DOFsPerAxis);
@@ -202,10 +190,6 @@ struct exahype2::dg::unittests::KernelOperators final {
   KernelOperators();
 };
 
-/**
- * Operator tables of a three-node Gauss-Legendre basis. A kernel that acts on a polynomial of that
- * degree returns the exact result.
- */
 struct exahype2::dg::unittests::BasisTableSet final {
   std::vector<double> quadraturePoints             = std::vector<double>(KernelTestSetup::DOFsPerAxis);
   std::vector<double> quadratureWeights            = std::vector<double>(KernelTestSetup::DOFsPerAxis);
@@ -224,9 +208,6 @@ struct exahype2::dg::unittests::BasisTableSet final {
   [[nodiscard]] exahype2::dg::BasisTables<double> getView() const;
 };
 
-/**
- * Device copies of a BasisTableSet.
- */
 class exahype2::dg::unittests::DeviceBasisTables final {
 public:
   explicit DeviceBasisTables(const BasisTableSet& tables);
@@ -252,11 +233,6 @@ private:
   const DeviceBuffer<double> _rightFaceCoefficients;
 };
 
-/**
- * A chain of cells along the first axis. The face between two neighbouring cells belongs to both
- * cells and every other face belongs to one cell. The work list stores every face once with one of its cells
- * and the number of the face in that cell.
- */
 struct exahype2::dg::unittests::CellChain final {
   std::vector<double>        cellCentres = std::vector<double>(KernelTestSetup::CoordinateCardinality);
   std::vector<double>        cellSizes   = std::vector<double>(KernelTestSetup::CoordinateCardinality);

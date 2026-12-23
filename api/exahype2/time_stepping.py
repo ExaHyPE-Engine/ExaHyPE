@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the fixed and the adaptive time stepping."""
+
 import math
 
 
@@ -11,38 +13,39 @@ def _positive_finite(value, name):
         or value <= 0
     ):
         raise ValueError(
-            "{} must be a finite positive number (got {!r})".format(name, value)
+            f"Terminated because {name} is {value!r}. Choose a finite positive number"
         )
     return value
 
 
 class Fixed:
-    """The time step size is ``normalised_time_step_size`` on the coarsest admissible mesh and
-    shrinks with the smallest mesh width."""
+    """Fixes the time step size on the coarsest admissible mesh and shrinks it with the smallest mesh
+    width.
+    """
 
     rule = "Fixed"
     adaptive = False
 
     def __init__(self, normalised_time_step_size):
         self.factor = _positive_finite(
-            normalised_time_step_size, "The normalised time step size"
+            normalised_time_step_size, "the normalised time step size"
         )
 
     def __repr__(self):
-        return "TimeStepping.Fixed({})".format(self.factor)
+        return f"TimeStepping.Fixed({self.factor})"
 
 
 class Adaptive:
-    """The time step size follows the CFL condition, relaxed by the given factor."""
+    """Derives the time step size from the CFL condition, relaxed by a factor."""
 
     rule = "Adaptive"
     adaptive = True
 
     def __init__(self, relaxation):
-        self.factor = _positive_finite(relaxation, "The time step relaxation")
+        self.factor = _positive_finite(relaxation, "the time step relaxation")
 
     def __repr__(self):
-        return "TimeStepping.Adaptive({})".format(self.factor)
+        return f"TimeStepping.Adaptive({self.factor})"
 
 
 class TimeStepping:
@@ -51,10 +54,9 @@ class TimeStepping:
 
 
 def of(value):
-    """Returns ``value`` as a time-stepping mode and rejects anything else."""
+    """Converts a value into a time-stepping mode and rejects anything else."""
     if isinstance(value, (Fixed, Adaptive)):
         return value
     raise TypeError(
-        "The solver expects TimeStepping.Fixed(...) or TimeStepping.Adaptive(...) as "
-        "time_stepping (got {!r})".format(value)
+        f"Terminated because the time stepping is {value!r}. Choose fixed or adaptive time stepping"
     )

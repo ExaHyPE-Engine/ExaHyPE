@@ -47,6 +47,7 @@ namespace exahype2::terms::unittests {
       const tarch::la::Vector<DIMENSIONS, double>& h,
       const RuntimeParameters&                     parameters
     );
+
     static void boundaryConditions(
       const double*                                inside,
       double*                                      outside,
@@ -56,6 +57,7 @@ namespace exahype2::terms::unittests {
       int                                          normal,
       const RuntimeParameters&                     parameters
     );
+
     static exahype2::RefinementCommand refinementCriterion(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -63,6 +65,7 @@ namespace exahype2::terms::unittests {
       double                                       t,
       const RuntimeParameters&                     parameters
     );
+
     static double maxEigenvalue(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -72,6 +75,7 @@ namespace exahype2::terms::unittests {
       int                                          normal,
       const RuntimeParameters&                     parameters
     );
+
     static void flux(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -82,6 +86,7 @@ namespace exahype2::terms::unittests {
       double*                                      F,
       const RuntimeParameters&                     parameters
     );
+
     static void flux(
       const double*                                Q,
       const double* const                          gradient[DIMENSIONS],
@@ -93,6 +98,7 @@ namespace exahype2::terms::unittests {
       double*                                      F,
       const RuntimeParameters&                     parameters
     );
+
     static void nonconservativeProduct(
       const double*                                Q,
       const double*                                deltaQ,
@@ -104,6 +110,7 @@ namespace exahype2::terms::unittests {
       double*                                      BTimesDeltaQ,
       const RuntimeParameters&                     parameters
     );
+
     static void sourceTerm(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -113,6 +120,7 @@ namespace exahype2::terms::unittests {
       double*                                      S,
       const RuntimeParameters&                     parameters
     );
+
     static void diffusiveSourceTerm(
       const double*                                Q,
       const double*                                deltaQ,
@@ -123,6 +131,7 @@ namespace exahype2::terms::unittests {
       double*                                      S,
       const RuntimeParameters&                     parameters
     );
+
     static double solveRiemannProblem(
       const double*                                QL,
       const double*                                QR,
@@ -137,6 +146,7 @@ namespace exahype2::terms::unittests {
       double*                                      FR,
       const RuntimeParameters&                     parameters
     );
+
     static double solveSubcellRiemannProblem(
       const double*                                QL,
       const double*                                QR,
@@ -151,6 +161,7 @@ namespace exahype2::terms::unittests {
       double*                                      FR,
       const RuntimeParameters&                     parameters
     );
+
     static void multiplyMaterialParameterMatrix(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -161,6 +172,7 @@ namespace exahype2::terms::unittests {
       double*                                      rhs,
       const RuntimeParameters&                     parameters
     );
+
     static void pointSource(
       const double*            Q,
       const double*            x,
@@ -170,7 +182,9 @@ namespace exahype2::terms::unittests {
       int                      n,
       const RuntimeParameters& parameters
     );
+
     static void initPointSourceLocations(double location[2][DIMENSIONS], const RuntimeParameters& parameters);
+
     static double limitedDifference(
       const double*                                QL,
       const double*                                Q,
@@ -181,6 +195,7 @@ namespace exahype2::terms::unittests {
       int                                          unknown,
       const RuntimeParameters&                     parameters
     );
+
     static void reconstruct(
       const double*                                QL,
       const double*                                Q,
@@ -194,6 +209,7 @@ namespace exahype2::terms::unittests {
       double&                                      reconstructedPlus,
       const RuntimeParameters&                     parameters
     );
+
     static bool isPhysicallyAdmissible(
       const double*                                Q,
       int                                          numberOfStates,
@@ -201,12 +217,15 @@ namespace exahype2::terms::unittests {
       const tarch::la::Vector<DIMENSIONS, double>& h,
       const RuntimeParameters&                     parameters
     );
+
     static void mapDMPObservables(double* observables, const double* Q, const RuntimeParameters& parameters);
+
     static double dmpRelaxationParameter(
       int                      observable,
       double                   specifiedRelaxationParameter,
       const RuntimeParameters& parameters
     );
+
     static void analyticalSolution(
       const tarch::la::Vector<DIMENSIONS, double>& x,
       double                                       t,
@@ -215,6 +234,7 @@ namespace exahype2::terms::unittests {
       double*                                      solution,
       const RuntimeParameters&                     parameters
     );
+
     static void analyticalSolution(
       exahype2::terms::unittests::Tracer* particle,
       double                              t,
@@ -222,7 +242,9 @@ namespace exahype2::terms::unittests {
       double*                             solution,
       const RuntimeParameters&            parameters
     );
+
     static constexpr std::array<int, 2> MeasuredUnknowns{0, 1};
+
     static void postprocessUpdatedPatch(
       double*                                      Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -231,17 +253,20 @@ namespace exahype2::terms::unittests {
       double                                       dt,
       const RuntimeParameters&                     parameters
     );
+
     static bool ownsCell(
       const tarch::la::Vector<DIMENSIONS, double>& x,
       const tarch::la::Vector<DIMENSIONS, double>& h,
       const RuntimeParameters&                     parameters
     );
+
     static bool plotsFace(
       const tarch::la::Vector<DIMENSIONS, double>& x,
       const tarch::la::Vector<DIMENSIONS, double>& h,
       int                                          normal,
       const RuntimeParameters&                     parameters
     );
+
     static constexpr bool InitialisesPatches = true;
   };
 
@@ -277,6 +302,7 @@ namespace exahype2::terms::unittests {
       const tarch::la::Vector<DIMENSIONS, double>& h,
       const RuntimeParameters&                     parameters
     );
+
     static exahype2::RefinementCommand refinementCriterion(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -284,6 +310,7 @@ namespace exahype2::terms::unittests {
       double                                       t,
       const RuntimeParameters&                     parameters
     );
+
     static constexpr int                     PatchSize                  = 4;
     static constexpr int                     NumberOfUnknowns           = 2;
     static constexpr int                     NumberOfAuxiliaryVariables = 1;
@@ -303,6 +330,7 @@ namespace exahype2::terms::unittests {
       double*                                      F,
       const RuntimeParameters&                     parameters
     );
+
     static void maxEigenvalue(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -312,6 +340,7 @@ namespace exahype2::terms::unittests {
       int                                          normal,
       const RuntimeParameters&                     parameters
     );
+
     static void sourceTerm(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -320,6 +349,7 @@ namespace exahype2::terms::unittests {
       double*                                      S,
       const RuntimeParameters&                     parameters
     );
+
     static void solveRiemannProblem(
       double*                                      FL,
       double*                                      FR,
@@ -334,6 +364,7 @@ namespace exahype2::terms::unittests {
       int                                          faceIndex,
       const RuntimeParameters&                     parameters
     );
+
     static exahype2::RefinementCommand refinementCriterion(
       const double*                                Q,
       const tarch::la::Vector<DIMENSIONS, double>& x,
@@ -356,9 +387,11 @@ namespace {
     exahype2::terms::unittests::FiniteVolumeSolverWithoutBoundaryConditions<PeriodicAxes>;
 } // namespace
 
-UNIT_TEST("Every term of a complete solver satisfies its concept and a term for double fails its concept for float") {
-  GIVEN("The solver Complete with every term for double and the particle type Tracer") {
-    THEN("Complete satisfies every term concept in double") {
+UNIT_TEST(
+  "Every term of a complete solver satisfies its concept and a double-precision term fails it in single precision"
+) {
+  GIVEN("A complete solver with every term in double precision and a particle type") {
+    THEN("The complete solver satisfies every term concept in double precision") {
       VALIDATE_EQUALS((exahype2::terms::HasInitialCondition<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasBoundaryConditions<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasRefinementCriterion<Complete, double>), true);
@@ -387,7 +420,7 @@ UNIT_TEST("Every term of a complete solver satisfies its concept and a term for 
       VALIDATE_EQUALS((exahype2::terms::InitialisesPatches<Complete>), true);
     }
 
-    THEN("The flux, the Riemann solver and the patch postprocessing of Complete fail their concepts for float") {
+    THEN("The flux, the Riemann solver and the patch postprocessing fail their concepts in single precision") {
       VALIDATE_EQUALS((exahype2::terms::HasFlux<Complete, float>), false);
       VALIDATE_EQUALS((exahype2::terms::HasRiemannSolver<Complete, float>), false);
       VALIDATE_EQUALS((exahype2::terms::HasPostprocessUpdatedPatch<Complete, float>), false);
@@ -395,9 +428,9 @@ UNIT_TEST("Every term of a complete solver satisfies its concept and a term for 
   }
 }
 
-UNIT_TEST("A missing or mistyped term fails its concept") {
-  GIVEN("The solver Defective with missing terms or terms of the wrong signature or value") {
-    THEN("Every term concept fails for Defective") {
+UNIT_TEST("A term concept accepts only a term of the right signature or value") {
+  GIVEN("A defective solver with five terms, each of the wrong signature or value") {
+    THEN("Every term concept fails for the defective solver") {
       VALIDATE_EQUALS((exahype2::terms::HasFlux<Defective, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasMaxEigenvalue<Defective, double>), false);
       VALIDATE_EQUALS((exahype2::terms::HasSourceTerm<Defective, double>), false);
@@ -411,7 +444,7 @@ UNIT_TEST("A missing or mistyped term fails its concept") {
       VALIDATE_EQUALS((exahype2::terms::InitialisesPatches<Defective>), false);
     }
 
-    THEN("The refinement criterion of Defective without the runtime parameters fails its concept") {
+    THEN("The refinement criterion of the defective solver without the runtime parameters fails its concept") {
       VALIDATE_EQUALS((exahype2::terms::HasRefinementCriterion<Defective, double>), false);
     }
   }
@@ -427,15 +460,17 @@ UNIT_TEST("A solver satisfies the concept of its solver family") {
   }
 }
 
-UNIT_TEST("A solver without the constants of a solver family fails the concept of that solver family") {
-  GIVEN("The solver Complete without solver family constants and the ADER-DG solver without a Runge-Kutta order") {
-    THEN("Complete fails the finite-volume and the ADER-DG concept, the ADER-DG solver the Runge-Kutta DG concept") {
+UNIT_TEST("The concept of a solver family requires the constants of that solver family") {
+  GIVEN("The complete solver without solver family constants and the ADER-DG solver without a Runge-Kutta order") {
+    THEN(
+      "The complete solver fails the finite-volume and ADER-DG concepts, the ADER-DG solver the Runge-Kutta DG concept"
+    ) {
       VALIDATE_EQUALS((exahype2::fv::SolverConcept<Complete, double>), false);
       VALIDATE_EQUALS((exahype2::dg::ader::SolverConcept<Complete, double, double>), false);
       VALIDATE_EQUALS((exahype2::dg::rk::SolverConcept<ADERDGSolver, double, double>), false);
     }
 
-    THEN("The ADER-DG solver fails its concept for the compute precision float, in which its boundary conditions run") {
+    THEN("The double-precision boundary conditions fail the ADER-DG concept for single compute precision") {
       VALIDATE_EQUALS((exahype2::dg::ader::SolverConcept<ADERDGSolver, double, float>), false);
     }
   }

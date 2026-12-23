@@ -12,8 +12,8 @@ UNIT_TEST("An OpenMP target reduction sums every element of a device array") {
     const std::vector<int> host(ElementCount, 1);
     const int              device = tarch::accelerator::getCurrentDevice();
 
-    // allocateMemory() calls omp_target_alloc(). The target region takes the device pointer with
-    // is_device_ptr.
+    // Allocates with the device location, so the target region can take the memory of the OpenMP runtime as a device
+    // pointer.
     int* const deviceInput = tarch::allocateMemory<int>(ElementCount, tarch::MemoryLocation::Device, device);
     tarch::copyTo(deviceInput, host.data(), ElementCount, tarch::MemoryLocation::Device, device);
 

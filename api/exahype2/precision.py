@@ -1,5 +1,6 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the floating-point precisions of a solver and their C++ types."""
 
 PRECISIONS = {
     "SP": "float",
@@ -25,18 +26,16 @@ PRECISIONS = {
 
 
 def cpp_type(precision):
-    """Returns the C++ type of a precision name such as ``"float"`` or ``"fp64"``."""
+    """Returns the C++ type of a precision name."""
     if precision not in PRECISIONS:
         raise ValueError(
-            "The solver supports the precisions {} only (got '{}')".format(
-                ", ".join(PRECISIONS), precision
-            )
+            f"Terminated because the precision is '{precision}'. Choose one of the precisions {', '.join(PRECISIONS)}"
         )
     return PRECISIONS[precision]
 
 
 class Precision:
-    """The storage precision of the solution and the compute precision of the kernels."""
+    """Stores the storage precision of the solution and the compute precision of the kernels."""
 
     def __init__(self, storage="double", compute=None):
         self.storage = cpp_type(storage)
@@ -44,7 +43,7 @@ class Precision:
 
     @classmethod
     def of(cls, value):
-        """Returns ``value`` as a Precision: A name, a Precision or None for double."""
+        """Converts a precision name into a precision and defaults to double."""
         if value is None:
             return cls()
         if isinstance(value, cls):
@@ -60,6 +59,4 @@ class Precision:
         return result
 
     def __repr__(self):
-        return "Precision(storage={!r}, compute={!r})".format(
-            self.storage, self.compute
-        )
+        return f"Precision(storage={self.storage!r}, compute={self.compute!r})"

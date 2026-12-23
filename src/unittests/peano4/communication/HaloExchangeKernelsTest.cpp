@@ -18,9 +18,6 @@ namespace {
 
   using Pool = tarch::accelerator::ChunkedMemoryPool<double>;
 
-  /**
-   * Returns the value the test writes into element of the face.
-   */
   double getValueOf(const int face, const int element) { return 10.0 * face + element; }
 
   Pool getFilledPool() {

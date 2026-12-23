@@ -10,30 +10,18 @@
 #include "tarch/accelerator/Scratch.h"
 #include "tarch/la/ScalarOperations.h"
 
-/**
- * Returns the threads per team of a predictor launch that asks for one thread per node of a cell.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::ader::Predictor<Derived, ComputePrecision>::getTeamThreads() {
   return tarch::accelerator::getTeamThreads(CellLayout::NodesPerCell);
 }
 
-/**
- * Returns the number of threads that advance one cell in a predictor launch. Every group of this
- * many threads of a team advances its own cell.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::ader::Predictor<Derived, ComputePrecision>::getThreadsPerCell() {
   return std::min(CellLayout::NodesPerCell, getTeamThreads());
 }
 
-/**
- * Returns the number of teams of a predictor dispatch over cells. The host launches one team per
- * cell. A device launches at most as many teams as it runs at once and at most one team per
- * getTeamThreads() / getThreadsPerCell() cells.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::ader::Predictor<Derived, ComputePrecision>::getNumberOfTeams(const int cells) {
@@ -43,10 +31,6 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::getNumberOfTeams(const
   return tarch::accelerator::getNumberOfPersistentTeams((cells + groups - 1) / groups, teamThreads);
 }
 
-/**
- * Returns the number of scratch chunks of a predictor dispatch over cells. Every cell group of a
- * running team takes one chunk.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::ader::Predictor<Derived, ComputePrecision>::getNumberOfScratchChunks(const int cells) {
@@ -55,9 +39,6 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::getNumberOfScratchChun
 }
 
 TARGET_DECLARE
-/**
- * Runs predictInTeam() on one thread.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD int
@@ -90,12 +71,6 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predict(
   );
 }
 
-/**
- * Runs the space-time predictor of one cell on the threads of workers and subtracts the volume
- * integral of the time averages from cellState. scratch is a block of ScratchSize values that only
- * this call reads and writes while it runs. Returns the outcome of NonlinearPredictor::predict(), or
- * zero for a linear Derived and for a thread without a cell.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD int
@@ -126,7 +101,7 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
     if constexpr (Linear::EvaluatePointSources) {
       static_assert(
         Derived::NumberOfPointSources > 0,
-        "A solver that evaluates point sources needs at least one point source"
+        "Expected at least one point source for a solver that evaluates point sources"
       );
       ASSERTION(pointSourceLocations != nullptr);
       int       pointSourceIndices[Derived::NumberOfPointSources];
@@ -171,8 +146,8 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
     if (not workers.hasCell) {
       return 0;
     }
-    // The terms of a linear Derived are linear in the state and constant within the time step.
-    // The source of the time-averaged state is the time-averaged source.
+    // Evaluates the source on the time-averaged state, because the terms of a linear solver are linear in the state
+    // and constant within the time step.
     const ComputePrecision* const timeAveragedState = scratch + Scratch::TimeAveragedStateOffset;
     subtractTimeAveragedVolumeIntegral<Linear::AccumulatesFlux, Linear::AccumulatesSource>(
       cellState,
@@ -233,21 +208,12 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
   }
 }
 
-/**
- * Returns the team scratch bytes a predictor launch with teams of teamThreads threads asks for.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::dg::ader::Predictor<Derived, ComputePrecision>::getTeamScratchBytes(const int teamThreads) {
   return Nonlinear::getTeamScratchBytes(teamThreads);
 }
 
-/**
- * Adds the time step times the time-averaged source minus the flux divergence to cellState.
- * timeAveragedFlux stores the derivative of the flux along its own axis, one block per axis. A cell
- * on one thread overwrites the block of the first axis with the divergence. sourceOfNode(cellNode,
- * values) writes the time-averaged source of one node.
- */
 template <typename Derived, typename ComputePrecision>
 template <bool AccumulatesFlux, bool AccumulatesSource, typename StoragePrecision, typename SourceOfNode>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -275,8 +241,8 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::subtractTimeAveragedVo
     }
   };
 
-  // A cell on one thread sums the axes in one loop over the contiguous entries of the cell. A loop
-  // over nodes makes the compiler load the entries of four nodes with gather instructions.
+  // Sums the axes of a cell on one thread in one loop over its contiguous entries, because a loop over nodes makes
+  // the compiler load the entries of four nodes with gather instructions.
   if constexpr (AccumulatesFlux) {
     if (workers.threads == 1) {
       SIMD()
@@ -329,7 +295,7 @@ exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, Di
   exahype2::dg::ader::PredictionCounts counts;
   for (int first = entry * workers.groups; first < cells.size; first += numberOfTeams * workers.groups) {
     workers.hasCell = inGroup and first + workers.group < cells.size;
-    // A thread without a cell keeps the barriers of the team on the pointers of the first cell.
+    // Gives a thread without a cell the pointers of the first cell, so it joins the barriers of the team.
     const int         slot = cells[workers.hasCell ? first + workers.group : 0];
     ComputePrecision* ownStateHalves[peano4::FacesPerCell];
     ComputePrecision* ownFluxHalves[peano4::FacesPerCell];
@@ -353,7 +319,7 @@ exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, Di
       timeStepSize,
       parameters
     );
-    // The threads of a cell see the same outcome. The first thread of the cell records it once.
+    // Records the outcome on the first thread of the cell, because every thread of the cell gets the same outcome.
     if (workers.hasCell and workers.thread == 0) {
       if (outcome == exahype2::dg::ader::DivergedPicardIteration) {
         if constexpr (HasLimiter) {
@@ -371,7 +337,7 @@ exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, Di
         }
       }
     }
-    // The next cell reuses the scratch block once every thread is done with this one.
+    // Waits for every thread, because the next cell reuses the scratch block.
     exahype2::dg::ader::teamBarrier(workers);
   }
   COMPILE_IF_ON_HOST(accumulator = exahype2::dg::ader::PredictionCounts::combine(accumulator, counts);)

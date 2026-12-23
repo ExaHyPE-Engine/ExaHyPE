@@ -9,7 +9,7 @@ UNIT_TEST("Every time stamp reads back as the same double") {
     static constexpr std::array<double, 7>
       Times{0.0, 0.1, 1.0 / 3.0, 1000000.25, 1000000.5, 1.0e-300, 12345.678901234567};
 
-    WHEN("getExactTimeStamp() writes every time as a time stamp") {
+    WHEN("The test writes every time as an exact time stamp") {
       std::vector<std::string> timeStamps;
       for (const double time : Times) {
         timeStamps.push_back(tarch::plotter::getExactTimeStamp(time));

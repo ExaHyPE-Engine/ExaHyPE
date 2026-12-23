@@ -17,7 +17,8 @@ tarch::accelerator::cuda::checkError(
     cudaDeviceSynchronize();
     cudaDeviceReset();
     std::ostringstream message;
-    message << "The CUDA call " << expr << " in " << file << "(" << line << ") failed: " << cudaGetErrorString(code);
+    message << "Terminated because the CUDA call " << expr << " in " << file << "(" << line << ") failed ("
+            << cudaGetErrorString(code) << ")";
     tarch::terminateWithError(message.str());
   }
 }

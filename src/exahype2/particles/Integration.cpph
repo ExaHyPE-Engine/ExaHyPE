@@ -37,9 +37,6 @@ exahype2::particles::advancePartialStepWithBase(
   return result;
 }
 
-/**
- * Returns the state after a partial step that moves the position with the updated velocity.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State
 exahype2::particles::advanceSemiImplicitPartialStep(
   const exahype2::particles::State& current,
@@ -56,11 +53,6 @@ exahype2::particles::advanceSemiImplicitPartialStep(
   return state;
 }
 
-/**
- * Advances the velocity and the acceleration of particle by one time step and returns the new
- * position. A scheme with intermediate stages calls interpolateAt(particle, position) and
- * applyForces() at every stage position.
- */
 template <typename Interpolation>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
 exahype2::particles::advance(
@@ -163,10 +155,6 @@ exahype2::particles::isPeriodic(const int periodicAxes, const int axis) {
   return ((periodicAxes >> axis) & 1) == 1;
 }
 
-/**
- * Mirrors position back into the domain along every non-periodic axis and scales the velocity along
- * that axis by -dampingFactor.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::reflectAtWalls(
   exahype2::particles::Particle&               particle,
@@ -194,9 +182,6 @@ exahype2::particles::reflectAtWalls(
   exahype2::particles::setVelocity(particle, velocity);
 }
 
-/**
- * Shifts position by one domain width along every periodic axis on which it left the domain.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::wrapIntoDomain(
   tarch::la::Vector<DIMENSIONS, double>&       position,

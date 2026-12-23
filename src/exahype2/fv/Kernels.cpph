@@ -9,9 +9,6 @@
 #include "tarch/accelerator/Reducer.h"
 
 TARGET_DECLARE
-/**
- * Returns the mask whose bit f is set when face f of the cell lies on the domain boundary.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::fv::getBoundaryFaceMask(const peano4::CellConnectivity& cellConnectivity, const int cell) {
   int mask = 0;
@@ -31,7 +28,7 @@ exahype2::fv::ApplyBoundaryConditions<Derived, StoragePrecision, ComputePrecisio
   const int lowerCell = cellConnectivity.getFaceCell(face, 0);
   const int slot      = lowerCell >= 0 ? lowerCell : cellConnectivity.getFaceCell(face, 1);
   const int normal    = cellConnectivity.getFaceNormal(face);
-  // The face is the upper face of the cell on its lower side.
+
   const int faceNumber = lowerCell >= 0 ? normal + DIMENSIONS : normal;
   Kernel::applyBoundaryConditions(
     halo.getChunk(face),
@@ -95,12 +92,6 @@ exahype2::fv::ProjectPatchesOntoFaces<Derived, StoragePrecision, ComputePrecisio
   Kernel::projectOntoFacesInTeam(team, solution.getChunk(slot), faces);
 }
 
-/**
- * Advances the patch of one cell in place and reduces the wave speeds of the update and of the
- * updated volumes into the accumulator. On the host one thread sweeps the patch. On a device the
- * team updates the volumes in rounds of one volume per thread and runs the patch postprocessing
- * of Derived before it reads the wave speeds of the updated volumes.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>::operator()(
@@ -128,11 +119,6 @@ exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>::operat
   )
 }
 
-/**
- * Reduces partial over team into accumulator. One thread then runs the patch postprocessing of
- * Derived on patch if Derived defines one. The team then reduces the wave speeds of the
- * postprocessed volumes into accumulator.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>::reduceWaveSpeedsWithThreadsOfTeam(

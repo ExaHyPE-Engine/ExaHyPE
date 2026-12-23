@@ -38,8 +38,8 @@ namespace tarch::accelerator {
 
 #if (defined(PEANO_WITH_GPU_BACKEND_CUDA) and not defined(__CUDACC__)) \
   or (defined(PEANO_WITH_GPU_BACKEND_HIP) and not defined(__HIPCC__))
-  // The CUDA and HIP backends define these launch templates in their device translation units
-  // only. A host translation unit calls them through declarations that are not inline.
+  // Declares the launch templates without inline, because the CUDA and HIP backends define them only in their device
+  // translation units.
   template <typename Functor>
   void parallelFor(const tarch::accelerator::Range& range, Functor functor);
   template <typename Functor>
@@ -53,8 +53,7 @@ namespace tarch::accelerator {
   INLINE_METHOD int getTeamThreads(int requested);
   INLINE_METHOD int getTeamScratchBytes(int requested);
 
-  // Every translation unit of every backend calls the team functions. A host translation unit of
-  // the CUDA and HIP backends runs a team on one thread.
+  // Declares the team functions for every backend, because every translation unit calls them.
   TARGET_DECLARE
   INLINE_METHOD GPU_CALLABLE_METHOD int getThreadOfTeam(const tarch::accelerator::TeamHandle& team);
   INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfThreadsPerTeam(const tarch::accelerator::TeamHandle& team);

@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the ADER-DG solver with its point sources, face plots and coupling to a second solver."""
+
 import exahype2.pde_terms
 import exahype2.solver
 
@@ -38,14 +40,7 @@ def _pde_terms():
 
 
 class Solver(exahype2.solver.Solver, SubcellLimiting):
-    """Generates an ADER-DG solver of polynomial order ``order``. Every time step of the solver
-    runs one predictor and one corrector.
-
-    ``basis`` selects :class:`exahype2.dg.GaussLegendre` or :class:`exahype2.dg.GaussLobatto`.
-    ``linear`` selects the linear predictor. Only the linear predictor supports material
-    parameters and point sources. ``point_sources`` counts the point sources.
-    ``initialise_patches`` passes every node of a cell to the initial condition in one call.
-    """
+    """Generates an ADER-DG solver of a given polynomial order."""
 
     SOLVER_FAMILY = "ader"
     SOLVER_FAMILY_INCLUDE = "exahype2/dg/ader/Solver.h"
@@ -69,14 +64,12 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         super().__init__(name, unknowns, auxiliary_variables, time_stepping, precision)
         if basis not in (GaussLegendreBasis, GaussLobattoBasis):
             raise ValueError(
-                "The ADER-DG solver supports the bases exahype2.dg.GaussLegendre and "
-                "exahype2.dg.GaussLobatto only"
+                f"Terminated because the basis of the ADER-DG solver is {basis!r}. "
+                "Choose the Gauss-Legendre or the Gauss-Lobatto basis"
             )
         if isinstance(order, bool) or not isinstance(order, int) or order < 0:
             raise ValueError(
-                "The ADER-DG solver expects a non-negative integer order (got {!r})".format(
-                    order
-                )
+                f"Terminated because the order of the ADER-DG solver is {order!r}. Pass a non-negative integer"
             )
         if (
             not isinstance(point_sources, int)
@@ -84,8 +77,8 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
             or point_sources < 0
         ):
             raise ValueError(
-                "The ADER-DG solver expects a non-negative integer number of point sources "
-                "(got {!r})".format(point_sources)
+                f"Terminated because the number of point sources of the ADER-DG solver is {point_sources!r}. "
+                "Pass a non-negative integer"
             )
         self._order = order
         self._basis = basis(order + 1)
@@ -110,14 +103,13 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         return result
 
     def restrict_to_cells(self, predicate):
-        """Advances only the cells for which the C++ expression ``predicate`` in the cell centre
-        ``x`` and the cell width ``h`` is true. A face next to a cell of a coupled solver reads
-        the trace of that solver."""
+        """Restricts the solver to the cells that a C++ condition on the cell centre and the cell width
+        selects.
+        """
         if not isinstance(predicate, str) or not predicate.strip():
             raise ValueError(
-                "The solver {} expects a C++ expression on x and h in restrict_to_cells".format(
-                    self._name
-                )
+                f"Terminated because the condition that restricts the solver {self._name} to cells is {predicate!r}. "
+                "Pass a C++ expression on the cell centre and the cell width"
             )
         self._owns_cell_predicate = predicate.strip()
         return self
@@ -127,21 +119,19 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         return bool(self._owns_cell_predicate)
 
     def plot_faces(self, predicate):
-        """Writes the two traces of every face for which the C++ expression ``predicate`` is
-        true into the snapshots ``<name>-face``. The expression reads the face centre ``x``, the
-        cell width ``h`` and the normal axis ``normal``."""
+        """Writes the two traces of every face that a C++ condition selects into separate snapshots."""
         if not isinstance(predicate, str) or not predicate.strip():
             raise ValueError(
-                "The solver {} expects a C++ expression on x, h and normal in plot_faces".format(
-                    self._name
-                )
+                f"Terminated because the condition that selects the plotted faces of the solver {self._name} is "
+                f"{predicate!r}. Pass a C++ expression on the face centre, the cell width and the normal"
             )
         self._plots_face_predicate = predicate.strip()
         return self
 
     def coupling_matrix_from(self, other):
-        """Returns the Lagrange interpolation matrix from the face nodes of ``other`` onto the
-        face nodes of this solver, row-major with one row per node of ``other``."""
+        """Returns the Lagrange interpolation matrix from the face nodes of another solver onto the
+        face nodes of this solver.
+        """
         return [
             repr(float(other.basis.value1D(point, node)))
             for node in range(other.basis.dofs_per_axis)
@@ -156,19 +146,21 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
             or self.pde_terms.is_set("point_source")
         ):
             raise ValueError(
-                "The ADER-DG solver supports material parameters and point sources with linear "
-                "kernels only"
+                f"Terminated because the nonlinear ADER-DG solver {self._name} has material parameters or point "
+                "sources. Use these PDE terms with the linear ADER-DG kernels"
             )
         if self._is_linear and (
             self.pde_terms.is_set("diffusive_flux")
             or self.pde_terms.is_set("diffusive_source")
         ):
             raise ValueError(
-                "The linear ADER-DG solver cannot add diffusive fluxes or diffusive sources"
+                f"Terminated because the linear ADER-DG solver {self._name} has a diffusive flux or a diffusive "
+                "source. Remove these PDE terms"
             )
         if self.pde_terms.is_set("flux") and self.pde_terms.is_set("diffusive_flux"):
             raise ValueError(
-                "A solver takes either the flux or the diffusive_flux PDE term"
+                f"Terminated because the solver {self._name} has a flux and a diffusive flux. "
+                "Pass either a flux or a diffusive flux"
             )
         point_source_pde_terms = [
             self.pde_terms.is_set("point_source"),
@@ -176,23 +168,20 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         ]
         if self._number_of_point_sources > 0 and not all(point_source_pde_terms):
             raise ValueError(
-                "The solver {} with point sources needs the point_source and point_source_locations PDE terms".format(
-                    self._name
-                )
+                f"Terminated because the solver {self._name} has {self._number_of_point_sources} point sources "
+                "and needs the point source and its locations as PDE terms. Pass both PDE terms"
             )
         if self._number_of_point_sources == 0 and any(point_source_pde_terms):
             raise ValueError(
-                "The solver {} needs point_sources > 0 for the point_source and point_source_locations PDE terms".format(
-                    self._name
-                )
+                f"Terminated because the solver {self._name} has point source terms and 0 point sources. "
+                "Set a positive number of point sources or remove the point source terms"
             )
         if not self.pde_terms.is_set("riemann_solver") and not self.pde_terms.is_set(
             "max_eigenvalue"
         ):
             raise ValueError(
-                "The solver {} without a Riemann solver needs the max_eigenvalue PDE term".format(
-                    self._name
-                )
+                f"Terminated because the solver {self._name} needs the largest eigenvalue or a Riemann solver as a "
+                "PDE term. Pass one of these PDE terms"
             )
         limiter_terms = [
             "subcell_riemann_solver",
@@ -200,13 +189,11 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
             "dmp_observables",
             "dmp_relaxation_parameter",
         ]
-        if not self.subcell_limiter_is_enabled and any(
-            self.pde_terms.is_set(term) for term in limiter_terms
-        ):
+        limiter_terms = [term for term in limiter_terms if self.pde_terms.is_set(term)]
+        if not self.subcell_limiter_is_enabled and limiter_terms:
             raise ValueError(
-                "The solver {} needs add_subcell_limiter() for the PDE terms {}".format(
-                    self._name, ", ".join(limiter_terms)
-                )
+                f"Terminated because the solver {self._name} has the PDE terms {', '.join(limiter_terms)} of a "
+                "subcell limiter. Add a subcell limiter to the solver or remove these PDE terms"
             )
 
     def _table_class(self, table):
@@ -226,32 +213,17 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         return render_tracer_update(tracer, self._table_class("Quadrature"))
 
     def _solver_family_class(self):
-        return "::exahype2::dg::ader::Solver<{}, {}, {}, {}>".format(
-            self._solver_type(),
-            self.precision.storage,
-            self.precision.compute,
-            self._subcell_limiter_cpp_type(),
-        )
+        return f"::exahype2::dg::ader::Solver<{self._solver_type()}, {self.precision.storage}, {self.precision.compute}, {self._subcell_limiter_cpp_type()}>"
 
     def _solver_family_constants(self):
         return [
-            "static constexpr int  DGOrder                    = {};".format(
-                self._order
-            ),
-            "static constexpr int  NumberOfUnknowns           = {};".format(
-                self.state.unknowns
-            ),
-            "static constexpr int  NumberOfAuxiliaryVariables = {};".format(
-                self.state.auxiliary_variables
-            ),
-            "static constexpr bool IsLinear                   = {};".format(
-                "true" if self._is_linear else "false"
-            ),
-            "static constexpr int  NumberOfPointSources       = {};".format(
-                self._number_of_point_sources
-            ),
+            f"static constexpr int  DGOrder                    = {self._order};",
+            f"static constexpr int  NumberOfUnknowns           = {self.state.unknowns};",
+            f"static constexpr int  NumberOfAuxiliaryVariables = {self.state.auxiliary_variables};",
+            f"static constexpr bool IsLinear                   = {'true' if self._is_linear else 'false'};",
+            f"static constexpr int  NumberOfPointSources       = {self._number_of_point_sources};",
             "static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = "
-            "::exahype2::TimeStepping::Rule::{};".format(self.time_stepping.rule),
+            f"::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
         ] + self._subcell_limiter_constants()
 
     def _table_precisions(self):

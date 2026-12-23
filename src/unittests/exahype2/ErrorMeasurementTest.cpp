@@ -51,9 +51,6 @@ namespace {
     return (tarch::testing::getWritableTestDirectory() / name).string();
   }
 
-  /**
-   * Deletes the time series file that only the global master writes.
-   */
   void deleteTimeSeriesFile(const std::string& fileName) {
     if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
       std::filesystem::remove(fileName + ".csv");
@@ -69,7 +66,7 @@ UNIT_TEST("A snapshot is due for the newest time stamp and one time delta after 
     WHEN("The measurement answers whether a snapshot is due before it opens") {
       const bool isDue = measurement.isSnapshotDue(0.0);
 
-      THEN("isSnapshotDue() returns false") { VALIDATE_EQUALS(isDue, false); }
+      THEN("A snapshot is not due") { VALIDATE_EQUALS(isDue, false); }
     }
 
     WHEN("The measurement opens with the time delta one and records the time stamp one half") {
@@ -91,7 +88,7 @@ UNIT_TEST("A snapshot is due for the newest time stamp and one time delta after 
   }
 }
 
-UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later time stamp within the time delta") {
+UNIT_TEST("Under the snapshot rule for every later time stamp a snapshot is due within the time delta") {
   GIVEN("A measurement that opens with the time delta one and records the time stamp one half") {
     exahype2::ErrorMeasurement measurement;
     const std::string          fileName = getTimeSeriesFileName("ErrorMeasurementLaterTest");
@@ -99,7 +96,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later 
     [[maybe_unused]] const auto norms               = measurement.record(std::vector<double>{}, 0.5);
     const bool                  isDueWithinTheDelta = measurement.isSnapshotDue(0.75);
 
-    WHEN("The measurement switches to the rule EveryLaterTimestamp") {
+    WHEN("The measurement switches to the snapshot rule for every later time stamp") {
       measurement.setSnapshotRule(tarch::database::SnapshotRule::EveryLaterTimestamp);
       const bool isDueAtALaterTimeStamp      = measurement.isSnapshotDue(0.75);
       const bool isDueAtTheRecordedTimeStamp = measurement.isSnapshotDue(0.5);
@@ -115,7 +112,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot is due for every later 
 }
 
 UNIT_TEST("Redistributing contributions below one rounding unit over the ranks preserves the norms bitwise") {
-  GIVEN("An open measurement and three cells, two of which contribute less than one rounding unit of the first") {
+  GIVEN("An open measurement and three cells whose last two contribute less than one rounding unit of the first") {
     const int                  rank          = tarch::mpi::Rank::getInstance().getRank();
     const int                  numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
     const int                  lastOwner     = numberOfRanks > 1 ? 1 : 0;
@@ -178,7 +175,7 @@ UNIT_TEST("The solution error compares against the analytical solution at the de
   }
 }
 
-UNIT_TEST("The error accumulation weights the measured unknowns and skips every other one") {
+UNIT_TEST("The error accumulation weights the measured unknowns and skips the others") {
   GIVEN("A single-precision state of three values, its exact solution and accumulated errors") {
     static constexpr std::array<int, 2> MeasuredUnknowns{0, 2};
     const float                         value[]         = {1.0F, 100.0F, 4.0F};
@@ -198,7 +195,7 @@ UNIT_TEST("The error accumulation weights the measured unknowns and skips every 
 }
 
 UNIT_TEST("A record sums the integral norms over the ranks and takes the largest error of all ranks") {
-  GIVEN("An open measurement and two cells on every rank, the first of which has the rank as its largest error") {
+  GIVEN("An open measurement and two cells on every rank, the first with the rank as its largest error") {
     const auto                 rank          = static_cast<double>(tarch::mpi::Rank::getInstance().getRank());
     const auto                 numberOfRanks = static_cast<double>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
     const std::string          fileName      = getTimeSeriesFileName("ErrorMeasurementTest");

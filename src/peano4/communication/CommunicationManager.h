@@ -4,21 +4,23 @@
 
 #include <mpi.h>
 
+/**
+ * @namespace peano4::communication
+ *
+ * Contains the manager that polls the transfers in flight and the kernels that gather, scatter,
+ * prolong and restrict.
+ */
 namespace peano4::communication {
   class CommunicationManager;
 } // namespace peano4::communication
 
-/**
- * Owns the communicator of the halo and migration messages, reserves their tags and polls the
- * posted transfers. Every rank calls init() at the same time.
- */
 class peano4::communication::CommunicationManager final {
 public:
-  CommunicationManager(const CommunicationManager&)            = delete;
-  CommunicationManager(CommunicationManager&&)                 = delete;
-  CommunicationManager& operator=(const CommunicationManager&) = delete;
-  CommunicationManager& operator=(CommunicationManager&&)      = delete;
-  ~CommunicationManager()                                      = default;
+  CommunicationManager(const CommunicationManager& other)            = delete;
+  CommunicationManager(CommunicationManager&& other)                 = delete;
+  CommunicationManager& operator=(const CommunicationManager& other) = delete;
+  CommunicationManager& operator=(CommunicationManager&& other)      = delete;
+  ~CommunicationManager()                                            = default;
 
   static peano4::communication::CommunicationManager& getInstance();
 

@@ -11,8 +11,8 @@
 
 std::chrono::steady_clock::time_point tarch::instrumentation::Log::_startupTime{std::chrono::steady_clock::now()};
 
-// The default configuration and the snapshot store live until the process ends. Destructors of
-// other globals still write log messages.
+// Allocates the default configuration and the snapshot store without a destructor call, because destructors of other
+// globals still write log messages.
 const tarch::instrumentation::Log::Configuration* const tarch::instrumentation::Log::_defaultConfiguration{
   new tarch::instrumentation::Log::Configuration{}
 };
@@ -186,10 +186,6 @@ tarch::instrumentation::Log::extractQualifiedFunctionName(std::string_view funct
   return std::string(beforeArguments);
 }
 
-/**
- * Returns a scope label such as namespace::Class::method() from the function signature of the call
- * site. A signature without a qualified name yields the file stem and the function name.
- */
 std::string
 tarch::instrumentation::Log::makeScopeName(
   std::string_view functionSignature,

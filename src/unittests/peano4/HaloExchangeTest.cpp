@@ -31,10 +31,6 @@ namespace {
   using Pool     = tarch::accelerator::ChunkedMemoryPool<double>;
   using Exchange = peano4::HaloExchange<double>;
 
-  /**
-   * Returns the value the owner of side writes into element of a face. Both ranks derive it from the
-   * level, normal and lattice position of the face.
-   */
   GPU_CALLABLE_METHOD double getExpectedValue(
     const peano4::CellConnectivity& cellConnectivity,
     const int                       face,
@@ -49,10 +45,6 @@ namespace {
     return static_cast<double>((key * 2 + side) * ElementsPerFace + element + round);
   }
 
-  /**
-   * Returns for every exchanged face the side this rank owns and -1 for every other face. A face
-   * kind restricts the exchanged faces to that kind.
-   */
   std::vector<int> getLocalSidesOfFaces(
     const peano4::CellConnectivity&        cellConnectivity,
     const std::optional<peano4::FaceKind>& kind = std::nullopt
@@ -84,9 +76,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Writes the marker into one face and the expected value into the half of it that this rank owns.
-   */
   struct WriteLocalHalf final {
     peano4::CellConnectivity cellConnectivity{};
     Pool::View               faces{};
@@ -107,10 +96,6 @@ namespace {
     }
   };
 
-  /**
-   * Writes the number of elements of one face that differ from the expected value of their side
-   * on an exchanged face and from the marker on every other face.
-   */
   struct CountMismatchesOfFace final {
     peano4::CellConnectivity cellConnectivity{};
     Pool::ConstView          faces{};
@@ -138,10 +123,6 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Writes the marker into every face and the expected value into the half of every exchanged face
-   * that this rank owns.
-   */
   void writeLocalHalves(
     Pool&                                  pool,
     const peano4::CellConnectivity&        cellConnectivity,
@@ -154,10 +135,6 @@ namespace {
     );
   }
 
-  /**
-   * Returns the number of face elements that differ from the expected value on an exchanged face or
-   * from the marker elsewhere.
-   */
   int getNumberOfMismatches(
     const Pool&                            pool,
     const peano4::CellConnectivity&        cellConnectivity,
@@ -244,7 +221,7 @@ UNIT_TEST("An exchange fills the remote half of every exchanged face and serves 
   }
 }
 
-UNIT_TEST("An exchange of coarse faces fills the remote halves of the exchanged coarse faces only") {
+UNIT_TEST("An exchange of coarse faces fills only the remote halves of the exchanged coarse faces") {
   GIVEN("A grid with level jumps between the ranks, a pool of its faces and an exchange of the coarse faces") {
     peano4::unittests::buildRegularGrid(Depth);
     peano4::unittests::refineGrid({peano4::unittests::getRefinementOfFirstChildOfRoot(Depth)});

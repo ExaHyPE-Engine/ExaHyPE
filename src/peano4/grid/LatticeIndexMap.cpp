@@ -2,10 +2,6 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "LatticeIndexMap.h"
 
-/**
- * Clears the map and sizes it for numberOfEntries entries. That many entries then fit without a
- * rehash.
- */
 void
 peano4::grid::LatticeIndexMap::reserve(const std::size_t numberOfEntries) {
   std::size_t capacity = SmallestCapacity;
@@ -28,9 +24,6 @@ peano4::grid::LatticeIndexMap::clear() {
   _numberOfTombstones = 0;
 }
 
-/**
- * Doubles the table and reinserts every entry, dropping the tombstones.
- */
 void
 peano4::grid::LatticeIndexMap::grow() {
   const auto keysBeforeGrowth   = std::move(_keys);

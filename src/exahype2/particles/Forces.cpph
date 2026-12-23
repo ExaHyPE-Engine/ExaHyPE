@@ -82,19 +82,12 @@ exahype2::particles::getState(const exahype2::particles::Particle& particle) {
   return state;
 }
 
-/**
- * Writes the velocity and the acceleration of state. The caller sets the position.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::setState(exahype2::particles::Particle& particle, const exahype2::particles::State& state) {
   exahype2::particles::setVelocity(particle, state.velocity);
   exahype2::particles::setAcceleration(particle, state.acceleration);
 }
 
-/**
- * Writes the acceleration of the enabled forces at position into particle. A particle without mass
- * is a tracer with zero acceleration.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::applyForces(
   exahype2::particles::Particle&               particle,

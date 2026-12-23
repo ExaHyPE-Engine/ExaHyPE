@@ -12,15 +12,7 @@ from equations import SWE_W_Bathymetry
 
 
 class SWERestingLake(Scenario):
-    """
-    Resting lake scenario for the shallow water equations.
-
-    The free surface h + b of the water column h and the bathymetry b is
-    constant over the domain. The exact solution stays at rest. The scheme
-    evaluates the sum h' + b' of the derivatives. The rounding errors of this
-    sum start spurious waves. The scenario measures the size of these waves
-    and whether the scheme damps them.
-    """
+    """Sets up a lake at rest with a constant free surface over the domain."""
 
     _offset = -0.5
     _domain_size = 1.0
@@ -41,13 +33,13 @@ class SWERestingLake(Scenario):
             "bilinear": jinja2.Template("""
     {{VARIABLE}}[Shortcuts::hv+0]  = 0;
     {{VARIABLE}}[Shortcuts::hv+1]  = 0;
-    {{VARIABLE}}[Shortcuts::b]    = 1 - std::abs(x[0]) - std::abs(x[Shortcuts::hv+0]);
+    {{VARIABLE}}[Shortcuts::b]    = 1 - std::abs(x[0]) - std::abs(x[1]);
     {{VARIABLE}}[Shortcuts::h]    = 2 - {{VARIABLE}}[Shortcuts::b];
 """).render(**d),
             "sinusoidal": jinja2.Template("""
     {{VARIABLE}}[Shortcuts::hv+0]  = 0;
     {{VARIABLE}}[Shortcuts::hv+1]  = 0;
-    {{VARIABLE}}[Shortcuts::b]    = sin( 2*M_PI * (x[0]+x[Shortcuts::hv+0]) );
+    {{VARIABLE}}[Shortcuts::b]    = sin( 2*M_PI * (x[0]+x[1]) );
     {{VARIABLE}}[Shortcuts::h]    = 2 - {{VARIABLE}}[Shortcuts::b];
 """).render(**d),
             "constant": jinja2.Template("""

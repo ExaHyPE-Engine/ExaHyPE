@@ -12,9 +12,6 @@ namespace {
     return (tarch::testing::getWritableTestDirectory() / name).string();
   }
 
-  /**
-   * Returns the file name TrajectoryDatabase writes for the calling rank.
-   */
   std::string getOutputFileName(const std::string& baseName) {
     if (tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1) {
       return baseName + "-rank-" + std::to_string(tarch::mpi::Rank::getInstance().getRank()) + ".csv";
@@ -108,7 +105,7 @@ UNIT_TEST("The next dump writes the snapshots added without a dump in the order 
       database.addParticleSnapshot(secondParticle, 1.0, getMovingPosition(1, 100.0), 1, &data, false);
       const bool fileExistsBeforeTheDump = std::filesystem::exists(fileName);
 
-      THEN("The database writes no file") { VALIDATE(not fileExistsBeforeTheDump, fileName); }
+      THEN("The database leaves the file to the next dump") { VALIDATE(not fileExistsBeforeTheDump, fileName); }
 
       AND_WHEN("The database dumps its file") {
         database.dumpCSVFile();
@@ -201,7 +198,9 @@ UNIT_TEST("A snapshot is due for a new particle, on a move and after the time de
   }
 }
 
-UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot of a particle at rest is due at every later time stamp") {
+UNIT_TEST(
+  "Under the snapshot rule for every later time stamp a snapshot of a particle at rest is due within the time delta"
+) {
   GIVEN("A database with the time delta one and a snapshot of a particle at rest at the time zero") {
     const std::string                           baseName = getTestFileBaseName("TrajectoryDatabaseTest_later");
     const std::string                           fileName = getOutputFileName(baseName);
@@ -213,7 +212,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot of a particle at rest i
     database.addParticleSnapshot(particle, 0.0, position);
     const bool isDueWithinTheDelta = database.isSnapshotDue(particle, position, 0.5);
 
-    WHEN("The database switches to the rule EveryLaterTimestamp") {
+    WHEN("The database switches to the snapshot rule for every later time stamp") {
       database.setSnapshotRule(tarch::database::SnapshotRule::EveryLaterTimestamp);
       const bool isDueAtALaterTime    = database.isSnapshotDue(particle, position, 0.5);
       const bool isDueAtTheStoredTime = database.isSnapshotDue(particle, position, 0.0);
@@ -229,7 +228,7 @@ UNIT_TEST("Under the rule EveryLaterTimestamp a snapshot of a particle at rest i
         const bool isDueAtTheAddedTime = database.isSnapshotDue(particle, position, 0.5);
         const int  numberOfLines       = static_cast<int>(readNonEmptyLines(fileName).size());
 
-        THEN("isSnapshotDue() returns false at that time and the file contains the header and both snapshots") {
+        THEN("A snapshot is not due at that time and the file contains the header and both snapshots") {
           VALIDATE(not isDueAtTheAddedTime);
           VALIDATE_EQUALS(numberOfLines, 3, fileName);
         }

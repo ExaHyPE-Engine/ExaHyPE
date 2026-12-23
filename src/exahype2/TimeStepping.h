@@ -16,8 +16,7 @@ namespace exahype2 {
 } // namespace exahype2
 
 /**
- * Maximum reduction of the wave speeds of a time step. combine() returns a negative or non-finite
- * operand unchanged. The reduction then passes a fault of a PDE term on to its result.
+ * Passes a negative or non-finite wave speed through the maximum, so the time stepping can report the fault.
  */
 struct exahype2::MaxEigenvalueReduction final {
   using ValueType = double;
@@ -33,9 +32,7 @@ namespace exahype2 {
 } // namespace exahype2
 
 /**
- * Time stamp, time step size and bounds of one solver. An adaptive rule takes the time step size
- * that the CFL condition admits for the wave speeds and mesh widths of the last step. A fixed rule
- * takes the size that the solver family computes from the mesh widths.
+ * Tracks the time stamp of a solver and its time step size, which is fixed or follows the CFL condition.
  */
 class exahype2::TimeStepping final {
 public:

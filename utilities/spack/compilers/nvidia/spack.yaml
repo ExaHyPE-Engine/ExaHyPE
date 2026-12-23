@@ -9,7 +9,7 @@ spack:
   packages:
     all:
       target: [x86_64]
-    # HDF5 and NetCDF use the HPC-X Open MPI of the NVIDIA SDK.
+    # Builds HDF5 and NetCDF with the Open MPI of the NVIDIA SDK.
     mpi:
       require: nvhpc
   repos:
@@ -23,7 +23,7 @@ spack:
     install_tree:
       root: /opt/software
   view: /opt/views/view
-  # The MPI wrappers of the NVIDIA SDK use the MPI in this folder.
+  # Points the MPI wrappers of the NVIDIA SDK to its own MPI.
   env_vars:
     set:
       NVCOMPILER_COMM_LIBS_HOME: /opt/views/view/Linux_x86_64/26.9/comm_libs/13.3

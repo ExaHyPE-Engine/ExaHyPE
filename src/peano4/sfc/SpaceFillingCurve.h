@@ -8,17 +8,20 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace peano4::sfc
+ *
+ * Contains the Peano and Hilbert space-filling curves and the grammars that derive them.
+ */
 namespace peano4::sfc {
   template <class CurveGrammar>
   class SpaceFillingCurve;
 } // namespace peano4::sfc
 
-/**
- * Compiles a turtle grammar into the child order of a space-filling curve. A curve state is the
- * index of a grammar non-terminal. For every state, the table lists the children of a cell in curve
- * order with their positions and states.
- */
 TARGET_DECLARE
+/**
+ * Derives the order in which a space-filling curve visits the children of a cell from the grammar of the curve.
+ */
 template <class CurveGrammar>
 class peano4::sfc::SpaceFillingCurve final {
 public:
@@ -63,17 +66,20 @@ private:
       typename std::remove_cv_t<decltype(CurveGrammar::Productions)>::value_type,
       peano4::sfc::Production<NonTerminal, ChildrenPerCell>
     >,
-    "A rule of the space-filling curve must list as many children as a cell contains"
+    "Expected a rule of the space-filling curve to list as many children as a cell contains"
   );
   static_assert(
     productionsAreInSymbolOrder(),
-    "The space-filling curve must list each rule at the position of its symbol"
+    "Expected the space-filling curve to list each rule at the position of its symbol"
   );
   static_assert(
     everyProductionTilesTheCell(),
-    "A rule of the space-filling curve must visit every child of a cell once in unit steps"
+    "Expected a rule of the space-filling curve to visit every child of a cell once in unit steps"
   );
-  static_assert(childrenConnect(), "The space-filling curve must enter each child where it leaves the previous child");
+  static_assert(
+    childrenConnect(),
+    "Expected the space-filling curve to enter each child where it leaves the previous child"
+  );
 };
 TARGET_DECLARE_END
 

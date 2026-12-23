@@ -5,9 +5,6 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * A framed report line spans the text and two frame columns on either side.
-   */
   constexpr std::size_t FrameWidth = 97;
 } // namespace
 
@@ -237,8 +234,8 @@ UNIT_TEST("A wrapped line breaks after a separator and every continuation starts
   }
 }
 
-UNIT_TEST("A line without a separator breaks at a space and a line without a space breaks at the width") {
-  GIVEN("Three words without a separator") {
+UNIT_TEST("A line of words breaks at its spaces and a single long word breaks at the width") {
+  GIVEN("Three words between spaces") {
     const std::string threeWords = "aaaa bbbb cccc";
 
     WHEN("The words wrap at the width nine with the continuation column two") {
@@ -253,7 +250,7 @@ UNIT_TEST("A line without a separator breaks at a space and a line without a spa
     }
   }
 
-  GIVEN("Ten letters without a space") {
+  GIVEN("One word of ten letters") {
     const std::string tenLetters = "abcdefghij";
 
     WHEN("The letters wrap at the width four with the continuation column four") {
@@ -301,7 +298,7 @@ UNIT_TEST("An empty table renders zero lines") {
     WHEN("The table renders") {
       const auto lines = table.render();
 
-      THEN("render() returns zero lines") { VALIDATE_EQUALS(lines.size(), std::size_t(0)); }
+      THEN("The output contains zero lines") { VALIDATE_EQUALS(lines.size(), std::size_t(0)); }
     }
   }
 }

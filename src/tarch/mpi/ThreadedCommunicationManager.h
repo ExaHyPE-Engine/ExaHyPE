@@ -9,10 +9,6 @@ namespace tarch::mpi {
   class ThreadedCommunicationManager;
 } // namespace tarch::mpi
 
-/**
- * Drives the registered pollers on a thread of its own between start() and stop(). The thread
- * reserves a core. The task runtime shrinks its team by one thread while a run uses this manager.
- */
 class tarch::mpi::ThreadedCommunicationManager final : public tarch::mpi::AbstractCommunicationManager {
 public:
   ThreadedCommunicationManager()                                               = default;

@@ -17,18 +17,11 @@ namespace {
 
   std::string getPath(const std::string& name) { return (tarch::testing::getWritableTestDirectory() / name).string(); }
 
-  /**
-   * The status of a NetCDF call that read a file back, with a description of the call.
-   */
   struct NetCDFCall final {
     int         status{NC_NOERR};
     std::string description{};
   };
 
-  /**
-   * The 3D mesh of one hexahedron per rank as the global master read it back after the collective
-   * write, with the status of every call that read it.
-   */
   struct HexahedronMesh final {
     bool                    exists{false};
     std::vector<NetCDFCall> calls{};
@@ -45,11 +38,6 @@ namespace {
     float                   density{0.0F};
   };
 
-  /**
-   * The 2D mesh as the global master read it back after the collective write, with the status of
-   * every call that read it. The nodes and the Material of the first two faces keep their defaults
-   * where a reader skips them.
-   */
   struct FaceMesh final {
     bool                    exists{false};
     std::vector<NetCDFCall> calls{};
@@ -61,10 +49,6 @@ namespace {
     std::array<float, 2>    material{};
   };
 
-  /**
-   * Returns the integers of the variable name of the open file fileId and records the status of
-   * every call in calls.
-   */
   std::vector<int> readIntegerVariable(
     const int                fileId,
     const std::string&       name,
@@ -89,9 +73,6 @@ namespace {
     return true;
   }
 
-  /**
-   * Reads the hexahedron mesh of the file and records the status of every call.
-   */
   HexahedronMesh readHexahedronMesh(const std::string& filePath) {
     HexahedronMesh mesh{.exists = std::filesystem::exists(filePath)};
     const auto     record = [&mesh](const int status, const std::string& where) {
@@ -125,7 +106,7 @@ namespace {
     mesh.nodeIndices   = readIntegerVariable(fileId, "nMesh3d_node", mesh.nodeCount, mesh.calls);
     mesh.volumeIndices = readIntegerVariable(fileId, "nMesh3d_volume", mesh.volumeCount, mesh.calls);
 
-    // The first volume of the file belongs to rank 0 for every rank count.
+    // Reads the first volume, because it belongs to rank 0 for every rank count.
     const int         volumeNodesVariableId = readVariableId("volume_nodes");
     const std::size_t connectivityStart[2]  = {0, 0};
     const std::size_t connectivityCount[2]  = {1, 8};
@@ -168,10 +149,6 @@ namespace {
     return mesh;
   }
 
-  /**
-   * Reads the node and face counts and indices, the nodes of the first two faces and their Material,
-   * and records the status of every call.
-   */
   FaceMesh readFaceMesh(const std::string& filePath) {
     FaceMesh   mesh{.exists = std::filesystem::exists(filePath)};
     const auto record = [&mesh](const int status, const std::string& where) {
@@ -209,9 +186,6 @@ namespace {
     return mesh;
   }
 
-  /**
-   * Reads the node and face counts and records the status of every call.
-   */
   FaceMesh readNodeAndFaceCounts(const std::string& filePath) {
     FaceMesh   mesh{.exists = std::filesystem::exists(filePath)};
     const auto record = [&mesh](const int status, const std::string& where) {
@@ -278,9 +252,6 @@ namespace {
     VALIDATE(mesh.material[0] == 3.0F and mesh.material[1] == 7.0F, mesh.material[0], mesh.material[1]);
   }
 
-  /**
-   * Writes mesh as the snapshot at the time 0 and returns the path of its file.
-   */
   std::string writeMesh(const tarch::plotter::Mesh& mesh, const std::string& filename) {
     tarch::plotter::NetCDFFileWriter writer;
     writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.0);
@@ -421,7 +392,7 @@ UNIT_TEST("The collective write completes when the ranks write different non-zer
   }
 }
 
-UNIT_TEST("A mesh without points, cells and fields writes a valid file") {
+UNIT_TEST("An empty mesh writes a valid file") {
   GIVEN("An empty mesh on every rank") {
     const std::string          filename = "NetCDFTestEmpty";
     const tarch::plotter::Mesh mesh;

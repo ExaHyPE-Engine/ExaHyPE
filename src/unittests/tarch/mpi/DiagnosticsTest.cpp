@@ -7,7 +7,7 @@
 namespace {
   /**
    * Switches the pending-request table on for one test and restores the previous configuration in
-   * its destructor. Both thresholds lie beyond the run time of the test.
+   * its destructor.
    */
   class ScopedTracking final {
   public:
@@ -17,10 +17,12 @@ namespace {
       diagnostics.setDeadlockTimeout(3600.0);
       diagnostics.setRequestTracking(true);
     }
+
     ScopedTracking(const ScopedTracking& other)            = delete;
     ScopedTracking(ScopedTracking&& other)                 = delete;
     ScopedTracking& operator=(const ScopedTracking& other) = delete;
     ScopedTracking& operator=(ScopedTracking&& other)      = delete;
+
     ~ScopedTracking() {
       auto& diagnostics = tarch::mpi::Diagnostics::getInstance();
       diagnostics.setRequestTracking(_requestTrackingWasEnabled);
@@ -34,10 +36,6 @@ namespace {
     const bool   _requestTrackingWasEnabled{tarch::mpi::Diagnostics::getInstance().isRequestTrackingEnabled()};
   };
 
-  /**
-   * Returns a handle other than MPI_REQUEST_NULL. The table keys on the address of the handle and
-   * never passes the handle to MPI.
-   */
   template <typename Request>
   Request getFabricatedHandle() {
     if constexpr (std::is_pointer_v<Request>) {

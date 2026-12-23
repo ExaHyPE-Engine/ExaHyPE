@@ -44,10 +44,6 @@ namespace {
 #ifdef PEANO_WITH_ZLIB
   constexpr std::size_t BlockBytes = std::size_t{1} << 16;
 
-  /**
-   * Compresses the bytes at data in blocks of BlockBytes bytes in parallel into the zlib format of
-   * VTK.
-   */
   void compressInBlocks(const std::byte* const data, AppendedArray& array) {
     ASSERTION(array.bytes == 0 or data != nullptr, array.name, array.bytes);
     const std::size_t numberOfBlocks = (array.bytes + BlockBytes - 1) / BlockBytes;
@@ -69,7 +65,7 @@ namespace {
           Z_DEFAULT_COMPRESSION
         );
         if (status != Z_OK) {
-          tarch::terminateWithError("Zlib cannot compress the plot data '" + array.name + "'");
+          tarch::terminateWithError("Terminated because the plot data '" + array.name + "' cannot be compressed");
         }
         compressedBlock.resize(compressedBytes);
         compressedBlock.shrink_to_fit();
@@ -105,8 +101,8 @@ tarch::plotter::VTUFileWriter::write(
 
   if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
     const Snapshot snapshot{time, snapshotName + ".pvtu"};
-    // getSnapshotName() returns one name for time stamps that agree to six decimals. The series
-    // lists that file once.
+    // Replaces a snapshot of the same name, because time stamps that agree to six decimals share one snapshot name and
+    // the series lists that file once.
     if (not _snapshots.empty() and _snapshots.back().file == snapshot.file) {
       _snapshots.back() = snapshot;
     } else {
@@ -121,7 +117,7 @@ void
 tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const std::filesystem::path& filePath) {
   std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
   const bool        writeDouble = getDoublePrecisionOutput();
@@ -266,7 +262,7 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }
 
@@ -278,7 +274,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
 ) {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
   const std::string realTypeName = getDoublePrecisionOutput() ? "Float64" : "Float32";
@@ -310,7 +306,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
 
   const int numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
   for (int rank = 0; rank < numberOfRanks; ++rank) {
-    // A reader resolves the Source path relative to the .pvtu file.
+    // Writes the path relative to the .pvtu file, because a reader resolves the Source path from there.
     out << "    <Piece Source=\"" << snapshotName << "-rank-" << rank << ".vtu\"/>\n";
   }
 
@@ -318,7 +314,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }
 
@@ -326,7 +322,7 @@ void
 tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
   out << "<?xml version=\"1.0\"?>\n"
@@ -342,6 +338,6 @@ tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) c
       << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }

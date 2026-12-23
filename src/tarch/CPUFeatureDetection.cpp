@@ -15,7 +15,7 @@
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
 #ifndef HWCAP_SVE
-#define HWCAP_SVE (1 << 22) // Older kernel headers lack HWCAP_SVE.
+#define HWCAP_SVE (1 << 22) // Defines the SVE bit for kernel headers that predate it.
 #endif
 #endif
 
@@ -29,9 +29,6 @@ namespace {
 #endif
   }
 
-  /**
-   * Returns whether the operating system saves the SSE and the AVX registers on a context switch.
-   */
   bool isAVXStateEnabled() {
 #if defined(_MSC_VER)
     const unsigned long long enabledStates = _xgetbv(0);
@@ -51,9 +48,6 @@ namespace {
   }
 } // namespace
 
-/**
- * Returns the SIMD instruction sets that the CPU and the operating system support.
- */
 tarch::CPUFeatures
 tarch::CPUFeatures::detect() {
   tarch::CPUFeatures features{};
@@ -87,9 +81,6 @@ tarch::CPUFeatures::detect() {
   return features;
 }
 
-/**
- * Returns the names of the supported instruction sets separated by commas, or None.
- */
 std::string
 tarch::detectCPUFeatures() {
   const tarch::CPUFeatures& features = getCachedCPUFeatures();

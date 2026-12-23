@@ -22,15 +22,6 @@ namespace exahype2::dg::ader {
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The space-time predictor of one cell of a nonlinear ADER-DG solver Derived. predict() iterates
- * the Picard system of the space-time state, writes the time-averaged state and flux of the cell
- * onto the halves of its faces and returns the number of Picard sweeps or an outcome of
- * PicardOutcome.h. The threads of a team run several cells together, one group of threads per cell.
- * Every node of a cell counts the squared changes of its own values in integer units of the squared
- * tolerance and the first thread of the cell adds the node counts. The residual of a sweep is the
- * same for every number of threads per cell and for every order of the nodes and of the unknowns.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::NonlinearPredictor final {
 public:
@@ -97,10 +88,8 @@ public:
 private:
   static constexpr int ValuesPerNodeResidual = CellLayout::NodesPerAxis * CellLayout::NumberOfUnknowns;
 
-  /**
-   * The units of one squared tolerance in the node residuals. The units of the values of one node
-   * add up to at most 2^(digits - 1) and then add exactly in ComputePrecision.
-   */
+  // Bounds the squared residuals of one node to 2^(p - 1) units for a precision with p mantissa bits, so their sums
+  // stay exact.
   static constexpr double ResidualUnitsOfTolerance = []() {
     constexpr double LargestExactSum =
       static_cast<double>(std::uint64_t{1} << (std::numeric_limits<ComputePrecision>::digits - 1));

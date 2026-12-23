@@ -40,8 +40,7 @@ set(NetCDF_IS_PARALLEL FALSE)
 if(NetCDF_INCLUDE_DIR AND EXISTS "${NetCDF_INCLUDE_DIR}/netcdf_meta.h")
   file(READ "${NetCDF_INCLUDE_DIR}/netcdf_meta.h" _netcdf_meta_content)
 
-  # Parse Version
-  # Try macro parsing first
+  # Reads the version in two ways, because the header defines it as separate numbers or as one string.
   string(REGEX REPLACE ".*#define[ \t]+NC_VERSION_MAJOR[ \t]+([0-9]+).*" "\\1" _ver_major "${_netcdf_meta_content}")
   string(REGEX REPLACE ".*#define[ \t]+NC_VERSION_MINOR[ \t]+([0-9]+).*" "\\1" _ver_minor "${_netcdf_meta_content}")
   string(REGEX REPLACE ".*#define[ \t]+NC_VERSION_PATCH[ \t]+([0-9]+).*" "\\1" _ver_patch "${_netcdf_meta_content}")
@@ -50,22 +49,19 @@ if(NetCDF_INCLUDE_DIR AND EXISTS "${NetCDF_INCLUDE_DIR}/netcdf_meta.h")
   if("${_ver_major}" MATCHES "^[0-9]+$")
     set(NetCDF_VERSION "${_ver_major}.${_ver_minor}.${_ver_patch}${_ver_note}")
   else()
-    # Fallback to string parsing
     string(REGEX MATCH "#define[ \t]+NC_VERSION[ \t]+\"([^\"]+)\"" _ver_match "${_netcdf_meta_content}")
     if(_ver_match)
       string(REGEX REPLACE ".*\"([^\"]+)\".*" "\\1" NetCDF_VERSION "${_ver_match}")
     endif()
   endif()
 
-  # Check for NetCDF-4 support (HDF5 backend)
-  # NetCDF-C 4.9.3 may not define NC_HAS_NC4 in netcdf_meta.h anymore.
-  # Use NC_HAS_HDF5 as the primary check, and keep NC_HAS_NC4 as fallback.
+  # Accepts the HDF5 macro and the NetCDF-4 macro, because some NetCDF headers leave out the second one.
   if("${_netcdf_meta_content}" MATCHES "#define[ \t]+NC_HAS_HDF5[ \t]+1"
      OR "${_netcdf_meta_content}" MATCHES "#define[ \t]+NC_HAS_NC4[ \t]+1")
     set(NetCDF_HAS_HDF5 TRUE)
   endif()
 
-  # Check for parallel support
+  # Accepts either macro, because a NetCDF build with parallel I/O defines one of the two.
   if("${_netcdf_meta_content}" MATCHES "#define[ \t]+NC_HAS_PARALLEL4[ \t]+1"
      OR "${_netcdf_meta_content}" MATCHES "#define[ \t]+NC_HAS_PARALLEL[ \t]+1")
     set(NetCDF_IS_PARALLEL TRUE)

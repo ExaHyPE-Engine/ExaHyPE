@@ -4,9 +4,6 @@
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/MemoryLocation.h"
 
-/**
- * Returns the padded chunks of every slot of pool in slot order.
- */
 template <typename T>
 INLINE_METHOD std::vector<T>
 tarch::accelerator::unittests::getChunksOf(const tarch::accelerator::ChunkedMemoryPool<T>& pool) {
@@ -24,9 +21,6 @@ tarch::accelerator::unittests::getChunksOf(const tarch::accelerator::ChunkedMemo
   return values;
 }
 
-/**
- * Overwrites the padded chunks of every slot of pool with values in the layout of getChunksOf().
- */
 template <typename T>
 INLINE_METHOD void
 tarch::accelerator::unittests::setChunksOf(

@@ -3,7 +3,7 @@
 
 TARGET_DECLARE
 template <int N>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::VectorCompare<N>::VectorCompare(double accuracy) :
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::VectorCompare<N>::VectorCompare(const double accuracy) :
   _accuracy(accuracy) {}
 
 template <int N>
