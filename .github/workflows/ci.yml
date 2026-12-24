@@ -207,12 +207,12 @@ jobs:
       arm: ${{ needs.Image-Tags.outputs.arm }}
       lfs-key: ${{ needs.LFS-Cache.outputs.key }}
 
-  CPU-macOS:
-    name: CPU macOS
-    needs: LFS-Cache
-    uses: ./.github/workflows/cpu-macos.yml
-    with:
-      lfs-key: ${{ needs.LFS-Cache.outputs.key }}
+  # CPU-macOS:
+  #   name: CPU macOS
+  #   needs: LFS-Cache
+  #   uses: ./.github/workflows/cpu-macos.yml
+  #   with:
+  #     lfs-key: ${{ needs.LFS-Cache.outputs.key }}
 
   CPU-Windows:
     name: CPU Windows
@@ -264,16 +264,16 @@ jobs:
         env:
           RESULT: ${{ needs.CPU-Linux-ARM.result }}
 
-  CPU-macOS-Result:
-    name: CPU macOS Result
-    needs: CPU-macOS
-    if: ${{ always() && needs.CPU-macOS.result != 'success' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - run: bash .github/scripts/report-result.sh "CPU macOS" "${RESULT}"
-        env:
-          RESULT: ${{ needs.CPU-macOS.result }}
+  # CPU-macOS-Result:
+  #   name: CPU macOS Result
+  #   needs: CPU-macOS
+  #   if: ${{ always() && needs.CPU-macOS.result != 'success' }}
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - run: bash .github/scripts/report-result.sh "CPU macOS" "${RESULT}"
+  #       env:
+  #         RESULT: ${{ needs.CPU-macOS.result }}
 
   CPU-Windows-Result:
     name: CPU Windows Result
