@@ -77,7 +77,7 @@ tarch::mpi::Rank::validateReservedTagsAreSupported() {
 
   LOG_WARNING(
     "The MPI library provides message tags up to " << _maximumTagValue << " only. The reserved tags reach "
-                                                   << highestReservedTag << "."
+                                                   << highestReservedTag
   );
   return false;
 }
@@ -89,7 +89,7 @@ bool
 tarch::mpi::Rank::init(int* const argc, char*** const argv) {
   int mpiResult = MPI_Init_thread(argc, argv, MPI_THREAD_MULTIPLE, &_providedThreadLevelSupport);
   if (mpiResult == MPI_SUCCESS and _providedThreadLevelSupport != MPI_THREAD_MULTIPLE) {
-    std::cerr << "The MPI library must support calls from several threads at once." << std::endl;
+    std::cerr << "The MPI library must support calls from several threads at once" << std::endl;
     MPI_Abort(MPI_COMM_WORLD, -1);
     return false;
   }
@@ -121,7 +121,7 @@ tarch::mpi::Rank::init(int* const argc, char*** const argv) {
   if (attributeFound != 0) {
     _maximumTagValue = *static_cast<int*>(rawMaximumTag);
   } else {
-    std::cerr << "The MPI library cannot report its largest message tag." << std::endl;
+    std::cerr << "The MPI library cannot report its largest message tag" << std::endl;
     return false;
   }
 

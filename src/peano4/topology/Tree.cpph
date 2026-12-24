@@ -12,14 +12,14 @@
 INLINE_METHOD int
 peano4::topology::getCellsPerAxis(const int level) {
   if (level < 0) {
-    tarch::terminateWithError("The grid level has to be non-negative.");
+    tarch::terminateWithError("The grid level has to be non-negative");
   }
 
   constexpr int SubdivisionFactor = peano4::sfc::ActiveCurve::SubdivisionFactor;
   int           result            = 1;
   for (int currentLevel = 0; currentLevel < level; currentLevel++) {
     if (result > std::numeric_limits<int>::max() / SubdivisionFactor) {
-      tarch::terminateWithError("The cells per axis of a grid level must fit into a 32-bit integer.");
+      tarch::terminateWithError("The cells per axis of a grid level must fit into a 32-bit integer");
     }
     result *= SubdivisionFactor;
   }

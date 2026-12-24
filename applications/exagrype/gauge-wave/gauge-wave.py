@@ -52,7 +52,7 @@ def parse_arguments():
         "--solver",
         choices=["fv", "aderdg", "rkdg"],
         default="aderdg",
-        help="Pick solver family.",
+        help="Pick solver family",
     )
     args, _ = parser.parse_known_args()
     if args.grid_levels is not None:
@@ -80,7 +80,7 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The gauge-wave application is three-dimensional.")
+    raise ValueError("The gauge-wave application is three-dimensional")
 
 unknowns = {
     "gamma_tilde": 6,

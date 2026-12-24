@@ -144,12 +144,18 @@ UNIT_TEST("The explicit Euler scheme moves with the old velocity, the semi-impli
       forces.integrationScheme = exahype2::particles::IntegrationScheme::ExplicitEuler;
       const auto position =
         exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainWidth);
-      const auto velocity = exahype2::particles::getVelocity(particle);
+      const auto velocity     = exahype2::particles::getVelocity(particle);
+      const auto acceleration = exahype2::particles::getAcceleration(particle);
 
       THEN("The particle moves with its old velocity and the gravity reduces its velocity along the last axis") {
         VALIDATE_NUMERICAL_EQUALS(position(0), 1.0);
         VALIDATE_NUMERICAL_EQUALS(position(DIMENSIONS - 1), 0.5);
         VALIDATE_NUMERICAL_EQUALS(velocity(DIMENSIONS - 1), -0.5);
+      }
+
+      THEN("The particle keeps the acceleration of the gravity") {
+        VALIDATE_NUMERICAL_EQUALS(acceleration(DIMENSIONS - 1), -1.0);
+        VALIDATE_NUMERICAL_EQUALS(acceleration(0), 0.0);
       }
     }
 
@@ -157,34 +163,26 @@ UNIT_TEST("The explicit Euler scheme moves with the old velocity, the semi-impli
       forces.integrationScheme = exahype2::particles::IntegrationScheme::SemiImplicitEuler;
       const auto position =
         exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainWidth);
+      const auto velocity     = exahype2::particles::getVelocity(particle);
+      const auto acceleration = exahype2::particles::getAcceleration(particle);
 
-      THEN("The particle moves with its new velocity") {
+      THEN("The gravity reduces the velocity along the last axis and the particle moves with its new velocity") {
         VALIDATE_NUMERICAL_EQUALS(position(0), 1.0);
         VALIDATE_NUMERICAL_EQUALS(position(DIMENSIONS - 1), 0.25);
+        VALIDATE_NUMERICAL_EQUALS(velocity(DIMENSIONS - 1), -0.5);
       }
-    }
-  }
 
-  GIVEN("The constant gravity one with the static scheme and a particle at rest at the domain centre") {
-    exahype2::particles::Forces forces;
-    forces.gravityMagnitude  = 1.0;
-    forces.forceMethod       = static_cast<int>(exahype2::particles::ForceType::ConstantGravity);
-    forces.integrationScheme = exahype2::particles::IntegrationScheme::Static;
-    Values values;
-    auto   particle = values.getParticle();
-
-    WHEN("The static scheme advances the particle by the time step one half") {
-      const auto position =
-        exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainWidth);
-
-      THEN("The particle stays at the domain centre") { VALIDATE_NUMERICAL_EQUALS(position(0), 0.5); }
+      THEN("The particle keeps the acceleration of the gravity") {
+        VALIDATE_NUMERICAL_EQUALS(acceleration(DIMENSIONS - 1), -1.0);
+        VALIDATE_NUMERICAL_EQUALS(acceleration(0), 0.0);
+      }
     }
   }
 }
 
 UNIT_TEST("Every scheme of second or higher order advances exactly under a constant acceleration") {
   GIVEN("The constant gravity two and, for every scheme of second or higher order, a particle that leaves the centre") {
-    constexpr std::array<exahype2::particles::IntegrationScheme, 4> Schemes{
+    static constexpr std::array<exahype2::particles::IntegrationScheme, 4> Schemes{
       exahype2::particles::IntegrationScheme::VelocityVerlet,
       exahype2::particles::IntegrationScheme::Midpoint,
       exahype2::particles::IntegrationScheme::RungeKutta3,
@@ -205,6 +203,7 @@ UNIT_TEST("Every scheme of second or higher order advances exactly under a const
       constexpr double                                   TimeStepSize = 0.25;
       std::vector<tarch::la::Vector<DIMENSIONS, double>> positionOfScheme;
       std::vector<double>                                lastVelocityOfScheme;
+      std::vector<double>                                lastAccelerationOfScheme;
       for (std::size_t scheme = 0; scheme < Schemes.size(); scheme++) {
         auto particle            = valuesOfScheme[scheme].getParticle();
         forces.integrationScheme = Schemes[scheme];
@@ -212,9 +211,10 @@ UNIT_TEST("Every scheme of second or higher order advances exactly under a const
           exahype2::particles::advance(particle, forces, TimeStepSize, NoInterpolation, DomainOffset, DomainWidth)
         );
         lastVelocityOfScheme.push_back(exahype2::particles::getVelocity(particle)(DIMENSIONS - 1));
+        lastAccelerationOfScheme.push_back(exahype2::particles::getAcceleration(particle)(DIMENSIONS - 1));
       }
 
-      THEN("Every scheme reaches the position x + v dt + a dt^2 / 2 and the velocity v + a dt") {
+      THEN("Every scheme reaches the position x + v dt + a dt^2 / 2, the velocity v + a dt and the acceleration a") {
         for (std::size_t scheme = 0; scheme < Schemes.size(); scheme++) {
           VALIDATE_NUMERICAL_EQUALS(positionOfScheme[scheme](0), 0.5 + TimeStepSize, static_cast<int>(Schemes[scheme]));
           VALIDATE_NUMERICAL_EQUALS(
@@ -227,6 +227,7 @@ UNIT_TEST("Every scheme of second or higher order advances exactly under a const
             0.5 - 2.0 * TimeStepSize,
             static_cast<int>(Schemes[scheme])
           );
+          VALIDATE_NUMERICAL_EQUALS(lastAccelerationOfScheme[scheme], -2.0, static_cast<int>(Schemes[scheme]));
         }
       }
     }
@@ -242,12 +243,12 @@ UNIT_TEST("The velocity of the midpoint and the Runge-Kutta schemes converges wi
     const double     decayRate     = 3.0 * tarch::la::PI * forces.dynamicViscosity + 1e-12;
     const double     exactVelocity = std::exp(-decayRate * EndTime);
 
-    constexpr std::array<exahype2::particles::IntegrationScheme, 3> Schemes{
+    static constexpr std::array<exahype2::particles::IntegrationScheme, 3> Schemes{
       exahype2::particles::IntegrationScheme::Midpoint,
       exahype2::particles::IntegrationScheme::RungeKutta3,
       exahype2::particles::IntegrationScheme::RungeKutta4
     };
-    constexpr std::array<int, 3> Orders{2, 3, 4};
+    static constexpr std::array<int, 3> Orders{2, 3, 4};
 
     WHEN("Every scheme integrates a particle of velocity one up to the end time in four and in eight steps") {
       const auto getVelocityError = [&](const int steps) {

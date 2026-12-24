@@ -41,12 +41,12 @@ TARGET_DECLARE
 struct exahype2::dg::unittests::KernelTestSetup final {
   static constexpr int    RungeKuttaSteps              = 3;
   static constexpr int    RungeKuttaStep               = 1;
-  static constexpr int    DofsPerAxis                  = 3;
+  static constexpr int    DOFsPerAxis                  = 3;
   static constexpr int    NumberOfUnknowns             = 2;
   static constexpr int    NumberOfAuxiliaryVariables   = 1;
   static constexpr int    NumberOfData                 = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  static constexpr int    NodesPerFace                 = DofsPerAxis * ((DIMENSIONS == 3) ? DofsPerAxis : 1);
-  static constexpr int    NodesPerCell                 = NodesPerFace * DofsPerAxis;
+  static constexpr int    NodesPerFace                 = DOFsPerAxis * ((DIMENSIONS == 3) ? DOFsPerAxis : 1);
+  static constexpr int    NodesPerCell                 = NodesPerFace * DOFsPerAxis;
   static constexpr int    CellStateCardinality         = NodesPerCell * NumberOfData;
   static constexpr int    StageCardinality             = NodesPerCell * NumberOfUnknowns;
   static constexpr int    RightHandSideCardinality     = RungeKuttaSteps * StageCardinality;
@@ -58,7 +58,7 @@ struct exahype2::dg::unittests::KernelTestSetup final {
   static constexpr int    NumberOfCells                = 8;
   static constexpr int    AllCellStatesCardinality     = NumberOfCells * CellStateCardinality;
   static constexpr int    AllRightHandSidesCardinality = NumberOfCells * RightHandSideCardinality;
-  static constexpr int    OperatorCardinality          = DofsPerAxis * DofsPerAxis;
+  static constexpr int    OperatorCardinality          = DOFsPerAxis * DOFsPerAxis;
   static constexpr int    CoordinateCardinality        = NumberOfCells * DIMENSIONS;
   static constexpr int    FaceSlotCardinality          = NumberOfCells * peano4::FacesPerCell;
   static constexpr double TimeStamp                    = 0.75;
@@ -78,7 +78,7 @@ struct exahype2::dg::unittests::RuntimeParameters final {};
 struct exahype2::dg::unittests::StubSolver final {
   using RuntimeParameters = exahype2::dg::unittests::RuntimeParameters;
 
-  static constexpr int DGOrder                    = KernelTestSetup::DofsPerAxis - 1;
+  static constexpr int DGOrder                    = KernelTestSetup::DOFsPerAxis - 1;
   static constexpr int NumberOfUnknowns           = KernelTestSetup::NumberOfUnknowns;
   static constexpr int NumberOfAuxiliaryVariables = KernelTestSetup::NumberOfAuxiliaryVariables;
 
@@ -192,9 +192,9 @@ private:
  * Operator tables with distinct, non-symmetric entries. An index mix-up does not cancel out.
  */
 struct exahype2::dg::unittests::KernelOperators final {
-  std::vector<double> quadratureNodes              = std::vector<double>(KernelTestSetup::DofsPerAxis);
-  std::vector<double> leftFaceCoefficients         = std::vector<double>(KernelTestSetup::DofsPerAxis);
-  std::vector<double> rightFaceCoefficients        = std::vector<double>(KernelTestSetup::DofsPerAxis);
+  std::vector<double> quadratureNodes              = std::vector<double>(KernelTestSetup::DOFsPerAxis);
+  std::vector<double> leftFaceCoefficients         = std::vector<double>(KernelTestSetup::DOFsPerAxis);
+  std::vector<double> rightFaceCoefficients        = std::vector<double>(KernelTestSetup::DOFsPerAxis);
   std::vector<double> derivativeOperator           = std::vector<double>(KernelTestSetup::OperatorCardinality);
   std::vector<double> faceQuadratureWeights        = std::vector<double>(KernelTestSetup::NodesPerFace);
   std::vector<double> inverseCellQuadratureWeights = std::vector<double>(KernelTestSetup::NodesPerCell);
@@ -207,17 +207,17 @@ struct exahype2::dg::unittests::KernelOperators final {
  * degree returns the exact result.
  */
 struct exahype2::dg::unittests::BasisTableSet final {
-  std::vector<double> quadraturePoints             = std::vector<double>(KernelTestSetup::DofsPerAxis);
-  std::vector<double> quadratureWeights            = std::vector<double>(KernelTestSetup::DofsPerAxis);
-  std::vector<double> inverseQuadratureWeights     = std::vector<double>(KernelTestSetup::DofsPerAxis);
+  std::vector<double> quadraturePoints             = std::vector<double>(KernelTestSetup::DOFsPerAxis);
+  std::vector<double> quadratureWeights            = std::vector<double>(KernelTestSetup::DOFsPerAxis);
+  std::vector<double> inverseQuadratureWeights     = std::vector<double>(KernelTestSetup::DOFsPerAxis);
   std::vector<double> cellQuadratureWeights        = std::vector<double>(KernelTestSetup::NodesPerCell);
   std::vector<double> inverseCellQuadratureWeights = std::vector<double>(KernelTestSetup::NodesPerCell);
   std::vector<double> stiffnessOperator            = std::vector<double>(KernelTestSetup::OperatorCardinality);
   std::vector<double> stiffnessOperatorTransposed  = std::vector<double>(KernelTestSetup::OperatorCardinality);
   std::vector<double> derivativeOperator           = std::vector<double>(KernelTestSetup::OperatorCardinality);
   std::vector<double> inversePicardOperator        = std::vector<double>(KernelTestSetup::OperatorCardinality);
-  std::vector<double> leftFaceCoefficients         = std::vector<double>(KernelTestSetup::DofsPerAxis);
-  std::vector<double> rightFaceCoefficients        = std::vector<double>(KernelTestSetup::DofsPerAxis);
+  std::vector<double> leftFaceCoefficients         = std::vector<double>(KernelTestSetup::DOFsPerAxis);
+  std::vector<double> rightFaceCoefficients        = std::vector<double>(KernelTestSetup::DOFsPerAxis);
 
   BasisTableSet();
 

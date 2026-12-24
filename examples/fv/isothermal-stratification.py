@@ -16,7 +16,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="Show this help message and continue with project help.",
+        help="Show this help message and continue with project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=0.5)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
@@ -289,7 +289,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The isothermal stratification test runs in 2D only.")
+    raise ValueError("The isothermal stratification test runs in 2D only")
 
 fv_solver = exahype2.fv.Solver(
     name="FVSolver",
@@ -297,7 +297,7 @@ fv_solver = exahype2.fv.Solver(
     unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.5),
-    scheme=exahype2.fv.MusclHancock(),
+    scheme=exahype2.fv.MUSCLHancock(),
 )
 
 # The f-wave face solver includes gravity. MUSCL-Hancock also needs the

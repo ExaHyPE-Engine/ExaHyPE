@@ -11,7 +11,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="Show this help message and continue with project help.",
+        help="Show this help message and continue with project help",
     )
     parser.add_argument("-et", "--end-time", type=float, default=1.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=5)

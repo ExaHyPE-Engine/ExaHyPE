@@ -105,8 +105,15 @@ function(peano_add_target)
       "$<$<COMPILE_LANGUAGE:HIP>:SHELL:-include tarch/StdAfx.h>"
     )
   else()
+    foreach(language C CXX)
+      if(CMAKE_${language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:${language}>:/FItarch/StdAfx.h>")
+      else()
+        target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:${language}>:SHELL:-include tarch/StdAfx.h>")
+      endif()
+    endforeach()
     target_compile_options(${target} PRIVATE
-      "$<$<COMPILE_LANGUAGE:C,CXX,CUDA,HIP>:SHELL:-include tarch/StdAfx.h>"
+      "$<$<COMPILE_LANGUAGE:CUDA,HIP>:SHELL:-include tarch/StdAfx.h>"
     )
   endif()
 
@@ -186,10 +193,15 @@ function(peano_add_target)
     FILES "$<TARGET_PROPERTY:${target},SOURCES>"
   )
 
-  if(IPO_SUPPORTED AND NOT gpu_backend STREQUAL "kokkos")
+  if(IPO_SUPPORTED AND NOT mode_upper STREQUAL "DEBUG")
     set_target_properties(${target} PROPERTIES
       INTERPROCEDURAL_OPTIMIZATION TRUE
     )
+    foreach(_peano_flag ${PEANO_CXX_FLAGS_${mode_upper}})
+      if(_peano_flag MATCHES "^-O[0-9]")
+        target_link_options(${target} ${variant_scope} $<$<LINK_LANGUAGE:CXX,HIP>:${_peano_flag}>)
+      endif()
+    endforeach()
   endif()
 
   if(gpu_backend STREQUAL "cuda" AND CMAKE_CUDA_COMPILER)

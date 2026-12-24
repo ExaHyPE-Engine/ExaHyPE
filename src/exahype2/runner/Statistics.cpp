@@ -54,7 +54,7 @@ namespace {
     SumOfSolverHostBytes,
     SumOfSolverDeviceBytes,
     SumOfSolverCells,
-    SumOfCellDoFs,
+    SumOfCellDOFs,
     SumOfProcessMemory,
     SumOfTotalMemory,
     SumOfAvailableMemory,
@@ -149,9 +149,9 @@ exahype2::runner::GlobalStatistics::setLocalSolverBytes(const std::size_t hostBy
  * addLocalValuesToGlobalReduction() adds them to the sums over the ranks.
  */
 void
-exahype2::runner::GlobalStatistics::setLocalCellUpdates(const std::uint64_t solverCells, const std::uint64_t cellDoFs) {
+exahype2::runner::GlobalStatistics::setLocalCellUpdates(const std::uint64_t solverCells, const std::uint64_t cellDOFs) {
   _localSolverCells = solverCells;
-  _localCellDoFs    = cellDoFs;
+  _localCellDOFs    = cellDOFs;
 }
 
 /**
@@ -207,7 +207,7 @@ exahype2::runner::GlobalStatistics::addLocalValuesToGlobalReduction(
   sums[SumOfSolverHostBytes]             = _localSolverHostBytes;
   sums[SumOfSolverDeviceBytes]           = _localSolverDeviceBytes;
   sums[SumOfSolverCells]                 = _localSolverCells;
-  sums[SumOfCellDoFs]                    = _localCellDoFs;
+  sums[SumOfCellDOFs]                    = _localCellDOFs;
   sums[SumOfProcessMemory]               = _localProcessMemoryUsageInBytes;
   sums[SumOfTotalMemory]                 = isNodeMaster ? _localTotalMemoryInBytes : 0;
   sums[SumOfAvailableMemory]             = isNodeMaster ? _localAvailableMemoryInBytes : 0;
@@ -259,7 +259,7 @@ exahype2::runner::GlobalStatistics::readValuesFromGlobalReduction(const tarch::m
   _globalSolverHostBytes             = getSum(SumOfSolverHostBytes);
   _globalSolverDeviceBytes           = getSum(SumOfSolverDeviceBytes);
   _globalNumberOfSolverCells         = getSum(SumOfSolverCells);
-  _globalNumberOfCellDoFs            = getSum(SumOfCellDoFs);
+  _globalNumberOfCellDOFs            = getSum(SumOfCellDOFs);
   _globalProcessMemoryUsageInBytes   = getSum(SumOfProcessMemory);
   _globalTotalMemoryInBytes          = getSum(SumOfTotalMemory);
   _globalAvailableMemoryInBytes      = getSum(SumOfAvailableMemory);
@@ -351,8 +351,8 @@ exahype2::runner::GlobalStatistics::getGlobalNumberOfSolverCells() const {
 }
 
 std::uint64_t
-exahype2::runner::GlobalStatistics::getGlobalNumberOfCellDoFs() const {
-  return _globalNumberOfCellDoFs;
+exahype2::runner::GlobalStatistics::getGlobalNumberOfCellDOFs() const {
+  return _globalNumberOfCellDOFs;
 }
 
 std::uint64_t

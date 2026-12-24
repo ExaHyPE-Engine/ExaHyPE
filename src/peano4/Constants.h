@@ -21,7 +21,7 @@ namespace peano4 {
 
   constexpr int VerticesPerCell{peano4::power(2, DIMENSIONS)};
 
-  constexpr int CellsPerVertex{VerticesPerCell};
+  constexpr int CellsPerVertex{peano4::VerticesPerCell};
 
   /**
    * Width of the neighbourhood of a cell along one axis: The cell itself and
@@ -33,6 +33,6 @@ namespace peano4 {
    * Number of cells in the neighbourhood of a cell: The 3^d block of cells
    * that touch at least one vertex of it, the cell included.
    */
-  constexpr int CellsPerNeighbourhood{peano4::power(NeighbourhoodWidth, DIMENSIONS)};
+  constexpr int CellsPerNeighbourhood{peano4::power(peano4::NeighbourhoodWidth, DIMENSIONS)};
 } // namespace peano4
 TARGET_DECLARE_END

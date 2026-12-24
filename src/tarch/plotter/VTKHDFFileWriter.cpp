@@ -13,15 +13,15 @@
 
 tarch::plotter::Format
 tarch::plotter::VTKHDFFileWriter::getFormat() const {
-  return Format::VTKHDF;
+  return tarch::plotter::Format::VTKHDF;
 }
 
 void
 tarch::plotter::VTKHDFFileWriter::write(
-  const Mesh&        mesh,
-  const std::string& outputDirectory,
-  const std::string& filename,
-  const double       time
+  const tarch::plotter::Mesh& mesh,
+  const std::string&          outputDirectory,
+  const std::string&          filename,
+  const double                time
 ) {
   validateMesh(mesh);
   createOutputDirectory(outputDirectory);
@@ -31,7 +31,7 @@ tarch::plotter::VTKHDFFileWriter::write(
 
   const auto check = [&filePath](const herr_t status) {
     if (status < 0) {
-      tarch::terminateWithError("The plotter cannot write the file '" + filePath + "'.");
+      tarch::terminateWithError("The plotter cannot write the file '" + filePath + "'");
     }
   };
 
@@ -86,7 +86,7 @@ tarch::plotter::VTKHDFFileWriter::write(
     H5Pclose(fileAccessProperties);
   }
   if (fileId < 0) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath + "'");
   }
   const hid_t linkCreationProperties = H5Pcreate(H5P_LINK_CREATE);
   H5Pset_create_intermediate_group(linkCreationProperties, 1);
@@ -127,7 +127,7 @@ tarch::plotter::VTKHDFFileWriter::write(
     H5Pclose(datasetCreationProperties);
     H5Sclose(dataSpace);
     if (dataset < 0) {
-      tarch::terminateWithError("The plotter cannot create the dataset '" + name + "' in the file '" + filePath + "'.");
+      tarch::terminateWithError("The plotter cannot create the dataset '" + name + "' in the file '" + filePath + "'");
     }
     H5Dclose(dataset);
   };
@@ -280,23 +280,24 @@ tarch::plotter::VTKHDFFileWriter::write(
     scratchBytes =
       std::max<std::size_t>(scratchBytes, localCells * classifyField(field.components).writtenComponents * realBytes);
   }
-  MeshArray<std::byte> scratch(scratchBytes);
+  tarch::plotter::MeshArray<std::byte> scratch(scratchBytes);
 
   // Returns values in the stored precision with written components per tuple. The lambda returns the
   // array values itself if the file stores doubles and written equals components.
-  const auto getStoredValues = [&](const MeshArray<double>& values, const int components, const int written) {
-    const std::size_t tuples = values.size() / static_cast<std::size_t>(components);
-    ASSERTION(tuples * static_cast<std::size_t>(written) * realBytes <= scratch.size(), tuples, written);
-    if (writeDouble and components == written) {
-      return static_cast<const void*>(values.data());
-    }
-    if (writeDouble) {
-      copyTuples(values.data(), components, components, written, tuples, reinterpret_cast<double*>(scratch.data()));
-    } else {
-      copyTuples(values.data(), components, components, written, tuples, reinterpret_cast<float*>(scratch.data()));
-    }
-    return static_cast<const void*>(scratch.data());
-  };
+  const auto getStoredValues =
+    [&](const tarch::plotter::MeshArray<double>& values, const int components, const int written) {
+      const std::size_t tuples = values.size() / static_cast<std::size_t>(components);
+      ASSERTION(tuples * static_cast<std::size_t>(written) * realBytes <= scratch.size(), tuples, written);
+      if (writeDouble and components == written) {
+        return static_cast<const void*>(values.data());
+      }
+      if (writeDouble) {
+        copyTuples(values.data(), components, components, written, tuples, reinterpret_cast<double*>(scratch.data()));
+      } else {
+        copyTuples(values.data(), components, components, written, tuples, reinterpret_cast<float*>(scratch.data()));
+      }
+      return static_cast<const void*>(scratch.data());
+    };
 
   appendSlab(
     "/VTKHDF/Points",
@@ -363,13 +364,13 @@ tarch::plotter::VTKHDFFileWriter::write(
   writeAt("/VTKHDF/Offsets", H5T_NATIVE_LLONG, &numberOfConnectivityIds, currentOffsets + totalCells);
 
   const auto appendFields = [&](
-                              const std::vector<Mesh::Field>& fields,
-                              const std::string&              dataGroup,
-                              const std::string&              offsetsGroup,
-                              const long long&                currentEntities,
-                              const unsigned long long        totalEntities,
-                              const unsigned long long        localEntities,
-                              const unsigned long long        offsetEntities
+                              const std::vector<tarch::plotter::Mesh::Field>& fields,
+                              const std::string&                              dataGroup,
+                              const std::string&                              offsetsGroup,
+                              const long long&                                currentEntities,
+                              const unsigned long long                        totalEntities,
+                              const unsigned long long                        localEntities,
+                              const unsigned long long                        offsetEntities
                             ) {
     for (const auto& field : fields) {
       const int written = classifyField(field.components).writtenComponents;

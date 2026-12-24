@@ -45,9 +45,9 @@ struct peano4::TransferredCell final {
  * are sorted by level and lattice position. Both ranks therefore derive the same order.
  */
 struct peano4::RankTransfer final {
-  int                          rank{-1};
-  std::vector<TransferredCell> sentCells{};
-  std::vector<int>             receivedSlots{};
+  int                                  rank{-1};
+  std::vector<peano4::TransferredCell> sentCells{};
+  std::vector<int>                     receivedSlots{};
 };
 
 /**
@@ -55,11 +55,11 @@ struct peano4::RankTransfer final {
  * outside the slots of the kept cells. A new slot never reuses a slot freed in the same regrid.
  */
 struct peano4::Regrid final {
-  int                       oldNumberOfSlots{0};
-  int                       newNumberOfSlots{0};
-  std::vector<Prolongation> prolongations{};
-  std::vector<Restriction>  restrictions{};
-  std::vector<RankTransfer> rankTransfers{};
-  std::vector<int>          freedSlots{};
-  std::vector<int>          createdSlots{};
+  int                               oldNumberOfSlots{0};
+  int                               newNumberOfSlots{0};
+  std::vector<peano4::Prolongation> prolongations{};
+  std::vector<peano4::Restriction>  restrictions{};
+  std::vector<peano4::RankTransfer> rankTransfers{};
+  std::vector<int>                  freedSlots{};
+  std::vector<int>                  createdSlots{};
 };

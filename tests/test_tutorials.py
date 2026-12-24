@@ -9,14 +9,16 @@ import tempfile
 
 from pathlib import Path
 
+from case_runner import run_case
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 
 NOTEBOOKS = [
-    "tutorials/01_acoustic/AcousticWaves.ipynb",
-    "tutorials/02_shallow-water/ShallowWater.ipynb",
-    "tutorials/03_euler/Euler.ipynb",
-    "tutorials/04_limiting/EulerShock.ipynb",
-    "tutorials/05_elastic/ElasticWaves.ipynb",
+    "tutorials/01-acoustic/AcousticWaves.ipynb",
+    "tutorials/02-shallow-water/ShallowWater.ipynb",
+    "tutorials/03-euler/Euler.ipynb",
+    "tutorials/04-limiting/EulerShock.ipynb",
+    "tutorials/05-elastic/ElasticWaves.ipynb",
 ]
 
 
@@ -28,7 +30,7 @@ def build_cells(notebook):
             cells.append("".join(cell["source"]))
             if "generate_and_build(" in cells[-1]:
                 return cells
-    raise ValueError(f"{notebook} calls generate_and_build() in none of its cells.")
+    raise ValueError(f"{notebook} calls generate_and_build() in none of its cells")
 
 
 if __name__ == "__main__":
@@ -36,10 +38,10 @@ if __name__ == "__main__":
         epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--build-only", action="store_true", help="Run the cells up to the build"
+        "--build-only", action="store_true", help="Runs the cells up to the build"
     )
     options, notebook_arguments = parser.parse_known_args()
-    environment = dict(os.environ, PYTHONPATH=str(REPOSITORY / "api"))
+    environment = dict(os.environ, PYTHONPATH=str(REPOSITORY / "api"), MPLBACKEND="Agg")
     failures = []
     for notebook in NOTEBOOKS:
         print("=== " + notebook, flush=True)
@@ -49,14 +51,15 @@ if __name__ == "__main__":
                 script = path
                 if options.build_only:
                     script = Path(scratch) / "build.ipy"
-                    script.write_text("\n\n".join(build_cells(path)) + "\n")
-                subprocess.run(
+                    script.write_text(
+                        "\n\n".join(build_cells(path)) + "\n", encoding="utf-8"
+                    )
+                run_case(
                     ["ipython", str(script), "--"] + notebook_arguments,
-                    cwd=path.parent,
-                    env=environment,
-                    check=True,
+                    path.parent,
+                    environment,
                 )
-        except (subprocess.CalledProcessError, OSError, ValueError) as error:
+        except (subprocess.SubprocessError, OSError, ValueError) as error:
             print(error, flush=True)
             failures.append(notebook)
     for notebook in failures:

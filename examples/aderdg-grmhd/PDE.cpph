@@ -51,9 +51,9 @@ examples::exahype2::aderdg::grmhd::multiplyMatrixVector(
 ) {
   ASSERTION(result != vector);
 
-  result[0] = dotProduct(matrix[0], vector);
-  result[1] = dotProduct(matrix[1], vector);
-  result[2] = dotProduct(matrix[2], vector);
+  result[0] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[0], vector);
+  result[1] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[1], vector);
+  result[2] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[2], vector);
 }
 
 /**
@@ -178,14 +178,36 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   double upperResidual      = 0.0;
   double residualDerivative = 0.0;
 
-  evaluateRecoveryFunction(*lowerStart, &lowerResidual, &residualDerivative, gam, d, e, s2, b2, sb2, w);
+  examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+    *lowerStart,
+    &lowerResidual,
+    &residualDerivative,
+    gam,
+    d,
+    e,
+    s2,
+    b2,
+    sb2,
+    w
+  );
 
   if (std::abs(lowerResidual) < ResidualTolerance) {
     v2[0] = lowerStart[0];
     return;
   }
 
-  evaluateRecoveryFunction(*upperStart, &upperResidual, &residualDerivative, gam, d, e, s2, b2, sb2, w);
+  examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+    *upperStart,
+    &upperResidual,
+    &residualDerivative,
+    gam,
+    d,
+    e,
+    s2,
+    b2,
+    sb2,
+    w
+  );
 
   if (std::abs(upperResidual) < ResidualTolerance) {
     v2[0] = upperStart[0];
@@ -215,7 +237,18 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   double step         = previousStep;
 
   double residual = 0.0;
-  evaluateRecoveryFunction(v2[0], &residual, &residualDerivative, gam, d, e, s2, b2, sb2, w);
+  examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+    v2[0],
+    &residual,
+    &residualDerivative,
+    gam,
+    d,
+    e,
+    s2,
+    b2,
+    sb2,
+    w
+  );
 
   constexpr int MaximumIterations = 400;
   for (int iteration = 0; iteration < MaximumIterations; iteration++) {
@@ -245,7 +278,18 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
       return;
     }
 
-    evaluateRecoveryFunction(v2[0], &residual, &residualDerivative, gam, d, e, s2, b2, sb2, w);
+    examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
+      v2[0],
+      &residual,
+      &residualDerivative,
+      gam,
+      d,
+      e,
+      s2,
+      b2,
+      sb2,
+      w
+    );
 
     if (residual < 0) {
       lowerBound    = v2[0];
@@ -285,27 +329,27 @@ examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, 
   };
 
   double       gContr[3][3];
-  const double determinant = invertMatrix3x3(gCov, gContr);
+  const double determinant = examples::exahype2::aderdg::grmhd::invertMatrix3x3(gCov, gContr);
   ASSERTION(determinant > 0.0, determinant);
 
   const double rootDeterminant        = std::sqrt(determinant);
   const double inverseRootDeterminant = 1. / rootDeterminant;
 
   double vContr[3];
-  multiplyMatrixVector(gContr, vCov, vContr);
+  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, vCov, vContr);
 
   double bCov[3];
-  multiplyMatrixVector(gCov, bContr, bCov);
+  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
 
   double vCrossBCov[3];
   double vCrossBContr[3];
-  crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
-  crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
+  examples::exahype2::aderdg::grmhd::crossProduct(vContr, bContr, rootDeterminant, vCrossBCov);
+  examples::exahype2::aderdg::grmhd::crossProduct(vCov, bCov, inverseRootDeterminant, vCrossBContr);
 
-  const double vDotB = dotProduct(vCov, bContr);
-  const double v2    = dotProduct(vContr, vCov);
-  const double e2    = dotProduct(vCrossBContr, vCrossBCov);
-  const double b2    = dotProduct(bContr, bCov);
+  const double vDotB = examples::exahype2::aderdg::grmhd::dotProduct(vCov, bContr);
+  const double v2    = examples::exahype2::aderdg::grmhd::dotProduct(vContr, vCov);
+  const double e2    = examples::exahype2::aderdg::grmhd::dotProduct(vCrossBContr, vCrossBCov);
+  const double b2    = examples::exahype2::aderdg::grmhd::dotProduct(bContr, bCov);
   ASSERTION(v2 < 1.0, v2);
 
   const double electromagneticEnergy = 0.5 * (b2 + e2);
@@ -402,13 +446,13 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   bool failed = false;
 
   double sContr[3];
-  multiplyMatrixVector(gContr, sCov, sContr);
+  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gContr, sCov, sContr);
   double bCov[3];
-  multiplyMatrixVector(gCov, bContr, bCov);
+  examples::exahype2::aderdg::grmhd::multiplyMatrixVector(gCov, bContr, bCov);
 
-  const double s2  = dotProduct(sCov, sContr);
-  const double b2  = dotProduct(bContr, bCov);
-  const double sb  = dotProduct(sCov, bContr);
+  const double s2  = examples::exahype2::aderdg::grmhd::dotProduct(sCov, sContr);
+  const double b2  = examples::exahype2::aderdg::grmhd::dotProduct(bContr, bCov);
+  const double sb  = examples::exahype2::aderdg::grmhd::dotProduct(sCov, bContr);
   const double sb2 = sb * sb;
 
   // The root finder follows method 3 of Del Zanna et al. (2007), A&A 473, 11-30.
@@ -421,7 +465,7 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double tolerance = 1.0e-15;
   double       w         = 0;
   double       v2        = 0;
-  findSquaredVelocity(
+  examples::exahype2::aderdg::grmhd::findSquaredVelocity(
     &v2,
     &lowerStart,
     &upperStart,

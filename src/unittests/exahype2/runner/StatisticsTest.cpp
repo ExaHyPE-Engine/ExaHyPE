@@ -162,7 +162,7 @@ UNIT_TEST("The global view sums and bounds the statistics of every rank and coun
       const auto solverHostBytes             = getGlobalSumOf(100 + rank);
       const auto solverDeviceBytes           = getGlobalSumOf(7 + rank);
       const auto solverCells                 = getGlobalSumOf(8 * (rank + 1));
-      const auto cellDoFs                    = getGlobalSumOf(64 * (rank + 1));
+      const auto cellDOFs                    = getGlobalSumOf(64 * (rank + 1));
       const auto smallestLevel               = getGlobalMinimumOf(minimumLevel);
       const auto largestLevel                = getGlobalMaximumOf(maximumLevel);
       const auto fewestStationaryRegrids     = getGlobalMinimumOf(stationaryRegrids);
@@ -188,7 +188,7 @@ UNIT_TEST("The global view sums and bounds the statistics of every rank and coun
         VALIDATE_EQUALS(statistics.getGlobalSolverHostBytes(), solverHostBytes);
         VALIDATE_EQUALS(statistics.getGlobalSolverDeviceBytes(), solverDeviceBytes);
         VALIDATE_EQUALS(statistics.getGlobalNumberOfSolverCells(), solverCells);
-        VALIDATE_EQUALS(statistics.getGlobalNumberOfCellDoFs(), cellDoFs);
+        VALIDATE_EQUALS(statistics.getGlobalNumberOfCellDOFs(), cellDOFs);
         VALIDATE_EQUALS(static_cast<std::uint64_t>(statistics.getGlobalMinimumLevel()), smallestLevel);
         VALIDATE_EQUALS(static_cast<std::uint64_t>(statistics.getGlobalMaximumLevel()), largestLevel);
         VALIDATE_EQUALS(

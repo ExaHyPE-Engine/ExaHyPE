@@ -1,5 +1,3 @@
-# This CITATION.cff file was generated with cffinit.
-# Visit https://bit.ly/cffinit to generate yours today!
 cff-version: 1.2.0
 title: Peano
 message: >-
@@ -78,8 +76,7 @@ authors:
   - given-names: Han
     family-names: Zhang
 repository-code: 'https://github.com/ExaHyPE-Engine/ExaHyPE'
-url: >-
-  https://tobiasweinzierl.webspace.durham.ac.uk/software/peano/
+url: 'https://exahype.org'
 abstract: >-
   Peano is an open-source framework for solvers on
   dynamically adaptive Cartesian meshes.

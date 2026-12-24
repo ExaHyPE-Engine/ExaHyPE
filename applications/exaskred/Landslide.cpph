@@ -53,7 +53,9 @@ applications::exahype2::exaskred::landslide::getEffectiveGravity(
   const T* const NOALIAS                                      Q,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return isSubmergedByBathymetry<Shortcuts>(Q, physics) ? getSubmergedGravity(physics) : physics.gravity;
+  return applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics)
+    ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
+    : physics.gravity;
 }
 
 /**
@@ -67,8 +69,9 @@ applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
   const T* const NOALIAS                                      QR,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return isSubmergedByBathymetry<Shortcuts>(QL, physics) and isSubmergedByBathymetry<Shortcuts>(QR, physics)
-    ? getSubmergedGravity(physics)
+  return applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(QL, physics)
+      and applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(QR, physics)
+    ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
     : physics.gravity;
 }
 
@@ -105,7 +108,11 @@ applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
   const T* const NOALIAS                                      Q,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return getWaterFrictionDragSourceSpeed<Shortcuts>(Q, physics, isSubmergedByBathymetry<Shortcuts>(Q, physics));
+  return applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed<Shortcuts>(
+    Q,
+    physics,
+    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics)
+  );
 }
 
 /**
@@ -157,7 +164,17 @@ applications::exahype2::exaskred::landslide::flux(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   T* const NOALIAS                                            F
 ) {
-  flux<Shortcuts, NumberOfUnknowns>(Q, x, h, t, dt, normal, physics, getEffectiveGravity<Shortcuts>(Q, physics), F);
+  applications::exahype2::exaskred::landslide::flux<Shortcuts, NumberOfUnknowns>(
+    Q,
+    x,
+    h,
+    t,
+    dt,
+    normal,
+    physics,
+    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
+    F
+  );
 }
 
 template <class Shortcuts, typename T>
@@ -196,7 +213,16 @@ applications::exahype2::exaskred::landslide::getFluxEigenvalue(
   const int                                                   normal,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return getFluxEigenvalue<Shortcuts>(Q, x, h, t, dt, normal, physics, getEffectiveGravity<Shortcuts>(Q, physics));
+  return applications::exahype2::exaskred::landslide::getFluxEigenvalue<Shortcuts>(
+    Q,
+    x,
+    h,
+    t,
+    dt,
+    normal,
+    physics,
+    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics)
+  );
 }
 
 /**
@@ -218,7 +244,8 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
   const bool                                                  submerged,
   const double                                                sourceEigenvalueScaling
 ) {
-  const double fluxSpeed = getFluxEigenvalue<Shortcuts>(Q, x, h, t, dt, normal, physics, gravity);
+  const double fluxSpeed =
+    applications::exahype2::exaskred::landslide::getFluxEigenvalue<Shortcuts>(Q, x, h, t, dt, normal, physics, gravity);
 
   if (
     not std::isfinite(static_cast<double>(Q[Shortcuts::h])) or not std::isfinite(static_cast<double>(Q[Shortcuts::hu]))
@@ -232,7 +259,7 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
     std::sqrt(static_cast<double>(Q[Shortcuts::hu] * Q[Shortcuts::hu] + Q[Shortcuts::hu + 1] * Q[Shortcuts::hu + 1]));
   const double sourceSpeed = 2.0 * gravity * momentum * physics.inverseTurbulentFrictionLength
       / static_cast<double>(Q[Shortcuts::h] * Q[Shortcuts::h])
-    + getWaterFrictionDragSourceSpeed<Shortcuts>(Q, physics, submerged);
+    + applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed<Shortcuts>(Q, physics, submerged);
 
   return std::fmax(fluxSpeed, h[normal] * sourceEigenvalueScaling * sourceSpeed);
 }
@@ -249,7 +276,7 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   const double                                                sourceEigenvalueScaling
 ) {
-  return getEffectiveMaxEigenvalue<Shortcuts>(
+  return applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue<Shortcuts>(
     Q,
     x,
     h,
@@ -257,8 +284,8 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
     dt,
     normal,
     physics,
-    getEffectiveGravity<Shortcuts>(Q, physics),
-    isSubmergedByBathymetry<Shortcuts>(Q, physics),
+    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
+    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics),
     sourceEigenvalueScaling
   );
 }
@@ -308,7 +335,7 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   T* const NOALIAS                                            BTimesDeltaQ
 ) {
-  nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
+  applications::exahype2::exaskred::landslide::nonconservativeProduct<Shortcuts, NumberOfUnknowns>(
     Q,
     deltaQ,
     x,
@@ -317,7 +344,7 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
     dt,
     normal,
     physics,
-    getEffectiveGravity<Shortcuts>(Q, physics),
+    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
     BTimesDeltaQ
   );
 }
@@ -410,16 +437,18 @@ applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   T* const NOALIAS                                            S
 ) {
-  diffusiveSourceTerm<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(
-    Q,
+  applications::exahype2::exaskred::landslide::diffusiveSourceTerm<
+    Shortcuts,
+    NumberOfUnknowns,
+    NumberOfAuxiliaryVariables
+  >(Q,
     deltaQ,
     x,
     h,
     t,
     dt,
     physics,
-    getEffectiveGravity<Shortcuts>(Q, physics),
-    isSubmergedByBathymetry<Shortcuts>(Q, physics),
-    S
-  );
+    applications::exahype2::exaskred::landslide::getEffectiveGravity<Shortcuts>(Q, physics),
+    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry<Shortcuts>(Q, physics),
+    S);
 }

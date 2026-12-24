@@ -16,6 +16,7 @@ exahype2::particles::advancePartialStep(
     state.velocity(axis) = current.velocity(axis) + factorDt * current.acceleration(axis);
     state.position(axis) = current.position(axis) + factorDt * current.velocity(axis);
   }
+  state.acceleration = current.acceleration;
   return state;
 }
 

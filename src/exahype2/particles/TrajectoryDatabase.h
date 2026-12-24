@@ -36,7 +36,8 @@ public:
     double                                       timestamp,
     const tarch::la::Vector<DIMENSIONS, double>& x,
     int                                          numberOfDataEntries,
-    const double*                                data
+    const double*                                data,
+    bool                                         dump = true
   );
 
   void addParticleSnapshot(

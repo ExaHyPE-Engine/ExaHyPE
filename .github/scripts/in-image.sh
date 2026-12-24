@@ -1,18 +1,23 @@
 #!/bin/bash
-# Runs a command in the checkout inside an image. The first call of a job pulls the image.
-# Usage: GHCR_TOKEN=<token> .github/scripts/in-image.sh <image reference> <command>
+# Runs a command inside an image, or on the runner itself for an empty image reference, because the macOS and Windows jobs run outside our images.
+# Usage: GHCR_TOKEN=<token> bash .github/scripts/in-image.sh <image reference> <command>
 
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <image reference> <command>" >&2
+  echo "::error::Terminated because the number of arguments of $0 is $#. Pass the two arguments <image reference> and <command>" >&2
   exit 2
 fi
 
-image="$1"
-if ! docker image inspect "${image}" >/dev/null 2>&1; then
-  docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<<"${GHCR_TOKEN}" >/dev/null
-  docker pull --quiet "${image}"
+Image="$1"
+if [ -z "${Image}" ]; then
+  exec bash -c "$2"
+fi
+Scripts="$(dirname "$0")"
+if ! docker image inspect "${Image}" >/dev/null 2>&1; then
+  bash "${Scripts}/retry.sh" --stdin GHCR_TOKEN \
+    docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin >/dev/null
+  bash "${Scripts}/retry.sh" docker pull --quiet "${Image}"
 fi
 
 Variables=(
@@ -28,20 +33,22 @@ Variables=(
   CMAKE_HIP_COMPILER_LAUNCHER
   PARALLEL_LAUNCH
 )
-environment=()
-for variable in "${Variables[@]}"; do
-  if [ -n "${!variable:-}" ]; then
-    environment+=(--env "${variable}")
+Environment=()
+for Variable in "${Variables[@]}"; do
+  if [ -n "${!Variable:-}" ]; then
+    Environment+=(--env "${Variable}")
   fi
 done
 
-# The entrypoint of an image sets CC, CXX and FC to the compilers of the image.
-compilers=()
-for variable in CC CXX; do
-  if [ -n "${!variable:-}" ]; then
-    compilers+=("${variable}=${!variable}")
+# Sets the compilers after the start of the container because the entrypoint of an image overwrites them.
+Compilers=()
+for Variable in CC CXX; do
+  if [ -n "${!Variable:-}" ]; then
+    Compilers+=("${Variable}=${!Variable}")
   fi
 done
 
-docker run --rm --ipc=host --network=host --volume "${PWD}:${PWD}" --workdir "${PWD}" "${environment[@]}" \
-  "${image}" env "${compilers[@]}" bash -c "$2"
+# Grants the right to trace processes, so a debugger can attach to a process in the container.
+docker run --rm --ipc=host --network=host --cap-add=SYS_PTRACE --volume "${PWD}:${PWD}" --workdir "${PWD}" \
+  "${Environment[@]}" \
+  "${Image}" env "${Compilers[@]}" bash -c "$2"

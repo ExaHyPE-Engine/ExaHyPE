@@ -51,17 +51,17 @@ namespace applications::exahype2::exaskred::coupled {
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getSlideGravity(
-    const T* const NOALIAS    Q,
-    const landslide::Physics& physics,
-    const double              minimumWaterHeight
+    const T* const NOALIAS                                      Q,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void sanitiseDryLayers(
-    const T* const NOALIAS    QIn,
-    T* const NOALIAS          QOut,
-    const landslide::Physics& physics,
-    const double              minimumWaterHeight
+    const T* const NOALIAS                                      QIn,
+    T* const NOALIAS                                            QOut,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight
   );
 
   template <class Shortcuts, typename T>
@@ -72,85 +72,85 @@ namespace applications::exahype2::exaskred::coupled {
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const T* const NOALIAS                       Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const landslide::Physics&                    physics,
-    const double                                 minimumWaterHeight,
-    T* const NOALIAS                             F
+    const T* const NOALIAS                                      Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight,
+    T* const NOALIAS                                            F
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
-    const T* const NOALIAS                       Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const landslide::Physics&                    physics,
-    const double                                 minimumWaterHeight,
-    const double                                 sourceEigenvalueScaling
+    const T* const NOALIAS                                      Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight,
+    const double                                                sourceEigenvalueScaling
   );
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const T* const NOALIAS                       Q,
-    const T* const NOALIAS                       deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const landslide::Physics&                    physics,
-    const double                                 minimumWaterHeight,
-    T* const NOALIAS                             BTimesDeltaQ
+    const T* const NOALIAS                                      Q,
+    const T* const NOALIAS                                      deltaQ,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight,
+    T* const NOALIAS                                            BTimesDeltaQ
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const T* const NOALIAS                       Q,
-    const T* const NOALIAS                       deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const landslide::Physics&                    physics,
-    const double                                 minimumWaterHeight,
-    T* const NOALIAS                             S
+    const T* const NOALIAS                                      Q,
+    const T* const NOALIAS                                      deltaQ,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight,
+    T* const NOALIAS                                            S
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, int Order, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblem(
-    const T* const NOALIAS                       QL,
-    const T* const NOALIAS                       QR,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const landslide::Physics&                    physics,
-    const double                                 minimumWaterHeight,
-    T* const NOALIAS                             FL,
-    T* const NOALIAS                             FR
+    const T* const NOALIAS                                      QL,
+    const T* const NOALIAS                                      QR,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight,
+    T* const NOALIAS                                            FL,
+    T* const NOALIAS                                            FR
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double solveSubcellRiemannProblem(
-    const T* const NOALIAS                       QL,
-    const T* const NOALIAS                       QR,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const landslide::Physics&                    physics,
-    const double                                 minimumWaterHeight,
-    T* const NOALIAS                             FL,
-    T* const NOALIAS                             FR
+    const T* const NOALIAS                                      QL,
+    const T* const NOALIAS                                      QR,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                minimumWaterHeight,
+    T* const NOALIAS                                            FL,
+    T* const NOALIAS                                            FR
   );
 } // namespace applications::exahype2::exaskred::coupled
 

@@ -13,6 +13,7 @@ set(SOURCES
   CPUFeatureDetection.cpp
   FloatingPointExceptions.cpp
   NonCriticalAssertions.cpp
+  EnvironmentVariables.cpp
 
   database/SnapshotDatabase.cpp
   database/GlobalTimeSeriesDatabase.cpp
@@ -73,6 +74,7 @@ set(SOURCES
   reader/JSONReader.cpp
   reader/NetCDFFieldSampler.cpp
   reader/NetCDFFileReader.cpp
+  reader/NumberParsing.cpp
 
   instrumentation/Measurement.cpp
   instrumentation/Watch.cpp

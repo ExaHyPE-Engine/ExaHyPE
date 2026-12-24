@@ -8,8 +8,10 @@ option(PEANO_WITH_HDF5 "Build with HDF5 support" ON)
 option(PEANO_WITH_NETCDF "Build with NetCDF support" ON)
 option(PEANO_WITH_ZLIB "Build with ZLIB compression support" ON)
 
-if(PEANO_WITH_FPE AND CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
-  message(STATUS "Disabling floating-point exception traps because NVHPC divides before the branch that guards the divisor resolves.")
+if(PEANO_WITH_FPE
+   AND NOT MSVC
+   AND NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|i[3-6]86)$"))
+  message(STATUS "Disabling floating-point exception traps on ${CMAKE_SYSTEM_NAME} ${CMAKE_SYSTEM_PROCESSOR}")
   set(PEANO_WITH_FPE OFF CACHE BOOL "Build with floating-point exception traps" FORCE)
 endif()
 
@@ -60,6 +62,10 @@ function(peano_create_options_target)
     # qualifier behind this macro lets clang-format align declarations.
     $<$<COMPILE_LANGUAGE:C,CXX,CUDA,HIP>:NOALIAS=__restrict__>
   )
+  if(WIN32)
+    # The C runtime of Windows defines M_PI and the other constants of math.h only with this macro.
+    target_compile_definitions(PeanoOptions INTERFACE _USE_MATH_DEFINES)
+  endif()
 
   target_include_directories(PeanoOptions INTERFACE
     $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/src>
@@ -87,7 +93,7 @@ macro(peano_resolve_gpu_backend)
     elseif(PEANO_WITH_GPU_VENDOR STREQUAL "intel")
       set(_peano_gpu_backend "sycl")
     else()
-      message(FATAL_ERROR "PEANO_WITH_GPU_BACKEND=native requires PEANO_WITH_GPU_ARCH to be set (sm_*, gfx* or spir64).")
+      message(FATAL_ERROR "PEANO_WITH_GPU_BACKEND=native requires PEANO_WITH_GPU_ARCH to be set (sm_*, gfx* or spir64)")
     endif()
   elseif(PEANO_WITH_GPU_BACKEND STREQUAL "kokkos")
     set(_peano_gpu_backend "kokkos")
@@ -96,21 +102,10 @@ macro(peano_resolve_gpu_backend)
   elseif(PEANO_WITH_GPU_BACKEND STREQUAL "ompt")
     set(_peano_gpu_backend "ompt")
   else()
-    message(FATAL_ERROR "Invalid PEANO_WITH_GPU_BACKEND='${PEANO_WITH_GPU_BACKEND}'. Expected none, native, kokkos, acpp or ompt.")
+    message(FATAL_ERROR "Invalid PEANO_WITH_GPU_BACKEND='${PEANO_WITH_GPU_BACKEND}'. Expected none, native, kokkos, acpp or ompt")
   endif()
 
   if(_peano_gpu_backend STREQUAL "no" AND PEANO_WITH_GPU_ARCH AND NOT PEANO_WITH_GPU_ARCH STREQUAL "none")
-    message(WARNING "PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' is set but PEANO_WITH_GPU_BACKEND is 'none'; the GPU architecture is ignored.")
-  endif()
-
-  if(PEANO_WITH_GPU_BACKEND STREQUAL "kokkos")
-    set(IPO_SUPPORTED FALSE)
-    message(STATUS "Disabling IPO/LTO for Kokkos compatibility.")
-  endif()
-  # Sanitiser instrumentation makes ThinLTO bitcode invalid for the linker.
-  if(NOT PEANO_WITH_SANITIZER STREQUAL "none"
-     OR "${PEANO_EXTRA_CXX_FLAGS} ${PEANO_EXTRA_C_FLAGS} ${CMAKE_CXX_FLAGS} ${CMAKE_C_FLAGS}" MATCHES "-fsanitize")
-    set(IPO_SUPPORTED FALSE)
-    message(STATUS "Disabling IPO/LTO because a sanitiser is enabled.")
+    message(WARNING "PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' is set but PEANO_WITH_GPU_BACKEND is 'none'; the GPU architecture is ignored")
   endif()
 endmacro()

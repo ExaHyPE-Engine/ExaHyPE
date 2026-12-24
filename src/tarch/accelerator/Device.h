@@ -9,10 +9,10 @@ namespace tarch::accelerator {
 
 #if not defined(PEANO_WITH_GPU_BACKEND)
   // One host thread runs a whole team. The scratch is a buffer of TeamScratchBytes of that thread.
-  struct CpuTeam {
+  struct CPUTeam {
     unsigned char* scratch{nullptr};
   };
-  using TeamHandle = CpuTeam;
+  using TeamHandle = tarch::accelerator::CPUTeam;
 
   inline constexpr int ThreadsPerWarp        = 1;
   inline constexpr int DefaultThreadsPerTeam = 1;

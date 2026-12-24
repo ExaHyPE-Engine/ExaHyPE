@@ -234,19 +234,19 @@ class Husavik(DynamicRuptureScenario):
           return;
         }
 
-        constexpr double xPos[11] = {
+        static constexpr double xPos[11] = {
           -3.0, 0.5, 2.5, 5.0, 7.0, 11.,
           20., 28., 32., 60., 200.
         };
-        constexpr double rho[11] = {
+        static constexpr double rho[11] = {
           2.5, 2.5, 2.7, 2.8, 2.85, 2.95,
           2.95, 3.1, 3.15, 3.26, 3.33
         };
-        constexpr double cp[11] = {
+        static constexpr double cp[11] = {
           3.8, 3.8, 5.2, 6.5, 6.8, 7.0,
           7.09, 7.25, 7.4, 7.7, 8.0
         };
-        constexpr double cs[11] = {
+        static constexpr double cs[11] = {
           2.159073875530895,  2.159073875530895,
           2.95453198650129,   3.6931887112822785,
           3.8636406792357922, 3.9772659035820834,

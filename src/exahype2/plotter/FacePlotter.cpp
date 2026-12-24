@@ -2,7 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "FacePlotter.h"
 
-exahype2::plotter::FacePlotter::FacePlotter(std::string filename, std::vector<DataField> fields) :
+exahype2::plotter::FacePlotter::FacePlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields) :
   _filename(std::move(filename)),
   _fields(std::move(fields)) {
   ASSERTION(not _filename.empty());

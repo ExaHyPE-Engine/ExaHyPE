@@ -27,12 +27,12 @@ namespace exahype2::runner {
   class Runner;
 
   using ConfigurationEntries = std::vector<std::pair<std::string, std::string>>;
-  using ConfigurationSummary = std::vector<std::pair<std::string, ConfigurationEntries>>;
+  using ConfigurationSummary = std::vector<std::pair<std::string, exahype2::runner::ConfigurationEntries>>;
 } // namespace exahype2::runner
 
 /**
- * Entry points of the generated solver repository. Every rank calls every phase callback
- * collectively. Each callback reads the cell connectivity of the spacetree.
+ * Connects the runner to the generated solvers, whose statistics must not communicate because each rank reports a time
+ * step by its own clock.
  */
 struct exahype2::runner::SolverRepositoryCallbacks {
   std::function<std::string()> getCopyrightBanner{};
@@ -58,39 +58,34 @@ struct exahype2::runner::SolverRepositoryCallbacks {
 
   std::function<const std::vector<peano4::RefinementRequest>&()> getRefinementRequests{};
 
-  std::function<double()>           getMinTimeStamp{};
-  std::function<double()>           getMaxTimeStamp{};
-  std::function<std::uint64_t()>    getNumberOfSolverCells{};
-  std::function<std::uint64_t()>    getNumberOfCellDoFs{};
-  std::function<SolverStatistics()> getSolverStatistics{};
+  std::function<double()>                             getMinTimeStamp{};
+  std::function<double()>                             getMaxTimeStamp{};
+  std::function<std::uint64_t()>                      getNumberOfSolverCells{};
+  std::function<std::uint64_t()>                      getNumberOfCellDOFs{};
+  std::function<exahype2::runner::SolverStatistics()> getSolverStatistics{};
 
-  std::function<ConfigurationSummary()> getConfigurationSummary{};
+  std::function<exahype2::runner::ConfigurationSummary()> getConfigurationSummary{};
 };
 
-/**
- * Drives one simulation with the same steps on every rank. One allreduce at the end of each step
- * reduces the statistics, the values of the solvers and the rank of a non-critical assertion.
- * Every rank then takes the same decision on the next step.
- */
 class exahype2::runner::Runner final {
 public:
   enum class Step : int { CreateGrid = 0, AllocateMemory, InitGrid, PlotSolution, TimeStep, DynamicAMR };
 
   static int launch(
-    const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-    const tarch::la::Vector<DIMENSIONS, double>& domainSize,
-    const std::bitset<DIMENSIONS>&               periodicBoundaries,
-    const SolverRepositoryCallbacks&             callbacks,
-    int&                                         argc,
-    char**                                       argv
+    const tarch::la::Vector<DIMENSIONS, double>&       domainOffset,
+    const tarch::la::Vector<DIMENSIONS, double>&       domainSize,
+    const std::bitset<DIMENSIONS>&                     periodicBoundaries,
+    const exahype2::runner::SolverRepositoryCallbacks& callbacks,
+    int&                                               argc,
+    char**                                             argv
   );
 
   Runner(
-    tarch::la::Vector<DIMENSIONS, double> domainOffset,
-    tarch::la::Vector<DIMENSIONS, double> domainSize,
-    std::bitset<DIMENSIONS>               periodicBoundaries,
-    SolverRepositoryCallbacks             callbacks,
-    const Report::Writer&                 reportWriter = exahype2::runner::writeToLog
+    tarch::la::Vector<DIMENSIONS, double>       domainOffset,
+    tarch::la::Vector<DIMENSIONS, double>       domainSize,
+    std::bitset<DIMENSIONS>                     periodicBoundaries,
+    exahype2::runner::SolverRepositoryCallbacks callbacks,
+    const exahype2::runner::Report::Writer&     reportWriter = exahype2::runner::writeToLog
   );
 
   Runner(const Runner&)            = delete;
@@ -107,11 +102,11 @@ private:
   static constexpr int    MaximumInitialisationRounds     = 16;
 
   struct MeshUpdates {
-    int          regrids{0};
-    int          steps{0};
-    double       wallClock{0.0};
-    GridSnapshot before{};
-    GridSnapshot after{};
+    int                            regrids{0};
+    int                            steps{0};
+    double                         wallClock{0.0};
+    exahype2::runner::GridSnapshot before{};
+    exahype2::runner::GridSnapshot after{};
   };
 
   struct StepTime {
@@ -126,12 +121,12 @@ private:
   static std::string describeMeshUpdates(const MeshUpdates& updates);
   static std::string describeRepetitions(const std::string& phaseName, int count, int regrids);
 
-  tarch::la::Vector<DIMENSIONS, double> _domainOffset;
-  tarch::la::Vector<DIMENSIONS, double> _domainSize;
-  std::bitset<DIMENSIONS>               _periodicBoundaries;
-  SolverRepositoryCallbacks             _callbacks;
-  Report                                _report{};
-  Section                               _openSection{Section::None};
+  tarch::la::Vector<DIMENSIONS, double>       _domainOffset;
+  tarch::la::Vector<DIMENSIONS, double>       _domainSize;
+  std::bitset<DIMENSIONS>                     _periodicBoundaries;
+  exahype2::runner::SolverRepositoryCallbacks _callbacks;
+  exahype2::runner::Report                    _report{};
+  Section                                     _openSection{Section::None};
 
   tarch::instrumentation::Measurement _timeStepMeasurement{};
   tarch::instrumentation::Measurement _plotMeasurement{};
@@ -147,7 +142,6 @@ private:
   double _cellUpdates{0.0};
   double _dofUpdates{0.0};
   double _meshUpdateSecondsBeforeTimeLoop{0.0};
-  bool   _stoppedAfterNonCriticalAssertion{false};
 
   unsigned long _stepsSinceReport{0};
   double        _stepSecondsSinceReport{0.0};

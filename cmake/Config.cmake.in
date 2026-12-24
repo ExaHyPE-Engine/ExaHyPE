@@ -9,14 +9,49 @@ else()
   list(APPEND CMAKE_MODULE_PATH "@CMAKE_SOURCE_DIR@/cmake")
 endif()
 
+set(PEANO_CMAKE_C_COMPILER "@CMAKE_C_COMPILER@")
+set(PEANO_CMAKE_C_COMPILER_ID "@CMAKE_C_COMPILER_ID@")
+set(PEANO_CMAKE_C_COMPILER_VERSION "@CMAKE_C_COMPILER_VERSION@")
+set(PEANO_CMAKE_C_COMPILER_FRONTEND_VARIANT "@CMAKE_C_COMPILER_FRONTEND_VARIANT@")
+set(PEANO_CMAKE_CXX_COMPILER "@CMAKE_CXX_COMPILER@")
+set(PEANO_CMAKE_CXX_COMPILER_ID "@CMAKE_CXX_COMPILER_ID@")
+set(PEANO_CMAKE_CXX_COMPILER_VERSION "@CMAKE_CXX_COMPILER_VERSION@")
+set(PEANO_CMAKE_CXX_COMPILER_FRONTEND_VARIANT "@CMAKE_CXX_COMPILER_FRONTEND_VARIANT@")
+
+# A generated project must use the compilers that built the core.
+get_property(_peano_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
+foreach(_peano_language C CXX)
+  if(_peano_language IN_LIST _peano_languages)
+    set(_peano_built_with
+      "${PEANO_CMAKE_${_peano_language}_COMPILER_ID} ${PEANO_CMAKE_${_peano_language}_COMPILER_VERSION}")
+    set(_peano_project_uses
+      "${CMAKE_${_peano_language}_COMPILER_ID} ${CMAKE_${_peano_language}_COMPILER_VERSION}")
+    if(PEANO_CMAKE_${_peano_language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+      string(APPEND _peano_built_with " with the command line of MSVC")
+    endif()
+    if(CMAKE_${_peano_language}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+      string(APPEND _peano_project_uses " with the command line of MSVC")
+    endif()
+    if(NOT _peano_project_uses STREQUAL _peano_built_with)
+      message(FATAL_ERROR
+        "Peano was built with the ${_peano_language} compiler ${_peano_built_with} "
+        "(${PEANO_CMAKE_${_peano_language}_COMPILER}). This project uses ${_peano_project_uses} "
+        "(${CMAKE_${_peano_language}_COMPILER}). Build the project with the compiler of Peano, or "
+        "build Peano again with the compiler of the project")
+    endif()
+  endif()
+endforeach()
+
 include(CMakeFindDependencyMacro)
-include(CheckIPOSupported)
 include(PeanoEnableGPULanguage)
 include(PeanoTarget)
 include(PeanoHostDependencies)
+include(PeanoIPO)
 
-# Determine IPO support once because peano_add_target() reads the result.
-check_ipo_supported(RESULT IPO_SUPPORTED)
+# A generated project uses the link-time optimisation decision of the core build.
+set(IPO_SUPPORTED "@IPO_SUPPORTED@")
+set(PEANO_IPO_REASON [=[@PEANO_IPO_REASON@]=])
+peano_report_ipo()
 
 set(PEANO_WITH_FPE "@PEANO_WITH_FPE@")
 set(PEANO_WITH_HDF5 "@PEANO_WITH_HDF5@")
@@ -33,8 +68,6 @@ set(PEANO_WITH_SIMDLEN "@PEANO_WITH_SIMDLEN@")
 set(PEANO_CMAKE_GENERATOR "@CMAKE_GENERATOR@")
 set(PEANO_CMAKE_GENERATOR_PLATFORM "@CMAKE_GENERATOR_PLATFORM@")
 set(PEANO_CMAKE_GENERATOR_TOOLSET "@CMAKE_GENERATOR_TOOLSET@")
-set(PEANO_CMAKE_C_COMPILER "@CMAKE_C_COMPILER@")
-set(PEANO_CMAKE_CXX_COMPILER "@CMAKE_CXX_COMPILER@")
 set(PEANO_ACPP_TARGETS "@ACPP_TARGETS@")
 set(PEANO_ACPP_DEBUG_LEVEL "@ACPP_DEBUG_LEVEL@")
 set(PEANO_ACPP_COMPILER_FEATURE_PROFILE "@ACPP_COMPILER_FEATURE_PROFILE@")

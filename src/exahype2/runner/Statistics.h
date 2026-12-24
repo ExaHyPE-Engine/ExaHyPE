@@ -15,24 +15,29 @@ namespace exahype2::runner {
   class GlobalStatistics;
   struct GridSnapshot;
 
-  using SolverStatistics = std::vector<std::pair<std::string, std::vector<SolverStatistic>>>;
+  using SolverStatistics = std::vector<std::pair<std::string, std::vector<exahype2::runner::SolverStatistic>>>;
 
-  INLINE_METHOD SolverStatistic makeValueStatistic(const char* label, double value);
-  INLINE_METHOD SolverStatistic makeRangeStatistic(const char* label, double minimum, double maximum);
-  INLINE_METHOD SolverStatistic makeCountStatistic(const char* label, long value);
+  INLINE_METHOD exahype2::runner::SolverStatistic makeValueStatistic(const char* label, double value);
+  INLINE_METHOD exahype2::runner::SolverStatistic makeRangeStatistic(const char* label, double minimum, double maximum);
+  INLINE_METHOD exahype2::runner::SolverStatistic makeCountStatistic(const char* label, long value);
 
   template <typename Solver, typename AppendAdditionalStatistics>
-  INLINE_METHOD std::pair<std::string, std::vector<SolverStatistic>> makeSolverStatistics(
+  INLINE_METHOD std::pair<std::string, std::vector<exahype2::runner::SolverStatistic>> makeSolverStatistics(
     const char*                       solverName,
     const Solver&                     solver,
     const AppendAdditionalStatistics& appendAdditionalStatistics
   );
 
-  GlobalStatistics& getGlobalStatistics();
+  exahype2::runner::GlobalStatistics& getGlobalStatistics();
 
-  GridSnapshot collectGridSnapshot();
-  LabelledValues describeGridTransition(const GridSnapshot& before, const GridSnapshot& after);
-  std::vector<LabelledValues> describeGridPhasesOfAllRanks(
+  exahype2::runner::GridSnapshot collectGridSnapshot();
+
+  exahype2::runner::LabelledValues describeGridTransition(
+    const exahype2::runner::GridSnapshot& before,
+    const exahype2::runner::GridSnapshot& after
+  );
+
+  std::vector<exahype2::runner::LabelledValues> describeGridPhasesOfAllRanks(
     const std::vector<peano4::GridPhaseTimes::Durations>& durationsOfStepKinds
   );
 } // namespace exahype2::runner
@@ -58,7 +63,7 @@ public:
   GlobalStatistics() = default;
 
   void setLocalSolverBytes(std::size_t hostBytes, std::size_t deviceBytes);
-  void setLocalCellUpdates(std::uint64_t solverCells, std::uint64_t cellDoFs);
+  void setLocalCellUpdates(std::uint64_t solverCells, std::uint64_t cellDOFs);
   void addLocalValuesToGlobalReduction(tarch::mpi::ReductionRecord& record, bool refreshMemory);
   void readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record);
 
@@ -77,7 +82,7 @@ public:
   [[nodiscard]] std::uint64_t getGlobalSolverHostBytes() const;
   [[nodiscard]] std::uint64_t getGlobalSolverDeviceBytes() const;
   [[nodiscard]] std::uint64_t getGlobalNumberOfSolverCells() const;
-  [[nodiscard]] std::uint64_t getGlobalNumberOfCellDoFs() const;
+  [[nodiscard]] std::uint64_t getGlobalNumberOfCellDOFs() const;
   [[nodiscard]] std::uint64_t getGlobalProcessMemoryUsageInBytes() const;
   [[nodiscard]] std::uint64_t getGlobalTotalMemoryInBytes() const;
   [[nodiscard]] std::uint64_t getGlobalAvailableMemoryInBytes() const;
@@ -97,7 +102,7 @@ private:
   std::uint64_t                         _localSolverHostBytes{0};
   std::uint64_t                         _localSolverDeviceBytes{0};
   std::uint64_t                         _localSolverCells{0};
-  std::uint64_t                         _localCellDoFs{0};
+  std::uint64_t                         _localCellDOFs{0};
   int                                   _firstSumSlot{0};
   int                                   _firstMinimumSlot{0};
   int                                   _firstMaximumSlot{0};
@@ -117,7 +122,7 @@ private:
   std::uint64_t _globalSolverHostBytes{0};
   std::uint64_t _globalSolverDeviceBytes{0};
   std::uint64_t _globalNumberOfSolverCells{0};
-  std::uint64_t _globalNumberOfCellDoFs{0};
+  std::uint64_t _globalNumberOfCellDOFs{0};
   std::uint64_t _globalProcessMemoryUsageInBytes{0};
   std::uint64_t _globalTotalMemoryInBytes{0};
   std::uint64_t _globalAvailableMemoryInBytes{0};

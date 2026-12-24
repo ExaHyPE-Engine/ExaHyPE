@@ -29,11 +29,6 @@ if(TARGET PeanoOptions)
     # cannot optimise.
     list(APPEND OFFLOADING_COMPILE_FLAGS -Rpass-missed=openmp-opt -Rpass-analysis=openmp-opt)
 
-  elseif(${CMAKE_CXX_COMPILER_ID} MATCHES "GNU")
-    message(FATAL_ERROR
-      "PEANO_WITH_GPU_BACKEND=ompt does not support the GNU compiler; use Clang, NVHPC or Intel."
-    )
-
   elseif(${CMAKE_CXX_COMPILER_ID} MATCHES "NVHPC|PGI")
     if(PEANO_WITH_GPU_VENDOR STREQUAL "nvidia")
       string(REPLACE "sm_" "cc" NVHPC_ARCH "${PEANO_WITH_GPU_ARCH}")
@@ -49,9 +44,9 @@ if(TARGET PeanoOptions)
 
   if(NOT OFFLOADING_FLAGS)
     message(FATAL_ERROR
-      "PEANO_WITH_GPU_BACKEND=ompt cannot offload with ${CMAKE_CXX_COMPILER_ID} to "
-      "PEANO_WITH_GPU_ARCH=${PEANO_WITH_GPU_ARCH}. Offload is supported for Clang with sm_*, gfx* "
-      "or spir64, for NVHPC with sm_*, and for Intel with spir64."
+      "Cannot offload with PEANO_WITH_GPU_BACKEND=ompt and ${CMAKE_CXX_COMPILER_ID} to "
+      "PEANO_WITH_GPU_ARCH=${PEANO_WITH_GPU_ARCH}. Use Clang with sm_*, gfx* or spir64, NVHPC with "
+      "sm_* or Intel with spir64"
     )
   endif()
 

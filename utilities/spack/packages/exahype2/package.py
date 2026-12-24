@@ -28,6 +28,7 @@ class Exahype2(CMakePackage, CudaPackage):
     variant("hdf5", default=True, description="Build with HDF5 support")
     variant("netcdf", default=True, description="Build with NetCDF support")
 
+    depends_on("cmake@3.31:", type="build")
     depends_on("python")
     depends_on("py-pip")
 

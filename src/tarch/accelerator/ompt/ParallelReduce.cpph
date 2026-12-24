@@ -20,14 +20,14 @@ namespace tarch::accelerator {
    */
   template <typename Reducer>
   INLINE_METHOD void reduceOverTeam(
-    const OmptTeam&                   team,
-    const typename Reducer::ValueType threadValue,
-    const Reducer                     reducer
+    const tarch::accelerator::OMPTTeam& team,
+    const typename Reducer::ValueType   threadValue,
+    const Reducer                       reducer
   ) {
     using ValueType = typename Reducer::ValueType;
     static_assert(
-      sizeof(ValueType) * OmptThreadsPerTeam <= TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
     ValueType* const partials      = reinterpret_cast<ValueType*>(team.scratch);
     partials[omp_get_thread_num()] = threadValue;
@@ -45,12 +45,12 @@ namespace tarch::accelerator {
 
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const Range&                     range,
-    const Functor                    functor,
-    const Max<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::Range&                     range,
+    const Functor                                        functor,
+    const tarch::accelerator::Max<T>                     reducer
   ) {
-    T partial = Max<T>::identity();
+    T partial = tarch::accelerator::Max<T>::identity();
 #pragma omp for nowait
     for (int i = 0; i < range.n; ++i) {
       functor(i, partial);
@@ -64,12 +64,12 @@ namespace tarch::accelerator {
   }
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const Range&                     range,
-    const Functor                    functor,
-    const Min<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::Range&                     range,
+    const Functor                                        functor,
+    const tarch::accelerator::Min<T>                     reducer
   ) {
-    T partial = Min<T>::identity();
+    T partial = tarch::accelerator::Min<T>::identity();
 #pragma omp for nowait
     for (int i = 0; i < range.n; ++i) {
       functor(i, partial);
@@ -83,12 +83,12 @@ namespace tarch::accelerator {
   }
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const Range&                     range,
-    const Functor                    functor,
-    const Sum<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::Range&                     range,
+    const Functor                                        functor,
+    const tarch::accelerator::Sum<T>                     reducer
   ) {
-    T partial = Sum<T>::identity();
+    T partial = tarch::accelerator::Sum<T>::identity();
 #pragma omp for nowait
     for (int i = 0; i < range.n; ++i) {
       functor(i, partial);
@@ -100,17 +100,17 @@ namespace tarch::accelerator {
   }
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
-    const OmptTeam&  team,
-    const Range&     range,
-    const Functor    functor,
-    const Custom<Op> reducer
+    const tarch::accelerator::OMPTTeam&  team,
+    const tarch::accelerator::Range&     range,
+    const Functor                        functor,
+    const tarch::accelerator::Custom<Op> reducer
   ) {
     using ValueType = typename Op::ValueType;
     static_assert(
-      sizeof(ValueType) * OmptThreadsPerTeam <= TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
-    ValueType partial = Custom<Op>::identity();
+    ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for nowait
     for (int i = 0; i < range.n; ++i) {
       functor(i, partial);
@@ -120,23 +120,23 @@ namespace tarch::accelerator {
 #pragma omp barrier
 #pragma omp master
     {
-      ValueType teamValue = Custom<Op>::identity();
+      ValueType teamValue = tarch::accelerator::Custom<Op>::identity();
       for (int thread = 0; thread < omp_get_num_threads(); thread++) {
-        teamValue = Custom<Op>::combine(teamValue, partials[thread]);
+        teamValue = tarch::accelerator::Custom<Op>::combine(teamValue, partials[thread]);
       }
-      reducer.target = Custom<Op>::combine(reducer.target, teamValue);
+      reducer.target = tarch::accelerator::Custom<Op>::combine(reducer.target, teamValue);
     }
 #pragma omp barrier
   }
 
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const RangeMD<2>&                range,
-    const Functor                    functor,
-    const Max<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::RangeMD<2>&                range,
+    const Functor                                        functor,
+    const tarch::accelerator::Max<T>                     reducer
   ) {
-    T partial = Max<T>::identity();
+    T partial = tarch::accelerator::Max<T>::identity();
 #pragma omp for collapse(2) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -152,12 +152,12 @@ namespace tarch::accelerator {
   }
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const RangeMD<2>&                range,
-    const Functor                    functor,
-    const Min<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::RangeMD<2>&                range,
+    const Functor                                        functor,
+    const tarch::accelerator::Min<T>                     reducer
   ) {
-    T partial = Min<T>::identity();
+    T partial = tarch::accelerator::Min<T>::identity();
 #pragma omp for collapse(2) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -173,12 +173,12 @@ namespace tarch::accelerator {
   }
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const RangeMD<2>&                range,
-    const Functor                    functor,
-    const Sum<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::RangeMD<2>&                range,
+    const Functor                                        functor,
+    const tarch::accelerator::Sum<T>                     reducer
   ) {
-    T partial = Sum<T>::identity();
+    T partial = tarch::accelerator::Sum<T>::identity();
 #pragma omp for collapse(2) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -192,17 +192,17 @@ namespace tarch::accelerator {
   }
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
-    const OmptTeam&   team,
-    const RangeMD<2>& range,
-    const Functor     functor,
-    const Custom<Op>  reducer
+    const tarch::accelerator::OMPTTeam&   team,
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Custom<Op>  reducer
   ) {
     using ValueType = typename Op::ValueType;
     static_assert(
-      sizeof(ValueType) * OmptThreadsPerTeam <= TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
-    ValueType partial = Custom<Op>::identity();
+    ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for collapse(2) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -214,23 +214,23 @@ namespace tarch::accelerator {
 #pragma omp barrier
 #pragma omp master
     {
-      ValueType teamValue = Custom<Op>::identity();
+      ValueType teamValue = tarch::accelerator::Custom<Op>::identity();
       for (int thread = 0; thread < omp_get_num_threads(); thread++) {
-        teamValue = Custom<Op>::combine(teamValue, partials[thread]);
+        teamValue = tarch::accelerator::Custom<Op>::combine(teamValue, partials[thread]);
       }
-      reducer.target = Custom<Op>::combine(reducer.target, teamValue);
+      reducer.target = tarch::accelerator::Custom<Op>::combine(reducer.target, teamValue);
     }
 #pragma omp barrier
   }
 
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const RangeMD<3>&                range,
-    const Functor                    functor,
-    const Max<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::RangeMD<3>&                range,
+    const Functor                                        functor,
+    const tarch::accelerator::Max<T>                     reducer
   ) {
-    T partial = Max<T>::identity();
+    T partial = tarch::accelerator::Max<T>::identity();
 #pragma omp for collapse(3) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -248,12 +248,12 @@ namespace tarch::accelerator {
   }
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const RangeMD<3>&                range,
-    const Functor                    functor,
-    const Min<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::RangeMD<3>&                range,
+    const Functor                                        functor,
+    const tarch::accelerator::Min<T>                     reducer
   ) {
-    T partial = Min<T>::identity();
+    T partial = tarch::accelerator::Min<T>::identity();
 #pragma omp for collapse(3) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -271,12 +271,12 @@ namespace tarch::accelerator {
   }
   template <typename T, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const OmptTeam& team,
-    const RangeMD<3>&                range,
-    const Functor                    functor,
-    const Sum<T>                     reducer
+    [[maybe_unused]] const tarch::accelerator::OMPTTeam& team,
+    const tarch::accelerator::RangeMD<3>&                range,
+    const Functor                                        functor,
+    const tarch::accelerator::Sum<T>                     reducer
   ) {
-    T partial = Sum<T>::identity();
+    T partial = tarch::accelerator::Sum<T>::identity();
 #pragma omp for collapse(3) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -292,17 +292,17 @@ namespace tarch::accelerator {
   }
   template <typename Op, typename Functor>
   INLINE_METHOD void parallelReduce(
-    const OmptTeam&   team,
-    const RangeMD<3>& range,
-    const Functor     functor,
-    const Custom<Op>  reducer
+    const tarch::accelerator::OMPTTeam&   team,
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Custom<Op>  reducer
   ) {
     using ValueType = typename Op::ValueType;
     static_assert(
-      sizeof(ValueType) * OmptThreadsPerTeam <= TeamScratchBytes,
-      "The scratch memory of a team needs room for one reduction value per thread."
+      sizeof(ValueType) * tarch::accelerator::OMPTThreadsPerTeam <= tarch::accelerator::TeamScratchBytes,
+      "The scratch memory of a team needs room for one reduction value per thread"
     );
-    ValueType partial = Custom<Op>::identity();
+    ValueType partial = tarch::accelerator::Custom<Op>::identity();
 #pragma omp for collapse(3) nowait
     for (int x = 0; x < range.n[0]; ++x) {
       for (int y = 0; y < range.n[1]; ++y) {
@@ -316,88 +316,109 @@ namespace tarch::accelerator {
 #pragma omp barrier
 #pragma omp master
     {
-      ValueType teamValue = Custom<Op>::identity();
+      ValueType teamValue = tarch::accelerator::Custom<Op>::identity();
       for (int thread = 0; thread < omp_get_num_threads(); thread++) {
-        teamValue = Custom<Op>::combine(teamValue, partials[thread]);
+        teamValue = tarch::accelerator::Custom<Op>::combine(teamValue, partials[thread]);
       }
-      reducer.target = Custom<Op>::combine(reducer.target, teamValue);
+      reducer.target = tarch::accelerator::Custom<Op>::combine(reducer.target, teamValue);
     }
 #pragma omp barrier
   }
   TARGET_DECLARE_END
 
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const Range& range, const Functor functor, const Max<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::Range& range,
+    const Functor                    functor,
+    const tarch::accelerator::Max<T> reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
     }
-    T         accumulator   = Max<T>::identity();
+    T         accumulator   = tarch::accelerator::Max<T>::identity();
     const int device        = tarch::accelerator::getCurrentDevice();
     const int numberOfItems = range.n;
 #pragma omp target teams distribute parallel for reduction(max : accumulator) firstprivate(functor) device(device)
     for (int i = 0; i < numberOfItems; ++i) {
       functor(i, accumulator);
     }
-    reducer.target = Max<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Max<T>::combine(reducer.target, accumulator);
   }
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const Range& range, const Functor functor, const Min<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::Range& range,
+    const Functor                    functor,
+    const tarch::accelerator::Min<T> reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
     }
-    T         accumulator   = Min<T>::identity();
+    T         accumulator   = tarch::accelerator::Min<T>::identity();
     const int device        = tarch::accelerator::getCurrentDevice();
     const int numberOfItems = range.n;
 #pragma omp target teams distribute parallel for reduction(min : accumulator) firstprivate(functor) device(device)
     for (int i = 0; i < numberOfItems; ++i) {
       functor(i, accumulator);
     }
-    reducer.target = Min<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Min<T>::combine(reducer.target, accumulator);
   }
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const Range& range, const Functor functor, const Sum<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::Range& range,
+    const Functor                    functor,
+    const tarch::accelerator::Sum<T> reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
     }
-    T         accumulator   = Sum<T>::identity();
+    T         accumulator   = tarch::accelerator::Sum<T>::identity();
     const int device        = tarch::accelerator::getCurrentDevice();
     const int numberOfItems = range.n;
 #pragma omp target teams distribute parallel for reduction(+ : accumulator) firstprivate(functor) device(device)
     for (int i = 0; i < numberOfItems; ++i) {
       functor(i, accumulator);
     }
-    reducer.target = Sum<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Sum<T>::combine(reducer.target, accumulator);
   }
   template <typename Op, typename Functor>
-  INLINE_METHOD void parallelReduce(const Range& range, const Functor functor, const Custom<Op> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::Range&     range,
+    const Functor                        functor,
+    const tarch::accelerator::Custom<Op> reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
     }
-    using PaddedValue = PaddedReductionValue<Op>;
-#pragma omp declare reduction(custom:PaddedValue : omp_out.value = Custom<Op>::combine(omp_out.value, omp_in.value)) \
-  initializer(omp_priv = PaddedValue{Custom<Op>::identity()})
-    PaddedValue accumulator{Custom<Op>::identity()};
+    using PaddedValue = tarch::accelerator::PaddedReductionValue<Op>;
+#pragma omp declare reduction( \
+    custom:PaddedValue : omp_out.value = tarch::accelerator::Custom<Op>::combine(omp_out.value, omp_in.value) \
+) initializer(omp_priv = PaddedValue{tarch::accelerator::Custom<Op>::identity()})
+    PaddedValue accumulator{tarch::accelerator::Custom<Op>::identity()};
     const int   device        = tarch::accelerator::getCurrentDevice();
     const int   numberOfItems = range.n;
 #pragma omp target teams distribute parallel for reduction(custom : accumulator) firstprivate(functor) device(device)
     for (int i = 0; i < numberOfItems; ++i) {
       functor(i, accumulator.value);
     }
-    reducer.target = Custom<Op>::combine(reducer.target, accumulator.value);
+    reducer.target = tarch::accelerator::Custom<Op>::combine(reducer.target, accumulator.value);
   }
 
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<2>& range, const Functor functor, const Max<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Max<T>      reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     if (range.n[0] <= 0 or range.n[1] <= 0) {
       return;
     }
-    T         accumulator = Max<T>::identity();
+    T         accumulator = tarch::accelerator::Max<T>::identity();
     const int device      = tarch::accelerator::getCurrentDevice();
     const int extentX     = range.n[0];
     const int extentY     = range.n[1];
@@ -408,16 +429,20 @@ namespace tarch::accelerator {
         functor(x, y, accumulator);
       }
     }
-    reducer.target = Max<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Max<T>::combine(reducer.target, accumulator);
   }
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<2>& range, const Functor functor, const Min<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Min<T>      reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     if (range.n[0] <= 0 or range.n[1] <= 0) {
       return;
     }
-    T         accumulator = Min<T>::identity();
+    T         accumulator = tarch::accelerator::Min<T>::identity();
     const int device      = tarch::accelerator::getCurrentDevice();
     const int extentX     = range.n[0];
     const int extentY     = range.n[1];
@@ -428,16 +453,20 @@ namespace tarch::accelerator {
         functor(x, y, accumulator);
       }
     }
-    reducer.target = Min<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Min<T>::combine(reducer.target, accumulator);
   }
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<2>& range, const Functor functor, const Sum<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Sum<T>      reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     if (range.n[0] <= 0 or range.n[1] <= 0) {
       return;
     }
-    T         accumulator = Sum<T>::identity();
+    T         accumulator = tarch::accelerator::Sum<T>::identity();
     const int device      = tarch::accelerator::getCurrentDevice();
     const int extentX     = range.n[0];
     const int extentY     = range.n[1];
@@ -448,18 +477,22 @@ namespace tarch::accelerator {
         functor(x, y, accumulator);
       }
     }
-    reducer.target = Sum<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Sum<T>::combine(reducer.target, accumulator);
   }
   template <typename Op, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<2>& range, const Functor functor, const Custom<Op> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Custom<Op>  reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     if (range.n[0] <= 0 or range.n[1] <= 0) {
       return;
     }
     const int extentY = range.n[1];
-    parallelReduce(
-      Range(range.n[0] * range.n[1]),
+    tarch::accelerator::parallelReduce(
+      tarch::accelerator::Range(range.n[0] * range.n[1]),
       [=](const int index, typename Op::ValueType& accumulator) {
         functor(index / extentY, index % extentY, accumulator);
       },
@@ -468,14 +501,18 @@ namespace tarch::accelerator {
   }
 
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<3>& range, const Functor functor, const Max<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Max<T>      reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
     if (range.n[0] <= 0 or range.n[1] <= 0 or range.n[2] <= 0) {
       return;
     }
-    T         accumulator = Max<T>::identity();
+    T         accumulator = tarch::accelerator::Max<T>::identity();
     const int device      = tarch::accelerator::getCurrentDevice();
     const int extentX     = range.n[0];
     const int extentY     = range.n[1];
@@ -489,17 +526,21 @@ namespace tarch::accelerator {
         }
       }
     }
-    reducer.target = Max<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Max<T>::combine(reducer.target, accumulator);
   }
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<3>& range, const Functor functor, const Min<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Min<T>      reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
     if (range.n[0] <= 0 or range.n[1] <= 0 or range.n[2] <= 0) {
       return;
     }
-    T         accumulator = Min<T>::identity();
+    T         accumulator = tarch::accelerator::Min<T>::identity();
     const int device      = tarch::accelerator::getCurrentDevice();
     const int extentX     = range.n[0];
     const int extentY     = range.n[1];
@@ -513,17 +554,21 @@ namespace tarch::accelerator {
         }
       }
     }
-    reducer.target = Min<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Min<T>::combine(reducer.target, accumulator);
   }
   template <typename T, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<3>& range, const Functor functor, const Sum<T> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Sum<T>      reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
     if (range.n[0] <= 0 or range.n[1] <= 0 or range.n[2] <= 0) {
       return;
     }
-    T         accumulator = Sum<T>::identity();
+    T         accumulator = tarch::accelerator::Sum<T>::identity();
     const int device      = tarch::accelerator::getCurrentDevice();
     const int extentX     = range.n[0];
     const int extentY     = range.n[1];
@@ -537,10 +582,14 @@ namespace tarch::accelerator {
         }
       }
     }
-    reducer.target = Sum<T>::combine(reducer.target, accumulator);
+    reducer.target = tarch::accelerator::Sum<T>::combine(reducer.target, accumulator);
   }
   template <typename Op, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<3>& range, const Functor functor, const Custom<Op> reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const tarch::accelerator::Custom<Op>  reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
@@ -549,8 +598,8 @@ namespace tarch::accelerator {
     }
     const int extentY = range.n[1];
     const int extentZ = range.n[2];
-    parallelReduce(
-      Range(range.n[0] * range.n[1] * range.n[2]),
+    tarch::accelerator::parallelReduce(
+      tarch::accelerator::Range(range.n[0] * range.n[1] * range.n[2]),
       [=](const int index, typename Op::ValueType& accumulator) {
         functor(index / (extentY * extentZ), (index / extentZ) % extentY, index % extentZ, accumulator);
       },
@@ -566,7 +615,7 @@ namespace tarch::accelerator {
 #else
   INLINE_METHOD
 #endif
-    void parallelReduce(const TeamRange& range, const Functor functor, const Reducer reducer) {
+    void parallelReduce(const tarch::accelerator::TeamRange& range, const Functor functor, const Reducer reducer) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -583,8 +632,8 @@ namespace tarch::accelerator {
   firstprivate(functor) device(device)
     {
 #if defined(__INTEL_LLVM_COMPILER)
-      alignas(PEANO_WITH_ALIGNMENT) unsigned char teamScratch[TeamScratchBytes];
-      int                                         teamVotes[OmptThreadsPerTeam];
+      alignas(PEANO_WITH_ALIGNMENT) unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
+      int                                         teamVotes[tarch::accelerator::OMPTThreadsPerTeam];
       ValueType                                   teamAccumulator = Reducer::identity();
 #endif
 #pragma omp parallel num_threads(threads)
@@ -592,8 +641,8 @@ namespace tarch::accelerator {
 #if not defined(__INTEL_LLVM_COMPILER)
         // A static of a class type with default member initialisers needs an initialisation at run
         // time. teamAccumulatorBytes therefore stores the accumulator of the team as raw bytes.
-        alignas(PEANO_WITH_ALIGNMENT) static unsigned char teamScratch[TeamScratchBytes];
-        static int                                         teamVotes[OmptThreadsPerTeam];
+        alignas(PEANO_WITH_ALIGNMENT) static unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
+        static int                                         teamVotes[tarch::accelerator::OMPTThreadsPerTeam];
         alignas(ValueType) static unsigned char            teamAccumulatorBytes[sizeof(ValueType)];
 #pragma omp allocate(teamScratch, teamVotes, teamAccumulatorBytes) allocator(omp_pteam_mem_alloc)
         ValueType& teamAccumulator = *std::launder(reinterpret_cast<ValueType*>(teamAccumulatorBytes));
@@ -603,7 +652,7 @@ namespace tarch::accelerator {
             teamAccumulator = Reducer::identity();
           }
 #pragma omp barrier
-          functor(team, tarch::accelerator::OmptTeam{teamScratch, teamVotes}, teamAccumulator);
+          functor(team, tarch::accelerator::OMPTTeam{teamScratch, teamVotes}, teamAccumulator);
 #pragma omp barrier
           if (omp_get_thread_num() == 0) {
             teamResults[team] = teamAccumulator;
