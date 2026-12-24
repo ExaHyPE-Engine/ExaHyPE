@@ -1,6 +1,6 @@
 #!/bin/bash
 # Frees disk space and adds swap space on a Linux runner, so the images and the builds fit on it.
-# Usage: bash .github/scripts/prepare-linux.sh
+# Usage: bash .github/scripts/prepare-linux-runner.sh
 
 set -euo pipefail
 

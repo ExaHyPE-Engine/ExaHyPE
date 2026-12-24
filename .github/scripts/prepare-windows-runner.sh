@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the build tools, Intel MPI, libraries and Python packages of the CI jobs on a Windows runner, because these jobs run outside our images.
-# Usage: bash .github/scripts/prepare-windows.sh
+# Usage: bash .github/scripts/prepare-windows-runner.sh
 
 set -euo pipefail
 

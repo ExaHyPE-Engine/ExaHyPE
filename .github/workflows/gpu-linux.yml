@@ -1,4 +1,4 @@
-name: GPU
+name: GPU Linux
 
 on:
   workflow_call:
@@ -24,7 +24,7 @@ permissions:
   packages: read
 
 jobs:
-  Toolchains:
+  GPU-Linux:
     name: ${{ matrix.toolchain.name }} ${{ matrix.mode }}
     strategy:
       fail-fast: false
@@ -47,7 +47,8 @@ jobs:
         mode: [Release, Debug, Asserts]
     uses: ./.github/workflows/toolchain.yml
     with:
-      workflow: GPU
+      workflow: GPU Linux
+      platform: linux
       name: ${{ matrix.toolchain.name }}
       runner: ubuntu-24.04
       image: ${{ inputs[matrix.toolchain.image] }}

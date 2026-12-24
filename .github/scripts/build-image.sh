@@ -19,7 +19,7 @@ elif [ $? -ne 2 ]; then
   exit 1
 else
   echo "Building the image ${Reference}"
-  bash "${Scripts}/prepare-linux.sh"
+  bash "${Scripts}/prepare-linux-runner.sh"
   # Pulls the parent images with retries because a registry error during the build would stop it at once.
   while read -r Parent; do
     if [[ "${Parent}" == "\${IMAGE_PREFIX}/"* ]]; then
