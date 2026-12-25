@@ -185,39 +185,51 @@ jobs:
           key: ${{ steps.key.outputs.key }}
       - run: bash .github/scripts/retry.sh git lfs fetch
 
-  CPU:
-    name: CPU
-    needs: [Image-Tags, AMD-Image, ARM-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image, LFS-Cache]
+  CPU-Linux:
+    name: CPU Linux
+    needs: [Image-Tags, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image, LFS-Cache]
     if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/cpu.yml
+    uses: ./.github/workflows/cpu-linux.yml
     with:
       amd: ${{ needs.Image-Tags.outputs.amd }}
-      arm: ${{ needs.Image-Tags.outputs.arm }}
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
       intel: ${{ needs.Image-Tags.outputs.intel }}
       llvm: ${{ needs.Image-Tags.outputs.llvm }}
       nvidia: ${{ needs.Image-Tags.outputs.nvidia }}
       lfs-key: ${{ needs.LFS-Cache.outputs.key }}
 
-  GPU:
-    name: GPU
+  CPU-Linux-ARM:
+    name: CPU Linux ARM
+    needs: [Image-Tags, ARM-Image, LFS-Cache]
+    if: ${{ !cancelled() && !failure() }}
+    uses: ./.github/workflows/cpu-linux-arm.yml
+    with:
+      arm: ${{ needs.Image-Tags.outputs.arm }}
+      lfs-key: ${{ needs.LFS-Cache.outputs.key }}
+
+  # CPU-macOS:
+  #   name: CPU macOS
+  #   needs: LFS-Cache
+  #   uses: ./.github/workflows/cpu-macos.yml
+  #   with:
+  #     lfs-key: ${{ needs.LFS-Cache.outputs.key }}
+
+  CPU-Windows:
+    name: CPU Windows
+    needs: LFS-Cache
+    uses: ./.github/workflows/cpu-windows.yml
+    with:
+      lfs-key: ${{ needs.LFS-Cache.outputs.key }}
+
+  GPU-Linux:
+    name: GPU Linux
     needs: [Image-Tags, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, LFS-Cache]
     if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/gpu.yml
+    uses: ./.github/workflows/gpu-linux.yml
     with:
       amd: ${{ needs.Image-Tags.outputs.amd }}
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
       intel: ${{ needs.Image-Tags.outputs.intel }}
-      llvm: ${{ needs.Image-Tags.outputs.llvm }}
-      lfs-key: ${{ needs.LFS-Cache.outputs.key }}
-
-  Sanitizers:
-    name: Sanitizers
-    needs: [Image-Tags, GCC-Image, LLVM-Image, LFS-Cache]
-    if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/sanitizers.yml
-    with:
-      gcc: ${{ needs.Image-Tags.outputs.gcc }}
       llvm: ${{ needs.Image-Tags.outputs.llvm }}
       lfs-key: ${{ needs.LFS-Cache.outputs.key }}
 
@@ -230,38 +242,60 @@ jobs:
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
 
   # Fails whenever a group did not succeed, because GitHub counts the jobs that it skips after a failed image build as a success.
-  CPU-Result:
-    name: CPU Result
-    needs: CPU
-    if: ${{ always() && needs.CPU.result != 'success' }}
+  CPU-Linux-Result:
+    name: CPU Linux Result
+    needs: CPU-Linux
+    if: ${{ always() && needs.CPU-Linux.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/report-result.sh "CPU" "${RESULT}"
+      - run: bash .github/scripts/report-result.sh "CPU Linux" "${RESULT}"
         env:
-          RESULT: ${{ needs.CPU.result }}
+          RESULT: ${{ needs.CPU-Linux.result }}
 
-  GPU-Result:
-    name: GPU Result
-    needs: GPU
-    if: ${{ always() && needs.GPU.result != 'success' }}
+  CPU-Linux-ARM-Result:
+    name: CPU Linux ARM Result
+    needs: CPU-Linux-ARM
+    if: ${{ always() && needs.CPU-Linux-ARM.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/report-result.sh "GPU" "${RESULT}"
+      - run: bash .github/scripts/report-result.sh "CPU Linux ARM" "${RESULT}"
         env:
-          RESULT: ${{ needs.GPU.result }}
+          RESULT: ${{ needs.CPU-Linux-ARM.result }}
 
-  Sanitizers-Result:
-    name: Sanitizers Result
-    needs: Sanitizers
-    if: ${{ always() && needs.Sanitizers.result != 'success' }}
+  # CPU-macOS-Result:
+  #   name: CPU macOS Result
+  #   needs: CPU-macOS
+  #   if: ${{ always() && needs.CPU-macOS.result != 'success' }}
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - run: bash .github/scripts/report-result.sh "CPU macOS" "${RESULT}"
+  #       env:
+  #         RESULT: ${{ needs.CPU-macOS.result }}
+
+  CPU-Windows-Result:
+    name: CPU Windows Result
+    needs: CPU-Windows
+    if: ${{ always() && needs.CPU-Windows.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: bash .github/scripts/report-result.sh "Sanitizers" "${RESULT}"
+      - run: bash .github/scripts/report-result.sh "CPU Windows" "${RESULT}"
         env:
-          RESULT: ${{ needs.Sanitizers.result }}
+          RESULT: ${{ needs.CPU-Windows.result }}
+
+  GPU-Linux-Result:
+    name: GPU Linux Result
+    needs: GPU-Linux
+    if: ${{ always() && needs.GPU-Linux.result != 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "GPU Linux" "${RESULT}"
+        env:
+          RESULT: ${{ needs.GPU-Linux.result }}
 
   Static-Checks-Result:
     name: Static Checks Result
