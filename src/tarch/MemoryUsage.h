@@ -14,9 +14,9 @@ namespace tarch {
   template <typename Element>
   INLINE_METHOD std::size_t getAllocatedBytesOf(const std::vector<Element>& elements);
 
-  std::string toString(MemoryUsageFormat format);
-  INLINE_METHOD constexpr MemoryUsageFormat chooseMemoryUsageFormat(unsigned long long bytes) noexcept;
-  double convertMemorySize(unsigned long long bytes, MemoryUsageFormat format);
+  std::string toString(tarch::MemoryUsageFormat format);
+  INLINE_METHOD constexpr tarch::MemoryUsageFormat chooseMemoryUsageFormat(unsigned long long bytes) noexcept;
+  double convertMemorySize(unsigned long long bytes, tarch::MemoryUsageFormat format);
 
   std::uint64_t getMemoryUsageInBytes();
   std::uint64_t getTotalMemoryInBytes();

@@ -62,7 +62,7 @@ class Makefile(object):
     def _append_unique(self, key, value, force=False):
         if value in self.d[key] and not force:
             log.warning(
-                "The Makefile skips the duplicate %s entry %s.",
+                "The Makefile skips the duplicate %s entry %s",
                 key,
                 value,
             )
@@ -102,7 +102,7 @@ class Makefile(object):
         """Sets the build type, a :class:`Makefile.Mode`."""
         if not isinstance(mode, Makefile.Mode):
             raise TypeError(
-                "The build mode expects a Makefile.Mode value (got {!r}).".format(mode)
+                "The build mode expects a Makefile.Mode value (got {!r})".format(mode)
             )
         self.d["MODE"] = mode.name
 
@@ -168,13 +168,13 @@ class Makefile(object):
                 self.d["CMAKE_BUILD_DIR"], "PeanoConfig.cmake"
             )
             if not os.path.isfile(peano_config_file):
-                raise Exception(
-                    "The code generator cannot find the file '"
-                    + peano_config_file
-                    + "'."
+                raise FileNotFoundError(
+                    f"Terminated because the file '{peano_config_file}' cannot be found. "
+                    "Set the environment variable PEANO_BUILD_DIR to a build directory that "
+                    "CMake has configured"
                 )
 
-            with open(peano_config_file, "r") as input:
+            with open(peano_config_file, "r", encoding="utf-8") as input:
                 for line in input:
                     # Quoted CMake values can contain spaces and closing parentheses.
                     match = re.match(
@@ -218,12 +218,10 @@ class Makefile(object):
                     self.available_plot_formats.add(plot_format)
 
         else:
-            raise Exception(
-                "The code generator cannot find a CMake build directory with the file "
-                "PeanoConfig.cmake in '"
-                + search_start
-                + "' or its parent directories. Run CMake first or set the environment "
-                "variable PEANO_BUILD_DIR or PEANO_CMAKE_BUILD_DIR."
+            raise FileNotFoundError(
+                "Terminated because a CMake build directory with the file 'PeanoConfig.cmake' "
+                f"cannot be found in '{search_start}' or its parent directories. Run CMake "
+                "first or set the environment variable PEANO_BUILD_DIR"
             )
 
     def add_h_file(self, filename, generated=False):
@@ -297,16 +295,30 @@ class Makefile(object):
         )
         self.d["GENERATED_LINK_LIBRARIES"] = self._unique(self.d["LINK_LIBRARIES"])
         self.d["GENERATED_LINK_OPTIONS"] = self._unique(self.d["LINK_OPTIONS"])
+        for key in ("CMAKE_BUILD_DIR", "GENERATED_SUBDIR"):
+            self.d[key] = self.d[key].replace(os.sep, "/")
+        for key in (
+            "H_HEADERS",
+            "CXX_SOURCES",
+            "GENERATED_H_HEADERS",
+            "GENERATED_CXX_SOURCES",
+            "GENERATED_GPU_SOURCES",
+            "GENERATED_INCLUDE_DIRECTORIES",
+            "GENERATED_LINK_LIBRARIES",
+        ):
+            self.d[key] = [path.replace(os.sep, "/") for path in self.d[key]]
 
         def generate_output_file(input_file_path, output_file_path):
             log.debug("Write " + output_file_path)
             template = get_jinja2_template(input_file_path)
-            with open(output_file_path, "w") as output:
+            with open(output_file_path, "w", encoding="utf-8") as output:
                 output.write(template.render(self.d))
 
         file_dir = os.path.dirname(os.path.realpath(__file__))
 
-        with open(os.path.join(directory, ".gitignore"), "w") as gitignore:
+        with open(
+            os.path.join(directory, ".gitignore"), "w", encoding="utf-8"
+        ) as gitignore:
             gitignore.write(
                 self.executable_name() + "\n.gitignore\nCMakeLists.txt\nMakefile\n"
             )

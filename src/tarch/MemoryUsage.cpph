@@ -13,11 +13,11 @@ tarch::getAllocatedBytesOf(const std::vector<Element>& elements) {
 
 INLINE_METHOD constexpr tarch::MemoryUsageFormat
 tarch::chooseMemoryUsageFormat(const unsigned long long bytes) noexcept {
-  if (bytes < MiB) {
-    return MemoryUsageFormat::KiB;
-  } else if (bytes < GiB) {
-    return MemoryUsageFormat::MiB;
+  if (bytes < tarch::MiB) {
+    return tarch::MemoryUsageFormat::KiB;
+  } else if (bytes < tarch::GiB) {
+    return tarch::MemoryUsageFormat::MiB;
   } else {
-    return MemoryUsageFormat::GiB;
+    return tarch::MemoryUsageFormat::GiB;
   }
 }

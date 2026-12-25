@@ -4,9 +4,11 @@
 
 #include "peano4/CellConnectivity.h"
 #include "tarch/Assertions.h"
+#include "tarch/EnvironmentVariables.h"
 #include "tarch/Termination.h"
 #include "tarch/la/VectorOperations.h"
 #include "tarch/reader/JSONReader.h"
+#include "tarch/reader/NumberParsing.h"
 
 namespace {
   std::string formatDefault(const double value) {
@@ -35,26 +37,24 @@ namespace {
     auto              result = 0;
     const auto        parsed = std::from_chars(value.data(), end, result);
     if (parsed.ec != std::errc{} or parsed.ptr != end) {
-      tarch::terminateWithError("Runtime parameter \"" + key + "\" expects an integer (got \"" + value + "\").");
+      tarch::terminateWithError("Runtime parameter \"" + key + "\" expects an integer (got \"" + value + "\")");
     }
     return result;
   }
 
   double parseDouble(const std::string& value, const std::string& key) {
-    const char* const end    = value.data() + value.size();
-    auto              result = 0.0;
-    const auto        parsed = std::from_chars(value.data(), end, result);
-    if (parsed.ec != std::errc{} or parsed.ptr != end) {
+    const auto result = tarch::reader::parseDouble(value);
+    if (not result.has_value()) {
       tarch::terminateWithError(
-        "Runtime parameter \"" + key + "\" expects a floating-point number (got \"" + value + "\")."
+        "Runtime parameter \"" + key + "\" expects a floating-point number (got \"" + value + "\")"
       );
     }
-    return result;
+    return *result;
   }
 
   std::string consumeValue(int& index, const int argc, char** const argv, const std::string& argument) {
     if (index + 1 >= argc) {
-      tarch::terminateWithError("Command line argument \"" + argument + "\" expects a value.");
+      tarch::terminateWithError("Command line argument \"" + argument + "\" expects a value");
     }
     ++index;
     return argv[index];
@@ -101,7 +101,7 @@ namespace {
     if (value == "false" or value == "0" or value == "no" or value == "off") {
       return false;
     }
-    tarch::terminateWithError("Runtime parameter \"" + key + "\" expects a boolean (got \"" + value + "\").");
+    tarch::terminateWithError("Runtime parameter \"" + key + "\" expects a boolean (got \"" + value + "\")");
   }
 
   template <typename Scalar>
@@ -148,7 +148,7 @@ namespace {
     if (source.size() < static_cast<std::size_t>(size)) {
       tarch::terminateWithError(
         "Runtime parameter \"" + name + "\" expects " + std::to_string(size) + " entries (got "
-        + std::to_string(source.size()) + ")."
+        + std::to_string(source.size()) + ")"
       );
     }
     std::copy_n(source.begin(), size, values);
@@ -272,11 +272,11 @@ exahype2::runner::ParameterTable::getUsage() const {
       entry.values
     );
     result += "  --" + entry.name + " <" + type + (entry.isArray ? "[" + std::to_string(entry.size) + "]" : "") + ">"
-      + " (default: " + entry.defaultText + ").\n";
+      + " (default: " + entry.defaultText + ")\n";
     hasArrays = hasArrays or entry.isArray;
   }
   if (hasArrays) {
-    result += "  Array values are comma-separated.\n";
+    result += "  Array values are comma-separated\n";
   }
   return result;
 }
@@ -315,77 +315,79 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
   const auto addOption = [&options](const std::string& argument, const std::string& description) {
     options.emplace_back(argument, description);
   };
-  addOption("-cf, --configFile <path>", "Read runtime settings from JSON (default: auto-detect ./config.json).");
+  const std::string maxTerminalTime = formatTerminalTime(_maxTerminalTime);
+  addOption(
+    "-cf, --configFile <path>",
+    "JSON file of the runtime settings, read if it exists (default: ./config.json)"
+  );
   addOption(
     "-et, --endTime <t>",
-    "Advance the whole domain to time t and remove the maximum terminal time (default: not set)."
+    "End time of the whole domain, with an unbounded maximum terminal time (default: unset)"
   );
-  addOption(
-    "-tmin, --minTerminalTime <t>",
-    "Minimum terminal time (default: " + formatDefault(_minTerminalTime) + ")."
-  );
+  addOption("-tmin, --minTerminalTime <t>", "Minimum terminal time (default: " + formatDefault(_minTerminalTime) + ")");
   addOption(
     "-tmax, --maxTerminalTime <t>",
-    "Maximum terminal time; it lowers a larger minimum terminal time (default: " + formatTerminalTime(_maxTerminalTime)
-      + ")."
+    "Maximum terminal time and upper bound of the minimum terminal time (default: "
+      + (maxTerminalTime == "Unbounded" ? std::string("unbounded") : maxTerminalTime) + ")"
   );
   addOption(
     "-fpt, --firstPlotTimeStamp <t>",
-    "First plot time stamp (default: " + formatDefault(_firstPlotTimeStamp) + ")."
+    "First plot time stamp (default: " + formatDefault(_firstPlotTimeStamp) + ")"
   );
   addOption(
     "-nt, --numberOfTimeSteps <n>",
-    "Maximum number of time steps; use a non-positive value for unbounded (default: "
-      + (_numberOfTimeSteps > 0 ? formatDefault(_numberOfTimeSteps) : std::string("Unbounded")) + ")."
+    "Maximum number of time steps, unbounded for a value of 0 or below (default: "
+      + (_numberOfTimeSteps > 0 ? formatDefault(_numberOfTimeSteps) : std::string("unbounded")) + ")"
   );
   addOption(
     "-ns, --numberOfSnapshots <n>",
-    "Number of plot snapshots; use a non-positive value to disable plotting (default: "
-      + formatDefault(_numberOfSnapshots) + ")."
+    "Number of plot snapshots, with plotting turned off for a value of 0 or below (default: "
+      + formatDefault(_numberOfSnapshots) + ")"
   );
-  addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ").");
-  addOption("-pdp, --plotDoublePrecision", "Write plot files in double precision (default: Off, single precision).");
+  addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ")");
+  addOption(
+    "-pdp, --plotDoublePrecision",
+    "Writes the plot files in double precision, in single precision if omitted (default: off)"
+  );
   addOption(
     "-pf, --plotFormat <vtu|hdf5|netcdf|vtkhdf>",
-    "File format of the plot files (default: " + _plotFormat + ")."
+    "File format of the plot files (default: " + _plotFormat + ")"
   );
   addOption(
     "-li, --timeStepLogInterval <seconds>",
-    "Minimum wall-clock seconds between time step reports (default: " + formatDefault(_timeStepLogInterval) + ")."
+    "Minimum wall-clock seconds between time step reports (default: " + formatDefault(_timeStepLogInterval) + ")"
   );
-  addOption(
-    "-l, --gridLevels <n>",
-    "Set coarsest and finest grid level to n (default: " + formatDefault(_gridLevels) + ")."
-  );
-  addOption("-lmin, --minGridLevels <n>", "Coarsest grid level (default: " + formatDefault(_gridLevels) + ").");
-  addOption("-lmax, --maxGridLevels <n>", "Finest grid level (default: " + formatDefault(_maxGridLevels) + ").");
+  addOption("-l, --gridLevels <n>", "Coarsest and finest grid level (default: " + formatDefault(_gridLevels) + ")");
+  addOption("-lmin, --minGridLevels <n>", "Coarsest grid level (default: " + formatDefault(_gridLevels) + ")");
+  addOption("-lmax, --maxGridLevels <n>", "Finest grid level (default: " + formatDefault(_maxGridLevels) + ")");
   addOption(
     "--timeoutWarning <seconds>",
-    "Warn after this many seconds waiting for MPI progress; fractional values such as 0.1 are "
-    "allowed, 0 disables. Setting it also records the origin, partner and tag of every request, and "
-    "the warning prints them for the request that hangs (default: "
-      + formatDefault(_MPITimeoutWarning) + ")."
+    "Seconds of waiting for MPI progress before a warning, fractions such as 0.1 included. A value of 0 "
+    "turns the warning off. Setting the option records the origin, the partner and the tag of every "
+    "request. The warning prints them for the request that hangs (default: "
+      + formatDefault(_MPITimeoutWarning) + ")"
   );
   addOption(
     "--deadlockTimeout <seconds>",
-    "Terminate after this many seconds waiting for MPI progress; fractional values such as 0.1 are "
-    "allowed, 0 disables. Records requests in the same detail as --timeoutWarning (default: "
-      + formatDefault(_MPIDeadlockTimeout) + ")."
+    "Seconds of waiting for MPI progress before the run terminates, fractions such as 0.1 included. A "
+    "value of 0 turns the termination off. Setting the option records the requests in the same detail "
+    "as --timeoutWarning (default: "
+      + formatDefault(_MPIDeadlockTimeout) + ")"
   );
   addOption(
     "-ct, --communicationThread",
-    "Drive the outstanding MPI communication on a thread of its own. The thread needs a CPU of its own. "
-    "Set OMP_NUM_THREADS below the number of CPUs of a rank. The thread only runs where a job has more "
-    "than one rank (default: Off)."
+    "Drives the outstanding MPI communication on a thread of its own. Keep one CPU free for the thread: "
+    "Set OMP_NUM_THREADS below the number of CPUs of a rank. The thread runs only in a job with more "
+    "than one rank (default: off)"
   );
   addOption(
     "-dlb, --disableLoadBalancing",
-    "Keep the rank partition of the grid construction across regrids. A regrid still repartitions "
+    "Keeps the rank partition of the grid construction across regrids. A regrid still repartitions "
     "when the kept partition would spread a coarse cell's children, one of them unrefined, over "
-    "several ranks; those children have to stay on one rank (default: Off)."
+    "several ranks (default: off)"
   );
-  addOption("-v, --verbose", "Show the full log line prefix (timestamp, core, scope) (default: Off).");
-  addOption("-h, --help", "Print this help and exit.");
+  addOption("-v, --verbose", "Shows the full log line prefix (time stamp, core, scope) (default: off)");
+  addOption("-h, --help", "Prints this help and exits");
 
   auto argumentColumnWidth = std::size_t{0};
   for (const auto& option : options) {
@@ -395,7 +397,7 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
   for (const auto& [argument, description] : options) {
     std::cout << "  " << argument << std::string(argumentColumnWidth - argument.size() + 2, ' ') << description << "\n";
   }
-  std::cout << "\nThe environment variable PEANO_MAX_TERMINAL_TIME bounds the maximum terminal time.\n";
+  std::cout << "\nThe environment variable PEANO_MAX_TERMINAL_TIME bounds the maximum terminal time\n";
 }
 
 void
@@ -407,16 +409,16 @@ exahype2::runner::RuntimeParameters::normaliseGridLevels() {
   }
   if (_gridLevels < 1) {
     tarch::terminateWithError(
-      "Runtime parameter \"minGridLevels\" expects at least 1 (got " + std::to_string(_gridLevels) + ")."
+      "Runtime parameter \"minGridLevels\" expects at least 1 (got " + std::to_string(_gridLevels) + ")"
     );
   }
   if (_maxGridLevels < 1) {
     tarch::terminateWithError(
-      "Runtime parameter \"maxGridLevels\" expects at least 1 (got " + std::to_string(_maxGridLevels) + ")."
+      "Runtime parameter \"maxGridLevels\" expects at least 1 (got " + std::to_string(_maxGridLevels) + ")"
     );
   }
   if (_maxGridLevels < _gridLevels) {
-    tarch::terminateWithError("Runtime parameter \"maxGridLevels\" expects at least the value of \"minGridLevels\".");
+    tarch::terminateWithError("Runtime parameter \"maxGridLevels\" expects at least the value of \"minGridLevels\"");
   }
 }
 
@@ -426,9 +428,9 @@ exahype2::runner::RuntimeParameters::normaliseGridLevels() {
  */
 void
 exahype2::runner::RuntimeParameters::boundTerminalTimes() {
-  const char* const environmentBound = std::getenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
-  if (environmentBound != nullptr) {
-    _maxTerminalTime = std::min(_maxTerminalTime, parseDouble(environmentBound, "PEANO_MAX_TERMINAL_TIME"));
+  const std::optional<std::string> environmentBound = tarch::getEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
+  if (environmentBound.has_value()) {
+    _maxTerminalTime = std::min(_maxTerminalTime, parseDouble(*environmentBound, "PEANO_MAX_TERMINAL_TIME"));
   }
   _minTerminalTime = std::min(_minTerminalTime, _maxTerminalTime);
 }
@@ -438,34 +440,34 @@ exahype2::runner::RuntimeParameters::validateParameterRanges() const {
   if (not std::isfinite(_minTerminalTime) or _minTerminalTime < 0.0) {
     tarch::terminateWithError(
       "Runtime parameters \"endTime\" and \"minTerminalTime\" expect a finite non-negative time (got "
-      + formatDefault(_minTerminalTime) + ")."
+      + formatDefault(_minTerminalTime) + ")"
     );
   }
   if (not std::isfinite(_maxTerminalTime)) {
-    tarch::terminateWithError("Runtime parameter \"maxTerminalTime\" expects a finite time.");
+    tarch::terminateWithError("Runtime parameter \"maxTerminalTime\" expects a finite time");
   }
   if (not std::isfinite(_firstPlotTimeStamp) or _firstPlotTimeStamp < 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"firstPlotTimeStamp\" expects a finite non-negative time (got "
-      + formatDefault(_firstPlotTimeStamp) + ")."
+      + formatDefault(_firstPlotTimeStamp) + ")"
     );
   }
   if (not std::isfinite(_timeStepLogInterval) or _timeStepLogInterval <= 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"timeStepLogInterval\" expects a finite positive number of seconds (got "
-      + formatDefault(_timeStepLogInterval) + ")."
+      + formatDefault(_timeStepLogInterval) + ")"
     );
   }
   if (not std::isfinite(_MPITimeoutWarning) or _MPITimeoutWarning < 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"timeoutWarning\" expects a finite non-negative number of seconds (got "
-      + formatDefault(_MPITimeoutWarning) + ")."
+      + formatDefault(_MPITimeoutWarning) + ")"
     );
   }
   if (not std::isfinite(_MPIDeadlockTimeout) or _MPIDeadlockTimeout < 0.0) {
     tarch::terminateWithError(
       "Runtime parameter \"deadlockTimeout\" expects a finite non-negative number of seconds (got "
-      + formatDefault(_MPIDeadlockTimeout) + ")."
+      + formatDefault(_MPIDeadlockTimeout) + ")"
     );
   }
 }

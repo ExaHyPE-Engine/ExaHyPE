@@ -52,12 +52,12 @@ namespace {
     }
     if (numberOfProcessors > 0) {
       if (pthread_setaffinity_np(thread.native_handle(), sizeof(processors), &processors) != 0) {
-        LOG_WARNING("The communication thread cannot bind to the CPUs outside the OpenMP threads.");
+        LOG_WARNING("The communication thread cannot bind to the CPUs outside the OpenMP threads");
       }
     } else {
       LOG_WARNING(
         "The communication thread needs a CPU beside the CPUs of the OpenMP threads. Set OMP_NUM_THREADS below "
-        "the number of CPUs of a rank."
+        "the number of CPUs of a rank"
       );
     }
 #endif

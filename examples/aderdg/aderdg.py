@@ -98,7 +98,7 @@ project = exahype2.Project(
 
 if project.dimensions != scenario._dimensions:
     raise ValueError(
-        f"The scenario {scenario_name} runs in {scenario._dimensions}D only."
+        f"The scenario {scenario_name} runs in {scenario._dimensions}D only"
     )
 
 equation = scenario._equation

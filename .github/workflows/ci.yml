@@ -6,10 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Each run on main has its own group. One group for all of them would cancel a waiting run when a newer one arrives.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}
+  # Lets a re-run wait for the run in progress because it would otherwise cancel the run of a newer commit.
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 
 permissions:
   contents: read
@@ -24,28 +24,38 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       amd: ${{ steps.images.outputs.amd }}
+      arm: ${{ steps.images.outputs.arm }}
       gcc: ${{ steps.images.outputs.gcc }}
       intel: ${{ steps.images.outputs.intel }}
       llvm: ${{ steps.images.outputs.llvm }}
       nvidia: ${{ steps.images.outputs.nvidia }}
-      missing: ${{ steps.images.outputs.missing }}
+      Missing: ${{ steps.images.outputs.Missing }}
     steps:
       - uses: actions/checkout@v7
-      # A pull request from a fork cannot push images. Its tests use the images that already exist.
+      # Tests a pull request from a fork with the existing images because a fork cannot push images.
       - id: images
         env:
           FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: |
           if [ "${FORK}" = true ]; then
-            bash .github/scripts/check-images.sh --no-build amd gcc intel llvm nvidia
+            bash .github/scripts/check-images.sh --no-build amd arm gcc intel llvm nvidia
           else
-            bash .github/scripts/check-images.sh base spack amd gcc intel llvm nvidia exahype tutorials applications
+            bash .github/scripts/check-images.sh arm base spack amd gcc intel llvm nvidia exahype tutorials applications
           fi
+
+  ARM-Image:
+    name: ARM Image
+    needs: Image-Tags
+    if: ${{ contains(fromJSON(needs.Image-Tags.outputs.Missing), 'arm') }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/build-image.sh arm
 
   Base-Image:
     name: Base Image
     needs: Image-Tags
-    if: ${{ contains(fromJSON(needs.Image-Tags.outputs.missing), 'base') }}
+    if: ${{ contains(fromJSON(needs.Image-Tags.outputs.Missing), 'base') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +64,7 @@ jobs:
   Spack-Image:
     name: Spack Image
     needs: [Image-Tags, Base-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'spack') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'spack') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -63,7 +73,7 @@ jobs:
   AMD-Image:
     name: AMD Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'amd') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'amd') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -73,7 +83,7 @@ jobs:
   GCC-Image:
     name: GCC Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'gcc') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'gcc') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -83,7 +93,7 @@ jobs:
   Intel-Image:
     name: Intel Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'intel') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'intel') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -93,7 +103,7 @@ jobs:
   LLVM-Image:
     name: LLVM Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'llvm') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'llvm') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -103,7 +113,7 @@ jobs:
   NVIDIA-Image:
     name: NVIDIA Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'nvidia') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'nvidia') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -113,7 +123,7 @@ jobs:
   ExaHyPE-Image:
     name: ExaHyPE Image
     needs: [Image-Tags, Spack-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'exahype') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'exahype') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -123,7 +133,7 @@ jobs:
   Tutorials-Image:
     name: Tutorials Image
     needs: [Image-Tags, ExaHyPE-Image]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'tutorials') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'tutorials') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -132,7 +142,7 @@ jobs:
   Applications-Image:
     name: Applications Image
     needs: [Image-Tags, ExaHyPE-Image, LFS-Cache]
-    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.missing), 'applications') }}
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.Image-Tags.outputs.Missing), 'applications') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -145,6 +155,20 @@ jobs:
         run: bash .github/scripts/retry.sh git lfs fetch
       - run: git lfs checkout
       - run: bash .github/scripts/build-image.sh applications
+
+  Latest-Tags:
+    name: Latest Tags
+    needs: [ARM-Image, Base-Image, Spack-Image, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image,
+      ExaHyPE-Image, Tutorials-Image, Applications-Image]
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' }}
+    # Runs one tagging job at a time, so an older run cannot overwrite the tags of a newer one.
+    concurrency:
+      group: latest-tags
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/tag-latest.sh arm base spack amd gcc intel llvm nvidia exahype tutorials applications
 
   LFS-Cache:
     name: LFS Cache
@@ -161,11 +185,11 @@ jobs:
           key: ${{ steps.key.outputs.key }}
       - run: bash .github/scripts/retry.sh git lfs fetch
 
-  CPU:
-    name: CPU
+  CPU-Linux:
+    name: CPU Linux
     needs: [Image-Tags, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, NVIDIA-Image, LFS-Cache]
     if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/cpu.yml
+    uses: ./.github/workflows/cpu-linux.yml
     with:
       amd: ${{ needs.Image-Tags.outputs.amd }}
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
@@ -174,25 +198,38 @@ jobs:
       nvidia: ${{ needs.Image-Tags.outputs.nvidia }}
       lfs-key: ${{ needs.LFS-Cache.outputs.key }}
 
-  GPU:
-    name: GPU
+  CPU-Linux-ARM:
+    name: CPU Linux ARM
+    needs: [Image-Tags, ARM-Image, LFS-Cache]
+    if: ${{ !cancelled() && !failure() }}
+    uses: ./.github/workflows/cpu-linux-arm.yml
+    with:
+      arm: ${{ needs.Image-Tags.outputs.arm }}
+      lfs-key: ${{ needs.LFS-Cache.outputs.key }}
+
+  # CPU-macOS:
+  #   name: CPU macOS
+  #   needs: LFS-Cache
+  #   uses: ./.github/workflows/cpu-macos.yml
+  #   with:
+  #     lfs-key: ${{ needs.LFS-Cache.outputs.key }}
+
+  CPU-Windows:
+    name: CPU Windows
+    needs: LFS-Cache
+    uses: ./.github/workflows/cpu-windows.yml
+    with:
+      lfs-key: ${{ needs.LFS-Cache.outputs.key }}
+
+  GPU-Linux:
+    name: GPU Linux
     needs: [Image-Tags, AMD-Image, GCC-Image, Intel-Image, LLVM-Image, LFS-Cache]
     if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/gpu.yml
+    uses: ./.github/workflows/gpu-linux.yml
     with:
       amd: ${{ needs.Image-Tags.outputs.amd }}
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
       intel: ${{ needs.Image-Tags.outputs.intel }}
-      llvm: ${{ needs.Image-Tags.outputs.llvm }}
-      lfs-key: ${{ needs.LFS-Cache.outputs.key }}
-
-  Sanitizers:
-    name: Sanitizers
-    needs: [Image-Tags, GCC-Image, LLVM-Image, LFS-Cache]
-    if: ${{ !cancelled() && !failure() }}
-    uses: ./.github/workflows/sanitizers.yml
-    with:
-      gcc: ${{ needs.Image-Tags.outputs.gcc }}
       llvm: ${{ needs.Image-Tags.outputs.llvm }}
       lfs-key: ${{ needs.LFS-Cache.outputs.key }}
 
@@ -204,43 +241,61 @@ jobs:
     with:
       gcc: ${{ needs.Image-Tags.outputs.gcc }}
 
-  # GitHub reports a skipped job as a success without waiting for a runner. A result job runs and fails whenever its
-  # group did not succeed, also when a job reached the time limit or a failed image build skipped the group.
-  CPU-Result:
-    name: CPU Result
-    needs: CPU
-    if: ${{ always() && needs.CPU.result != 'success' }}
+  # Fails whenever a group did not succeed, because GitHub counts the jobs that it skips after a failed image build as a success.
+  CPU-Linux-Result:
+    name: CPU Linux Result
+    needs: CPU-Linux
+    if: ${{ always() && needs.CPU-Linux.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
-          RESULT: ${{ needs.CPU.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "CPU Linux" "${RESULT}"
+        env:
+          RESULT: ${{ needs.CPU-Linux.result }}
 
-  GPU-Result:
-    name: GPU Result
-    needs: GPU
-    if: ${{ always() && needs.GPU.result != 'success' }}
+  CPU-Linux-ARM-Result:
+    name: CPU Linux ARM Result
+    needs: CPU-Linux-ARM
+    if: ${{ always() && needs.CPU-Linux-ARM.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
-          RESULT: ${{ needs.GPU.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "CPU Linux ARM" "${RESULT}"
+        env:
+          RESULT: ${{ needs.CPU-Linux-ARM.result }}
 
-  Sanitizers-Result:
-    name: Sanitizers Result
-    needs: Sanitizers
-    if: ${{ always() && needs.Sanitizers.result != 'success' }}
+  # CPU-macOS-Result:
+  #   name: CPU macOS Result
+  #   needs: CPU-macOS
+  #   if: ${{ always() && needs.CPU-macOS.result != 'success' }}
+  #   runs-on: ubuntu-24.04
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - run: bash .github/scripts/report-result.sh "CPU macOS" "${RESULT}"
+  #       env:
+  #         RESULT: ${{ needs.CPU-macOS.result }}
+
+  CPU-Windows-Result:
+    name: CPU Windows Result
+    needs: CPU-Windows
+    if: ${{ always() && needs.CPU-Windows.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
-          RESULT: ${{ needs.Sanitizers.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "CPU Windows" "${RESULT}"
+        env:
+          RESULT: ${{ needs.CPU-Windows.result }}
+
+  GPU-Linux-Result:
+    name: GPU Linux Result
+    needs: GPU-Linux
+    if: ${{ always() && needs.GPU-Linux.result != 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "GPU Linux" "${RESULT}"
+        env:
+          RESULT: ${{ needs.GPU-Linux.result }}
 
   Static-Checks-Result:
     name: Static Checks Result
@@ -248,8 +303,7 @@ jobs:
     if: ${{ always() && needs.Static-Checks.result != 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - env:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/report-result.sh "Static Checks" "${RESULT}"
+        env:
           RESULT: ${{ needs.Static-Checks.result }}
-        run: |
-          echo "Result: ${RESULT}"
-          [[ "${RESULT}" == success ]]

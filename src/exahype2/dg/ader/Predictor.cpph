@@ -75,7 +75,7 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predict(
   const typename Derived::RuntimeParameters&   parameters
 ) {
   return predictInTeam(
-    TeamWorkers{},
+    exahype2::dg::ader::TeamWorkers{},
     cellCentre,
     cellSize,
     faceStates,
@@ -100,7 +100,7 @@ template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
-  const TeamWorkers&                           workers,
+  const exahype2::dg::ader::TeamWorkers&       workers,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   ComputePrecision* const* const               faceStates,
@@ -126,7 +126,7 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::predictInTeam(
     if constexpr (Linear::EvaluatePointSources) {
       static_assert(
         Derived::NumberOfPointSources > 0,
-        "A solver that evaluates point sources needs at least one point source."
+        "A solver that evaluates point sources needs at least one point source"
       );
       ASSERTION(pointSourceLocations != nullptr);
       int       pointSourceIndices[Derived::NumberOfPointSources];
@@ -256,7 +256,7 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::subtractTimeAveragedVo
   [[maybe_unused]] ComputePrecision* NOALIAS const timeAveragedFlux,
   [[maybe_unused]] const SourceOfNode&             sourceOfNode,
   const double                                     timeStepSize,
-  const TeamWorkers&                               workers
+  const exahype2::dg::ader::TeamWorkers&           workers
 ) {
   constexpr int UnknownStride = CellLayout::PaddedNumberOfUnknowns;
   constexpr int AxisStride    = UnknownStride * CellLayout::NodesPerCell;
@@ -313,9 +313,9 @@ exahype2::dg::ader::Predictor<Derived, ComputePrecision>::subtractTimeAveragedVo
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename DivergenceMarks>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, DivergenceMarks>::operator()(
-  const int                            entry,
-  const tarch::accelerator::TeamHandle team,
-  PredictionCounts&                    accumulator
+  const int                             entry,
+  const tarch::accelerator::TeamHandle  team,
+  exahype2::dg::ader::PredictionCounts& accumulator
 ) const {
   constexpr int StateValuesPerFace = CellLayout::NodesPerFace * CellLayout::NumberOfData;
   constexpr int FluxValuesPerFace  = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
@@ -325,10 +325,10 @@ exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, Di
   ASSERTION(threadsPerCell > 0, threadsPerCell);
   ASSERTION(cells.size > 0, cells.size);
   ASSERTION(scratch != nullptr);
-  TeamWorkers      workers = exahype2::dg::ader::getWorkers(team, threadsPerCell);
-  const bool       inGroup = workers.hasCell;
-  const int        chunk = tarch::accelerator::getScratchChunk(entry) * workers.groups + (inGroup ? workers.group : 0);
-  PredictionCounts counts;
+  exahype2::dg::ader::TeamWorkers workers = exahype2::dg::ader::getWorkers(team, threadsPerCell);
+  const bool                      inGroup = workers.hasCell;
+  const int chunk = tarch::accelerator::getScratchChunk(entry) * workers.groups + (inGroup ? workers.group : 0);
+  exahype2::dg::ader::PredictionCounts counts;
   for (int first = entry * workers.groups; first < cells.size; first += numberOfTeams * workers.groups) {
     workers.hasCell = inGroup and first + workers.group < cells.size;
     // A thread without a cell keeps the barriers of the team on the pointers of the first cell.
@@ -376,7 +376,7 @@ exahype2::dg::ader::PredictCells<Derived, StoragePrecision, ComputePrecision, Di
     // The next cell reuses the scratch block once every thread is done with this one.
     exahype2::dg::ader::teamBarrier(workers);
   }
-  COMPILE_IF_ON_HOST(accumulator = PredictionCounts::combine(accumulator, counts);)
+  COMPILE_IF_ON_HOST(accumulator = exahype2::dg::ader::PredictionCounts::combine(accumulator, counts);)
   COMPILE_IF_ON_DEVICE(
     tarch::accelerator::reduceOverTeam(
       team,

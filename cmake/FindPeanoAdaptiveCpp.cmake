@@ -44,7 +44,7 @@ if(ACPP_TARGETS STREQUAL "")
   elseif(PEANO_WITH_GPU_ARCH STREQUAL "spir64")
     set(ACPP_TARGETS "generic" CACHE STRING "" FORCE)
   else()
-    message(FATAL_ERROR "PEANO_WITH_GPU_BACKEND=acpp needs PEANO_WITH_GPU_ARCH=sm_<capability>, gfx<architecture> or spir64.")
+    message(FATAL_ERROR "PEANO_WITH_GPU_BACKEND=acpp needs PEANO_WITH_GPU_ARCH=sm_<capability>, gfx<architecture> or spir64")
   endif()
 endif()
 

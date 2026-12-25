@@ -23,7 +23,8 @@ namespace exahype2::dg::limiting {
    * The number of spreading rounds from a troubled cell out to its halo ring. Every round lowers
    * the status of a neighbour by one level.
    */
-  constexpr int NumberOfSpreadRings = static_cast<int>(LimiterStatus::Troubled) - static_cast<int>(LimiterStatus::Halo);
+  constexpr int NumberOfSpreadRings = static_cast<int>(exahype2::dg::limiting::LimiterStatus::Troubled)
+    - static_cast<int>(exahype2::dg::limiting::LimiterStatus::Halo);
 
   /**
    * The size of the status chunk of one cell.
@@ -34,9 +35,16 @@ namespace exahype2::dg::limiting {
 
 TARGET_DECLARE
 namespace exahype2::dg::limiting {
-  INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool runsSubcellScheme(LimiterStatus status);
-  INLINE_METHOD GPU_CALLABLE_METHOD constexpr LimiterStatus mergeLimiterStatus(LimiterStatus left, LimiterStatus right);
-  INLINE_METHOD GPU_CALLABLE_METHOD constexpr LimiterStatus spreadLimiterStatus(LimiterStatus neighbourStatus);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool runsSubcellScheme(exahype2::dg::limiting::LimiterStatus status);
+
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::LimiterStatus mergeLimiterStatus(
+    exahype2::dg::limiting::LimiterStatus left,
+    exahype2::dg::limiting::LimiterStatus right
+  );
+
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::LimiterStatus spreadLimiterStatus(
+    exahype2::dg::limiting::LimiterStatus neighbourStatus
+  );
 } // namespace exahype2::dg::limiting
 TARGET_DECLARE_END
 

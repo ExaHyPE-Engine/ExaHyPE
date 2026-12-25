@@ -8,6 +8,8 @@ import sys
 
 from pathlib import Path
 
+from case_runner import run_case
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 LAUNCHER = shlex.split(os.environ.get("PARALLEL_LAUNCH", ""))
 
@@ -97,6 +99,7 @@ ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesABCFl
 ADERDG            | examples/aderdg             | aderdg.py -s NavierStokesABCFlow -pr double        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Static AMR | examples/aderdg-static-amr  | shallow-water-radial-dam-break.py                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Static AMR | examples/aderdg-static-amr  | acoustic-point-explosion.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+ADERDG Static AMR | examples/aderdg-static-amr  | acoustic-point-source.py                           | ./ExaHyPE      | -ns 2 -lmin 2 -lmax 3        | -ns 2 -lmin 3 -lmax 5        | AcousticPointSource.output/Error.csv 1e-2 --column l1-error
 ADERDG Limiting   | examples/aderdg-limiting    | euler-airfoil.py                                   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Limiting   | examples/aderdg-limiting    | euler-corner-blast.py                              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Limiting   | examples/aderdg-limiting    | euler-double-rarefaction.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
@@ -151,16 +154,18 @@ if __name__ == "__main__":
         epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--group", nargs="+", choices=groups, help="Groups to run, all by default"
+        "--group", nargs="+", choices=groups, help="Groups to run (default: all)"
     )
     parser.add_argument(
-        "--build-only", action="store_true", help="Generate and build without running"
+        "--build-only",
+        action="store_true",
+        help="Generates and builds the scenarios without running them",
     )
     parser.add_argument(
         "--curve",
         choices=["Peano", "Hilbert"],
         default="Peano",
-        help="Space-filling curve of the engine build",
+        help="Space-filling curve of the engine build (default: Peano)",
     )
     options, generator_arguments = parser.parse_known_args()
     environment = dict(
@@ -175,13 +180,8 @@ if __name__ == "__main__":
         print("=== " + title, flush=True)
         try:
             for command in commands(scenario, options, generator_arguments):
-                subprocess.run(
-                    command,
-                    cwd=REPOSITORY / scenario["Folder"],
-                    env=environment,
-                    check=True,
-                )
-        except (subprocess.CalledProcessError, OSError) as error:
+                run_case(command, REPOSITORY / scenario["Folder"], environment)
+        except (subprocess.SubprocessError, OSError) as error:
             print(error, flush=True)
             failures.append(title)
     for title in failures:

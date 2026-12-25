@@ -62,11 +62,11 @@ public:
   void markPersistentDataLive();
   void enableDynamicLoadBalancing(bool enable);
 
-  bool regrid(const std::vector<RefinementRequest>& requests, Regrid& regrid);
+  bool regrid(const std::vector<peano4::RefinementRequest>& requests, peano4::Regrid& regrid);
   void finishRegrid();
-  bool requestsChangePlan(const std::vector<RefinementRequest>& requests);
+  bool requestsChangePlan(const std::vector<peano4::RefinementRequest>& requests);
 
-  [[nodiscard]] const CellConnectivity& getCellConnectivity() const noexcept;
+  [[nodiscard]] const peano4::CellConnectivity& getCellConnectivity() const noexcept;
   [[nodiscard]] int getCellAt(int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const;
   [[nodiscard]] const Statistics& getStatistics() const noexcept;
   [[nodiscard]] const std::bitset<DIMENSIONS>& getPeriodicBoundaries() const noexcept;
@@ -80,8 +80,8 @@ private:
   };
 
   struct NeighbourFaces final {
-    int                        rank{-1};
-    std::vector<ExchangedFace> faces{};
+    int                                rank{-1};
+    std::vector<peano4::ExchangedFace> faces{};
   };
 
   struct CellConnectivityArrays final {
@@ -99,21 +99,21 @@ private:
     std::vector<int> facesOfCell{};
     std::vector<int> cellCurveIndex{};
 
-    std::vector<int>       faces{};
-    std::vector<int>       faceRanges{};
-    std::vector<int>       faceLevel{};
-    std::vector<int>       faceNormal{};
-    std::vector<int>       faceLattice{};
-    std::vector<int>       cellsOfFace{};
-    std::vector<FaceKind>  faceKind{};
-    std::vector<Adjacency> faceAdjacency{};
+    std::vector<int>               faces{};
+    std::vector<int>               faceRanges{};
+    std::vector<int>               faceLevel{};
+    std::vector<int>               faceNormal{};
+    std::vector<int>               faceLattice{};
+    std::vector<int>               cellsOfFace{};
+    std::vector<peano4::FaceKind>  faceKind{};
+    std::vector<peano4::Adjacency> faceAdjacency{};
 
-    std::vector<LevelJump> levelJumps{};
-    std::vector<int>       levelJumpRanges{};
+    std::vector<peano4::LevelJump> levelJumps{};
+    std::vector<int>               levelJumpRanges{};
 
-    std::vector<Neighbour>      neighbours{};
-    std::vector<ExchangedFace>  exchangedFaces{};
-    std::vector<NeighbourFaces> neighbourFaces{};
+    std::vector<peano4::Neighbour>     neighbours{};
+    std::vector<peano4::ExchangedFace> exchangedFaces{};
+    std::vector<NeighbourFaces>        neighbourFaces{};
 
     std::vector<int>                           faceOfTreeFace{};
     std::vector<int>                           levelJumpOfCoarseFace{};
@@ -124,18 +124,18 @@ private:
   };
 
   struct DeviceArrays final {
-    tarch::accelerator::Buffer<int>       cells{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       cellLevel{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       cellLattice{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       facesOfCell{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       faces{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       faceLevel{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       faceNormal{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       faceLattice{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<int>       cellsOfFace{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<FaceKind>  faceKind{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<LevelJump> levelJumps{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<double>    widthOfLevel{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               cells{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               cellLevel{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               cellLattice{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               facesOfCell{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               faces{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               faceLevel{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               faceNormal{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               faceLattice{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<int>               cellsOfFace{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<peano4::FaceKind>  faceKind{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<peano4::LevelJump> levelJumps{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<double>            widthOfLevel{tarch::MemoryLocation::Device};
   };
 
   Spacetree() = default;
@@ -153,7 +153,7 @@ private:
   peano4::topology::Tree::RefinementPlan               _refinementPlan{};
   std::vector<int>                                     _blockOwners{};
 
-  std::vector<RefinementRequest>         _lastEvaluatedRequests{};
+  std::vector<peano4::RefinementRequest> _lastEvaluatedRequests{};
   peano4::topology::Tree::RefinementPlan _lastEvaluatedPlanUpdate{};
   bool                                   _lastEvaluationChangedPlan{false};
 
@@ -162,19 +162,19 @@ private:
   bool _dynamicLoadBalancing{true};
   bool _regridPending{false};
 
-  CellConnectivityArrays _arrays{};
-  DeviceArrays           _deviceArrays{};
-  CellConnectivity       _cellConnectivity{};
-  CellConnectivity       _cellConnectivityOnDevice{};
-  Statistics             _statistics{};
+  CellConnectivityArrays   _arrays{};
+  DeviceArrays             _deviceArrays{};
+  peano4::CellConnectivity _cellConnectivity{};
+  peano4::CellConnectivity _cellConnectivityOnDevice{};
+  Statistics               _statistics{};
 
   [[nodiscard]] int deriveSpawnLevel() const;
   std::unique_ptr<peano4::topology::Tree> acquireTree();
   void buildTree(const peano4::topology::Tree::RefinementPlan& refinementPlan);
 
   bool derivePlanUpdate(
-    const std::vector<RefinementRequest>&   requests,
-    peano4::topology::Tree::RefinementPlan& updatedPlan
+    const std::vector<peano4::RefinementRequest>& requests,
+    peano4::topology::Tree::RefinementPlan&       updatedPlan
   );
 
   [[nodiscard]] std::vector<int> deriveOwnersForPlan(const peano4::topology::Tree::RefinementPlan& updatedPlan) const;
@@ -182,11 +182,11 @@ private:
   void deriveStatistics();
 
   void buildCellConnectivity();
-  void rebuildCellConnectivity(const peano4::topology::Tree& previousTree, Regrid& regrid);
+  void rebuildCellConnectivity(const peano4::topology::Tree& previousTree, peano4::Regrid& regrid);
   void collectCells(std::vector<CellRecord>& records) const;
   void assignSlots(std::vector<CellRecord>& records, bool preserveSlots);
   void deriveFaces(const std::vector<CellRecord>& records);
-  int registerFace(int treeCell, int faceNumber, FaceKind kind);
+  int registerFace(int treeCell, int faceNumber, peano4::FaceKind kind);
   int registerLevelJump(int refinedTreeCell, int faceNumber, int coarseFace);
   void addExchangedFace(int rank, int face, int side);
   void orderLists(const std::vector<CellRecord>& records);

@@ -7,15 +7,15 @@
 #include "tarch/accelerator/accelerator.h"
 
 namespace {
-  constexpr int DofsPerAxis = exahype2::dg::unittests::KernelTestSetup::DofsPerAxis;
+  constexpr int DOFsPerAxis = exahype2::dg::unittests::KernelTestSetup::DOFsPerAxis;
 
   // The three-point Gauss-Legendre rule on the unit interval.
-  const double QuadratureNodes[DofsPerAxis]   = {0.5 * (1.0 - std::sqrt(0.6)), 0.5, 0.5 * (1.0 + std::sqrt(0.6))};
-  const double QuadratureWeights[DofsPerAxis] = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
+  const double QuadratureNodes[DOFsPerAxis]   = {0.5 * (1.0 - std::sqrt(0.6)), 0.5, 0.5 * (1.0 + std::sqrt(0.6))};
+  const double QuadratureWeights[DOFsPerAxis] = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
 
   double getBasisValue(const double x, const int node) {
     double result = 1.0;
-    for (int other = 0; other < DofsPerAxis; other++) {
+    for (int other = 0; other < DOFsPerAxis; other++) {
       if (other != node) {
         result *= (x - QuadratureNodes[other]) / (QuadratureNodes[node] - QuadratureNodes[other]);
       }
@@ -25,10 +25,10 @@ namespace {
 
   double getBasisDerivative(const double x, const int node) {
     double result = 0.0;
-    for (int omitted = 0; omitted < DofsPerAxis; omitted++) {
+    for (int omitted = 0; omitted < DOFsPerAxis; omitted++) {
       if (omitted != node) {
         double term = 1.0 / (QuadratureNodes[node] - QuadratureNodes[omitted]);
-        for (int other = 0; other < DofsPerAxis; other++) {
+        for (int other = 0; other < DOFsPerAxis; other++) {
           if (other != node and other != omitted) {
             term *= (x - QuadratureNodes[other]) / (QuadratureNodes[node] - QuadratureNodes[other]);
           }
@@ -40,19 +40,19 @@ namespace {
   }
 
   void invertMatrix(const std::vector<double>& matrix, std::vector<double>& inverse) {
-    constexpr int WorkColumns = 2 * DofsPerAxis;
+    constexpr int WorkColumns = 2 * DOFsPerAxis;
 
-    double work[DofsPerAxis][WorkColumns];
-    for (int row = 0; row < DofsPerAxis; row++) {
-      for (int column = 0; column < DofsPerAxis; column++) {
-        work[row][column]               = matrix[row * DofsPerAxis + column];
-        work[row][DofsPerAxis + column] = (row == column) ? 1.0 : 0.0;
+    double work[DOFsPerAxis][WorkColumns];
+    for (int row = 0; row < DOFsPerAxis; row++) {
+      for (int column = 0; column < DOFsPerAxis; column++) {
+        work[row][column]               = matrix[row * DOFsPerAxis + column];
+        work[row][DOFsPerAxis + column] = (row == column) ? 1.0 : 0.0;
       }
     }
 
-    for (int pivot = 0; pivot < DofsPerAxis; pivot++) {
+    for (int pivot = 0; pivot < DOFsPerAxis; pivot++) {
       int largestRow = pivot;
-      for (int row = pivot + 1; row < DofsPerAxis; row++) {
+      for (int row = pivot + 1; row < DOFsPerAxis; row++) {
         if (std::abs(work[row][pivot]) > std::abs(work[largestRow][pivot])) {
           largestRow = row;
         }
@@ -66,7 +66,7 @@ namespace {
       for (int column = 0; column < WorkColumns; column++) {
         work[pivot][column] *= scale;
       }
-      for (int row = 0; row < DofsPerAxis; row++) {
+      for (int row = 0; row < DOFsPerAxis; row++) {
         if (row != pivot) {
           const double factor = work[row][pivot];
           for (int column = 0; column < WorkColumns; column++) {
@@ -76,9 +76,9 @@ namespace {
       }
     }
 
-    for (int row = 0; row < DofsPerAxis; row++) {
-      for (int column = 0; column < DofsPerAxis; column++) {
-        inverse[row * DofsPerAxis + column] = work[row][DofsPerAxis + column];
+    for (int row = 0; row < DOFsPerAxis; row++) {
+      for (int column = 0; column < DOFsPerAxis; column++) {
+        inverse[row * DOFsPerAxis + column] = work[row][DOFsPerAxis + column];
       }
     }
   }
@@ -103,14 +103,14 @@ exahype2::dg::unittests::getRamp(const std::size_t count, const double offset, c
 }
 
 exahype2::dg::unittests::KernelOperators::KernelOperators() {
-  for (int node = 0; node < KernelTestSetup::DofsPerAxis; node++) {
-    quadratureNodes[node]       = (node + 0.5) / KernelTestSetup::DofsPerAxis;
+  for (int node = 0; node < KernelTestSetup::DOFsPerAxis; node++) {
+    quadratureNodes[node]       = (node + 0.5) / KernelTestSetup::DOFsPerAxis;
     leftFaceCoefficients[node]  = 0.7 - 0.2 * node;
     rightFaceCoefficients[node] = 0.3 + 0.2 * node;
   }
-  for (int row = 0; row < KernelTestSetup::DofsPerAxis; row++) {
-    for (int column = 0; column < KernelTestSetup::DofsPerAxis; column++) {
-      derivativeOperator[row * KernelTestSetup::DofsPerAxis + column] = 0.4 * (column - row);
+  for (int row = 0; row < KernelTestSetup::DOFsPerAxis; row++) {
+    for (int column = 0; column < KernelTestSetup::DOFsPerAxis; column++) {
+      derivativeOperator[row * KernelTestSetup::DOFsPerAxis + column] = 0.4 * (column - row);
     }
   }
   double weightSum = 0.0;
@@ -127,23 +127,23 @@ exahype2::dg::unittests::KernelOperators::KernelOperators() {
 }
 
 exahype2::dg::unittests::BasisTableSet::BasisTableSet() {
-  for (int node = 0; node < DofsPerAxis; node++) {
+  for (int node = 0; node < DOFsPerAxis; node++) {
     quadraturePoints[node]         = QuadratureNodes[node];
     quadratureWeights[node]        = QuadratureWeights[node];
     inverseQuadratureWeights[node] = 1.0 / QuadratureWeights[node];
     leftFaceCoefficients[node]     = getBasisValue(0.0, node);
     rightFaceCoefficients[node]    = getBasisValue(1.0, node);
   }
-  for (int row = 0; row < DofsPerAxis; row++) {
-    for (int column = 0; column < DofsPerAxis; column++) {
+  for (int row = 0; row < DOFsPerAxis; row++) {
+    for (int column = 0; column < DOFsPerAxis; column++) {
       const double stiffness = QuadratureWeights[column] * getBasisDerivative(QuadratureNodes[column], row);
-      stiffnessOperator[row * DofsPerAxis + column]           = stiffness;
-      stiffnessOperatorTransposed[column * DofsPerAxis + row] = stiffness;
-      derivativeOperator[row * DofsPerAxis + column]          = getBasisDerivative(QuadratureNodes[row], column);
+      stiffnessOperator[row * DOFsPerAxis + column]           = stiffness;
+      stiffnessOperatorTransposed[column * DOFsPerAxis + row] = stiffness;
+      derivativeOperator[row * DOFsPerAxis + column]          = getBasisDerivative(QuadratureNodes[row], column);
     }
   }
-  peano4::dForEach(DofsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& nodeIndex) {
-    const int cellNode = peano4::dLinearised(nodeIndex, DofsPerAxis);
+  peano4::dForEach(DOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& nodeIndex) {
+    const int cellNode = peano4::dLinearised(nodeIndex, DOFsPerAxis);
     double    weight   = 1.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       weight *= QuadratureWeights[nodeIndex(axis)];
@@ -154,9 +154,9 @@ exahype2::dg::unittests::BasisTableSet::BasisTableSet() {
 
   // The Picard operator is the end-of-step value minus the temporal stiffness.
   std::vector<double> picardOperator(KernelTestSetup::OperatorCardinality);
-  for (int row = 0; row < DofsPerAxis; row++) {
-    for (int column = 0; column < DofsPerAxis; column++) {
-      const int entry       = row * DofsPerAxis + column;
+  for (int row = 0; row < DOFsPerAxis; row++) {
+    for (int column = 0; column < DOFsPerAxis; column++) {
+      const int entry       = row * DOFsPerAxis + column;
       picardOperator[entry] = getBasisValue(1.0, row) * getBasisValue(1.0, column) - stiffnessOperator[entry];
     }
   }

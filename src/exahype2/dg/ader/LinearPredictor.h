@@ -38,11 +38,11 @@ public:
   static constexpr bool EvaluateSource             = exahype2::terms::HasSourceTerm<Derived, ComputePrecision>;
   static constexpr bool EvaluateMaterialParameters = exahype2::terms::HasMaterialParameters<Derived, ComputePrecision>;
   static constexpr bool EvaluatePointSources       = exahype2::terms::HasPointSource<Derived, ComputePrecision>;
-  static constexpr bool AccumulatesFlux            = EvaluateFlux or EvaluateNonconservativeProduct;
-  static constexpr bool AccumulatesSource          = EvaluateSource;
+  // Point sources enter through the time-averaged flux.
+  static constexpr bool AccumulatesFlux   = EvaluateFlux or EvaluateNonconservativeProduct or EvaluatePointSources;
+  static constexpr bool AccumulatesSource = EvaluateSource;
   // A Riemann solver of Derived or of a coupling partner reads the face fluxes of the predictor.
   // Only a solver with a cell predicate has a coupling partner.
-  // exahype2::dg::solveLinearRiemannProblem() reads the face states only.
   static constexpr bool WritesFaceFluxes =
     exahype2::terms::HasRiemannSolver<Derived, ComputePrecision> or exahype2::terms::HasCellPredicate<Derived>;
   // The flux of Derived writes every unknown of a node, and its padding lanes stay zero through
@@ -59,7 +59,7 @@ public:
     static constexpr int TimeAveragedStateSize = CellLayout::PaddedNumberOfData * CellLayout::NodesPerCell;
     static constexpr int FluxSize        = DIMENSIONS * CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns;
     static constexpr int PointSourceSize = EvaluatePointSources
-      ? (CellLayout::NodesPerAxis + 1) * CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns
+      ? CellLayout::NodesPerAxis * CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns
       : 0;
 
     static constexpr int StateOffset             = 0;
@@ -92,16 +92,16 @@ public:
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters,
-    const TeamWorkers&                           workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
 private:
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void initialiseState(
-    ComputePrecision* NOALIAS       state,
-    ComputePrecision* NOALIAS       timeAveragedState,
-    const StoragePrecision* NOALIAS cellState,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              state,
+    ComputePrecision* NOALIAS              timeAveragedState,
+    const StoragePrecision* NOALIAS        cellState,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void evaluatePointSources(
@@ -118,21 +118,12 @@ private:
     double                                                 timeStamp,
     double                                                 timeStepSize,
     const typename Derived::RuntimeParameters&             parameters,
-    const TeamWorkers&                                     workers = TeamWorkers{}
-  );
-
-  static INLINE_METHOD GPU_CALLABLE_METHOD void addPointSourcesToState(
-    ComputePrecision* NOALIAS       state,
-    ComputePrecision* NOALIAS       timeAveragedState,
-    const ComputePrecision* NOALIAS pointSourceValues,
-    const ComputePrecision* NOALIAS quadratureWeights,
-    double                          timeStepSize,
-    const TeamWorkers&              workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&                 workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void clearFluxes(
-    ComputePrecision* NOALIAS flux,
-    const TeamWorkers&        workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              flux,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void evaluateFlux(
@@ -143,7 +134,7 @@ private:
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters,
-    const TeamWorkers&                           workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void addNonconservativeProduct(
@@ -157,7 +148,7 @@ private:
     double                                                                                 timeStamp,
     double                                                                                 timeStepSize,
     const typename Derived::RuntimeParameters&                                             parameters,
-    const TeamWorkers&                                                                     workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void applyMaterialParameterMatrix(
@@ -168,7 +159,7 @@ private:
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters,
-    const TeamWorkers&                           workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void advanceTaylorCoefficient(
@@ -176,7 +167,7 @@ private:
     ComputePrecision* NOALIAS                    timeAveragedState,
     const ComputePrecision* NOALIAS              flux,
     const ComputePrecision* NOALIAS              pointSourceValues,
-    const ComputePrecision* NOALIAS              derivativeCoefficients,
+    const ComputePrecision* NOALIAS              pointSourceWeights,
     int                                          numberOfPointSources,
     ComputePrecision                             timeAverageFactor,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
@@ -184,22 +175,22 @@ private:
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters,
-    const TeamWorkers&                           workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void addPointSourcesToTimeAveragedFlux(
-    ComputePrecision* NOALIAS       timeAveragedFlux,
-    const ComputePrecision* NOALIAS pointSourceValues,
-    const ComputePrecision* NOALIAS quadratureWeights,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              timeAveragedFlux,
+    const ComputePrecision* NOALIAS        pointSourceValues,
+    const ComputePrecision* NOALIAS        quadratureWeights,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void extrapolateToFaces(
-    ComputePrecision* const NOALIAS faceStates[peano4::FacesPerCell],
-    ComputePrecision* const NOALIAS faceFluxes[peano4::FacesPerCell],
-    const ComputePrecision* NOALIAS timeAveragedState,
-    const Tables&                   tables,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* const NOALIAS        faceStates[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS        faceFluxes[peano4::FacesPerCell],
+    const ComputePrecision* NOALIAS        timeAveragedState,
+    const Tables&                          tables,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 };
 TARGET_DECLARE_END

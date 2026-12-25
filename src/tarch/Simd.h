@@ -206,9 +206,13 @@ namespace tarch {
  * Use it on an outer loop if the inner loop should be the one vectorised. Arrays that every
  * iteration overwrites need private().
  *
- * All four macros are empty in a build with PEANO_WITH_FPE and in the spir64 device pass.
+ * All four macros are empty in the spir64 device pass (which rejects the simdlen clause), for Clang
+ * in a build with PEANO_WITH_FPE (which cannot vectorise under its strict exception behaviour and
+ * would warn) and for MSVC (which reads the pragma only with -openmp:experimental).
  */
-#if defined(PEANO_WITH_FPE) or defined(__SPIR__) or defined(__SPIRV__)
+#if defined(__SPIR__) or defined(__SPIRV__) \
+  or (defined(PEANO_WITH_FPE) and defined(__clang__) and not defined(__INTEL_LLVM_COMPILER)) \
+  or (defined(_MSC_VER) and not defined(__clang__))
 #define SIMD_FOR(T, TripCount, ...)
 #define SIMD_FOR_NO_UNROLL(T, TripCount, ...)
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...)

@@ -5,17 +5,17 @@
 
 INLINE_METHOD exahype2::runner::SolverStatistic
 exahype2::runner::makeValueStatistic(const char* const label, const double value) {
-  return {label, SolverStatistic::Kind::Value, value, value, 0};
+  return {label, exahype2::runner::SolverStatistic::Kind::Value, value, value, 0};
 }
 
 INLINE_METHOD exahype2::runner::SolverStatistic
 exahype2::runner::makeRangeStatistic(const char* const label, const double minimum, const double maximum) {
-  return {label, SolverStatistic::Kind::Value, minimum, maximum, 0};
+  return {label, exahype2::runner::SolverStatistic::Kind::Value, minimum, maximum, 0};
 }
 
 INLINE_METHOD exahype2::runner::SolverStatistic
 exahype2::runner::makeCountStatistic(const char* const label, const long value) {
-  return {label, SolverStatistic::Kind::Count, 0.0, 0.0, value};
+  return {label, exahype2::runner::SolverStatistic::Kind::Count, 0.0, 0.0, value};
 }
 
 /**
@@ -28,19 +28,21 @@ exahype2::runner::makeSolverStatistics(
   const Solver&                     solver,
   const AppendAdditionalStatistics& appendAdditionalStatistics
 ) {
-  const exahype2::TimeStepping& timeStepping = solver.getTimeStepping();
-  std::vector<SolverStatistic>  statistics;
-  statistics.push_back(makeValueStatistic("dt", timeStepping.getTimeStepSizeOfLastStep()));
-  statistics.push_back(makeRangeStatistic("h", timeStepping.getMinMeshWidth(), timeStepping.getMaxMeshWidth()));
+  const exahype2::TimeStepping&                  timeStepping = solver.getTimeStepping();
+  std::vector<exahype2::runner::SolverStatistic> statistics;
+  statistics.push_back(exahype2::runner::makeValueStatistic("dt", timeStepping.getTimeStepSizeOfLastStep()));
+  statistics.push_back(
+    exahype2::runner::makeRangeStatistic("h", timeStepping.getMinMeshWidth(), timeStepping.getMaxMeshWidth())
+  );
   appendAdditionalStatistics(statistics);
   if (timeStepping.getRule() == exahype2::TimeStepping::Rule::Adaptive) {
-    statistics.push_back(makeValueStatistic("λ_max", timeStepping.getMaxEigenvalue()));
+    statistics.push_back(exahype2::runner::makeValueStatistic("λ_max", timeStepping.getMaxEigenvalue()));
   }
   if constexpr (requires {
                   requires Solver::HasLimiter;
                   solver.getNumberOfTroubledCells();
                 }) {
-    statistics.push_back(makeCountStatistic("Troubled", solver.getNumberOfTroubledCells()));
+    statistics.push_back(exahype2::runner::makeCountStatistic("Troubled", solver.getNumberOfTroubledCells()));
   }
   return {solverName, statistics};
 }

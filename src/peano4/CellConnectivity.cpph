@@ -24,13 +24,16 @@ peano4::CellConnectivity::getMaximumLevel() const noexcept {
 }
 
 INLINE_METHOD int
-peano4::CellConnectivity::getRangeIndexOfLevel(const Adjacency adjacency, const int level) const noexcept {
+peano4::CellConnectivity::getRangeIndexOfLevel(const peano4::Adjacency adjacency, const int level) const noexcept {
   ASSERTION(level >= 0 and level <= _maximumLevel + 1, level, _maximumLevel);
   return static_cast<int>(adjacency) * (_maximumLevel + 2) + level;
 }
 
 INLINE_METHOD int
-peano4::CellConnectivity::getRangeIndexOfKind(const Adjacency adjacency, const FaceKind kind) const noexcept {
+peano4::CellConnectivity::getRangeIndexOfKind(
+  const peano4::Adjacency adjacency,
+  const peano4::FaceKind  kind
+) const noexcept {
   return static_cast<int>(adjacency) * (peano4::NumberOfFaceKinds + 1) + static_cast<int>(kind);
 }
 
@@ -40,7 +43,7 @@ peano4::CellConnectivity::getCells() const noexcept {
 }
 
 INLINE_METHOD tarch::Span<const int>
-peano4::CellConnectivity::getCells(const Adjacency adjacency) const noexcept {
+peano4::CellConnectivity::getCells(const peano4::Adjacency adjacency) const noexcept {
   if (_numberOfCells == 0) {
     return {};
   }
@@ -53,7 +56,7 @@ peano4::CellConnectivity::getCells(const Adjacency adjacency) const noexcept {
  * Returns an empty span for a level without cells.
  */
 INLINE_METHOD tarch::Span<const int>
-peano4::CellConnectivity::getCells(const Adjacency adjacency, const int level) const noexcept {
+peano4::CellConnectivity::getCells(const peano4::Adjacency adjacency, const int level) const noexcept {
   ASSERTION(level >= 0, level);
   if (_numberOfCells == 0 or level > _maximumLevel) {
     return {};
@@ -64,7 +67,7 @@ peano4::CellConnectivity::getCells(const Adjacency adjacency, const int level) c
 }
 
 INLINE_METHOD tarch::Span<const int>
-peano4::CellConnectivity::getFaces(const Adjacency adjacency, const FaceKind kind) const noexcept {
+peano4::CellConnectivity::getFaces(const peano4::Adjacency adjacency, const peano4::FaceKind kind) const noexcept {
   return getFaces(adjacency, kind, kind);
 }
 
@@ -73,9 +76,9 @@ peano4::CellConnectivity::getFaces(const Adjacency adjacency, const FaceKind kin
  */
 INLINE_METHOD tarch::Span<const int>
 peano4::CellConnectivity::getFaces(
-  const Adjacency adjacency,
-  const FaceKind  firstKind,
-  const FaceKind  lastKind
+  const peano4::Adjacency adjacency,
+  const peano4::FaceKind  firstKind,
+  const peano4::FaceKind  lastKind
 ) const noexcept {
   ASSERTION(
     static_cast<int>(firstKind) <= static_cast<int>(lastKind),
@@ -91,7 +94,7 @@ peano4::CellConnectivity::getFaces(
 }
 
 INLINE_METHOD tarch::Span<const peano4::LevelJump>
-peano4::CellConnectivity::getLevelJumps(const Adjacency adjacency) const noexcept {
+peano4::CellConnectivity::getLevelJumps(const peano4::Adjacency adjacency) const noexcept {
   if (_numberOfLevelJumps == 0) {
     return {};
   }
@@ -104,7 +107,7 @@ peano4::CellConnectivity::getLevelJumps(const Adjacency adjacency) const noexcep
  * Returns the level jumps whose coarse face lies on level. Their fine faces lie one level below.
  */
 INLINE_METHOD tarch::Span<const peano4::LevelJump>
-peano4::CellConnectivity::getLevelJumps(const Adjacency adjacency, const int level) const noexcept {
+peano4::CellConnectivity::getLevelJumps(const peano4::Adjacency adjacency, const int level) const noexcept {
   return getLevelJumps(adjacency, level, level);
 }
 
@@ -113,9 +116,9 @@ peano4::CellConnectivity::getLevelJumps(const Adjacency adjacency, const int lev
  */
 INLINE_METHOD tarch::Span<const peano4::LevelJump>
 peano4::CellConnectivity::getLevelJumps(
-  const Adjacency adjacency,
-  const int       firstLevel,
-  const int       lastLevel
+  const peano4::Adjacency adjacency,
+  const int               firstLevel,
+  const int               lastLevel
 ) const noexcept {
   ASSERTION(firstLevel >= 0 and firstLevel <= lastLevel, firstLevel, lastLevel);
   if (_numberOfLevelJumps == 0 or firstLevel > _maximumLevel) {
@@ -132,7 +135,7 @@ peano4::CellConnectivity::getNeighbours() const noexcept {
 }
 
 INLINE_METHOD tarch::Span<const peano4::ExchangedFace>
-peano4::CellConnectivity::getExchangedFaces(const Neighbour& neighbour) const noexcept {
+peano4::CellConnectivity::getExchangedFaces(const peano4::Neighbour& neighbour) const noexcept {
   return {_exchangedFaces + neighbour.firstFace, neighbour.numberOfFaces};
 }
 

@@ -14,11 +14,11 @@
 template <int NumberOfData>
 INLINE_METHOD bool
 exahype2::particles::isSnapshotDue(
-  ParticleSet<NumberOfData>& particles,
-  const double               timeStamp,
-  const double               initialRecordTime,
-  const double               lastRecordTime,
-  TrajectoryDatabase&        database
+  exahype2::particles::ParticleSet<NumberOfData>& particles,
+  const double                                    timeStamp,
+  const double                                    initialRecordTime,
+  const double                                    lastRecordTime,
+  exahype2::particles::TrajectoryDatabase&        database
 ) {
   ASSERTION(initialRecordTime <= lastRecordTime, initialRecordTime, lastRecordTime);
   if (timeStamp < initialRecordTime or timeStamp > lastRecordTime) {
@@ -39,15 +39,16 @@ exahype2::particles::isSnapshotDue(
 template <int NumberOfData>
 INLINE_METHOD bool
 exahype2::particles::isSnapshotDueOnSomeRank(
-  ParticleSet<NumberOfData>& particles,
-  const double               timeStamp,
-  const double               initialRecordTime,
-  const double               lastRecordTime,
-  TrajectoryDatabase&        database
+  exahype2::particles::ParticleSet<NumberOfData>& particles,
+  const double                                    timeStamp,
+  const double                                    initialRecordTime,
+  const double                                    lastRecordTime,
+  exahype2::particles::TrajectoryDatabase&        database
 ) {
-  const auto& rank          = tarch::mpi::Rank::getInstance();
-  const int   dueOnThisRank = isSnapshotDue(particles, timeStamp, initialRecordTime, lastRecordTime, database) ? 1 : 0;
-  int         dueOnSomeRank = dueOnThisRank;
+  const auto& rank = tarch::mpi::Rank::getInstance();
+  const int   dueOnThisRank =
+    exahype2::particles::isSnapshotDue(particles, timeStamp, initialRecordTime, lastRecordTime, database) ? 1 : 0;
+  int dueOnSomeRank = dueOnThisRank;
   if (rank.getNumberOfRanks() > 1) {
     tarch::mpi::allreduce(&dueOnThisRank, &dueOnSomeRank, 1, MPI_INT, MPI_MAX, rank.getCommunicator());
   }
@@ -57,30 +58,32 @@ exahype2::particles::isSnapshotDueOnSomeRank(
 
 /**
  * Downloads the particle data and adds a snapshot of every particle of this rank to database if
- * isSnapshotDue() is true.
+ * isSnapshotDue() is true. The database appends the snapshots of all particles to its file in one
+ * dump, in the order of the particle numbers.
  */
 template <int NumberOfData>
 INLINE_METHOD void
 exahype2::particles::recordSnapshots(
-  ParticleSet<NumberOfData>& particles,
-  const double               timeStamp,
-  const double               initialRecordTime,
-  const double               lastRecordTime,
-  TrajectoryDatabase&        database
+  exahype2::particles::ParticleSet<NumberOfData>& particles,
+  const double                                    timeStamp,
+  const double                                    initialRecordTime,
+  const double                                    lastRecordTime,
+  exahype2::particles::TrajectoryDatabase&        database
 ) {
-  if (not isSnapshotDue(particles, timeStamp, initialRecordTime, lastRecordTime, database)) {
+  if (not exahype2::particles::isSnapshotDue(particles, timeStamp, initialRecordTime, lastRecordTime, database)) {
     return;
   }
   particles.download();
+  constexpr bool DumpEverySnapshot = false;
   for (int index = 0; index < particles.getSize(); index++) {
-    const auto number = particles.getNumber(index);
     database.addParticleSnapshot(
-      number.first,
-      number.second,
+      particles.getNumber(index),
       timeStamp,
       particles.getPosition(index),
       NumberOfData,
-      particles.getData(index)
+      particles.getData(index),
+      DumpEverySnapshot
     );
   }
+  database.dumpCSVFile();
 }

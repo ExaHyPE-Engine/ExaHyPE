@@ -62,7 +62,7 @@ class LOH1(Scenario):
 
   const double sourceTimeFunction = M0*t/(t0*t0)*std::exp(-t/t0);
 
-  forceVector[Shortcuts::sigma + 4] = sourceTimeFunction;
+  forceVector[Shortcuts::sigma + 4] = -sourceTimeFunction;
 
   for (int i = 0; i < NumberOfUnknowns; i++) {
     forceVector[i] = forceVector[i] / jacobian;

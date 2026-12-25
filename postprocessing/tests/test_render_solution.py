@@ -6,6 +6,7 @@ import unittest
 import numpy as np
 
 from postprocessing.render_solution import _global_clim
+from postprocessing.render_solution import _rectangle_image
 from postprocessing.render_solution import build_parser
 from postprocessing.render_solution import clim_of_field
 from postprocessing.render_solution import default_field
@@ -147,6 +148,71 @@ class RenderSolutionTest(unittest.TestCase):
             ordered_field_options(variables),
             ["E", "j", "rho", "CurveIndex", "RefinementLevel", "Subdomain"],
         )
+
+    def test_an_adaptive_mesh_of_rectangles_becomes_an_image(self):
+        fine = [[1.0 + 0.5 * i, 0.5 * j] for j in range(3) for i in range(3)]
+        cells = [[0, 1, 2, 3]] + [
+            [4 + 3 * j + i, 5 + 3 * j + i, 8 + 3 * j + i, 7 + 3 * j + i]
+            for j in range(2)
+            for i in range(2)
+        ]
+        snapshot = make_snapshot(np.zeros(13), UNIT_QUAD_POINTS + fine, cells)
+        values = np.array([9.0, 1.0, 2.0, 3.0, 4.0])
+        image, extent = _rectangle_image(snapshot, values, 2400)
+        np.testing.assert_array_equal(
+            image, [[9.0, 9.0, 1.0, 2.0], [9.0, 9.0, 3.0, 4.0]]
+        )
+        self.assertEqual(extent, [0.0, 2.0, 0.0, 1.0])
+        moved = np.asarray(UNIT_QUAD_POINTS + fine)
+        moved = moved + 1.0e-6 * np.cos(np.arange(26.0)).reshape(13, 2)
+        moved_snapshot = make_snapshot(np.zeros(13), moved, cells)
+        moved_image, _ = _rectangle_image(moved_snapshot, values, 2400)
+        np.testing.assert_array_equal(moved_image, image)
+        coarse_image, _ = _rectangle_image(snapshot, values, 2)
+        self.assertEqual(coarse_image.shape, (1, 2))
+        self.assertFalse(np.isnan(coarse_image).any())
+
+    def test_a_slice_shows_the_coarse_and_the_fine_cells_that_the_plane_cuts(self):
+        boxes = [((0.0, 0.0, 0.0), 1.0)] + [
+            ((1.0 + 0.5 * i, 0.5 * j, 0.5 * k), 0.5)
+            for k in range(2)
+            for j in range(2)
+            for i in range(2)
+        ]
+        points = [
+            [x + dx * size, y + dy * size, z + dz * size]
+            for (x, y, z), size in boxes
+            for dz in (0, 1)
+            for dy in (0, 1)
+            for dx in (0, 1)
+        ]
+        snapshot = MeshSnapshot(
+            name="test",
+            time=0.0,
+            points=np.asarray(points),
+            cells=np.arange(72).reshape(9, 8),
+            node_data={},
+            cell_data={"q": np.arange(9.0)},
+            field_order=[("q", "cell")],
+        )
+        through_fine_centres = render_slice_figure(snapshot, "q", "z", 0).axes[0]
+        on_fine_faces = render_slice_figure(snapshot, "q", "z", 1).axes[0]
+        np.testing.assert_array_equal(
+            through_fine_centres.images[0].get_array(),
+            [[0.0, 0.0, 1.0, 2.0], [0.0, 0.0, 3.0, 4.0]],
+        )
+        np.testing.assert_array_equal(
+            on_fine_faces.images[0].get_array(),
+            [[0.0, 0.0, 5.0, 6.0], [0.0, 0.0, 7.0, 8.0]],
+        )
+        self.assertEqual(
+            list(through_fine_centres.images[0].get_extent()), [0.0, 2.0, 0.0, 1.0]
+        )
+
+    def test_a_sheared_cell_is_no_rectangle(self):
+        sheared = [[0.0, 0.0], [1.0, 0.0], [1.5, 1.0], [0.5, 1.0]]
+        snapshot = make_snapshot(np.zeros(4), sheared)
+        self.assertIsNone(_rectangle_image(snapshot, np.array([1.0]), 2400))
 
 
 if __name__ == "__main__":

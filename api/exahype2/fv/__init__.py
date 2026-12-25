@@ -2,7 +2,7 @@
 # use, please see the copyright notice at www.peano-framework.org
 from .scheme import Godunov
 from .scheme import Limiter
-from .scheme import MusclHancock
+from .scheme import MUSCLHancock
 from .solver import Solver
 
-__all__ = ["Godunov", "Limiter", "MusclHancock", "Solver"]
+__all__ = ["Godunov", "Limiter", "MUSCLHancock", "Solver"]

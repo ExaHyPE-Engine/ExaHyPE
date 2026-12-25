@@ -4,6 +4,7 @@
 set(TARCH_TEST_SOURCES
   tarch/AssertionsTest.cpp
   tarch/CPUFeatureDetectionTest.cpp
+  tarch/EnvironmentVariablesTest.cpp
   tarch/MemoryUsageTest.cpp
   tarch/NonCriticalAssertionsTest.cpp
   tarch/SimdTest.cpp
@@ -47,6 +48,7 @@ set(TARCH_TEST_SOURCES
   tarch/reader/JSONReaderTest.cpp
   tarch/reader/NetCDFFieldSamplerTest.cpp
   tarch/reader/NetCDFFileReaderTest.cpp
+  tarch/reader/NumberParsingTest.cpp
 
   tarch/tasking/RuntimeTest.cpp
   tarch/tasking/TaskGraphTest.cpp

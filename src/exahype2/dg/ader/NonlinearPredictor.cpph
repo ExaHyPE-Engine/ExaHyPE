@@ -28,7 +28,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::predict(
   const double                                 timeStepSize,
   const double                                 picardTolerance,
   const typename Derived::RuntimeParameters&   parameters,
-  const TeamWorkers&                           workers
+  const exahype2::dg::ader::TeamWorkers&       workers
 ) {
   constexpr int NodesPerAxis          = CellLayout::NodesPerAxis;
   constexpr int NumberOfUnknowns      = CellLayout::NumberOfUnknowns;
@@ -287,8 +287,8 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::getTeamScratc
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::getResidualOfCell(
-  const ComputePrecision* NOALIAS const nodeResiduals,
-  const TeamWorkers&                    workers
+  const ComputePrecision* NOALIAS const  nodeResiduals,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   if (workers.teamThreads == 1) {
     return sumNodeResiduals(nodeResiduals);
@@ -311,8 +311,8 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::getResidualOf
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::getLargestOfCell(
-  const double       value,
-  const TeamWorkers& workers
+  const double                           value,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   if (workers.teamThreads == 1) {
     return value;
@@ -369,9 +369,9 @@ template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::getSquaredTolerance(
-  const StoragePrecision* NOALIAS const cellState,
-  const double                          picardTolerance,
-  const TeamWorkers&                    workers
+  const StoragePrecision* NOALIAS const  cellState,
+  const double                           picardTolerance,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   // Each value of two converged iterates differs by up to RoundingUnits units in the last place of
   // the largest unknown. solvePicardSystem() counts the squares of the differences of
@@ -408,9 +408,9 @@ template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::initialiseState(
-  ComputePrecision* NOALIAS const       spaceTimeState,
-  const StoragePrecision* NOALIAS const cellState,
-  const TeamWorkers&                    workers
+  ComputePrecision* NOALIAS const        spaceTimeState,
+  const StoragePrecision* NOALIAS const  cellState,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   constexpr int SliceSize = CellLayout::PaddedNumberOfData * CellLayout::NodesPerCell;
 
@@ -448,7 +448,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::computeSpaceT
   [[maybe_unused]] const DerivativeWeights&                               lineDerivativeWeights,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
   const int                                                               timeNode,
-  const TeamWorkers&                                                      workers
+  const exahype2::dg::ader::TeamWorkers&                                  workers
 ) {
   constexpr int NodesPerAxis   = CellLayout::NodesPerAxis;
   constexpr int NodesPerFace   = CellLayout::NodesPerFace;
@@ -534,7 +534,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
   const double                                           timeStepSize,
   const int                                              timeNode,
   const typename Derived::RuntimeParameters&             parameters,
-  const TeamWorkers&                                     workers
+  const exahype2::dg::ader::TeamWorkers&                 workers
 ) {
   constexpr int NodesPerAxis       = CellLayout::NodesPerAxis;
   constexpr int FluxStride         = CellLayout::PaddedNumberOfUnknowns;
@@ -611,12 +611,12 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::averageFluxOverTime(
-  ComputePrecision* NOALIAS const timeAveragedFlux,
-  const ComputePrecision* const   flux,
-  const ComputePrecision* const   firstFlux,
-  const ComputePrecision          weight,
-  const int                       timeNode,
-  const TeamWorkers&              workers
+  ComputePrecision* NOALIAS const        timeAveragedFlux,
+  const ComputePrecision* const          flux,
+  const ComputePrecision* const          firstFlux,
+  const ComputePrecision                 weight,
+  const int                              timeNode,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   constexpr int FluxEntries = DIMENSIONS * CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns;
 
@@ -650,9 +650,9 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::averageFluxOv
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::clearRightHandSide(
-  ComputePrecision* NOALIAS const rightHandSide,
-  const int                       timeNode,
-  const TeamWorkers&              workers
+  ComputePrecision* NOALIAS const        rightHandSide,
+  const int                              timeNode,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   constexpr int SliceEntries = CellLayout::PaddedNumberOfUnknowns * CellLayout::NodesPerCell;
 
@@ -680,7 +680,7 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::differentiate
   const DerivativeWeights&                               lineDerivativeWeights,
   const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
   const ComputePrecision                                 scaling,
-  const TeamWorkers&                                     workers
+  const exahype2::dg::ader::TeamWorkers&                 workers
 ) {
   constexpr int NodesPerAxis   = CellLayout::NodesPerAxis;
   constexpr int NodesPerFace   = CellLayout::NodesPerFace;
@@ -740,10 +740,10 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::differentiate
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::writeFluxDivergence(
-  ComputePrecision* NOALIAS const       rightHandSide,
-  const ComputePrecision* NOALIAS const fluxDerivative,
-  const int                             timeNode,
-  const TeamWorkers&                    workers
+  ComputePrecision* NOALIAS const        rightHandSide,
+  const ComputePrecision* NOALIAS const  fluxDerivative,
+  const int                              timeNode,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   constexpr int NodeStride     = CellLayout::PaddedNumberOfUnknowns;
   constexpr int FluxAxisStride = CellLayout::NodesPerCell * NodeStride;
@@ -800,11 +800,11 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::evaluateSpace
   const double                                           timeStepSize,
   const int                                              timeNode,
   const typename Derived::RuntimeParameters&             parameters,
-  const TeamWorkers&                                     workers
+  const exahype2::dg::ader::TeamWorkers&                 workers
 ) {
   static_assert(
     AccumulatesSource,
-    "The source of the predictor expects a source term, a diffusive source term or a nonconservative product."
+    "The source of the predictor expects a source term, a diffusive source term or a nonconservative product"
   );
 
   constexpr int NodesPerAxis       = CellLayout::NodesPerAxis;
@@ -960,13 +960,13 @@ template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::solvePicardSystem(
-  ComputePrecision* NOALIAS const       spaceTimeState,
-  ComputePrecision* NOALIAS const       nodeResiduals,
-  const ComputePrecision* NOALIAS const rightHandSide,
-  const StoragePrecision* NOALIAS const cellState,
-  const ComputePrecision* NOALIAS const inversePicardOperator,
-  const double                          squaredTolerance,
-  const TeamWorkers&                    workers
+  ComputePrecision* NOALIAS const        spaceTimeState,
+  ComputePrecision* NOALIAS const        nodeResiduals,
+  const ComputePrecision* NOALIAS const  rightHandSide,
+  const StoragePrecision* NOALIAS const  cellState,
+  const ComputePrecision* NOALIAS const  inversePicardOperator,
+  const double                           squaredTolerance,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   constexpr int    NodesPerAxis           = CellLayout::NodesPerAxis;
   constexpr int    NodeStride             = CellLayout::PaddedNumberOfUnknowns;
@@ -1039,9 +1039,9 @@ exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::solvePicardSy
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::NonlinearPredictor<Derived, ComputePrecision>::averageStateOverTime(
-  ComputePrecision* NOALIAS const       spaceTimeState,
-  const ComputePrecision* NOALIAS const quadratureWeights,
-  const TeamWorkers&                    workers
+  ComputePrecision* NOALIAS const        spaceTimeState,
+  const ComputePrecision* NOALIAS const  quadratureWeights,
+  const exahype2::dg::ader::TeamWorkers& workers
 ) {
   constexpr int StateStride = CellLayout::PaddedNumberOfData;
 

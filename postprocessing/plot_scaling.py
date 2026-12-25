@@ -1,9 +1,9 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import argparse
 import glob
 import re
+import statistics
 
 from pathlib import Path
 from typing import NamedTuple
@@ -14,6 +14,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
+from matplotlib.lines import Line2D
 from matplotlib.ticker import FixedLocator
 from matplotlib.ticker import LogFormatterSciNotation
 from matplotlib.ticker import LogLocator
@@ -23,14 +24,35 @@ from matplotlib.ticker import NullLocator
 DEFAULT_DPI = 330
 NUMBER = r"([0-9.]+(?:[eE][-+]?[0-9]+)?)"
 NODES = re.compile(r"([0-9]+) Ranks? on ([0-9]+) Nodes?")
+THREADS = re.compile(r"OpenMP\s+([0-9]+) Threads?")
+COMMUNICATION_THREAD = re.compile(r"Communication Thread\s+(On|Off)")
 DIMENSIONS = re.compile(r"Dimensions\s+([0-9]+)")
 CELLS = re.compile(r"Cells\s+([0-9][0-9,]*)\s")
 TIME_PER_STEP = re.compile(r"Average Time Step\s+" + NUMBER + " s")
 PERFORMANCE = re.compile(
     r"Average Performance\s+" + NUMBER + r" Cell/s · " + NUMBER + r" DoF/s"
 )
-LINE_COLOUR = "#3a76a6"
-IDEAL_COLOUR = "#808080"
+MARKERS = ["o", "s", "^", "D"]
+THEMES = {
+    "light": {
+        "background": "#ffffff",
+        "text": "#222222",
+        "ticks": "#333333",
+        "spine": "#4d4d4d",
+        "grid": "#d9d9d9",
+        "ideal": "#9a9a9a",
+        "series": ["#2f5aa8", "#c0392b", "#1d8c63", "#b8740a"],
+    },
+    "dark": {
+        "background": "#0d1117",
+        "text": "#e6e3dc",
+        "ticks": "#c9c5bd",
+        "spine": "#8c8880",
+        "grid": "#3a3b3e",
+        "ideal": "#8a8781",
+        "series": ["#5d8ee8", "#e0604f", "#2fa77c", "#c08a1e"],
+    },
+}
 
 
 class Run(NamedTuple):
@@ -39,41 +61,67 @@ class Run(NamedTuple):
     cells: int
     time_per_step: float
     degrees_of_freedom_per_second: float
+    layout: str = ""
 
 
-def _build_argument_parser() -> argparse.ArgumentParser:
+class Series(NamedTuple):
+    label: str
+    runs: list[Run]
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Plot the strong scaling and the parallel efficiency of one series of "
-        "ExaHyPE runs from their logs, one log per node count."
+        description="Plots the strong scaling and the parallel efficiency of ExaHyPE runs from "
+        "their logs side by side. Several logs of one node count are repetitions: The plot "
+        "takes the median per thread layout and the fastest layout per node count"
     )
-    parser.add_argument("logs", nargs="+", help="Log files or glob patterns.")
+    parser.add_argument(
+        "logs",
+        nargs="*",
+        help="Log files or glob patterns of one series, labelled by its grid",
+    )
+    parser.add_argument(
+        "--series",
+        nargs="+",
+        action="append",
+        metavar=("LABEL", "LOG"),
+        default=[],
+        help='Label and log files or glob patterns of one series. Repeat for several series, for example --series "81^3" "level4/*.log"',
+    )
     parser.add_argument(
         "--top-axis",
         nargs=2,
         metavar=("LABEL", "PER_NODE"),
-        help="Label and count per node of a top axis, for example "
-        '"Number of Cores" 48.',
+        help='Label and count per node of a top axis, for example "Number of Cores" 48',
+    )
+    parser.add_argument(
+        "--title", default=None, help="Title above the two panels, such as the machine"
     )
     parser.add_argument(
         "-o",
         "--output",
         default="scaling",
-        help="Output path without suffix. The plots go to <output>-strong-scaling and "
-        "<output>-efficiency, each as .pdf and .png.",
+        help="Output path without suffix (default: scaling). The figure goes to <output>.pdf, "
+        ".svg and .png",
+    )
+    parser.add_argument(
+        "--theme",
+        choices=sorted(THEMES),
+        default="light",
+        help="Colours for a light or a dark page (default: light)",
     )
     parser.add_argument(
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI}).",
+        help=f"PNG output DPI (default: {DEFAULT_DPI})",
     )
     return parser
 
 
 def _read_run(text: str) -> Run | None:
-    """
-    Returns the node count, the grid and the averages of a log, or None if the run ended early.
-    The last cell count of the log applies to a grid that changes during the run.
+    """Returns the node count, the thread layout, the grid and the averages of a log, or nothing if
+    the run ended early.
     """
     nodes = NODES.search(text)
     dimensions = DIMENSIONS.search(text)
@@ -82,47 +130,69 @@ def _read_run(text: str) -> Run | None:
     performances = PERFORMANCE.findall(text)
     if None in (nodes, dimensions) or not (cells and times and performances):
         return None
+    threads = THREADS.search(text)
+    communication_thread = COMMUNICATION_THREAD.search(text)
+    ranks_per_node = int(nodes.group(1)) // int(nodes.group(2))
+    layout = f"{ranks_per_node} ranks per node"
+    if threads is not None:
+        layout += f" x {threads.group(1)} threads"
+    if communication_thread is not None and communication_thread.group(1) == "On":
+        layout += " + communication thread"
     return Run(
         int(nodes.group(2)),
         int(dimensions.group(1)),
         int(cells[-1].replace(",", "")),
         float(times[-1]),
         float(performances[-1][1]),
+        layout,
     )
 
 
 def _read_runs(patterns: list[str]) -> list[Run]:
-    """
-    Returns the runs of the logs sorted by their node count. Every node count occurs once.
-    """
+    """Returns one run per node count, sorted by the node count."""
     paths = []
     for pattern in patterns:
         paths.extend(
             sorted(glob.glob(pattern)) if glob.has_magic(pattern) else [pattern]
         )
-    runs = []
+    repetitions: dict[tuple[int, str], list[Run]] = {}
     for path in paths:
         try:
             text = Path(path).read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
-            raise SystemExit(f"ERROR: Cannot read the log {path}: {exc}") from exc
+            raise SystemExit(
+                f"Terminated because the file '{path}' cannot be opened ({exc})"
+            ) from exc
         run = _read_run(text)
         if run is not None:
-            runs.append(run)
-    node_counts = [run.nodes for run in runs]
-    for count in node_counts:
-        if node_counts.count(count) > 1:
+            repetitions.setdefault((run.nodes, run.layout), []).append(run)
+    fastest: dict[int, Run] = {}
+    for (nodes, layout), runs in repetitions.items():
+        cells = {run.cells for run in runs}
+        if len(cells) > 1:
             raise SystemExit(
-                f"ERROR: The plot takes one log per node count. Several logs run on {count} nodes."
+                f"Terminated because the runs of a series on {nodes} nodes have {', '.join(f'{count:,}' for count in sorted(cells))} cells. "
+                "Pass logs of one grid per series"
             )
-    return sorted(runs, key=lambda run: run.nodes)
+        median = Run(
+            nodes,
+            runs[0].dimensions,
+            runs[0].cells,
+            statistics.median(run.time_per_step for run in runs),
+            statistics.median(run.degrees_of_freedom_per_second for run in runs),
+            layout,
+        )
+        if (
+            nodes not in fastest
+            or median.degrees_of_freedom_per_second
+            > fastest[nodes].degrees_of_freedom_per_second
+        ):
+            fastest[nodes] = median
+    return [fastest[nodes] for nodes in sorted(fastest)]
 
 
 def _parallel_efficiency(runs: list[Run]) -> list[float]:
-    """
-    Returns the parallel efficiency of every run against the run with the fewest nodes. A log
-    prints the degree-of-freedom rate with five significant digits and the step time with fewer.
-    """
+    """Returns the parallel efficiency of every run against the run with the fewest nodes."""
     reference = runs[0]
     return [
         run.degrees_of_freedom_per_second
@@ -139,28 +209,40 @@ def _grid_label(run: Run) -> str:
     return f"{run.cells:,} cells"
 
 
-def _create_axis(node_counts: list[int], top_axis: tuple[str, float] | None):
-    plt.rcParams.update(
-        {
-            "font.size": 12,
-            "axes.labelsize": 13,
-            "xtick.labelsize": 12,
-            "ytick.labelsize": 12,
-            "legend.fontsize": 12,
-            "mathtext.fontset": "dejavusans",
-        }
-    )
-    figure, axis = plt.subplots(figsize=(8.0, 5.2), layout="constrained")
+def _series_label(label: str) -> str:
+    """
+    Returns a label in math text when it is a power such as 81^3.
+    """
+    if re.fullmatch(r"[0-9]+\^[0-9]+", label):
+        return f"${label}$"
+    return label
+
+
+def _style_axis(
+    axis, node_counts: list[int], top_axis: tuple[str, float] | None, colours: dict
+):
     axis.set_xscale("log", base=2)
     axis.xaxis.set_major_locator(FixedLocator(node_counts))
     axis.xaxis.set_minor_locator(NullLocator())
     axis.xaxis.set_major_formatter(lambda value, _position: f"{value:g}")
     axis.set_xlabel("Number of Nodes")
-    axis.grid(True, which="major", color="#d4d4d4", linewidth=0.8)
-    axis.grid(True, which="minor", color="#e2e2e2", linewidth=0.6, linestyle=":")
+    axis.grid(
+        True,
+        axis="y",
+        which="major",
+        color=colours["grid"],
+        linestyle="--",
+        linewidth=0.8,
+    )
     axis.set_axisbelow(True)
+    for side in ("top", "right", "left"):
+        axis.spines[side].set_visible(False)
+    axis.spines["bottom"].set_color(colours["spine"])
+    axis.set_facecolor(colours["background"])
+    axis.tick_params(axis="y", length=0, colors=colours["ticks"])
+    axis.tick_params(axis="x", colors=colours["ticks"])
     if top_axis is None:
-        return figure, axis
+        return
     label, per_node = top_axis
     secondary_axis = axis.secondary_xaxis(
         "top",
@@ -172,86 +254,142 @@ def _create_axis(node_counts: list[int], top_axis: tuple[str, float] | None):
     secondary_axis.xaxis.set_minor_locator(NullLocator())
     secondary_axis.xaxis.set_major_formatter(lambda value, _position: f"{value:g}")
     secondary_axis.set_xlabel(label)
-    return figure, axis
+    secondary_axis.spines["top"].set_visible(False)
+    secondary_axis.tick_params(axis="x", length=0, colors=colours["ticks"])
 
 
-def _plot_line(axis, nodes, values, label) -> None:
-    axis.plot(
-        nodes,
-        values,
-        color=LINE_COLOUR,
-        marker="o",
-        linewidth=2.5,
-        markersize=8,
-        label=label,
+def _create_figure(
+    series: list[Series],
+    top_axis: tuple[str, float] | None,
+    title: str | None,
+    theme: str = "light",
+):
+    """Returns a figure with the throughput and the parallel efficiency of every series."""
+    colours = THEMES[theme]
+    plt.rcParams.update(
+        {
+            "font.family": "sans-serif",
+            "font.size": 11,
+            "axes.labelsize": 12,
+            "xtick.labelsize": 10.5,
+            "ytick.labelsize": 10.5,
+            "legend.fontsize": 11,
+            "mathtext.fontset": "dejavusans",
+            "axes.labelcolor": colours["text"],
+        }
     )
-
-
-def _create_strong_scaling_plot(runs: list[Run], top_axis: tuple[str, float] | None):
-    """
-    Returns a figure with the degree-of-freedom updates per second of every run and the ideal
-    scaling from the run with the fewest nodes.
-    """
-    nodes = [run.nodes for run in runs]
-    throughput = [run.degrees_of_freedom_per_second for run in runs]
-    figure, axis = _create_axis(nodes, top_axis)
-    _plot_line(axis, nodes, throughput, _grid_label(runs[0]))
-    axis.plot(
-        nodes,
-        [throughput[0] * count / nodes[0] for count in nodes],
-        color=IDEAL_COLOUR,
-        linestyle="--",
-        linewidth=2.0,
-        label="Ideal",
+    figure, (throughput_axis, efficiency_axis) = plt.subplots(
+        1, 2, figsize=(13.0, 4.6), layout="constrained"
     )
-    axis.set_yscale("log")
-    axis.yaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
-    axis.yaxis.set_major_formatter(
+    node_counts = sorted({run.nodes for one in series for run in one.runs})
+    handles = []
+    for index, one in enumerate(series):
+        colour = colours["series"][index % len(colours["series"])]
+        marker = MARKERS[index % len(MARKERS)]
+        nodes = [run.nodes for run in one.runs]
+        throughput = [run.degrees_of_freedom_per_second for run in one.runs]
+        style = {
+            "color": colour,
+            "marker": marker,
+            "linewidth": 1.8,
+            "markersize": 7,
+            "markerfacecolor": colour if index % 2 == 0 else colours["background"],
+            "markeredgewidth": 1.5,
+        }
+        throughput_axis.plot(
+            nodes,
+            [throughput[0] * count / nodes[0] for count in nodes],
+            color=colours["ideal"],
+            linestyle="--",
+            linewidth=1.3,
+            zorder=1,
+        )
+        throughput_axis.plot(nodes, throughput, zorder=3, **style)
+        efficiency_axis.plot(
+            nodes,
+            [100.0 * value for value in _parallel_efficiency(one.runs)],
+            zorder=3,
+            **style,
+        )
+        handles.append(Line2D([], [], label=_series_label(one.label), **style))
+    efficiency_axis.axhline(
+        100.0, color=colours["ideal"], linestyle="--", linewidth=1.3, zorder=1
+    )
+    handles.append(
+        Line2D(
+            [], [], color=colours["ideal"], linestyle="--", linewidth=1.3, label="Ideal"
+        )
+    )
+    for axis in (throughput_axis, efficiency_axis):
+        _style_axis(axis, node_counts, top_axis, colours)
+    throughput_axis.set_yscale("log")
+    throughput_axis.yaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
+    throughput_axis.yaxis.set_major_formatter(
         LogFormatterSciNotation(labelOnlyBase=False, minor_thresholds=(100, 100))
     )
-    axis.yaxis.set_minor_locator(LogLocator(subs=(3.0, 4.0, 6.0, 7.0, 8.0, 9.0)))
-    axis.yaxis.set_minor_formatter(NullFormatter())
-    axis.set_ylabel("Number of DoF Updates per Second")
-    axis.legend(loc="upper left")
-    return figure
-
-
-def _create_efficiency_plot(runs: list[Run], top_axis: tuple[str, float] | None):
-    """
-    Returns a figure with the parallel efficiency of every run against the run with the fewest
-    nodes.
-    """
-    nodes = [run.nodes for run in runs]
-    efficiency = _parallel_efficiency(runs)
-    figure, axis = _create_axis(nodes, top_axis)
-    _plot_line(axis, nodes, efficiency, _grid_label(runs[0]))
-    axis.axhline(
-        1.0, color=IDEAL_COLOUR, linestyle="--", linewidth=2.0, label="Ideal", zorder=1
+    throughput_axis.yaxis.set_minor_locator(NullLocator())
+    throughput_axis.yaxis.set_minor_formatter(NullFormatter())
+    throughput_axis.set_ylabel("DoF Updates per Second")
+    efficiency_axis.set_ylim(0.0, 110.0)
+    efficiency_axis.yaxis.set_major_locator(FixedLocator([0, 20, 40, 60, 80, 100]))
+    efficiency_axis.yaxis.set_major_formatter(lambda value, _position: f"{value:g} %")
+    efficiency_axis.set_ylabel("Parallel Efficiency")
+    figure.legend(
+        handles=handles,
+        loc="outside right center",
+        frameon=False,
+        handlelength=2.4,
+        labelcolor=colours["text"],
     )
-    axis.set_ylim(0.0, max(1.1, 1.05 * max(efficiency)))
-    axis.set_ylabel("Parallel Efficiency")
-    axis.legend(loc="lower left")
+    if title is not None:
+        figure.suptitle(title, fontsize=13, color=colours["text"])
+    figure.set_facecolor(colours["background"])
     return figure
 
 
 def _save(figure, output: Path, dpi: int) -> None:
-    figure.savefig(output.with_suffix(".pdf"))
-    figure.savefig(output.with_suffix(".png"), dpi=dpi)
-    print(f"Wrote {output.with_suffix('.pdf')} and {output.with_suffix('.png')}.")
+    for suffix in (".pdf", ".svg"):
+        figure.savefig(output.with_suffix(suffix), facecolor=figure.get_facecolor())
+    figure.savefig(
+        output.with_suffix(".png"), dpi=dpi, facecolor=figure.get_facecolor()
+    )
+    print(f"Wrote {output.with_suffix('.pdf')}, .svg and .png")
 
 
 def main() -> None:
-    args = _build_argument_parser().parse_args()
-    runs = _read_runs(args.logs)
-    if not runs:
+    args = build_parser().parse_args()
+    requests = [(entry[0], entry[1:]) for entry in args.series]
+    if args.logs:
+        requests.insert(0, (None, args.logs))
+    if not requests:
         raise SystemExit(
-            "ERROR: The plot needs a log that reports a time per step and a performance."
+            "Terminated because the command line contains 0 log files. "
+            "Pass the logs of at least one series"
         )
-    for run, efficiency in zip(runs, _parallel_efficiency(runs)):
-        print(
-            f"{run.nodes:>5} nodes {run.time_per_step:10.4f} s per step "
-            f"efficiency {efficiency:5.2f}"
+    series = []
+    for label, patterns in requests:
+        if not patterns:
+            raise SystemExit(
+                f"Terminated because the series {label} has 0 log files. "
+                "Pass at least one log for it"
+            )
+        runs = _read_runs(patterns)
+        if not runs:
+            raise SystemExit(
+                "Terminated because 0 logs of a series report a time per step and a "
+                "performance. Pass a log of a complete run"
+            )
+        series.append(
+            Series(label if label is not None else _grid_label(runs[0]), runs)
         )
+    for one in series:
+        print(one.label)
+        for run, efficiency in zip(one.runs, _parallel_efficiency(one.runs)):
+            print(
+                f"  {run.nodes:>5} nodes {run.degrees_of_freedom_per_second:12.4e} DoF/s "
+                f"{run.time_per_step:10.4f} s per step efficiency {efficiency:6.1%}  "
+                f"{run.layout}"
+            )
     top_axis = None
     if args.top_axis is not None:
         label, per_node = args.top_axis
@@ -259,17 +397,12 @@ def main() -> None:
             top_axis = (label, float(per_node))
         except ValueError as exc:
             raise SystemExit(
-                f"ERROR: The count per node of the top axis expects a number (got {per_node})."
+                f"Terminated because the count per node of --top-axis is '{per_node}'. "
+                "Pass a number"
             ) from exc
-    output = Path(args.output)
     _save(
-        _create_strong_scaling_plot(runs, top_axis),
-        output.with_name(output.name + "-strong-scaling"),
-        args.dpi,
-    )
-    _save(
-        _create_efficiency_plot(runs, top_axis),
-        output.with_name(output.name + "-efficiency"),
+        _create_figure(series, top_axis, args.title, args.theme),
+        Path(args.output),
         args.dpi,
     )
 

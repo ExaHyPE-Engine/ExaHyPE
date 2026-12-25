@@ -11,7 +11,7 @@ def _positive_finite(value, name):
         or value <= 0
     ):
         raise ValueError(
-            "{} must be a finite positive number (got {!r}).".format(name, value)
+            "{} must be a finite positive number (got {!r})".format(name, value)
         )
     return value
 
@@ -56,5 +56,5 @@ def of(value):
         return value
     raise TypeError(
         "The solver expects TimeStepping.Fixed(...) or TimeStepping.Adaptive(...) as "
-        "time_stepping (got {!r}).".format(value)
+        "time_stepping (got {!r})".format(value)
     )

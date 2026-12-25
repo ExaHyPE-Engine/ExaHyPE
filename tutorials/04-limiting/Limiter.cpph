@@ -1,0 +1,70 @@
+// This file is part of the ExaHyPE2 project. For conditions of distribution and
+// use, please see the copyright notice at www.peano-framework.org
+
+// The two functions decide whether a cell is troubled. They use the constants and the helper
+// functions of the solver file in this folder.
+
+TARGET_DECLARE
+namespace {
+  // A state with a pressure at or below this floor fails the admissibility test.
+  constexpr double PressureFloor = 1.0e-12;
+
+  // The observables of the discrete maximum principle lie at these positions.
+  constexpr int Density  = 0;
+  constexpr int Velocity = 1;
+  constexpr int Pressure = 1 + DIMENSIONS;
+} // namespace
+
+INLINE_METHOD GPU_CALLABLE_METHOD bool
+tutorials::exahype2::limiting::ADERDGSolver::isPhysicallyAdmissible(
+  const double* const NOALIAS                  Q,
+  const int                                    numberOfStates,
+  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+  const RuntimeParameters&                     parameters
+) {
+  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
+
+  // The array stores consecutive states: The nodes or the subcells of a candidate, or one subcell.
+  const double* state = Q;
+  for (int stateNumber = 0; stateNumber < numberOfStates; ++stateNumber, state += NumberOfData) {
+    for (int unknown = 0; unknown < NumberOfData; ++unknown) {
+      if (not std::isfinite(state[unknown])) {
+        return false;
+      }
+    }
+
+    const double density = state[Shortcuts::rho];
+    if (density <= DensityFloor) {
+      return false;
+    }
+
+    const double pressure = (Gamma - 1.0) * (state[Shortcuts::E] - 0.5 * momentumSquared(state) / density);
+    if (pressure <= PressureFloor) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+INLINE_METHOD GPU_CALLABLE_METHOD void
+tutorials::exahype2::limiting::ADERDGSolver::mapDMPObservables(
+  double* const NOALIAS       observables,
+  const double* const NOALIAS Q,
+  const RuntimeParameters&    parameters
+) {
+  static_assert(
+    NumberOfObservables == Pressure + 1,
+    "Expected 4 observables for the discrete maximum principle in 2D and 5 in 3D"
+  );
+
+  const double inverseDensity = flooredInverseDensity(Q);
+
+  observables[Density] = Q[Shortcuts::rho];
+  for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
+    observables[Velocity + dimension] = Q[Shortcuts::j + dimension] * inverseDensity;
+  }
+  observables[Pressure] = (Gamma - 1.0) * (Q[Shortcuts::E] - 0.5 * inverseDensity * momentumSquared(Q));
+}
+TARGET_DECLARE_END

@@ -4,7 +4,7 @@
 include_guard(GLOBAL)
 
 set(PEANO_WITH_CPU_ARCH "native" CACHE STRING "Instruction set architecture (e.g. native, skylake, zen3, armv8-a)")
-set(PEANO_WITH_CPU_TUNE "native" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3)")
+set(PEANO_WITH_CPU_TUNE "" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3); empty tunes for PEANO_WITH_CPU_ARCH")
 set(PEANO_WITH_MAX_VECTOR_BYTES "" CACHE STRING
   "Optional upper bound in bytes (16, 32 or 64) for the SIMD vector width of the detected architecture")
 
