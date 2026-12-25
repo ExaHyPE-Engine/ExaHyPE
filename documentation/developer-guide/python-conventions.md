@@ -11,7 +11,8 @@ underscores, classes in PascalCase. For the licence header and the names of fold
   when they build a C++ class of another name.
 - In a tool of `postprocessing`, call the entry point `main` and return its argument parser from
   `build_parser`. In the script of an example or an application, read the options in
-  `parse_arguments`.
+  `parse_arguments` with `exahype2.ArgumentParser`. Two separate parsers would read the same option
+  differently. See [The Project](../user-guide/project.md).
 - Use an f-string for a string that is filled where it is written. Use `str.format` for a template
   that is defined elsewhere, and `%s` only for logging arguments.
 - Raise the exception class that describes the failure, such as `ValueError` or `FileNotFoundError`,

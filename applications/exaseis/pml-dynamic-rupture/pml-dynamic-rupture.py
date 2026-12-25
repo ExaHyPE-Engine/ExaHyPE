@@ -1,6 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
 import os
 import sys
 
@@ -31,30 +30,21 @@ available_scenarios = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-s", "--scenario", choices=available_scenarios.keys(), default="TPV5"
     )
     parser.add_argument("-et", "--end-time", type=float, default=None)
-    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=5)
+    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=6)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
     parser.add_argument("-p", "--precision", type=str, default="fp64")
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
 args = parse_arguments()
 my_scenario = available_scenarios[args.scenario]
-order = args.degrees_of_freedom
+order = args.degrees_of_freedom - 1
 end_time = my_scenario.end_time if args.end_time is None else args.end_time
 
 my_scenario.generate_required_files()
@@ -73,7 +63,9 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The PML dynamic rupture ExaSeis application is three-dimensional")
+    raise ValueError(
+        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. Pass --dimensions 3"
+    )
 DynamicRuptureElastic.add_runtime_parameters(project)
 
 theSolver = exahype2.dg.ader.Solver(
@@ -127,10 +119,11 @@ project.output.makefile.add_h_file("../DynamicRuptureParameters.h", generated=Tr
 project.output.makefile.add_h_file("../DynamicRuptureParameters.cpph", generated=True)
 
 filename = args.scenario + "-o" + str(order) + "-" + str(args.precision)
+# Records the velocity, the stress and the displacement, because the other unknowns serve only the
+# absorbing layer.
 recorded_unknowns = 12
 recorded_fields = ",".join(str(field) for field in range(recorded_unknowns))
 
-# The tracers record the velocity, the stress and the displacement, and skip the PML unknowns.
 tracer_particles = project.add_tracer(
     name="Tracer", particle_attributes=recorded_unknowns
 )
@@ -151,7 +144,6 @@ theSolver.trace(
     initialisation=False,
 )
 
-# The jumps of u and v across the fault are the slip and the slip rate.
 if my_scenario.fault_coordinates:
     fault_particles = project.add_tracer(
         name="FaultTracer", particle_attributes=recorded_unknowns
@@ -159,6 +151,7 @@ if my_scenario.fault_coordinates:
     fault_particles.insert_by_coordinates(
         my_scenario.fault_coordinates, transform="invertProjection"
     )
+    # Records differences across the fault, because they are the slip and the slip rate.
     fault_particles.sample_face_traces(
         normal=DynamicRuptureElastic.fault_normal(),
         position=DynamicRuptureElastic.fault_position(),

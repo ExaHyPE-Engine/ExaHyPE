@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 from FWave import fWave
 from PDE import flux
 from PDE import max_eigenvalue
@@ -11,20 +9,11 @@ import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=0.5)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=6)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -94,7 +83,7 @@ boundary_conditions = """
     if (isUpperBoundary) {
       Qoutside[Shortcuts::rhoU + 1] = verticalVelocity * densityOutside;
     } else {
-      // The lower wall prevents atmosphere leaving through the surface.
+      // Reflects the vertical velocity, because the atmosphere would otherwise leave through the ground.
       Qoutside[Shortcuts::rhoU + 1] = -verticalVelocity * densityOutside;
     }
   } else {
@@ -164,8 +153,8 @@ calculate_pressure_perturbations = (
     {{COMPUTE_PRECISION}}& pressurePerturbationLeft,
     {{COMPUTE_PRECISION}}& pressurePerturbationRight
   ) {
-    // Equations 25–26 of Käppeli and Mishra define perturbations against
-    // the local hydrostatic pressure reconstruction.
+    // Measures the perturbations against the local hydrostatic pressure, as in equations 25 and 26 of
+    // Käppeli and Mishra.
     const auto densityLeft = leftState[0];
     const auto density = state[0];
     const auto densityRight = rightState[0];
@@ -228,7 +217,6 @@ limiter = calculate_pressure_perturbations + """
     : leftDifference;
 """
 
-# The Riemann solver reads the hydrostatically reconstructed face states.
 reconstruction = calculate_pressure + compute_usq + """
   constexpr int ShortcutRho = 0;
   constexpr int ShortcutE = DIMENSIONS + 1;
@@ -240,9 +228,8 @@ reconstruction = calculate_pressure + compute_usq + """
 
     const {{COMPUTE_PRECISION}} density = Q[ShortcutRho];
 
-    // Eq. 16 Käppeli and Mishra: The first-order hydrostatic pressure at either
-    // boundary. The second-order pressure-perturbation slope is unstable for
-    // this scenario. The reconstruction keeps the exact hydrostatic value.
+    // Uses the first-order hydrostatic pressure from equation 16 of Käppeli and Mishra, because the
+    // second-order slope of the pressure perturbation is unstable in this scenario.
     const auto pressureLeftBoundary =
       pressure + 0.5 * density * -GRAVITY * h(normal);
     const auto pressureRightBoundary =
@@ -289,7 +276,9 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The isothermal stratification test runs in 2D only")
+    raise ValueError(
+        f"Terminated because the isothermal stratification cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 fv_solver = exahype2.fv.Solver(
     name="FVSolver",
@@ -300,8 +289,6 @@ fv_solver = exahype2.fv.Solver(
     scheme=exahype2.fv.MUSCLHancock(),
 )
 
-# The f-wave face solver includes gravity. MUSCL-Hancock also needs the
-# cell-centred source update.
 fv_solver.set_pde_terms(
     initial_condition=initial_conditions,
     boundary_conditions=boundary_conditions,
@@ -310,6 +297,7 @@ fv_solver.set_pde_terms(
     limited_difference=limiter,
     reconstruction=reconstruction,
     riemann_solver=fWave,
+    # Adds gravity inside the cells, because the f-wave solver includes it only at the faces.
     source=source_term,
 )
 

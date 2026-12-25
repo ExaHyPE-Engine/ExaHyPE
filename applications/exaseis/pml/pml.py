@@ -18,33 +18,24 @@ available_scenarios = {"LOH1": Scenario.LOH1(), "Zugspitze": Scenario.Zugspitze(
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-s", "--scenario", choices=available_scenarios.keys(), default="LOH1"
     )
     parser.add_argument("-et", "--end-time", type=float, default=None)
-    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=5)
+    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=6)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-p", "--precision", type=str, default="fp64")
     parser.add_argument(
         "-ut", "--use-tracers", action=argparse.BooleanOptionalAction, default=True
     )
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
 args = parse_arguments()
 my_scenario = available_scenarios[args.scenario]
-order = args.degrees_of_freedom
+order = args.degrees_of_freedom - 1
 end_time = my_scenario.end_time if args.end_time is None else args.end_time
 
 my_scenario.generate_required_files()
@@ -63,7 +54,9 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The PML ExaSeis application is three-dimensional")
+    raise ValueError(
+        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. Pass --dimensions 3"
+    )
 
 theSolver = exahype2.dg.ader.Solver(
     name="ElasticSolver",
@@ -114,10 +107,10 @@ project.add_solver(theSolver)
 project.output.makefile.add_include_directory("../../..")
 
 if args.use_tracers:
-    # invertProjection maps the physical tracer coordinates to mesh positions.
     tracer_particles = project.add_tracer(
         name="Tracer", particle_attributes=theSolver.state.unknowns
     )
+    # Maps the physical coordinates onto the mesh, because the mesh does not follow the topography.
     tracer_particles.insert_by_coordinates(
         my_scenario.tracer_coordinates, transform="invertProjection"
     )

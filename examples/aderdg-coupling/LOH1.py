@@ -11,28 +11,19 @@ import Elastic
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=0.3)
-    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=5)
+    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=6)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument(
         "-ut", "--use-tracers", action=argparse.BooleanOptionalAction, default=True
     )
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
 args = parse_arguments()
-order = args.degrees_of_freedom
+order = args.degrees_of_freedom - 1
 
 project = exahype2.Project(
     ["examples", "exahype2", "aderdg"],
@@ -49,10 +40,12 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 3:
-    raise ValueError("The LOH1 coupling test runs in 3D only")
+    raise ValueError(
+        f"Terminated because the LOH.1 benchmark cannot run in {project.dimensions}D. Pass --dimensions 3"
+    )
 
-# The plane between the two solvers is a cell boundary of the finest level. The low-precision
-# solver owns the slab of one finest cell below the upper domain boundary.
+# Places the plane in front of the last layer of cells along the second axis, because each cell
+# belongs to exactly one of the two solvers.
 solver_interface_plane = (
     "(DomainOffset(1) + DomainSize(1) - DomainSize(1)"
     " / std::pow(peano4::sfc::ActiveCurve::SubdivisionFactor, parameters.gridLevels))"

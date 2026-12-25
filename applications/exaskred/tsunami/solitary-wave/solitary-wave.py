@@ -1,35 +1,24 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=5.0)
-    parser.add_argument("--degrees-of-freedom", type=int, default=16)
+    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=8)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=5)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=5)
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 
 args = parse_arguments()
-dg_order = max(1, (args.degrees_of_freedom - 1) // 2)
+dg_order = args.degrees_of_freedom - 1
 
 project = exahype2.Project(
     namespace=["applications", "exahype2", "exaskred"],
@@ -45,7 +34,9 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The solitary-wave application is two-dimensional")
+    raise ValueError(
+        f"Terminated because the solitary wave cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

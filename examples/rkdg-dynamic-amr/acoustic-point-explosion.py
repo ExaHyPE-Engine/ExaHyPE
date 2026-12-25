@@ -1,30 +1,19 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=2.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=5)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=2)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=4)
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 
@@ -53,10 +42,9 @@ solver = exahype2.dg.rk.Solver(
     linear=True,
 )
 
-# The pulse lies on the diagonal. Every wall reflects. The solution and the refinement then stay
-# symmetric under axis permutations. The unit offsets bound the relative detail near the zero
-# background.
 solver.set_pde_terms(
+    # Places the pulse on the diagonal of the domain, because the reflections at the walls would
+    # otherwise break the symmetry between the axes.
     initial_condition="""
   const tarch::la::Vector<DIMENSIONS, double> sourceCentre(-0.7);
   const double distanceSquared = tarch::la::norm2Squared(x - sourceCentre);
@@ -73,6 +61,8 @@ solver.set_pde_terms(
   }
   Qoutside[Shortcuts::u + normal] = -Qinside[Shortcuts::u + normal];
 """,
+    # Adds one to each indicator, because the relative detail would otherwise become huge near the
+    # zero background.
     refinement_criterion="""
   return ::exahype2::refineOnDetail(
     Q,

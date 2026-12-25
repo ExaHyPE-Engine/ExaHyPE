@@ -1,11 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-"""
-A convergence test of the particle tracing in a linearly rising plume.
-"""
-
-import argparse
-
 from pathlib import Path
 
 import exahype2
@@ -14,9 +8,6 @@ import exahype2
 def generate_particles_on_vertical_line(
     file_path, num_particles=100, x_fixed=0.5, y_min=0.1, y_max=0.9
 ):
-    """
-    Generates a .dat file with particles uniformly spaced along a vertical line at x = x_fixed.
-    """
     if num_particles < 2:
         y_values = [0.5]
     else:
@@ -28,7 +19,7 @@ def generate_particles_on_vertical_line(
             file.write(f"{x_fixed:.4f} {y:.4f}\n")
 
     print(
-        f"Generated {num_particles} particles along a vertical line at x = {x_fixed} and saved to {file_path}"
+        f"Generated {num_particles} particles on the vertical line x = {x_fixed} and wrote them to the file '{file_path}'"
     )
 
 
@@ -49,13 +40,7 @@ integration_schemes = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-interp",
         "--interpolation",
@@ -71,10 +56,7 @@ def parse_arguments():
     parser.add_argument("-et", "--end-time", type=float, default=1.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -94,7 +76,9 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The vertical plume tracer test runs in 2D only")
+    raise ValueError(
+        f"Terminated because the vertical plume cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 initial_conditions = """
   Q[Shortcuts::rho]       = 1.0;
@@ -121,14 +105,12 @@ max_eigenvalue = """
 """
 
 analytical_solution = """
-  // The tracers move in the fluid velocity field (0, VelocityGradient * y). The entries of solution
-  // are the position and the tracer data of tracer_attributes, with zero mass and acceleration for
-  // a tracer.
   constexpr double VelocityGradient = 0.5;
 
   const double initialX = particle->getData(1);
   const double initialY = particle->getData(2);
 
+  // Shifts the tracer data by two entries, because the solution starts with the position.
   solution[0] = initialX;
   solution[1] = initialY * std::exp(VelocityGradient * t);
   solution[2] = 1.0;

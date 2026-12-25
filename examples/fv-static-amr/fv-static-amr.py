@@ -1,20 +1,11 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
     available_precisions = ["float", "double"]
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-pr", "--precision", choices=available_precisions, default="double"
     )
@@ -24,13 +15,10 @@ def parse_arguments():
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=3)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=6)
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 
@@ -64,7 +52,6 @@ initial_conditions = """
 """
 
 boundary_conditions = """
-  // The solver calls these reflecting walls only with --periodic-bc off.
   Qoutside[Shortcuts::rho]      = Qinside[Shortcuts::rho];
   Qoutside[Shortcuts::rhoU + 0] = -Qinside[Shortcuts::rhoU + 0];
   Qoutside[Shortcuts::rhoU + 1] = -Qinside[Shortcuts::rhoU + 1];
@@ -77,9 +64,7 @@ boundary_conditions = """
 refinement_criterion = """
   auto result = ::exahype2::RefinementCommand::Keep;
 
-  // The refined disc lies at the domain corner. With periodic boundaries the refinement also covers
-  // the far side of every axis. With reflecting walls the refinement stays in the corner as the
-  // control case.
+  // Refines a corner of the domain, because periodic boundaries extend the refinement to the far side of every axis.
   tarch::la::Vector<DIMENSIONS, double> circleCentre(0.0);
 
   if (tarch::la::equals(t, 0.0)) {
