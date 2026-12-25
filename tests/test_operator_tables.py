@@ -1,9 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-"""Checks that every tensor product of the operator tables returns the same bits for every order
-of the axes and matches the product of its weights. Checks that the rounded quadrature points
-mirror exactly at one half."""
-
 import itertools
 import sys
 
@@ -21,7 +17,6 @@ WEIGHTS = [
 
 
 def count_order_dependent_products():
-    """Returns how many tensor products depend on the order of the axes or miss their weights."""
     nodes = len(WEIGHTS)
     products = tensor_product(WEIGHTS, 3)
     failures = 0
@@ -40,7 +35,6 @@ def count_order_dependent_products():
 
 
 def count_asymmetric_points():
-    """Returns how many rounded quadrature points mirror inexactly or miss their exact point."""
     failures = 0
     for basis_type in (GaussLegendreBasis, GaussLobattoBasis):
         for number_of_points in range(2, 9):
@@ -55,21 +49,35 @@ def count_asymmetric_points():
     return failures
 
 
+def accepts_single_lobatto_point():
+    try:
+        GaussLobattoBasis(1)
+    except ValueError:
+        return False
+    return True
+
+
 def main():
     products = count_order_dependent_products()
     if products:
         print(
-            f"{products} tensor products depend on the order of the axes or miss their weights"
+            f"Detected {products} tensor products that depend on the order of the axes or miss their weights"
         )
     points = count_asymmetric_points()
     if points:
         print(
-            f"{points} rounded quadrature points mirror inexactly or miss their exact point"
+            f"Detected {points} rounded quadrature points that mirror inexactly or miss their exact point"
         )
-    if products or points:
+    single_point = accepts_single_lobatto_point()
+    if single_point:
+        print("Detected a Gauss-Lobatto quadrature that accepts a single point")
+    if products or points or single_point:
         sys.exit(1)
-    print("Every tensor product returns the same bits for every order of the axes")
-    print("Every rounded quadrature point mirrors exactly at one half")
+    print(
+        "Checked that every tensor product returns the same bits for every order of the axes"
+    )
+    print("Checked that every rounded quadrature point mirrors exactly at one half")
+    print("Checked that the Gauss-Lobatto quadrature rejects a single point")
 
 
 if __name__ == "__main__":

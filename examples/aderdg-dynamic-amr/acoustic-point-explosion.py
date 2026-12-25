@@ -1,30 +1,19 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=2.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=2)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=4)
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 
@@ -53,8 +42,6 @@ solver = exahype2.dg.ader.Solver(
     point_sources=1,
 )
 
-# The point source lies off the centre on the domain diagonal. The wall reflections then keep the
-# permutation symmetry. The detail criterion refines the radiated ring.
 solver.set_pde_terms(
     initial_condition="""
   Q[Shortcuts::p] = 0.0;
@@ -70,8 +57,7 @@ solver.set_pde_terms(
   Qoutside[Shortcuts::u + normal] = -Qinside[Shortcuts::u + normal];
 """,
     refinement_criterion="""
-  // The state is zero before the source fires. The neighbourhood of the source refines explicitly
-  // during the injection.
+  // Refines around the source during its pulse, because the solution is still zero when the pulse starts.
   constexpr double SourcePeakTime   = 0.1;
   constexpr double SourcePulseWidth = 0.03;
   const tarch::la::Vector<DIMENSIONS, double> sourceLocation(-0.7);
@@ -115,6 +101,8 @@ solver.set_pde_terms(
     -(t - SourcePeakTime) * (t - SourcePeakTime) / (2.0 * SourcePulseWidth * SourcePulseWidth)
   );
 """,
+    # Places the source on the diagonal of the domain, because the reflections at the walls would
+    # otherwise break the symmetry between the axes.
     point_source_locations="""
   for (int d = 0; d < DIMENSIONS; d++) {
     location[0][d] = -0.7;

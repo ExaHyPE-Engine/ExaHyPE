@@ -1,25 +1,14 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=5000.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=7)
     parser.add_argument("-l", "--grid-levels", type=int, default=4)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -40,7 +29,9 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The Chile tsunami application is two-dimensional")
+    raise ValueError(
+        f"Terminated because the Chile tsunami cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

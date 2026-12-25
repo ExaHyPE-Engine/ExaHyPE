@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 from PDE import flux
 from PDE import max_eigenvalue
 
@@ -9,20 +7,11 @@ import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=2.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=6)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -43,7 +32,6 @@ boundary_conditions = """
     Qoutside[i] = Qinside[i];
   }
 
-  // The inlet at x[0] = 0 prescribes the momentum along the first axis and keeps the interior pressure.
   if (normal == 0 and tarch::la::smallerEquals(x[0], parameters.maxAdmissiblePatchSize)) {
     auto kineticEnergyOf = [](const double* const NOALIAS Q) {
       double momentumSquared = 0.0;
@@ -54,12 +42,8 @@ boundary_conditions = """
     };
     const double internalEnergyInside = Qinside[Shortcuts::rhoE] - kineticEnergyOf(Qinside);
     Qoutside[Shortcuts::rhoU + 0]     = 1.0;
+    // Adapts the energy to the prescribed momentum, because the pressure at the inlet would otherwise change.
     Qoutside[Shortcuts::rhoE]         = internalEnergyInside + kineticEnergyOf(Qoutside);
-  }
-
-  // The outlet lies at x[0] = DomainSize[0].
-  if (tarch::la::greaterEquals(x[0], DomainSize[0] - parameters.maxAdmissiblePatchSize)) {
-    Qoutside[Shortcuts::rhoU + 0] = Qinside[Shortcuts::rhoU + 0];
   }
 """
 

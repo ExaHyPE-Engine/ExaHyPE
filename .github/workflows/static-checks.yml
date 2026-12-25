@@ -67,7 +67,8 @@ jobs:
           "python3 -m compileall -q -f ./
           && python3 tests/test_import_layers.py
           && PYTHONPATH=api python3 tests/test_operator_tables.py
-          && PYTHONPATH=api python3 tests/test_cmake_paths.py"
+          && PYTHONPATH=api python3 tests/test_cmake_paths.py
+          && PYTHONPATH=api python3 tests/test_argument_parser.py"
 
   Postprocessing:
     name: Postprocessing

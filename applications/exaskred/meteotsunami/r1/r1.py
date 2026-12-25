@@ -1,33 +1,26 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
 import math
 
 import exahype2
 
 
 def manning_coefficient(depth, roughness_length=0.003):
-    """Returns the Manning coefficient of a channel of the given depth, after Chezy."""
+    """Converts the roughness length through the Chezy coefficient, because the friction of the solver
+    expects a Manning coefficient."""
     if depth <= 0.0:
-        raise ValueError("Water depth must be positive")
+        raise ValueError(
+            f"Terminated because the water depth is {depth} m. Pass a positive depth"
+        )
     return depth ** (1.0 / 6.0) / (18.0 * math.log10(0.37 * depth / roughness_length))
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=100.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=7)
     parser.add_argument("-l", "--grid-levels", type=int, default=2)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -54,11 +47,13 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The R1 meteotsunami application is two-dimensional")
+    raise ValueError(
+        f"Terminated because the R1 scenario cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",
-    order=max(1, args.degrees_of_freedom - 1),
+    order=args.degrees_of_freedom - 1,
     unknowns={"h": 1, "hu": project.dimensions, "b": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.6),

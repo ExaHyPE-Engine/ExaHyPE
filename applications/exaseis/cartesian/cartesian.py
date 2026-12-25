@@ -8,35 +8,26 @@ import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=2.0)
-    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=5)
+    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=6)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-p", "--precision", type=str, default="float")
     parser.add_argument(
         "-lob",
         "--lobatto",
         action="store_true",
-        help="use Gauss-Lobatto quadrature nodes, otherwise defaults to Gauss-Legendre",
+        help="Selects Gauss-Lobatto quadrature nodes, Gauss-Legendre nodes if omitted",
     )
     parser.add_argument(
         "-ut", "--use-tracers", action=argparse.BooleanOptionalAction, default=True
     )
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
 args = parse_arguments()
-order = args.degrees_of_freedom
+order = args.degrees_of_freedom - 1
 
 project = exahype2.Project(
     ["applications", "exahype2", "exaseis"],
@@ -52,7 +43,9 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 3:
-    raise ValueError("The Cartesian ExaSeis application is three-dimensional")
+    raise ValueError(
+        f"Terminated because the LOH.1 benchmark cannot run in {project.dimensions}D. Pass --dimensions 3"
+    )
 
 theSolver = exahype2.dg.ader.Solver(
     name="elastic",

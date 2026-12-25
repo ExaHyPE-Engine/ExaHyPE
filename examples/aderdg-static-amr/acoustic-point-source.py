@@ -1,30 +1,19 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=0.5)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=2)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 
@@ -72,8 +61,9 @@ point_source = """
   }
 """
 
-# Pressure from Pierce, https://doi.org/10.1007/978-3-030-11214-1 (p. 187, Eq. 4.3.8) with the mass source dm_S/dt = s / c^2.
-# Velocity follows from rho du/dt = -grad p (p. 16, Eq. 1.5.3b).
+# Takes the pressure from Pierce, https://doi.org/10.1007/978-3-030-11214-1 (p. 187, Eq. 4.3.8),
+# with the mass source dm_S/dt = s / c^2, and the velocity from rho du/dt = -grad p (p. 16,
+# Eq. 1.5.3b).
 analytical_solution = """
   const tarch::la::Vector<DIMENSIONS, double> source(SOURCE_COORDINATE);
   const tarch::la::Vector<DIMENSIONS, double> distance = x - source;

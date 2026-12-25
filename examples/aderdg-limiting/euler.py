@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
@@ -12,9 +10,11 @@ def standard_arguments(
     max_grid_levels=3,
     limiter_modes=("active", "all-accepted", "all-limited"),
 ):
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=end_time)
-    parser.add_argument("--degrees-of-freedom", type=int, default=degrees_of_freedom)
+    parser.add_argument(
+        "-dofs", "--degrees-of-freedom", type=int, default=degrees_of_freedom
+    )
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=min_grid_levels)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=max_grid_levels)
     parser.add_argument(
@@ -27,7 +27,7 @@ def standard_arguments(
         choices=limiter_modes,
         default="active",
     )
-    arguments, _ = parser.parse_known_args()
+    arguments = parser.parse_args()
     return arguments
 
 
@@ -41,9 +41,7 @@ def flux(gamma):
   constexpr double DensityFloor = 1.0e-12;
   const double density = Q[Shortcuts::rho];
   const double energy = Q[Shortcuts::rhoE];
-  // Transient predictor states at shocks may approach vacuum before limiter
-  // rejection. The floor keeps the reciprocal finite without changing
-  // admissible states.
+  // Bounds the density because the predictor can reach a vacuum at a shock before the limiter rejects the cell.
   const double inverseDensity = 1.0 / std::max(density, DensityFloor);
   const double momentumSquared =
     tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(Q + Shortcuts::j));
@@ -51,8 +49,7 @@ def flux(gamma):
     (Gamma - 1.0) * (energy - 0.5 * inverseDensity * momentumSquared);
   const double normalMomentum = Q[Shortcuts::j + normal];
 
-  // Every flux component rounds on its own. A sum of the fluxes of two states then adds the same
-  // rounded values for mirrored faces with and without fused multiply-adds.
+  // Rounds each component on its own, because a fused multiply-add would break the symmetry of mirrored faces.
   F[Shortcuts::rho] = normalMomentum;
   for (int dimension = 0; dimension < DIMENSIONS; ++dimension) {{
     F[Shortcuts::j + dimension] = tarch::la::productRoundedOnce(
@@ -72,9 +69,8 @@ def max_eigenvalue(gamma):
   constexpr double DensityFloor = 1.0e-12;
   const double density = Q[Shortcuts::rho];
   const double energy = Q[Shortcuts::rhoE];
-  // Predictor and Riemann evaluations precede limiter rejection. Flooring the
-  // density and taking the pressure magnitude keep finite inputs finite without
-  // changing admissible states.
+  // Keeps the wave speed finite, because the predictor can reach a vacuum or a negative pressure before
+  // the limiter rejects the cell.
   const double inverseDensity = 1.0 / std::max(density, DensityFloor);
   const double momentumSquared =
     tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(Q + Shortcuts::j));
@@ -106,9 +102,7 @@ def physical_admissibility(gamma, additional_state_condition=None):
     }}
     const double density = values[Shortcuts::rho];
     const double energy = values[Shortcuts::rhoE];
-    // Densities near the vacuum threshold can cross it through last-bit
-    // differences. Keeping them on the finite-volume scheme prevents a
-    // one-sided status change from seeding asymmetry.
+    // Rejects a near vacuum because rounding could otherwise limit only one of two mirrored cells.
     if (density <= 1.0e-12 or energy <= 1.0e-12) {{
       return false;
     }}
@@ -173,9 +167,7 @@ def dmp_observables(gamma):
   constexpr double Gamma = {gamma};
   constexpr {{{{COMPUTE_PRECISION}}}} DensityFloor = 1.0e-12;
   const {{{{COMPUTE_PRECISION}}}} density = Q[Shortcuts::rho];
-  // The discrete maximum principle maps states before limiter rejection. The
-  // floor keeps derived velocity and pressure finite without changing
-  // admissible states.
+  // Bounds the density because this code also runs for cells that the limiter rejects afterwards.
   const {{{{COMPUTE_PRECISION}}}} inverseDensity =
     1.0 / std::max(density, DensityFloor);
   const {{{{COMPUTE_PRECISION}}}} momentumSquared =

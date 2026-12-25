@@ -1,11 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-"""
-A test of particles that settle under gravity, buoyancy and drag forces.
-"""
-
-import argparse
-
 from pathlib import Path
 
 import exahype2
@@ -27,13 +21,7 @@ integration_schemes = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-interp",
         "--interpolation",
@@ -49,10 +37,7 @@ def parse_arguments():
     parser.add_argument("-et", "--end-time", type=float, default=2.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -72,7 +57,9 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The drag force tracer test runs in 2D only")
+    raise ValueError(
+        f"Terminated because the drag force validation cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 initial_conditions = """
   for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
@@ -98,8 +85,6 @@ max_eigenvalue = """
 """
 
 analytical_solution = """
-  // A sphere sinks under gravity, buoyancy and Stokes drag through the resting fluid. The entries
-  // of solution are the position and the tracer data of tracer_attributes.
   constexpr double GravitationalAcceleration = 1.0;
   constexpr double DynamicViscosity          = 1.0;
   constexpr double FluidDensity              = 1.0;
@@ -116,6 +101,7 @@ analytical_solution = """
   const double terminalSpeed   = acceleration * relaxationTime;
   const double decay           = std::exp(-t / relaxationTime);
 
+  // Shifts the tracer data by two entries, because the solution starts with the position.
   solution[0]  = initialX;
   solution[1]  = initialY + (-terminalSpeed * t + terminalSpeed * relaxationTime * (1.0 - decay));
   solution[2]  = FluidDensity;
@@ -136,8 +122,8 @@ fv_solver = exahype2.fv.Solver(
     patch_size=args.degrees_of_freedom,
     unknowns=3,
     auxiliary_variables=0,
-    # The time step stays below the drag relaxation time of the lightest
-    # particle on grid level 1 with the default patch size.
+    # Keeps the time step on grid level 1 with the default patch size below the drag relaxation time
+    # of the lightest particle, because the drag limits the stable step of the explicit integration.
     time_stepping=exahype2.TimeStepping.Adaptive(0.1),
     scheme=exahype2.fv.Godunov(),
 )
@@ -187,11 +173,10 @@ fv_solver.trace(
     tracer_particles,
     forces=exahype2.particles.Forces(
         integration_scheme=integration_schemes[args.integration],
-        # The bit mask 14 adds buoyancy, Stokes drag and constant gravity.
+        # Adds up 2 for the buoyancy, 4 for the Stokes drag and 8 for the constant gravity.
         force_method=14,
         interpolation_scheme=interpolation_methods[args.interpolation],
-        # The buoyancy and the drag force read the fluid density and the two
-        # fluid velocity components from the first three particle attributes.
+        # Fills the density and the velocity of the fluid, because buoyancy and drag read them.
         fields_to_interpolate="0,1,2",
     ),
 )

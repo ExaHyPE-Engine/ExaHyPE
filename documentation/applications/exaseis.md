@@ -70,7 +70,7 @@ below the surface at the centre of the domain sends waves through the material i
 
 ```bash
 cd applications/exaseis/cartesian
-python3 cartesian.py --degrees-of-freedom 5 --grid-levels 3 --precision float
+python3 cartesian.py --degrees-of-freedom 6 --grid-levels 3 --precision float
 ```
 
 Select the Gauss-Lobatto nodes with `--lobatto` and switch the receivers off with `--no-use-tracers`.
