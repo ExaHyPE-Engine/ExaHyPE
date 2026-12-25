@@ -155,7 +155,7 @@ exahype2::refineOnDetail(
 ) {
   static_assert(
     sizeof...(Indicators) > 0,
-    "The refinement criterion on the detail of the solution expects at least one indicator."
+    "The refinement criterion on the detail of the solution expects at least one indicator"
   );
 
   if (Q == nullptr) {

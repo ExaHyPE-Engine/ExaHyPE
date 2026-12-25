@@ -9,7 +9,7 @@ import exahype2
 def manning_coefficient(depth, roughness_length=0.003):
     """Returns the Manning coefficient of a channel of the given depth, after Chezy."""
     if depth <= 0.0:
-        raise ValueError("Water depth must be positive.")
+        raise ValueError("Water depth must be positive")
     return depth ** (1.0 / 6.0) / (18.0 * math.log10(0.37 * depth / roughness_length))
 
 
@@ -54,7 +54,7 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The R1 meteotsunami application is two-dimensional.")
+    raise ValueError("The R1 meteotsunami application is two-dimensional")
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

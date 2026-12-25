@@ -38,13 +38,13 @@ namespace tarch::accelerator {
   // The CUDA and HIP backends define these templates in their device translation units only. A
   // host translation unit calls them through declarations that are not inline.
   template <typename Reducer, typename Functor>
-  void parallelReduce(const Range& range, Functor functor, Reducer reducer);
+  void parallelReduce(const tarch::accelerator::Range& range, Functor functor, Reducer reducer);
   template <typename Reducer, typename Functor>
-  void parallelReduce(const RangeMD<2>& range, Functor functor, Reducer reducer);
+  void parallelReduce(const tarch::accelerator::RangeMD<2>& range, Functor functor, Reducer reducer);
   template <typename Reducer, typename Functor>
-  void parallelReduce(const RangeMD<3>& range, Functor functor, Reducer reducer);
+  void parallelReduce(const tarch::accelerator::RangeMD<3>& range, Functor functor, Reducer reducer);
   template <typename Reducer, typename Functor>
-  void parallelReduce(const TeamRange& range, Functor functor, Reducer reducer);
+  void parallelReduce(const tarch::accelerator::TeamRange& range, Functor functor, Reducer reducer);
 #endif
 
   // Every translation unit of every backend reduces over a team. A host translation unit of the
@@ -52,23 +52,23 @@ namespace tarch::accelerator {
   TARGET_DECLARE
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(
-    const TeamHandle&           team,
-    typename Reducer::ValueType threadValue,
-    Reducer                     reducer
+    const tarch::accelerator::TeamHandle& team,
+    typename Reducer::ValueType           threadValue,
+    Reducer                               reducer
   );
   TARGET_DECLARE_END
 
 #if defined(PEANO_WITH_GPU_BACKEND_SYCL)
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD typename Reducer::ValueType reduceTeamValue(
-    const tarch::accelerator::SyclTeam& team,
+    const tarch::accelerator::SYCLTeam& team,
     typename Reducer::ValueType         value,
     Reducer                             reducer
   );
 
   template <typename Op>
   INLINE_METHOD GPU_CALLABLE_METHOD typename Op::ValueType reduceTeamValue(
-    const tarch::accelerator::SyclTeam& team,
+    const tarch::accelerator::SYCLTeam& team,
     typename Op::ValueType              value,
     tarch::accelerator::Custom<Op>      reducer
   );

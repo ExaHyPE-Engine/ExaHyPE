@@ -11,10 +11,6 @@ namespace {
   std::atomic<int> rankWhichHasSetNonCriticalAssertion{-1};
 } // namespace
 
-/**
- * Records the rank of the first violated non-critical assertion. The first violation writes the
- * requirement and the values as an error. Every later violation writes a debug message.
- */
 void
 tarch::triggerNonCriticalAssertion(const std::string& requirement, const std::string& values) {
   ASSERTION(not requirement.empty());
@@ -22,13 +18,12 @@ tarch::triggerNonCriticalAssertion(const std::string& requirement, const std::st
   if (not rankWhichHasSetNonCriticalAssertion
             .compare_exchange_strong(expected, tarch::mpi::Rank::getInstance().getRank())) {
     LOG_DEBUG(requirement);
-    LOG_DEBUG("The rank stops after an earlier non-critical assertion.");
+    LOG_DEBUG("Ignored this non-critical assertion because an earlier one already stops the run");
     return;
   }
 
   LOG_ERROR(requirement);
   LOG_ERROR(values);
-  LOG_ERROR("The rank writes its output and shuts down.");
 }
 
 bool
@@ -36,21 +31,21 @@ tarch::hasNonCriticalAssertionBeenViolated() {
   return rankWhichHasSetNonCriticalAssertion.load() >= 0;
 }
 
-/**
- * Returns the rank that raised a non-critical assertion. Without a non-critical assertion, the
- * result is -1.
- */
 int
 tarch::getNonCriticalAssertionRank() {
   return rankWhichHasSetNonCriticalAssertion.load();
 }
 
-/**
- * Adopts a non-critical assertion that another rank raised. A rank that has raised one of its own
- * keeps its own value. The rank -1 leaves the value untouched.
- */
 void
 tarch::adoptNonCriticalAssertionRank(const int rank) {
   int expected = -1;
   rankWhichHasSetNonCriticalAssertion.compare_exchange_strong(expected, rank);
+}
+
+/**
+ * Clears the non-critical assertion on this rank alone, so every rank has to call this function.
+ */
+void
+tarch::resetNonCriticalAssertion() {
+  rankWhichHasSetNonCriticalAssertion.store(-1);
 }

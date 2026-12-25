@@ -6,11 +6,11 @@ namespace peano4::topology {
   constexpr int DefaultMinimumItemsPerChunk = 4096;
 
   int getMaximumNumberOfChunks();
-  int getNumberOfChunks(int numberOfItems, int minimumItemsPerChunk = DefaultMinimumItemsPerChunk);
+  int getNumberOfChunks(int numberOfItems, int minimumItemsPerChunk = peano4::topology::DefaultMinimumItemsPerChunk);
 
   void runChunkedTasks(
     int                                       numberOfItems,
     const std::function<void(int, int, int)>& processRange,
-    int                                       minimumItemsPerChunk = DefaultMinimumItemsPerChunk
+    int                                       minimumItemsPerChunk = peano4::topology::DefaultMinimumItemsPerChunk
   );
 } // namespace peano4::topology

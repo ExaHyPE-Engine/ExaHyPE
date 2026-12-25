@@ -55,7 +55,7 @@ class MeshSnapshot:
         if name in self.cell_data:
             return self.cell_data[name], "cell"
         raise KeyError(
-            f"The solution reader cannot find the field {name!r} in {self.name}."
+            f"The solution reader cannot find the field {name!r} in {self.name}"
         )
 
 
@@ -261,7 +261,7 @@ def _scan_xdmf(path: Path) -> tuple[str, list[SnapshotRef]]:
 
     grid = root.find(".//Grid")
     if grid is None:
-        raise ValueError(f"The solution reader cannot find a Grid element in {path}.")
+        raise ValueError(f"The solution reader cannot find a Grid element in {path}")
     payload = _grid_to_payload(index_dir, grid)
     return path.stem, [
         SnapshotRef("xdmf", str(path), _time_from_name(path), path.stem, payload)
@@ -451,9 +451,7 @@ def _netcdf_mesh_variable(dataset):
     for variable in dataset.variables.values():
         if getattr(variable, "cf_role", None) == "mesh_topology":
             return variable
-    raise ValueError(
-        "The NetCDF reader reads files with a mesh_topology variable only."
-    )
+    raise ValueError("The NetCDF reader reads files with a mesh_topology variable only")
 
 
 _COMPONENT_SUFFIX = re.compile(r"^(.*)_(\d+)$")
@@ -626,7 +624,7 @@ def _load_vtu_meshio(ref: SnapshotRef, path: Path) -> MeshSnapshot:
 
             warnings.warn(
                 f"meshio reads only one of the <Piece> elements of the VTU file {piece.name}. "
-                "The vtk package reads all of them.",
+                "The vtk package reads all of them",
                 stacklevel=2,
             )
         points, blocks, node_data, cell_data = _read_vtu_piece(piece)
@@ -735,7 +733,7 @@ class SolutionSource:
         self, name: str, refs: list[SnapshotRef], path: str | Path | None = None
     ):
         if not refs:
-            raise ValueError(f"The solution reader cannot find a snapshot of {name!r}.")
+            raise ValueError(f"The solution reader cannot find a snapshot of {name!r}")
         self.name = name
         self.refs = refs
         self.path = path  # The opened file, index or directory, for messages.
@@ -798,7 +796,7 @@ class SolutionSource:
         if path.is_dir():
             return cls.open(_index_in_directory(path))
         if not path.exists():
-            raise FileNotFoundError(f"The solution reader cannot find the file {path}.")
+            raise FileNotFoundError(f"The solution reader cannot find the file {path}")
         name, refs = _scan_path(path)
         refs = [ref for ref in refs if Path(ref.path).exists()]
         return cls(name, refs, path)
@@ -827,7 +825,7 @@ class SolutionSource:
         )
         raise FileNotFoundError(
             f"The solution reader cannot find the plotter output of {name!r} in {searched}. "
-            "Run the cells that build and execute the solver first."
+            "Run the cells that build and execute the solver first"
         )
 
     @classmethod
@@ -843,7 +841,7 @@ class SolutionSource:
             return cls.open(path)
         if path.is_absolute():
             raise FileNotFoundError(
-                f"The solution reader cannot find the file or directory {path}."
+                f"The solution reader cannot find the file or directory {path}"
             )
         return cls.discover(str(spec), directory)
 
@@ -860,7 +858,7 @@ def _index_in_directory(directory: Path) -> Path:
         candidates.extend(sorted(_temporal_xmf_files(base)))
     if not candidates:
         raise FileNotFoundError(
-            f"The solution reader cannot find a plotter index under {directory}."
+            f"The solution reader cannot find a plotter index under {directory}"
         )
     if len({path.name for path in candidates}) > 1:
         listing = ", ".join(str(path) for path in candidates)

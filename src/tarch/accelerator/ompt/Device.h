@@ -12,22 +12,22 @@
 namespace tarch::accelerator {
   TARGET_DECLARE
   // A team launch provides at most TeamScratchBytes of team scratch and asks for at most
-  // OmptThreadsPerTeam threads per team. A launch with TeamRange::BackendDefault asks for
+  // OMPTThreadsPerTeam threads per team. A launch with TeamRange::BackendDefault asks for
   // DefaultThreadsPerTeam threads.
   constexpr int TeamScratchBytes      = 16384;
-  constexpr int OmptThreadsPerTeam    = 256;
+  constexpr int OMPTThreadsPerTeam    = 256;
   constexpr int ThreadsPerWarp        = 32;
-  constexpr int DefaultThreadsPerTeam = OmptThreadsPerTeam;
+  constexpr int DefaultThreadsPerTeam = tarch::accelerator::OMPTThreadsPerTeam;
 
   /**
    * Points to the team scratch and one vote per thread of the running team. The threads of a team
    * read their indices from the OpenMP runtime.
    */
-  struct OmptTeam final {
+  struct OMPTTeam final {
     unsigned char* scratch{nullptr};
     int*           votes{nullptr};
   };
-  using TeamHandle = OmptTeam;
+  using TeamHandle = tarch::accelerator::OMPTTeam;
   TARGET_DECLARE_END
 } // namespace tarch::accelerator
 

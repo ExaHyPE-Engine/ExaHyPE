@@ -13,8 +13,8 @@ exahype2::dg::ader::getWorkers(
   [[maybe_unused]] const int                             threadsPerCell
 ) {
   ASSERTION(threadsPerCell > 0, threadsPerCell);
-  TeamWorkers workers;
-  COMPILE_IF_ON_DEVICE(workers = getWorkersWithThreadsOfTeam(team, threadsPerCell);)
+  exahype2::dg::ader::TeamWorkers workers;
+  COMPILE_IF_ON_DEVICE(workers = exahype2::dg::ader::getWorkersWithThreadsOfTeam(team, threadsPerCell);)
   return workers;
 }
 
@@ -25,7 +25,7 @@ exahype2::dg::ader::getWorkers(
  */
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ader::TeamWorkers
 exahype2::dg::ader::getWorkersWithThreadsOfTeam(const tarch::accelerator::TeamHandle& team, const int threadsPerCell) {
-  TeamWorkers workers;
+  exahype2::dg::ader::TeamWorkers workers;
   workers.teamThread  = tarch::accelerator::getThreadOfTeam(team);
   workers.teamThreads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
   workers.threads     = threadsPerCell < workers.teamThreads ? threadsPerCell : workers.teamThreads;
@@ -42,7 +42,7 @@ exahype2::dg::ader::getWorkersWithThreadsOfTeam(const tarch::accelerator::TeamHa
  * Waits until every thread of the team reaches this point. A team of one thread returns at once.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::dg::ader::teamBarrier(const TeamWorkers& workers) {
+exahype2::dg::ader::teamBarrier(const exahype2::dg::ader::TeamWorkers& workers) {
   if (workers.teamThreads > 1) {
     ASSERTION(workers.team != nullptr, workers.teamThread, workers.teamThreads);
     tarch::accelerator::teamBarrier(*workers.team);
@@ -54,7 +54,7 @@ exahype2::dg::ader::teamBarrier(const TeamWorkers& workers) {
  * value. A team of one thread returns condition.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-exahype2::dg::ader::isTrueInAnyThreadOfTeam(const TeamWorkers& workers, const bool condition) {
+exahype2::dg::ader::isTrueInAnyThreadOfTeam(const exahype2::dg::ader::TeamWorkers& workers, const bool condition) {
   if (workers.teamThreads == 1) {
     return condition;
   }

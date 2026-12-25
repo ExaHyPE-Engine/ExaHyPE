@@ -2,11 +2,11 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 namespace tarch::accelerator {
-  INLINE_METHOD int getThreadOfTeam([[maybe_unused]] const CpuTeam& team) { return 0; }
+  INLINE_METHOD int getThreadOfTeam([[maybe_unused]] const tarch::accelerator::CPUTeam& team) { return 0; }
 
-  INLINE_METHOD int getNumberOfThreadsPerTeam([[maybe_unused]] const CpuTeam& team) { return 1; }
+  INLINE_METHOD int getNumberOfThreadsPerTeam([[maybe_unused]] const tarch::accelerator::CPUTeam& team) { return 1; }
 
-  INLINE_METHOD unsigned char* getTeamScratch(const CpuTeam& team) { return team.scratch; }
+  INLINE_METHOD unsigned char* getTeamScratch(const tarch::accelerator::CPUTeam& team) { return team.scratch; }
 
   /**
    * Returns the threads per team of a launch that asks for requested threads. One host thread
@@ -31,19 +31,27 @@ namespace tarch::accelerator {
   }
 
   INLINE_METHOD unsigned char* getTeamScratchOfThread() {
-    alignas(PEANO_WITH_ALIGNMENT) thread_local unsigned char teamScratch[TeamScratchBytes];
+    alignas(PEANO_WITH_ALIGNMENT) thread_local unsigned char teamScratch[tarch::accelerator::TeamScratchBytes];
     return teamScratch;
   }
 
   template <typename Functor>
-  INLINE_METHOD void parallelFor([[maybe_unused]] const CpuTeam& team, const Range& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const tarch::accelerator::Range&                    range,
+    const Functor                                       functor
+  ) {
     ASSERTION(range.n >= 0, range.n);
     for (int i = 0; i < range.n; ++i) {
       functor(i);
     }
   }
   template <typename Functor>
-  INLINE_METHOD void parallelFor([[maybe_unused]] const CpuTeam& team, const RangeMD<2>& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const tarch::accelerator::RangeMD<2>&               range,
+    const Functor                                       functor
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     for (int x = 0; x < range.n[0]; ++x) {
@@ -53,7 +61,11 @@ namespace tarch::accelerator {
     }
   }
   template <typename Functor>
-  INLINE_METHOD void parallelFor([[maybe_unused]] const CpuTeam& team, const RangeMD<3>& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const tarch::accelerator::RangeMD<3>&               range,
+    const Functor                                       functor
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
@@ -67,23 +79,29 @@ namespace tarch::accelerator {
   }
 
   // A team runs its range serially on the host. The barrier returns at once.
-  INLINE_METHOD void teamBarrier([[maybe_unused]] const CpuTeam& team) {}
+  INLINE_METHOD void teamBarrier([[maybe_unused]] const tarch::accelerator::CPUTeam& team) {}
 
-  INLINE_METHOD bool isTrueInEveryThreadOfTeam([[maybe_unused]] const CpuTeam& team, const bool condition) {
+  INLINE_METHOD bool isTrueInEveryThreadOfTeam(
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const bool                                          condition
+  ) {
     return condition;
   }
 
-  INLINE_METHOD bool isTrueInAnyThreadOfTeam([[maybe_unused]] const CpuTeam& team, const bool condition) {
+  INLINE_METHOD bool isTrueInAnyThreadOfTeam(
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const bool                                          condition
+  ) {
     return condition;
   }
 
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const Range& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::Range& range, const Functor functor) {
     tarch::accelerator::parallelForOnHost(range, functor);
   }
 
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const RangeMD<2>& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::RangeMD<2>& range, const Functor functor) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     tarch::accelerator::runInParallelRegion([&]() {
@@ -97,7 +115,7 @@ namespace tarch::accelerator {
   }
 
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const RangeMD<3>& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::RangeMD<3>& range, const Functor functor) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
@@ -113,13 +131,13 @@ namespace tarch::accelerator {
     });
   }
 
-  // The host threads run across the teams only. The CpuTeam overloads above run the range of a
+  // The host threads run across the teams only. The CPUTeam overloads above run the range of a
   // team serially.
   template <typename Functor>
-  INLINE_METHOD void parallelFor(const TeamRange& range, const Functor functor) {
+  INLINE_METHOD void parallelFor(const tarch::accelerator::TeamRange& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);
     tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(range.n), [&functor](const int team) {
-      functor(team, tarch::accelerator::CpuTeam{tarch::accelerator::getTeamScratchOfThread()});
+      functor(team, tarch::accelerator::CPUTeam{tarch::accelerator::getTeamScratchOfThread()});
     });
   }
 } // namespace tarch::accelerator

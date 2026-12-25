@@ -67,7 +67,7 @@ struct exahype2::particles::ParticleSetView final {
   double* values{nullptr};
   int*    slots{nullptr};
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD Particle getParticle(int index) const;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::Particle getParticle(int index) const;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getSlot(int index) const;
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD bool hasMovedOutOfCell(int index) const;
   INLINE_METHOD GPU_CALLABLE_METHOD void markAsMovedOutOfCell(int index) const;
@@ -87,10 +87,10 @@ struct exahype2::particles::ParticleSetView final {
  */
 template <int NumberOfData>
 struct exahype2::particles::CompactParticlesMovedOutOfCells final {
-  ParticleSetView<NumberOfData> particles{};
-  double*                       movedValues{nullptr};
-  const int*                    movedParticles{nullptr};
-  const int*                    fillers{nullptr};
+  exahype2::particles::ParticleSetView<NumberOfData> particles{};
+  double*                                            movedValues{nullptr};
+  const int*                                         movedParticles{nullptr};
+  const int*                                         fillers{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
@@ -130,14 +130,14 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& position
   );
 
-  [[nodiscard]] INLINE_METHOD ParticleSetView<NumberOfData> getView();
+  [[nodiscard]] INLINE_METHOD exahype2::particles::ParticleSetView<NumberOfData> getView();
 
   [[nodiscard]] INLINE_METHOD int getSize() const noexcept;
   [[nodiscard]] INLINE_METHOD int getGlobalNumberOfParticles() const noexcept;
   [[nodiscard]] INLINE_METHOD tarch::AllocatedBytes getAllocatedBytes() const noexcept;
   [[nodiscard]] INLINE_METHOD tarch::la::Vector<DIMENSIONS, double> getPosition(int index) const;
   [[nodiscard]] INLINE_METHOD const double* getData(int index) const;
-  [[nodiscard]] INLINE_METHOD Particle getParticle(int index);
+  [[nodiscard]] INLINE_METHOD exahype2::particles::Particle getParticle(int index);
   [[nodiscard]] INLINE_METHOD std::pair<int, int> getNumber(int index) const;
   [[nodiscard]] INLINE_METHOD int getSlot(int index) const;
 

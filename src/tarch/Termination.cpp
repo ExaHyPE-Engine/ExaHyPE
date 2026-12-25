@@ -12,12 +12,20 @@ namespace {
 /**
  * Logs the first fatal message with the location of its caller, flushes the output streams and
  * calls tarch::mpi::abort(). Only the first caller writes and aborts. Every later caller yields
- * until the process ends.
+ * until the process ends. A call from inside the first one, such as a failing assertion in the
+ * logger, writes its message to std::cerr and aborts at once.
  */
 [[noreturn]] void
 tarch::terminateWithError(const std::string_view message, const int errorCode, const std::source_location location) {
   static std::atomic<TerminationOutputState> outputState{TerminationOutputState::Pending};
-  auto                                       expectedState = TerminationOutputState::Pending;
+  thread_local bool                          terminating{false};
+  if (terminating) {
+    std::cerr << message << '\n';
+    tarch::mpi::abort(errorCode);
+  }
+  terminating = true;
+
+  auto expectedState = TerminationOutputState::Pending;
   if (outputState.compare_exchange_strong(expectedState, TerminationOutputState::Writing)) {
     try {
       std::cout.flush();

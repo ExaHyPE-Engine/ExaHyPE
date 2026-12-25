@@ -45,7 +45,7 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The three-mounds-channel application is two-dimensional.")
+    raise ValueError("The three-mounds-channel application is two-dimensional")
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

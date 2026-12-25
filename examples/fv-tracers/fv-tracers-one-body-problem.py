@@ -69,7 +69,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The one-body tracer test runs in 2D only.")
+    raise ValueError("The one-body tracer test runs in 2D only")
 
 initial_conditions = """
   for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {

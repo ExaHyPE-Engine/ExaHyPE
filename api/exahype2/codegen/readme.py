@@ -183,7 +183,7 @@ class Readme:
         self.cites_subcell_limiter = False
 
     def generate(self, directory):
-        with open(directory + "/README.md", "w") as readme:
+        with open(directory + "/README.md", "w", encoding="utf-8") as readme:
             readme.write(_HEADER)
             if self.cites_subcell_limiter:
                 readme.write(_SUBCELL_LIMITER)

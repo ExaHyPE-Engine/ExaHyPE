@@ -3,15 +3,15 @@
 
 namespace tarch::accelerator {
   template <typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const Max<T> reducer) {
+  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const tarch::accelerator::Max<T> reducer) {
     return Kokkos::Max<T>(reducer.target);
   }
   template <typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const Min<T> reducer) {
+  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const tarch::accelerator::Min<T> reducer) {
     return Kokkos::Min<T>(reducer.target);
   }
   template <typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const Sum<T> reducer) {
+  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const tarch::accelerator::Sum<T> reducer) {
     return Kokkos::Sum<T>(reducer.target);
   }
 
@@ -37,8 +37,8 @@ namespace tarch::accelerator {
   };
 
   template <typename Op>
-  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const Custom<Op> reducer) {
-    return KokkosCustomReducer<Op>(reducer.target);
+  INLINE_METHOD GPU_CALLABLE_METHOD auto getKokkosReducer(const tarch::accelerator::Custom<Op> reducer) {
+    return tarch::accelerator::KokkosCustomReducer<Op>(reducer.target);
   }
 
   template <typename Functor, typename ValueType>
@@ -51,7 +51,7 @@ namespace tarch::accelerator {
     ) const {
       functor(
         team.league_rank(),
-        tarch::accelerator::KokkosTeam{team, takeTeamScratch(team, scratchBytes)},
+        tarch::accelerator::KokkosTeam{team, tarch::accelerator::takeTeamScratch(team, scratchBytes)},
         accumulator
       );
     }
@@ -89,9 +89,9 @@ namespace tarch::accelerator {
    */
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(
-    const KokkosTeam&           team,
-    typename Reducer::ValueType threadValue,
-    const Reducer               reducer
+    const tarch::accelerator::KokkosTeam& team,
+    typename Reducer::ValueType           threadValue,
+    const Reducer                         reducer
   ) {
     team.member.team_reduce(tarch::accelerator::getKokkosReducer(Reducer{threadValue}));
     Kokkos::single(Kokkos::PerTeam(team.member), [&]() {
@@ -101,16 +101,16 @@ namespace tarch::accelerator {
 
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
-    const KokkosTeam& team,
-    const Range&      range,
-    const Functor     functor,
-    const Reducer     reducer
+    const tarch::accelerator::KokkosTeam& team,
+    const tarch::accelerator::Range&      range,
+    const Functor                         functor,
+    const Reducer                         reducer
   ) {
     ASSERTION(range.n >= 0, range.n);
     typename Reducer::ValueType partialResult = Reducer::identity();
     Kokkos::parallel_reduce(
       Kokkos::TeamVectorRange(team.member, range.n),
-      TeamReduce1D<Functor, typename Reducer::ValueType>{functor},
+      tarch::accelerator::TeamReduce1D<Functor, typename Reducer::ValueType>{functor},
       tarch::accelerator::getKokkosReducer(Reducer{partialResult})
     );
     Kokkos::single(Kokkos::PerTeam(team.member), [&]() {
@@ -120,17 +120,17 @@ namespace tarch::accelerator {
 
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
-    const KokkosTeam& team,
-    const RangeMD<2>& range,
-    const Functor     functor,
-    const Reducer     reducer
+    const tarch::accelerator::KokkosTeam& team,
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
   ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     typename Reducer::ValueType partialResult = Reducer::identity();
     Kokkos::parallel_reduce(
       Kokkos::TeamVectorRange(team.member, range.n[0] * range.n[1]),
-      TeamReduce2D<Functor, typename Reducer::ValueType>{functor, range.n[1]},
+      tarch::accelerator::TeamReduce2D<Functor, typename Reducer::ValueType>{functor, range.n[1]},
       tarch::accelerator::getKokkosReducer(Reducer{partialResult})
     );
     Kokkos::single(Kokkos::PerTeam(team.member), [&]() {
@@ -140,10 +140,10 @@ namespace tarch::accelerator {
 
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
-    const KokkosTeam& team,
-    const RangeMD<3>& range,
-    const Functor     functor,
-    const Reducer     reducer
+    const tarch::accelerator::KokkosTeam& team,
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
   ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
@@ -151,7 +151,7 @@ namespace tarch::accelerator {
     typename Reducer::ValueType partialResult = Reducer::identity();
     Kokkos::parallel_reduce(
       Kokkos::TeamVectorRange(team.member, range.n[0] * range.n[1] * range.n[2]),
-      TeamReduce3D<Functor, typename Reducer::ValueType>{functor, range.n[1], range.n[2]},
+      tarch::accelerator::TeamReduce3D<Functor, typename Reducer::ValueType>{functor, range.n[1], range.n[2]},
       tarch::accelerator::getKokkosReducer(Reducer{partialResult})
     );
     Kokkos::single(Kokkos::PerTeam(team.member), [&]() {
@@ -164,7 +164,7 @@ namespace tarch::accelerator {
   // INLINE_METHOD on a redeclared function template fails under nvcc. The reductions that
   // ParallelReduce.h declares use plain inline.
   template <typename Reducer, typename Functor>
-  inline void parallelReduce(const Range& range, const Functor functor, const Reducer reducer) {
+  inline void parallelReduce(const tarch::accelerator::Range& range, const Functor functor, const Reducer reducer) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -181,7 +181,11 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  inline void parallelReduce(const RangeMD<2>& range, const Functor functor, const Reducer reducer) {
+  inline void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     if (range.n[0] <= 0 or range.n[1] <= 0) {
@@ -199,7 +203,11 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  inline void parallelReduce(const RangeMD<3>& range, const Functor functor, const Reducer reducer) {
+  inline void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
@@ -221,7 +229,7 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  inline void parallelReduce(const TeamRange& range, const Functor functor, const Reducer reducer) {
+  inline void parallelReduce(const tarch::accelerator::TeamRange& range, const Functor functor, const Reducer reducer) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -235,7 +243,7 @@ namespace tarch::accelerator {
         .set_scratch_size(0, Kokkos::PerTeam(scratchBytes));
     Kokkos::parallel_reduce(
       policy,
-      LeagueReduce<Functor, ValueType>{functor, scratchBytes},
+      tarch::accelerator::LeagueReduce<Functor, ValueType>{functor, scratchBytes},
       tarch::accelerator::getKokkosReducer(partialReducer)
     );
     reducer.target = Reducer::combine(reducer.target, partialResult);

@@ -89,7 +89,7 @@ public:
     double                                       timeStepSize,
     double                                       picardTolerance,
     const typename Derived::RuntimeParameters&   parameters,
-    const TeamWorkers&                           workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int getTeamScratchBytes(int teamThreads);
@@ -112,8 +112,8 @@ private:
   }();
 
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getResidualOfCell(
-    const ComputePrecision* NOALIAS nodeResiduals,
-    const TeamWorkers&              workers
+    const ComputePrecision* NOALIAS        nodeResiduals,
+    const exahype2::dg::ader::TeamWorkers& workers
   );
 
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double sumNodeResiduals(
@@ -121,22 +121,22 @@ private:
   );
 
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getLargestOfCell(
-    double             value,
-    const TeamWorkers& workers
+    double                                 value,
+    const exahype2::dg::ader::TeamWorkers& workers
   );
 
   template <typename StoragePrecision>
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getSquaredTolerance(
-    const StoragePrecision* NOALIAS cellState,
-    double                          picardTolerance,
-    const TeamWorkers&              workers = TeamWorkers{}
+    const StoragePrecision* NOALIAS        cellState,
+    double                                 picardTolerance,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void initialiseState(
-    ComputePrecision* NOALIAS       spaceTimeState,
-    const StoragePrecision* NOALIAS cellState,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              spaceTimeState,
+    const StoragePrecision* NOALIAS        cellState,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void computeSpaceTimeGradient(
@@ -145,7 +145,7 @@ private:
     const DerivativeWeights&                               derivativeWeights,
     const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
     int                                                    timeNode,
-    const TeamWorkers&                                     workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&                 workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void evaluateSpaceTimeFlux(
@@ -159,22 +159,22 @@ private:
     double                                       timeStepSize,
     int                                          timeNode,
     const typename Derived::RuntimeParameters&   parameters,
-    const TeamWorkers&                           workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void averageFluxOverTime(
-    ComputePrecision* NOALIAS timeAveragedFlux,
-    const ComputePrecision*   flux,
-    const ComputePrecision*   firstFlux,
-    ComputePrecision          weight,
-    int                       timeNode,
-    const TeamWorkers&        workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              timeAveragedFlux,
+    const ComputePrecision*                flux,
+    const ComputePrecision*                firstFlux,
+    ComputePrecision                       weight,
+    int                                    timeNode,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void clearRightHandSide(
-    ComputePrecision* NOALIAS rightHandSide,
-    int                       timeNode,
-    const TeamWorkers&        workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              rightHandSide,
+    int                                    timeNode,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void differentiateFlux(
@@ -185,14 +185,14 @@ private:
     const tarch::la::Vector<DIMENSIONS, ComputePrecision>& inverseCellSize,
     double                                                 timeStepSize,
     int                                                    timeNode,
-    const TeamWorkers&                                     workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&                 workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void subtractFluxDivergence(
-    ComputePrecision* NOALIAS       rightHandSide,
-    const ComputePrecision* NOALIAS fluxDerivative,
-    int                             timeNode,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              rightHandSide,
+    const ComputePrecision* NOALIAS        fluxDerivative,
+    int                                    timeNode,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void evaluateSpaceTimeSource(
@@ -210,25 +210,25 @@ private:
     double                                       timeStepSize,
     int                                          timeNode,
     const typename Derived::RuntimeParameters&   parameters,
-    const TeamWorkers&                           workers = TeamWorkers{}
+    const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void solvePicardSystem(
-    ComputePrecision* NOALIAS       spaceTimeState,
-    ComputePrecision* NOALIAS       nodeResiduals,
-    const ComputePrecision* NOALIAS rightHandSide,
-    const StoragePrecision* NOALIAS cellState,
-    const ComputePrecision* NOALIAS inversePicardOperator,
-    const ComputePrecision* NOALIAS inverseCellQuadratureWeights,
-    double                          squaredTolerance,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              spaceTimeState,
+    ComputePrecision* NOALIAS              nodeResiduals,
+    const ComputePrecision* NOALIAS        rightHandSide,
+    const StoragePrecision* NOALIAS        cellState,
+    const ComputePrecision* NOALIAS        inversePicardOperator,
+    const ComputePrecision* NOALIAS        inverseCellQuadratureWeights,
+    double                                 squaredTolerance,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void averageStateOverTime(
-    ComputePrecision* NOALIAS       spaceTimeState,
-    const ComputePrecision* NOALIAS quadratureWeights,
-    const TeamWorkers&              workers = TeamWorkers{}
+    ComputePrecision* NOALIAS              spaceTimeState,
+    const ComputePrecision* NOALIAS        quadratureWeights,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 };
 TARGET_DECLARE_END

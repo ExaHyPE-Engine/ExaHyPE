@@ -2,7 +2,7 @@ spack:
   specs:
     - group: compiler
       specs:
-        - intel-oneapi-compilers@2026.1.1
+        - intel-oneapi-compilers@2026.2.0
     - group: main
       needs: [compiler]
       specs:
@@ -11,11 +11,11 @@ spack:
         - intel-oneapi-tbb@2023.1.0
         - intel-oneapi-vtune@2026.2.0
         - intel-oneapi-advisor@2026.0.0
-        - python@3.14.5
-        - py-pip@26.2.1
+        - python@3.14.10
+        - py-pip@26.2.2
         - hdf5@1.14.6 -fortran -java +threadsafe +mpi +shared +cxx +hl
         - netcdf-c@4.9.3 +mpi +shared
-        - kokkos@5.2.2 +serial ~openmp +sycl ~wrapper %cxx=intel-oneapi-compilers@2026.1.1
+        - kokkos@5.2.2 +serial ~openmp +sycl ~wrapper %cxx=intel-oneapi-compilers@2026.2.0
     - group: acpp
       needs: [main]
       specs:
@@ -27,7 +27,7 @@ spack:
   repos:
     builtin::
       git: https://github.com/spack/spack-packages.git
-      commit: 093bed090925a0c327ba4fd927f1f1d5e36f2b3e
+      commit: 65547f9f22d1fb184807a4a4d28e6bafda4cb5af
   concretizer:
     unify: true
     reuse: true

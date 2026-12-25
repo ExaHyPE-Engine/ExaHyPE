@@ -93,7 +93,7 @@ applications::exahype2::exagrype::nonconservativeProduct(
   dTraceK[normal] = deltaQ[Shortcuts::K];
   dTheta[normal]  = deltaQ[Shortcuts::theta];
 
-  constexpr int SymmetricEntry[3][3] = {{0, 1, 2}, {1, 3, 4}, {2, 4, 5}};
+  static constexpr int SymmetricEntry[3][3] = {{0, 1, 2}, {1, 3, 4}, {2, 4, 5}};
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
       const int entry      = SymmetricEntry[i][j];
@@ -105,27 +105,27 @@ applications::exahype2::exagrype::nonconservativeProduct(
     }
   }
 
-  double ricciPlusNablaZNcp[3][3] = {};
+  double ricciPlusNablaZNCP[3][3] = {};
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      ricciPlusNablaZNcp[i][j] += 0.5 * (dPP[i][j] + dPP[j][i]) / phi;
+      ricciPlusNablaZNCP[i][j] += 0.5 * (dPP[i][j] + dPP[j][i]) / phi;
       for (int k = 0; k < 3; k++) {
-        ricciPlusNablaZNcp[i][j] += 0.5 * (g_cov[k][i] * dGhat[j][k] + g_cov[k][j] * dGhat[i][k]);
+        ricciPlusNablaZNCP[i][j] += 0.5 * (g_cov[k][i] * dGhat[j][k] + g_cov[k][j] * dGhat[i][k]);
         for (int l = 0; l < 3; l++) {
-          ricciPlusNablaZNcp[i][j] -= 0.5 * g_contr[k][l] * (dDD[k][l][i][j] + dDD[l][k][i][j]);
-          ricciPlusNablaZNcp[i][j] += 0.5 * g_cov[i][j] * g_contr[k][l] * (dPP[k][l] + dPP[l][k]) / phi;
+          ricciPlusNablaZNCP[i][j] -= 0.5 * g_contr[k][l] * (dDD[k][l][i][j] + dDD[l][k][i][j]);
+          ricciPlusNablaZNCP[i][j] += 0.5 * g_cov[i][j] * g_contr[k][l] * (dPP[k][l] + dPP[l][k]) / phi;
         }
       }
     }
   }
 
-  double rPlusTwoNablaZNcp = 0;
+  double rPlusTwoNablaZNCP = 0;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      rPlusTwoNablaZNcp += g_contr[i][j] * ricciPlusNablaZNcp[i][j];
+      rPlusTwoNablaZNCP += g_contr[i][j] * ricciPlusNablaZNCP[i][j];
     }
   }
-  rPlusTwoNablaZNcp *= phi2;
+  rPlusTwoNablaZNCP *= phi2;
 
   double nablaijalphaNCP[3][3];
   for (int i = 0; i < 3; i++) {
@@ -142,38 +142,38 @@ applications::exahype2::exagrype::nonconservativeProduct(
   }
   nablanablaalphaNCP *= phi2;
 
-  double secondOrderTermsNcp[3][3];
+  double secondOrderTermsNCP[3][3];
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      secondOrderTermsNcp[i][j] = -nablaijalphaNCP[i][j] + alpha * ricciPlusNablaZNcp[i][j];
+      secondOrderTermsNCP[i][j] = -nablaijalphaNCP[i][j] + alpha * ricciPlusNablaZNCP[i][j];
     }
   }
 
   double traceNCP = 0;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      traceNCP += g_contr[i][j] * secondOrderTermsNcp[i][j];
+      traceNCP += g_contr[i][j] * secondOrderTermsNCP[i][j];
     }
   }
 
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      secondOrderTermsNcp[i][j] -= 1. / 3 * traceNCP * g_cov[i][j];
+      secondOrderTermsNCP[i][j] -= 1. / 3 * traceNCP * g_cov[i][j];
     }
   }
 
   double dtK[3][3];
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      dtK[i][j] = phi2 * secondOrderTermsNcp[i][j]
+      dtK[i][j] = phi2 * secondOrderTermsNCP[i][j]
         + Advection * (beta[0] * dAex[0][i][j] + beta[1] * dAex[1][i][j] + beta[2] * dAex[2][i][j]);
     }
   }
 
-  const double dtTraceK = -nablanablaalphaNCP + alpha * rPlusTwoNablaZNcp
+  const double dtTraceK = -nablanablaalphaNCP + alpha * rPlusTwoNablaZNCP
     + Advection * (beta[0] * dTraceK[0] + beta[1] * dTraceK[1] + beta[2] * dTraceK[2]);
 
-  const double dtTheta = 0.5 * alpha * CCZ4E * CCZ4E * rPlusTwoNablaZNcp
+  const double dtTheta = 0.5 * alpha * CCZ4E * CCZ4E * rPlusTwoNablaZNCP
     + Advection * (beta[0] * dTheta[0] + beta[1] * dTheta[1] + beta[2] * dTheta[2]);
 
   double dtGhat[3];

@@ -56,7 +56,7 @@ public:
       return cudaSuccess;
     }
 
-    const cudaDeviceProp* properties = &DevicePropertiesCache::getProperties();
+    const cudaDeviceProp* properties = &tarch::accelerator::cuda::DevicePropertiesCache::getProperties();
 
     cudaFuncAttributes attributes;
     cudaOccDeviceProp  occupancyProperties(*properties);

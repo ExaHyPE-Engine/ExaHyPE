@@ -19,7 +19,7 @@ exahype2::fv::unittests::getLinearHaloProfile(
  */
 double
 exahype2::fv::unittests::getFinePosition(const int volume, const int subface) {
-  return (volume + HaloProfileSetup::DofsPerAxis * subface + 0.5) / HaloProfileSetup::SubdivisionFactor - 0.5;
+  return (volume + HaloProfileSetup::DOFsPerAxis * subface + 0.5) / HaloProfileSetup::SubdivisionFactor - 0.5;
 }
 
 std::vector<double>
@@ -28,10 +28,10 @@ exahype2::fv::unittests::getFineFaceWithProfile(const int normal, const int firs
   std::vector<double> face(Setup::ValuesPerFace, 0.0);
   for (int layer = 0; layer < 2 * Setup::HaloSize; layer++) {
     for (int j = 0; j < Setup::SecondExtent; j++) {
-      for (int i = 0; i < Setup::DofsPerAxis; i++) {
+      for (int i = 0; i < Setup::DOFsPerAxis; i++) {
         const double firstPosition  = getFinePosition(i, firstSubface);
         const double secondPosition = DIMENSIONS == 3 ? getFinePosition(j, secondSubface) : 0.0;
-        const int volume = exahype2::fv::getFaceVolumeIndex<Setup::DofsPerAxis, Setup::HaloSize>(normal, layer, i, j);
+        const int volume = exahype2::fv::getFaceVolumeIndex<Setup::DOFsPerAxis, Setup::HaloSize>(normal, layer, i, j);
         for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
           face[volume * Setup::NumberOfData + unknown] =
             getLinearHaloProfile(layer, firstPosition, secondPosition, unknown);

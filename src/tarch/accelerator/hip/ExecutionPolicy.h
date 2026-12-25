@@ -49,7 +49,7 @@ public:
       return hipSuccess;
     }
 
-    const hipDeviceProp_t* properties              = &DevicePropertiesCache::getProperties();
+    const hipDeviceProp_t* properties              = &tarch::accelerator::hip::DevicePropertiesCache::getProperties();
     const int              numberOfMultiprocessors = properties->multiProcessorCount;
 
     if ((configurationState & ExecutionPolicy::BlockSize) == 0) {

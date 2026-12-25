@@ -28,7 +28,7 @@ INLINE_METHOD exahype2::dg::limiting::SubcellLimiter<Derived, StoragePrecision, 
   ASSERTION(std::isfinite(differencesScaling) and differencesScaling >= 0.0, differencesScaling);
   static_assert(
     SubcellScheme::HaloSize <= SubcellScheme::SubcellsPerAxis,
-    "The halo of the subcell scheme must fit into the subgrid of a cell."
+    "The halo of the subcell scheme must fit into the subgrid of a cell"
   );
 }
 

@@ -56,7 +56,11 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
   constexpr int StateSize = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   for (int state = 0; state < numberOfStates; state++) {
     const T* const stateQ = Q + state * StateSize;
-    if (not isAdmissibleGranularLayerState<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(stateQ, physics)) {
+    if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState<
+          Shortcuts,
+          NumberOfUnknowns,
+          NumberOfAuxiliaryVariables
+        >(stateQ, physics)) {
       return false;
     }
 
@@ -163,7 +167,7 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
  */
 template <class Shortcuts, typename ObservableT, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::mapGranularLayerDmpObservables(
+applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(
   ObservableT* const NOALIAS observables,
   const T* const NOALIAS     Q
 ) {

@@ -49,7 +49,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 3:
-    raise ValueError("The LOH1 coupling test runs in 3D only.")
+    raise ValueError("The LOH1 coupling test runs in 3D only")
 
 # The plane between the two solvers is a cell boundary of the finest level. The low-precision
 # solver owns the slab of one finest cell below the upper domain boundary.

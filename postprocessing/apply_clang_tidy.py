@@ -29,7 +29,7 @@ def build_parser(description: str) -> argparse.ArgumentParser:
     add_common_arguments(parser)
     parser.add_argument(
         "--build-directory",
-        help="CMake build directory whose compile_commands.json lists the translation units (default: Build below the root)",
+        help="CMake build directory below the root whose compile_commands.json lists the translation units (default: build)",
     )
     return parser
 
@@ -64,8 +64,13 @@ def analyse(
     for path, result in zip(units, results):
         unit_findings = clang_findings(result.stdout)
         if result.returncode != 0 and not unit_findings:
-            last_line = (result.stderr.strip().splitlines() or ["no output"])[-1]
-            unit_findings = [Finding(path, 0, f"clang-tidy fails: {last_line}")]
+            lines = result.stderr.strip().splitlines()
+            message = (
+                f'The clang-tidy run fails with "{lines[-1]}"'
+                if lines
+                else "The clang-tidy run fails with empty output"
+            )
+            unit_findings = [Finding(path, 0, message)]
         findings.extend(unit_findings)
     return findings, units
 
@@ -73,7 +78,7 @@ def analyse(
 def main() -> None:
     parser = build_parser(
         "Runs clang-tidy with the repository configuration on every translation unit of a CMake "
-        "build and on the headers it includes."
+        "build and on the headers it includes"
     )
     parser.add_argument(
         "--fix",
@@ -94,9 +99,9 @@ def main() -> None:
                 report(
                     findings,
                     root,
-                    "{} clang-tidy diagnostics in "
-                    + str(len(units))
-                    + " translation units.",
+                    "clang-tidy diagnostic",
+                    len(units),
+                    "translation unit",
                 )
             )
         applier = require_tool("clang-apply-replacements", MINIMUM_MAJOR_VERSION)
@@ -118,7 +123,7 @@ def main() -> None:
         print(error)
         sys.exit(2)
     print(
-        f"Applied the fixes of {len(set(findings))} diagnostics in {len(units)} translation units."
+        f"Applied the fixes of {len(set(findings))} diagnostics in {len(units)} translation units"
     )
 
 

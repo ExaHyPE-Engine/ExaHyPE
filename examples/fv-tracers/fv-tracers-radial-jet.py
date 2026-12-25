@@ -63,7 +63,7 @@ def parse_arguments():
         "-h",
         "--help",
         action="store_true",
-        help="Show this help message and continue with project help.",
+        help="Show this help message and continue with project help",
     )
     parser.add_argument(
         "-interp",
@@ -100,7 +100,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The radial jet tracer test runs in 2D only.")
+    raise ValueError("The radial jet tracer test runs in 2D only")
 
 initial_conditions = """
   constexpr double Epsilon = 1e-3;

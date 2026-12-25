@@ -1,10 +1,20 @@
 # Documentation
 
-All documentation is created via doxygen:
+Edit the pages of the ExaHyPE documentation in this folder.
 
-```shell
-doxygen documentation/Doxyfile
+Install the tools once from the root of the checkout. For the C++ Reference,
+also install [Doxygen](https://www.doxygen.nl) 1.10 or newer.
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
 ```
 
-This should give you an index html file within doxygen-html/html
-which you can inspect with a browser of your choice.
+Build the site with one command:
+
+```bash
+python3 documentation/build.py
+```
+
+Open `documentation/_build/html/index.html` to see the result.

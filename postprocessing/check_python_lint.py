@@ -24,7 +24,7 @@ LINT_RULES = ("E4", "E7", "E9", "F")
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Checks every Python file of the repository with the pyflakes and "
-        "pycodestyle error rules of ruff."
+        "pycodestyle error rules of ruff"
     )
     add_common_arguments(parser)
     parser.add_argument(
@@ -46,11 +46,7 @@ def main() -> None:
     except (FileNotFoundError, ToolError) as error:
         print(error)
         sys.exit(2)
-    sys.exit(
-        report(
-            findings, root, "{} lint findings in " + str(len(files)) + " Python files."
-        )
-    )
+    sys.exit(report(findings, root, "lint finding", len(files), "Python file"))
 
 
 if __name__ == "__main__":

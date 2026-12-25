@@ -7,10 +7,10 @@
 #include "exahype2/terms/AnalyticalSolution.h"
 #include "exahype2/terms/BoundaryConditions.h"
 #include "exahype2/terms/CellPredicate.h"
+#include "exahype2/terms/DMPObservables.h"
+#include "exahype2/terms/DMPRelaxationParameter.h"
 #include "exahype2/terms/DiffusiveFlux.h"
 #include "exahype2/terms/DiffusiveSourceTerm.h"
-#include "exahype2/terms/DmpObservables.h"
-#include "exahype2/terms/DmpRelaxationParameter.h"
 #include "exahype2/terms/FacePredicate.h"
 #include "exahype2/terms/Flux.h"
 #include "exahype2/terms/InitialCondition.h"
@@ -201,7 +201,7 @@ namespace exahype2::terms::unittests {
       const tarch::la::Vector<DIMENSIONS, double>& h,
       const RuntimeParameters&                     parameters
     );
-    static void mapDmpObservables(double* observables, const double* Q, const RuntimeParameters& parameters);
+    static void mapDMPObservables(double* observables, const double* Q, const RuntimeParameters& parameters);
     static double dmpRelaxationParameter(
       int                      observable,
       double                   specifiedRelaxationParameter,
@@ -376,8 +376,8 @@ UNIT_TEST("Every term of a complete solver satisfies its concept and a term for 
       VALIDATE_EQUALS((exahype2::terms::HasLimitedDifference<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasReconstruction<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasPhysicalAdmissibility<Complete, double>), true);
-      VALIDATE_EQUALS((exahype2::terms::HasDmpObservables<Complete, double>), true);
-      VALIDATE_EQUALS((exahype2::terms::HasDmpRelaxationParameter<Complete, double>), true);
+      VALIDATE_EQUALS((exahype2::terms::HasDMPObservables<Complete, double>), true);
+      VALIDATE_EQUALS((exahype2::terms::HasDMPRelaxationParameter<Complete, double>), true);
       VALIDATE_EQUALS((exahype2::terms::HasAnalyticalSolution<Complete>), true);
       VALIDATE_EQUALS((exahype2::terms::HasMeasuredUnknowns<Complete>), true);
       VALIDATE_EQUALS((exahype2::terms::HasPostprocessUpdatedPatch<Complete, double>), true);

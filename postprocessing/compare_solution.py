@@ -23,7 +23,7 @@ except ImportError:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Compare two solution outputs (any plotter format) and report the first mismatch."
+        description="Compares two solution outputs (any plotter format) and reports the first mismatch"
     )
     parser.add_argument(
         "left",
@@ -34,12 +34,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Second solution (solver name, index/snapshot file, or output directory)",
     )
     parser.add_argument(
-        "--rtol", type=float, default=0.0, help="Relative tolerance (default: 0, exact)"
+        "--rtol",
+        type=float,
+        default=0.0,
+        help="Relative tolerance, 0 for an exact match (default: 0)",
     )
     parser.add_argument(
-        "--atol", type=float, default=0.0, help="Absolute tolerance (default: 0, exact)"
+        "--atol",
+        type=float,
+        default=0.0,
+        help="Absolute tolerance, 0 for an exact match (default: 0)",
     )
-    parser.add_argument("--field", help="Compare only this field (default: All fields)")
+    parser.add_argument("--field", help="Field to compare (default: all)")
     parser.add_argument(
         "--skip-fields",
         nargs="+",
@@ -49,8 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--unordered",
         action="store_true",
-        help="Match cells and points by location before comparing, for outputs whose "
-        "ordering differs (e.g. across formats or runs).",
+        help="Matches cells and points by location before the comparison, for outputs whose order differs, such as across formats or runs",
     )
     return parser
 
@@ -82,7 +87,7 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(2)
 
     if mismatch is None:
-        print(f'Solutions match: "{args.left}" and "{args.right}".')
+        print(f'Solutions match: "{args.left}" and "{args.right}"')
         raise SystemExit(0)
     print(f"Mismatch: {mismatch}", file=sys.stderr)
     raise SystemExit(1)
@@ -99,7 +104,7 @@ def compare_sources(
     skip_fields: list[str] | None = None,
 ) -> str | None:
     if left.count != right.count:
-        return f"Snapshot count differs: {left.count} != {right.count}."
+        return f"Snapshot count differs: {left.count} != {right.count}"
     for index in range(left.count):
         message = _compare_times(
             left.times[index], right.times[index], index, rtol, atol
@@ -132,13 +137,13 @@ def compare_snapshots(
     skip_fields: list[str] | None = None,
 ) -> str | None:
     if left.points.shape[1] != right.points.shape[1]:
-        return f"Snapshot {index} spatial dimension differs: {left.points.shape[1]} != {right.points.shape[1]}."
+        return f"Snapshot {index} spatial dimension differs: {left.points.shape[1]} != {right.points.shape[1]}"
     if not unordered and left.points.shape[0] != right.points.shape[0]:
         # An unordered comparison pairs per-cell signatures. Two runs may then duplicate
         # the vertices on patch boundaries differently and still match.
-        return f"Snapshot {index} point count differs: {left.points.shape[0]} != {right.points.shape[0]}."
+        return f"Snapshot {index} point count differs: {left.points.shape[0]} != {right.points.shape[0]}"
     if left.num_cells != right.num_cells:
-        return f"Snapshot {index} cell count differs: {left.num_cells} != {right.num_cells}."
+        return f"Snapshot {index} cell count differs: {left.num_cells} != {right.num_cells}"
 
     # Select the comparison scope first: Only the selected fields have to exist and agree on
     # both sides. A skipped field present on one side only (e.g. a decomposition-dependent
@@ -148,7 +153,7 @@ def compare_snapshots(
         if field not in left_fields or field not in right_fields:
             return (
                 f"Field {field!r} is not present in both inputs "
-                f"(left: {sorted(left_fields)}, right: {sorted(right_fields)})."
+                f"(left: {sorted(left_fields)}, right: {sorted(right_fields)})"
             )
         selected = [field]
     else:
@@ -157,7 +162,7 @@ def compare_snapshots(
         if left_selected != right_selected:
             return (
                 f"Snapshot {index} fields differ: Only in left {sorted(left_selected - right_selected)}, "
-                f"only in right {sorted(right_selected - left_selected)}."
+                f"only in right {sorted(right_selected - left_selected)}"
             )
         selected = [name for name in left.variables if name in left_selected]
 
@@ -166,11 +171,11 @@ def compare_snapshots(
         left_values, left_center = left.field(name)
         right_values, right_center = right.field(name)
         if left_center != right_center:
-            return f"Snapshot {index} field {name!r} centering differs: {left_center} != {right_center}."
+            return f"Snapshot {index} field {name!r} centering differs: {left_center} != {right_center}"
         left_shape = np.atleast_1d(np.asarray(left_values)).shape[1:]
         right_shape = np.atleast_1d(np.asarray(right_values)).shape[1:]
         if left_shape != right_shape:
-            return f"Snapshot {index} field {name!r} component count differs: {left_shape} != {right_shape}."
+            return f"Snapshot {index} field {name!r} component count differs: {left_shape} != {right_shape}"
 
     if unordered:
         return _compare_unordered(left, right, index, selected, rtol, atol)
@@ -223,7 +228,7 @@ def _compare_unordered(
     if left_signatures.shape != right_signatures.shape:
         return (
             f"Snapshot {index} cells differ in shape (topology mismatch): "
-            f"{left_signatures.shape} != {right_signatures.shape}."
+            f"{left_signatures.shape} != {right_signatures.shape}"
         )
 
     geometry_tolerance = 0.45 * min(left_keys[:, -1].min(), right_keys[:, -1].min())
@@ -232,7 +237,7 @@ def _compare_unordered(
         partners
     ):
         return (
-            f"Snapshot {index} cells cannot be matched by location (topology mismatch)."
+            f"Snapshot {index} cells cannot be matched by location (topology mismatch)"
         )
 
     return _compare_array(
@@ -250,7 +255,7 @@ def _cell_signatures(
     cells = snapshot.cells
     if not isinstance(cells, np.ndarray):
         raise ValueError(
-            "The --unordered comparison requires uniform-topology meshes; use the ordered comparison."
+            "The --unordered comparison requires uniform-topology meshes; use the ordered comparison"
         )
     count = cells.shape[0]
     nodes_per_cell = cells.shape[1]
@@ -305,7 +310,7 @@ def _compare_times(
     if math.isnan(left) or math.isnan(right):
         return None
     if not math.isclose(left, right, rel_tol=rtol, abs_tol=atol):
-        return f"Snapshot {index} time differs: {left} != {right}."
+        return f"Snapshot {index} time differs: {left} != {right}"
     return None
 
 
@@ -313,7 +318,7 @@ def _compare_array(left, right, label: str, rtol: float, atol: float) -> str | N
     left = np.asarray(left, dtype=float)
     right = np.asarray(right, dtype=float)
     if left.shape != right.shape:
-        return f"{label} shape differs: {left.shape} != {right.shape}."
+        return f"{label} shape differs: {left.shape} != {right.shape}"
     if left.size == 0 or np.array_equal(left, right):
         return None
     close = np.isclose(left, right, rtol=rtol, atol=atol, equal_nan=True)
@@ -322,7 +327,7 @@ def _compare_array(left, right, label: str, rtol: float, atol: float) -> str | N
     position = tuple(int(value) for value in np.argwhere(~close)[0])
     return (
         f"{label} differs at index {position}: {float(left[position])!r} != {float(right[position])!r} "
-        f"(rtol={rtol:g}, atol={atol:g})."
+        f"(rtol={rtol:g}, atol={atol:g})"
     )
 
 
@@ -331,16 +336,16 @@ def _compare_cells(left_cells, right_cells, index: int) -> str | None:
     right_array = isinstance(right_cells, np.ndarray)
     if left_array and right_array:
         if left_cells.shape != right_cells.shape:
-            return f"Snapshot {index} connectivity shape differs: {left_cells.shape} != {right_cells.shape}."
+            return f"Snapshot {index} connectivity shape differs: {left_cells.shape} != {right_cells.shape}"
         if not np.array_equal(left_cells, right_cells):
             cell = int(np.argwhere(np.any(left_cells != right_cells, axis=1))[0][0])
-            return f"Snapshot {index} connectivity differs at cell {cell}."
+            return f"Snapshot {index} connectivity differs at cell {cell}"
         return None
     for cell, (left_nodes, right_nodes) in enumerate(
         zip(left_cells, right_cells, strict=True)
     ):
         if not np.array_equal(np.asarray(left_nodes), np.asarray(right_nodes)):
-            return f"Snapshot {index} connectivity differs at cell {cell}."
+            return f"Snapshot {index} connectivity differs at cell {cell}"
     return None
 
 

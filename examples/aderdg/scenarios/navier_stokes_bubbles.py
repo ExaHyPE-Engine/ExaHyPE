@@ -42,7 +42,7 @@ class NavierStokesBubbles(Scenario):
         return
 
     def evaluate_perturbation(self):
-        raise NotImplementedError("A subclass defines the perturbation.")
+        raise NotImplementedError("A subclass defines the perturbation")
 
     def evaluate_hydrostatic_pressure(self):
         return """

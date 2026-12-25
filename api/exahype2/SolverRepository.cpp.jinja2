@@ -95,7 +95,7 @@ double {{ NAMESPACE | join("::") }}::getMaxTimeStamp() { return solverRepository
 
 std::uint64_t {{ NAMESPACE | join("::") }}::getNumberOfSolverCells() { return solverRepository.getNumberOfSolverCells(getCellConnectivity()); }
 
-std::uint64_t {{ NAMESPACE | join("::") }}::getNumberOfCellDoFs() { return solverRepository.getNumberOfCellDoFs(getCellConnectivity()); }
+std::uint64_t {{ NAMESPACE | join("::") }}::getNumberOfCellDOFs() { return solverRepository.getNumberOfCellDOFs(getCellConnectivity()); }
 
 ::exahype2::runner::SolverStatistics {{ NAMESPACE | join("::") }}::getSolverStatistics() {
   ::exahype2::runner::SolverStatistics result;
@@ -125,7 +125,7 @@ std::uint64_t {{ NAMESPACE | join("::") }}::getNumberOfCellDoFs() { return solve
 {%- for statistic_label, statistic_value in solver[2] %}
     configurationEntries.emplace_back("{{ statistic_label }}", "{{ statistic_value }}");
 {%- endfor %}
-    configurationEntries.emplace_back("Degrees of Freedom", std::to_string({{ solver[1] }}.getNumberOfDoFs()));
+    configurationEntries.emplace_back("Degrees of Freedom", std::to_string({{ solver[1] }}.getNumberOfDOFs()));
     result.emplace_back("Solver \"{{ solver[0] }}\"", std::move(configurationEntries));
   }
 {%- endfor %}

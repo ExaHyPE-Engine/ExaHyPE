@@ -69,7 +69,7 @@ class Zugspitze(Scenario):
 
   const double sourceTimeFunction = M0*t/(t0*t0)*std::exp(-t/t0);
 
-  forceVector[Shortcuts::sigma + 4] = sourceTimeFunction;
+  forceVector[Shortcuts::sigma + 4] = -sourceTimeFunction;
 
   for (int i = 0; i < NumberOfUnknowns; i++) {
     forceVector[i] = forceVector[i] / jacobian;
@@ -101,7 +101,7 @@ class Zugspitze(Scenario):
             raise FileNotFoundError(
                 "The Zugspitze scenario reads the topography file '"
                 + source
-                + "'. The command 'git lfs pull' downloads it."
+                + "'. The command 'git lfs pull' downloads it"
             )
 
         try:

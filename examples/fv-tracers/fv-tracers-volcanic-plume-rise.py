@@ -109,7 +109,7 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The volcanic plume tracer test runs in 2D only.")
+    raise ValueError("The volcanic plume tracer test runs in 2D only")
 
 initial_conditions = """
   const double plumeCentreX = DomainSize[0] * 0.5;

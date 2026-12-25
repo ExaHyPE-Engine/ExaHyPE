@@ -174,9 +174,13 @@ namespace tarch {
  *   use SIMD_FOR(). The operation blocks vectorisation on the enclosing loop, and the compiler's
  *   own unrolling keeps the values written in registers instead of reloading them.
  *
- * Both macros are empty in a build with PEANO_WITH_FPE and in the spir64 device pass.
+ * Both macros are empty in the spir64 device pass (which rejects the simdlen clause), for Clang in
+ * a build with PEANO_WITH_FPE (which cannot vectorise under its strict exception behaviour and
+ * would warn) and for MSVC (which reads the pragma only with -openmp:experimental).
  */
-#if defined(PEANO_WITH_FPE) or defined(__SPIR__) or defined(__SPIRV__)
+#if defined(__SPIR__) or defined(__SPIRV__) \
+  or (defined(PEANO_WITH_FPE) and defined(__clang__) and not defined(__INTEL_LLVM_COMPILER)) \
+  or (defined(_MSC_VER) and not defined(__clang__))
 #define SIMD_FOR(T, TripCount, ...)
 #define SIMD_FOR_UNROLL_IF_SHORT(T, TripCount, ...)
 #else

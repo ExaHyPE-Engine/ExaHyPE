@@ -24,13 +24,13 @@ namespace applications::exahype2::exaseis {
 
   template <typename Shortcuts, typename Value>
   INLINE_METHOD GPU_CALLABLE_METHOD void solveFaultInterface(
-    const Value*               leftData,
-    const Value*               rightData,
-    const FaceNodeSide<Value>& left,
-    const FaceNodeSide<Value>& right,
-    double                     t,
-    InterfaceValues<Value>&    leftInterface,
-    InterfaceValues<Value>&    rightInterface
+    const Value*                                                leftData,
+    const Value*                                                rightData,
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+    double                                                      t,
+    applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+    applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
   );
 
   template <

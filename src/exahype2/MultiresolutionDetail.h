@@ -16,7 +16,7 @@ namespace exahype2 {
    */
   constexpr double DefaultCoarsenSafetyFactor{peano4::power(peano4::SubdivisionFactor, 2)};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD RefinementCommand getRefinementCommandFromDetail(
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand getRefinementCommandFromDetail(
     double detail,
     double eps                 = 1.0e-2,
     double coarsenSafetyFactor = exahype2::DefaultCoarsenSafetyFactor
@@ -39,7 +39,7 @@ namespace exahype2 {
   );
 
   template <std::size_t NumberOfNodesPerAxis, typename Value, typename... Indicators>
-  INLINE_METHOD GPU_CALLABLE_METHOD RefinementCommand refineOnDetail(
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand refineOnDetail(
     const Value*                                    Q,
     const std::array<double, NumberOfNodesPerAxis>& nodesInUnitInterval,
     int                                             numberOfUnknownsPlusAuxiliaryVariables,
