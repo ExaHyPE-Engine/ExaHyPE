@@ -193,11 +193,10 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::plotVolumes(
   const tarch::plotter::Format    format,
   const std::string&              outputDirectory
 ) {
-  forEachSolver([this, &cellConnectivity, format, &outputDirectory](auto& solver) {
-    if constexpr (requires {
-                    solver.plotVolumes(cellConnectivity, format, outputDirectory, std::as_const(_parameters));
-                  }) {
-      solver.plotVolumes(cellConnectivity, format, outputDirectory, std::as_const(_parameters));
+  const RuntimeParameters& parameters = _parameters;
+  forEachSolver([&cellConnectivity, format, &outputDirectory, &parameters](auto& solver) {
+    if constexpr (requires { solver.plotVolumes(cellConnectivity, format, outputDirectory, parameters); }) {
+      solver.plotVolumes(cellConnectivity, format, outputDirectory, parameters);
     }
   });
 }
@@ -209,11 +208,10 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::plotFaces(
   const tarch::plotter::Format    format,
   const std::string&              outputDirectory
 ) {
-  forEachSolver([this, &cellConnectivity, format, &outputDirectory](auto& solver) {
-    if constexpr (requires {
-                    solver.plotFaces(cellConnectivity, format, outputDirectory, std::as_const(_parameters));
-                  }) {
-      solver.plotFaces(cellConnectivity, format, outputDirectory, std::as_const(_parameters));
+  const RuntimeParameters& parameters = _parameters;
+  forEachSolver([&cellConnectivity, format, &outputDirectory, &parameters](auto& solver) {
+    if constexpr (requires { solver.plotFaces(cellConnectivity, format, outputDirectory, parameters); }) {
+      solver.plotFaces(cellConnectivity, format, outputDirectory, parameters);
     }
   });
 }
