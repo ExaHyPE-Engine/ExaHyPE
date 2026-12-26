@@ -49,7 +49,9 @@ struct exahype2::runner::SolverRepositoryCallbacks {
   std::function<void()>                             initialise{};
   std::function<void()>                             performTimeStep{};
   std::function<void(const peano4::Regrid& regrid)> regrid{};
-  std::function<void()>                             plot{};
+  std::function<void()>                             plotVolumes{};
+  std::function<void()>                             plotFaces{};
+  std::function<void()>                             plotParticles{};
   std::function<void()>                             recordLastTimeStamp{};
 
   std::function<void(tarch::mpi::ReductionRecord& record)>       addLocalValuesToGlobalReduction{};
@@ -68,7 +70,16 @@ struct exahype2::runner::SolverRepositoryCallbacks {
 
 class exahype2::runner::Runner final {
 public:
-  enum class Step : int { CreateGrid = 0, AllocateMemory, InitGrid, PlotSolution, TimeStep, DynamicAMR };
+  enum class Step : int {
+    CreateGrid = 0,
+    AllocateMemory,
+    InitGrid,
+    PlotVolumes,
+    PlotFaces,
+    PlotParticles,
+    TimeStep,
+    DynamicAMR
+  };
 
   static int launch(
     const tarch::la::Vector<DIMENSIONS, double>&       domainOffset,
@@ -170,7 +181,7 @@ private:
     int           maximumSteps
   );
 
-  void logPlot(int snapshot, int numberOfSnapshots, double timeStamp, double wallClockSeconds);
+  void logPlot(const std::string& label, double timeStamp, double wallClockSeconds);
   void openSection(Section section);
   [[nodiscard]] std::string formatETA(double fraction) const;
   void widenValueColumn(std::size_t indentation, const std::string& label);

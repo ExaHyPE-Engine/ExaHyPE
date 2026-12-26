@@ -93,7 +93,6 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         self._number_of_point_sources = point_sources
         self._initialise_patches = bool(initialise_patches)
         self._owns_cell_predicate = ""
-        self._plots_face_predicate = ""
 
     @property
     def order(self):
@@ -125,19 +124,6 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
     @property
     def owns_cells(self):
         return bool(self._owns_cell_predicate)
-
-    def plot_faces(self, predicate):
-        """Writes the two traces of every face for which the C++ expression ``predicate`` is
-        true into the snapshots ``<name>-face``. The expression reads the face centre ``x``, the
-        cell width ``h`` and the normal axis ``normal``."""
-        if not isinstance(predicate, str) or not predicate.strip():
-            raise ValueError(
-                "The solver {} expects a C++ expression on x, h and normal in plot_faces".format(
-                    self._name
-                )
-            )
-        self._plots_face_predicate = predicate.strip()
-        return self
 
     def coupling_matrix_from(self, other):
         """Returns the Lagrange interpolation matrix from the face nodes of ``other`` onto the
@@ -272,16 +258,9 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         d["MAX_ADMISSIBLE_MESH_WIDTH"] = "parameters.maxAdmissiblePatchSize"
 
     def _hooks(self):
-        def predicate_body(predicate):
-            return "return " + predicate + ";" if predicate else ""
-
         return super()._hooks() + [
             (
                 exahype2.pde_terms.cell_predicate(),
-                predicate_body(self._owns_cell_predicate),
-            ),
-            (
-                exahype2.pde_terms.face_predicate(),
-                predicate_body(self._plots_face_predicate),
-            ),
+                exahype2.pde_terms.render_predicate_body(self._owns_cell_predicate),
+            )
         ]

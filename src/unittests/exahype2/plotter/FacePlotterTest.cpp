@@ -13,6 +13,7 @@
 #include "tarch/plotter/Format.h"
 #include "tarch/testing/UnitTest.h"
 #include "unittests/peano4/TestGrids.h"
+#include "unittests/tarch/plotter/Meshes.h"
 
 namespace {
   constexpr int Depth         = 1;
@@ -79,7 +80,7 @@ UNIT_TEST("The faces of a plane plot once each with their nodes, both halves of 
       / ("FacePlotterTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
 
     WHEN("The plotter writes the faces of the plane at the time one quarter and every rank reads its file back") {
-      plotter.plot<NodesPerAxis, ValuesPerNode, double>(
+      plotter.plotNodes<NodesPerAxis, ValuesPerNode, double>(
         cellConnectivity,
         values,
         QuadratureNodes,
@@ -149,7 +150,7 @@ UNIT_TEST("A face with one node per axis plots as one cell with the node at ever
       / ("FacePlotterSingleNodeTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
 
     WHEN("The plotter writes the faces of the normal zero at the time one quarter and every rank reads its file") {
-      plotter.plot<1, ValuesPerNode, double>(
+      plotter.plotNodes<1, ValuesPerNode, double>(
         cellConnectivity,
         values,
         Nodes.data(),
@@ -177,6 +178,65 @@ UNIT_TEST("A face with one node per axis plots as one cell with the node at ever
     }
   }
 }
+
+#ifdef PEANO_WITH_HDF5
+UNIT_TEST("A face of volumes plots a cell per volume with the two layers that touch the face") {
+  GIVEN("A regular grid over every rank and two layers of volumes on both sides of every face") {
+    constexpr int VolumesPerAxis  = 2;
+    constexpr int HaloSize        = 2;
+    constexpr int VolumesPerLayer = peano4::power(VolumesPerAxis, DIMENSIONS - 1);
+    constexpr int VolumesPerFace  = 2 * HaloSize * VolumesPerLayer;
+    peano4::unittests::buildRegularGrid(Depth);
+    const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+
+    tarch::accelerator::ChunkedMemoryPool<double> values(VolumesPerFace, tarch::MemoryLocation::Heap);
+    values.reserve(cellConnectivity.getNumberOfFaces());
+    for (int face = 0; face < values.getCapacity(); face++) {
+      std::iota(values.getChunk(face), values.getChunk(face) + VolumesPerFace, 0.0);
+    }
+
+    const std::string outputDirectory =
+      (tarch::testing::getWritableTestDirectory() / "FacePlotterVolumeTest").string() + "/";
+    exahype2::plotter::FacePlotter plotter("FacePlotterVolumeTest", {{"q", 1}});
+
+    WHEN("The plotter writes the volumes of every face and the global master reads the file back") {
+      plotter.plotFaces<VolumesPerAxis, HaloSize, 1, double>(
+        cellConnectivity,
+        values,
+        0.5,
+        tarch::plotter::Format::VTKHDF,
+        outputDirectory,
+        [](
+          [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
+          [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellWidth,
+          [[maybe_unused]] const int                                    normal
+        ) { return true; }
+      );
+      std::vector<double> lower;
+      std::vector<double> upper;
+      if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
+        const std::string fileName = outputDirectory + "face/FacePlotterVolumeTest.vtkhdf";
+        lower                      = tarch::plotter::unittests::readVTKHDFField(fileName, "CellData/qL");
+        upper                      = tarch::plotter::unittests::readVTKHDFField(fileName, "CellData/qR");
+      }
+      deleteOutputDirectory(outputDirectory);
+
+      THEN("The lower side stores the second layer and the upper side the third one") {
+        if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
+          constexpr int Faces = DIMENSIONS * (CellsPerAxis + 1) * peano4::power(CellsPerAxis, DIMENSIONS - 1);
+          VALIDATE_EQUALS(lower.size(), static_cast<std::size_t>(Faces * VolumesPerLayer));
+          VALIDATE_EQUALS(upper.size(), lower.size());
+          for (std::size_t cell = 0; cell < lower.size(); cell++) {
+            const int volume = static_cast<int>(cell) % VolumesPerLayer;
+            VALIDATE_EQUALS(static_cast<int>(lower[cell]), VolumesPerLayer + volume, cell);
+            VALIDATE_EQUALS(static_cast<int>(upper[cell]), 2 * VolumesPerLayer + volume, cell);
+          }
+        }
+      }
+    }
+  }
+}
+#endif
 
 UNIT_TEST("Exactly one rank writes every interior, boundary and hanging face of a grid with level jumps") {
   GIVEN("A grid over every rank refined around its centre, the faces the ranks own and a plotter of every face") {
@@ -216,7 +276,7 @@ UNIT_TEST("Exactly one rank writes every interior, boundary and hanging face of 
     exahype2::plotter::FacePlotter plotter("FacePlotterTestAdaptive", {{"q", 1}, {"r", 1}});
 
     WHEN("The plotter writes every face at the time one half") {
-      plotter.plot<NodesPerAxis, ValuesPerNode, double>(
+      plotter.plotNodes<NodesPerAxis, ValuesPerNode, double>(
         cellConnectivity,
         values,
         QuadratureNodes,

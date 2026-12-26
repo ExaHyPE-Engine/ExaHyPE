@@ -19,7 +19,7 @@
  */
 template <int VolumesPerAxis, int ValuesPerVolume, typename Precision>
 INLINE_METHOD void
-exahype2::plotter::PatchPlotter::plotVolumes(
+exahype2::plotter::VolumePlotter::plotVolumes(
   const peano4::CellConnectivity&                         cellConnectivity,
   const tarch::Span<const int>                            cells,
   const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
@@ -45,6 +45,7 @@ exahype2::plotter::PatchPlotter::plotVolumes(
   const FaceCornerPoints faceCornerPoints = numberFaceCorners<VolumesPerAxis>(cellConnectivity, cells, corners);
   const std::size_t      interiorCorners  = static_cast<std::size_t>(cells.size) * InteriorCornersPerPatch;
   const auto             facePoints       = static_cast<std::size_t>(faceCornerPoints.firstPointOfPatch.back());
+  const auto             domainOffset     = cellConnectivity.getDomainOffset();
   tarch::plotter::Mesh   mesh = createMesh(cells.size, CellsPerPatch, interiorCorners + facePoints, false, false);
   const double           rank = static_cast<double>(tarch::mpi::Rank::getInstance().getRank());
 
@@ -54,9 +55,11 @@ exahype2::plotter::PatchPlotter::plotVolumes(
     const std::size_t  firstInteriorCorner = static_cast<std::size_t>(patch) * InteriorCornersPerPatch;
     const std::size_t  firstFaceCorner     = static_cast<std::size_t>(patch) * FaceCornersPerPatch;
     const std::int32_t firstOwnedPoint     = faceCornerPoints.firstPointOfPatch[static_cast<std::size_t>(patch)];
-    const auto         centre              = cellConnectivity.getCellCentre(cell);
-    const auto         width               = cellConnectivity.getCellWidth(cell);
-    const auto         pointOfCorner       = [&](const PatchCorner& patchCorner) {
+    const auto         lattice             = cellConnectivity.getCellLattice(cell);
+    const double       volumesPerDomainAxis =
+      static_cast<double>(peano4::power(peano4::SubdivisionFactor, cellConnectivity.getCellLevel(cell)))
+      * VolumesPerAxis;
+    const auto pointOfCorner = [&](const PatchCorner& patchCorner) {
       return patchCorner.onFace ? interiorCorners
           + static_cast<std::size_t>(faceCornerPoints.pointOfFaceCorner[firstFaceCorner + patchCorner.index])
                                 : firstInteriorCorner + static_cast<std::size_t>(patchCorner.index);
@@ -71,9 +74,12 @@ exahype2::plotter::PatchPlotter::plotVolumes(
       }
       const std::size_t point = pointOfCorner(patchCorner);
       ASSERTION(point * 3 < mesh.pointsXYZ.size(), point, mesh.pointsXYZ.size());
+      // Starts from the domain, because the cells that share a corner would round its position differently.
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        const double fraction            = static_cast<double>(cornerIndex(axis)) / VolumesPerAxis;
-        mesh.pointsXYZ[point * 3 + axis] = centre(axis) - 0.5 * width(axis) + fraction * width(axis);
+        const double corner              = static_cast<double>(lattice(axis)) * VolumesPerAxis + cornerIndex(axis);
+        const double fraction            = (corner - 0.5 * volumesPerDomainAxis) / volumesPerDomainAxis;
+        const double domainWidth         = cellConnectivity.getWidthOfLevel(0, axis);
+        mesh.pointsXYZ[point * 3 + axis] = domainOffset(axis) + 0.5 * domainWidth + fraction * domainWidth;
       }
       for (int axis = DIMENSIONS; axis < 3; axis++) {
         mesh.pointsXYZ[point * 3 + axis] = 0.0;
@@ -111,7 +117,7 @@ exahype2::plotter::PatchPlotter::plotVolumes(
  */
 template <int NodesPerAxis, int ValuesPerNode, typename Precision>
 INLINE_METHOD void
-exahype2::plotter::PatchPlotter::plotNodes(
+exahype2::plotter::VolumePlotter::plotNodes(
   const peano4::CellConnectivity&                         cellConnectivity,
   const tarch::Span<const int>                            cells,
   const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
@@ -141,7 +147,7 @@ exahype2::plotter::PatchPlotter::plotNodes(
  */
 template <int NodesPerAxis, int ValuesPerNode, int SubcellsPerAxis, typename Precision>
 INLINE_METHOD void
-exahype2::plotter::PatchPlotter::plotNodes(
+exahype2::plotter::VolumePlotter::plotNodes(
   const peano4::CellConnectivity&                                                     cellConnectivity,
   const tarch::Span<const int>                                                        cells,
   const tarch::accelerator::ChunkedMemoryPool<Precision>&                             values,
@@ -231,7 +237,7 @@ exahype2::plotter::PatchPlotter::plotNodes(
  */
 template <int NodesPerAxis, int SubcellsPerAxis>
 INLINE_METHOD std::array<int, peano4::power(NodesPerAxis, DIMENSIONS)>
-exahype2::plotter::PatchPlotter::containingSubcells(const double* const nodePositions) {
+exahype2::plotter::VolumePlotter::containingSubcells(const double* const nodePositions) {
   static_assert(NodesPerAxis > 0 and SubcellsPerAxis > 0);
   constexpr int NodesPerPatch = peano4::power(NodesPerAxis, DIMENSIONS);
   ASSERTION(nodePositions != nullptr);
@@ -255,8 +261,8 @@ exahype2::plotter::PatchPlotter::containingSubcells(const double* const nodePosi
  * point.
  */
 template <int VolumesPerAxis>
-INLINE_METHOD exahype2::plotter::PatchPlotter::FaceCornerPoints
-exahype2::plotter::PatchPlotter::numberFaceCorners(
+INLINE_METHOD exahype2::plotter::VolumePlotter::FaceCornerPoints
+exahype2::plotter::VolumePlotter::numberFaceCorners(
   const peano4::CellConnectivity& cellConnectivity,
   const tarch::Span<const int>    cells,
   const std::vector<PatchCorner>& corners
@@ -387,7 +393,7 @@ exahype2::plotter::PatchPlotter::numberFaceCorners(
  */
 template <int PointsPerAxis, typename PointOfCorner>
 INLINE_METHOD void
-exahype2::plotter::PatchPlotter::connectPatch(
+exahype2::plotter::VolumePlotter::connectPatch(
   const PointOfCorner&  pointOfCorner,
   const std::size_t     firstCell,
   tarch::plotter::Mesh& mesh
@@ -419,7 +425,7 @@ exahype2::plotter::PatchPlotter::connectPatch(
  */
 template <typename Precision>
 INLINE_METHOD void
-exahype2::plotter::PatchPlotter::copyState(
+exahype2::plotter::VolumePlotter::copyState(
   const Precision* const                    state,
   const int                                 valuesPerState,
   const std::size_t                         entity,

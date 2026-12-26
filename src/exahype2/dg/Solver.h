@@ -10,7 +10,7 @@
 #include "exahype2/dg/Basis.h"
 #include "exahype2/dg/Kernels.h"
 #include "exahype2/plotter/FacePlotter.h"
-#include "exahype2/plotter/PatchPlotter.h"
+#include "exahype2/plotter/VolumePlotter.h"
 #include "exahype2/terms/DiffusiveFlux.h"
 #include "exahype2/terms/DiffusiveSourceTerm.h"
 #include "exahype2/terms/Flux.h"
@@ -104,7 +104,15 @@ public:
   );
 
   template <typename RuntimeParameters>
-  INLINE_METHOD void plot(
+  INLINE_METHOD void plotVolumes(
+    const peano4::CellConnectivity& cellConnectivity,
+    tarch::plotter::Format          format,
+    const std::string&              outputDirectory,
+    const RuntimeParameters&        parameters
+  );
+
+  template <typename RuntimeParameters>
+  INLINE_METHOD void plotFaces(
     const peano4::CellConnectivity& cellConnectivity,
     tarch::plotter::Format          format,
     const std::string&              outputDirectory,
@@ -214,14 +222,6 @@ protected:
     const RuntimeParameters&        parameters
   );
 
-  template <typename RuntimeParameters>
-  INLINE_METHOD void plotFaces(
-    const peano4::CellConnectivity& cellConnectivity,
-    tarch::plotter::Format          format,
-    const std::string&              outputDirectory,
-    const RuntimeParameters&        parameters
-  );
-
   exahype2::TimeStepping _timeStepping;
 
   CellPool  _solution{ValuesPerCell};
@@ -232,7 +232,7 @@ protected:
   peano4::HaloExchange<ComputePrecision> _fluxExchange{_faceFluxes};
   peano4::HaloExchange<ComputePrecision> _restrictedFluxExchange{_faceFluxes, peano4::FaceKind::Coarse};
 
-  exahype2::plotter::PatchPlotter _plotter;
+  exahype2::plotter::VolumePlotter _volumePlotter;
 
   std::vector<double> _nodePositionsOnHost{};
   std::vector<double> _nodeWeightsOnHost{};

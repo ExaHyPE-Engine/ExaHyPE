@@ -26,7 +26,7 @@ INLINE_METHOD exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>:
   const std::vector<exahype2::plotter::DataField>& plottedFields
 ) :
   _timeStepping{Derived::TimeSteppingRule, timeStepFactor, exahype2::TimeStepping::Stability::ScaledEigenvalue},
-  _plotter(name, plottedFields) {
+  _volumePlotter(name, plottedFields) {
   if constexpr (exahype2::terms::HasFacePredicate<Derived>) {
     _facePlotter.emplace(name + "-face", plottedFields);
   }
@@ -213,19 +213,16 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   );
 }
 
-/**
- * Writes one snapshot with one plot point per node. Every rank calls this at the same time.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
-exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
-  const peano4::CellConnectivity& cellConnectivity,
-  const tarch::plotter::Format    format,
-  const std::string&              outputDirectory,
-  const RuntimeParameters&        parameters
+exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plotVolumes(
+  const peano4::CellConnectivity&           cellConnectivity,
+  const tarch::plotter::Format              format,
+  const std::string&                        outputDirectory,
+  [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  _plotter.template plotNodes<NodesPerAxis, NumberOfData>(
+  _volumePlotter.template plotNodes<NodesPerAxis, NumberOfData>(
     cellConnectivity,
     getCellsOnHost(cellConnectivity),
     downloadSolution(),
@@ -234,7 +231,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
     format,
     outputDirectory
   );
-  plotFaces(cellConnectivity, format, outputDirectory, parameters);
 }
 
 /**
@@ -787,7 +783,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plotFaces(
   if constexpr (exahype2::terms::HasFacePredicate<Derived>) {
     ASSERTION(_facePlotter.has_value());
     projectSolutionOntoFaces(cellConnectivity, parameters);
-    _facePlotter->template plot<NodesPerAxis, NumberOfData>(
+    _facePlotter->template plotNodes<NodesPerAxis, NumberOfData>(
       cellConnectivity,
       downloadFaceStates(),
       _nodePositionsOnHost.data(),

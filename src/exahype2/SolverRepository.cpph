@@ -188,13 +188,44 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::regrid(
 
 template <typename RuntimeParameters, typename... Solvers>
 INLINE_METHOD void
-exahype2::SolverRepository<RuntimeParameters, Solvers...>::plot(
+exahype2::SolverRepository<RuntimeParameters, Solvers...>::plotVolumes(
   const peano4::CellConnectivity& cellConnectivity,
   const tarch::plotter::Format    format,
   const std::string&              outputDirectory
 ) {
-  forEachSolver([this, &cellConnectivity, format, &outputDirectory](auto& solver) {
-    solver.plot(cellConnectivity, format, outputDirectory, std::as_const(_parameters));
+  const RuntimeParameters& parameters = _parameters;
+  forEachSolver([&cellConnectivity, format, &outputDirectory, &parameters](auto& solver) {
+    if constexpr (requires { solver.plotVolumes(cellConnectivity, format, outputDirectory, parameters); }) {
+      solver.plotVolumes(cellConnectivity, format, outputDirectory, parameters);
+    }
+  });
+}
+
+template <typename RuntimeParameters, typename... Solvers>
+INLINE_METHOD void
+exahype2::SolverRepository<RuntimeParameters, Solvers...>::plotFaces(
+  const peano4::CellConnectivity& cellConnectivity,
+  const tarch::plotter::Format    format,
+  const std::string&              outputDirectory
+) {
+  const RuntimeParameters& parameters = _parameters;
+  forEachSolver([&cellConnectivity, format, &outputDirectory, &parameters](auto& solver) {
+    if constexpr (requires { solver.plotFaces(cellConnectivity, format, outputDirectory, parameters); }) {
+      solver.plotFaces(cellConnectivity, format, outputDirectory, parameters);
+    }
+  });
+}
+
+template <typename RuntimeParameters, typename... Solvers>
+INLINE_METHOD void
+exahype2::SolverRepository<RuntimeParameters, Solvers...>::plotParticles(
+  const tarch::plotter::Format format,
+  const std::string&           outputDirectory
+) {
+  forEachSolver([format, &outputDirectory](auto& solver) {
+    if constexpr (requires { solver.plotParticles(format, outputDirectory); }) {
+      solver.plotParticles(format, outputDirectory);
+    }
   });
 }
 

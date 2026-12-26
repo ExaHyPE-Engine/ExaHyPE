@@ -474,6 +474,10 @@ def face_predicate():
     )
 
 
+def render_predicate_body(predicate):
+    return f"return {predicate};" if predicate else ""
+
+
 def postprocess_updated_patch():
     return PDETerm(
         cpp="postprocessUpdatedPatch",

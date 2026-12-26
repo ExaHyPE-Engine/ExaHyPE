@@ -1388,11 +1388,12 @@ UNIT_TEST("A plot of every face writes the traces of the solution into both halv
     finishStep(solver);
     const std::string outputDirectory =
       (tarch::testing::getWritableTestDirectory() / "ADERDGSolverPlotTest").string() + "/";
-    std::filesystem::create_directories(outputDirectory + "patch/");
+    std::filesystem::create_directories(outputDirectory + "volume/");
     std::filesystem::create_directories(outputDirectory + "face/");
 
     WHEN("The solver plots its nodes and faces") {
-      solver.plot(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotVolumes(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotFaces(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
       tarch::mpi::barrier(rank.getCommunicator());
       if (rank.isGlobalMaster()) {
         std::filesystem::remove_all(outputDirectory);

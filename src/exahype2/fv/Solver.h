@@ -8,7 +8,8 @@
 #include "exahype2/RefinementVotes.h"
 #include "exahype2/TimeStepping.h"
 #include "exahype2/fv/FiniteVolumeScheme.h"
-#include "exahype2/plotter/PatchPlotter.h"
+#include "exahype2/plotter/FacePlotter.h"
+#include "exahype2/plotter/VolumePlotter.h"
 #include "exahype2/terms/BoundaryConditions.h"
 #include "exahype2/terms/InitialCondition.h"
 #include "exahype2/terms/RefinementCriterion.h"
@@ -63,9 +64,9 @@ public:
   ~Solver()                        = default;
 
   INLINE_METHOD Solver(
-    double                                    timeStepFactor,
-    std::string                               name,
-    std::vector<exahype2::plotter::DataField> plottedFields
+    double                                           timeStepFactor,
+    const std::string&                               name,
+    const std::vector<exahype2::plotter::DataField>& plottedFields
   );
 
   template <typename RuntimeParameters>
@@ -101,7 +102,15 @@ public:
   );
 
   template <typename RuntimeParameters>
-  INLINE_METHOD void plot(
+  INLINE_METHOD void plotVolumes(
+    const peano4::CellConnectivity& cellConnectivity,
+    tarch::plotter::Format          format,
+    const std::string&              outputDirectory,
+    const RuntimeParameters&        parameters
+  );
+
+  template <typename RuntimeParameters>
+  INLINE_METHOD void plotFaces(
     const peano4::CellConnectivity& cellConnectivity,
     tarch::plotter::Format          format,
     const std::string&              outputDirectory,
@@ -169,9 +178,13 @@ private:
   exahype2::RefinementVotes _votes{};
   bool                      _meshChangedSinceLastTimeStep{false};
 
-  exahype2::ErrorMeasurement      _errorMeasurement{};
-  exahype2::plotter::PatchPlotter _plotter;
-  Patches                         _solutionOnHost{FiniteVolumeScheme::ValuesPerPatch, tarch::MemoryLocation::Heap};
+  exahype2::ErrorMeasurement _errorMeasurement{};
+
+  exahype2::plotter::VolumePlotter              _volumePlotter;
+  std::optional<exahype2::plotter::FacePlotter> _facePlotter{};
+
+  Patches _solutionOnHost{FiniteVolumeScheme::ValuesPerPatch, tarch::MemoryLocation::Heap};
+  Faces   _haloOnHost{FiniteVolumeScheme::ValuesPerFace, tarch::MemoryLocation::Heap};
 };
 
 #include "exahype2/fv/Solver.cpph"

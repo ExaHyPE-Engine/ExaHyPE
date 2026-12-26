@@ -38,7 +38,6 @@ namespace {
     callbacks.initialise                           = [] {};
     callbacks.performTimeStep                      = [] {};
     callbacks.regrid                               = []([[maybe_unused]] const peano4::Regrid& regrid) {};
-    callbacks.plot                                 = [] {};
     callbacks.getRefinementRequests                = [&requests]() -> const std::vector<peano4::RefinementRequest>& {
       return requests;
     };
@@ -47,64 +46,96 @@ namespace {
     return callbacks;
   }
 
-  void setNumberOfSnapshots(const int numberOfSnapshots) {
-    std::string executable        = "UnitTests";
-    std::string option            = "-ns";
-    std::string value             = std::to_string(numberOfSnapshots);
-    char*       arguments[]       = {executable.data(), option.data(), value.data(), nullptr};
-    int         numberOfArguments = 3;
-    exahype2::runner::RuntimeParameters::getInstance().configure(numberOfArguments, arguments);
+  void configureParameters(std::vector<std::string> options) {
+    options.insert(options.begin(), "UnitTests");
+    std::vector<char*> arguments;
+    for (auto& option : options) {
+      arguments.push_back(option.data());
+    }
+    arguments.push_back(nullptr);
+    int numberOfArguments = static_cast<int>(options.size());
+    exahype2::runner::RuntimeParameters::getInstance().configure(numberOfArguments, arguments.data());
   }
 
   struct TimeLoopCalls final {
     int timeSteps{0};
-    int plots{0};
+    int volumePlots{0};
+    int facePlots{0};
+    int particlePlots{0};
     int records{0};
     int timeStepsBeforeTheFirstPlot{0};
     int timeStepsBeforeTheLastPlot{0};
+    int timeStepsBeforeTheLastFacePlot{0};
+    int timeStepsBeforeTheLastParticlePlot{0};
     int timeStepsBeforeTheRecord{0};
     int exitCode{EXIT_SUCCESS};
+  };
+
+  struct PlottedKinds final {
+    bool volumes{true};
+    bool faces{true};
+    bool particles{true};
   };
 
   /**
    * Returns the callback calls of a run and restores the global state, so the next unit test starts unaffected.
    */
   TimeLoopCalls runWithFixedTimeSteps(
-    const double terminalTime,
-    const int    numberOfSnapshots,
-    const int    failingTimeStep = 0
+    const double                    terminalTime,
+    const std::vector<std::string>& options,
+    const std::optional<int>        timeStepsBeforeTheFailure = std::nullopt,
+    const PlottedKinds&             plottedKinds              = {}
   ) {
-    constexpr double TimeStepSize             = 0.0078125;
-    auto&            parameters               = exahype2::runner::RuntimeParameters::getInstance();
-    const int        numberOfSnapshotsOnEntry = parameters.getNumberOfSnapshots();
-    const auto&      rank                     = tarch::mpi::Rank::getInstance();
-    const bool       isLastRank               = rank.getRank() == rank.getNumberOfRanks() - 1;
+    constexpr double TimeStepSize     = 0.0078125;
+    auto&            parameters       = exahype2::runner::RuntimeParameters::getInstance();
+    const auto       snapshotsOnEntry = std::to_string(parameters.getNumberOfSnapshots());
+    const auto       stepLimitOnEntry = std::to_string(parameters.getNumberOfTimeSteps());
+    const auto&      rank             = tarch::mpi::Rank::getInstance();
+    const bool       isLastRank       = rank.getRank() == rank.getNumberOfRanks() - 1;
     prepareGridForARun();
     parameters.setGeneratedDefaults(terminalTime, terminalTime, Depth, Depth, "");
-    setNumberOfSnapshots(numberOfSnapshots);
+    configureParameters(options);
 
     const std::vector<peano4::RefinementRequest> requests;
     double                                       timeStamp = 0.0;
     TimeLoopCalls                                calls;
-    auto                                         callbacks = getIdleCallbacks(requests);
-    callbacks.performTimeStep                              = [&timeStamp, &calls, failingTimeStep, isLastRank] {
-      timeStamp += TimeStepSize;
-      calls.timeSteps++;
+    const auto                                   failOnPurpose = [&calls, timeStepsBeforeTheFailure, isLastRank] {
       // Fails on a single rank, so the test covers the reduction that stops the other ranks.
-      if (isLastRank and calls.timeSteps == failingTimeStep) {
+      if (isLastRank and calls.timeSteps == timeStepsBeforeTheFailure) {
         tarch::triggerNonCriticalAssertion(
-          "Terminated because a unit test fails this time step on purpose",
-          "Received the time step " + std::to_string(failingTimeStep)
+          "Terminated because a unit test fails this step on purpose",
+          "Received the time step " + std::to_string(calls.timeSteps)
         );
       }
     };
-    callbacks.plot = [&calls] {
-      if (calls.plots == 0) {
-        calls.timeStepsBeforeTheFirstPlot = calls.timeSteps;
-      }
-      calls.plots++;
-      calls.timeStepsBeforeTheLastPlot = calls.timeSteps;
+    auto callbacks            = getIdleCallbacks(requests);
+    callbacks.initialise      = failOnPurpose;
+    callbacks.performTimeStep = [&timeStamp, &calls, failOnPurpose] {
+      timeStamp += TimeStepSize;
+      calls.timeSteps++;
+      failOnPurpose();
     };
+    if (plottedKinds.volumes) {
+      callbacks.plotVolumes = [&calls] {
+        if (calls.volumePlots == 0) {
+          calls.timeStepsBeforeTheFirstPlot = calls.timeSteps;
+        }
+        calls.volumePlots++;
+        calls.timeStepsBeforeTheLastPlot = calls.timeSteps;
+      };
+    }
+    if (plottedKinds.faces) {
+      callbacks.plotFaces = [&calls] {
+        calls.facePlots++;
+        calls.timeStepsBeforeTheLastFacePlot = calls.timeSteps;
+      };
+    }
+    if (plottedKinds.particles) {
+      callbacks.plotParticles = [&calls] {
+        calls.particlePlots++;
+        calls.timeStepsBeforeTheLastParticlePlot = calls.timeSteps;
+      };
+    }
     callbacks.recordLastTimeStamp = [&calls] {
       calls.records++;
       calls.timeStepsBeforeTheRecord = calls.timeSteps;
@@ -118,10 +149,10 @@ namespace {
       callbacks
     );
     calls.exitCode = runner.run();
-    if (failingTimeStep > 0) {
+    if (timeStepsBeforeTheFailure.has_value()) {
       tarch::resetNonCriticalAssertion();
     }
-    setNumberOfSnapshots(numberOfSnapshotsOnEntry);
+    configureParameters({"-ns", snapshotsOnEntry, "-nt", stepLimitOnEntry});
     return calls;
   }
 } // namespace
@@ -265,11 +296,13 @@ UNIT_TEST("The grid initialisation of a run applies only the votes of the initia
 UNIT_TEST("The time loop plots before its first and after its last time step and records the last time stamp once") {
   GIVEN("Solvers whose time steps advance the time stamp by 1/128 up to the terminal time one tenth") {
     WHEN("Every rank runs the program with ten snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 10);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "10"});
 
-      THEN("More than two plots frame the time steps and the record of the last time stamp follows the last step") {
+      THEN("More than two plots of every kind frame the time steps and one record follows") {
         VALIDATE(calls.timeSteps > 0, calls.timeSteps);
-        VALIDATE(calls.plots > 2, calls.plots);
+        VALIDATE(calls.volumePlots > 2, calls.volumePlots);
+        VALIDATE_EQUALS(calls.facePlots, calls.volumePlots);
+        VALIDATE_EQUALS(calls.particlePlots, calls.volumePlots);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheFirstPlot, 0);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
         VALIDATE_EQUALS(calls.records, 1);
@@ -278,11 +311,12 @@ UNIT_TEST("The time loop plots before its first and after its last time step and
     }
 
     WHEN("Every rank runs the program with one snapshot") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 1);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "1"});
 
       THEN("One plot of the initial condition and one of the last time stamp frame the steps and one record follows") {
         VALIDATE(calls.timeSteps > 0, calls.timeSteps);
-        VALIDATE_EQUALS(calls.plots, 2);
+        VALIDATE_EQUALS(calls.volumePlots, 2);
+        VALIDATE_EQUALS(calls.facePlots, 2);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheFirstPlot, 0);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
         VALIDATE_EQUALS(calls.records, 1);
@@ -294,21 +328,23 @@ UNIT_TEST("The time loop plots before its first and after its last time step and
 UNIT_TEST("A run that ends at the time stamp zero plots the initial condition once if plotting is on") {
   GIVEN("Solvers whose time steps advance the time stamp by 1/128 and the terminal time zero") {
     WHEN("Every rank runs the program with ten snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0.0, 10);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.0, {"-ns", "10"});
 
       THEN("One plot of the initial condition and one record of the last time stamp follow zero time steps") {
         VALIDATE_EQUALS(calls.timeSteps, 0);
-        VALIDATE_EQUALS(calls.plots, 1);
+        VALIDATE_EQUALS(calls.volumePlots, 1);
+        VALIDATE_EQUALS(calls.facePlots, 1);
         VALIDATE_EQUALS(calls.records, 1);
       }
     }
 
     WHEN("Every rank runs the program with zero snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0.0, 0);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.0, {"-ns", "0"});
 
       THEN("One record of the last time stamp follows zero time steps and zero plots") {
         VALIDATE_EQUALS(calls.timeSteps, 0);
-        VALIDATE_EQUALS(calls.plots, 0);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 0);
         VALIDATE_EQUALS(calls.records, 1);
       }
     }
@@ -320,11 +356,12 @@ UNIT_TEST("A failed run plots its final state once if plotting is on") {
     constexpr int FailingTimeStep = 3;
 
     WHEN("Every rank runs the program with one snapshot") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 1, FailingTimeStep);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "1"}, FailingTimeStep);
 
       THEN("One plot of the initial condition and one of the final state frame three time steps on every rank") {
         VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
-        VALIDATE_EQUALS(calls.plots, 2);
+        VALIDATE_EQUALS(calls.volumePlots, 2);
+        VALIDATE_EQUALS(calls.facePlots, 2);
         VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, FailingTimeStep);
         VALIDATE_EQUALS(calls.records, 1);
         VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
@@ -332,24 +369,151 @@ UNIT_TEST("A failed run plots its final state once if plotting is on") {
     }
 
     WHEN("Every rank runs the program with zero snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, 0, FailingTimeStep);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "0"}, FailingTimeStep);
 
       THEN("Every rank stops after three time steps and zero plots") {
         VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
-        VALIDATE_EQUALS(calls.plots, 0);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 0);
         VALIDATE_EQUALS(calls.records, 1);
         VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
       }
     }
 
     WHEN("Every rank runs the program with a negative number of snapshots") {
-      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, -1, FailingTimeStep);
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "-1"}, FailingTimeStep);
 
       THEN("Every rank stops after three time steps and zero plots") {
         VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
-        VALIDATE_EQUALS(calls.plots, 0);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 0);
         VALIDATE_EQUALS(calls.records, 1);
         VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+
+    WHEN("Every rank runs the program with one snapshot and a limit of ten time steps") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "1", "-nt", "10"}, FailingTimeStep);
+
+      THEN("One plot of the initial condition and one of the final state frame three time steps on every rank") {
+        VALIDATE_EQUALS(calls.timeSteps, FailingTimeStep);
+        VALIDATE_EQUALS(calls.volumePlots, 2);
+        VALIDATE_EQUALS(calls.facePlots, 2);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, FailingTimeStep);
+        VALIDATE_EQUALS(calls.records, 1);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+  }
+
+  GIVEN("Solvers whose initialisation raises a non-critical assertion on the last rank") {
+    constexpr int TimeStepsBeforeTheFailure = 0;
+
+    WHEN("Every rank runs the program with ten snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "10"}, TimeStepsBeforeTheFailure);
+
+      THEN("Every rank plots the initial condition once and stops before the first time step") {
+        VALIDATE_EQUALS(calls.timeSteps, 0);
+        VALIDATE_EQUALS(calls.volumePlots, 1);
+        VALIDATE_EQUALS(calls.facePlots, 1);
+        VALIDATE_EQUALS(calls.records, 1);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+
+    WHEN("Every rank runs the program with zero snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "0"}, TimeStepsBeforeTheFailure);
+
+      THEN("Every rank stops before the first time step and the first plot") {
+        VALIDATE_EQUALS(calls.timeSteps, 0);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 0);
+        VALIDATE_EQUALS(calls.records, 1);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_FAILURE);
+      }
+    }
+  }
+}
+
+UNIT_TEST("Volume, face and particle snapshots follow their own numbers of snapshots") {
+  GIVEN("Solvers whose time steps advance the time stamp by 1/128 up to the terminal time one tenth") {
+    WHEN("Every rank runs the program with two volume, five face and three particle snapshots") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "10", "-nsv", "2", "-nsf", "5", "-nsp", "3"});
+
+      THEN("Every kind plots the initial condition and its own number of snapshots and ends after the last step") {
+        VALIDATE_EQUALS(calls.volumePlots, 3);
+        VALIDATE_EQUALS(calls.facePlots, 6);
+        VALIDATE_EQUALS(calls.particlePlots, 4);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, calls.timeSteps);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastFacePlot, calls.timeSteps);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastParticlePlot, calls.timeSteps);
+        VALIDATE_EQUALS(calls.records, 1);
+      }
+    }
+
+    WHEN("Every rank runs the program with two volume, five face and one particle snapshot and ten time steps") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-nt", "10", "-nsv", "2", "-nsf", "5", "-nsp", "1"});
+
+      THEN("Every kind plots the initial condition and its own number of snapshots and ends after the tenth step") {
+        VALIDATE_EQUALS(calls.timeSteps, 10);
+        VALIDATE_EQUALS(calls.volumePlots, 3);
+        VALIDATE_EQUALS(calls.facePlots, 6);
+        VALIDATE_EQUALS(calls.particlePlots, 2);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastPlot, 10);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastFacePlot, 10);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastParticlePlot, 10);
+      }
+    }
+
+    WHEN("Every rank runs the program with more snapshots of every kind than time steps") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "50", "-nt", "10"});
+
+      THEN("The initial condition and every time step get one plot of each kind") {
+        VALIDATE_EQUALS(calls.timeSteps, 10);
+        VALIDATE_EQUALS(calls.volumePlots, 11);
+        VALIDATE_EQUALS(calls.facePlots, 11);
+        VALIDATE_EQUALS(calls.particlePlots, 11);
+      }
+    }
+
+    WHEN("Every rank runs the program with a negative number of volume snapshots and one face snapshot") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(0.1, {"-ns", "10", "-nsv", "-1", "-nsf", "1"});
+
+      THEN("Zero volume plots run and the faces plot the initial condition and the last time stamp") {
+        VALIDATE(calls.timeSteps > 0, calls.timeSteps);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 2);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastFacePlot, calls.timeSteps);
+      }
+    }
+
+    WHEN("Every rank runs the program with one snapshot of every kind but solvers that plot particles alone") {
+      const TimeLoopCalls calls = runWithFixedTimeSteps(
+        0.1,
+        {"-nsv", "1", "-nsf", "1", "-nsp", "1"},
+        std::nullopt,
+        {.volumes = false, .faces = false}
+      );
+
+      THEN("The particles plot the initial condition and the last time stamp") {
+        VALIDATE(calls.timeSteps > 0, calls.timeSteps);
+        VALIDATE_EQUALS(calls.volumePlots, 0);
+        VALIDATE_EQUALS(calls.facePlots, 0);
+        VALIDATE_EQUALS(calls.particlePlots, 2);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheLastParticlePlot, calls.timeSteps);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_SUCCESS);
+      }
+    }
+
+    WHEN("Every rank runs the program with solvers that plot zero kinds") {
+      const TimeLoopCalls calls =
+        runWithFixedTimeSteps(0.1, {"-ns", "10"}, std::nullopt, {.volumes = false, .faces = false, .particles = false});
+
+      THEN("The run reaches its end and records the last time stamp once") {
+        VALIDATE(calls.timeSteps > 0, calls.timeSteps);
+        VALIDATE_EQUALS(calls.records, 1);
+        VALIDATE_EQUALS(calls.timeStepsBeforeTheRecord, calls.timeSteps);
+        VALIDATE_EQUALS(calls.exitCode, EXIT_SUCCESS);
       }
     }
   }
