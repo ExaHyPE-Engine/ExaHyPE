@@ -1,6 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
-#include "exahype2/plotter/PatchPlotter.h"
+#include "exahype2/plotter/VolumePlotter.h"
 
 #include "peano4/CellConnectivity.h"
 #include "peano4/Constants.h"
@@ -11,13 +11,11 @@
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/mpi/Collectives.h"
 #include "tarch/mpi/Rank.h"
+#include "tarch/plotter/FileWriter.h"
 #include "tarch/plotter/Format.h"
 #include "tarch/testing/UnitTest.h"
 #include "unittests/peano4/TestGrids.h"
-
-#ifdef PEANO_WITH_HDF5
-#include <hdf5.h>
-#endif
+#include "unittests/tarch/plotter/Meshes.h"
 
 namespace {
   constexpr int Depth           = 1;
@@ -59,27 +57,10 @@ namespace {
     }
     return pool;
   }
-
-#ifdef PEANO_WITH_HDF5
-  /**
-   * Returns every value of the point field name in the VTKHDF file path.
-   */
-  std::vector<float> readPointField(const std::string& path, const std::string& name) {
-    const hid_t        file      = H5Fopen(path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-    const hid_t        dataset   = H5Dopen(file, ("/VTKHDF/PointData/" + name).c_str(), H5P_DEFAULT);
-    const hid_t        dataSpace = H5Dget_space(dataset);
-    std::vector<float> values(static_cast<std::size_t>(H5Sget_simple_extent_npoints(dataSpace)));
-    H5Dread(dataset, H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
-    H5Sclose(dataSpace);
-    H5Dclose(dataset);
-    H5Fclose(file);
-    return values;
-  }
-#endif
 } // namespace
 
 UNIT_TEST("A volume snapshot writes a cell per volume, every field, the level and the rank and the series lists it") {
-  GIVEN("A regular grid over every rank, the values of every volume and a patch plotter") {
+  GIVEN("A regular grid over every rank, the values of every volume and a volume plotter") {
     const int  rank           = tarch::mpi::Rank::getInstance().getRank();
     const int  numberOfRanks  = tarch::mpi::Rank::getInstance().getNumberOfRanks();
     const bool isGlobalMaster = tarch::mpi::Rank::getInstance().isGlobalMaster();
@@ -102,12 +83,12 @@ UNIT_TEST("A volume snapshot writes a cell per volume, every field, the level an
     }
 
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "PatchPlotterTest").string() + "/";
-    std::filesystem::create_directories(outputDirectory + "patch/");
-    exahype2::plotter::PatchPlotter plotter("PatchPlotterTest", {{"scalar", 1}, {"pair", 2}});
-    const std::filesystem::path     vtuPath = std::filesystem::path(outputDirectory) / "patch"
-      / ("PatchPlotterTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
-    const std::filesystem::path series = std::filesystem::path(outputDirectory) / "patch" / "PatchPlotterTest.pvd";
+      (tarch::testing::getWritableTestDirectory() / "VolumePlotterTest").string() + "/";
+    std::filesystem::create_directories(outputDirectory + "volume/");
+    exahype2::plotter::VolumePlotter plotter("VolumePlotterTest", {{"scalar", 1}, {"pair", 2}});
+    const std::filesystem::path      vtuPath = std::filesystem::path(outputDirectory) / "volume"
+      / ("VolumePlotterTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
+    const std::filesystem::path series = std::filesystem::path(outputDirectory) / "volume" / "VolumePlotterTest.pvd";
 
     WHEN("The plotter writes the volumes at the time one quarter and the ranks read the files back") {
       plotter.plotVolumes<VolumesPerAxis, ValuesPerVolume, double>(
@@ -128,7 +109,7 @@ UNIT_TEST("A volume snapshot writes a cell per volume, every field, the level an
       THEN("The series lists the snapshot and the file contains a cell per volume, its corners and every field") {
         if (isGlobalMaster) {
           VALIDATE(seriesExists, series.string());
-          VALIDATE(seriesContent.find("PatchPlotterTest-0_250000") != std::string::npos, "PatchPlotterTest-0_250000");
+          VALIDATE(seriesContent.find("VolumePlotterTest-0_250000") != std::string::npos, "VolumePlotterTest-0_250000");
         }
         VALIDATE(fileExists, vtuPath.string());
         VALIDATE(
@@ -152,7 +133,7 @@ UNIT_TEST("A volume snapshot writes a cell per volume, every field, the level an
 }
 
 UNIT_TEST("A nodal snapshot writes a point per node, the data as point fields and the limiter status as a cell field") {
-  GIVEN("A regular grid over every rank, the values, subcell values and statuses of every patch and a patch plotter") {
+  GIVEN("A regular grid over every rank, the values, subcell values and statuses of every patch and a volume plotter") {
     const int rank = tarch::mpi::Rank::getInstance().getRank();
     peano4::unittests::buildRegularGrid(Depth);
     const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
@@ -167,11 +148,11 @@ UNIT_TEST("A nodal snapshot writes a point per node, the data as point fields an
     const auto        subcellValues = getFilledPool(cellConnectivity, SubcellValuesPerCell, 2.0);
     const auto        statuses      = getFilledPool(cellConnectivity, StatusEntries, SubcellStatus);
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "PatchPlotterNodalTest").string() + "/";
-    std::filesystem::create_directories(outputDirectory + "patch/");
-    exahype2::plotter::PatchPlotter plotter("PatchPlotterNodalTest", {{"scalar", 1}, {"pair", 2}});
-    const std::filesystem::path     vtuPath = std::filesystem::path(outputDirectory) / "patch"
-      / ("PatchPlotterNodalTest-0_500000-rank-" + std::to_string(rank) + ".vtu");
+      (tarch::testing::getWritableTestDirectory() / "VolumePlotterNodalTest").string() + "/";
+    std::filesystem::create_directories(outputDirectory + "volume/");
+    exahype2::plotter::VolumePlotter plotter("VolumePlotterNodalTest", {{"scalar", 1}, {"pair", 2}});
+    const std::filesystem::path      vtuPath = std::filesystem::path(outputDirectory) / "volume"
+      / ("VolumePlotterNodalTest-0_500000-rank-" + std::to_string(rank) + ".vtu");
     const int numberOfCells  = cells.size * peano4::power(VolumesPerAxis - 1, DIMENSIONS);
     const int numberOfPoints = cells.size * VolumesPerPatch;
 
@@ -212,7 +193,7 @@ UNIT_TEST("A nodal snapshot writes a point per node, the data as point fields an
 }
 
 UNIT_TEST("A nodal snapshot with one node per patch writes one cell per patch and the node at every patch corner") {
-  GIVEN("A regular grid over every rank, the values of one node in every patch and a patch plotter") {
+  GIVEN("A regular grid over every rank, the values of one node in every patch and a volume plotter") {
     const int rank = tarch::mpi::Rank::getInstance().getRank();
     peano4::unittests::buildRegularGrid(Depth);
     const auto&                            cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
@@ -220,11 +201,11 @@ UNIT_TEST("A nodal snapshot with one node per patch writes one cell per patch an
     const auto                             values           = getFilledPool(cellConnectivity, ValuesPerVolume, 1.0);
     static constexpr std::array<double, 1> Nodes{0.5};
     const std::string                      outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "PatchPlotterSingleNodeTest").string() + "/";
-    std::filesystem::create_directories(outputDirectory + "patch/");
-    exahype2::plotter::PatchPlotter plotter("PatchPlotterSingleNodeTest", {{"scalar", 1}, {"pair", 2}});
-    const std::filesystem::path     vtuPath = std::filesystem::path(outputDirectory) / "patch"
-      / ("PatchPlotterSingleNodeTest-0_500000-rank-" + std::to_string(rank) + ".vtu");
+      (tarch::testing::getWritableTestDirectory() / "VolumePlotterSingleNodeTest").string() + "/";
+    std::filesystem::create_directories(outputDirectory + "volume/");
+    exahype2::plotter::VolumePlotter plotter("VolumePlotterSingleNodeTest", {{"scalar", 1}, {"pair", 2}});
+    const std::filesystem::path      vtuPath = std::filesystem::path(outputDirectory) / "volume"
+      / ("VolumePlotterSingleNodeTest-0_500000-rank-" + std::to_string(rank) + ".vtu");
 
     WHEN("The plotter writes the nodes at the time one half and every rank reads its file back") {
       plotter.plotNodes<1, ValuesPerVolume>(
@@ -261,7 +242,7 @@ UNIT_TEST("A nodal snapshot with one node per patch writes one cell per patch an
 }
 
 UNIT_TEST("A file without cells writes the limiter status field whenever the solver passes its statuses") {
-  GIVEN("A regular grid over every rank, the values, subcell values and statuses of every patch and a patch plotter") {
+  GIVEN("A regular grid over every rank, the values, subcell values and statuses of every patch and a volume plotter") {
     const int rank = tarch::mpi::Rank::getInstance().getRank();
     peano4::unittests::buildRegularGrid(Depth);
     const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
@@ -275,11 +256,11 @@ UNIT_TEST("A file without cells writes the limiter status field whenever the sol
     const auto        subcellValues = getFilledPool(cellConnectivity, SubcellValuesPerCell, 2.0);
     const auto        statuses      = getFilledPool(cellConnectivity, StatusEntries, SubcellStatus);
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "PatchPlotterEmptyTest").string() + "/";
-    std::filesystem::create_directories(outputDirectory + "patch/");
-    exahype2::plotter::PatchPlotter plotter("PatchPlotterEmptyTest", {{"scalar", 1}, {"pair", 2}});
-    const std::filesystem::path     vtuPath = std::filesystem::path(outputDirectory) / "patch"
-      / ("PatchPlotterEmptyTest-0_500000-rank-" + std::to_string(rank) + ".vtu");
+      (tarch::testing::getWritableTestDirectory() / "VolumePlotterEmptyTest").string() + "/";
+    std::filesystem::create_directories(outputDirectory + "volume/");
+    exahype2::plotter::VolumePlotter plotter("VolumePlotterEmptyTest", {{"scalar", 1}, {"pair", 2}});
+    const std::filesystem::path      vtuPath = std::filesystem::path(outputDirectory) / "volume"
+      / ("VolumePlotterEmptyTest-0_500000-rank-" + std::to_string(rank) + ".vtu");
 
     WHEN("The plotter writes the nodes of zero cells at the time one half and every rank reads its file back") {
       plotter.plotNodes<VolumesPerAxis, ValuesPerVolume, SubcellsPerAxis, double>(
@@ -306,8 +287,65 @@ UNIT_TEST("A file without cells writes the limiter status field whenever the sol
 }
 
 #ifdef PEANO_WITH_HDF5
+UNIT_TEST("Volume corners at the same position have bitwise the same coordinates in every cell, level and rank") {
+  GIVEN("A grid over every rank refined around its centre and a volume plotter that writes double precision") {
+    constexpr int GridDepth    = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
+    constexpr int PatchVolumes = 5;
+    peano4::unittests::buildRegularGrid(GridDepth);
+    peano4::unittests::refineGrid({peano4::unittests::getRefinementOfCentreCell(GridDepth)});
+    const auto&       cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+    const auto        values           = getFilledPool(cellConnectivity, peano4::power(PatchVolumes, DIMENSIONS), 1.0);
+    const std::string outputDirectory =
+      (tarch::testing::getWritableTestDirectory() / "VolumePlotterCornerTest").string() + "/";
+    exahype2::plotter::VolumePlotter plotter("VolumePlotterCornerTest", {{"q", 1}});
+
+    WHEN("The plotter writes the volumes and the global master sorts the coordinates of the points along each axis") {
+      const bool writesDoublePrecision = tarch::plotter::FileWriter::getDoublePrecisionOutput();
+      tarch::plotter::FileWriter::setDoublePrecisionOutput(true);
+      plotter.plotVolumes<PatchVolumes, 1, double>(
+        cellConnectivity,
+        cellConnectivity.getCells(),
+        values,
+        0.5,
+        tarch::plotter::Format::VTKHDF,
+        outputDirectory
+      );
+      tarch::plotter::FileWriter::setDoublePrecisionOutput(writesDoublePrecision);
+      std::array<std::vector<double>, DIMENSIONS> coordinates;
+      if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
+        const std::vector<double> points = tarch::plotter::unittests::readVTKHDFField(
+          outputDirectory + "volume/VolumePlotterCornerTest.vtkhdf",
+          "Points"
+        );
+        for (int axis = 0; axis < DIMENSIONS; axis++) {
+          for (std::size_t entry = axis; entry < points.size(); entry += 3) {
+            coordinates[axis].push_back(points[entry]);
+          }
+          std::ranges::sort(coordinates[axis]);
+        }
+      }
+      deleteOutputDirectory(outputDirectory);
+
+      THEN("Neighbouring coordinates are equal or at least a fine volume apart") {
+        if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
+          constexpr double FineVolumeWidth =
+            1.0 / (peano4::power(peano4::SubdivisionFactor, GridDepth + 1) * PatchVolumes);
+          for (int axis = 0; axis < DIMENSIONS; axis++) {
+            VALIDATE(not coordinates[axis].empty(), axis);
+            for (std::size_t point = 1; point < coordinates[axis].size(); point++) {
+              const double lower = coordinates[axis][point - 1];
+              const double upper = coordinates[axis][point];
+              VALIDATE(lower == upper or upper - lower > 0.5 * FineVolumeWidth, axis, lower, upper);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 UNIT_TEST("A troubled patch plots every node with its containing subcell and a boundary node with the upper one") {
-  GIVEN("A regular grid over every rank, troubled patches whose subcells store their index and two patch plotters") {
+  GIVEN("A regular grid over every rank, troubled patches whose subcells store their index and two volume plotters") {
     peano4::unittests::buildRegularGrid(Depth);
     const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
     const auto  cells            = cellConnectivity.getCells();
@@ -342,9 +380,9 @@ UNIT_TEST("A troubled patch plots every node with its containing subcell and a b
     }
     const auto        statuses = getFilledPool(cellConnectivity, StatusEntries, SubcellStatus);
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "PatchPlotterSubcellTest").string() + "/";
-    exahype2::plotter::PatchPlotter gaussLegendrePlotter("GaussLegendreNodes", {{"subcell", 1}});
-    exahype2::plotter::PatchPlotter boundaryPlotter("BoundaryNodes", {{"subcell", 1}});
+      (tarch::testing::getWritableTestDirectory() / "VolumePlotterSubcellTest").string() + "/";
+    exahype2::plotter::VolumePlotter gaussLegendrePlotter("GaussLegendreNodes", {{"subcell", 1}});
+    exahype2::plotter::VolumePlotter boundaryPlotter("BoundaryNodes", {{"subcell", 1}});
 
     WHEN("Both plotters write their nodes and the global master reads both files back") {
       gaussLegendrePlotter.plotNodes<NodesPerAxis, 1, SubcellsPerAxis, double>(
@@ -371,11 +409,17 @@ UNIT_TEST("A troubled patch plots every node with its containing subcell and a b
         tarch::plotter::Format::VTKHDF,
         outputDirectory
       );
-      std::vector<float> gaussLegendre;
-      std::vector<float> boundary;
+      std::vector<double> gaussLegendre;
+      std::vector<double> boundary;
       if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-        gaussLegendre = readPointField(outputDirectory + "patch/GaussLegendreNodes.vtkhdf", "subcell");
-        boundary      = readPointField(outputDirectory + "patch/BoundaryNodes.vtkhdf", "subcell");
+        gaussLegendre = tarch::plotter::unittests::readVTKHDFField(
+          outputDirectory + "volume/GaussLegendreNodes.vtkhdf",
+          "PointData/subcell"
+        );
+        boundary = tarch::plotter::unittests::readVTKHDFField(
+          outputDirectory + "volume/BoundaryNodes.vtkhdf",
+          "PointData/subcell"
+        );
       }
       deleteOutputDirectory(outputDirectory);
 

@@ -668,12 +668,12 @@ UNIT_TEST("A plot of cells on the subcell scheme writes every file and allocates
     const std::string outputDirectory =
       (tarch::testing::getWritableTestDirectory() / "SubcellLimiterPlotTest").string() + "/";
     const std::string           vtuName = "RejectingSolver-0_000000-rank-" + std::to_string(rank.getRank()) + ".vtu";
-    const std::filesystem::path vtuPath = std::filesystem::path(outputDirectory) / "patch" / vtuName;
-    std::filesystem::create_directories(outputDirectory + "patch/");
+    const std::filesystem::path vtuPath = std::filesystem::path(outputDirectory) / "volume" / vtuName;
+    std::filesystem::create_directories(outputDirectory + "volume/");
 
     WHEN("The solver plots its cells and every rank looks for its file") {
       const tarch::AllocatedBytes bytesBeforeThePlot = solver.getAllocatedBytes();
-      solver.plot(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotVolumes(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
       const tarch::AllocatedBytes bytesAfterThePlot = solver.getAllocatedBytes();
       const bool                  fileExists        = std::filesystem::exists(vtuPath);
       tarch::mpi::barrier(rank.getCommunicator());

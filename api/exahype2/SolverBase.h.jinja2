@@ -100,12 +100,7 @@ public:
     const RuntimeParameters&        parameters
   );
 
-  void plot(
-    const peano4::CellConnectivity& cellConnectivity,
-    ::tarch::plotter::Format        format,
-    const std::string&              outputDirectory,
-    const RuntimeParameters&        parameters
-  );
+  void plotParticles(::tarch::plotter::Format format, const std::string& outputDirectory);
 
   void                                  release();
   [[nodiscard]] ::tarch::AllocatedBytes getAllocatedBytes() const;

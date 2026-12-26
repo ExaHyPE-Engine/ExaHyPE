@@ -19,7 +19,7 @@ namespace tarch::accelerator {
 
 namespace exahype2::plotter {
   struct DataField;
-  class PatchPlotter;
+  class VolumePlotter;
 
   /**
    * Lists the corner positions of a quadrangle and a hexahedron in the corner order of VTK.
@@ -39,14 +39,14 @@ struct exahype2::plotter::DataField final {
  * plotVolumes() writes one plot cell per finite volume and every volume corner once. The function
  * plotNodes() writes nodal values at the plot points of every patch.
  */
-class exahype2::plotter::PatchPlotter final {
+class exahype2::plotter::VolumePlotter final {
 public:
-  PatchPlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields);
-  PatchPlotter(const PatchPlotter& other)            = delete;
-  PatchPlotter(PatchPlotter&& other)                 = delete;
-  PatchPlotter& operator=(const PatchPlotter& other) = delete;
-  PatchPlotter& operator=(PatchPlotter&& other)      = delete;
-  ~PatchPlotter()                                    = default;
+  VolumePlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields);
+  VolumePlotter(const VolumePlotter& other)            = delete;
+  VolumePlotter(VolumePlotter&& other)                 = delete;
+  VolumePlotter& operator=(const VolumePlotter& other) = delete;
+  VolumePlotter& operator=(VolumePlotter&& other)      = delete;
+  ~VolumePlotter()                                     = default;
 
   template <int VolumesPerAxis, int ValuesPerVolume, typename Precision>
   INLINE_METHOD void plotVolumes(
@@ -89,7 +89,7 @@ private:
     const double* nodePositions
   );
 
-  static constexpr const char* OutputSubdirectory = "patch/";
+  static constexpr const char* OutputSubdirectory = "volume/";
 
   static constexpr std::size_t RefinementLevelField = 0;
   static constexpr std::size_t SubdomainField       = 1;
@@ -151,4 +151,4 @@ private:
   std::unique_ptr<tarch::plotter::FileWriter> _fileWriter{};
 };
 
-#include "exahype2/plotter/PatchPlotter.cpph"
+#include "exahype2/plotter/VolumePlotter.cpph"

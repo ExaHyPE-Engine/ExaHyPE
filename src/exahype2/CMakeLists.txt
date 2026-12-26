@@ -13,7 +13,7 @@ set(SOURCES
   particles/TrajectoryDatabase.cpp
 
   plotter/FacePlotter.cpp
-  plotter/PatchPlotter.cpp
+  plotter/VolumePlotter.cpp
   runner/Console.cpp
   runner/Runner.cpp
   runner/RuntimeParameters.cpp

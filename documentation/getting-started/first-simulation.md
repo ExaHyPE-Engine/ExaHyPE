@@ -78,6 +78,9 @@ of your application.
 | `-tmax, --maxTerminalTime <t>` | Stops the run once one solver has reached the time `t` |
 | `-nt, --numberOfTimeSteps <n>` | Stops the run after `n` time steps. A value of zero or below removes the limit |
 | `-ns, --numberOfSnapshots <n>` | Writes `n` snapshots. A value of zero or below switches the output off |
+| `-nsv, --numberOfVolumeSnapshots <n>` | Writes `n` snapshots of the cells, or the number of `-ns` if you leave this option out. A value of zero or below switches them off |
+| `-nsf, --numberOfFaceSnapshots <n>` | Writes `n` snapshots of the faces that you select with `plot_faces` in the Python script, or the number of `-ns` if you leave this option out. A value of zero or below switches them off |
+| `-nsp, --numberOfParticleSnapshots <n>` | Writes `n` snapshots of the particles, such as tracers, or the number of `-ns` if you leave this option out. A value of zero or below switches them off |
 | `-fpt, --firstPlotTimeStamp <t>` | Writes the first snapshot at the time `t` |
 | `-o, --outputPath <path>` | Writes the snapshots into the folder `path` |
 | `-pf, --plotFormat <format>` | Selects the file format of the snapshots: `vtu`, `hdf5`, `netcdf` or `vtkhdf` |
@@ -117,7 +120,7 @@ function.
 
 ## Look at the Result
 
-Open `GaussianBell.output/patch/MUSCLHancockSolver.vtkhdf` in ParaView to see the snapshots. To
+Open `GaussianBell.output/volume/MUSCLHancockSolver.vtkhdf` in ParaView to see the snapshots. To
 render them into images instead, use the postprocessing package:
 
 ```bash

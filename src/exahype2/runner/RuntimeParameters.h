@@ -90,6 +90,12 @@ public:
   [[nodiscard]] int getNumberOfTimeSteps() const;
   [[nodiscard]] double getFirstPlotTimeStamp() const;
   [[nodiscard]] int getNumberOfSnapshots() const;
+  [[nodiscard]] int getNumberOfVolumeSnapshots() const;
+  [[nodiscard]] int getNumberOfFaceSnapshots() const;
+  [[nodiscard]] int getNumberOfParticleSnapshots() const;
+  [[nodiscard]] bool areVolumeSnapshotsRequested() const;
+  [[nodiscard]] bool areFaceSnapshotsRequested() const;
+  [[nodiscard]] bool areParticleSnapshotsRequested() const;
   [[nodiscard]] bool getPlotDoublePrecision() const;
   [[nodiscard]] tarch::plotter::Format getPlotFormat() const;
   [[nodiscard]] int getGridLevels() const;
@@ -112,6 +118,10 @@ private:
   bool   _MPITimeoutConfigured{false};
 
   bool _verbose{false};
+
+  std::optional<int> _numberOfVolumeSnapshots{};
+  std::optional<int> _numberOfFaceSnapshots{};
+  std::optional<int> _numberOfParticleSnapshots{};
 
   std::string _configFilePath{};
   double      _minTerminalTime{0.1};

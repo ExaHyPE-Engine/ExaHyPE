@@ -10,10 +10,12 @@ from .codegen.helper import KeepUndefined
 from .codegen.helper import render_jinja2_template
 from .log import log
 from .pde_terms import PDETerms
+from .pde_terms import face_predicate
 from .pde_terms import get_inline_attributes
 from .pde_terms import postprocess_updated_patch
 from .pde_terms import render_declaration
 from .pde_terms import render_definition
+from .pde_terms import render_predicate_body
 from .pde_terms import render_stub_definition
 from .precision import Precision
 from .state import State
@@ -62,6 +64,7 @@ class Solver:
         self._tracers = []
         self._dictionary = None
         self._postprocess_updated_patch = ""
+        self._plots_face_predicate = ""
 
     @property
     def postprocess_updated_patch(self):
@@ -100,6 +103,29 @@ class Solver:
     @property
     def instance_name(self):
         return "instanceOf" + self._name
+
+    @property
+    def plots_volumes(self):
+        return True
+
+    @property
+    def plots_faces(self):
+        return bool(self._plots_face_predicate)
+
+    @property
+    def plots_particles(self):
+        return bool(self._tracers)
+
+    def plot_faces(self, predicate):
+        """Writes both sides of every face for which the C++ expression ``predicate`` in the face
+        centre ``x``, the cell width ``h`` and the normal axis ``normal`` is true."""
+        if not isinstance(predicate, str) or not predicate.strip():
+            raise ValueError(
+                f"Terminated because the condition that selects the plotted faces of the solver {self._name} is "
+                f"{predicate!r}. Pass a C++ expression on the face centre, the cell width and the normal"
+            )
+        self._plots_face_predicate = predicate.strip()
+        return self
 
     def set_pde_terms(self, **pde_terms):
         """Declares PDE terms: ``True`` for a function the project defines, a C++ body for an
@@ -281,7 +307,11 @@ class Solver:
             (
                 postprocess_updated_patch(),
                 self._postprocess_updated_patch,
-            )
+            ),
+            (
+                face_predicate(),
+                render_predicate_body(self._plots_face_predicate),
+            ),
         ]
 
     def _user_terms_inline(self):

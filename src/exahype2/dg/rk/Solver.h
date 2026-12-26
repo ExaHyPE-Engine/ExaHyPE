@@ -6,7 +6,7 @@
 #include "exahype2/dg/Kernels.h"
 #include "exahype2/dg/Solver.h"
 #include "exahype2/dg/rk/Stages.h"
-#include "exahype2/plotter/PatchPlotter.h"
+#include "exahype2/plotter/VolumePlotter.h"
 #include "exahype2/terms/BoundaryConditions.h"
 #include "exahype2/terms/InitialCondition.h"
 #include "exahype2/terms/RefinementCriterion.h"

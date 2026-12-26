@@ -6,6 +6,10 @@
 #include "tarch/plotter/CellTypes.h"
 #include "tarch/plotter/Mesh.h"
 
+#ifdef PEANO_WITH_HDF5
+#include <hdf5.h>
+#endif
+
 /**
  * Appends numberOfSquares quadrangles of unit size with their lower left corners at x, x + 2, x + 4
  * and so forth on the axis y = 0.
@@ -43,3 +47,18 @@ tarch::plotter::unittests::appendUnitCube(tarch::plotter::Mesh& mesh, const doub
   mesh.offsets.push_back(static_cast<std::int32_t>(mesh.connectivity.size()));
   mesh.types.push_back(static_cast<std::uint8_t>(tarch::plotter::CellType::Hexahedron));
 }
+
+#ifdef PEANO_WITH_HDF5
+std::vector<double>
+tarch::plotter::unittests::readVTKHDFField(const std::string& fileName, const std::string& field) {
+  const hid_t         file      = H5Fopen(fileName.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
+  const hid_t         dataset   = H5Dopen(file, ("/VTKHDF/" + field).c_str(), H5P_DEFAULT);
+  const hid_t         dataSpace = H5Dget_space(dataset);
+  std::vector<double> values(static_cast<std::size_t>(H5Sget_simple_extent_npoints(dataSpace)));
+  H5Dread(dataset, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
+  H5Sclose(dataSpace);
+  H5Dclose(dataset);
+  H5Fclose(file);
+  return values;
+}
+#endif

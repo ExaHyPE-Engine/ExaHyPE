@@ -58,11 +58,19 @@ public:
   INLINE_METHOD void performTimeStep(const peano4::CellConnectivity& cellConnectivity);
   INLINE_METHOD void regrid(const peano4::CellConnectivity& cellConnectivity, const peano4::Regrid& regrid);
 
-  INLINE_METHOD void plot(
+  INLINE_METHOD void plotVolumes(
     const peano4::CellConnectivity& cellConnectivity,
     tarch::plotter::Format          format,
     const std::string&              outputDirectory
   );
+
+  INLINE_METHOD void plotFaces(
+    const peano4::CellConnectivity& cellConnectivity,
+    tarch::plotter::Format          format,
+    const std::string&              outputDirectory
+  );
+
+  INLINE_METHOD void plotParticles(tarch::plotter::Format format, const std::string& outputDirectory);
 
   INLINE_METHOD void recordLastTimeStamp(const peano4::CellConnectivity& cellConnectivity);
   INLINE_METHOD void addLocalValuesToGlobalReduction(tarch::mpi::ReductionRecord& record);
