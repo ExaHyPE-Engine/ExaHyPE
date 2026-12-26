@@ -429,3 +429,84 @@ UNIT_TEST("A configuration file sets the engine parameters and its MPI timeout s
     }
   }
 }
+
+UNIT_TEST("The snapshots of each kind on the command line and in the configuration file override -ns") {
+  GIVEN("The runtime parameters") {
+    auto&     parameters = RuntimeParameters::getInstance();
+    Arguments restore{"ExaHyPE", "-ns", std::to_string(parameters.getNumberOfSnapshots())};
+
+    WHEN("The command line sets six snapshots, two volume, minus one face and four particle snapshots") {
+      Arguments arguments{"ExaHyPE", "-ns", "6", "-nsv", "2", "--numberOfFaceSnapshots", "-1", "-nsp", "4"};
+      parameters.configure(arguments.argc, arguments.argv.data());
+      const int  snapshots         = parameters.getNumberOfSnapshots();
+      const int  volumeSnapshots   = parameters.getNumberOfVolumeSnapshots();
+      const int  faceSnapshots     = parameters.getNumberOfFaceSnapshots();
+      const int  particleSnapshots = parameters.getNumberOfParticleSnapshots();
+      const bool requestsVolumes   = parameters.areVolumeSnapshotsRequested();
+      const bool requestsFaces     = parameters.areFaceSnapshotsRequested();
+      const bool requestsParticles = parameters.areParticleSnapshotsRequested();
+      parameters.configure(restore.argc, restore.argv.data());
+
+      THEN("The parameters store all four values, request zero face snapshots and leave the command line") {
+        VALIDATE_EQUALS(snapshots, 6);
+        VALIDATE_EQUALS(volumeSnapshots, 2);
+        VALIDATE_EQUALS(faceSnapshots, -1);
+        VALIDATE_EQUALS(particleSnapshots, 4);
+        VALIDATE(requestsVolumes);
+        VALIDATE(not requestsFaces);
+        VALIDATE(requestsParticles);
+        VALIDATE_EQUALS(arguments.argc, 1);
+      }
+    }
+
+    WHEN("A file sets three volume, four face and six particle snapshots and the command line five face snapshots") {
+      const std::string configuration = writeConfiguration(
+        R"({"numberOfVolumeSnapshots": 3, "numberOfFaceSnapshots": 4, "numberOfParticleSnapshots": 6})"
+      );
+      Arguments fileAlone{"ExaHyPE", "--configFile", configuration};
+      parameters.configure(fileAlone.argc, fileAlone.argv.data());
+      const int volumeSnapshotsOfTheFile   = parameters.getNumberOfVolumeSnapshots();
+      const int faceSnapshotsOfTheFile     = parameters.getNumberOfFaceSnapshots();
+      const int particleSnapshotsOfTheFile = parameters.getNumberOfParticleSnapshots();
+      Arguments both{"ExaHyPE", "--configFile", configuration, "-nsf", "5"};
+      parameters.configure(both.argc, both.argv.data());
+      const int  volumeSnapshots = parameters.getNumberOfVolumeSnapshots();
+      const int  faceSnapshots   = parameters.getNumberOfFaceSnapshots();
+      const bool requestsFaces   = parameters.areFaceSnapshotsRequested();
+      deleteConfigurationFile(configuration);
+      parameters.configure(restore.argc, restore.argv.data());
+
+      THEN("The file sets every number and the command line overrides the face snapshots") {
+        VALIDATE_EQUALS(volumeSnapshotsOfTheFile, 3);
+        VALIDATE_EQUALS(faceSnapshotsOfTheFile, 4);
+        VALIDATE_EQUALS(particleSnapshotsOfTheFile, 6);
+        VALIDATE_EQUALS(volumeSnapshots, 3);
+        VALIDATE_EQUALS(faceSnapshots, 5);
+        VALIDATE(requestsFaces);
+      }
+    }
+
+    WHEN("The command line sets six snapshots after an earlier one has set the snapshots of every kind") {
+      Arguments earlier{"ExaHyPE", "-nsv", "2", "-nsf", "3", "--numberOfParticleSnapshots", "4"};
+      parameters.configure(earlier.argc, earlier.argv.data());
+      Arguments arguments{"ExaHyPE", "-ns", "6"};
+      parameters.configure(arguments.argc, arguments.argv.data());
+      const int  volumeSnapshots   = parameters.getNumberOfVolumeSnapshots();
+      const int  faceSnapshots     = parameters.getNumberOfFaceSnapshots();
+      const int  particleSnapshots = parameters.getNumberOfParticleSnapshots();
+      const bool requestsVolumes   = parameters.areVolumeSnapshotsRequested();
+      const bool requestsFaces     = parameters.areFaceSnapshotsRequested();
+      const bool requestsParticles = parameters.areParticleSnapshotsRequested();
+      parameters.configure(restore.argc, restore.argv.data());
+
+      THEN("Every kind takes six snapshots and none counts as requested") {
+        VALIDATE_EQUALS(volumeSnapshots, 6);
+        VALIDATE_EQUALS(faceSnapshots, 6);
+        VALIDATE_EQUALS(particleSnapshots, 6);
+        VALIDATE(not requestsVolumes);
+        VALIDATE(not requestsFaces);
+        VALIDATE(not requestsParticles);
+      }
+    }
+  }
+}

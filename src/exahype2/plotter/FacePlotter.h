@@ -2,7 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 
-#include "exahype2/plotter/PatchPlotter.h"
+#include "exahype2/plotter/VolumePlotter.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/plotter/FileWriter.h"
 #include "tarch/plotter/Format.h"
@@ -21,8 +21,7 @@ namespace exahype2::plotter {
 } // namespace exahype2::plotter
 
 /**
- * Writes the two halves of every selected face of a rank into the snapshots of a plot series.
- * Every field becomes one point field of the lower and one of the upper cell.
+ * Writes every field twice per selected face, with the suffix L for the lower and R for the upper cell.
  */
 class exahype2::plotter::FacePlotter final {
 public:
@@ -33,11 +32,21 @@ public:
   FacePlotter& operator=(FacePlotter&& other)      = delete;
   ~FacePlotter()                                   = default;
 
-  template <int NodesPerAxis, int ValuesPerNode, typename Precision, typename Predicate>
-  INLINE_METHOD void plot(
+  template <int VolumesPerAxis, int HaloSize, int ValuesPerVolume, typename Precision, typename Predicate>
+  INLINE_METHOD void plotFaces(
     const peano4::CellConnectivity&                         cellConnectivity,
     const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
-    const double*                                           quadratureNodes,
+    double                                                  timeStamp,
+    tarch::plotter::Format                                  format,
+    const std::string&                                      outputDirectory,
+    const Predicate&                                        plotsFace
+  );
+
+  template <int NodesPerAxis, int ValuesPerNode, typename Precision, typename Predicate>
+  INLINE_METHOD void plotNodes(
+    const peano4::CellConnectivity&                         cellConnectivity,
+    const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
+    const double*                                           nodePositions,
     double                                                  timeStamp,
     tarch::plotter::Format                                  format,
     const std::string&                                      outputDirectory,
@@ -46,6 +55,25 @@ public:
 
 private:
   static constexpr const char* OutputSubdirectory = "face/";
+
+  template <
+    bool        WritesPointData,
+    int         EntriesPerFace,
+    int         ValuesPerEntry,
+    std::size_t PointsPerAxis,
+    typename Precision,
+    typename Predicate
+  >
+  INLINE_METHOD void plot(
+    const peano4::CellConnectivity&                         cellConnectivity,
+    const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
+    int                                                     firstValue,
+    const std::array<double, PointsPerAxis>&                pointPositions,
+    double                                                  timeStamp,
+    tarch::plotter::Format                                  format,
+    const std::string&                                      outputDirectory,
+    const Predicate&                                        plotsFace
+  );
 
   [[nodiscard]] static std::vector<int> getPlottedFaces(const peano4::CellConnectivity& cellConnectivity);
 

@@ -1,8 +1,11 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
-#include "PatchPlotter.h"
+#include "VolumePlotter.h"
 
-exahype2::plotter::PatchPlotter::PatchPlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields) :
+exahype2::plotter::VolumePlotter::VolumePlotter(
+  std::string                               filename,
+  std::vector<exahype2::plotter::DataField> fields
+) :
   _filename(std::move(filename)),
   _fields(std::move(fields)) {
   ASSERTION(not _filename.empty());
@@ -11,8 +14,8 @@ exahype2::plotter::PatchPlotter::PatchPlotter(std::string filename, std::vector<
   }
 }
 
-std::vector<exahype2::plotter::PatchPlotter::PatchCorner>
-exahype2::plotter::PatchPlotter::classifyCorners(const int cornersPerAxis) {
+std::vector<exahype2::plotter::VolumePlotter::PatchCorner>
+exahype2::plotter::VolumePlotter::classifyCorners(const int cornersPerAxis) {
   ASSERTION(cornersPerAxis > 1, cornersPerAxis);
   std::vector<PatchCorner> result(static_cast<std::size_t>(peano4::power(cornersPerAxis, DIMENSIONS)));
   int                      faceCorners     = 0;
@@ -37,7 +40,7 @@ exahype2::plotter::PatchPlotter::classifyCorners(const int cornersPerAxis) {
 }
 
 std::uint64_t
-exahype2::plotter::PatchPlotter::hashLatticeKey(const std::array<std::int64_t, DIMENSIONS>& key) {
+exahype2::plotter::VolumePlotter::hashLatticeKey(const std::array<std::int64_t, DIMENSIONS>& key) {
   constexpr std::uint64_t GoldenRatio = 0x9E3779B97F4A7C15ULL;
   std::uint64_t           result      = 0;
   for (const std::int64_t coordinate : key) {
@@ -58,7 +61,7 @@ exahype2::plotter::PatchPlotter::hashLatticeKey(const std::array<std::int64_t, D
  * the curve indices of up to 2^24 grid cells exactly.
  */
 tarch::plotter::Mesh
-exahype2::plotter::PatchPlotter::createMesh(
+exahype2::plotter::VolumePlotter::createMesh(
   const int         numberOfPatches,
   const int         cellsPerPatch,
   const std::size_t numberOfPoints,
@@ -94,7 +97,7 @@ exahype2::plotter::PatchPlotter::createMesh(
  * format.
  */
 void
-exahype2::plotter::PatchPlotter::write(
+exahype2::plotter::VolumePlotter::write(
   const tarch::plotter::Mesh&  mesh,
   const double                 timeStamp,
   const tarch::plotter::Format format,

@@ -832,12 +832,13 @@ UNIT_TEST("A plot writes the node and the face file and allocates host copies on
     finishStep(solver);
     const std::string outputDirectory =
       (tarch::testing::getWritableTestDirectory() / "DiscontinuousGalerkinSolverPlotTest").string() + "/";
-    std::filesystem::create_directories(outputDirectory + "patch/");
+    std::filesystem::create_directories(outputDirectory + "volume/");
     std::filesystem::create_directories(outputDirectory + "face/");
 
     WHEN("The solver plots its nodes and faces and every rank downloads the solution and the face states") {
       const tarch::AllocatedBytes bytesBeforeThePlot = solver.getAllocatedBytes();
-      solver.plot(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotVolumes(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotFaces(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
       const tarch::AllocatedBytes bytesAfterThePlot = solver.getAllocatedBytes();
 
       const auto&                            solution   = solver.getSolution();
@@ -848,7 +849,7 @@ UNIT_TEST("A plot writes the node and the face file and allocates host copies on
       const auto&                 faceStatesOnHost = faceStates.download(faceStatesCopy);
       const std::string           vtuSuffix        = "-0_000000-rank-" + std::to_string(rank.getRank()) + ".vtu";
       const std::filesystem::path nodeVTUPath =
-        std::filesystem::path(outputDirectory) / "patch" / ("FixedRuleSolver" + vtuSuffix);
+        std::filesystem::path(outputDirectory) / "volume" / ("FixedRuleSolver" + vtuSuffix);
       const std::filesystem::path faceVTUPath =
         std::filesystem::path(outputDirectory) / "face" / ("FixedRuleSolver-face" + vtuSuffix);
       const bool nodeFileExists = std::filesystem::exists(nodeVTUPath);

@@ -723,7 +723,7 @@ def _scan_path(path: Path) -> tuple[str, list[SnapshotRef]]:
 # An index file pattern per format, tried in this order during discovery.
 INDEX_PATTERNS = ("{name}.vtkhdf", "{name}.xmf", "{name}.nc.series", "{name}.pvd")
 SNAPSHOT_PATTERNS = ("{name}-*.vtkhdf", "{name}-*.xmf", "{name}-*.nc", "{name}-*.h5")
-OUTPUT_SUBFOLDERS = ("", "patch", "face", "particle")
+OUTPUT_SUBFOLDERS = ("", "volume", "face", "particle")
 
 
 class SolutionSource:

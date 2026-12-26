@@ -491,6 +491,11 @@ class Project:
                 "DEFAULT_MAX_GRID_LEVELS": self._optional_default(
                     self._max_grid_levels, "-1"
                 ),
+                "PLOTS_VOLUMES": any(solver.plots_volumes for solver in self._solvers),
+                "PLOTS_FACES": any(solver.plots_faces for solver in self._solvers),
+                "PLOTS_PARTICLES": any(
+                    solver.plots_particles for solver in self._solvers
+                ),
             }
         )
 

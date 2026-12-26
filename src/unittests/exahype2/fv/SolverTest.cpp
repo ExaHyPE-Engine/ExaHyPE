@@ -29,6 +29,7 @@
 #include "tarch/plotter/Format.h"
 #include "tarch/testing/UnitTest.h"
 #include "unittests/peano4/TestGrids.h"
+#include "unittests/tarch/plotter/Meshes.h"
 
 namespace {
   TARGET_DECLARE
@@ -47,9 +48,9 @@ namespace {
    * LinearSolverFor evolves one unknown on constant subcells from a linear initial condition without
    * flux. Under the fixed rule it reports the wave speed zero.
    */
-  template <exahype2::TimeStepping::Rule Rule>
-  struct LinearSolverFor final : exahype2::fv::Solver<LinearSolverFor<Rule>, double, double> {
-    using Base = exahype2::fv::Solver<LinearSolverFor<Rule>, double, double>;
+  template <exahype2::TimeStepping::Rule Rule, bool PlotsFaces = false>
+  struct LinearSolverFor final : exahype2::fv::Solver<LinearSolverFor<Rule, PlotsFaces>, double, double> {
+    using Base = exahype2::fv::Solver<LinearSolverFor<Rule, PlotsFaces>, double, double>;
 
     static constexpr int PatchSize                  = ::PatchSize;
     static constexpr int NumberOfUnknowns           = 1;
@@ -64,6 +65,17 @@ namespace {
 
     LinearSolverFor() :
       Base(TimeStepFactor, "LinearSolver", {{"q", 1}}) {}
+
+    static bool plotsFace(
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
+      const int                                                     normal,
+      [[maybe_unused]] const RuntimeParameters&                     parameters
+    )
+      requires PlotsFaces
+    {
+      return normal == 0;
+    }
 
     static INLINE_METHOD GPU_CALLABLE_METHOD double getProfile(const tarch::la::Vector<DIMENSIONS, double>& x) {
       double value = 1.0;
@@ -676,12 +688,12 @@ UNIT_TEST("A plot writes the file of every rank and allocates a host copy of the
     const std::string outputDirectory =
       (tarch::testing::getWritableTestDirectory() / "FiniteVolumeSolverPlotTest").string() + "/";
     const std::string           vtuName = "LinearSolver-0_000000-rank-" + std::to_string(rank.getRank()) + ".vtu";
-    const std::filesystem::path vtuPath = std::filesystem::path(outputDirectory) / "patch" / vtuName;
-    std::filesystem::create_directories(outputDirectory + "patch/");
+    const std::filesystem::path vtuPath = std::filesystem::path(outputDirectory) / "volume" / vtuName;
+    std::filesystem::create_directories(outputDirectory + "volume/");
 
     WHEN("The solver plots its patches and every rank downloads its solution and looks for its file") {
       const tarch::AllocatedBytes bytesBeforeThePlot = solver.getAllocatedBytes();
-      solver.plot(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
+      solver.plotVolumes(cellConnectivity, tarch::plotter::Format::VTU, outputDirectory, RuntimeParameters{});
       const tarch::AllocatedBytes bytesAfterThePlot = solver.getAllocatedBytes();
       const auto&                 solution          = solver.getSolution();
       LinearSolver::Patches       solutionCopy(solution.getChunkSize(), tarch::MemoryLocation::Heap);
@@ -701,6 +713,58 @@ UNIT_TEST("A plot writes the file of every rank and allocates a host copy of the
     solver.release();
   }
 }
+
+#ifdef PEANO_WITH_HDF5
+UNIT_TEST("A face plot writes the volumes on both sides of every selected face, also across rank boundaries") {
+  GIVEN("A solver that plots the faces along the first axis, initialised on a regular grid over every rank") {
+    const auto&                                                cellConnectivity = buildGrid();
+    const auto&                                                rank             = tarch::mpi::Rank::getInstance();
+    LinearSolverFor<exahype2::TimeStepping::Rule::Fixed, true> solver;
+    solver.setLimits(getLimitsOfTheDomain());
+    solver.allocate(cellConnectivity, RuntimeParameters{});
+    exahype2::RefinementRequests requests;
+    requests.clear(cellConnectivity.getNumberOfSlots());
+    solver.initialise(cellConnectivity, requests, RuntimeParameters{});
+    finishStep(solver);
+    const std::string outputDirectory =
+      (tarch::testing::getWritableTestDirectory() / "FiniteVolumeSolverFacePlotTest").string() + "/";
+
+    WHEN("The solver plots its faces and the global master reads the file back") {
+      solver.plotFaces(cellConnectivity, tarch::plotter::Format::VTKHDF, outputDirectory, RuntimeParameters{});
+      std::vector<double> lower;
+      std::vector<double> upper;
+      if (rank.isGlobalMaster()) {
+        const std::string fileName = outputDirectory + "face/LinearSolver-face.vtkhdf";
+        lower                      = tarch::plotter::unittests::readVTKHDFField(fileName, "CellData/qL");
+        upper                      = tarch::plotter::unittests::readVTKHDFField(fileName, "CellData/qR");
+      }
+      tarch::mpi::barrier(rank.getCommunicator());
+      if (rank.isGlobalMaster()) {
+        std::filesystem::remove_all(outputDirectory);
+      }
+
+      THEN("The sides differ by the slope of the profile inside the domain and agree on its boundary") {
+        if (rank.isGlobalMaster()) {
+          constexpr int    VolumesPerPlane = peano4::power(CellsPerAxis * PatchSize, DIMENSIONS - 1);
+          constexpr double Tolerance       = 1.0e-5;
+          constexpr double Difference      = 2.0 * CoarseWidth / PatchSize;
+          int              interiorVolumes = 0;
+          int              boundaryVolumes = 0;
+          VALIDATE_EQUALS(lower.size(), upper.size());
+          for (std::size_t volume = 0; volume < lower.size(); volume++) {
+            const double difference = upper[volume] - lower[volume];
+            interiorVolumes += std::abs(difference - Difference) < Tolerance ? 1 : 0;
+            boundaryVolumes += std::abs(difference) < Tolerance ? 1 : 0;
+          }
+          VALIDATE_EQUALS(interiorVolumes, (CellsPerAxis - 1) * VolumesPerPlane);
+          VALIDATE_EQUALS(boundaryVolumes, 2 * VolumesPerPlane);
+        }
+      }
+    }
+    solver.release();
+  }
+}
+#endif
 
 UNIT_TEST("A release frees every pool that the allocation reserved") {
   GIVEN("A solver and a regular grid") {

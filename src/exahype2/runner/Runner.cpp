@@ -39,11 +39,46 @@ namespace {
     static constexpr const char* GridConstruction   = "Grid Construction";
     static constexpr const char* AllocateMemory     = "Allocate Memory";
     static constexpr const char* GridInitialisation = "Grid Initialisation";
-    static constexpr const char* Plot               = "Plot";
+    static constexpr const char* VolumePlot         = "Volume Plot";
+    static constexpr const char* FacePlot           = "Face Plot";
+    static constexpr const char* ParticlePlot       = "Particle Plot";
     static constexpr const char* TimeStep           = "Time Step";
     static constexpr const char* DynamicAMR         = "Dynamic AMR";
     static constexpr const char* TimeLoop           = "Time Loop";
   };
+
+  struct PlotTicker final {
+    const char* name{""};
+    int         snapshots{0};
+    double      nextMinPlot{0.0};
+    double      nextMaxPlot{0.0};
+    double      nextPlotAtStep{0.0};
+    int         completedPlots{0};
+    bool        due{false};
+  };
+
+  std::array<PlotTicker, 3> createPlotTickers(const exahype2::runner::SolverRepositoryCallbacks& callbacks) {
+    const auto& parameters   = exahype2::runner::RuntimeParameters::getInstance();
+    const auto  createTicker = [&parameters](const char* const name, const bool isPlotted, const int snapshots) {
+      return PlotTicker{
+        .name        = name,
+        .snapshots   = isPlotted ? std::max(snapshots, 0) : 0,
+        .nextMinPlot = parameters.getFirstPlotTimeStamp(),
+        .nextMaxPlot = parameters.getFirstPlotTimeStamp()
+      };
+    };
+    return {
+      createTicker("Volume", static_cast<bool>(callbacks.plotVolumes), parameters.getNumberOfVolumeSnapshots()),
+      createTicker("Face", static_cast<bool>(callbacks.plotFaces), parameters.getNumberOfFaceSnapshots()),
+      createTicker("Particle", static_cast<bool>(callbacks.plotParticles), parameters.getNumberOfParticleSnapshots())
+    };
+  }
+
+  std::string getPlotLabel(const PlotTicker& ticker, const bool isInitialPlot) {
+    const std::string label = std::string(ticker.name) + " Plot";
+    return isInitialPlot ? "Initial " + label
+                         : label + " " + std::to_string(ticker.completedPlots) + "/" + std::to_string(ticker.snapshots);
+  }
 
   bool isHelpRequested(const int argc, char* const* const argv) {
     for (int index = 1; index < argc; ++index) {
@@ -208,8 +243,12 @@ exahype2::runner::Runner::getStepName(const Step step) {
     return PhaseName::AllocateMemory;
   case Step::InitGrid:
     return PhaseName::GridInitialisation;
-  case Step::PlotSolution:
-    return PhaseName::Plot;
+  case Step::PlotVolumes:
+    return PhaseName::VolumePlot;
+  case Step::PlotFaces:
+    return PhaseName::FacePlot;
+  case Step::PlotParticles:
+    return PhaseName::ParticlePlot;
   case Step::TimeStep:
     return PhaseName::TimeStep;
   case Step::DynamicAMR:
@@ -372,7 +411,6 @@ exahype2::runner::Runner::Runner(
   ASSERTION(static_cast<bool>(_callbacks.initialise));
   ASSERTION(static_cast<bool>(_callbacks.performTimeStep));
   ASSERTION(static_cast<bool>(_callbacks.regrid));
-  ASSERTION(static_cast<bool>(_callbacks.plot));
   ASSERTION(static_cast<bool>(_callbacks.getRefinementRequests));
 }
 
@@ -402,8 +440,14 @@ exahype2::runner::Runner::executeStep(const Step step) {
   case Step::InitGrid:
     _callbacks.initialise();
     break;
-  case Step::PlotSolution:
-    _callbacks.plot();
+  case Step::PlotVolumes:
+    _callbacks.plotVolumes();
+    break;
+  case Step::PlotFaces:
+    _callbacks.plotFaces();
+    break;
+  case Step::PlotParticles:
+    _callbacks.plotParticles();
     break;
   case Step::TimeStep:
     _callbacks.performTimeStep();
@@ -571,7 +615,14 @@ exahype2::runner::Runner::reportConfiguration() {
                                           : std::string("Unbounded")
   );
   report.add("Time Stepping", "First Plot", exahype2::runner::Format::getNumber(parameters.getFirstPlotTimeStamp()));
-  report.add("Time Stepping", "Snapshots", exahype2::runner::Format::getNumber(parameters.getNumberOfSnapshots()));
+  std::string snapshots;
+  for (const PlotTicker& ticker : createPlotTickers(_callbacks)) {
+    if (ticker.snapshots > 0) {
+      snapshots += (snapshots.empty() ? "" : ", ") + std::string(ticker.name) + "s "
+        + exahype2::runner::Format::getNumber(ticker.snapshots);
+    }
+  }
+  report.add("Time Stepping", "Snapshots", snapshots.empty() ? "Off" : snapshots);
   report.add("Time Stepping", "Plot Format", tarch::plotter::toString(parameters.getPlotFormat()));
   report.add("Time Stepping", "Output", parameters.getOutputPath());
   report.add(
@@ -605,6 +656,19 @@ exahype2::runner::Runner::reportConfiguration() {
     _report.line(bodyLine);
   }
   _report.rule();
+  if (rank.isGlobalMaster()) {
+    if (not _callbacks.plotVolumes and parameters.areVolumeSnapshotsRequested()) {
+      LOG_WARNING("Detected a number of volume snapshots, but no solver plots volumes. The run ignores this number");
+    }
+    if (not _callbacks.plotFaces and parameters.areFaceSnapshotsRequested()) {
+      LOG_WARNING("Detected a number of face snapshots, but no solver plots faces. The run ignores this number");
+    }
+    if (not _callbacks.plotParticles and parameters.areParticleSnapshotsRequested()) {
+      LOG_WARNING(
+        "Detected a number of particle snapshots, but no solver plots particles. The run ignores this number"
+      );
+    }
+  }
 }
 
 void
@@ -705,7 +769,7 @@ exahype2::runner::Runner::describeRepetitions(const std::string& phaseName, cons
     return exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(number)) + " " + singular
       + (number == 1 ? "" : "s");
   };
-  if (phaseName == PhaseName::Plot) {
+  if (phaseName == PhaseName::VolumePlot or phaseName == PhaseName::FacePlot or phaseName == PhaseName::ParticlePlot) {
     return getCountOf(count, "Plot");
   }
   if (phaseName == PhaseName::DynamicAMR) {
@@ -895,27 +959,13 @@ exahype2::runner::Runner::openSection(const Section section) {
 }
 
 void
-exahype2::runner::Runner::logPlot(
-  const int    snapshot,
-  const int    numberOfSnapshots,
-  const double timeStamp,
-  const double wallClockSeconds
-) {
+exahype2::runner::Runner::logPlot(const std::string& label, const double timeStamp, const double wallClockSeconds) {
   [[maybe_unused]] const bool timeStampIsFinite = std::isfinite(timeStamp);
   ASSERTION(wallClockSeconds >= 0.0 and timeStampIsFinite, wallClockSeconds, timeStamp);
-  std::ostringstream label;
-  if (snapshot <= 0) {
-    label << "Initial Plot";
-  } else {
-    label << "Plot " << snapshot;
-    if (numberOfSnapshots > 0) {
-      label << "/" << numberOfSnapshots;
-    }
-  }
   openSection(Section::Plot);
   writeLabelled(
     exahype2::runner::BlockIndent,
-    label.str(),
+    label,
     exahype2::runner::Format::getWallClock(wallClockSeconds)
       + " · t = " + exahype2::runner::Format::getScientific(timeStamp)
   );
@@ -930,14 +980,13 @@ exahype2::runner::Runner::runTimeLoop() {
   _meshUpdateSecondsBeforeTimeLoop = _meshUpdateMeasurement.getAccumulatedValue();
 
   const auto    firstPlotTimeStamp = parameters.getFirstPlotTimeStamp();
-  double        nextMinPlot        = firstPlotTimeStamp;
-  double        nextMaxPlot        = firstPlotTimeStamp;
-  double        nextPlotAtStep     = 0.0;
   unsigned long completedTimeSteps = 0;
-  int           completedPlots     = 0;
   unsigned long lastLoggedStep     = 0;
   bool          justWroteSnapshot  = false;
   auto          lastReport         = std::chrono::steady_clock::now();
+
+  auto tickers                      = createPlotTickers(_callbacks);
+  auto& [volumes, faces, particles] = tickers;
 
   const int  maxTimeSteps = parameters.getNumberOfTimeSteps();
   const bool stepLimited  = maxTimeSteps > 0;
@@ -953,87 +1002,83 @@ exahype2::runner::Runner::runTimeLoop() {
       + (stepLimited ? "/" + exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(maxTimeSteps)) : "")
   );
   widenValueColumn(exahype2::runner::BlockIndent, PhaseName::DynamicAMR);
+  for (const PlotTicker& ticker : tickers) {
+    if (ticker.snapshots > 0) {
+      widenValueColumn(exahype2::runner::BlockIndent, getPlotLabel(ticker, true));
+    }
+  }
   if (_callbacks.getSolverStatistics) {
     for (const auto& [name, statistics] : _callbacks.getSolverStatistics()) {
       widenValueColumn(2 * exahype2::runner::BlockIndent, name);
     }
   }
 
-  enum class Action { TimeStep, Plot, Stop };
   while (true) {
     // Decides from values that the last step has reduced, so every rank takes the same action.
     if (hasPendingMeshUpdates() and not tarch::hasNonCriticalAssertionBeenViolated()) {
       applyMeshUpdates();
     }
-    const double minTerminal      = parameters.getMinTerminalTime();
-    const double maxTerminal      = parameters.getMaxTerminalTime();
-    const double plotEnd          = maxTerminal < std::numeric_limits<double>::max() / 10.0 ? maxTerminal : minTerminal;
-    const int    snapshots        = parameters.getNumberOfSnapshots();
-    const double snapshotInterval = snapshots <= 0 ? 0.0 : plotEnd / snapshots;
-    const double stepPlotInterval =
-      (stepLimited and snapshots > 0) ? static_cast<double>(maxTimeSteps) / snapshots : 0.0;
+    const double minTerminal = parameters.getMinTerminalTime();
+    const double maxTerminal = parameters.getMaxTerminalTime();
+    const double plotEnd     = maxTerminal < std::numeric_limits<double>::max() / 10.0 ? maxTerminal : minTerminal;
 
     const double minStamp             = _callbacks.getMinTimeStamp();
     const double maxStamp             = _callbacks.getMaxTimeStamp();
     const bool   firstPlotTimeReached = minStamp >= firstPlotTimeStamp or maxStamp >= firstPlotTimeStamp;
-    if (stepLimited and not firstPlotTimeReached) {
-      nextPlotAtStep = static_cast<double>(completedTimeSteps) + 1.0;
-    }
-    const bool failed           = tarch::hasNonCriticalAssertionBeenViolated();
-    const bool isBeforeTheEnd   = stepLimited ? completedTimeSteps < static_cast<unsigned long>(maxTimeSteps)
-                                              : (minStamp < minTerminal and maxStamp < maxTerminal);
-    const bool keepTimeStepping = isBeforeTheEnd and not failed;
+    const bool   failed               = tarch::hasNonCriticalAssertionBeenViolated();
+    const bool   isBeforeTheEnd       = stepLimited ? completedTimeSteps < static_cast<unsigned long>(maxTimeSteps)
+                                                    : (minStamp < minTerminal and maxStamp < maxTerminal);
+    const bool   keepTimeStepping     = isBeforeTheEnd and not failed;
 
-    Action action;
-    if (
-      stepLimited and stepPlotInterval > 0.0 and keepTimeStepping and firstPlotTimeReached
-      and static_cast<double>(completedTimeSteps) >= nextPlotAtStep
-    ) {
-      nextPlotAtStep += stepPlotInterval;
-      if (nextPlotAtStep <= static_cast<double>(completedTimeSteps)) {
-        if (isGlobalMaster) {
-          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step");
-        }
-        nextPlotAtStep = static_cast<double>(completedTimeSteps) + 1.0;
+    bool skipsSnapshots = false;
+    for (PlotTicker& ticker : tickers) {
+      ticker.due = false;
+      if (not keepTimeStepping or ticker.snapshots == 0) {
+        continue;
       }
-      justWroteSnapshot = true;
-      action            = Action::Plot;
-    } else if (
-      not stepLimited and snapshotInterval > 0.0 and keepTimeStepping
-      and (completedTimeSteps == 0 or completedPlots < snapshots - 1)
-      and (minStamp >= nextMinPlot or maxStamp >= nextMaxPlot)
-    ) {
-      // Stops one snapshot early, because the end of the run writes the last one.
-      nextMinPlot += snapshotInterval;
-      nextMaxPlot += snapshotInterval;
-      if (nextMinPlot < minStamp) {
-        if (isGlobalMaster) {
-          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step");
+      if (stepLimited) {
+        const auto step = static_cast<double>(completedTimeSteps);
+        if (not firstPlotTimeReached) {
+          ticker.nextPlotAtStep = step + 1.0;
+        } else if (step >= ticker.nextPlotAtStep) {
+          ticker.due = true;
+          ticker.nextPlotAtStep += static_cast<double>(maxTimeSteps) / ticker.snapshots;
+          if (ticker.nextPlotAtStep <= step) {
+            skipsSnapshots        = true;
+            ticker.nextPlotAtStep = step + 1.0;
+          }
         }
-        nextMinPlot = minStamp + snapshotInterval;
-      } else if (nextMaxPlot < maxStamp) {
-        if (isGlobalMaster) {
-          LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step");
+      } else if (
+        (completedTimeSteps == 0 or ticker.completedPlots < ticker.snapshots - 1)
+        and (minStamp >= ticker.nextMinPlot or maxStamp >= ticker.nextMaxPlot)
+      ) {
+        // Stops one snapshot early, because the end of the run writes the last one.
+        const double snapshotInterval = plotEnd / ticker.snapshots;
+        ticker.due                    = true;
+        ticker.nextMinPlot += snapshotInterval;
+        ticker.nextMaxPlot += snapshotInterval;
+        if (ticker.nextMinPlot < minStamp) {
+          skipsSnapshots     = true;
+          ticker.nextMinPlot = minStamp + snapshotInterval;
+        } else if (ticker.nextMaxPlot < maxStamp) {
+          skipsSnapshots     = true;
+          ticker.nextMaxPlot = maxStamp + snapshotInterval;
         }
-        nextMaxPlot = maxStamp + snapshotInterval;
+        ticker.nextMaxPlot = std::max(ticker.nextMaxPlot, ticker.nextMinPlot);
       }
-      nextMaxPlot       = std::max(nextMaxPlot, nextMinPlot);
-      justWroteSnapshot = true;
-      action            = Action::Plot;
-    } else if (keepTimeStepping) {
-      justWroteSnapshot = false;
-      action            = Action::TimeStep;
-    } else if (not justWroteSnapshot and snapshots > 0) {
-      justWroteSnapshot = true;
-      nextMinPlot       = std::numeric_limits<double>::max();
-      nextMaxPlot       = std::numeric_limits<double>::max();
-      nextPlotAtStep    = std::numeric_limits<double>::max();
-      action            = Action::Plot;
-    } else {
-      action = Action::Stop;
+    }
+    if (skipsSnapshots and isGlobalMaster) {
+      LOG_WARNING("Detected more snapshots than time steps. The run writes one snapshot per time step");
     }
 
-    if (action == Action::Stop) {
+    if (not keepTimeStepping and not justWroteSnapshot) {
+      for (PlotTicker& ticker : tickers) {
+        ticker.due = ticker.snapshots > 0;
+      }
+    }
+    justWroteSnapshot = volumes.due or faces.due or particles.due;
+
+    if (not keepTimeStepping and not justWroteSnapshot) {
       if (_callbacks.recordLastTimeStamp) {
         _callbacks.recordLastTimeStamp();
       }
@@ -1052,19 +1097,26 @@ exahype2::runner::Runner::runTimeLoop() {
       break;
     }
 
-    if (action == Action::Plot) {
-      double elapsedSeconds = 0.0;
-      {
-        SCOREP_USER_REGION(PhaseName::Plot, SCOREP_USER_REGION_TYPE_COMMON)
-        elapsedSeconds = runStep(Step::PlotSolution);
+    if (justWroteSnapshot) {
+      const bool isInitialPlot = completedTimeSteps == 0;
+      const auto plot          = [&](PlotTicker& ticker, const Step step) {
+        const double elapsedSeconds = runStep(step);
+        _plotMeasurement.setValue(elapsedSeconds);
+        // Counting the plot of the initial condition would drop one of the requested snapshots.
+        ticker.completedPlots += isInitialPlot ? 0 : 1;
+        logPlot(getPlotLabel(ticker, isInitialPlot), minStamp, elapsedSeconds);
+      };
+      if (volumes.due) {
+        SCOREP_USER_REGION(PhaseName::VolumePlot, SCOREP_USER_REGION_TYPE_COMMON)
+        plot(volumes, Step::PlotVolumes);
       }
-      _plotMeasurement.setValue(elapsedSeconds);
-      // Counting the plot of the initial condition would drop one of the requested snapshots.
-      if (completedTimeSteps == 0) {
-        logPlot(0, 0, _callbacks.getMinTimeStamp(), elapsedSeconds);
-      } else {
-        ++completedPlots;
-        logPlot(completedPlots, snapshots, _callbacks.getMinTimeStamp(), elapsedSeconds);
+      if (faces.due) {
+        SCOREP_USER_REGION(PhaseName::FacePlot, SCOREP_USER_REGION_TYPE_COMMON)
+        plot(faces, Step::PlotFaces);
+      }
+      if (particles.due) {
+        SCOREP_USER_REGION(PhaseName::ParticlePlot, SCOREP_USER_REGION_TYPE_COMMON)
+        plot(particles, Step::PlotParticles);
       }
       continue;
     }
@@ -1115,11 +1167,13 @@ exahype2::runner::Runner::reportSummary() {
   openSection(Section::Summary);
   exahype2::runner::writeGridSnapshot(_report);
 
-  static constexpr std::array<const char*, 6> StepOrder = {
+  static constexpr std::array<const char*, 8> StepOrder = {
     PhaseName::GridConstruction,
     PhaseName::AllocateMemory,
     PhaseName::GridInitialisation,
-    PhaseName::Plot,
+    PhaseName::VolumePlot,
+    PhaseName::FacePlot,
+    PhaseName::ParticlePlot,
     PhaseName::DynamicAMR,
     PhaseName::TimeStep
   };

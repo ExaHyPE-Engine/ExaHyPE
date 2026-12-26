@@ -100,17 +100,10 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::regrid(
 {%- endfor %}
 }
 
-/**
- * Writes a snapshot of the solver data and of every tracer set. Every rank calls this function at
- * the same time.
- */
-void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::plot(
-  const peano4::CellConnectivity& cellConnectivity,
-  const ::tarch::plotter::Format  format,
-  const std::string&              outputDirectory,
-  const RuntimeParameters&        parameters
+void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::plotParticles(
+  const ::tarch::plotter::Format format,
+  const std::string&             outputDirectory
 ) {
-  SolverFamily::plot(cellConnectivity, format, outputDirectory, parameters);
 {%- for tracer in TRACERS %}
   _{{tracer.NAME}}Plotter.plot(_{{tracer.NAME}}, getTimeStepping().getTimeStamp(), format, outputDirectory);
 {%- endfor %}

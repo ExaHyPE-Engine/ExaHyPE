@@ -3,6 +3,7 @@
 
 #include "exahype2/LevelJumps.h"
 #include "exahype2/fv/Kernels.h"
+#include "exahype2/terms/FacePredicate.h"
 #include "exahype2/terms/MaxEigenvalue.h"
 #include "exahype2/terms/MeasuredUnknowns.h"
 #include "tarch/Assertions.h"
@@ -19,14 +20,17 @@
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::Solver(
-  const double                              timeStepFactor,
-  std::string                               name,
-  std::vector<exahype2::plotter::DataField> plottedFields
+  const double                                     timeStepFactor,
+  const std::string&                               name,
+  const std::vector<exahype2::plotter::DataField>& plottedFields
 ) :
   _timeStepping{Derived::TimeSteppingRule, timeStepFactor, exahype2::TimeStepping::Stability::PhysicalEigenvalue},
-  _plotter(std::move(name), std::move(plottedFields)) {
+  _volumePlotter(name, plottedFields) {
   static_assert(exahype2::fv::ReconstructionScheme<typename Derived::Reconstruction>);
   static_assert(exahype2::fv::TimeSteppingScheme<typename Derived::TimeIntegration>);
+  if constexpr (exahype2::terms::HasFacePredicate<Derived>) {
+    _facePlotter.emplace(name + "-face", plottedFields);
+  }
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
@@ -215,27 +219,62 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   );
 }
 
-/**
- * Writes one snapshot of the solution. Every rank calls this at the same time. In a build with a
- * GPU backend the plot reads a copy of the solution in _solutionOnHost.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
-exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plot(
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotVolumes(
   const peano4::CellConnectivity&           cellConnectivity,
   const tarch::plotter::Format              format,
   const std::string&                        outputDirectory,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  _plotter.template plotVolumes<Derived::PatchSize, Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables>(
-    cellConnectivity,
-    cellConnectivity.getCells(),
-    std::as_const(_solution).download(_solutionOnHost),
-    _timeStepping.getTimeStamp(),
-    format,
-    outputDirectory
-  );
+  _volumePlotter
+    .template plotVolumes<Derived::PatchSize, Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables>(
+      cellConnectivity,
+      cellConnectivity.getCells(),
+      std::as_const(_solution).download(_solutionOnHost),
+      _timeStepping.getTimeStamp(),
+      format,
+      outputDirectory
+    );
+}
+
+template <typename Derived, typename StoragePrecision, typename ComputePrecision>
+template <typename RuntimeParameters>
+INLINE_METHOD void
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotFaces(
+  const peano4::CellConnectivity&           cellConnectivity,
+  const tarch::plotter::Format              format,
+  const std::string&                        outputDirectory,
+  [[maybe_unused]] const RuntimeParameters& parameters
+) {
+  if constexpr (exahype2::terms::HasFacePredicate<Derived>) {
+    ASSERTION(_facePlotter.has_value());
+    const exahype2::fv::InterpolateHaloHalves<Derived, StoragePrecision, ComputePrecision> interpolateHalo{
+      cellConnectivity.onDevice(),
+      _halo.getView()
+    };
+    // Fills the halves of the neighbours, which still store the values before the last time step.
+    _haloExchange.post();
+    applyBoundaryConditions(cellConnectivity, parameters);
+    exahype2::interpolateCoarseFaces(cellConnectivity, peano4::Adjacency::Local, interpolateHalo);
+    _haloExchange.wait();
+    exahype2::interpolateCoarseFaces(cellConnectivity, peano4::Adjacency::Remote, interpolateHalo);
+
+    _facePlotter
+      ->template plotFaces<Derived::PatchSize, FiniteVolumeScheme::HaloSize, FiniteVolumeScheme::NumberOfData>(
+        cellConnectivity,
+        std::as_const(_halo).download(_haloOnHost),
+        _timeStepping.getTimeStamp(),
+        format,
+        outputDirectory,
+        [&parameters](
+          const tarch::la::Vector<DIMENSIONS, double>& x,
+          const tarch::la::Vector<DIMENSIONS, double>& h,
+          const int                                    normal
+        ) { return Derived::plotsFace(x, h, normal, parameters); }
+      );
+  }
 }
 
 /**
@@ -251,6 +290,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::release() {
   _votes.release();
   _errorMeasurement.release();
   _solutionOnHost.release();
+  _haloOnHost.release();
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
@@ -299,16 +339,12 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getSolution()
   return _solution;
 }
 
-/**
- * Returns the bytes of the pools, the exchanges and the copy of the solution that a plot in a build
- * with a GPU backend reads.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::AllocatedBytes
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedBytes() const {
   return _solution.getAllocatedBytes() + _halo.getAllocatedBytes() + _haloExchange.getAllocatedBytes()
     + _migration.getAllocatedBytes() + _votes.getAllocatedBytes() + _errorMeasurement.getAllocatedBytes()
-    + _solutionOnHost.getAllocatedBytes();
+    + _solutionOnHost.getAllocatedBytes() + _haloOnHost.getAllocatedBytes();
 }
 
 /**

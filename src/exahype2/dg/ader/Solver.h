@@ -8,7 +8,7 @@
 #include "exahype2/dg/Solver.h"
 #include "exahype2/dg/ader/Corrector.h"
 #include "exahype2/dg/ader/Predictor.h"
-#include "exahype2/plotter/PatchPlotter.h"
+#include "exahype2/plotter/VolumePlotter.h"
 #include "exahype2/terms/BoundaryConditions.h"
 #include "exahype2/terms/InitialCondition.h"
 #include "exahype2/terms/RefinementCriterion.h"
@@ -120,7 +120,7 @@ public:
   );
 
   template <typename RuntimeParameters>
-  INLINE_METHOD void plot(
+  INLINE_METHOD void plotVolumes(
     const peano4::CellConnectivity& cellConnectivity,
     tarch::plotter::Format          format,
     const std::string&              outputDirectory,
