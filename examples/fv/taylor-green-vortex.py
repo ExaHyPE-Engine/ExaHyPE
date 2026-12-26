@@ -1,6 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
 import math
 
 from PDE import flux
@@ -10,20 +9,11 @@ import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=0.5)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=6)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -45,7 +35,7 @@ initial_conditions = """
 """
 
 analytical_solution = """
-  // The inviscid flux keeps the vortex steady up to compressibility effects.
+  // Repeats the initial condition, because the vortex without viscosity stays steady up to compressibility effects.
   constexpr double VelocityAmplitude = 1.0;
   constexpr double ReferencePressure = 100 / GAMMA;
 

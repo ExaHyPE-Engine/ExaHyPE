@@ -1,36 +1,23 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
     available_precisions = ["float", "double"]
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-pr", "--precision", choices=available_precisions, default="double"
     )
     parser.add_argument("-et", "--end-time", type=float, default=0.6)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
 args = parse_arguments()
 
-# A constant velocity field moves the tracers across the periodic boundaries on the
-# right and at the top.
 project = exahype2.Project(
     namespace=["examples", "exahype2", "fv"],
     project_name=".",
@@ -45,7 +32,9 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The periodic advection tracer test runs in 2D only")
+    raise ValueError(
+        f"Terminated because the periodic advection cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 initial_conditions = """
   Q[0] = 1.0;
@@ -98,16 +87,18 @@ tracers = project.add_tracer(
     },
 )
 
+# Starts close to the right and the upper boundary, because the tracers have to cross them during
+# the run.
 tracers.insert_by_coordinates([[0.9, 0.5, 0.0], [0.5, 0.9, 0.0], [0.7, 0.8, 0.0]])
 
-# The interpolation overwrites the tracer velocity u and v with the fluid velocity. An
-# explicit Euler step without forces moves each tracer with that velocity.
 fv_solver.trace(
     tracers,
     forces=exahype2.particles.Forces(
         interpolation_scheme=2,
         integration_scheme=1,
         force_method=0,
+        # Overwrites the velocity of each tracer with that of the fluid, because a tracer without
+        # forces would otherwise stay at rest.
         fields_to_interpolate="3,4",
     ),
 )

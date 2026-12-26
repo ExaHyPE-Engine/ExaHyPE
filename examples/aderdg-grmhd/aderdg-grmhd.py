@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 from GRMHD import flux
 from GRMHD import max_eigenvalue
 from GRMHD import ncp
@@ -13,23 +11,14 @@ available_scenarios = ["AlfvenWave", "MichelSphericalAccretion"]
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=None)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=6)
     parser.add_argument("-l", "--grid-levels", type=int, default=1)
     parser.add_argument(
         "-s", "--scenario", choices=available_scenarios, default="AlfvenWave"
     )
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -102,7 +91,10 @@ project = exahype2.Project(
 )
 
 if project.dimensions != dimensions:
-    raise ValueError(f"The scenario {args.scenario} runs in {dimensions}D only")
+    raise ValueError(
+        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. "
+        f"Pass --dimensions {dimensions}"
+    )
 
 solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

@@ -1,27 +1,20 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
+import random
 
 import exahype2
-
-"""
-This is a particle tracing simulation for circular bubble dynamics using the Euler equations.
-"""
 
 
 def generate_random_particles(
     file_path, num_particles=10, domain_min=0.1, domain_max=0.9
 ):
-    """
-    Generates a .dat file with random x- and y-positions,
-    rounding positions to two decimal places.
-    """
+    # Fixes the seed because two generations would otherwise give different simulations.
+    generator = random.Random(0)
     particles = []
-    import random
 
     for _ in range(num_particles):
-        x = round(random.uniform(domain_min, domain_max), 2)
-        y = round(random.uniform(domain_min, domain_max), 2)
+        x = round(generator.uniform(domain_min, domain_max), 2)
+        y = round(generator.uniform(domain_min, domain_max), 2)
         particles.append((x, y))
 
     particles.sort(key=lambda p: p[0])
@@ -31,7 +24,7 @@ def generate_random_particles(
             file.write(f"{x:.2f} {y:.2f}\n")
 
     print(
-        f"Generated {num_particles} particles in domain [{domain_min}, {domain_max}] and saved to {file_path}"
+        f"Generated {num_particles} particles in the domain [{domain_min}, {domain_max}] and wrote them to the file '{file_path}'"
     )
 
 
@@ -52,13 +45,7 @@ integration_schemes = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-interp",
         "--interpolation",
@@ -74,10 +61,7 @@ def parse_arguments():
     parser.add_argument("-et", "--end-time", type=float, default=1.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -97,7 +81,9 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The circular bubble tracer test runs in 2D only")
+    raise ValueError(
+        f"Terminated because the circular bubble cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 initial_conditions = """
   Q[Shortcuts::rho]  = 1.0;

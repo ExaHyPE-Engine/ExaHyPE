@@ -23,10 +23,21 @@ Pass these options to any ExaHyPE Python script:
 | Option | Effect |
 |---|---|
 | `--dimensions 3` | Generates the 3D variant |
-| `--build-mode Debug` | Links the `Debug` libraries. The other modes are `Asserts` and `Release` |
+| `--build-mode Debug` | Links the `Debug` libraries. The other modes are `Asserts` and `Release` (default) |
 | `--generate-only` | Writes the C++ code and skips the compilation |
 | `-j 8` | Compiles with eight jobs |
 | `--verbose` | Prints the debug messages of the generator |
+| `--help` | Prints all options of the script and exits |
+
+The examples and the applications add options of their own. You find these in nearly all of them:
+
+| Option | Effect |
+|---|---|
+| `--end-time 0.1` | Sets the default end time of the executable |
+| `--grid-levels 3` | Sets the default grid levels of the executable |
+| `--degrees-of-freedom 8` | Sets the volumes per axis of a patch, or the nodes per axis of a cell for a discontinuous Galerkin solver |
+
+To add options to a script of your own, see [The Project](../user-guide/project.md).
 
 ## Run
 
@@ -84,7 +95,7 @@ of your application.
 | `-h, --help` | Prints all options and exits |
 
 Add options of your own with `add_runtime_parameter` in the Python script. They show up in the same
-help text.
+help text, and your PDE terms read them as `parameters.<name>`.
 
 ### Debug Messages
 

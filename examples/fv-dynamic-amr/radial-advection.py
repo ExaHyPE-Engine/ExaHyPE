@@ -1,30 +1,19 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="Show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=0.4)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=2)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=4)
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 
@@ -62,7 +51,8 @@ flux = """
   F[Shortcuts::rho] = (radius > 0.0 ? radialOffset(normal) / radius : 0.0) * Q[Shortcuts::rho];
 """
 
-# The unit offset bounds the relative detail where the density is zero.
+# Adds one to the indicator, because the relative detail would otherwise become huge near the zero
+# background.
 refinement_criterion = """
   return ::exahype2::refineOnDetail(
     Q,

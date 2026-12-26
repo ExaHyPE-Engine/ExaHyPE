@@ -1,6 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
 import os
 import sys
 
@@ -24,13 +23,7 @@ scenario_factories = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=None)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
@@ -40,7 +33,7 @@ def parse_arguments():
         type=int,
         choices=(0, 1),
         default=0,
-        help="Polynomial type, 0 is Gauss-Legendre, 1 is Gauss-Lobatto",
+        help="Polynomial type, 0 for Gauss-Legendre and 1 for Gauss-Lobatto (default: 0)",
     )
     parser.add_argument(
         "-pr", "--precision", choices=available_precisions, default="fp64"
@@ -50,7 +43,7 @@ def parse_arguments():
         "--second-precision",
         choices=available_precisions,
         default="fp32",
-        help="Precision of the solver that owns the upper part of the domain",
+        help="Precision of the solver that owns the upper part of the domain (default: fp32)",
     )
     parser.add_argument(
         "-s",
@@ -58,10 +51,7 @@ def parse_arguments():
         choices=scenario_factories.keys(),
         default="SWERadialDamBreak",
     )
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -88,11 +78,12 @@ project = exahype2.Project(
 
 if project.dimensions != scenario._dimensions:
     raise ValueError(
-        f"The scenario {args.scenario} runs in {scenario._dimensions}D only"
+        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. "
+        f"Pass --dimensions {scenario._dimensions}"
     )
 
-# The plane between the two solvers is a cell boundary of the coarsest level and therefore of
-# every finer level.
+# Places the plane on a cell boundary of every grid level, because each cell belongs to exactly one
+# of the two solvers.
 interface_plane = (
     "(DomainOffset(0) + DomainSize(0) / peano4::sfc::ActiveCurve::SubdivisionFactor)"
 )

@@ -1,12 +1,6 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
-
-"""
-This is a particle tracing simulation for volcanic plume rise using the Euler equations.
-"""
 
 
 def generate_particles_in_plume(
@@ -19,15 +13,18 @@ def generate_particles_in_plume(
     y_max: float = 0.29,
     round_decimals: int = 6,
 ):
-    """
-    Generates a .dat file with particles on a uniform grid inside a rectangular plume.
-    """
     if num_x < 1 or num_y < 1:
-        raise ValueError("num_x and num_y must be >= 1")
+        raise ValueError(
+            f"Terminated because the plume has {num_x} x {num_y} particles. Pass at least one particle per axis"
+        )
     if x_min > x_max:
-        raise ValueError("x_min must be <= x_max")
+        raise ValueError(
+            f"Terminated because the left edge {x_min} of the plume lies right of its right edge {x_max}. Swap them"
+        )
     if y_min > y_max:
-        raise ValueError("y_min must be <= y_max")
+        raise ValueError(
+            f"Terminated because the lower edge {y_min} of the plume lies above its upper edge {y_max}. Swap them"
+        )
 
     if num_x == 1:
         x_values = [round((x_min + x_max) / 2.0, round_decimals)]
@@ -47,7 +44,9 @@ def generate_particles_in_plume(
                 file.write(f"{x:.{round_decimals}f} {y:.{round_decimals}f}\n")
 
     total = num_x * num_y
-    print(f"Generated {total} particles inside plume region and saved to {file_path}")
+    print(
+        f"Generated {total} particles in the plume and wrote them to the file '{file_path}'"
+    )
 
 
 interpolation_methods = {
@@ -67,13 +66,7 @@ integration_schemes = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-interp",
         "--interpolation",
@@ -86,10 +79,7 @@ def parse_arguments():
     parser.add_argument("-et", "--end-time", type=float, default=3.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -109,7 +99,9 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The volcanic plume tracer test runs in 2D only")
+    raise ValueError(
+        f"Terminated because the volcanic plume cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 initial_conditions = """
   const double plumeCentreX = DomainSize[0] * 0.5;
@@ -125,7 +117,7 @@ initial_conditions = """
                        (x(1) >= plumeBaseY) and
                        (x(1) <= plumeTopY);
 
-  // The hydrostatic pressure at x is P0 plus the weight of the fluid column above x.
+  // Adds the weight of the fluid above, because the resting ambient fluid would otherwise start to move.
   double localPressure = 0.0;
 
   if (inPlumeColumn) {

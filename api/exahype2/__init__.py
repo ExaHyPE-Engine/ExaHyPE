@@ -10,6 +10,7 @@ _LAZY_MODULES = {
 }
 
 _LAZY_ATTRIBUTES = {
+    "ArgumentParser": (".project", "ArgumentParser"),
     "log": (".log", "log"),
     "Main": (".main", "Main"),
     "Precision": (".precision", "Precision"),

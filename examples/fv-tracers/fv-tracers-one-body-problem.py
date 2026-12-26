@@ -1,14 +1,8 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 from pathlib import Path
 
 import exahype2
-
-"""
-This is a convergence test for time integration methods in particle tracing using orbital mechanics.
-"""
 
 interpolation_methods = {
     "None": 0,
@@ -27,13 +21,7 @@ integration_schemes = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument(
         "-interp",
         "--interpolation",
@@ -46,10 +34,7 @@ def parse_arguments():
     parser.add_argument("-et", "--end-time", type=float, default=2.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -69,7 +54,9 @@ project = exahype2.Project(
 )
 
 if project.dimensions != 2:
-    raise ValueError("The one-body tracer test runs in 2D only")
+    raise ValueError(
+        f"Terminated because the one-body problem cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 initial_conditions = """
   for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
@@ -94,7 +81,6 @@ max_eigenvalue = """
 """
 
 analytical_solution = """
-  // A circular orbit around a fixed central mass.
   constexpr double GravitationalParameter = 10.0; // G*M
 
   constexpr double CentreX = 1.5;

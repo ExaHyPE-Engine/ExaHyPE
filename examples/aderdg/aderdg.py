@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import scenarios
 
 import exahype2
@@ -34,13 +32,7 @@ scenario_factories = {
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=None)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=4)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
@@ -50,19 +42,13 @@ def parse_arguments():
     parser.add_argument(
         "-s", "--scenario", choices=scenario_factories.keys(), default=None
     )
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
 args = parse_arguments()
 
-if args.scenario is None and args.help:
-    scenario_name = "AdvectionLinear"
-    scenario = scenario_factories[scenario_name]()
-elif args.scenario is None:
+if args.scenario is None:
     while True:
         try:
             s = input(
@@ -98,7 +84,8 @@ project = exahype2.Project(
 
 if project.dimensions != scenario._dimensions:
     raise ValueError(
-        f"The scenario {scenario_name} runs in {scenario._dimensions}D only"
+        f"Terminated because the scenario {scenario_name} cannot run in {project.dimensions}D. "
+        f"Pass --dimensions {scenario._dimensions}"
     )
 
 equation = scenario._equation

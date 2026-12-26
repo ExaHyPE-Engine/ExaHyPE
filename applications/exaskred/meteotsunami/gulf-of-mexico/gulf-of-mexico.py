@@ -1,25 +1,14 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=100.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=7)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -46,11 +35,13 @@ project = exahype2.Project(
     max_grid_levels=args.grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The Gulf of Mexico meteotsunami application is two-dimensional")
+    raise ValueError(
+        f"Terminated because the Gulf of Mexico scenario cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",
-    order=max(1, args.degrees_of_freedom - 1),
+    order=args.degrees_of_freedom - 1,
     unknowns={"h": 1, "hu": project.dimensions, "b": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.6),

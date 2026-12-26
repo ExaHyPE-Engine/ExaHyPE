@@ -26,14 +26,12 @@ class LagrangeBasis:
 
     @abstractmethod
     def init_dictionary_with_default_parameters(self, dictionary):
-        assert False, "A DG basis must provide its default parameters"
+        assert False, "Expected a DG basis with default parameters"
 
 
 class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
-    """Computes reference operators from a subclass's quadrature.
-
-    The mass matrix is diagonal for Gauss-Legendre nodes and lumped for other bases.
-    """
+    """Takes the quadrature weights as the mass matrix, which is exact for Gauss-Legendre nodes and
+    lumped for Gauss-Lobatto nodes."""
 
     def __init__(self, polynomial_order):
         super().__init__(polynomial_order)
@@ -57,18 +55,18 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
 """
 
     MassMatrix1DDocumentation = r"""
-  Stores the reference mass diagonal as quadrature weights.
-  The diagonal is exact for Legendre nodes and lumped for Lobatto nodes.
+  Stores the quadrature weights as the diagonal of the reference mass matrix, which is exact for
+  Gauss-Legendre nodes and lumped for Gauss-Lobatto nodes.
 """
 
     StiffnessOperator1DDocumentation = r"""
-  Stores @f$ K_{ij} = w_j \, \partial_x \phi_i(x_j) @f$ over the unit interval.
-  Multiplication by nodal values of f gives @f$ \int_0^1 \partial_x \phi_i \, f \, dx @f$.
+  Stores @f$ K_{ij} = w_j \, \partial_x \phi_i(x_j) @f$ over the unit interval, so the product with
+  the nodal values of f gives @f$ \int_0^1 \partial_x \phi_i \, f \, dx @f$.
 """
 
     BasisFunctionValuesLeft1DDocumentation = r"""
-  Stores each Lagrange polynomial's value at x=0.
-  Reversing the array gives the values at x=1 for symmetric node sets.
+  Stores the value of each Lagrange polynomial at x=0 and, in reverse order, at x=1, because the
+  nodes mirror at the centre of the unit interval.
 """
 
     InversePicardOperator1DDocumentation = r"""
@@ -84,19 +82,15 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
         return list(self.quadrature_weights)
 
     def __average_with_negated_mirror_entries(self, operator):
-        """Returns the operator with every entry averaged with its negated mirror entry.
-
-        The nodes mirror at the centre of the unit interval and a derivative operator changes its
-        sign under that mirror. The average makes the two entries of a pair exact negatives and
-        the centre entry zero.
-        """
+        """Averages every entry with its negated mirror entry, because rounding would otherwise break
+        the antisymmetry of a derivative operator."""
         dofs_per_axis = self.dofs_per_axis
         quadrature_points = self.quadrature_points
         for node in range(dofs_per_axis):
             assert mp.almosteq(
                 quadrature_points[node] + quadrature_points[dofs_per_axis - 1 - node],
                 1,
-            ), "The nodes of a DG basis must mirror at the centre of the unit interval"
+            ), "Expected nodes that mirror at the centre of the unit interval"
         last = dofs_per_axis - 1
         return [
             [
@@ -197,12 +191,8 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
 
     @property
     def rounded_quadrature_points(self):
-        """Returns the quadrature points as doubles that mirror exactly at one half.
-
-        Every point at or above one half rounds to the nearest double. Its mirror point is one minus
-        that double without a rounding error. A point minus one half then is the exact negative of
-        its mirror point minus one half.
-        """
+        """Returns the quadrature points as doubles that mirror exactly at one half, because rounding
+        each point on its own would break the bitwise symmetry."""
         points = [float(point) for point in self.quadrature_points]
         last = len(points) - 1
         for node in range(len(points) // 2):
@@ -214,15 +204,14 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
     @property
     @abstractmethod
     def quadrature_points(self):
-        assert False, "A DG basis must provide its quadrature points"
+        assert False, "Expected a DG basis with quadrature points"
 
     @property
     @abstractmethod
     def quadrature_weights(self):
-        assert False, "A DG basis must provide its quadrature weights"
+        assert False, "Expected a DG basis with quadrature weights"
 
     def value1D(self, x, number):
-        """Returns the value of shape function ``number`` at x."""
         quadrature_points = self.quadrature_points
         numerator = 1.0
         for i in range(0, self.dofs_per_axis):
@@ -237,7 +226,6 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
         return numerator / denominator
 
     def derivative1D(self, x, number):
-        """Returns the derivative of shape function ``number`` at x."""
         quadrature_points = self.quadrature_points
         result = 0.0
         for j in range(0, self.dofs_per_axis):
@@ -255,8 +243,6 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
 
 
 class MultiprecisionLagrangeBasis(LagrangeBasisWithDiagonalMassMatrix):
-    """Computes the quadrature of the unit interval and sorts its points."""
-
     def __init__(self, number_of_points):
         super().__init__(number_of_points - 1)
         (
@@ -266,13 +252,13 @@ class MultiprecisionLagrangeBasis(LagrangeBasisWithDiagonalMassMatrix):
 
     @abstractmethod
     def _compute_quadrature_points_and_weights(self, number_of_points):
-        """Computes quadrature points and weights over the unit interval."""
         raise NotImplementedError
 
     def _transform_and_sort_points_and_weights(
         self, quadrature_points, quadrature_weights
     ):
-        """Maps quadrature data from [-1, 1] to [0, 1] and sorts it by ascending point."""
+        """Maps the points and the weights to the unit interval, because the quadrature rules of SymPy
+        cover the interval from -1 to 1."""
         points_and_weights = []
         for point, weight in zip(quadrature_points, quadrature_weights):
             transformed_point = (mp.mpf(point) + mp.mpf(1.0)) / mp.mpf(2.0)
@@ -307,6 +293,11 @@ class GaussLegendreBasis(MultiprecisionLagrangeBasis):
 
 class GaussLobattoBasis(MultiprecisionLagrangeBasis):
     def _compute_quadrature_points_and_weights(self, number_of_points):
+        if number_of_points < 2:
+            raise ValueError(
+                "Terminated because the Gauss-Lobatto quadrature needs at least 2 points per axis "
+                f"(got {number_of_points}). Set the order to 1 or higher"
+            )
         quadrature_points, quadrature_weights = gauss_lobatto(
             number_of_points, PREC_DIGITS
         )

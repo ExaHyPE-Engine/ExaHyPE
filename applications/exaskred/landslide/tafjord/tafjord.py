@@ -1,19 +1,12 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
 import math
 
 import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=80.0)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=8)
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
@@ -23,47 +16,43 @@ def parse_arguments():
         "--friction",
         type=float,
         default=200.0,
-        help="Voellmy-Salm turbulent friction length",
+        help="Turbulent friction length of the Voellmy-Salm model (default: 200.0)",
     )
     parser.add_argument(
         "--water-friction-drag-coefficient",
         type=float,
         default=0.0,
-        help="Kim et al. (2019) free-surface friction drag coefficient",
+        help="Free-surface friction drag coefficient of Kim et al. (2019) (default: 0.0)",
     )
     parser.add_argument(
         "--water-pressure-drag-coefficient",
         type=float,
         default=0.0,
-        help="Kim et al. (2019) pressure drag coefficient",
+        help="Pressure drag coefficient of Kim et al. (2019) (default: 0.0)",
     )
     parser.add_argument(
         "--fjord-system",
         action="store_true",
-        help="Simulate the fjord system on the 5 m elevation model in UTM zone 33N",
+        help="Simulates the fjord system on the 5 m elevation model in UTM zone 33N",
     )
-    args, _ = parser.parse_known_args()
+    args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
-    # The refinement criterion refines the slide region of the fjord system to the maximum level.
+    # Refines only the slide of the fjord system, because its domain is much larger.
     default_levels = (3, 6) if args.fjord_system else (3, 3)
     if args.min_grid_levels is None:
         args.min_grid_levels = default_levels[0]
     if args.max_grid_levels is None:
         args.max_grid_levels = default_levels[1]
-    if args.help:
-        parser.print_help()
-        print()
     return args
 
 
 args = parse_arguments()
-dg_order = max(1, args.degrees_of_freedom - 1)
+dg_order = args.degrees_of_freedom - 1
 
-# Every sampler maps the interval from its offset to its offset plus size onto the coordinate range
-# of its file. The offsets and sizes below equal these ranges. The samplers read every file in the
-# coordinates of the domain.
+# Repeats the coordinate range of each file, because any other size or offset would stretch or shift
+# its data.
 if args.fjord_system:
     domain_offset = [73987.5, 6905517.5]
     domain_size = [37295.0, 39275.0]
@@ -101,7 +90,9 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 if project.dimensions != 2:
-    raise ValueError("The Tafjord landslide application is two-dimensional")
+    raise ValueError(
+        f"Terminated because the Tafjord scenario cannot run in {project.dimensions}D. Pass --dimensions 2"
+    )
 
 aderdg_solver = exahype2.dg.ader.Solver(
     name="ADERDGSolver",

@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-import argparse
-
 from PDE import flux
 from PDE import max_eigenvalue
 
@@ -9,20 +7,11 @@ import exahype2
 
 
 def parse_arguments():
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument(
-        "-h",
-        "--help",
-        action="store_true",
-        help="show this help message and continue with project help",
-    )
+    parser = exahype2.ArgumentParser()
     parser.add_argument("-et", "--end-time", type=float, default=0.5)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
     parser.add_argument("-l", "--grid-levels", type=int, default=6)
-    args, _ = parser.parse_known_args()
-    if args.help:
-        parser.print_help()
-        print()
+    args = parser.parse_args()
     return args
 
 
@@ -39,13 +28,12 @@ initial_conditions = """
 
   const tarch::la::Vector<DIMENSIONS, double> momenta(1.0 * Q[Shortcuts::rho]);
 
-  // The energy keeps the pressure constant over the domain.
+  // Keeps the pressure constant, because a pressure gradient would deform the bell.
   Q[Shortcuts::rhoE] = PRESSURE / (GAMMA - 1.0) + 0.5 * (momenta * momenta) / Q[Shortcuts::rho];
 """
 
 analytical_solution = """
-  // The initial condition moves unchanged with velocity 1 along every axis. The solution at x
-  // is the initial value at x - t, wrapped into the periodic domain.
+  // Wraps the position into the periodic domain, because the bell leaves on one side and returns on the other.
 #if DIMENSIONS == 2
   tarch::la::Vector<DIMENSIONS, double> pos = { (x[0] - t) + (int)(t + .5 - x[0]),
                                                 (x[1] - t) + (int)(t + .5 - x[1]) };
@@ -64,7 +52,7 @@ analytical_solution = """
 
   const tarch::la::Vector<DIMENSIONS, double> momenta(1.0 * solution[Shortcuts::rho]);
 
-  // The energy keeps the pressure constant over the domain.
+  // Keeps the pressure constant, because a pressure gradient would deform the bell.
   solution[Shortcuts::rhoE] = PRESSURE / (GAMMA - 1.0) + 0.5 * (momenta * momenta) / solution[Shortcuts::rho];
 """
 
