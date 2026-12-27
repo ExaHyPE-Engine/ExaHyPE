@@ -8,29 +8,63 @@
 
 TARGET_DECLARE
 /**
- * Writes the indices of the point sources inside the closed cell into pointSourceIndices and
- * returns their count. A source on a face of two cells counts for both cells.
+ * Returns the position on a lattice that is finer than every grid level, because a rounding error would otherwise move
+ * a point source off the domain boundary and lose half of it.
  */
+template <typename Derived, typename ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD double
+exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::getLatticePosition(
+  const double position,
+  const double domainOffset,
+  const double domainSize
+) {
+  ASSERTION(domainSize > 0.0, domainSize);
+  return std::floor((position - domainOffset) * (LatticeCellsPerAxis / domainSize) + 0.5);
+}
+
 template <typename Derived, typename ComputePrecision>
 template <int NumberOfPointSources>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::selectPointSources(
   int (&pointSourceIndices)[NumberOfPointSources],
+  double (&pointSourceFractions)[NumberOfPointSources],
   const double* NOALIAS const                  pointSourceLocations,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellSize
+  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize
 ) {
+  double lower[DIMENSIONS];
+  double upper[DIMENSIONS];
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    ASSERTION(cellSize(axis) > 0.0, cellSize, axis);
+    lower[axis] = getLatticePosition(cellCentre(axis) - 0.5 * cellSize(axis), domainOffset(axis), domainSize(axis));
+    upper[axis] = getLatticePosition(cellCentre(axis) + 0.5 * cellSize(axis), domainOffset(axis), domainSize(axis));
+  }
+
   int count = 0;
   for (int pointSource = 0; pointSource < NumberOfPointSources; pointSource++) {
     const double* const location = pointSourceLocations + static_cast<std::ptrdiff_t>(pointSource) * DIMENSIONS;
-    bool                isInside = true;
+    double              fraction = 1.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      ASSERTION(cellSize(axis) > 0.0, cellSize, axis);
-      isInside = isInside and cellCentre(axis) - 0.5 * cellSize(axis) <= location[axis]
-        and location[axis] <= cellCentre(axis) + 0.5 * cellSize(axis);
+      const bool   isPeriodic = ((PeriodicAxes >> axis) & 1) != 0;
+      const double source     = getLatticePosition(location[axis], domainOffset(axis), domainSize(axis));
+      // Splits the source into halves on both sides of its position, so that the two cells beside a face get one each.
+      double below = source - 0.5;
+      double above = source + 0.5;
+      // Moves the half outside the domain to the other end of a periodic axis or back in front of a wall, because no
+      // cell would inject it otherwise.
+      if (source == 0.0) {
+        below = isPeriodic ? LatticeCellsPerAxis - 0.5 : above;
+      } else if (source == LatticeCellsPerAxis) {
+        above = isPeriodic ? 0.5 : below;
+      }
+      fraction *= (below > lower[axis] and below < upper[axis] ? 0.5 : 0.0)
+        + (above > lower[axis] and above < upper[axis] ? 0.5 : 0.0);
     }
-    if (isInside) {
-      pointSourceIndices[count] = pointSource;
+    if (fraction > 0.0) {
+      pointSourceIndices[count]   = pointSource;
+      pointSourceFractions[count] = fraction;
       count++;
     }
   }
@@ -52,6 +86,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
   const StoragePrecision* NOALIAS const        cellState,
   ComputePrecision* NOALIAS const              scratch,
   [[maybe_unused]] const int* NOALIAS const    pointSourceIndices,
+  [[maybe_unused]] const double* NOALIAS const pointSourceFractions,
   [[maybe_unused]] const int                   numberOfPointSources,
   [[maybe_unused]] const double* NOALIAS const pointSourceLocations,
   const Tables&                                tables,
@@ -84,6 +119,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
           pointSourceValues,
           state,
           pointSourceIndices,
+          pointSourceFractions,
           numberOfPointSources,
           pointSourceLocations,
           tables.quadraturePoints,
@@ -284,17 +320,13 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::initialiseState(
   }
 }
 
-/**
- * Overwrites pointSourceValues with the forces of the listed point sources at every node,
- * projected onto the basis and divided by the node's quadrature weight and the cell volume. The
- * time samples lie at the quadrature points of the time step.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSources(
   ComputePrecision* NOALIAS const                        pointSourceValues,
   const ComputePrecision* NOALIAS const                  state,
   const int* NOALIAS const                               pointSourceIndices,
+  const double* NOALIAS const                            pointSourceFractions,
   const int                                              numberOfPointSources,
   const double* NOALIAS const                            pointSourceLocations,
   const ComputePrecision* NOALIAS const                  quadraturePoints,
@@ -369,11 +401,14 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
         const double* const location = pointSourceLocations + static_cast<std::ptrdiff_t>(pointSource) * DIMENSIONS;
         double              basisValues[DIMENSIONS];
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          basisValues[axis] = exahype2::dg::getLagrangeBasisFunction1D<NodesPerAxis>(
-            quadraturePoints,
-            index(axis),
-            (location[axis] - cellCentre(axis)) * static_cast<double>(inverseCellSize(axis))
-          );
+          double offsetFromCentre = (location[axis] - cellCentre(axis)) * static_cast<double>(inverseCellSize(axis));
+          if (((PeriodicAxes >> axis) & 1) != 0 and std::abs(offsetFromCentre) > 1.0) {
+            // Moves a source from the other end of a periodic axis onto the boundary face of this cell, because the
+            // source selection lists it for the cells at both ends.
+            offsetFromCentre = std::copysign(0.5, -offsetFromCentre);
+          }
+          basisValues[axis] =
+            exahype2::dg::getLagrangeBasisFunction1D<NodesPerAxis>(quadraturePoints, index(axis), offsetFromCentre);
         }
 #if DIMENSIONS == 2
         const double spread = basisValues[0] * basisValues[1];
@@ -381,7 +416,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
         const double spread = tarch::la::productInOrderOfMagnitude(basisValues[0], basisValues[1], basisValues[2]);
 #endif
         const auto update = static_cast<ComputePrecision>(
-          static_cast<TimePrecision>(spread) * static_cast<TimePrecision>(inverseCellQuadratureWeights[cellNode])
+          static_cast<TimePrecision>(pointSourceFractions[entry] * spread)
+          * static_cast<TimePrecision>(inverseCellQuadratureWeights[cellNode])
           * static_cast<TimePrecision>(inverseCellVolume)
         );
 
@@ -645,9 +681,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeD
 }
 
 /**
- * Adds the order-th time derivative of the point sources at the start of the step to the next
- * Taylor coefficient, taken from the polynomial through the time samples. A step of size zero
- * adds order zero only.
+ * Adds a higher time derivative of the point sources for every further Taylor coefficient, because the same source
+ * value at every order makes the error larger than necessary.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -669,6 +704,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDe
   ASSERTION(timeStepSize >= 0.0, timeStepSize);
 
   if (order > 0 and timeStepSize <= 0.0) {
+    // Skips the higher derivatives, because they divide by the time step size.
     return;
   }
 
@@ -727,8 +763,8 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::accumulateTimeAv
 }
 
 /**
- * Subtracts the time integral of the point sources, split evenly over the axes, from the
- * time-averaged flux. The volume integral subtracts the flux and thus adds the integral to the solution.
+ * Subtracts the point sources from the flux, because the volume integral subtracts the flux and would otherwise inject
+ * them with the wrong sign.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void

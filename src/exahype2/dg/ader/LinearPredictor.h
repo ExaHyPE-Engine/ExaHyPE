@@ -11,6 +11,7 @@
 #include "exahype2/terms/PointSource.h"
 #include "exahype2/terms/RiemannSolver.h"
 #include "exahype2/terms/SourceTerm.h"
+#include "peano4/CellConnectivity.h"
 #include "peano4/Constants.h"
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/CompileTarget.h"
@@ -38,7 +39,7 @@ public:
   static constexpr bool EvaluateSource             = exahype2::terms::HasSourceTerm<Derived, ComputePrecision>;
   static constexpr bool EvaluateMaterialParameters = exahype2::terms::HasMaterialParameters<Derived, ComputePrecision>;
   static constexpr bool EvaluatePointSources       = exahype2::terms::HasPointSource<Derived, ComputePrecision>;
-  // Point sources enter through the time-averaged flux.
+  // Includes the point sources, because the volume integral reads them from the flux.
   static constexpr bool AccumulatesFlux   = EvaluateFlux or EvaluateNonconservativeProduct or EvaluatePointSources;
   static constexpr bool AccumulatesSource = EvaluateSource;
   // A Riemann solver of Derived or of a coupling partner reads the face fluxes of the predictor.
@@ -64,9 +65,12 @@ public:
   template <int NumberOfPointSources>
   static INLINE_METHOD GPU_CALLABLE_METHOD int selectPointSources(
     int (&pointSourceIndices)[NumberOfPointSources],
+    double (&pointSourceFractions)[NumberOfPointSources],
     const double* NOALIAS                        pointSourceLocations,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-    const tarch::la::Vector<DIMENSIONS, double>& cellSize
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+    const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize
   );
 
   template <typename StoragePrecision>
@@ -76,6 +80,7 @@ public:
     const StoragePrecision* NOALIAS              cellState,
     ComputePrecision* NOALIAS                    scratch,
     const int* NOALIAS                           pointSourceIndices,
+    const double* NOALIAS                        pointSourceFractions,
     int                                          numberOfPointSources,
     const double* NOALIAS                        pointSourceLocations,
     const Tables&                                tables,
@@ -88,6 +93,30 @@ public:
   );
 
 private:
+  static constexpr double LatticeCellsPerAxis = [] {
+    double cells = 1.0;
+    while (cells * peano4::SubdivisionFactor <= std::numeric_limits<int>::max()) {
+      cells *= peano4::SubdivisionFactor;
+    }
+    return cells;
+  }();
+
+  // Packs the periodic axes into one integer, because device code reads a constant, whereas the bitset of the solver
+  // stays on the host.
+  static constexpr int PeriodicAxes = [] {
+    int axes = 0;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      axes |= static_cast<int>(Derived::PeriodicBoundaries[axis]) << axis;
+    }
+    return axes;
+  }();
+
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getLatticePosition(
+    double position,
+    double domainOffset,
+    double domainSize
+  );
+
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void initialiseState(
     ComputePrecision* NOALIAS              state,
@@ -99,6 +128,7 @@ private:
     ComputePrecision* NOALIAS                              pointSourceValues,
     const ComputePrecision* NOALIAS                        state,
     const int* NOALIAS                                     pointSourceIndices,
+    const double* NOALIAS                                  pointSourceFractions,
     int                                                    numberOfPointSources,
     const double* NOALIAS                                  pointSourceLocations,
     const ComputePrecision* NOALIAS                        quadraturePoints,

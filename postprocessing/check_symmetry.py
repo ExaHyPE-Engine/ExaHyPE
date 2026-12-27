@@ -112,6 +112,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Scalar fields that form one geometric vector together, written as FIELD,FIELD or "
         "FIELD,FIELD,FIELD",
     )
+    parser.add_argument(
+        "--antisymmetric-fields",
+        nargs="+",
+        default=[],
+        help="Fields that change their sign in every checked mirror, such as the velocity and the "
+        "stress of a shear source (default: none)",
+    )
     return parser
 
 
@@ -228,6 +235,20 @@ def cell_geometry(snapshot: MeshSnapshot) -> tuple[np.ndarray, np.ndarray, np.nd
     return corners, centres, sizes
 
 
+def sort_nodes_by_position(
+    cells: np.ndarray, corners: np.ndarray, centres: np.ndarray, sizes: np.ndarray
+) -> np.ndarray:
+    # Quantises the offsets well below the node spacing, so two nodes of a cell never share a sort
+    # key.
+    key = np.zeros(cells.shape, dtype=np.int64)
+    for axis in range(centres.shape[1]):
+        offsets = corners[..., axis] - centres[:, None, axis]
+        key = 1000 * key + np.round(64.0 * offsets / sizes[:, None, axis]).astype(
+            np.int64
+        )
+    return np.take_along_axis(cells, np.argsort(key, axis=1), axis=1)
+
+
 def regroup_fields(
     snapshot: MeshSnapshot, vector_parts: list[str], vector_groups: list[str]
 ) -> MeshSnapshot:
@@ -290,13 +311,13 @@ def check_snapshot(
     tensor_fields: list[str] | None = None,
     scalar_fields: list[str] | None = None,
     symmetric_tensor_fields: dict[str, tuple[str, ...]] | None = None,
+    antisymmetric_fields: Collection[str] = (),
 ) -> str | None:
     """Returns None if the snapshot is symmetric under the mirror, else a message.
 
     The symmetric tensor fields map each field to the names of its components.
     """
     corners, centres, sizes = cell_geometry(snapshot)
-    dimension = centres.shape[1]
     mirrored_centres = mirror_transform(centres, centre, mirror)
 
     mirrored_sizes = sizes.copy()
@@ -321,48 +342,48 @@ def check_snapshot(
     ):
         return "The mesh topology is not symmetric"
 
-    def per_cell_values(name: str, transformed: bool) -> np.ndarray:
+    nodes = sort_nodes_by_position(snapshot.cells, corners, centres, sizes)[partners]
+    mirrored_nodes = sort_nodes_by_position(
+        snapshot.cells,
+        mirror_transform(corners, centre, mirror),
+        mirrored_centres,
+        mirrored_sizes,
+    )
+    num_points = len(snapshot.points)
+    nodes, mirrored_nodes = np.divmod(
+        np.unique(nodes * num_points + mirrored_nodes), num_points
+    )
+
+    deviations = []
+    for name in snapshot.variables:
+        if name in skip_fields:
+            continue
         values, centering = snapshot.field(name)
         values = np.asarray(values, dtype=np.float64)
-        if transformed:
-            components = values.shape[-1] if values.ndim > 1 else 1
-            kind = field_kind(
-                name,
-                components,
-                vector_fields or [],
-                tensor_fields or [],
-                scalar_fields or [],
-                symmetric_tensor_fields,
-            )
-            values = mirror_values(
-                values,
-                mirror,
-                kind,
-                (symmetric_tensor_fields or {}).get(name, SYMMETRIC_TENSOR_COMPONENTS),
-            )
-        if centering == "cell":
-            return values.reshape(len(centres), -1)
-        # Nodal values sort by the offsets of their nodes from the cell centre. The quantisation of
-        # the offsets lies well below the node spacing.
-        base = mirrored_centres if transformed else centres
-        offsets = (
-            mirror_transform(corners, centre, mirror) if transformed else corners
-        ) - base[:, None, :]
-        quantised = np.round(64.0 * offsets / sizes[:, None, :]).astype(np.int64)
-        node_ordering_key = sum(
-            quantised[:, :, d] * (1000 ** (dimension - 1 - d)) for d in range(dimension)
+        kind = field_kind(
+            name,
+            values.shape[-1] if values.ndim > 1 else 1,
+            vector_fields or [],
+            tensor_fields or [],
+            scalar_fields or [],
+            symmetric_tensor_fields,
         )
-        rows = np.arange(len(centres))[:, None]
-        return values[snapshot.cells][
-            rows, np.argsort(node_ordering_key, axis=1)
-        ].reshape(len(centres), -1)
-
-    names = [name for name in snapshot.variables if name not in skip_fields]
-    original = np.column_stack([per_cell_values(name, False) for name in names])
-    mirrored = np.column_stack([per_cell_values(name, True) for name in names])
-    if not np.allclose(original[partners], mirrored, rtol=rtol, atol=atol):
-        worst = float(np.abs(original[partners] - mirrored).max())
-        return f"The field values break the symmetry (worst deviation {worst:.6e})"
+        mirrored = mirror_values(
+            values,
+            mirror,
+            kind,
+            (symmetric_tensor_fields or {}).get(name, SYMMETRIC_TENSOR_COMPONENTS),
+        )
+        if name in antisymmetric_fields:
+            mirrored = -mirrored
+        if centering == "node":
+            values, mirrored = values[nodes], mirrored[mirrored_nodes]
+        else:
+            values = values[partners]
+        if not np.allclose(values, mirrored, rtol=rtol, atol=atol):
+            deviations.append(np.abs(values - mirrored).max())
+    if deviations:
+        return f"The field values break the symmetry (worst deviation {np.max(deviations):.6e})"
     return None
 
 
@@ -408,6 +429,7 @@ def main(argv: list[str] | None = None) -> None:
                 args.tensor_fields,
                 args.scalar_fields,
                 tensor_components,
+                args.antisymmetric_fields,
             )
             if message is not None:
                 failed = True
