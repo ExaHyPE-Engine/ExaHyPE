@@ -25,9 +25,10 @@ TARGET_DECLARE
 struct exahype2::dg::ader::unittests::StubLayout {
   using RuntimeParameters = exahype2::dg::ader::unittests::RuntimeParameters;
 
-  static constexpr int DGOrder                    = 2;
-  static constexpr int NumberOfUnknowns           = 2;
-  static constexpr int NumberOfAuxiliaryVariables = 1;
+  static constexpr int  DGOrder                    = 2;
+  static constexpr int  NumberOfUnknowns           = 2;
+  static constexpr int  NumberOfAuxiliaryVariables = 1;
+  static constexpr bool PeriodicBoundaries[DIMENSIONS]{};
 };
 TARGET_DECLARE_END
 

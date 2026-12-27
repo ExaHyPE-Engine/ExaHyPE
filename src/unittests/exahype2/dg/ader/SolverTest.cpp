@@ -31,6 +31,8 @@
 #include "unittests/peano4/TestGrids.h"
 #include "unittests/tarch/accelerator/ChunkedMemoryPoolTestData.h"
 
+#include <mpi.h>
+
 namespace {
   TARGET_DECLARE
   constexpr int    SubdivisionFactor  = peano4::SubdivisionFactor;
@@ -401,10 +403,6 @@ namespace {
     double _planePosition{0.0};
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms, a fixed time step rule and a linear predictor.
-   * The Riemann solver of ExaHyPE reads its face states only. Its predictor writes face states only.
-   */
   struct LinearFixedRuleADERDGSolver final
     : exahype2::dg::ader::Solver<LinearFixedRuleADERDGSolver, double, double, void>,
       LinearTerms {
@@ -431,6 +429,126 @@ namespace {
       const auto values = static_cast<std::size_t>(_faceFluxes.getCapacity())
         * static_cast<std::size_t>(_faceFluxes.getPaddedChunkSize());
       tarch::accelerator::unittests::setChunksOf(_faceFluxes, std::vector<double>(values, value));
+    }
+  };
+
+  // Mixes rounded and exact face positions, because a source can get lost on the former and enter twice on the latter.
+  constexpr double getOffsetOfPointSourceDomain(const int axis) { return axis == 0 ? -2.025 : axis - 2.0; }
+
+  constexpr double getWidthOfPointSourceDomain(const int axis) { return axis == 0 ? 12.15 : CellsPerAxis; }
+
+  tarch::la::Vector<DIMENSIONS, double> getPointSourceLocation(const int pointSource) {
+    const int        refinedCellsPerAxis = peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre();
+    const double     firstRefined        = CellsPerAxis / 2 - refinedCellsPerAxis / 2;
+    constexpr double FineWidth           = 1.0 / SubdivisionFactor;
+    const double     coarseCells[][3]    = {
+      {0.5, 0.5, 0.5},                                                                // Centre of a coarse cell
+      {1.0, 0.5, 0.5},                                                                // Coarse face
+      {1.0, 1.0, 1.0},                                                                // Coarse corner
+      {0.0, 0.5, 0.5},                                                                // Lower domain boundary
+      {CellsPerAxis, CellsPerAxis, CellsPerAxis},                                     // Upper domain corner
+      {firstRefined, firstRefined + 0.5 * FineWidth, firstRefined + 0.5 * FineWidth}, // Fine face of a level jump
+      {firstRefined, firstRefined + FineWidth, firstRefined + FineWidth},             // Fine corner of a level jump
+      {firstRefined, firstRefined, firstRefined},                                     // Corner of the refined block
+    };
+    tarch::la::Vector<DIMENSIONS, double> location;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      const double coarseWidth = getWidthOfPointSourceDomain(axis) / CellsPerAxis;
+      location(axis)           = getOffsetOfPointSourceDomain(axis) + coarseCells[pointSource][axis] * coarseWidth;
+    }
+    return location;
+  }
+
+  template <bool IsPeriodicAlongAxisZero>
+  struct PointSourceADERDGSolver final
+    : exahype2::dg::ader::Solver<PointSourceADERDGSolver<IsPeriodicAlongAxisZero>, double, double, void>,
+      LinearTerms {
+    static constexpr int  DGOrder                    = ::Order;
+    static constexpr int  NumberOfPointSources       = 8;
+    static constexpr int  NumberOfUnknowns           = NumberOfPointSources;
+    static constexpr int  NumberOfAuxiliaryVariables = 0;
+    static constexpr bool IsLinear                   = true;
+
+    static constexpr std::bitset<DIMENSIONS>      PeriodicBoundaries{IsPeriodicAlongAxisZero};
+    static constexpr exahype2::TimeStepping::Rule TimeSteppingRule = exahype2::TimeStepping::Rule::Fixed;
+
+    template <typename Precision>
+    using Quadrature = QuadratureTables<Precision, 0>;
+    template <typename Precision>
+    using DGMatrices = DGMatrixTables<Precision, 0>;
+
+    PointSourceADERDGSolver() :
+      exahype2::dg::ader::Solver<PointSourceADERDGSolver, double, double, void>(
+        TimeStepFactor,
+        "PointSourceADERDGSolver",
+        {{"q", NumberOfUnknowns}}
+      ) {}
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void initialCondition(
+      double* const                                                 Q,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
+      [[maybe_unused]] const RuntimeParameters&                     parameters
+    ) {
+      for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+        Q[unknown] = 0.0;
+      }
+    }
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void boundaryConditions(
+      const double* const                                           inside,
+      double* const                                                 outside,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
+      [[maybe_unused]] const double                                 t,
+      [[maybe_unused]] const int                                    normal,
+      [[maybe_unused]] const RuntimeParameters&                     parameters
+    ) {
+      for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+        outside[unknown] = inside[unknown];
+      }
+    }
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
+      [[maybe_unused]] const double* const                          Q,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
+      [[maybe_unused]] const double                                 t,
+      [[maybe_unused]] const double                                 dt,
+      [[maybe_unused]] const int                                    normal,
+      double* const                                                 F,
+      [[maybe_unused]] const RuntimeParameters&                     parameters
+    ) {
+      for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+        F[unknown] = 0.0;
+      }
+    }
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void pointSource(
+      [[maybe_unused]] const double* const      Q,
+      [[maybe_unused]] const double* const      x,
+      [[maybe_unused]] const double             t,
+      [[maybe_unused]] const double             dt,
+      double* const                             forceVector,
+      const int                                 n,
+      [[maybe_unused]] const RuntimeParameters& parameters
+    ) {
+      // Gives every source its own unknown, because one unknown for all would hide which source enters too often.
+      for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+        forceVector[unknown] = unknown == n ? 1.0 : 0.0;
+      }
+    }
+
+    static void initPointSourceLocations(
+      double                                    location[NumberOfPointSources][DIMENSIONS],
+      [[maybe_unused]] const RuntimeParameters& parameters
+    ) {
+      for (int pointSource = 0; pointSource < NumberOfPointSources; pointSource++) {
+        const auto position = getPointSourceLocation(pointSource);
+        for (int axis = 0; axis < DIMENSIONS; axis++) {
+          location[pointSource][axis] = position(axis);
+        }
+      }
     }
   };
 
@@ -636,12 +754,12 @@ namespace {
       + cellConnectivity.getCells(peano4::Adjacency::Remote, level).size;
   }
 
-  exahype2::Limits getLimitsOfTheDomain() {
+  exahype2::Limits getLimitsOfTheDomain(const double domainWidth = 1.0) {
     exahype2::Limits limits;
     limits.terminalTime           = 1.0;
     limits.minAdmissiblePatchSize = 0.0;
-    limits.maxAdmissiblePatchSize = 1.0;
-    limits.maxAdmissibleMeshWidth = CoarseWidth;
+    limits.maxAdmissiblePatchSize = domainWidth;
+    limits.maxAdmissibleMeshWidth = domainWidth / CellsPerAxis;
     return limits;
   }
 
@@ -688,6 +806,80 @@ namespace {
       tarch::accelerator::Sum<int>{mismatches}
     );
     return mismatches;
+  }
+
+  TARGET_DECLARE
+  constexpr double IntegerStepsPerUnit = 0x1p48;
+
+  template <typename Pool>
+  struct IntegrateUnknownOverCell final {
+    peano4::CellConnectivity cellConnectivity{};
+    typename Pool::ConstView solution{};
+    const double*            quadratureWeightsInCell{nullptr};
+    int                      unknown{0};
+    int                      valuesPerNode{1};
+    double                   upperLimit{0.0};
+
+    INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int entry, std::int64_t& accumulator) const {
+      const int cell = cellConnectivity.getCells()[entry];
+      if (cellConnectivity.getCellCentre(cell, 0) < upperLimit) {
+        const double* const values   = solution.getChunk(cell);
+        double              integral = 0.0;
+        for (int node = 0; node < NodesInCell; node++) {
+          integral += quadratureWeightsInCell[node] * values[node * valuesPerNode + unknown];
+        }
+        for (int axis = 0; axis < DIMENSIONS; axis++) {
+          integral *= cellConnectivity.getCellWidth(cell, axis);
+        }
+        // Rounds the integral of the cell to an integer, because integers add up to the same sum in every order of the
+        // threads and ranks.
+        accumulator += std::llround(integral * IntegerStepsPerUnit);
+      }
+    }
+  };
+  TARGET_DECLARE_END
+
+  template <typename Solver>
+  double getIntegralOfUnknown(
+    const Solver&                   solver,
+    const peano4::CellConnectivity& cellConnectivity,
+    const int                       unknown,
+    const double                    upperLimit = std::numeric_limits<double>::max()
+  ) {
+    std::int64_t localIntegral = 0;
+    tarch::accelerator::parallelReduce(
+      tarch::accelerator::Range(cellConnectivity.getCells().size),
+      IntegrateUnknownOverCell<typename Solver::CellPool>{
+        cellConnectivity.onDevice(),
+        solver.getSolution().getView(),
+        Quadrature<double>::QuadratureWeightsInCell,
+        unknown,
+        Solver::NumberOfData,
+        upperLimit
+      },
+      tarch::accelerator::Sum<std::int64_t>{localIntegral}
+    );
+    std::int64_t globalIntegral = 0;
+    tarch::mpi::allreduce(
+      &localIntegral,
+      &globalIntegral,
+      1,
+      MPI_INT64_T,
+      MPI_SUM,
+      tarch::mpi::Rank::getInstance().getCommunicator()
+    );
+    return static_cast<double>(globalIntegral) / IntegerStepsPerUnit;
+  }
+
+  const peano4::CellConnectivity& buildGridOnPointSourceDomain(const std::bitset<DIMENSIONS>& periodicBoundaries) {
+    tarch::la::Vector<DIMENSIONS, double> offset;
+    tarch::la::Vector<DIMENSIONS, double> width;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      offset(axis) = getOffsetOfPointSourceDomain(axis);
+      width(axis)  = getWidthOfPointSourceDomain(axis);
+    }
+    peano4::unittests::buildRegularGrid(Depth, periodicBoundaries, offset, width);
+    return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
   /**
@@ -1221,6 +1413,91 @@ UNIT_TEST("A linear time step reads every face flux across a level jump after th
       THEN("The grid has fine cells and every node keeps the profile") {
         VALIDATE(fineCells > 0);
         VALIDATE_EQUALS(mismatches, 0);
+      }
+    }
+  }
+}
+
+UNIT_TEST("A point source on a face, a corner, the domain boundary or a level jump enters the solution once") {
+  GIVEN("A linear solver with one point source per unknown on a domain off the origin whose centre block is refined") {
+    using Solver                 = PointSourceADERDGSolver<false>;
+    const auto& cellConnectivity = buildGridOnPointSourceDomain(Solver::PeriodicBoundaries);
+
+    Solver solver;
+    solver.setLimits(getLimitsOfTheDomain(getWidthOfPointSourceDomain(0)));
+    solver.allocate(cellConnectivity, RuntimeParameters{});
+    const ReleaseOnReturn        release(solver);
+    exahype2::RefinementRequests requests;
+    requests.clear(cellConnectivity.getNumberOfSlots());
+    solver.initialise(cellConnectivity, requests, RuntimeParameters{});
+    finishStep(solver);
+    peano4::Spacetree::getInstance().markPersistentDataLive();
+    regridWithLiveData({peano4::unittests::getRefinementOfCentreCell(Depth)}, requests, solver);
+    const int fineCells = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
+
+    WHEN("The solver performs two time steps") {
+      for (int step = 0; step < 2; step++) {
+        requests.clear(cellConnectivity.getNumberOfSlots());
+        solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
+        finishStep(solver);
+      }
+      const double elapsedTime = solver.getTimeStepping().getTimeStamp();
+      double       integrals[Solver::NumberOfPointSources];
+      for (int pointSource = 0; pointSource < Solver::NumberOfPointSources; pointSource++) {
+        integrals[pointSource] = getIntegralOfUnknown(solver, cellConnectivity, pointSource);
+      }
+
+      THEN("The integral of every unknown equals the elapsed time") {
+        VALIDATE(fineCells > 0);
+        VALIDATE(elapsedTime > 0.0);
+        for (int pointSource = 0; pointSource < Solver::NumberOfPointSources; pointSource++) {
+          VALIDATE_NUMERICAL_EQUALS(integrals[pointSource], elapsedTime, pointSource);
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("The cells at both ends of a periodic axis each inject half of a point source on its boundary") {
+  GIVEN("A linear solver with one point source per unknown on a regular grid that is periodic along axis zero") {
+    using Solver                        = PointSourceADERDGSolver<true>;
+    constexpr int SourceOnLowerBoundary = 3;
+    constexpr int SourceOnUpperCorner   = 4;
+    const auto&   cellConnectivity      = buildGridOnPointSourceDomain(Solver::PeriodicBoundaries);
+
+    Solver solver;
+    solver.setLimits(getLimitsOfTheDomain(getWidthOfPointSourceDomain(0)));
+    solver.allocate(cellConnectivity, RuntimeParameters{});
+    const ReleaseOnReturn        release(solver);
+    exahype2::RefinementRequests requests;
+    requests.clear(cellConnectivity.getNumberOfSlots());
+    solver.initialise(cellConnectivity, requests, RuntimeParameters{});
+    finishStep(solver);
+
+    WHEN("The solver performs two time steps") {
+      for (int step = 0; step < 2; step++) {
+        requests.clear(cellConnectivity.getNumberOfSlots());
+        solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
+        finishStep(solver);
+      }
+      const double elapsedTime = solver.getTimeStepping().getTimeStamp();
+      const double firstFace   = getOffsetOfPointSourceDomain(0) + getWidthOfPointSourceDomain(0) / CellsPerAxis;
+      double       integrals[Solver::NumberOfPointSources];
+      for (int pointSource = 0; pointSource < Solver::NumberOfPointSources; pointSource++) {
+        integrals[pointSource] = getIntegralOfUnknown(solver, cellConnectivity, pointSource);
+      }
+      const double lowerSourceInFirstCells =
+        getIntegralOfUnknown(solver, cellConnectivity, SourceOnLowerBoundary, firstFace);
+      const double upperSourceInFirstCells =
+        getIntegralOfUnknown(solver, cellConnectivity, SourceOnUpperCorner, firstFace);
+
+      THEN("Every source enters once and the first cells along axis zero get half of both sources on its boundary") {
+        VALIDATE(elapsedTime > 0.0);
+        for (int pointSource = 0; pointSource < Solver::NumberOfPointSources; pointSource++) {
+          VALIDATE_NUMERICAL_EQUALS(integrals[pointSource], elapsedTime, pointSource);
+        }
+        VALIDATE_NUMERICAL_EQUALS(lowerSourceInFirstCells, 0.5 * elapsedTime);
+        VALIDATE_NUMERICAL_EQUALS(upperSourceInFirstCells, 0.5 * elapsedTime);
       }
     }
   }

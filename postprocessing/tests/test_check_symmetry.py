@@ -1,6 +1,7 @@
 # This file is part of the Peano project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
+import dataclasses
 import unittest
 
 import numpy as np
@@ -147,6 +148,39 @@ class CheckSymmetryTest(unittest.TestCase):
     def test_asymmetric_values_are_detected(self):
         self.assertIsNotNone(
             self.check(make_two_cell_snapshot({"rho": [[1.0], [2.0]]}))
+        )
+
+    def test_message_names_the_worst_deviation_of_all_fields(self):
+        snapshot = make_two_cell_snapshot({"e": [1.0, 4.0], "rho": [1.0, 2.0]})
+        self.assertIn("3.000000e+00", self.check(snapshot))
+
+    def test_nodal_values_pair_with_the_mirrored_nodes(self):
+        for values, symmetric in (
+            ([1.0, 5.0, 1.0, 2.0, 6.0, 2.0], True),
+            ([1.0, 5.0, 1.0, 2.0, 6.0, 3.0], False),
+            ([1.0, 5.0, 2.0, 2.0, 6.0, 1.0], False),
+        ):
+            snapshot = dataclasses.replace(
+                make_two_cell_snapshot({}),
+                node_data={"rho": np.asarray(values)},
+                field_order=[("rho", "node")],
+            )
+            self.assertEqual(self.check(snapshot) is None, symmetric, values)
+
+    def test_antisymmetric_field_changes_its_sign_in_the_mirror(self):
+        cell_snapshot = make_two_cell_snapshot(
+            {"rho": [1.0, 1.0], "v": [[1.0, 0.5], [1.0, -0.5]]}
+        )
+        node_snapshot = dataclasses.replace(
+            make_two_cell_snapshot({}),
+            node_data={"v": np.asarray([1.0, 0.0, -1.0, 2.0, 0.0, -2.0])},
+            field_order=[("v", "node")],
+        )
+        for snapshot in (cell_snapshot, node_snapshot):
+            self.assertIsNotNone(self.check(snapshot))
+            self.assertIsNone(self.check(snapshot, antisymmetric_fields=["v"]))
+        self.assertIsNotNone(
+            self.check(cell_snapshot, antisymmetric_fields=["rho", "v"])
         )
 
     def test_mirror_values_axis_swap_exchanges_vector_components(self):
