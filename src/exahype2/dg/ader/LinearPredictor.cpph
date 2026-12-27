@@ -47,7 +47,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::selectPointSourc
     const double* const location = pointSourceLocations + static_cast<std::ptrdiff_t>(pointSource) * DIMENSIONS;
     double              fraction = 1.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      const bool   isPeriodic = ((PeriodicAxes >> axis) & 1) == 1;
+      const bool   isPeriodic = ((PeriodicAxes >> axis) & 1) != 0;
       const double source     = getLatticePosition(location[axis], domainOffset(axis), domainSize(axis));
       // Splits the source into halves on both sides of its position, so that the two cells beside a face get one each.
       double below = source - 0.5;
@@ -402,7 +402,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
         double              basisValues[DIMENSIONS];
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           double offsetFromCentre = (location[axis] - cellCentre(axis)) * static_cast<double>(inverseCellSize(axis));
-          if (((PeriodicAxes >> axis) & 1) == 1 and std::abs(offsetFromCentre) > 1.0) {
+          if (((PeriodicAxes >> axis) & 1) != 0 and std::abs(offsetFromCentre) > 1.0) {
             // Moves a source from the other end of a periodic axis onto the boundary face of this cell, because the
             // source selection lists it for the cells at both ends.
             offsetFromCentre = std::copysign(0.5, -offsetFromCentre);
