@@ -53,7 +53,7 @@ refinement_criterion = """
   constexpr double RefinedRadius = 0.35;
   tarch::la::Vector<DIMENSIONS, double> distance = x - parameters.sourceLocation;
   for (int d = 0; d < DIMENSIONS; d++) {
-    if (((PERIODIC_AXES >> d) & 1) == 1) {
+    if (((PERIODIC_AXES >> d) & 1) != 0) {
       // Takes the shorter way through a periodic boundary, because the cells at both ends of the axis are neighbours.
       distance(d) -= DomainSize(d) * std::round(distance(d) / DomainSize(d));
     }
@@ -88,7 +88,7 @@ analytical_solution = """
   peano4::dForEach(3, [&](const tarch::la::Vector<DIMENSIONS, int>& image) {
     tarch::la::Vector<DIMENSIONS, double> distance = x - parameters.sourceLocation;
     for (int d = 0; d < DIMENSIONS; d++) {
-      if (((PERIODIC_AXES >> d) & 1) == 1) {
+      if (((PERIODIC_AXES >> d) & 1) != 0) {
         distance(d) -= (image(d) - 1) * DomainSize(d);
       } else if (image(d) != 1) {
         distance(d) = x(d) + parameters.sourceLocation(d) - 2.0 * DomainOffset(d) - image(d) * DomainSize(d);
