@@ -68,7 +68,8 @@ jobs:
           && python3 tests/test_import_layers.py
           && PYTHONPATH=api python3 tests/test_operator_tables.py
           && PYTHONPATH=api python3 tests/test_cmake_paths.py
-          && PYTHONPATH=api python3 tests/test_argument_parser.py"
+          && PYTHONPATH=api python3 tests/test_argument_parser.py
+          && PYTHONPATH=api python3 tests/test_state.py"
 
   Postprocessing:
     name: Postprocessing

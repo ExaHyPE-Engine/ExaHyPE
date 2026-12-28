@@ -28,6 +28,10 @@ class State:
         if isinstance(data, int):
             if data < 0:
                 raise ValueError("A variable count expects a non-negative int")
+            # Shifts the names behind these unnamed values. Otherwise, they would point to the wrong values.
+            if data > 0 and not self._names:
+                self._positions[0] += data
+                self._plot_description[self._name + "Q"] = data
             return data
         if isinstance(data, dict):
             for name, count in data.items():
