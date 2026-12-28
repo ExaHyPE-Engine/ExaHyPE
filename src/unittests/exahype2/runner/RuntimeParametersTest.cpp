@@ -150,6 +150,24 @@ UNIT_TEST("The admissible patch sizes divide the longest domain edge by the subd
   }
 }
 
+UNIT_TEST("The smallest width of the coarsest cells divides the shortest domain edge without a tolerance") {
+  GIVEN("The runtime parameters and a domain whose first edge is twice as long as the others") {
+    auto&                                 parameters = RuntimeParameters::getInstance();
+    tarch::la::Vector<DIMENSIONS, double> domainSize(peano4::SubdivisionFactor);
+    domainSize(0) *= 2.0;
+
+    WHEN("The command line sets the coarsest grid level one and the finest grid level two") {
+      Arguments levels{"ExaHyPE", "-lmin", "1", "-lmax", "2"};
+      parameters.configure(levels.argc, levels.argv.data());
+      const double width = parameters.getSmallestWidthOfCoarsestCells(domainSize);
+      Arguments    defaultLevels{"ExaHyPE", "-l", "3"};
+      parameters.configure(defaultLevels.argc, defaultLevels.argv.data());
+
+      THEN("The width is one") { VALIDATE_EQUALS(width, 1.0); }
+    }
+  }
+}
+
 UNIT_TEST("A terminal time reads Unbounded for the largest double and its number otherwise") {
   GIVEN("The largest double and the terminal time two") {
     constexpr double LargestDouble = std::numeric_limits<double>::max();
