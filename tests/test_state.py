@@ -28,6 +28,19 @@ class StateTest(unittest.TestCase):
             list(state.plot_description.items()), [("v", 3), ("SolverQ", 2)]
         )
 
+    def test_invalid_and_used_names_are_rejected(self):
+        for unknowns, auxiliary_variables, message in (
+            ({"my var": 1}, 0, "not a valid C\\+\\+ name"),
+            ({"1st": 1}, 0, "not a valid C\\+\\+ name"),
+            ({"": 1}, 0, "not a valid C\\+\\+ name"),
+            ({"rho": 1}, {"rho": 1}, "already uses the name 'rho'"),
+            ({"Q": 1}, 0, "already uses the name 'Q'"),
+            ({"SolverQ": 1}, 2, "already uses the name 'SolverQ'"),
+        ):
+            with self.subTest(unknowns=unknowns):
+                with self.assertRaisesRegex(ValueError, message):
+                    State("Solver", unknowns, auxiliary_variables)
+
     def test_unnamed_values_have_no_names(self):
         self.assertFalse(State("Solver", 5, 2).has_names)
 
