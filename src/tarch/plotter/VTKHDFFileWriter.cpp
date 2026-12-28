@@ -237,7 +237,8 @@ tarch::plotter::VTKHDFFileWriter::write(
     }
 
     H5Gclose(H5Gcreate(fileId, "/VTKHDF/Steps", linkCreationProperties, H5P_DEFAULT, H5P_DEFAULT));
-    createExtendible("/VTKHDF/Steps/Values", 1, 1, realStorageType, false);
+    // Stores the time in double precision, because close snapshots would share one time in single precision.
+    createExtendible("/VTKHDF/Steps/Values", 1, 1, H5T_IEEE_F64LE, false);
     createExtendible("/VTKHDF/Steps/PartOffsets", 1, 1, H5T_STD_I64LE, false);
     createExtendible("/VTKHDF/Steps/PointOffsets", 1, 1, H5T_STD_I64LE, false);
     createExtendible("/VTKHDF/Steps/CellOffsets", 1, 1, H5T_STD_I64LE, false);
@@ -410,16 +411,11 @@ tarch::plotter::VTKHDFFileWriter::write(
   const long long totalPointsSigned       = static_cast<long long>(totalPoints);
   const long long totalCellsSigned        = static_cast<long long>(totalCells);
   const long long totalConnectivitySigned = static_cast<long long>(totalConnectivity);
-  const float     timeAsFloat             = static_cast<float>(time);
   const hsize_t   stepRow                 = static_cast<hsize_t>(currentStep);
   appendStepRow("/VTKHDF/NumberOfPoints", H5T_NATIVE_LLONG, &totalPointsSigned, stepRow);
   appendStepRow("/VTKHDF/NumberOfCells", H5T_NATIVE_LLONG, &totalCellsSigned, stepRow);
   appendStepRow("/VTKHDF/NumberOfConnectivityIds", H5T_NATIVE_LLONG, &totalConnectivitySigned, stepRow);
-  if (writeDouble) {
-    appendStepRow("/VTKHDF/Steps/Values", H5T_NATIVE_DOUBLE, &time, stepRow);
-  } else {
-    appendStepRow("/VTKHDF/Steps/Values", H5T_NATIVE_FLOAT, &timeAsFloat, stepRow);
-  }
+  appendStepRow("/VTKHDF/Steps/Values", H5T_NATIVE_DOUBLE, &time, stepRow);
   appendStepRow("/VTKHDF/Steps/PartOffsets", H5T_NATIVE_LLONG, &currentStep, stepRow);
   appendStepRow("/VTKHDF/Steps/PointOffsets", H5T_NATIVE_LLONG, &currentPoints, stepRow);
   appendStepRow("/VTKHDF/Steps/CellOffsets", H5T_NATIVE_LLONG, &currentCells, stepRow);

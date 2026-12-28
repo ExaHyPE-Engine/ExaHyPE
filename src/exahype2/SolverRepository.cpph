@@ -1,6 +1,7 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#include "exahype2/TimeStepping.h"
 #include "peano4/CellConnectivity.h"
 #include "tarch/Assertions.h"
 #include "tarch/mpi/ReductionRecord.h"
@@ -166,7 +167,11 @@ exahype2::SolverRepository<RuntimeParameters, Solvers...>::performTimeStep(
 ) {
   _refinementRequests.clear(cellConnectivity.getNumberOfSlots());
   forEachSolver([this, &cellConnectivity](auto& solver) {
-    solver.performTimeStep(cellConnectivity, _refinementRequests, std::as_const(_parameters));
+    const exahype2::TimeStepping& timeStepping = solver.getTimeStepping();
+    // Skips a finished solver, because another step of the last size would pass the terminal time.
+    if (timeStepping.getTimeStamp() < timeStepping.getLimits().terminalTime) {
+      solver.performTimeStep(cellConnectivity, _refinementRequests, std::as_const(_parameters));
+    }
   });
   commitRefinementRequests(cellConnectivity);
   _refinementsOfTheRegrid.clear();

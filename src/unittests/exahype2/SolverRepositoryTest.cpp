@@ -2,6 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "exahype2/SolverRepository.h"
 
+#include "exahype2/Limits.h"
 #include "exahype2/RefinementCommand.h"
 #include "exahype2/RefinementRequests.h"
 #include "exahype2/TimeStepping.h"
@@ -317,6 +318,39 @@ UNIT_TEST("Every reduction gathers the refinement requests of the step that fill
         const bool keepingStepRequestsAChange = not repository.getRefinementRequests().empty();
 
         THEN("The repository returns an empty request list") { VALIDATE(not keepingStepRequestsAChange); }
+      }
+    }
+  }
+}
+
+UNIT_TEST("A time step skips every solver at its terminal time together with its refinement votes") {
+  GIVEN("A regular grid and two solvers with the terminal time one half, the first at it and voting for refinement") {
+    peano4::unittests::buildRegularGrid(Depth);
+    const auto&      cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
+    exahype2::Limits limits;
+    limits.terminalTime = 0.5;
+    PlainSolver finished;
+    PlainSolver running;
+    finished.timeStepping.setLimits(limits);
+    running.timeStepping.setLimits(limits);
+    finished.timeStepping.advanceTimeStamp(0.5);
+    running.timeStepping.advanceTimeStamp(0.25);
+    finished.timeStepCommand = exahype2::RefinementCommand::Refine;
+    RepositoryOfTwoSolvers repository{finished, running};
+
+    WHEN("The repository runs one time step and the ranks reduce it") {
+      repository.performTimeStep(cellConnectivity);
+      const int                   timeStepCallsOfTheFinishedSolver = finished.phaseCalls;
+      const int                   timeStepCallsOfTheRunningSolver  = running.phaseCalls;
+      tarch::mpi::ReductionRecord record;
+      repository.addLocalValuesToGlobalReduction(record);
+      record.allreduce(tarch::mpi::Rank::getInstance().getCommunicator());
+      repository.readValuesFromGlobalReduction(record);
+
+      THEN("Only the solver before its terminal time runs the step and the request list of the step stays empty") {
+        VALIDATE_EQUALS(timeStepCallsOfTheFinishedSolver, 0);
+        VALIDATE_EQUALS(timeStepCallsOfTheRunningSolver, 1);
+        VALIDATE(repository.getRefinementRequests().empty());
       }
     }
   }

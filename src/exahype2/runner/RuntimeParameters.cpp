@@ -856,3 +856,10 @@ exahype2::runner::RuntimeParameters::getMinAdmissiblePatchSize(
 ) const {
   return divideBySubdivisionFactorPower(1.1 * tarch::la::max(domainSize), _maxGridLevels);
 }
+
+double
+exahype2::runner::RuntimeParameters::getSmallestWidthOfCoarsestCells(
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize
+) const {
+  return divideBySubdivisionFactorPower(tarch::la::min(domainSize), _gridLevels);
+}

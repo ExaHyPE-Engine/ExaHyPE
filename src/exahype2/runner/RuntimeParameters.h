@@ -109,6 +109,7 @@ public:
 
   [[nodiscard]] double getMaxAdmissiblePatchSize(const tarch::la::Vector<DIMENSIONS, double>& domainSize) const;
   [[nodiscard]] double getMinAdmissiblePatchSize(const tarch::la::Vector<DIMENSIONS, double>& domainSize) const;
+  [[nodiscard]] double getSmallestWidthOfCoarsestCells(const tarch::la::Vector<DIMENSIONS, double>& domainSize) const;
 
 private:
   static std::string normaliseOutputPath(const std::string& path);

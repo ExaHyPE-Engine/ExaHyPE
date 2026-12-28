@@ -1,6 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 import os
+import re
 
 import exahype2.codegen
 
@@ -28,9 +29,24 @@ class State:
         if isinstance(data, int):
             if data < 0:
                 raise ValueError("A variable count expects a non-negative int")
+            if data > 0:
+                self._plot_description[self._name + "Q"] = data
+            # Shifts the names behind these unnamed values. Otherwise, they would point to the wrong values.
+            if not self._names:
+                self._positions[0] += data
             return data
         if isinstance(data, dict):
             for name, count in data.items():
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                    raise ValueError(
+                        f"Terminated because the variable name '{name}' is not a valid C++ name. "
+                        "Use letters, digits and underscores, and start with a letter or an underscore"
+                    )
+                if name in (*self._names, "Q", self._name + "Q"):
+                    raise ValueError(
+                        f"Terminated because the solver {self._name} already uses the name '{name}'. "
+                        "Choose another name for the variable"
+                    )
                 if count <= 0:
                     raise ValueError(
                         "The variable '{}' needs a positive component count "

@@ -59,15 +59,17 @@ namespace {
     return std::vector<int>(raw.begin(), raw.end());
   }
 
-  std::vector<float> readFloat32Dataset(const hid_t file, const std::string& path) {
-    const hid_t        dataset         = H5Dopen(file, path.c_str(), H5P_DEFAULT);
-    const hid_t        dataSpace       = H5Dget_space(dataset);
-    hsize_t            dimensions[2]   = {0, 0};
-    const int          rank            = H5Sget_simple_extent_dims(dataSpace, dimensions, nullptr);
-    const hsize_t      numberOfEntries = (rank == 2) ? dimensions[0] * dimensions[1] : dimensions[0];
-    std::vector<float> values(numberOfEntries);
+  template <typename Real>
+  std::vector<Real> readRealDataset(const hid_t file, const std::string& path) {
+    const hid_t       dataset         = H5Dopen(file, path.c_str(), H5P_DEFAULT);
+    const hid_t       dataSpace       = H5Dget_space(dataset);
+    hsize_t           dimensions[2]   = {0, 0};
+    const int         rank            = H5Sget_simple_extent_dims(dataSpace, dimensions, nullptr);
+    const hsize_t     numberOfEntries = (rank == 2) ? dimensions[0] * dimensions[1] : dimensions[0];
+    const hid_t       type            = std::is_same_v<Real, double> ? H5T_NATIVE_DOUBLE : H5T_NATIVE_FLOAT;
+    std::vector<Real> values(numberOfEntries);
     if (numberOfEntries > 0) {
-      H5Dread(dataset, H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
+      H5Dread(dataset, type, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
     }
     H5Sclose(dataSpace);
     H5Dclose(dataset);
@@ -118,7 +120,7 @@ namespace {
     std::vector<long long> offsets{};
     std::vector<long long> connectivity{};
     std::vector<float>     points{};
-    std::vector<float>     stepValues{};
+    std::vector<double>    stepValues{};
     std::vector<long long> pointOffsets{};
     std::vector<long long> cellOffsets{};
     std::vector<long long> connectivityOffsets{};
@@ -145,14 +147,14 @@ namespace {
         grid.types                   = readUnsignedByteDataset(file, "/VTKHDF/Types");
         grid.offsets                 = readInt64Dataset(file, "/VTKHDF/Offsets");
         grid.connectivity            = readInt64Dataset(file, "/VTKHDF/Connectivity");
-        grid.points                  = readFloat32Dataset(file, "/VTKHDF/Points");
-        grid.stepValues              = readFloat32Dataset(file, "/VTKHDF/Steps/Values");
+        grid.points                  = readRealDataset<float>(file, "/VTKHDF/Points");
+        grid.stepValues              = readRealDataset<double>(file, "/VTKHDF/Steps/Values");
         grid.pointOffsets            = readInt64Dataset(file, "/VTKHDF/Steps/PointOffsets");
         grid.cellOffsets             = readInt64Dataset(file, "/VTKHDF/Steps/CellOffsets");
         grid.connectivityOffsets     = readInt64Dataset(file, "/VTKHDF/Steps/ConnectivityIdOffsets");
         grid.partOffsets             = readInt64Dataset(file, "/VTKHDF/Steps/PartOffsets");
         if (not fieldPath.empty()) {
-          grid.fieldValues = readFloat32Dataset(file, fieldPath);
+          grid.fieldValues = readRealDataset<float>(file, fieldPath);
         }
         H5Fclose(file);
       }
@@ -241,7 +243,7 @@ namespace {
     const int ranks = getNumberOfRanks();
     VALIDATE(grid.opened);
     VALIDATE_EQUALS(grid.numberOfSteps, 2);
-    VALIDATE(grid.stepValues.size() == 2 and grid.stepValues[0] == 0.0F and grid.stepValues[1] == 0.5F);
+    VALIDATE(grid.stepValues.size() == 2 and grid.stepValues[0] == 0.0 and grid.stepValues[1] == 0.1);
     VALIDATE(grid.pointOffsets.size() == 2 and grid.pointOffsets[0] == 0 and grid.pointOffsets[1] == 4 * ranks);
     VALIDATE(grid.cellOffsets.size() == 2 and grid.cellOffsets[0] == 0 and grid.cellOffsets[1] == ranks);
     VALIDATE(
@@ -343,10 +345,10 @@ UNIT_TEST("Every write appends a step whose offsets in Steps count the entries o
     tarch::plotter::Mesh mesh;
     tarch::plotter::unittests::appendUnitSquares(mesh, 2.0 * getRank(), 1);
 
-    WHEN("One writer writes the mesh at the times 0 and 0.5 and the global master reads the grid back") {
+    WHEN("One writer writes the mesh at the times 0 and 0.1 and the global master reads the grid back") {
       tarch::plotter::VTKHDFFileWriter writer;
       writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.0);
-      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.5);
+      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.1);
       const ReadBackGrid grid = readAndRemoveOnGlobalMaster(filename, "");
 
       THEN("The file contains two steps whose offsets count the points, cells, corners and parts of the step before") {

@@ -31,6 +31,7 @@ FV                | examples/fv                 | taylor-green-vortex.py --dimen
 FV                | examples/fv                 | taylor-green-vortex.py --dimensions 3              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 FV                | examples/fv                 | dry-ring.py --dimensions 2                         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 FV                | examples/fv                 | isothermal-stratification.py --dimensions 2        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+FV                | examples/fv                 | uncoupled_solvers.py --dimensions 2                | ./ExaHyPE      | -et 0.1 -ns 2                | -et 0.1 -ns 2                | UncoupledSolvers.output/CoarseError.csv 0.1 --column t
 FV Tracers        | examples/fv-tracers         | fv-tracers-advection.py --dimensions 2             | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 FV Tracers        | examples/fv-tracers         | fv-tracers-periodic-advection.py --dimensions 2    | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 FV Tracers        | examples/fv-tracers         | fv-tracers-circular-bubble.py --dimensions 2       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |

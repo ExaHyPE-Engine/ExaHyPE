@@ -465,6 +465,21 @@ UNIT_TEST("Every face of the periodic grid is interior") {
           VALIDATE(cellConnectivity.getFaceLattice(face)(cellConnectivity.getFaceNormal(face)) < cellsPerAxis, face);
         }
       }
+
+      THEN("The cell centres beside every face lie in the domain and return the bits of the centres of the cells") {
+        for (int face = 0; face < cellConnectivity.getNumberOfFaces(); face++) {
+          for (int side = 0; side < 2; side++) {
+            const tarch::la::Vector<DIMENSIONS, double> centre = cellConnectivity.getCellCentreBesideFace(face, side);
+            const int                                   cell   = cellConnectivity.getFaceCell(face, side);
+            for (int axis = 0; axis < DIMENSIONS; axis++) {
+              VALIDATE(centre(axis) > 0.0 and centre(axis) < 1.0, face, side, axis, centre(axis));
+              if (cell >= 0) {
+                VALIDATE_EQUALS(centre(axis), cellConnectivity.getCellCentre(cell, axis), face, side, axis);
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
