@@ -16,10 +16,7 @@
 
 namespace {
   /**
-   * Restricts thread to the logical processors of the OpenMP places outside the places of the team.
-   * Inside a parallel region, without places, or with every place occupied, thread keeps
-   * the affinity that it inherits from the calling thread. The last case and a failed binding log a
-   * warning.
+   * Keeps the communication thread away from the CPUs of the OpenMP threads, because both would slow down on one CPU.
    */
   void bindToUnoccupiedPlaces([[maybe_unused]] std::thread& thread) {
 #ifdef COMPILER_HAS_SYSINFO
@@ -37,21 +34,24 @@ namespace {
       }
     }
     cpu_set_t processors;
+    cpu_set_t unoccupiedProcessors;
     CPU_ZERO(&processors);
-    int numberOfProcessors = 0;
+    CPU_ZERO(&unoccupiedProcessors);
     for (int place = 0; place < numberOfPlaces; place++) {
-      if (occupiedPlaces[static_cast<std::size_t>(place)] != 0) {
-        continue;
-      }
       std::vector<int> processorsOfPlace(static_cast<std::size_t>(omp_get_place_num_procs(place)));
       omp_get_place_proc_ids(place, processorsOfPlace.data());
       for (const int processor : processorsOfPlace) {
         CPU_SET(processor, &processors);
-        numberOfProcessors++;
+        if (occupiedPlaces[static_cast<std::size_t>(place)] == 0) {
+          CPU_SET(processor, &unoccupiedProcessors);
+        }
       }
     }
-    if (numberOfProcessors > 0) {
-      if (pthread_setaffinity_np(thread.native_handle(), sizeof(processors), &processors) != 0) {
+    // Leaves the choice to the system when a place has more CPUs than threads, such as a whole socket.
+    const bool aPlaceIsFree = CPU_COUNT(&unoccupiedProcessors) > 0;
+    if (aPlaceIsFree or CPU_COUNT(&processors) > omp_get_max_threads()) {
+      const cpu_set_t& target = aPlaceIsFree ? unoccupiedProcessors : processors;
+      if (pthread_setaffinity_np(thread.native_handle(), sizeof(target), &target) != 0) {
         LOG_WARNING("The communication thread cannot bind to the CPUs outside the OpenMP threads");
       }
     } else {
