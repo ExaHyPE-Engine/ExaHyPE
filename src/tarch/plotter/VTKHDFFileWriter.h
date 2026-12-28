@@ -4,6 +4,8 @@
 
 #include "tarch/plotter/FileWriter.h"
 
+#ifdef PEANO_WITH_HDF5
+
 namespace tarch::plotter {
   class VTKHDFFileWriter;
 } // namespace tarch::plotter
@@ -34,3 +36,5 @@ public:
 private:
   std::set<std::string> _createdFiles{};
 };
+
+#endif
