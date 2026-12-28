@@ -22,6 +22,12 @@ class StateTest(unittest.TestCase):
                 self.assertEqual(state._positions, positions)
                 self.assertEqual(state.indices_of("sigma"), [3, 4, 5, 6, 7, 8])
 
+    def test_unnamed_auxiliary_variables_are_plotted_behind_named_unknowns(self):
+        state = State("Solver", {"v": 3}, 2)
+        self.assertEqual(
+            list(state.plot_description.items()), [("v", 3), ("SolverQ", 2)]
+        )
+
     def test_unnamed_values_have_no_names(self):
         self.assertFalse(State("Solver", 5, 2).has_names)
 
