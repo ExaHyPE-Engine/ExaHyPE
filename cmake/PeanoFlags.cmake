@@ -155,6 +155,7 @@ function(peano_apply_flags)
       elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(Clang|AppleClang|IntelLLVM)$")
         set(_peano_options -ffp-exception-behavior=strict -fno-omit-frame-pointer -g)
       elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(NVHPC|PGI)$")
+        # Sets a trap mode because NVHPC would otherwise merge separate divisions into a vector whose unused entries divide by zero.
         set(_peano_options -Ktrap=none -Mframe -gopt)
       else()
         set(_peano_options "")
