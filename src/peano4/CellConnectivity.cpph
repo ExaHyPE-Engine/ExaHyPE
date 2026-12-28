@@ -292,14 +292,15 @@ INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
 peano4::CellConnectivity::getCellCentreBesideFace(const int face, const int side) const noexcept {
   ASSERTION(face >= 0 and face < _numberOfFaces, face, _numberOfFaces);
   ASSERTION(side == 0 or side == 1, side);
+  ASSERTION(getFaceKind(face) != peano4::FaceKind::Boundary or getFaceCell(face, side) >= 0, face, side);
   tarch::la::Vector<DIMENSIONS, double> result(0.0);
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    const double shift = (axis == _faceNormal[face] and side == 0) ? -0.5 : 0.5;
-    result(axis)       = getPositionOfLatticeCoordinate(
-      static_cast<double>(_faceLattice[face * DIMENSIONS + axis]) + shift,
-      getFaceLevel(face),
-      axis
-    );
+    int cellLattice = _faceLattice[face * DIMENSIONS + axis] - (axis == _faceNormal[face] and side == 0 ? 1 : 0);
+    // Wraps to the last cell, because a periodic face appears only at the lower domain boundary.
+    if (cellLattice < 0) {
+      cellLattice += peano4::power(peano4::SubdivisionFactor, getFaceLevel(face));
+    }
+    result(axis) = getPositionOfLatticeCoordinate(static_cast<double>(cellLattice) + 0.5, getFaceLevel(face), axis);
   }
   return result;
 }
