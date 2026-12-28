@@ -123,8 +123,14 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::parseFieldFile(const FieldDe
 
     {
       std::vector<double> coordinates(field.length[i], 0.0);
-      if (_netCDFFileReader.readVariable(ncid, fieldDescription.key[i].c_str(), coordinates.data()) == -1) {
-        tarch::terminateWithError("The NetCDF reader cannot read the coordinates \"" + fieldDescription.key[i] + "\"");
+      if (
+        _netCDFFileReader.readVariable(ncid, fieldDescription.key[i].c_str(), {field.length[i]}, coordinates.data())
+        == -1
+      ) {
+        tarch::terminateWithError(
+          "Terminated because the NetCDF reader cannot read the coordinates \"" + fieldDescription.key[i]
+          + "\". Store one value per entry of the dimension with the same name"
+        );
       }
       field.firstElement[i] = coordinates.front();
       field.lastElement[i]  = coordinates.back();
@@ -137,14 +143,17 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::parseFieldFile(const FieldDe
       _offsetOfSimulationDomain.has_value() ? (*_offsetOfSimulationDomain)[i] : field.firstElement[i];
   }
 
-  std::size_t numberOfValues = 1;
-  for (int i = 0; i < FieldDimensions; i++) {
+  std::size_t              numberOfValues = 1;
+  std::vector<std::size_t> shape;
+  for (int i = FieldDimensions - 1; i >= 0; i--) {
     numberOfValues *= field.length[i];
+    shape.push_back(field.length[i]);
   }
   field.values.resize(numberOfValues, 0.0);
-  if (_netCDFFileReader.readVariable(ncid, fieldDescription.valueKey.c_str(), field.values.data()) == -1) {
+  if (_netCDFFileReader.readVariable(ncid, fieldDescription.valueKey.c_str(), shape, field.values.data()) == -1) {
     tarch::terminateWithError(
-      "The NetCDF reader cannot read the values of the field \"" + fieldDescription.name + "\""
+      "Terminated because the NetCDF reader cannot read the values of the field \"" + fieldDescription.name
+      + "\". Store one value per grid point and let the first coordinate vary fastest"
     );
   }
 

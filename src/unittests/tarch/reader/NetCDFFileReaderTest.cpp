@@ -95,10 +95,10 @@ UNIT_TEST("The reader opens a file, reads its dimensions and variables and close
       double            xValues[3]        = {};
       double            yValues[2]        = {};
       double            zValues[6]        = {};
-      const int         xReadStatus       = reader.readVariable(fileId, "x", xValues);
-      const int         yReadStatus       = reader.readVariable(fileId, "y", yValues);
-      const int         zReadStatus       = reader.readVariable(fileId, "z", zValues);
-      const int         missingReadStatus = reader.readVariable(fileId, "missing", zValues);
+      const int         xReadStatus       = reader.readVariable(fileId, "x", {3}, xValues);
+      const int         yReadStatus       = reader.readVariable(fileId, "y", {2}, yValues);
+      const int         zReadStatus       = reader.readVariable(fileId, "z", {2, 3}, zValues);
+      const int         missingReadStatus = reader.readVariable(fileId, "missing", {2, 3}, zValues);
       const int         closeStatus       = reader.close(fileId);
 
       THEN("The file opens with dimensions three and two, the reads return the stored values and the file closes") {
@@ -126,6 +126,45 @@ UNIT_TEST("The reader opens a file, reads its dimensions and variables and close
         VALIDATE_EQUALS(missingDimension, static_cast<std::size_t>(0));
         VALIDATE_EQUALS(missingReadStatus, -1);
       }
+    }
+  }
+}
+
+UNIT_TEST("The reader copies a variable only into an array of its shape") {
+  GIVEN("A reader and a file with a field z of two rows with three values each") {
+    const std::string path =
+      writeTempNetCDFFile("peano-netcdf-shape", {1.0, 3.0, 5.0}, {-2.0, 4.0}, {10.0, 11.0, 12.0, 20.0, 21.0, 22.0});
+    const RemoveFileOnReturn        removal(path);
+    tarch::reader::NetCDFFileReader reader;
+
+    WHEN("The reader reads the field with a smaller, a transposed, a larger and a flat shape") {
+      const int fileId           = reader.open(path);
+      double    values[8]        = {};
+      const int smallerStatus    = reader.readVariable(fileId, "z", {2, 2}, values);
+      const int transposedStatus = reader.readVariable(fileId, "z", {3, 2}, values);
+      const int largerStatus     = reader.readVariable(fileId, "z", {2, 4}, values);
+      const int flatStatus       = reader.readVariable(fileId, "z", {6}, values);
+
+      THEN("Every read returns minus one and the array stays zero") {
+        VALIDATE_EQUALS(smallerStatus, -1);
+        VALIDATE_EQUALS(transposedStatus, -1);
+        VALIDATE_EQUALS(largerStatus, -1);
+        VALIDATE_EQUALS(flatStatus, -1);
+        for (const double value : values) {
+          VALIDATE_EQUALS(value, 0.0);
+        }
+      }
+
+      AND_WHEN("The reader reads the field with an additional dimension of length one") {
+        const int status = reader.readVariable(fileId, "z", {1, 2, 3}, values);
+
+        THEN("The read returns the stored values") {
+          VALIDATE_EQUALS(status, 0);
+          VALIDATE_NUMERICAL_EQUALS(values[0], 10.0);
+          VALIDATE_NUMERICAL_EQUALS(values[5], 22.0);
+        }
+      }
+      reader.close(fileId);
     }
   }
 }

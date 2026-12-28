@@ -43,16 +43,34 @@ tarch::reader::NetCDFFileReader::getDimension(const int ncid, const char* const 
 }
 
 /**
- * Copies every value of the variable key into values. The caller provides room for all of them.
- * Returns 0, or -1 on failure.
+ * Returns -1 for a variable of another shape, because its values would overrun the array or leave a part of it unset.
  */
 int
-tarch::reader::NetCDFFileReader::readVariable(const int ncid, const char* const key, double* const values) {
-  int variableId = -1;
+tarch::reader::NetCDFFileReader::readVariable(
+  const int                ncid,
+  const char* const        key,
+  std::vector<std::size_t> shape,
+  double* const            values
+) {
+  int variableId         = -1;
+  int numberOfDimensions = 0;
+  int dimensionIds[NC_MAX_VAR_DIMS];
   if (nc_inq_varid(ncid, key, &variableId) != NC_NOERR) {
     return -1;
   }
-  if (nc_get_var_double(ncid, variableId, values) != NC_NOERR) {
+  if (nc_inq_var(ncid, variableId, nullptr, nullptr, &numberOfDimensions, dimensionIds, nullptr) != NC_NOERR) {
+    return -1;
+  }
+  std::vector<std::size_t> storedShape(static_cast<std::size_t>(numberOfDimensions));
+  for (std::size_t dimension = 0; dimension < storedShape.size(); dimension++) {
+    if (nc_inq_dimlen(ncid, dimensionIds[dimension], &storedShape[dimension]) != NC_NOERR) {
+      return -1;
+    }
+  }
+  // Ignores dimensions of length one, because many files add one for a single point in time.
+  std::erase(storedShape, std::size_t{1});
+  std::erase(shape, std::size_t{1});
+  if (storedShape != shape or nc_get_var_double(ncid, variableId, values) != NC_NOERR) {
     return -1;
   }
   return 0;
