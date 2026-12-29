@@ -506,16 +506,16 @@ class SolutionSourceTest(unittest.TestCase):
             _index_in_directory(empty)
 
     def test_candidate_directories_include_the_plotter_sub_folders(self):
-        patch = self.directory / "patch"
-        patch.mkdir()
+        volume = self.directory / "volume"
+        volume.mkdir()
         candidates = _candidate_directories(self.directory)
         self.assertIn(self.directory, candidates)
-        self.assertIn(patch, candidates)
+        self.assertIn(volume, candidates)
 
     def test_discover_index_looks_in_a_sub_folder(self):
-        patch = self.directory / "patch"
-        patch.mkdir()
-        moved = write_vtkhdf(patch / "Nested.vtkhdf", [0.0])
+        volume = self.directory / "volume"
+        volume.mkdir()
+        moved = write_vtkhdf(volume / "Nested.vtkhdf", [0.0])
         self.assertEqual(_discover_index("Nested", self.directory), moved)
 
     def test_discover_snapshots_returns_them_in_time_order(self):

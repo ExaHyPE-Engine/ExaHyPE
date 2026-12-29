@@ -105,11 +105,25 @@ namespace {
       phaseCalls++;
       requests.merge(regridCommand, cellConnectivity.getCells());
     }
-    void plot(
+    void plotVolumes(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const tarch::plotter::Format    format,
       [[maybe_unused]] const std::string&              outputDirectory,
       [[maybe_unused]] const RuntimeParameters&        parameters
+    ) {
+      phaseCalls++;
+    }
+    void plotFaces(
+      [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
+      [[maybe_unused]] const tarch::plotter::Format    format,
+      [[maybe_unused]] const std::string&              outputDirectory,
+      [[maybe_unused]] const RuntimeParameters&        parameters
+    ) {
+      phaseCalls++;
+    }
+    void plotParticles(
+      [[maybe_unused]] const tarch::plotter::Format format,
+      [[maybe_unused]] const std::string&           outputDirectory
     ) {
       phaseCalls++;
     }
@@ -126,6 +140,17 @@ namespace {
     void readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record) {
       phaseCalls++;
       reducedValue = record.getSum(slot);
+    }
+  };
+
+  struct ParticleSolver final {
+    int particlePlots{0};
+
+    void plotParticles(
+      [[maybe_unused]] const tarch::plotter::Format format,
+      [[maybe_unused]] const std::string&           outputDirectory
+    ) {
+      particlePlots++;
     }
   };
 
@@ -194,7 +219,9 @@ UNIT_TEST("Every phase call reaches every solver once and the requests of an emp
       repository.initialise(cellConnectivity);
       repository.performTimeStep(cellConnectivity);
       repository.regrid(cellConnectivity, regrid);
-      repository.plot(cellConnectivity, tarch::plotter::Format::VTU, "");
+      repository.plotVolumes(cellConnectivity, tarch::plotter::Format::VTU, "");
+      repository.plotFaces(cellConnectivity, tarch::plotter::Format::VTU, "");
+      repository.plotParticles(tarch::plotter::Format::VTU, "");
       repository.recordLastTimeStamp(cellConnectivity);
       tarch::mpi::ReductionRecord record;
       repository.addLocalValuesToGlobalReduction(record);
@@ -204,12 +231,32 @@ UNIT_TEST("Every phase call reaches every solver once and the requests of an emp
       const auto  numberOfRanks      = static_cast<std::uint64_t>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
       const auto& refinementRequests = repository.getRefinementRequests();
 
-      THEN("Every solver counts eleven phases and one release and reads the rank count and the requests stay empty") {
-        VALIDATE_EQUALS(first.phaseCalls, 12);
-        VALIDATE_EQUALS(second.phaseCalls, 12);
+      THEN("Every solver counts thirteen phases and one release and reads the rank count and the requests stay empty") {
+        VALIDATE_EQUALS(first.phaseCalls, 14);
+        VALIDATE_EQUALS(second.phaseCalls, 14);
         VALIDATE_EQUALS(first.reducedValue, numberOfRanks);
         VALIDATE_EQUALS(second.reducedValue, numberOfRanks);
         VALIDATE(refinementRequests.empty());
+      }
+    }
+  }
+}
+
+UNIT_TEST("A solver of particles plots its particles and skips the volumes and the faces") {
+  GIVEN("A repository over a solver that plots particles alone") {
+    ParticleSolver                                                solver;
+    exahype2::SolverRepository<RuntimeParameters, ParticleSolver> repository{solver};
+    const peano4::CellConnectivity                                cellConnectivity{};
+
+    WHEN("The repository plots the volumes, the faces and the particles") {
+      repository.plotVolumes(cellConnectivity, tarch::plotter::Format::VTU, "");
+      repository.plotFaces(cellConnectivity, tarch::plotter::Format::VTU, "");
+      const int plotsBeforeTheParticles = solver.particlePlots;
+      repository.plotParticles(tarch::plotter::Format::VTU, "");
+
+      THEN("The solver plots once") {
+        VALIDATE_EQUALS(plotsBeforeTheParticles, 0);
+        VALIDATE_EQUALS(solver.particlePlots, 1);
       }
     }
   }

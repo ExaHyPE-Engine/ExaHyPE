@@ -15,19 +15,16 @@
 
 #include <mpi.h>
 
-namespace {
-  const tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
-  const tarch::la::Vector<DIMENSIONS, double> DomainWidth(1.0);
-} // namespace
-
-/**
- * Builds the regular grid of depth on the unit domain over all ranks.
- */
 void
-peano4::unittests::buildRegularGrid(const int depth, const std::bitset<DIMENSIONS>& periodicBoundaries) {
+peano4::unittests::buildRegularGrid(
+  const int                                    depth,
+  const std::bitset<DIMENSIONS>&               periodicBoundaries,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainWidth
+) {
   auto& spacetree = peano4::Spacetree::getInstance();
   spacetree.shutdown();
-  spacetree.init(DomainOffset, DomainWidth, periodicBoundaries);
+  spacetree.init(domainOffset, domainWidth, periodicBoundaries);
   spacetree.scheduleRegularGridConstruction(depth);
   peano4::Regrid regrid;
   if (not spacetree.regrid({}, regrid)) {

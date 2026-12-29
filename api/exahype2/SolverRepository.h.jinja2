@@ -38,7 +38,9 @@ namespace {{ NAMESPACE | join("::") }} {
   void initialise();
   void performTimeStep();
   void regrid(const peano4::Regrid& regrid);
-  void plot();
+  void plotVolumes();
+  void plotFaces();
+  void plotParticles();
   void recordLastTimeStamp();
   void addLocalValuesToGlobalReduction(::tarch::mpi::ReductionRecord& record);
   void readValuesFromGlobalReduction(const ::tarch::mpi::ReductionRecord& record);

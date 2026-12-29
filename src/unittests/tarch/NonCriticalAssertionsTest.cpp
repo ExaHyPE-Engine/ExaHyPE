@@ -22,7 +22,7 @@ UNIT_TEST("Adopting the rank -1 leaves the non-critical assertion rank at -1 and
   }
 }
 
-UNIT_TEST("A reset clears a non-critical assertion and lets this rank record the next one") {
+UNIT_TEST("A reset clears a non-critical assertion and lets this rank adopt the one of another rank") {
   GIVEN("A non-critical assertion that this rank has raised") {
     const int rank = tarch::mpi::Rank::getInstance().getRank();
     tarch::triggerNonCriticalAssertion(

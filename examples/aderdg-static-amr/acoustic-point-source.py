@@ -10,6 +10,13 @@ def parse_arguments():
     parser.add_argument("-l", "--grid-levels", type=int, default=None)
     parser.add_argument("-lmin", "--min-grid-levels", type=int, default=2)
     parser.add_argument("-lmax", "--max-grid-levels", type=int, default=3)
+    parser.add_argument(
+        "--periodic-axes",
+        nargs="*",
+        choices=["x", "y", "z"],
+        default=[],
+        help="Axes with periodic boundaries (default: none)",
+    )
     args = parser.parse_args()
     if args.grid_levels is not None:
         args.min_grid_levels = args.grid_levels
@@ -25,7 +32,7 @@ project = exahype2.Project(
     dimensions=3,
     size=[2.0, 2.0, 2.0],
     offset=[-1.0, -1.0, -1.0],
-    periodic_bc=[False, False, False],
+    periodic_bc=[axis in args.periodic_axes for axis in "xyz"],
     min_end_time=args.end_time,
     max_end_time=args.end_time,
     min_grid_levels=args.min_grid_levels,
@@ -44,11 +51,17 @@ solver = exahype2.dg.ader.Solver(
 
 refinement_criterion = """
   constexpr double RefinedRadius = 0.35;
-  const tarch::la::Vector<DIMENSIONS, double> source(SOURCE_COORDINATE);
+  tarch::la::Vector<DIMENSIONS, double> distance = x - parameters.sourceLocation;
+  for (int d = 0; d < DIMENSIONS; d++) {
+    if (((PERIODIC_AXES >> d) & 1) != 0) {
+      // Takes the shorter way through a periodic boundary, because the cells at both ends of the axis are neighbours.
+      distance(d) -= DomainSize(d) * std::round(distance(d) / DomainSize(d));
+    }
+  }
   const double cellReach = 0.5 * tarch::la::norm2(h);
 
   auto result = ::exahype2::RefinementCommand::Keep;
-  if (tarch::la::norm2(x - source) - cellReach < RefinedRadius) {
+  if (tarch::la::norm2(distance) - cellReach < RefinedRadius) {
     result = ::exahype2::RefinementCommand::Refine;
   }
   return result;
@@ -63,17 +76,30 @@ point_source = """
 # with the mass source dm_S/dt = s / c^2, and the velocity from rho du/dt = -grad p (p. 16,
 # Eq. 1.5.3b).
 analytical_solution = """
-  const tarch::la::Vector<DIMENSIONS, double> source(SOURCE_COORDINATE);
-  const tarch::la::Vector<DIMENSIONS, double> distance = x - source;
+  constexpr double Spreading = 4.0 * std::numbers::pi * WAVE_SPEED * WAVE_SPEED;
 
-  const double r     = tarch::la::norm2(distance);
-  const double tau   = t - r / WAVE_SPEED;
-  const double s     = std::exp(-(tau - PEAK_TIME) * (tau - PEAK_TIME) / (2.0 * PULSE_WIDTH * PULSE_WIDTH));
-  const double ds    = -(tau - PEAK_TIME) / (PULSE_WIDTH * PULSE_WIDTH) * s;
-  const double scale = 1.0 / (4.0 * std::numbers::pi * WAVE_SPEED * WAVE_SPEED * r);
+  solution = {};
+  // Adds the nearest image of the source behind every boundary, because a wall reflects the waves and a periodic
+  // boundary lets them in at the other end, which is exact until a wave has crossed the whole domain.
+  peano4::dForEach(3, [&](const tarch::la::Vector<DIMENSIONS, int>& image) {
+    tarch::la::Vector<DIMENSIONS, double> distance = x - parameters.sourceLocation;
+    for (int d = 0; d < DIMENSIONS; d++) {
+      if (((PERIODIC_AXES >> d) & 1) != 0) {
+        distance(d) -= (image(d) - 1) * DomainSize(d);
+      } else if (image(d) != 1) {
+        distance(d) = x(d) + parameters.sourceLocation(d) - 2.0 * DomainOffset(d) - image(d) * DomainSize(d);
+      }
+    }
 
-  solution.p = scale * ds;
-  solution.u = scale / RHO * (ds / WAVE_SPEED + s / r) * distance / r;
+    const double r     = tarch::la::norm2(distance);
+    const double tau   = t - r / WAVE_SPEED;
+    const double s     = std::exp(-(tau - PEAK_TIME) * (tau - PEAK_TIME) / (2.0 * PULSE_WIDTH * PULSE_WIDTH));
+    const double ds    = -(tau - PEAK_TIME) / (PULSE_WIDTH * PULSE_WIDTH) * s;
+    const double scale = 1.0 / (Spreading * r);
+
+    solution.p += scale * ds;
+    solution.u += scale / RHO * (ds / WAVE_SPEED + s / r) * distance / r;
+  });
 """
 
 flux = """
@@ -98,7 +124,7 @@ solver.set_pde_terms(
     point_source=point_source,
     point_source_locations="""
   for (int d = 0; d < DIMENSIONS; d++) {
-    location[0][d] = SOURCE_COORDINATE;
+    location[0][d] = parameters.sourceLocation(d);
   }
 """,
     analytical_solution=analytical_solution,
@@ -107,10 +133,15 @@ solver.set_pde_terms(
 solver.measure_error(file="Error", every=args.end_time / 10.0, unknowns="p")
 
 project.add_solver(solver)
+project.add_runtime_parameter(
+    "sourceLocation", ("double", project.dimensions), [0.1] * project.dimensions
+)
 
 project.output.makefile.add_compile_definition("RHO=1.0")
 project.output.makefile.add_compile_definition("WAVE_SPEED=1.0")
-project.output.makefile.add_compile_definition("SOURCE_COORDINATE=0.1")
 project.output.makefile.add_compile_definition("PEAK_TIME=0.25")
 project.output.makefile.add_compile_definition("PULSE_WIDTH=0.05")
+project.output.makefile.add_compile_definition(
+    f"PERIODIC_AXES={project.periodic_boundaries_mask}"
+)
 project.generate_and_build()

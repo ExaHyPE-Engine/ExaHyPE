@@ -344,6 +344,20 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
     "Number of plot snapshots, with plotting turned off for a value of 0 or below (default: "
       + formatDefault(_numberOfSnapshots) + ")"
   );
+  addOption(
+    "-nsv, --numberOfVolumeSnapshots <n>",
+    "Number of snapshots of the cells, turned off for a value of 0 or below and set by -ns if omitted (default: auto)"
+  );
+  addOption(
+    "-nsf, --numberOfFaceSnapshots <n>",
+    "Number of snapshots of the plotted faces, turned off for a value of 0 or below and set by -ns if omitted "
+    "(default: auto)"
+  );
+  addOption(
+    "-nsp, --numberOfParticleSnapshots <n>",
+    "Number of snapshots of the particles, turned off for a value of 0 or below and set by -ns if omitted "
+    "(default: auto)"
+  );
   addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ")");
   addOption(
     "-pdp, --plotDoublePrecision",
@@ -502,6 +516,15 @@ exahype2::runner::RuntimeParameters::readJSONConfiguration() {
   _firstPlotTimeStamp  = reader.getDouble("firstPlotTimeStamp", _firstPlotTimeStamp);
   _numberOfSnapshots   = reader.getInteger("numberOfSnapshots", _numberOfSnapshots);
   _timeStepLogInterval = reader.getDouble("timeStepLogInterval", _timeStepLogInterval);
+  if (reader.hasKey("numberOfVolumeSnapshots")) {
+    _numberOfVolumeSnapshots = reader.getInteger("numberOfVolumeSnapshots");
+  }
+  if (reader.hasKey("numberOfFaceSnapshots")) {
+    _numberOfFaceSnapshots = reader.getInteger("numberOfFaceSnapshots");
+  }
+  if (reader.hasKey("numberOfParticleSnapshots")) {
+    _numberOfParticleSnapshots = reader.getInteger("numberOfParticleSnapshots");
+  }
   if (reader.hasKey("endTime")) {
     _minTerminalTime = reader.getDouble("endTime");
     _maxTerminalTime = std::numeric_limits<double>::max();
@@ -561,6 +584,12 @@ exahype2::runner::RuntimeParameters::applyCommandLineConfiguration(int& argc, ch
       _firstPlotTimeStamp = parseDouble(consumeValue(readIndex, argc, argv, argument), argument);
     } else if (argument == "--numberOfSnapshots" or argument == "-ns") {
       _numberOfSnapshots = parseInteger(consumeValue(readIndex, argc, argv, argument), argument);
+    } else if (argument == "--numberOfVolumeSnapshots" or argument == "-nsv") {
+      _numberOfVolumeSnapshots = parseInteger(consumeValue(readIndex, argc, argv, argument), argument);
+    } else if (argument == "--numberOfFaceSnapshots" or argument == "-nsf") {
+      _numberOfFaceSnapshots = parseInteger(consumeValue(readIndex, argc, argv, argument), argument);
+    } else if (argument == "--numberOfParticleSnapshots" or argument == "-nsp") {
+      _numberOfParticleSnapshots = parseInteger(consumeValue(readIndex, argc, argv, argument), argument);
     } else if (argument == "--outputPath" or argument == "-o") {
       _outputPath           = normaliseOutputPath(consumeValue(readIndex, argc, argv, argument));
       _outputPathConfigured = true;
@@ -641,6 +670,10 @@ exahype2::runner::RuntimeParameters::configure(int& argc, char** const argv) {
   if (argc > 0) {
     _executableName = std::filesystem::path(argv[0]).filename().string();
   }
+  // Forgets the counts of an earlier call, so an omitted option follows the number of all snapshots again.
+  _numberOfVolumeSnapshots.reset();
+  _numberOfFaceSnapshots.reset();
+  _numberOfParticleSnapshots.reset();
   extractConfigFileFromCommandLine(argc, argv);
   if (_configFilePath.empty() and std::filesystem::exists("./config.json")) {
     _configFilePath = "./config.json";
@@ -737,6 +770,36 @@ exahype2::runner::RuntimeParameters::getFirstPlotTimeStamp() const {
 int
 exahype2::runner::RuntimeParameters::getNumberOfSnapshots() const {
   return _numberOfSnapshots;
+}
+
+int
+exahype2::runner::RuntimeParameters::getNumberOfVolumeSnapshots() const {
+  return _numberOfVolumeSnapshots.value_or(_numberOfSnapshots);
+}
+
+int
+exahype2::runner::RuntimeParameters::getNumberOfFaceSnapshots() const {
+  return _numberOfFaceSnapshots.value_or(_numberOfSnapshots);
+}
+
+int
+exahype2::runner::RuntimeParameters::getNumberOfParticleSnapshots() const {
+  return _numberOfParticleSnapshots.value_or(_numberOfSnapshots);
+}
+
+bool
+exahype2::runner::RuntimeParameters::areVolumeSnapshotsRequested() const {
+  return _numberOfVolumeSnapshots.value_or(0) > 0;
+}
+
+bool
+exahype2::runner::RuntimeParameters::areFaceSnapshotsRequested() const {
+  return _numberOfFaceSnapshots.value_or(0) > 0;
+}
+
+bool
+exahype2::runner::RuntimeParameters::areParticleSnapshotsRequested() const {
+  return _numberOfParticleSnapshots.value_or(0) > 0;
 }
 
 bool

@@ -127,7 +127,7 @@ set(EXAHYPE2_TEST_SOURCES
 
   exahype2/plotter/FacePlotterTest.cpp
   exahype2/plotter/ParticlePlotterTest.cpp
-  exahype2/plotter/PatchPlotterTest.cpp
+  exahype2/plotter/VolumePlotterTest.cpp
 
   exahype2/runner/ConsoleTest.cpp
   exahype2/runner/RunnerTest.cpp
