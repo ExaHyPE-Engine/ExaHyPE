@@ -234,7 +234,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   const State&                              Q,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  static_assert(NumberOfObservables == 4, "The Tohoku scenario expects number_of_dmp_observables = 4.");
+  static_assert(NumberOfObservables == 4, "The Tohoku scenario expects number_of_dmp_observables = 4");
   observables(0) = Q.h;
   observables(1) = Q.hu(0);
   observables(2) = Q.hu(1);

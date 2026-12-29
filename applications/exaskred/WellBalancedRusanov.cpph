@@ -27,7 +27,7 @@ applications::exahype2::exaskred::riemann::wellBalancedRusanov(
   constexpr int NumberOfFaceNodes = std::extent_v<FaceStates>;
   static_assert(
     std::extent_v<FaceFluxes> == NumberOfFaceNodes,
-    "The well-balanced Rusanov solver reads one flux per state of the face."
+    "The well-balanced Rusanov solver reads one flux per state of the face"
   );
   using Value = decltype(QL[0].h);
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);

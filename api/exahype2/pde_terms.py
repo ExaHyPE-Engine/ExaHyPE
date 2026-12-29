@@ -90,7 +90,7 @@ def get_alias_prefix(precision, dictionary):
     if precision == "double":
         return "Double"
     raise ValueError(
-        "The PDE terms use the compute precision, the storage precision and double only (got '{}').".format(
+        "The PDE terms use the compute precision, the storage precision and double only (got '{}')".format(
             precision
         )
     )

@@ -12,9 +12,7 @@ class SymmetricMatrix:
     def __init__(self, size):
         if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
             raise ValueError(
-                "A symmetric matrix expects a positive int size (got {!r}).".format(
-                    size
-                )
+                "A symmetric matrix expects a positive int size (got {!r})".format(size)
             )
         self.size = size
 
@@ -100,7 +98,7 @@ def _member(name, shape):
     raise ValueError(
         "The variable '{}' expects a positive int, a pair of positive ints, an "
         "exahype2.SymmetricMatrix or a pair of a positive int and one of these matrix shapes "
-        "(got {!r}).".format(name, shape)
+        "(got {!r})".format(name, shape)
     )
 
 
@@ -137,7 +135,7 @@ class State:
             )
         if isinstance(data, int):
             if data < 0:
-                raise ValueError("A variable count expects a non-negative int.")
+                raise ValueError("A variable count expects a non-negative int")
             if data > 0:
                 members.append(
                     {
@@ -156,7 +154,7 @@ class State:
             for name, shape in data.items():
                 if not name.isidentifier() or name in State.RESERVED_NAMES:
                     raise ValueError(
-                        "A variable name expects a C++ identifier other than {} (got '{}').".format(
+                        "A variable name expects a C++ identifier other than {} (got '{}')".format(
                             " and ".join(State.RESERVED_NAMES), name
                         )
                     )
@@ -220,7 +218,7 @@ class State:
                 ]
                 if not variables:
                     raise ValueError(
-                        "The measured unknowns accept the variable names {} only (got '{}').".format(
+                        "The measured unknowns accept the variable names {} only (got '{}')".format(
                             self.names, item
                         )
                     )

@@ -338,7 +338,7 @@ class Solver:
                 "  sizeof(TracerSolution) == (DIMENSIONS + {}) * sizeof(double),".format(
                     d["NUMBER_OF_UNKNOWNS_PARTICLE"]
                 ),
-                '  "The solution of one particle occupies consecutive values."',
+                '  "The solution of one particle occupies consecutive values"',
                 ");",
             ]
         )

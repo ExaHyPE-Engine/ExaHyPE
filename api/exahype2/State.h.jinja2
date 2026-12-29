@@ -67,13 +67,13 @@ TARGET_DECLARE_END
 static_assert(
   sizeof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}Unknowns<double>) == {{NUMBER_OF_UNKNOWNS}} * sizeof(double)
     and alignof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}Unknowns<double>) == alignof(double),
-  "The unknowns of one point occupy consecutive values of the solution array."
+  "The unknowns of one point occupy consecutive values of the solution array"
 );
 
 static_assert(
   sizeof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}State<double>) == {{NUMBER_OF_DATA}} * sizeof(double)
     and alignof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}State<double>) == alignof(double),
-  "The state of one point occupies consecutive values of the solution array."
+  "The state of one point occupies consecutive values of the solution array"
 );
 
 #include "{{CLASSNAME}}.cpph"

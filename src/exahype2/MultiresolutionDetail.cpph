@@ -154,7 +154,7 @@ exahype2::refineOnDetail(
 ) {
   static_assert(
     static_cast<int>(NumberOfStates) == peano4::power(static_cast<int>(NumberOfNodesPerAxis), DIMENSIONS),
-    "The refinement criterion on the detail of the solution reads one state per node of the cell."
+    "The refinement criterion on the detail of the solution reads one state per node of the cell"
   );
   static_assert(
     sizeof...(Indicators) > 0,

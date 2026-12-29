@@ -702,7 +702,7 @@ applications::exahype2::exaskred::riemann::augmentedState(
   Flux&                                                         FL,
   Flux&                                                         FR
 ) {
-  static_assert(DIMENSIONS == 2, "The augmented-state Riemann solver supports 2D only.");
+  static_assert(DIMENSIONS == 2, "The augmented-state Riemann solver supports 2D only");
   using Value = decltype(QL.h);
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 

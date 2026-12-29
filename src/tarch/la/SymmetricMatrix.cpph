@@ -49,7 +49,7 @@ tarch::la::SymmetricMatrix<Size, Scalar>::computeEntryOf(const int rowIndex, con
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr std::uint64_t
 tarch::la::SymmetricMatrix<Size, Scalar>::getPackedEntries() {
-  static_assert(Size <= 4, "The packed entries of a symmetric matrix support up to four rows.");
+  static_assert(Size <= 4, "The packed entries of a symmetric matrix support up to four rows");
   std::uint64_t packedEntries = 0;
   for (int rowIndex = 0; rowIndex < Size; rowIndex++) {
     for (int columnIndex = 0; columnIndex < Size; columnIndex++) {

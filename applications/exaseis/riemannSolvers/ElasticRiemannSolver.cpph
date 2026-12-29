@@ -11,7 +11,7 @@ TARGET_DECLARE
 template <typename Value, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaseis::FaceNodeSide<Value>
 applications::exahype2::exaseis::getFaceNodeSide(const State& Q, const int normal) {
-  static_assert(DIMENSIONS == 3, "The elastic Riemann solvers support 3D only.");
+  static_assert(DIMENSIONS == 3, "The elastic Riemann solvers support 3D only");
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
   applications::exahype2::exaseis::FaceNodeSide<Value> side;
@@ -259,7 +259,7 @@ applications::exahype2::exaseis::solveRiemannProblemOnFaceNodes(
   constexpr int NodesPerFace = std::extent_v<FaceStates>;
   static_assert(
     std::extent_v<FaceFluxes> == NodesPerFace,
-    "The elastic Riemann solver reads one flux per state of the face."
+    "The elastic Riemann solver reads one flux per state of the face"
   );
 
   double maxWaveSpeed = 0.0;
