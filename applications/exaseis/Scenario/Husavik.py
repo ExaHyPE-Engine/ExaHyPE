@@ -1,8 +1,8 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-from .DynamicRuptureScenario import DynamicRuptureScenario
-
 import os
+
+from .DynamicRuptureScenario import DynamicRuptureScenario
 
 
 class Husavik(DynamicRuptureScenario):
@@ -212,11 +212,11 @@ class Husavik(DynamicRuptureScenario):
         return;
       }
 
-      constexpr int    NumberOfLayers                      = 11;
-      constexpr double LayerDepths[NumberOfLayers]         = {-3.0, 0.5, 2.5, 5.0, 7.0, 11., 20., 28., 32., 60., 200.};
-      constexpr double Densities[NumberOfLayers]           = {2.5, 2.5, 2.7, 2.8, 2.85, 2.95, 2.95, 3.1, 3.15, 3.26, 3.33};
-      constexpr double PressureWaveSpeeds[NumberOfLayers]  = {3.8, 3.8, 5.2, 6.5, 6.8, 7.0, 7.09, 7.25, 7.4, 7.7, 8.0};
-      constexpr double ShearWaveSpeeds[NumberOfLayers] = {
+      constexpr int           NumberOfLayers                     = 11;
+      static constexpr double LayerDepths[NumberOfLayers]        = {-3.0, 0.5, 2.5, 5.0, 7.0, 11., 20., 28., 32., 60., 200.};
+      static constexpr double Densities[NumberOfLayers]          = {2.5, 2.5, 2.7, 2.8, 2.85, 2.95, 2.95, 3.1, 3.15, 3.26, 3.33};
+      static constexpr double PressureWaveSpeeds[NumberOfLayers] = {3.8, 3.8, 5.2, 6.5, 6.8, 7.0, 7.09, 7.25, 7.4, 7.7, 8.0};
+      static constexpr double ShearWaveSpeeds[NumberOfLayers]    = {
         2.159073875530895,
         2.159073875530895,
         2.95453198650129,

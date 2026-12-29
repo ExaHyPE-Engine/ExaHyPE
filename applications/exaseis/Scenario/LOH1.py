@@ -57,7 +57,7 @@ class LOH1(Scenario):
   const double     sourceTimeFunction = M0 * t / (t0 * t0) * std::exp(-t / t0);
 
   forceVector             = {};
-  forceVector.sigma(0, 2) = sourceTimeFunction;
+  forceVector.sigma(0, 2) = -sourceTimeFunction;
   forceVector.sigma(0, 2) /= Q.jacobian;
 """
 

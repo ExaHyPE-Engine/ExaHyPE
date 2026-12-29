@@ -1,8 +1,8 @@
 spack:
   specs:
     - nvhpc@26.9 +mpi
-    - python@3.14.5
-    - py-pip@26.2.1
+    - python@3.14.10
+    - py-pip@26.2.2
     - cuda@13.4.1
     - hdf5@1.14.6 -fortran -java +threadsafe +mpi +shared +cxx +hl
     - netcdf-c@4.9.3 +mpi +shared
@@ -15,7 +15,7 @@ spack:
   repos:
     builtin::
       git: https://github.com/spack/spack-packages.git
-      commit: 093bed090925a0c327ba4fd927f1f1d5e36f2b3e
+      commit: 65547f9f22d1fb184807a4a4d28e6bafda4cb5af
   concretizer:
     unify: true
     reuse: true

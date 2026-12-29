@@ -31,7 +31,7 @@ peano4::communication::CommunicationManager::init() {
     &attributeFound
   );
   if (attributeFound == 0 or tagUpperBound == nullptr) {
-    tarch::terminateWithError("The MPI library cannot report its largest message tag.");
+    tarch::terminateWithError("The MPI library cannot report its largest message tag");
   }
 
   const int localTagUpperBound = *tagUpperBound;
@@ -87,7 +87,7 @@ peano4::communication::CommunicationManager::reserveTag() {
   ASSERTION(_exchangeCommunicator != MPI_COMM_NULL);
   if (_nextTag > _tagUpperBound) {
     tarch::terminateWithError(
-      "The MPI library provides message tags up to " + std::to_string(_tagUpperBound) + " only."
+      "The MPI library provides message tags up to " + std::to_string(_tagUpperBound) + " only"
     );
   }
   return _nextTag++;

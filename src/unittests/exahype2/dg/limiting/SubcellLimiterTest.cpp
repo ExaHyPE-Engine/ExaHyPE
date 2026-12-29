@@ -223,7 +223,7 @@ namespace {
       static_assert(
         NodesPerAxis == exahype2::dg::limiting::unittests::StubLayout::NodesPerAxis
           and SubcellsPerAxis == exahype2::dg::limiting::unittests::StubLayout::SubcellsPerAxis,
-        "The subcell limiter test and the limiter test data use the same polynomial order."
+        "The subcell limiter test and the limiter test data use the same polynomial order"
       );
       const exahype2::dg::limiting::unittests::SubcellProjections projections{};
       QuadraturePoints1D = getTableOf<Precision>(projections.quadraturePoints);
@@ -570,7 +570,7 @@ UNIT_TEST("A rejected free stream recomputes every cell on the subcell scheme an
 }
 
 UNIT_TEST("One troubled cell spreads two rings of neighbours onto the subcell scheme") {
-  static_assert(CellsPerAxis >= 3, "The test needs at least three cells per axis.");
+  static_assert(CellsPerAxis >= 3, "The test needs at least three cells per axis");
   GIVEN("A solver that rejects the candidate of the cell at the origin corner of the domain") {
     CornerSolver solver;
 

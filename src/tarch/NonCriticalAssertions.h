@@ -3,14 +3,13 @@
 #pragma once
 
 /**
- * @page tarch_NonCriticalAssertions Non-critical assertions
- *
- * @brief A non-critical assertion records a programming error and lets the run continue. Every
- * rank can read and adopt the rank that raised the first one.
+ * @file
+ * Records a failure and lets the run continue, so every rank can still write its state before it stops.
  */
 namespace tarch {
   void triggerNonCriticalAssertion(const std::string& requirement, const std::string& values);
   bool hasNonCriticalAssertionBeenViolated();
   int getNonCriticalAssertionRank();
   void adoptNonCriticalAssertionRank(int rank);
+  void resetNonCriticalAssertion();
 } // namespace tarch

@@ -52,28 +52,39 @@ applications::exahype2::exaseis::getFrictionalStrength(
   const tarch::la::Vector<DIMENSIONS, double>& x,
   const double                                 t
 ) {
-  Value       cohesion             = getCohesion<Value>(Q, x);
-  const Value forcedRuptureTime    = getForcedRuptureTime<Value>(Q, x);
-  const Value criticalSlipDistance = getCriticalSlipDistance<Value>(Q, x);
-  const Value boxcarY              = getBoxcar<Value>(x[1] - CohesionBoxCentreY, CohesionBoxHalfWidthY);
-  const Value boxcarZ              = getBoxcar<Value>(x[2] - CohesionBoxCentreZ, CohesionBoxHalfWidthZ);
+  Value       cohesion             = applications::exahype2::exaseis::getCohesion<Value>(Q, x);
+  const Value forcedRuptureTime    = applications::exahype2::exaseis::getForcedRuptureTime<Value>(Q, x);
+  const Value criticalSlipDistance = applications::exahype2::exaseis::getCriticalSlipDistance<Value>(Q, x);
+  const Value boxcarY              = applications::exahype2::exaseis::getBoxcar<Value>(
+    x[1] - applications::exahype2::exaseis::CohesionBoxCentreY,
+    applications::exahype2::exaseis::CohesionBoxHalfWidthY
+  );
+  const Value boxcarZ = applications::exahype2::exaseis::getBoxcar<Value>(
+    x[2] - applications::exahype2::exaseis::CohesionBoxCentreZ,
+    applications::exahype2::exaseis::CohesionBoxHalfWidthZ
+  );
   cohesion += static_cast<Value>(1e10) * (1 - boxcarY * boxcarZ);
 
   Value forcedWeakening = 0;
   if (static_cast<Value>(t) < forcedRuptureTime) {
     forcedWeakening = 0;
   } else if (
-    ForcedRuptureDuration > 0.00001
-    and static_cast<Value>(t) < forcedRuptureTime + static_cast<Value>(ForcedRuptureDuration)
+    applications::exahype2::exaseis::ForcedRuptureDuration > 0.00001
+    and static_cast<Value>(t)
+      < forcedRuptureTime + static_cast<Value>(applications::exahype2::exaseis::ForcedRuptureDuration)
   ) {
-    forcedWeakening = (static_cast<Value>(t) - forcedRuptureTime) / static_cast<Value>(ForcedRuptureDuration);
+    forcedWeakening = (static_cast<Value>(t) - forcedRuptureTime)
+      / static_cast<Value>(applications::exahype2::exaseis::ForcedRuptureDuration);
   } else {
     forcedWeakening = 1;
   }
 
   ASSERTION(criticalSlipDistance > 0, criticalSlipDistance);
-  const Value frictionCoefficient = static_cast<Value>(StaticFrictionCoefficient)
-    - static_cast<Value>(StaticFrictionCoefficient - DynamicFrictionCoefficient)
+  const Value frictionCoefficient = static_cast<Value>(applications::exahype2::exaseis::StaticFrictionCoefficient)
+    - static_cast<Value>(
+        applications::exahype2::exaseis::StaticFrictionCoefficient
+        - applications::exahype2::exaseis::DynamicFrictionCoefficient
+      )
       * std::max<Value>(forcedWeakening, std::min<Value>(slip, criticalSlipDistance) / criticalSlipDistance);
   return cohesion + frictionCoefficient * std::max<Value>(0.0, normalStress);
 }
@@ -86,17 +97,19 @@ applications::exahype2::exaseis::getFrictionalStrength(
 template <typename Value, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaseis::solveFaultInterface(
-  const State&               leftState,
-  const State&               rightState,
-  const FaceNodeSide<Value>& left,
-  const FaceNodeSide<Value>& right,
-  const double               t,
-  InterfaceValues<Value>&    leftInterface,
-  InterfaceValues<Value>&    rightInterface
+  const State&                                                leftState,
+  const State&                                                rightState,
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+  const double                                                t,
+  applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+  applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
 ) {
-  const tarch::la::Vector<3, Value> leftDisplacement  = rotateIntoLocalBasis(left, leftState.u);
-  const tarch::la::Vector<3, Value> rightDisplacement = rotateIntoLocalBasis(right, rightState.u);
-  const Value                       slip              = std::sqrt(
+  const tarch::la::Vector<3, Value> leftDisplacement =
+    applications::exahype2::exaseis::rotateIntoLocalBasis(left, leftState.u);
+  const tarch::la::Vector<3, Value> rightDisplacement =
+    applications::exahype2::exaseis::rotateIntoLocalBasis(right, rightState.u);
+  const Value slip = std::sqrt(
     (rightDisplacement[2] - leftDisplacement[2]) * (rightDisplacement[2] - leftDisplacement[2])
     + (rightDisplacement[1] - leftDisplacement[1]) * (rightDisplacement[1] - leftDisplacement[1])
   );
@@ -127,7 +140,7 @@ applications::exahype2::exaseis::solveFaultInterface(
     * (rightCharacteristic[0] / right.pressureImpedance - leftCharacteristic[0] / left.pressureImpedance);
 
   tarch::la::SymmetricMatrix<3, Value> initialStress;
-  writeInitialStress<Value>(
+  applications::exahype2::exaseis::writeInitialStress<Value>(
     leftState,
     x,
     initialStress(0, 0),
@@ -142,8 +155,10 @@ applications::exahype2::exaseis::solveFaultInterface(
     initialPhysicalTraction[row] = right.normal[0] * initialStress(row, 0) + right.normal[1] * initialStress(row, 1)
       + right.normal[2] * initialStress(row, 2);
   }
-  tarch::la::Vector<3, Value> initialTraction = rotateIntoLocalBasis(right, initialPhysicalTraction);
-  initialTraction[2]                          = initialTraction[2] + getAdditionalShearStress<Value>(leftState, x);
+  tarch::la::Vector<3, Value> initialTraction =
+    applications::exahype2::exaseis::rotateIntoLocalBasis(right, initialPhysicalTraction);
+  initialTraction[2] =
+    initialTraction[2] + applications::exahype2::exaseis::getAdditionalShearStress<Value>(leftState, x);
 
   leftInterface.velocity[0]  = (rightCharacteristic[0] - tractionFromCharacteristics[0]) / right.pressureImpedance;
   leftInterface.traction[0]  = tractionFromCharacteristics[0];
@@ -154,8 +169,9 @@ applications::exahype2::exaseis::solveFaultInterface(
     std::pow(initialTraction[2] + tractionFromCharacteristics[2], 2)
     + std::pow(initialTraction[1] + tractionFromCharacteristics[1], 2)
   );
-  const Value normalStress       = std::max<Value>(0.0, -(initialTraction[0] + tractionFromCharacteristics[0]));
-  const Value frictionalStrength = getFrictionalStrength<Value>(normalStress, slip, leftState, x, t);
+  const Value normalStress = std::max<Value>(0.0, -(initialTraction[0] + tractionFromCharacteristics[0]));
+  const Value frictionalStrength =
+    applications::exahype2::exaseis::getFrictionalStrength<Value>(normalStress, slip, leftState, x, t);
 
   Value slipRate[3]{};
   if (lockingStress >= frictionalStrength) {
@@ -206,25 +222,34 @@ applications::exahype2::exaseis::solveDynamicRuptureRiemannProblem(
 ) {
   using State            = std::remove_cvref_t<decltype(QL[0])>;
   const Value reflection = faceIndex == FreeSurfaceFace ? 1 : 0;
-  return solveRiemannProblemOnFaceNodes<Value>(
+  return applications::exahype2::exaseis::solveRiemannProblemOnFaceNodes<Value>(
     QL,
     QR,
     normal,
     [isFaultFace, isBoundaryFace, faceIndex, reflection, t](
-      const State&               leftState,
-      const State&               rightState,
-      const FaceNodeSide<Value>& left,
-      const FaceNodeSide<Value>& right,
-      InterfaceValues<Value>&    leftInterface,
-      InterfaceValues<Value>&    rightInterface
+      const State&                                                leftState,
+      const State&                                                rightState,
+      const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+      const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+      applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+      applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
     ) {
       if (isFaultFace) {
-        solveFaultInterface(leftState, rightState, left, right, t, leftInterface, rightInterface);
+        applications::exahype2::exaseis::solveFaultInterface(
+          leftState,
+          rightState,
+          left,
+          right,
+          t,
+          leftInterface,
+          rightInterface
+        );
       } else if (isBoundaryFace) {
-        leftInterface  = getBoundaryInterface(left, faceIndex < DIMENSIONS, reflection);
-        rightInterface = getBoundaryInterface(right, faceIndex < DIMENSIONS, reflection);
+        leftInterface = applications::exahype2::exaseis::getBoundaryInterface(left, faceIndex < DIMENSIONS, reflection);
+        rightInterface =
+          applications::exahype2::exaseis::getBoundaryInterface(right, faceIndex < DIMENSIONS, reflection);
       } else {
-        solveInteriorInterface(left, right, leftInterface, rightInterface);
+        applications::exahype2::exaseis::solveInteriorInterface(left, right, leftInterface, rightInterface);
       }
     },
     FL,

@@ -89,8 +89,8 @@ exahype2::dg::ader::CorrectCells<Derived, ReportEigenvalues, StoragePrecision, C
   int                                   slot         = -1;
   StoragePrecision*                     updated      = nullptr;
   tarch::la::Vector<DIMENSIONS, double> width;
-  double                                inverseCellSize[DIMENSIONS];
-  const ComputePrecision*               fluxes[peano4::FacesPerCell];
+  double                                inverseCellSize[DIMENSIONS]  = {};
+  const ComputePrecision*               fluxes[peano4::FacesPerCell] = {};
   for (int item = thread; item < cellsOfTeam * NodesPerCell; item += threads) {
     if (item / NodesPerCell != cellOfThread) {
       cellOfThread = item / NodesPerCell;

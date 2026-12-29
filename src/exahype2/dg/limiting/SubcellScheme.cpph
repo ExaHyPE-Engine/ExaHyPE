@@ -80,7 +80,7 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectNodesOn
 ) {
   const int  thread  = tarch::accelerator::getThreadOfTeam(team);
   const int  threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
-  const auto weights = exahype2::dg::getProjectionWeightsOfDofPairs<NodesPerAxis, SubcellsPerAxis>(nodesToSubcells);
+  const auto weights = exahype2::dg::getProjectionWeightsOfDOFPairs<NodesPerAxis, SubcellsPerAxis>(nodesToSubcells);
   for (int stage = 0; stage < exahype2::dg::getStagesOfTensorProduct<DIMENSIONS>(); stage++) {
     projectNodesOntoSubcells(nodes, subcells, nodesToSubcells, weights, scratch, stage, thread, threads);
     tarch::accelerator::teamBarrier(team);
@@ -513,7 +513,7 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::advanceSubcell
 ) {
   static_assert(
     Reconstruct::HaloSize == Derived::Reconstruction::HaloSize,
-    "The fallback reconstruction of the limiter needs the halo width of the primary reconstruction."
+    "The fallback reconstruction of the limiter needs the halo width of the primary reconstruction"
   );
   static_cast<void>(SubgridScheme<Reconstruct>::update(
     subcells,
@@ -569,7 +569,7 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubcell
 ) {
   const int  thread  = tarch::accelerator::getThreadOfTeam(team);
   const int  threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
-  const auto weights = exahype2::dg::getProjectionWeightsOfDofPairs<SubcellsPerAxis, NodesPerAxis>(subcellsToNodes);
+  const auto weights = exahype2::dg::getProjectionWeightsOfDOFPairs<SubcellsPerAxis, NodesPerAxis>(subcellsToNodes);
   for (int stage = 0; stage < exahype2::dg::getStagesOfTensorProduct<DIMENSIONS>(); stage++) {
     projectSubcellsOntoNodes(subcells, nodes, subcellsToNodes, weights, scratch, stage, thread, threads);
     tarch::accelerator::teamBarrier(team);
@@ -588,7 +588,7 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectSubcell
   const StoragePrecision* NOALIAS const                                                             subcells,
   StoragePrecision* NOALIAS const                                                                   nodes,
   const StoragePrecision* NOALIAS const                                                             subcellsToNodes,
-  const exahype2::dg::ProjectionWeightsOfDofPairs<SubcellsPerAxis, NodesPerAxis, StoragePrecision>& weights,
+  const exahype2::dg::ProjectionWeightsOfDOFPairs<SubcellsPerAxis, NodesPerAxis, StoragePrecision>& weights,
   StoragePrecision* NOALIAS const                                                                   scratch,
   const int                                                                                         stage,
   const int                                                                                         firstItem,
@@ -620,7 +620,7 @@ exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::projectNodesOn
   const StoragePrecision* NOALIAS const                                                             nodes,
   StoragePrecision* NOALIAS const                                                                   subcells,
   const StoragePrecision* NOALIAS const                                                             nodesToSubcells,
-  const exahype2::dg::ProjectionWeightsOfDofPairs<NodesPerAxis, SubcellsPerAxis, StoragePrecision>& weights,
+  const exahype2::dg::ProjectionWeightsOfDOFPairs<NodesPerAxis, SubcellsPerAxis, StoragePrecision>& weights,
   StoragePrecision* NOALIAS const                                                                   scratch,
   const int                                                                                         stage,
   const int                                                                                         firstItem,

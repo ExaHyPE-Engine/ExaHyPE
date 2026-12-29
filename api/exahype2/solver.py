@@ -119,7 +119,7 @@ class Solver:
         """
         if self._error_measurement is not None:
             raise ValueError(
-                "The solver {} records one error measurement only.".format(self._name)
+                "The solver {} records one error measurement only".format(self._name)
             )
         if (
             isinstance(every, bool)
@@ -128,7 +128,7 @@ class Solver:
             or every < 0
         ):
             raise ValueError(
-                "The solver {} expects a finite non-negative interval 'every' of the error measurement (got {!r}).".format(
+                "The solver {} expects a finite non-negative time for every (got {!r})".format(
                     self._name, every
                 )
             )
@@ -146,7 +146,7 @@ class Solver:
         tracers.attach(self, forces, initialisation, time_steps)
         if len(tracers.forces.interpolated_fields) > self.state.number_of_values:
             raise ValueError(
-                "The tracers of the solver {} interpolate at most {} fields.".format(
+                "The tracers of the solver {} interpolate at most {} fields".format(
                     self._name, self.state.number_of_values
                 )
             )
@@ -159,7 +159,7 @@ class Solver:
         ``particle_analytical_solution`` PDE term."""
         if tracers.solver is not self:
             raise ValueError(
-                "The solver {} measures the error of its own tracers only.".format(
+                "The solver {} measures the error of its own tracers only".format(
                     self._name
                 )
             )
@@ -264,7 +264,7 @@ class Solver:
         """Returns the template entries of the solver that ``build`` creates."""
         if self._dictionary is None:
             raise RuntimeError(
-                "The project must build the solver {} first.".format(self._name)
+                "The project must build the solver {} first".format(self._name)
             )
         return self._dictionary
 
@@ -369,7 +369,7 @@ class Solver:
 
     def _render_tracer_update(self, tracer, d):
         """Returns the C++ call that moves one tracer set through the solution."""
-        raise NotImplementedError("A solver family must provide its tracer update.")
+        raise NotImplementedError("A solver family must provide its tracer update")
 
     def _generate_solver_family_files(self, output, dictionary):
         """Adds the generated files that the kernels of a solver family read."""
@@ -380,7 +380,7 @@ class Solver:
         arguments = "".join(
             ", " + d[entry] for entry in self.SOLVER_FAMILY_CONCEPT_PRECISIONS
         )
-        return 'static_assert(\n  {}<{}{}>,\n  "The solver {} must define every PDE term and constant of its solver family."\n);'.format(
+        return 'static_assert(\n  {}<{}{}>,\n  "The solver {} must define every PDE term and constant of its solver family"\n);'.format(
             self.SOLVER_FAMILY_CONCEPT,
             d["FULL_QUALIFIED_PDE_TERMS_NAME"],
             arguments,
@@ -418,6 +418,7 @@ class Solver:
         )
 
         d.update(self.pde_terms.flags())
+        d["FURTHER_USER_TERM_FILES"] = bool(self._project.further_user_term_files())
         d["USER_TERMS_INLINE"] = self._user_terms_inline()
         d["SOLVER_PDE_TERM_DECLARATIONS"] = self.pde_terms.render_declarations(
             d, d["USER_TERMS_INLINE"], True
@@ -550,24 +551,11 @@ class Solver:
                 ]
             )
         )
-        if d["USER_TERMS_INLINE"] and (
-            d["SOLVER_INLINE_DEFINITIONS"] or d["SOLVER_HOST_INLINE_DEFINITIONS"]
-        ):
-            raise ValueError(
-                "The solver {} defines its terms in {}.cpph. Set {} to True and define them there.".format(
-                    self._name,
-                    self._name,
-                    ", ".join(
-                        self.pde_terms.names_with_inline_bodies()
-                        + [term.cpp for term, body in hooks if body is not True]
-                    ),
-                )
-            )
 
     def _solver_family_class(self):
         """Returns the instantiation of the solver family's C++ solver class template."""
         raise NotImplementedError(
-            "A solver family must provide its C++ solver class template."
+            "A solver family must provide its C++ solver class template"
         )
 
     def _solver_family_constants(self):
@@ -583,7 +571,7 @@ class Solver:
         """Checks the configuration of the solver when the project generates its code."""
         if self.time_stepping.adaptive and not self._provides_max_eigenvalue():
             raise ValueError(
-                "The solver {} needs the max_eigenvalue PDE term for adaptive time stepping.".format(
+                "The solver {} needs the max_eigenvalue PDE term for adaptive time stepping".format(
                     self._name
                 )
             )
@@ -593,7 +581,7 @@ class Solver:
             "boundary_conditions"
         ):
             raise ValueError(
-                "The solver {} needs the boundary_conditions PDE term on a domain that is not periodic along every axis.".format(
+                "The solver {} needs the boundary_conditions PDE term on a domain that is not periodic along every axis".format(
                     self._name
                 )
             )
@@ -601,7 +589,7 @@ class Solver:
             "analytical_solution"
         ):
             raise ValueError(
-                "The solver {} needs the analytical_solution PDE term for the error measurement.".format(
+                "The solver {} needs the analytical_solution PDE term for the error measurement".format(
                     self._name
                 )
             )
@@ -609,7 +597,7 @@ class Solver:
             tracers.error_measurement for tracers in self._tracers
         ) and not self.pde_terms.is_set("particle_analytical_solution"):
             raise ValueError(
-                "The solver {} needs the particle_analytical_solution PDE term for the particle error measurement.".format(
+                "The solver {} needs the particle_analytical_solution PDE term for the particle error measurement".format(
                     self._name
                 )
             )
@@ -617,13 +605,13 @@ class Solver:
             tracers.samples_face_traces for tracers in self._tracers
         ) and self.SOLVER_FAMILY not in ("ader", "rk"):
             raise ValueError(
-                "The solver {} needs a DG solver family to sample face traces.".format(
+                "The solver {} needs a DG solver family to sample face traces".format(
                     self._name
                 )
             )
         if len({tracers.name for tracers in self._tracers}) != len(self._tracers):
             raise ValueError(
-                "The solver {} traces each tracer set once only.".format(self._name)
+                "The solver {} traces each tracer set once only".format(self._name)
             )
 
     def build(self, project):
@@ -646,7 +634,7 @@ class Solver:
         def template(name):
             return os.path.join(template_directory, name)
 
-        log.debug("Solver configuration: %s.", self)
+        log.debug("Solver configuration: %s", self)
         output.add(
             exahype2.codegen.TemplatedFile(
                 template("SolverBase.h.jinja2"),

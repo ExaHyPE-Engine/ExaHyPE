@@ -3,13 +3,13 @@
 #include "MemoryLocation.h"
 
 std::string
-tarch::toString(MemoryLocation value) {
+tarch::toString(tarch::MemoryLocation value) {
   switch (value) {
-  case MemoryLocation::Heap:
+  case tarch::MemoryLocation::Heap:
     return "Heap";
-  case MemoryLocation::Device:
+  case tarch::MemoryLocation::Device:
     return "Device";
-  case MemoryLocation::Pinned:
+  case tarch::MemoryLocation::Pinned:
     return "Pinned";
   }
   return "<undef>";

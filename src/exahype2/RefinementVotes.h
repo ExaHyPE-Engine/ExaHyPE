@@ -91,7 +91,7 @@ private:
 TARGET_DECLARE
 namespace exahype2 {
   template <typename Derived, typename StoragePrecision>
-  INLINE_METHOD GPU_CALLABLE_METHOD RefinementCommand voteWithinAdmissibleSizes(
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand voteWithinAdmissibleSizes(
     const StoragePrecision*                      Q,
     const tarch::la::Vector<DIMENSIONS, double>& centre,
     const tarch::la::Vector<DIMENSIONS, double>& width,

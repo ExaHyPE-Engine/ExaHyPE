@@ -23,15 +23,15 @@ namespace {
 
 tarch::plotter::Format
 tarch::plotter::NetCDFFileWriter::getFormat() const {
-  return Format::NetCDF;
+  return tarch::plotter::Format::NetCDF;
 }
 
 void
 tarch::plotter::NetCDFFileWriter::write(
-  const Mesh&        mesh,
-  const std::string& outputDirectory,
-  const std::string& filename,
-  const double       time
+  const tarch::plotter::Mesh& mesh,
+  const std::string&          outputDirectory,
+  const std::string&          filename,
+  const double                time
 ) {
   validateMesh(mesh);
   createOutputDirectory(outputDirectory);
@@ -43,7 +43,7 @@ tarch::plotter::NetCDFFileWriter::write(
   const auto check = [&filePath](const int status) {
     if (status != NC_NOERR) {
       tarch::terminateWithError(
-        "The plotter cannot write the file '" + filePath.string() + "'. NetCDF reports \"" + nc_strerror(status) + "\"."
+        "The plotter cannot write the file '" + filePath.string() + "'. NetCDF reports \"" + nc_strerror(status) + "\""
       );
     }
   };
@@ -57,10 +57,10 @@ tarch::plotter::NetCDFFileWriter::write(
   std::atomic<int>  unsupportedType{-1};
   forEachRangeInParallel(localNumberOfElements, [&](const std::size_t firstCell, const std::size_t endCell) {
     for (std::size_t cell = firstCell; cell < endCell; cell++) {
-      const auto type = static_cast<CellType>(mesh.types[cell]);
-      if (type == CellType::Quadrangle) {
+      const auto type = static_cast<tarch::plotter::CellType>(mesh.types[cell]);
+      if (type == tarch::plotter::CellType::Quadrangle) {
         facesFound.store(true, std::memory_order_relaxed);
-      } else if (type == CellType::Hexahedron) {
+      } else if (type == tarch::plotter::CellType::Hexahedron) {
         volumesFound.store(true, std::memory_order_relaxed);
       } else {
         unsupportedType.store(static_cast<int>(type), std::memory_order_relaxed);
@@ -77,7 +77,7 @@ tarch::plotter::NetCDFFileWriter::write(
   if (unsupportedType.load() >= 0) {
     tarch::terminateWithError(
       "The NetCDF plotter writes quadrangles and hexahedra only (got the VTK cell type "
-      + std::to_string(unsupportedType.load()) + ")."
+      + std::to_string(unsupportedType.load()) + ")"
     );
   }
 
@@ -92,7 +92,7 @@ tarch::plotter::NetCDFFileWriter::write(
     tarch::mpi::allreduce(localFound, found, 3, MPI_INT, MPI_MAX, comm);
   }
   if (found[0] != 0 and found[1] != 0) {
-    tarch::terminateWithError("The plotter cannot write 2D faces and 3D volumes to one NetCDF file.");
+    tarch::terminateWithError("The plotter cannot write 2D faces and 3D volumes to one NetCDF file");
   }
 
   const bool is3DTopology     = found[1] != 0;
@@ -118,7 +118,7 @@ tarch::plotter::NetCDFFileWriter::write(
   constexpr auto LargestIndex = static_cast<unsigned long long>(std::numeric_limits<int>::max());
   if (totalNodes > LargestIndex or totalElements > LargestIndex) {
     tarch::terminateWithError(
-      "The NetCDF plotter numbers the points and the cells of a plot with 32-bit integers only."
+      "The NetCDF plotter numbers the points and the cells of a plot with 32-bit integers only"
     );
   }
 
@@ -296,7 +296,7 @@ tarch::plotter::NetCDFFileWriter::write(
 
   // Lists one variable per component of every point field and then of every cell field.
   std::vector<int> fieldVariables;
-  const auto       defineFieldVariables = [&](const std::vector<Mesh::Field>& fields, const bool onNodes) {
+  const auto defineFieldVariables = [&](const std::vector<tarch::plotter::Mesh::Field>& fields, const bool onNodes) {
     for (const auto& field : fields) {
       for (int component = 0; component < field.components; ++component) {
         std::string name = field.name;
@@ -366,7 +366,7 @@ tarch::plotter::NetCDFFileWriter::write(
     std::max<std::size_t>(localNumberOfNodes, localNumberOfElements) * realBytes,
     localNumberOfElements * static_cast<std::size_t>(maxElementNodes) * sizeof(int)
   );
-  MeshArray<std::byte> scratch(scratchBytes);
+  tarch::plotter::MeshArray<std::byte> scratch(scratchBytes);
 
   const auto writeIndices = [&](const int varId, const unsigned long long offset, const unsigned long long count) {
     auto* const indices = reinterpret_cast<int*>(scratch.data());
@@ -459,16 +459,19 @@ tarch::plotter::NetCDFFileWriter::write(
     ));
   }
 
-  std::size_t variable = 0;
-  const auto  writeFields =
-    [&](const std::vector<Mesh::Field>& fields, const unsigned long long offset, const unsigned long long tuples) {
-      for (const auto& field : fields) {
-        for (int component = 0; component < field.components; ++component) {
-          writeComponent(fieldVariables[variable], field.values.data(), field.components, component, offset, tuples);
-          variable++;
-        }
+  std::size_t variable    = 0;
+  const auto  writeFields = [&](
+                              const std::vector<tarch::plotter::Mesh::Field>& fields,
+                              const unsigned long long                        offset,
+                              const unsigned long long                        tuples
+                            ) {
+    for (const auto& field : fields) {
+      for (int component = 0; component < field.components; ++component) {
+        writeComponent(fieldVariables[variable], field.values.data(), field.components, component, offset, tuples);
+        variable++;
       }
-    };
+    }
+  };
   writeFields(mesh.pointFields, offsetNodes, localNumberOfNodes);
   writeFields(mesh.cellFields, offsetElements, localNumberOfElements);
   ASSERTION(variable == fieldVariables.size(), variable, fieldVariables.size());
@@ -492,7 +495,7 @@ void
 tarch::plotter::NetCDFFileWriter::writeSeries(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   out << "{\n"
@@ -500,7 +503,7 @@ tarch::plotter::NetCDFFileWriter::writeSeries(const std::filesystem::path& fileP
       << "  \"files\" : [\n";
   for (std::size_t snapshot = 0; snapshot < _snapshots.size(); ++snapshot) {
     out << R"(    { "name" : ")" << _snapshots[snapshot].file << R"(", "time" : )"
-        << getExactTimeStamp(_snapshots[snapshot].time) << " }";
+        << tarch::plotter::getExactTimeStamp(_snapshots[snapshot].time) << " }";
     if (snapshot + 1 < _snapshots.size()) {
       out << ",";
     }
@@ -510,7 +513,7 @@ tarch::plotter::NetCDFFileWriter::writeSeries(const std::filesystem::path& fileP
       << "}\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }
 

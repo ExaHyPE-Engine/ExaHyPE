@@ -9,7 +9,8 @@ namespace applications::exahype2::exaskred::limiting {
   struct CellStatistics;
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD CellStatistics<decltype(State::h)> collectCellStatistics(std::span<const State> Q);
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::limiting::CellStatistics<decltype(State::h)>
+  collectCellStatistics(std::span<const State> Q);
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isWetCell(std::span<const State> Q, double minimumWaterHeight);

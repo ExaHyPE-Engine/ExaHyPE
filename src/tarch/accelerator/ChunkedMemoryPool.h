@@ -21,7 +21,7 @@ template <typename T>
 class tarch::accelerator::ChunkedMemoryPool final {
   static_assert(
     std::is_trivial_v<T> and std::is_standard_layout_v<T>,
-    "A memory pool stores trivial standard-layout values only."
+    "A memory pool stores trivial standard-layout values only"
   );
 
 public:

@@ -9,158 +9,173 @@ namespace applications::exahype2::exaskred::landslide {
   struct Physics;
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD void sanitiseDryState(const State& QIn, State& QOut, const Physics& physics);
+  INLINE_METHOD GPU_CALLABLE_METHOD void sanitiseDryState(
+    const State&                                                QIn,
+    State&                                                      QOut,
+    const applications::exahype2::exaskred::landslide::Physics& physics
+  );
 
-  INLINE_METHOD GPU_CALLABLE_METHOD double getSubmergedGravity(const Physics& physics);
+  INLINE_METHOD GPU_CALLABLE_METHOD double getSubmergedGravity(
+    const applications::exahype2::exaskred::landslide::Physics& physics
+  );
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isSubmergedByBathymetry(const State& Q, const Physics& physics);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isSubmergedByBathymetry(
+    const State&                                                Q,
+    const applications::exahype2::exaskred::landslide::Physics& physics
+  );
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveGravity(const State& Q, const Physics& physics);
+  INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveGravity(
+    const State&                                                Q,
+    const applications::exahype2::exaskred::landslide::Physics& physics
+  );
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getInterfaceEffectiveGravity(
-    const State&   QL,
-    const State&   QR,
-    const Physics& physics
+    const State&                                                QL,
+    const State&                                                QR,
+    const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
-    const State&   Q,
-    const Physics& physics,
-    bool           submerged
+    const State&                                                Q,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const bool                                                  submerged
   );
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(const State& Q, const Physics& physics);
-
-  template <typename State, typename Flux>
-  INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const State&                                 Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics,
-    double                                       gravity,
-    Flux&                                        F
+  INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
+    const State&                                                Q,
+    const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <typename State, typename Flux>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const State&                                 Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics,
-    Flux&                                        F
+    const State&                                                Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                gravity,
+    Flux&                                                       F
+  );
+
+  template <typename State, typename Flux>
+  INLINE_METHOD GPU_CALLABLE_METHOD void flux(
+    const State&                                                Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    Flux&                                                       F
   );
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getFluxEigenvalue(
-    const State&                                 Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics,
-    double                                       gravity
+    const State&                                                Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                gravity
   );
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getFluxEigenvalue(
-    const State&                                 Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics
+    const State&                                                Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveMaxEigenvalue(
-    const State&                                 Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics,
-    double                                       gravity,
-    bool                                         submerged,
-    double                                       sourceEigenvalueScaling
+    const State&                                                Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                gravity,
+    const bool                                                  submerged,
+    const double                                                sourceEigenvalueScaling
   );
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveMaxEigenvalue(
-    const State&                                 Q,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics,
-    double                                       sourceEigenvalueScaling
+    const State&                                                Q,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                sourceEigenvalueScaling
   );
 
   template <typename State, typename Difference, typename NonconservativeProduct>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const State&                                 Q,
-    const Difference&                            deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics,
-    double                                       gravity,
-    NonconservativeProduct&                      BTimesDeltaQ
+    const State&                                                Q,
+    const Difference&                                           deltaQ,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                gravity,
+    NonconservativeProduct&                                     BTimesDeltaQ
   );
 
   template <typename State, typename Difference, typename NonconservativeProduct>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const State&                                 Q,
-    const Difference&                            deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    int                                          normal,
-    const Physics&                               physics,
-    NonconservativeProduct&                      BTimesDeltaQ
+    const State&                                                Q,
+    const Difference&                                           deltaQ,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const int                                                   normal,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    NonconservativeProduct&                                     BTimesDeltaQ
   );
 
   template <typename State, typename Gradient, typename Source>
   INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const State&                                 Q,
-    const Gradient&                              deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    const Physics&                               physics,
-    double                                       gravity,
-    bool                                         submerged,
-    Source&                                      S
+    const State&                                                Q,
+    const Gradient&                                             deltaQ,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    const double                                                gravity,
+    const bool                                                  submerged,
+    Source&                                                     S
   );
 
   template <typename State, typename Gradient, typename Source>
   INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const State&                                 Q,
-    const Gradient&                              deltaQ,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
-    double                                       t,
-    double                                       dt,
-    const Physics&                               physics,
-    Source&                                      S
+    const State&                                                Q,
+    const Gradient&                                             deltaQ,
+    const tarch::la::Vector<DIMENSIONS, double>&                x,
+    const tarch::la::Vector<DIMENSIONS, double>&                h,
+    const double                                                t,
+    const double                                                dt,
+    const applications::exahype2::exaskred::landslide::Physics& physics,
+    Source&                                                     S
   );
 } // namespace applications::exahype2::exaskred::landslide
 

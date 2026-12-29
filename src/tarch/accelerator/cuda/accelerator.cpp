@@ -53,9 +53,11 @@ void
 tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
-  CHECK_CUDA_ERROR(cudaMemcpyAsync(target, source, sizeInBytes, cudaMemcpyHostToDevice, getDeviceStream()));
+  CHECK_CUDA_ERROR(
+    cudaMemcpyAsync(target, source, sizeInBytes, cudaMemcpyHostToDevice, tarch::accelerator::getDeviceStream())
+  );
   // A copy from pinned host memory returns before the transfer ends. The caller could then overwrite its source.
-  CHECK_CUDA_ERROR(cudaStreamSynchronize(getDeviceStream()));
+  CHECK_CUDA_ERROR(cudaStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 void
@@ -72,9 +74,11 @@ void
 tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
-  CHECK_CUDA_ERROR(cudaMemcpyAsync(target, source, sizeInBytes, cudaMemcpyDeviceToHost, getDeviceStream()));
+  CHECK_CUDA_ERROR(
+    cudaMemcpyAsync(target, source, sizeInBytes, cudaMemcpyDeviceToHost, tarch::accelerator::getDeviceStream())
+  );
   // A copy into pinned host memory returns before the transfer ends. The caller could then read stale values.
-  CHECK_CUDA_ERROR(cudaStreamSynchronize(getDeviceStream()));
+  CHECK_CUDA_ERROR(cudaStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 void
@@ -94,7 +98,7 @@ tarch::accelerator::copyFromPinnedMemory(
  */
 void
 tarch::accelerator::waitForDevice() {
-  CHECK_CUDA_ERROR(cudaStreamSynchronize(getDeviceStream()));
+  CHECK_CUDA_ERROR(cudaStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 #endif // defined(PEANO_WITH_GPU_BACKEND_CUDA)

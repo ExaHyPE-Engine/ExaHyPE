@@ -8,7 +8,11 @@
 #include "tarch/mpi/Rank.h"
 #include "tarch/tasking/Runtime.h"
 
+#if defined(_WIN32)
+#include <process.h>
+#else
 #include <unistd.h>
+#endif
 
 namespace {
   /**
@@ -358,9 +362,9 @@ namespace {
    * Returns the path of the file of location below its unittests directory without the extension.
    */
   std::string getTestFile(const std::source_location& location) {
-    constexpr std::string_view Directory = "/unittests/";
-    std::string_view           path      = location.file_name();
-    const std::size_t          position  = path.rfind(Directory);
+    static constexpr std::string_view Directory = "/unittests/";
+    std::string_view                  path      = location.file_name();
+    const std::size_t                 position  = path.rfind(Directory);
     if (position != std::string_view::npos) {
       path.remove_prefix(position + Directory.size());
     }
@@ -824,6 +828,14 @@ namespace {
     return failures.empty() ? EXIT_SUCCESS : EXIT_FAILURE;
   }
 
+  int processId() {
+#if defined(_WIN32)
+    return _getpid();
+#else
+    return ::getpid();
+#endif
+  }
+
   std::filesystem::path getFirstWritableDirectory() {
     std::error_code             errorCode;
     const std::filesystem::path candidates[] = {
@@ -836,7 +848,7 @@ namespace {
         continue;
       }
       // Each process probes a file of its own. Concurrent ranks do not race for the probe.
-      const std::filesystem::path probe = base / (".peano-write-probe-" + std::to_string(::getpid()));
+      const std::filesystem::path probe = base / (".peano-write-probe-" + std::to_string(processId()));
       std::ofstream               stream(probe);
       if (stream.good()) {
         stream.close();
@@ -871,7 +883,8 @@ tarch::testing::getToleranceInUnitsInTheLastPlace(const std::span<const double> 
     std::nextafter(largestMagnitude, std::numeric_limits<double>::infinity()) - largestMagnitude;
   // A compiler that flushes subnormal results to zero turns a subnormal tolerance into an exact
   // comparison. The smallest normal double is the floor.
-  const double tolerance = MaxUnitsInTheLastPlace * std::max(unitInTheLastPlace, std::numeric_limits<double>::min());
+  const double tolerance =
+    tarch::testing::MaxUnitsInTheLastPlace * std::max(unitInTheLastPlace, std::numeric_limits<double>::min());
   ASSERTION(tolerance > 0.0, tolerance, largestMagnitude);
   return tolerance;
 }
@@ -985,11 +998,11 @@ tarch::testing::checkNumericalBuffersEquals(
   const std::span<const double> expected
 ) {
   if (actual.size() != expected.size()) {
-    static_cast<void>(checkCondition(false));
+    static_cast<void>(tarch::testing::checkCondition(false));
     return "The buffer actual contains " + std::to_string(actual.size()) + " entries and the buffer expected "
       + std::to_string(expected.size());
   }
-  const double tolerance       = getToleranceInUnitsInTheLastPlace(expected);
+  const double tolerance       = tarch::testing::getToleranceInUnitsInTheLastPlace(expected);
   std::size_t  differences     = 0;
   std::size_t  firstDifference = 0;
   for (std::size_t entry = 0; entry < actual.size(); entry++) {
@@ -998,7 +1011,7 @@ tarch::testing::checkNumericalBuffersEquals(
       differences++;
     }
   }
-  if (not checkCondition(differences == 0).has_value()) {
+  if (not tarch::testing::checkCondition(differences == 0).has_value()) {
     return std::nullopt;
   }
   std::ostringstream description;

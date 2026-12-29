@@ -71,7 +71,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   if (not bathymetrySampler.covers("bathymetry", {x(0), x(1)})) {
     tarch::terminateWithError(
       "The bathymetry file '" + std::string(parameters.bathymetryFile) + "' has to cover the point ("
-      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain."
+      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain"
     );
   }
 
@@ -168,7 +168,17 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
   Flux&                                     F,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  applications::exahype2::exaskred::coupled::flux(Q, x, h, t, dt, normal, getSlidePhysics(), hThresholdWater, F);
+  applications::exahype2::exaskred::coupled::flux(
+    Q,
+    x,
+    h,
+    t,
+    dt,
+    normal,
+    applications::exahype2::exaskred::getSlidePhysics(),
+    hThresholdWater,
+    F
+  );
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -188,7 +198,7 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     t,
     dt,
     normal,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     PNPM / static_cast<double>(DIMENSIONS)
   );
@@ -214,7 +224,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     BTimesDeltaQ
   );
@@ -238,7 +248,7 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
     h,
     t,
     dt,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     S
   );
@@ -267,7 +277,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
     t,
     dt,
     normal,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     FL,
     FR
@@ -297,7 +307,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     t,
     dt,
     normal,
-    getSlidePhysics(),
+    applications::exahype2::exaskred::getSlidePhysics(),
     hThresholdWater,
     FL,
     FR
@@ -318,7 +328,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell<&State::h, &State::hu>(
         Q,
         h,
-        getWaterAdmissibilityPhysics(),
+        applications::exahype2::exaskred::getWaterAdmissibilityPhysics(),
         0.0
       )) {
     return false;
@@ -326,7 +336,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell<&State::lsh, &State::lshu>(
         Q,
         h,
-        getSlidePhysics(),
+        applications::exahype2::exaskred::getSlidePhysics(),
         maxFrictionStiffnessRatio
       )) {
     return false;
@@ -337,7 +347,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
     return applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D<&State::lsh>(
       Q,
       nodesPerAxis,
-      getSlidePhysics(),
+      applications::exahype2::exaskred::getSlidePhysics(),
       maxHeightCurvatureRatio
     );
   }
@@ -345,7 +355,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::mapDmpObservables(
+applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   Observables&                              observables,
   const State&                              Q,
   [[maybe_unused]] const RuntimeParameters& parameters
@@ -360,7 +370,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDmpObservables(
 }
 
 /**
- * Returns at least waterDmpRelaxation for the water observables.
+ * Returns at least waterDMPRelaxation for the water observables.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
@@ -369,12 +379,12 @@ applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
   if (observable < 3) {
-    return std::max(specifiedRelaxationParameter, waterDmpRelaxation);
+    return std::max(specifiedRelaxationParameter, waterDMPRelaxation);
   }
   return applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
     observable - 3,
     specifiedRelaxationParameter,
-    getSlidePhysics()
+    applications::exahype2::exaskred::getSlidePhysics()
   );
 }
 TARGET_DECLARE_END

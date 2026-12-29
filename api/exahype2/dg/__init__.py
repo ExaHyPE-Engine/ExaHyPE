@@ -20,4 +20,4 @@ def __getattr__(name):
         globals()[name] = value
         return value
 
-    raise AttributeError(f"The module {__name__!r} cannot find the attribute {name!r}.")
+    raise AttributeError(f"The module {__name__!r} cannot find the attribute {name!r}")

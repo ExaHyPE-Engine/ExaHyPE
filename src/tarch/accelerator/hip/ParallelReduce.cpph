@@ -3,14 +3,14 @@
 
 namespace tarch::accelerator {
 #if defined(__HIPCC__)
-  // Every kernel that calls this routine runs at most HipBlockSize threads per block. The barrier
+  // Every kernel that calls this routine runs at most HIPBlockSize threads per block. The barrier
   // after the read of entry zero keeps a thread that calls the routine again from overwriting the
   // entry while another thread still reads it.
   template <typename Reducer, typename T>
   INLINE_METHOD __device__ T blockReduce(const T threadValue) {
     // The hipcc compiler rejects the initialiser of a __shared__ declaration. Raw bytes store a type with
     // default member initialisers.
-    alignas(T) __shared__ unsigned char blockStorage[HipBlockSize * sizeof(T)];
+    alignas(T) __shared__ unsigned char blockStorage[tarch::accelerator::HIPBlockSize * sizeof(T)];
     T* const                            blockValues = reinterpret_cast<T*>(blockStorage);
     const int                           threadIndex = threadIdx.x;
     const auto                          threads     = static_cast<int>(blockDim.x);
@@ -50,21 +50,21 @@ namespace tarch::accelerator {
    */
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(
-    [[maybe_unused]] const HipTeam&   team,
-    const typename Reducer::ValueType threadValue,
-    const Reducer                     reducer
+    [[maybe_unused]] const tarch::accelerator::HIPTeam& team,
+    const typename Reducer::ValueType                   threadValue,
+    const Reducer                                       reducer
   ) {
     COMPILE_IF_ON_DEVICE(tarch::accelerator::reduceOverBlock<Reducer>(threadValue, reducer);)
     COMPILE_IF_ON_HOST(reducer.target = Reducer::combine(reducer.target, threadValue);)
   }
 
 #if defined(__HIPCC__)
-  // Every launch runs at most HipBlockSize threads per block. The AMD compiler limits the registers
+  // Every launch runs at most HIPBlockSize threads per block. The AMD compiler limits the registers
   // of a kernel without launch bounds to those of a block of 1024 threads. The parameter reducer
   // deduces Reducer for the non-deduced type of blockResults. Its target is a host reference that
   // only host code dereferences.
   template <typename Reducer, typename Functor>
-  __global__ void __launch_bounds__(tarch::accelerator::HipBlockSize) teamReduceKernel(
+  __global__ void __launch_bounds__(tarch::accelerator::HIPBlockSize) teamReduceKernel(
     const Functor                      functor,
     [[maybe_unused]] const Reducer     reducer,
     typename Reducer::ValueType* const blockResults
@@ -78,7 +78,7 @@ namespace tarch::accelerator {
     }
     __syncthreads();
 
-    functor(static_cast<int>(blockIdx.x), HipTeam{teamScratch}, teamAccumulator);
+    functor(static_cast<int>(blockIdx.x), tarch::accelerator::HIPTeam{teamScratch}, teamAccumulator);
 
     __syncthreads();
     if (threadIdx.x == 0) {
@@ -87,7 +87,7 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  __global__ void __launch_bounds__(tarch::accelerator::HipBlockSize) flatReduceKernel1D(
+  __global__ void __launch_bounds__(tarch::accelerator::HIPBlockSize) flatReduceKernel1D(
     const Functor                      functor,
     [[maybe_unused]] const Reducer     reducer,
     const int                          numberOfItems,
@@ -110,12 +110,12 @@ namespace tarch::accelerator {
   inline constexpr int HostReductionEntries = 16384;
 
   INLINE_METHOD int getNumberOfSecondStageBlocks(const int numberOfBlocks) {
-    if (numberOfBlocks <= HostReductionEntries) {
+    if (numberOfBlocks <= tarch::accelerator::HostReductionEntries) {
       return 0;
     }
     return std::min(
-      (numberOfBlocks + tarch::accelerator::HipBlockSize - 1) / tarch::accelerator::HipBlockSize,
-      tarch::accelerator::HipMaxNumberOfBlocks
+      (numberOfBlocks + tarch::accelerator::HIPBlockSize - 1) / tarch::accelerator::HIPBlockSize,
+      tarch::accelerator::HIPMaxNumberOfBlocks
     );
   }
 
@@ -140,11 +140,11 @@ namespace tarch::accelerator {
     using ValueType                    = typename Reducer::ValueType;
     const ValueType* results           = blockResults;
     int              numberOfResults   = numberOfBlocks;
-    const int        secondStageBlocks = getNumberOfSecondStageBlocks(numberOfBlocks);
+    const int        secondStageBlocks = tarch::accelerator::getNumberOfSecondStageBlocks(numberOfBlocks);
     if (secondStageBlocks > 0) {
       ValueType* const secondStage = blockResults + numberOfBlocks;
-      tarch::accelerator::flatReduceKernel1D<<<secondStageBlocks, tarch::accelerator::HipBlockSize, 0, stream>>>(
-        CombineBlockResults<Reducer>{blockResults},
+      tarch::accelerator::flatReduceKernel1D<<<secondStageBlocks, tarch::accelerator::HIPBlockSize, 0, stream>>>(
+        tarch::accelerator::CombineBlockResults<Reducer>{blockResults},
         reducer,
         numberOfBlocks,
         secondStage
@@ -168,10 +168,10 @@ namespace tarch::accelerator {
 
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
-    const HipTeam& team,
-    const Range&   range,
-    const Functor  functor,
-    const Reducer  reducer
+    const tarch::accelerator::HIPTeam& team,
+    const tarch::accelerator::Range&   range,
+    const Functor                      functor,
+    const Reducer                      reducer
   ) {
     typename Reducer::ValueType threadAccumulator = Reducer::identity();
     for (int i = tarch::accelerator::getThreadOfTeam(team); i < range.n;
@@ -182,10 +182,10 @@ namespace tarch::accelerator {
   }
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
-    const HipTeam&    team,
-    const RangeMD<2>& range,
-    const Functor     functor,
-    const Reducer     reducer
+    const tarch::accelerator::HIPTeam&    team,
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
   ) {
     typename Reducer::ValueType threadAccumulator = Reducer::identity();
     const int                   numberOfItems     = range.n[0] * range.n[1];
@@ -198,10 +198,10 @@ namespace tarch::accelerator {
   }
   template <typename Reducer, typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelReduce(
-    const HipTeam&    team,
-    const RangeMD<3>& range,
-    const Functor     functor,
-    const Reducer     reducer
+    const tarch::accelerator::HIPTeam&    team,
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
   ) {
     typename Reducer::ValueType threadAccumulator = Reducer::identity();
     const int                   numberOfItems     = range.n[0] * range.n[1] * range.n[2];
@@ -216,7 +216,11 @@ namespace tarch::accelerator {
 
 #if defined(__HIPCC__)
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const Range& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::Range& range,
+    const Functor                    functor,
+    const Reducer                    reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -225,17 +229,18 @@ namespace tarch::accelerator {
     const int device = tarch::accelerator::getCurrentDevice();
     CHECK_HIP_ERROR(hipSetDevice(device));
     const int numberOfBlocks = std::min(
-      (range.n + tarch::accelerator::HipBlockSize - 1) / tarch::accelerator::HipBlockSize,
-      tarch::accelerator::HipMaxNumberOfBlocks
+      (range.n + tarch::accelerator::HIPBlockSize - 1) / tarch::accelerator::HIPBlockSize,
+      tarch::accelerator::HIPMaxNumberOfBlocks
     );
 
     ValueType* const blockResults = static_cast<ValueType*>(tarch::accelerator::lockReductionScratch(
-      static_cast<std::size_t>(numberOfBlocks + getNumberOfSecondStageBlocks(numberOfBlocks)) * sizeof(ValueType)
+      static_cast<std::size_t>(numberOfBlocks + tarch::accelerator::getNumberOfSecondStageBlocks(numberOfBlocks))
+      * sizeof(ValueType)
     ));
 
     tarch::accelerator::flatReduceKernel1D<<<
       numberOfBlocks,
-      tarch::accelerator::HipBlockSize,
+      tarch::accelerator::HIPBlockSize,
       0,
       tarch::accelerator::getDeviceStream()
     >>>(functor, reducer, range.n, blockResults);
@@ -244,7 +249,11 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const TeamRange& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::TeamRange& range,
+    const Functor                        functor,
+    const Reducer                        reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -254,7 +263,7 @@ namespace tarch::accelerator {
     CHECK_HIP_ERROR(hipSetDevice(device));
 
     ValueType* const blockResults = static_cast<ValueType*>(tarch::accelerator::lockReductionScratch(
-      static_cast<std::size_t>(range.n + getNumberOfSecondStageBlocks(range.n)) * sizeof(ValueType)
+      static_cast<std::size_t>(range.n + tarch::accelerator::getNumberOfSecondStageBlocks(range.n)) * sizeof(ValueType)
     ));
 
     tarch::accelerator::teamReduceKernel<<<
@@ -268,12 +277,16 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<2>& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     const int extentY = range.n[1];
     tarch::accelerator::parallelReduce(
-      Range(range.n[0] * range.n[1]),
+      tarch::accelerator::Range(range.n[0] * range.n[1]),
       [=] __device__(const int index, typename Reducer::ValueType& accumulator) {
         functor(index / extentY, index % extentY, accumulator);
       },
@@ -281,14 +294,18 @@ namespace tarch::accelerator {
     );
   }
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<3>& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
     const int extentY = range.n[1];
     const int extentZ = range.n[2];
     tarch::accelerator::parallelReduce(
-      Range(range.n[0] * range.n[1] * range.n[2]),
+      tarch::accelerator::Range(range.n[0] * range.n[1] * range.n[2]),
       [=] __device__(const int index, typename Reducer::ValueType& accumulator) {
         functor(index / (extentY * extentZ), (index / extentZ) % extentY, index % extentZ, accumulator);
       },

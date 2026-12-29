@@ -69,7 +69,7 @@ namespace {
           Z_DEFAULT_COMPRESSION
         );
         if (status != Z_OK) {
-          tarch::terminateWithError("Zlib cannot compress the plot data '" + array.name + "'.");
+          tarch::terminateWithError("Zlib cannot compress the plot data '" + array.name + "'");
         }
         compressedBlock.resize(compressedBytes);
         compressedBlock.shrink_to_fit();
@@ -85,15 +85,15 @@ namespace {
 
 tarch::plotter::Format
 tarch::plotter::VTUFileWriter::getFormat() const {
-  return Format::VTU;
+  return tarch::plotter::Format::VTU;
 }
 
 void
 tarch::plotter::VTUFileWriter::write(
-  const Mesh&        mesh,
-  const std::string& outputDirectory,
-  const std::string& filename,
-  const double       time
+  const tarch::plotter::Mesh& mesh,
+  const std::string&          outputDirectory,
+  const std::string&          filename,
+  const double                time
 ) {
   validateMesh(mesh);
   createOutputDirectory(outputDirectory);
@@ -118,10 +118,10 @@ tarch::plotter::VTUFileWriter::write(
 }
 
 void
-tarch::plotter::VTUFileWriter::writeVTU(const Mesh& mesh, const std::filesystem::path& filePath) {
+tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const std::filesystem::path& filePath) {
   std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   const bool        writeDouble = getDoublePrecisionOutput();
@@ -130,16 +130,17 @@ tarch::plotter::VTUFileWriter::writeVTU(const Mesh& mesh, const std::filesystem:
 
   std::vector<AppendedArray> arrays;
   std::size_t                scratchBytes = 0;
-  const auto addRealArray = [&](const std::string& name, const int components, const MeshArray<double>& values) {
-    ASSERTION(values.size() % static_cast<std::size_t>(components) == 0, name, values.size(), components);
-    const int         written = classifyField(components).writtenComponents;
-    const std::size_t tuples  = values.size() / static_cast<std::size_t>(components);
-    const std::size_t bytes   = tuples * static_cast<std::size_t>(written) * realBytes;
-    arrays.push_back({realType, name, written, values.data(), components, tuples, nullptr, bytes});
-    if (not writeDouble or components != written) {
-      scratchBytes = std::max(scratchBytes, bytes);
-    }
-  };
+  const auto                 addRealArray =
+    [&](const std::string& name, const int components, const tarch::plotter::MeshArray<double>& values) {
+      ASSERTION(values.size() % static_cast<std::size_t>(components) == 0, name, values.size(), components);
+      const int         written = classifyField(components).writtenComponents;
+      const std::size_t tuples  = values.size() / static_cast<std::size_t>(components);
+      const std::size_t bytes   = tuples * static_cast<std::size_t>(written) * realBytes;
+      arrays.push_back({realType, name, written, values.data(), components, tuples, nullptr, bytes});
+      if (not writeDouble or components != written) {
+        scratchBytes = std::max(scratchBytes, bytes);
+      }
+    };
   const auto addArray = [&](const std::string& type, const std::string& name, const auto& values) {
     arrays.push_back(
       {type,
@@ -163,8 +164,8 @@ tarch::plotter::VTUFileWriter::writeVTU(const Mesh& mesh, const std::filesystem:
   addArray("Int32", "offsets", mesh.offsets);
   addArray("UInt8", "types", mesh.types);
 
-  MeshArray<std::byte> scratch(scratchBytes);
-  const auto           getBytes = [&](const AppendedArray& array) {
+  tarch::plotter::MeshArray<std::byte> scratch(scratchBytes);
+  const auto                           getBytes = [&](const AppendedArray& array) {
     if (array.values == nullptr) {
       return array.data;
     }
@@ -265,24 +266,24 @@ tarch::plotter::VTUFileWriter::writeVTU(const Mesh& mesh, const std::filesystem:
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }
 
 void
 tarch::plotter::VTUFileWriter::writePVTU(
-  const Mesh&                  mesh,
+  const tarch::plotter::Mesh&  mesh,
   const std::filesystem::path& filePath,
   const std::string&           snapshotName
 ) {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   const std::string realTypeName = getDoublePrecisionOutput() ? "Float64" : "Float32";
 
-  const auto writeDataArrays = [&](const std::vector<Mesh::Field>& fields) {
+  const auto writeDataArrays = [&](const std::vector<tarch::plotter::Mesh::Field>& fields) {
     for (const auto& field : fields) {
       const int written = classifyField(field.components).writtenComponents;
       out << "      <PDataArray type=\"" << realTypeName << "\" Name=\"" << field.name << "\"";
@@ -317,7 +318,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }
 
@@ -325,7 +326,7 @@ void
 tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
   }
 
   out << "<?xml version=\"1.0\"?>\n"
@@ -333,14 +334,14 @@ tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) c
       << "  <Collection>\n";
 
   for (const auto& snapshot : _snapshots) {
-    out << R"(    <DataSet timestep=")" << getExactTimeStamp(snapshot.time) << R"(" group="" part="0" file=")"
-        << snapshot.file << "\"/>\n";
+    out << R"(    <DataSet timestep=")" << tarch::plotter::getExactTimeStamp(snapshot.time)
+        << R"(" group="" part="0" file=")" << snapshot.file << "\"/>\n";
   }
 
   out << "  </Collection>\n"
       << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'.");
+    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
   }
 }

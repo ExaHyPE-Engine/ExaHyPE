@@ -19,7 +19,7 @@ namespace tarch::reader {
  */
 template <int FieldDimensions = 2>
 class tarch::reader::NetCDFFieldSampler final {
-  static_assert(FieldDimensions == 2 or FieldDimensions == 3, "The NetCDF reader reads 2D and 3D fields only.");
+  static_assert(FieldDimensions == 2 or FieldDimensions == 3, "The NetCDF reader reads 2D and 3D fields only");
 
 public:
   struct FieldDescription final {
@@ -74,7 +74,7 @@ private:
     };
   };
 
-  NetCDFFileReader                       _netCDFFileReader{};
+  tarch::reader::NetCDFFileReader        _netCDFFileReader{};
   std::unordered_map<std::string, Field> _fields{};
 
   std::optional<tarch::la::Vector<FieldDimensions, double>> _lengthOfSimulationDomain{};

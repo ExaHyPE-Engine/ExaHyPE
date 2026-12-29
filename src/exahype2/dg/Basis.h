@@ -25,8 +25,8 @@ namespace exahype2::dg {
   template <int NodesPerAxis, typename ComputePrecision>
   struct DerivativeWeightsOfNodePairs;
 
-  template <int InputDofs, int OutputDofs, typename Value>
-  struct ProjectionWeightsOfDofPairs;
+  template <int InputDOFs, int OutputDOFs, typename Value>
+  struct ProjectionWeightsOfDOFPairs;
 
   constexpr int getNodesPerFace(const int nodesPerAxis) { return peano4::power(nodesPerAxis, DIMENSIONS - 1); }
 
@@ -41,7 +41,7 @@ namespace exahype2::dg {
    * of a cell. Line i of an axis runs through face node i of a face normal to the axis.
    */
   constexpr int getFirstNodeOfLine(const int nodesPerAxis, const int axis, const int line) {
-    const int stride = getNodeStrideOfAxis(nodesPerAxis, axis);
+    const int stride = exahype2::dg::getNodeStrideOfAxis(nodesPerAxis, axis);
     return (line / stride) * stride * nodesPerAxis + line % stride;
   }
 
@@ -132,12 +132,12 @@ namespace exahype2::dg {
   );
 
   template <int NodesPerAxis, typename ComputePrecision>
-  INLINE_METHOD GPU_CALLABLE_METHOD DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
   getDerivativeWeightsOfNodePairs(const ComputePrecision* NOALIAS derivativeOperator);
 
-  template <int InputDofs, int OutputDofs, typename Value>
-  INLINE_METHOD GPU_CALLABLE_METHOD ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>
-  getProjectionWeightsOfDofPairs(const Value* NOALIAS matrix);
+  template <int InputDOFs, int OutputDOFs, typename Value>
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>
+  getProjectionWeightsOfDOFPairs(const Value* NOALIAS matrix);
 
   template <
     int  NumberOfEntries,
@@ -148,11 +148,11 @@ namespace exahype2::dg {
     typename... Scalings
   >
   INLINE_METHOD GPU_CALLABLE_METHOD void differentiateAlongAxis(
-    ResultPrecision*                                                     result,
-    int                                                                  resultStride,
-    const ComputePrecision*                                              values,
-    int                                                                  valueStride,
-    const DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& derivativeWeights,
+    ResultPrecision*                                                                   result,
+    int                                                                                resultStride,
+    const ComputePrecision*                                                            values,
+    int                                                                                valueStride,
+    const exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& derivativeWeights,
     const Scalings... scalings
   );
 
@@ -232,53 +232,60 @@ namespace exahype2::dg {
   enum class ProjectionItem { Line, ValueOfLine };
 
   template <
-    int            Dimensions,
-    int            InputDofs,
-    int            OutputDofs,
-    int            ValuesPerDof,
-    ProjectionRule Rule,
-    ProjectionItem Item,
-    int            ProjectedAxes,
-    int            Axis,
+    int                          Dimensions,
+    int                          InputDOFs,
+    int                          OutputDOFs,
+    int                          ValuesPerDOF,
+    exahype2::dg::ProjectionRule Rule,
+    exahype2::dg::ProjectionItem Item,
+    int                          ProjectedAxes,
+    int                          Axis,
     typename Value,
     typename Combine
   >
   INLINE_METHOD GPU_CALLABLE_METHOD void projectLinesAlongAxis(
-    const Value* NOALIAS                                             source,
-    const Value* NOALIAS                                             matrix,
-    const ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>& weights,
-    const Combine&                                                   combine,
-    int                                                              firstItem,
-    int                                                              itemStride
+    const Value* NOALIAS                                                           source,
+    const Value* NOALIAS                                                           matrix,
+    const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>& weights,
+    const Combine&                                                                 combine,
+    int                                                                            firstItem,
+    int                                                                            itemStride
   );
 
-  template <int Dimensions, int InputDofs, int OutputDofs, int ValuesPerDof>
+  template <int Dimensions, int InputDOFs, int OutputDOFs, int ValuesPerDOF>
   INLINE_METHOD constexpr int getScratchValuesOfTensorProduct();
 
   template <int Dimensions>
   INLINE_METHOD constexpr int getStagesOfTensorProduct();
 
   template <
-    int            Dimensions,
-    int            InputDofs,
-    int            OutputDofs,
-    int            ValuesPerDof,
-    ProjectionRule Rule,
-    ProjectionItem Item,
+    int                          Dimensions,
+    int                          InputDOFs,
+    int                          OutputDOFs,
+    int                          ValuesPerDOF,
+    exahype2::dg::ProjectionRule Rule,
+    exahype2::dg::ProjectionItem Item,
     typename Value
   >
   INLINE_METHOD GPU_CALLABLE_METHOD void projectTensorProductStage(
-    int                                                              stage,
-    const Value* NOALIAS                                             input,
-    Value* NOALIAS                                                   output,
-    const Value* NOALIAS                                             matrix,
-    const ProjectionWeightsOfDofPairs<InputDofs, OutputDofs, Value>& weights,
-    Value* NOALIAS                                                   scratch,
-    int                                                              firstItem,
-    int                                                              itemStride
+    int                                                                            stage,
+    const Value* NOALIAS                                                           input,
+    Value* NOALIAS                                                                 output,
+    const Value* NOALIAS                                                           matrix,
+    const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>& weights,
+    Value* NOALIAS                                                                 scratch,
+    int                                                                            firstItem,
+    int                                                                            itemStride
   );
 
-  template <int Dimensions, int InputDofs, int OutputDofs, int ValuesPerDof, ProjectionRule Rule, typename Value>
+  template <
+    int                          Dimensions,
+    int                          InputDOFs,
+    int                          OutputDOFs,
+    int                          ValuesPerDOF,
+    exahype2::dg::ProjectionRule Rule,
+    typename Value
+  >
   INLINE_METHOD GPU_CALLABLE_METHOD void projectTensorProduct(const Value* input, Value* output, const Value* matrix);
 
   template <typename Derived, typename ComputePrecision>
@@ -324,17 +331,17 @@ struct exahype2::dg::DerivativeWeightsOfNodePairs final {
 
 /**
  * Stores a projection matrix in the sums and differences of its mirror input pairs. Entry [p][d] of
- * sumWeights is half the sum of the entries of the inputs p and InputDofs - 1 - p for the output d
+ * sumWeights is half the sum of the entries of the inputs p and InputDOFs - 1 - p for the output d
  * of the lower half. Entry [p][d] of differenceWeights is half their difference.
  */
-template <int InputDofs, int OutputDofs, typename Value>
-struct exahype2::dg::ProjectionWeightsOfDofPairs final {
-  static constexpr int Pairs     = InputDofs / 2;
+template <int InputDOFs, int OutputDOFs, typename Value>
+struct exahype2::dg::ProjectionWeightsOfDOFPairs final {
+  static constexpr int Pairs     = InputDOFs / 2;
   static constexpr int PairSlots = Pairs > 0 ? Pairs : 1;
-  static constexpr int LowerDofs = (OutputDofs + 1) / 2;
+  static constexpr int LowerDOFs = (OutputDOFs + 1) / 2;
 
-  Value sumWeights[PairSlots][LowerDofs]{};
-  Value differenceWeights[PairSlots][LowerDofs]{};
+  Value sumWeights[PairSlots][LowerDOFs]{};
+  Value differenceWeights[PairSlots][LowerDOFs]{};
 };
 
 /**
@@ -367,22 +374,24 @@ namespace exahype2::dg {
     std::array<double, static_cast<std::size_t>(peano4::SubdivisionFactor * NodesPerAxis * NodesPerAxis)>;
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> getInterpolationMatrix1D(const double* nodes);
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> getInterpolationMatrix1D(const double* nodes);
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> getRestrictionMatrix1D(const double* nodes);
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> getRestrictionMatrix1D(const double* nodes);
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> getWeightedRestrictionMatrix1D(
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> getWeightedRestrictionMatrix1D(
     const double* nodes,
     const double* weights
   );
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr void averageMirrorPairs(AMRMatrices1D<NodesPerAxis>& matrices);
+  INLINE_METHOD constexpr void averageMirrorPairs(exahype2::dg::AMRMatrices1D<NodesPerAxis>& matrices);
 
   template <int NodesPerAxis>
-  INLINE_METHOD constexpr AMRMatrices1D<NodesPerAxis> transposePerChild(const AMRMatrices1D<NodesPerAxis>& matrices);
+  INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis> transposePerChild(
+    const exahype2::dg::AMRMatrices1D<NodesPerAxis>& matrices
+  );
 } // namespace exahype2::dg
 
 TARGET_DECLARE

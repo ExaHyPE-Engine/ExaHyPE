@@ -23,13 +23,13 @@ namespace applications::exahype2::exaseis {
 
   template <typename Value, typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD void solveFaultInterface(
-    const State&               leftState,
-    const State&               rightState,
-    const FaceNodeSide<Value>& left,
-    const FaceNodeSide<Value>& right,
-    double                     t,
-    InterfaceValues<Value>&    leftInterface,
-    InterfaceValues<Value>&    rightInterface
+    const State&                                                leftState,
+    const State&                                                rightState,
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+    const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+    double                                                      t,
+    applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+    applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
   );
 
   template <typename Value, int FreeSurfaceFace, typename FaceStates, typename FaceFluxes>

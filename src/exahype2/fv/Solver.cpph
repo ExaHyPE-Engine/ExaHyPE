@@ -267,7 +267,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::openErrorMeas
 ) {
   static_assert(
     exahype2::terms::HasMeasuredUnknowns<Derived>,
-    "The error measurement of the solver expects an analytical solution and the unknowns to measure."
+    "The error measurement of the solver expects an analytical solution and the unknowns to measure"
   );
   _errorMeasurement.open(fileName, timeDeltaBetweenSnapshots);
 }
@@ -316,7 +316,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedB
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
-exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDoFs() const {
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDOFs() const {
   return _solution.getChunkSize();
 }
 

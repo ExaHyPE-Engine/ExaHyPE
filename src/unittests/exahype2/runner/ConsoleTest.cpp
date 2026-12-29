@@ -93,8 +93,8 @@ UNIT_TEST("A percentage, a scientific number, a rate and a plain number render i
     constexpr double      ScientificValue = 1234.5;
     constexpr double      CellRate        = 1000.0;
     constexpr const char* CellUnit        = "Cell";
-    constexpr double      DoFRate         = 2.5e6;
-    constexpr const char* DoFUnit         = "DoF";
+    constexpr double      DOFRate         = 2.5e6;
+    constexpr const char* DOFUnit         = "DoF";
     constexpr int         Integer         = 42;
     constexpr double      Fraction        = 2.5;
 
@@ -103,7 +103,7 @@ UNIT_TEST("A percentage, a scientific number, a rate and a plain number render i
       const std::string hundredPercentText = exahype2::runner::Format::getPercentage(HundredPercent);
       const std::string scientificText     = exahype2::runner::Format::getScientific(ScientificValue);
       const std::string cellRateText       = exahype2::runner::Format::getRate(CellRate, CellUnit);
-      const std::string dofRateText        = exahype2::runner::Format::getRate(DoFRate, DoFUnit);
+      const std::string dofRateText        = exahype2::runner::Format::getRate(DOFRate, DOFUnit);
       const std::string integerText        = exahype2::runner::Format::getNumber(Integer);
       const std::string fractionText       = exahype2::runner::Format::getNumber(Fraction);
 

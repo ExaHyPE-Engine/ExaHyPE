@@ -28,7 +28,7 @@ public:
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double roundQuotient() const;
 
 private:
-  static_assert(MaximumNumberOfTerms > 0, "A fixed-point sum adds at least one term.");
+  static_assert(MaximumNumberOfTerms > 0, "A fixed-point sum adds at least one term");
 
   static constexpr int TermBits = std::bit_width(static_cast<std::uint64_t>(MaximumNumberOfTerms - 1));
 

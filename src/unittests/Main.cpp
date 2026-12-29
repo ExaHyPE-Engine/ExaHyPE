@@ -33,7 +33,7 @@ main(int argc, char** argv) {
     if (tarch::tasking::Runtime::getInstance().getThreadNumber() == 0) {
       returnCode = tarch::testing::runTests(argc, argv);
       if (tarch::hasNonCriticalAssertionBeenViolated()) {
-        LOG_ERROR("A non-critical assertion fails in the unit tests.");
+        LOG_ERROR("A non-critical assertion fails in the unit tests");
         returnCode = EXIT_FAILURE;
       }
     }

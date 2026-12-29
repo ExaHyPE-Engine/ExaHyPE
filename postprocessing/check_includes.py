@@ -20,6 +20,7 @@ HEADER_SUFFIXES = (".cuh", ".h", ".hh", ".hpp")
 INLINE_DEFINITION_SUFFIX = ".cpph"
 TRANSLATION_UNIT_SUFFIXES = (".c", ".cc", ".cpp", ".cu", ".cxx")
 PRECOMPILED_HEADER = "StdAfx.h"
+PRECOMPILED_HEADER_PATH = "src/tarch/StdAfx.h"
 
 # Includes below this directory spell their path from it, and only the precompiled header
 # includes standard headers.
@@ -64,44 +65,39 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
         spelling = match.group("spelling")
         quoted = match.group("quoted")
         if spelling in seen:
-            findings.append(Finding(path, number, f"includes {spelling} a second time"))
+            findings.append(
+                Finding(path, number, f"The file includes {spelling} a second time")
+            )
         seen.add(spelling)
         if quoted is not None and quoted.split("/")[0] == os.pardir:
-            findings.append(
-                Finding(path, number, f"includes {spelling} through a parent directory")
-            )
+            message = f"The file includes {spelling} through a parent directory"
+            findings.append(Finding(path, number, message))
         if not in_source_directory:
             continue
         if (
             match.group("angled") in STANDARD_HEADERS
             and os.path.basename(path) != PRECOMPILED_HEADER
         ):
-            findings.append(
-                Finding(
-                    path,
-                    number,
-                    f"includes the standard header {spelling} outside {PRECOMPILED_HEADER}",
-                )
+            message = (
+                f"The file includes the standard header {spelling}. Only "
+                f"{PRECOMPILED_HEADER_PATH} includes standard headers. Move the include there"
             )
+            findings.append(Finding(path, number, message))
         own_header = (
             suffix in TRANSLATION_UNIT_SUFFIXES
             and os.path.splitext(quoted or "")[0] == stem
         )
         if quoted is not None and "/" not in quoted and not own_header:
-            findings.append(
-                Finding(
-                    path,
-                    number,
-                    f"spells {spelling} without its path from {SOURCE_DIRECTORY}",
-                )
+            message = (
+                f"The file includes {spelling} without its path from {SOURCE_DIRECTORY}"
             )
+            findings.append(Finding(path, number, message))
     has_pragma_once = PRAGMA_ONCE.search(text) is not None
     if suffix in HEADER_SUFFIXES and not has_pragma_once:
-        findings.append(Finding(path, 0, "a header needs a #pragma once"))
+        findings.append(Finding(path, 0, "The header needs a #pragma once"))
     if suffix == INLINE_DEFINITION_SUFFIX and has_pragma_once:
-        findings.append(
-            Finding(path, 0, "an inline definition file must not contain #pragma once")
-        )
+        message = f"The file contains #pragma once. A {INLINE_DEFINITION_SUFFIX} file must not contain it"
+        findings.append(Finding(path, 0, message))
     return findings
 
 
@@ -125,7 +121,7 @@ def include_cleaner_findings(findings: list[Finding]) -> list[Finding]:
 def main() -> None:
     parser = build_parser(
         "Checks the include conventions of every C and C++ file of the repository and, with a "
-        "compilation database, reports unused and indirect includes through clang-tidy."
+        "compilation database, reports unused and indirect includes through clang-tidy"
     )
     parser.add_argument(
         "--conventions-only",
@@ -152,7 +148,7 @@ def main() -> None:
     if not args.conventions_only and not os.path.isfile(database):
         print(
             f"The clang-tidy analysis reads the compilation database {database}. "
-            "This run checks the include conventions only."
+            "This run checks the include conventions only"
         )
     elif not args.conventions_only:
         try:
@@ -170,7 +166,9 @@ def main() -> None:
         report(
             findings,
             root,
-            "{} include findings in " + str(len(files)) + " C and C++ files.",
+            "include finding",
+            len(files),
+            "C and C++ file",
         )
     )
 

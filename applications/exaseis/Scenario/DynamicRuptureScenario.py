@@ -1,8 +1,8 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-from .Scenario import Scenario
-
 import os
+
+from .Scenario import Scenario
 
 
 class DynamicRuptureScenario(Scenario):
@@ -46,7 +46,7 @@ class DynamicRuptureScenario(Scenario):
                 type(self).__name__
                 + " does not set "
                 + ", ".join(missing)
-                + " in dynamicRuptureDictionary; set both cohesion boxcar half-widths."
+                + " in dynamicRuptureDictionary; set both cohesion boxcar half-widths"
             )
 
         for suffix in (".h", ".cpph"):

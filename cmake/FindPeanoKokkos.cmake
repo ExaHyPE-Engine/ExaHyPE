@@ -11,7 +11,6 @@ function(_kokkos_build_user_args out_var)
   set(_args
     "-DKokkos_ENABLE_SERIAL=ON"
     "-DKokkos_ENABLE_OPENMP=OFF"
-    "-DKokkos_ARCH_NATIVE=ON"
   )
 
   string(TOLOWER "${PEANO_WITH_GPU_ARCH}" _w)
@@ -39,7 +38,7 @@ function(_kokkos_build_user_args out_var)
       list(GET _CUDA_MAP ${_val_idx} _kokkos_arch)
       list(APPEND _args "-DKokkos_ARCH_${_kokkos_arch}=ON")
     else()
-      message(WARNING "Kokkos ${KOKKOS_VERSION} builds for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' without a Kokkos_ARCH_* option.")
+      message(WARNING "Kokkos ${KOKKOS_VERSION} builds for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' without a Kokkos_ARCH_* option")
     endif()
 
   elseif(_w MATCHES "^gfx[0-9a-z]+$")
@@ -50,7 +49,7 @@ function(_kokkos_build_user_args out_var)
   elseif(_w STREQUAL "spir64")
     list(APPEND _args "-DKokkos_ENABLE_SYCL=ON")
   else()
-    message(FATAL_ERROR "Invalid PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Expected sm_<cc>, gfx<arch>, or spir64.")
+    message(FATAL_ERROR "Invalid PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Expected sm_<cc>, gfx<arch>, or spir64")
   endif()
 
   set(${out_var} "${_args}" PARENT_SCOPE)
@@ -132,6 +131,27 @@ if(NOT Kokkos_FOUND)
 endif()
 
 message(STATUS "Found Kokkos: ${Kokkos_DIR}")
+
+string(TOLOWER "${PEANO_WITH_GPU_ARCH}" _peano_kokkos_arch)
+if(_peano_kokkos_arch MATCHES "^sm_([0-9]+)$")
+  set(_peano_kokkos_requested "${CMAKE_MATCH_1}")
+  set(_peano_kokkos_provided "${Kokkos_CUDA_ARCHITECTURES}")
+  kokkos_check(DEVICES CUDA)
+elseif(_peano_kokkos_arch MATCHES "^gfx")
+  set(_peano_kokkos_requested "${_peano_kokkos_arch}")
+  set(_peano_kokkos_provided "${Kokkos_HIP_ARCHITECTURES}")
+  kokkos_check(DEVICES HIP)
+else()
+  kokkos_check(DEVICES SYCL)
+  set(_peano_kokkos_provided "")
+  set(_peano_kokkos_requested "")
+endif()
+if(NOT _peano_kokkos_provided STREQUAL _peano_kokkos_requested)
+  message(FATAL_ERROR "Kokkos at ${Kokkos_DIR} builds device code for architecture '${_peano_kokkos_provided}'. "
+    "PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' needs '${_peano_kokkos_requested}'. "
+    "Set Kokkos_DIR to a Kokkos for this architecture or remove the Kokkos installation from CMAKE_PREFIX_PATH")
+endif()
+
 set(PeanoKokkos_FOUND "${Kokkos_FOUND}")
 
 if(TARGET PeanoOptions)

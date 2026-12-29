@@ -1,0 +1,177 @@
+name: Toolchain
+
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        type: string
+        required: true
+      platform:
+        type: string
+        required: true
+      name:
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
+      image:
+        type: string
+        default: ""
+      cc:
+        type: string
+        required: true
+      cxx:
+        type: string
+        required: true
+      mode:
+        type: string
+        required: true
+      curve:
+        type: string
+        required: true
+      cmake-options:
+        type: string
+        required: true
+      environment:
+        type: string
+        default: ""
+      build-only:
+        type: boolean
+        default: false
+      examples:
+        type: boolean
+        required: true
+      tutorials:
+        type: boolean
+        required: true
+      applications:
+        type: boolean
+        required: true
+      lfs-key:
+        type: string
+        required: true
+
+env:
+  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  CI_COMMIT_REF_NAME: ${{ github.head_ref || github.ref_name }}
+  PARALLEL_LAUNCH: env OMP_NUM_THREADS=2 mpirun --bind-to none -np 2
+  IMAGE: ${{ inputs.image }}
+  CC: ${{ inputs.cc }}
+  CXX: ${{ inputs.cxx }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  Build:
+    name: ${{ inputs.name }} ${{ inputs.mode }} Build and Unit Tests
+    runs-on: ${{ inputs.runner }}
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_CUDA_COMPILER_LAUNCHER: ccache
+      CMAKE_HIP_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_DEPEND: "true"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_MAXSIZE: 100M
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: ccache-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-${{ github.sha }}
+          restore-keys: ccache-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-
+      - run: |
+          bash .github/scripts/in-image.sh "${IMAGE}" '
+            mkdir -p build && cd build
+            cmake .. -GNinja -DBUILD_TESTING=ON -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
+              -DCMAKE_INSTALL_PREFIX=../install -DSUPPORTED_BUILD_TYPES=${{ inputs.mode }} \
+              -DPEANO_WITH_SPACE_FILLING_CURVE=${{ inputs.curve }} \
+              ${{ inputs.cmake-options }}
+            ccache --zero-stats
+            ninja -j "$(getconf _NPROCESSORS_ONLN)"
+            ccache --show-stats
+            ninja install'
+      # Saves the compiler cache before the unit tests because a failed test would otherwise discard it.
+      - uses: actions/cache/save@v6
+        with:
+          path: .ccache
+          key: ccache-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}-${{ github.sha }}
+      - if: ${{ !inputs.build-only }}
+        run: >-
+          bash .github/scripts/in-image.sh "${IMAGE}"
+          "cd build && env ${{ inputs.environment }} ctest --output-on-failure --timeout 1800"
+      - if: ${{ inputs.examples || inputs.tutorials || inputs.applications }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
+          path: install/
+          retention-days: 35
+
+  Examples:
+    name: ${{ inputs.name }} ${{ inputs.mode }} Examples
+    needs: Build
+    if: ${{ inputs.examples }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
+          path: install/
+      - run: >-
+          bash .github/scripts/in-image.sh "${IMAGE}"
+          "env ${{ inputs.environment }} python3 tests/test_examples.py --build-mode ${{ inputs.mode }}
+          --curve ${{ inputs.curve }} ${{ inputs.build-only && '--build-only' || '' }}"
+
+  Tutorials:
+    name: ${{ inputs.name }} ${{ inputs.mode }} Tutorials
+    needs: Build
+    if: ${{ inputs.tutorials }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
+          path: install/
+      - run: >-
+          bash .github/scripts/in-image.sh "${IMAGE}"
+          "env ${{ inputs.environment }} python3 tests/test_tutorials.py --build-mode ${{ inputs.mode }}
+          ${{ inputs.build-only && '--build-only' || '' }}"
+
+  Applications:
+    name: ${{ inputs.name }} ${{ inputs.mode }} Applications
+    needs: Build
+    if: ${{ inputs.applications }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - id: lfs
+        uses: actions/cache/restore@v6
+        with:
+          path: .git/lfs
+          key: ${{ inputs.lfs-key }}
+          enableCrossOsArchive: true
+      - if: ${{ steps.lfs.outputs.cache-hit != 'true' }}
+        run: bash .github/scripts/retry.sh git lfs fetch
+      - run: git lfs checkout
+      - run: bash .github/scripts/prepare-${{ inputs.platform }}-runner.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: Install-${{ inputs.workflow }}-${{ inputs.name }}-${{ inputs.mode }}
+          path: install/
+      - run: >-
+          bash .github/scripts/in-image.sh "${IMAGE}"
+          "env ${{ inputs.environment }} python3 tests/test_applications.py --build-mode ${{ inputs.mode }}
+          --curve ${{ inputs.curve }} ${{ inputs.build-only && '--build-only' || '' }}"

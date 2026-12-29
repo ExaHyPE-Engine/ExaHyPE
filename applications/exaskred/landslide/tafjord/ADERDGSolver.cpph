@@ -63,7 +63,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   if (not bathymetrySampler.covers("bathymetry", {x(0), x(1)})) {
     tarch::terminateWithError(
       "The bathymetry file '" + std::string(parameters.bathymetryFile) + "' has to cover the point ("
-      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain."
+      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain"
     );
   }
 
@@ -121,7 +121,16 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
   Flux&                                     F,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  applications::exahype2::exaskred::landslide::flux(Q, x, h, t, dt, normal, getLandslidePhysics(), F);
+  applications::exahype2::exaskred::landslide::flux(
+    Q,
+    x,
+    h,
+    t,
+    dt,
+    normal,
+    applications::exahype2::exaskred::getLandslidePhysics(),
+    F
+  );
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -141,7 +150,7 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     t,
     dt,
     normal,
-    getLandslidePhysics(),
+    applications::exahype2::exaskred::getLandslidePhysics(),
     PNPM / static_cast<double>(DIMENSIONS)
   );
 }
@@ -166,7 +175,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    getLandslidePhysics(),
+    applications::exahype2::exaskred::getLandslidePhysics(),
     BTimesDeltaQ
   );
 }
@@ -182,7 +191,16 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
   Source&                                   S,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  applications::exahype2::exaskred::landslide::diffusiveSourceTerm(Q, deltaQ, x, h, t, dt, getLandslidePhysics(), S);
+  applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
+    Q,
+    deltaQ,
+    x,
+    h,
+    t,
+    dt,
+    applications::exahype2::exaskred::getLandslidePhysics(),
+    S
+  );
 }
 
 /**
@@ -208,8 +226,16 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   FaceStates    sanitisedQL;
   FaceStates    sanitisedQR;
   for (int node = 0; node < NumberOfFaceNodes; node++) {
-    applications::exahype2::exaskred::landslide::sanitiseDryState(QL[node], sanitisedQL[node], getLandslidePhysics());
-    applications::exahype2::exaskred::landslide::sanitiseDryState(QR[node], sanitisedQR[node], getLandslidePhysics());
+    applications::exahype2::exaskred::landslide::sanitiseDryState(
+      QL[node],
+      sanitisedQL[node],
+      applications::exahype2::exaskred::getLandslidePhysics()
+    );
+    applications::exahype2::exaskred::landslide::sanitiseDryState(
+      QR[node],
+      sanitisedQR[node],
+      applications::exahype2::exaskred::getLandslidePhysics()
+    );
   }
   const auto slideEigenvalue = [](
                                  const State&       Q,
@@ -226,14 +252,14 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
       time,
       timeStepSize,
       direction,
-      getLandslidePhysics()
+      applications::exahype2::exaskred::getLandslidePhysics()
     );
   };
   const auto interfaceGravity = [](const State& QLeft, const State& QRight) {
     return applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
       QLeft,
       QRight,
-      getLandslidePhysics()
+      applications::exahype2::exaskred::getLandslidePhysics()
     );
   };
   return applications::exahype2::exaskred::riemann::wellBalancedRusanov<&State::z>(
@@ -271,8 +297,16 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
 ) {
   State sanitisedQL;
   State sanitisedQR;
-  applications::exahype2::exaskred::landslide::sanitiseDryState(QL, sanitisedQL, getLandslidePhysics());
-  applications::exahype2::exaskred::landslide::sanitiseDryState(QR, sanitisedQR, getLandslidePhysics());
+  applications::exahype2::exaskred::landslide::sanitiseDryState(
+    QL,
+    sanitisedQL,
+    applications::exahype2::exaskred::getLandslidePhysics()
+  );
+  applications::exahype2::exaskred::landslide::sanitiseDryState(
+    QR,
+    sanitisedQR,
+    applications::exahype2::exaskred::getLandslidePhysics()
+  );
   return applications::exahype2::exaskred::riemann::augmentedState<&State::z>(
     sanitisedQL,
     sanitisedQR,
@@ -284,9 +318,9 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
       sanitisedQL,
       sanitisedQR,
-      getLandslidePhysics()
+      applications::exahype2::exaskred::getLandslidePhysics()
     ),
-    getLandslidePhysics().dryHeightThreshold,
+    applications::exahype2::exaskred::getLandslidePhysics().dryHeightThreshold,
     FL,
     FR
   );
@@ -306,7 +340,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell<&State::h, &State::hu>(
         Q,
         h,
-        getLandslidePhysics(),
+        applications::exahype2::exaskred::getLandslidePhysics(),
         maxFrictionStiffnessRatio
       )) {
     return false;
@@ -317,7 +351,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
     return applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D<&State::h>(
       Q,
       nodesPerAxis,
-      getLandslidePhysics(),
+      applications::exahype2::exaskred::getLandslidePhysics(),
       maxHeightCurvatureRatio
     );
   }
@@ -325,12 +359,12 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::ADERDGSolver::mapDmpObservables(
+applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   Observables&                              observables,
   const State&                              Q,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  applications::exahype2::exaskred::landslide::mapGranularLayerDmpObservables(observables, Q);
+  applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(observables, Q);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -342,7 +376,7 @@ applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   return applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
     observable,
     specifiedRelaxationParameter,
-    getLandslidePhysics()
+    applications::exahype2::exaskred::getLandslidePhysics()
   );
 }
 TARGET_DECLARE_END

@@ -57,7 +57,7 @@ tarch::accelerator::Device::init() {
   }
 
   if (syclQueues.empty()) {
-    tarch::terminateWithError("The SYCL runtime needs a GPU or CPU device with a working driver.");
+    tarch::terminateWithError("The SYCL runtime needs a GPU or CPU device with a working driver");
   }
 
   return isInitialised();

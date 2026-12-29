@@ -236,6 +236,27 @@ namespace {
     }
   };
 
+  /**
+   * One point source with the force 1 + unknown + t.
+   */
+  struct PointSourceSolver final : LinearStub {
+    static constexpr int NumberOfPointSources = 1;
+
+    static INLINE_METHOD GPU_CALLABLE_METHOD void pointSource(
+      [[maybe_unused]] const double* NOALIAS const state,
+      [[maybe_unused]] const double* NOALIAS const nodePosition,
+      const double                                 timeStamp,
+      [[maybe_unused]] const double                timeStepSize,
+      double* NOALIAS const                        forceVector,
+      [[maybe_unused]] const int                   pointSource,
+      [[maybe_unused]] const RuntimeParameters&    parameters
+    ) {
+      for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+        forceVector[unknown] = 1.0 + unknown + timeStamp;
+      }
+    }
+  };
+
   using InertScratch           = exahype2::dg::ader::Predictor<InertNonlinearSolver, double>::Nonlinear::Scratch;
   using TermScratch            = exahype2::dg::ader::Predictor<TermSolver, double>::Nonlinear::Scratch;
   using DivergingScratch       = exahype2::dg::ader::Predictor<DivergingSolver, double>::Nonlinear::Scratch;
@@ -340,7 +361,13 @@ namespace {
   }
 
   template <typename Derived>
-  int predict(const Tables& tables, FaceBuffers& faces, double (&cellState)[CellStateSize], double* const scratch) {
+  int predict(
+    const Tables& tables,
+    FaceBuffers&  faces,
+    double (&cellState)[CellStateSize],
+    double* const       scratch,
+    const double* const pointSourceLocations = nullptr
+  ) {
     const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
     return exahype2::dg::ader::Predictor<Derived, double>::predict(
       cellCentre,
@@ -348,7 +375,7 @@ namespace {
       faces.statePointers,
       faces.fluxPointers,
       cellState,
-      nullptr,
+      pointSourceLocations,
       scratch,
       tables.getView(),
       TimeStamp,
@@ -359,12 +386,17 @@ namespace {
 
   /**
    * Runs the prediction of one cell of Derived on cellState with face buffers and a scratch block of its own.
+   * pointSourceLocations lists the location of every point source of Derived.
    */
   template <typename Derived>
-  void predictCellState(const Tables& tables, double (&cellState)[CellStateSize]) {
+  void predictCellState(
+    const Tables& tables,
+    double (&cellState)[CellStateSize],
+    const double* const pointSourceLocations = nullptr
+  ) {
     FaceBuffers         faces;
     std::vector<double> scratch(exahype2::dg::ader::Predictor<Derived, double>::ScratchSize, 0.0);
-    predict<Derived>(tables, faces, cellState, scratch.data());
+    predict<Derived>(tables, faces, cellState, scratch.data(), pointSourceLocations);
   }
 
   /**
@@ -835,6 +867,54 @@ UNIT_TEST("The volume integral subtracts the flux divergence and adds the source
           for (int value = NumberOfUnknowns; value < NumberOfData; value++) {
             const int entry = cellNode * NumberOfData + value;
             VALIDATE_NUMERICAL_EQUALS(withBothTerms[entry], getVaryingCellStateEntry(cellNode, value), cellNode, value);
+          }
+        }
+      }
+    }
+  }
+}
+
+UNIT_TEST("The volume integral adds the time step size times the time-averaged force of a point source") {
+  GIVEN("Basis tables, a varying cell state and a point source inside the cell of a solver without flux and product") {
+    const Tables tables;
+    double       cellState[CellStateSize];
+    fillVaryingCellState(cellState);
+    const auto cellSize   = getCellSize();
+    double     cellVolume = 1.0;
+    double     location[DIMENSIONS];
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      cellVolume *= cellSize(axis);
+      location[axis] = 1.0 + cellSize(axis) * (0.2 + 0.25 * axis - 0.5);
+    }
+
+    WHEN("The predictor of the point source runs") {
+      predictCellState<PointSourceSolver>(tables, cellState, location);
+
+      THEN("The cell integral of every unknown grows by the time step size times the force in the middle of the step") {
+        for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
+          double growth = 0.0;
+          for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
+            const auto index  = peano4::dDelinearised(cellNode, NodesPerAxis);
+            double     weight = cellVolume;
+            for (int axis = 0; axis < DIMENSIONS; axis++) {
+              weight *= tables.quadratureWeights[index(axis)];
+            }
+            growth +=
+              weight * (cellState[cellNode * NumberOfData + unknown] - getVaryingCellStateEntry(cellNode, unknown));
+          }
+          VALIDATE_NUMERICAL_EQUALS(growth, TimeStepSize * (1.0 + unknown + TimeStamp + 0.5 * TimeStepSize), unknown);
+        }
+      }
+
+      THEN("The auxiliary variable of every node keeps its value") {
+        for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
+          for (int value = NumberOfUnknowns; value < NumberOfData; value++) {
+            VALIDATE_NUMERICAL_EQUALS(
+              cellState[cellNode * NumberOfData + value],
+              getVaryingCellStateEntry(cellNode, value),
+              cellNode,
+              value
+            );
           }
         }
       }

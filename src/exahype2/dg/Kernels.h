@@ -278,7 +278,7 @@ namespace exahype2::dg {
   );
 
   template <typename Derived, typename Precision>
-  INLINE_METHOD GPU_CALLABLE_METHOD MaxEigenvalueStatistics getMaxEigenvaluesOfNode(
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics getMaxEigenvaluesOfNode(
     int                                          cellNode,
     const Precision* NOALIAS                     cellState,
     const Precision* NOALIAS                     quadratureNodes,
@@ -290,7 +290,7 @@ namespace exahype2::dg {
   );
 
   template <typename Derived, typename Precision>
-  INLINE_METHOD GPU_CALLABLE_METHOD MaxEigenvalueStatistics reduceMaxEigenvalues(
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics reduceMaxEigenvalues(
     const Precision* NOALIAS                     cellState,
     const Precision* NOALIAS                     quadratureNodes,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
@@ -301,7 +301,7 @@ namespace exahype2::dg {
   );
 
   template <typename Derived, bool ReportEigenvalues, typename StoragePrecision>
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD MaxEigenvalueStatistics finishCell(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics finishCell(
     StoragePrecision*                            updated,
     const StoragePrecision*                      quadraturePoints,
     const tarch::la::Vector<DIMENSIONS, double>& centre,

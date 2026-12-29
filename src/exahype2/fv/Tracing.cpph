@@ -107,7 +107,7 @@ exahype2::fv::interpolateFields(
   const tarch::la::Vector<DIMENSIONS, double>&   position,
   exahype2::particles::Particle&                 particle
 ) {
-  static_assert(sizeof...(FieldIndices) <= NumberOfData, "A tracer interpolates the fields of the solver only.");
+  static_assert(sizeof...(FieldIndices) <= NumberOfData, "A tracer interpolates the fields of the solver only");
   if (scheme == exahype2::particles::InterpolationScheme::None) {
     return;
   }

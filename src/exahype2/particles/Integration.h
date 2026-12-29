@@ -10,29 +10,29 @@
 
 TARGET_DECLARE
 namespace exahype2::particles {
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD State advancePartialStep(
-    const State& current,
-    double       timeStepSize,
-    double       stepFraction
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State advancePartialStep(
+    const exahype2::particles::State& current,
+    double                            timeStepSize,
+    double                            stepFraction
   );
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD State advancePartialStepWithBase(
-    const State& base,
-    const State& update,
-    double       timeStepSize,
-    double       factor
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State advancePartialStepWithBase(
+    const exahype2::particles::State& base,
+    const exahype2::particles::State& update,
+    double                            timeStepSize,
+    double                            factor
   );
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD State advanceSemiImplicitPartialStep(
-    const State& current,
-    double       timeStepSize,
-    double       stepFraction
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State advanceSemiImplicitPartialStep(
+    const exahype2::particles::State& current,
+    double                            timeStepSize,
+    double                            stepFraction
   );
 
   template <typename Interpolation>
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> advance(
-    Particle&                                    particle,
-    const Forces&                                forces,
+    exahype2::particles::Particle&               particle,
+    const exahype2::particles::Forces&           forces,
     double                                       timeStepSize,
     const Interpolation&                         interpolateAt,
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
@@ -42,7 +42,7 @@ namespace exahype2::particles {
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD bool isPeriodic(int periodicAxes, int axis);
 
   INLINE_METHOD GPU_CALLABLE_METHOD void reflectAtWalls(
-    Particle&                                    particle,
+    exahype2::particles::Particle&               particle,
     tarch::la::Vector<DIMENSIONS, double>&       position,
     double                                       dampingFactor,
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset,

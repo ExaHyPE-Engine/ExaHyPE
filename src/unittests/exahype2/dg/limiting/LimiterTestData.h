@@ -70,7 +70,7 @@ struct exahype2::dg::limiting::unittests::StubSolverOf {
     const RuntimeParameters&                     parameters
   );
 
-  static INLINE_METHOD GPU_CALLABLE_METHOD void mapDmpObservables(
+  static INLINE_METHOD GPU_CALLABLE_METHOD void mapDMPObservables(
     double*                  observables,
     const double*            Q,
     const RuntimeParameters& parameters

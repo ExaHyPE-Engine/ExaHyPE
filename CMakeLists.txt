@@ -1,7 +1,7 @@
 # This file is part of the Peano project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
-cmake_minimum_required(VERSION 3.27)
+cmake_minimum_required(VERSION 3.31)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -74,6 +74,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_INLINES_HIDDEN YES)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON CACHE INTERNAL "")
@@ -91,12 +92,6 @@ set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 option(BUILD_TESTING "Build the unit tests" OFF)
 include(CTest)
 
-include(CheckIPOSupported)
-check_ipo_supported(RESULT IPO_SUPPORTED)
-if(IPO_SUPPORTED)
-  message(STATUS "IPO/LTO enabled")
-endif()
-
 include(CheckCXXSourceCompiles)
 include(CheckCXXCompilerFlag)
 
@@ -107,6 +102,7 @@ include(PeanoHostDependencies)
 include(PeanoOptions)
 include(PeanoFlags)
 include(PeanoDetectCPUArch)
+include(PeanoIPO)
 include(PeanoOpenMPFeatures)
 
 peano_create_options_target()
@@ -115,6 +111,7 @@ peano_find_host_dependencies()
 peano_check_openmp_features()
 peano_resolve_gpu_backend()
 peano_detect_cpu_architecture()
+peano_resolve_ipo()
 
 if(_peano_gpu_backend STREQUAL "cuda")
   peano_enable_cuda_language()

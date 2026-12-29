@@ -1,7 +1,7 @@
 black==26.5.1
 clang-format==23.1.1
 clang-tidy>=20
-ast-comments
+furo==2025.12.19
 h5py
 imageio
 imageio-ffmpeg
@@ -13,6 +13,8 @@ jupyterlab
 matplotlib
 meshio
 mpmath
+myst-nb==1.4.0
+myst-parser==5.1.0
 nest-asyncio
 netCDF4
 numpy
@@ -21,6 +23,10 @@ pytest
 pyvista
 ruff
 scipy
+sphinx==9.1.0
+sphinx-autobuild==2025.8.25
+sphinx-copybutton==0.5.2
+sphinx-design==0.8.0
 sympy
 trame
 trame-vtk

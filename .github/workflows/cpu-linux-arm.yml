@@ -1,0 +1,42 @@
+name: CPU Linux ARM
+
+on:
+  workflow_call:
+    inputs:
+      arm:
+        type: string
+        required: true
+      lfs-key:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  CPU-Linux-ARM:
+    name: ${{ matrix.toolchain.name }} ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain:
+          - { name: GCC, cc: gcc-14, cxx: g++-14, curve: Hilbert }
+          - { name: LLVM, cc: clang-19, cxx: clang++-19, curve: Peano }
+        mode: [Release, Debug, Asserts]
+    uses: ./.github/workflows/toolchain.yml
+    with:
+      workflow: CPU Linux ARM
+      platform: linux
+      name: ${{ matrix.toolchain.name }}
+      runner: ubuntu-24.04-arm
+      image: ${{ inputs.arm }}
+      cc: ${{ matrix.toolchain.cc }}
+      cxx: ${{ matrix.toolchain.cxx }}
+      mode: ${{ matrix.mode }}
+      curve: ${{ matrix.toolchain.curve }}
+      cmake-options: -DPEANO_WITH_CPU_ARCH=armv8.2-a -DPEANO_WITH_FPE=OFF
+      examples: true
+      tutorials: true
+      applications: true
+      lfs-key: ${{ inputs.lfs-key }}

@@ -17,7 +17,10 @@ from postprocessing.source_tree import Finding
 from postprocessing.source_tree import ToolError
 from postprocessing.source_tree import clang_findings
 from postprocessing.source_tree import compilation_arguments
+from postprocessing.source_tree import counted
+from postprocessing.source_tree import diff_excerpt
 from postprocessing.source_tree import find_repository_root
+from postprocessing.source_tree import first_changed_line
 from postprocessing.source_tree import is_excluded_directory
 from postprocessing.source_tree import is_source_path
 from postprocessing.source_tree import major_version
@@ -84,7 +87,7 @@ class RepositoryTreeTest(unittest.TestCase):
 
     def test_hidden_directories_except_the_ci_directory_are_excluded(self):
         self.assert_excluded(".git", ".ipynb_checkpoints", ".ruff_cache", ".vscode")
-        self.assert_walked(".gitlab")
+        self.assert_walked(".github")
 
     def test_source_directories_are_walked(self):
         self.assert_walked("src", "api", "tests", "buildings", "installation")
@@ -94,6 +97,11 @@ class RepositoryTreeTest(unittest.TestCase):
         write(os.path.join(environment, "pyvenv.cfg"))
         self.assertTrue(is_excluded_directory(environment))
 
+    def test_a_spack_package_repository_is_excluded(self):
+        repository = os.path.join(self.root, "spack")
+        write(os.path.join(repository, "repo.yaml"))
+        self.assertTrue(is_excluded_directory(repository))
+
     def test_the_walk_returns_the_sorted_sources_outside_excluded_directories(self):
         write(os.path.join(self.root, "src", "b.cpp"))
         write(os.path.join(self.root, "src", "a.h"))
@@ -101,11 +109,11 @@ class RepositoryTreeTest(unittest.TestCase):
         write(os.path.join(self.root, "build", "src", "c.cpp"))
         write(os.path.join(self.root, "tests", "Euler.generated", "d.cpp"))
         write(os.path.join(self.root, ".cache", "e.cpp"))
-        write(os.path.join(self.root, ".gitlab", "f.h"))
+        write(os.path.join(self.root, ".github", "f.h"))
         self.assertEqual(
             source_files(self.root, (".cpp", ".h")),
             [
-                os.path.join(self.root, ".gitlab", "f.h"),
+                os.path.join(self.root, ".github", "f.h"),
                 os.path.join(self.root, "src", "a.h"),
                 os.path.join(self.root, "src", "b.cpp"),
             ],
@@ -315,13 +323,47 @@ class OutputTest(unittest.TestCase):
         ]
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = report(findings, "/repo", "{} findings.")
+            status = report(findings, "/repo", "finding", 1, "Python file")
         self.assertEqual(status, 1)
-        self.assertEqual(output.getvalue(), "a.py:3: early\nb.py: late\n2 findings.\n")
+        expected = "a.py:3: early\nb.py: late\n2 findings in 1 Python file\n"
+        self.assertEqual(output.getvalue(), expected)
 
     def test_the_report_passes_without_findings(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(report([], "/repo", "{} findings."), 0)
+            self.assertEqual(report([], "/repo", "finding", 2, "Python file"), 0)
+
+
+class DiffTest(unittest.TestCase):
+    def test_the_first_changed_line_follows_the_context_of_its_hunk(self):
+        diff = [
+            "--- a.cpp\n",
+            "+++ a.cpp after clang-format\n",
+            "@@ -41,3 +41,3 @@\n",
+            " int a;\n",
+            "-int    b;\n",
+            "+int b;\n",
+            " int c;\n",
+        ]
+        self.assertEqual(first_changed_line(diff), 42)
+
+    def test_an_insertion_into_an_empty_file_changes_its_first_line(self):
+        diff = ["--- a.py\n", "+++ a.py after Black\n", "@@ -0,0 +1 @@\n", "+x = 1\n"]
+        self.assertEqual(first_changed_line(diff), 1)
+
+    def test_the_first_changed_line_of_a_bare_header_is_zero(self):
+        self.assertEqual(first_changed_line(["--- a.py\n", "+++ a.py\n"]), 0)
+
+    def test_a_long_diff_ends_with_the_number_of_lines_it_leaves_out(self):
+        diff = [f"+line {index}\n" for index in range(45)]
+        lines = diff_excerpt(diff).split("\n")
+        self.assertEqual(len(lines), 41)
+        self.assertEqual(lines[39], "+line 39")
+        self.assertEqual(lines[40], "The diff continues for 5 more lines")
+
+    def test_a_count_of_one_takes_the_singular(self):
+        self.assertEqual(counted(1, "C and C++ file"), "1 C and C++ file")
+        self.assertEqual(counted(0, "include finding"), "0 include findings")
+        self.assertEqual(counted(2, "more line"), "2 more lines")
 
 
 if __name__ == "__main__":

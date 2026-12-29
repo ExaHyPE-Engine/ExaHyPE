@@ -49,7 +49,9 @@ applications::exahype2::exaskred::landslide::getEffectiveGravity(
   const State&                                                Q,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return isSubmergedByBathymetry(Q, physics) ? getSubmergedGravity(physics) : physics.gravity;
+  return applications::exahype2::exaskred::landslide::isSubmergedByBathymetry(Q, physics)
+    ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
+    : physics.gravity;
 }
 
 /**
@@ -63,8 +65,10 @@ applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
   const State&                                                QR,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return isSubmergedByBathymetry(QL, physics) and isSubmergedByBathymetry(QR, physics) ? getSubmergedGravity(physics)
-                                                                                       : physics.gravity;
+  return applications::exahype2::exaskred::landslide::isSubmergedByBathymetry(QL, physics)
+      and applications::exahype2::exaskred::landslide::isSubmergedByBathymetry(QR, physics)
+    ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
+    : physics.gravity;
 }
 
 /**
@@ -98,7 +102,11 @@ applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
   const State&                                                Q,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return getWaterFrictionDragSourceSpeed(Q, physics, isSubmergedByBathymetry(Q, physics));
+  return applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
+    Q,
+    physics,
+    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry(Q, physics)
+  );
 }
 
 /**
@@ -149,7 +157,17 @@ applications::exahype2::exaskred::landslide::flux(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   Flux&                                                       F
 ) {
-  flux(Q, x, h, t, dt, normal, physics, getEffectiveGravity(Q, physics), F);
+  applications::exahype2::exaskred::landslide::flux(
+    Q,
+    x,
+    h,
+    t,
+    dt,
+    normal,
+    physics,
+    applications::exahype2::exaskred::landslide::getEffectiveGravity(Q, physics),
+    F
+  );
 }
 
 template <typename State>
@@ -190,7 +208,16 @@ applications::exahype2::exaskred::landslide::getFluxEigenvalue(
   const int                                                   normal,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  return getFluxEigenvalue(Q, x, h, t, dt, normal, physics, getEffectiveGravity(Q, physics));
+  return applications::exahype2::exaskred::landslide::getFluxEigenvalue(
+    Q,
+    x,
+    h,
+    t,
+    dt,
+    normal,
+    physics,
+    applications::exahype2::exaskred::landslide::getEffectiveGravity(Q, physics)
+  );
 }
 
 /**
@@ -212,8 +239,9 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
   const bool                                                  submerged,
   const double                                                sourceEigenvalueScaling
 ) {
-  using Value            = decltype(State::h);
-  const double fluxSpeed = getFluxEigenvalue(Q, x, h, t, dt, normal, physics, gravity);
+  using Value = decltype(State::h);
+  const double fluxSpeed =
+    applications::exahype2::exaskred::landslide::getFluxEigenvalue(Q, x, h, t, dt, normal, physics, gravity);
 
   if (
     not std::isfinite(static_cast<double>(Q.h)) or not std::isfinite(static_cast<double>(Q.hu(0)))
@@ -225,7 +253,7 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
   const double momentum = std::sqrt(static_cast<double>(Q.hu(0) * Q.hu(0) + Q.hu(1) * Q.hu(1)));
   const double sourceSpeed =
     2.0 * gravity * momentum * physics.inverseTurbulentFrictionLength / static_cast<double>(Q.h * Q.h)
-    + getWaterFrictionDragSourceSpeed(Q, physics, submerged);
+    + applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(Q, physics, submerged);
 
   return std::fmax(fluxSpeed, h[normal] * sourceEigenvalueScaling * sourceSpeed);
 }
@@ -242,7 +270,7 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   const double                                                sourceEigenvalueScaling
 ) {
-  return getEffectiveMaxEigenvalue(
+  return applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
     Q,
     x,
     h,
@@ -250,8 +278,8 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
     dt,
     normal,
     physics,
-    getEffectiveGravity(Q, physics),
-    isSubmergedByBathymetry(Q, physics),
+    applications::exahype2::exaskred::landslide::getEffectiveGravity(Q, physics),
+    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry(Q, physics),
     sourceEigenvalueScaling
   );
 }
@@ -300,7 +328,18 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   NonconservativeProduct&                                     BTimesDeltaQ
 ) {
-  nonconservativeProduct(Q, deltaQ, x, h, t, dt, normal, physics, getEffectiveGravity(Q, physics), BTimesDeltaQ);
+  applications::exahype2::exaskred::landslide::nonconservativeProduct(
+    Q,
+    deltaQ,
+    x,
+    h,
+    t,
+    dt,
+    normal,
+    physics,
+    applications::exahype2::exaskred::landslide::getEffectiveGravity(Q, physics),
+    BTimesDeltaQ
+  );
 }
 
 /**
@@ -388,7 +427,7 @@ applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   Source&                                                     S
 ) {
-  diffusiveSourceTerm(
+  applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
     Q,
     deltaQ,
     x,
@@ -396,8 +435,8 @@ applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
     t,
     dt,
     physics,
-    getEffectiveGravity(Q, physics),
-    isSubmergedByBathymetry(Q, physics),
+    applications::exahype2::exaskred::landslide::getEffectiveGravity(Q, physics),
+    applications::exahype2::exaskred::landslide::isSubmergedByBathymetry(Q, physics),
     S
   );
 }

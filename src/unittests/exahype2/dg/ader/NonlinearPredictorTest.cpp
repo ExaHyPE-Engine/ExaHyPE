@@ -52,7 +52,7 @@ namespace {
   constexpr double SourceStrength          = 1.5;
   constexpr double DiffusiveSourceStrength = 0.5;
 
-  static_assert(NumberOfData > NumberOfUnknowns, "The auxiliary variable follows the unknowns of a node.");
+  static_assert(NumberOfData > NumberOfUnknowns, "The auxiliary variable follows the unknowns of a node");
 
   struct PlainFluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(

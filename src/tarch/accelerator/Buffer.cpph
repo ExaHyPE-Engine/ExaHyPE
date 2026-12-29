@@ -34,10 +34,12 @@ tarch::accelerator::Buffer<T>::operator=(tarch::accelerator::Buffer<T>&& other) 
   return *this;
 }
 
-template <typename T>
-INLINE_METHOD tarch::accelerator::Buffer<T>::Buffer::~Buffer() noexcept {
-  release();
-}
+namespace tarch::accelerator {
+  template <typename T>
+  INLINE_METHOD Buffer<T>::~Buffer() noexcept {
+    release();
+  }
+} // namespace tarch::accelerator
 
 /**
  * Replaces the array by an uninitialised one of the given size. A size of zero leaves the buffer

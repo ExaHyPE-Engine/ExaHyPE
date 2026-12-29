@@ -190,7 +190,7 @@ def render_stub_definition(term, precision, dictionary):
         precision,
         dictionary,
         "",
-        'tarch::terminateWithError("The solver {} must define the PDE term {}.");'.format(
+        'tarch::terminateWithError("The solver {} must define the PDE term {}");'.format(
             dictionary["SOLVER_NAME"], term.cpp
         ),
     )
@@ -597,8 +597,8 @@ def physical_admissibility():
 
 def dmp_observables():
     return PDETerm(
-        cpp="mapDmpObservables",
-        concept="HasDmpObservables",
+        cpp="mapDMPObservables",
+        concept="HasDMPObservables",
         parameters=(
             state_view("observables", "Observables"),
             read_only_state_view("Q"),
@@ -611,7 +611,7 @@ def dmp_observables():
 def dmp_relaxation_parameter():
     return PDETerm(
         cpp="dmpRelaxationParameter",
-        concept="HasDmpRelaxationParameter",
+        concept="HasDMPRelaxationParameter",
         parameters=(
             "const int observable",
             "const {P} specifiedRelaxationParameter",
@@ -716,7 +716,7 @@ class PDETerms:
         for name, value in pde_terms.items():
             if name not in self._table:
                 raise ValueError(
-                    "The solver family supports the PDE terms {} only (got '{}').".format(
+                    "The solver family supports the PDE terms {} only (got '{}')".format(
                         ", ".join(sorted(self._table)), name
                     )
                 )
@@ -726,7 +726,7 @@ class PDETerms:
                 self._values[name] = value
             else:
                 raise TypeError(
-                    "The PDE term '{}' expects True, False, None or a C++ body (got {!r}).".format(
+                    "The PDE term '{}' expects True, False, None or a C++ body (got {!r})".format(
                         name, value
                     )
                 )
@@ -786,14 +786,6 @@ class PDETerms:
         if term.precision == "double":
             return ["double"]
         return list(dictionary["COMPUTATION_PRECISIONS"])
-
-    def names_with_inline_bodies(self):
-        """Returns the declared terms whose body comes from the script or the table's default."""
-        return [
-            name
-            for name in self._table
-            if self.is_declared(name) and not self.is_user_defined(name)
-        ]
 
     def uses_double_aliases(self, dictionary):
         """Returns whether a declared term uses the type aliases of double while neither the
@@ -903,7 +895,7 @@ class PDETerms:
                     for argument in term.concept_arguments
                 )
                 blocks.append(
-                    'static_assert(\n  ::exahype2::terms::{}<{}{}>,\n  "The solver {} must define the PDE term {} as a static function with the expected signature."\n);'.format(
+                    'static_assert(\n  ::exahype2::terms::{}<{}{}>,\n  "The solver {} must define the PDE term {} as a static function with the expected signature"\n);'.format(
                         term.concept,
                         solver,
                         arguments,

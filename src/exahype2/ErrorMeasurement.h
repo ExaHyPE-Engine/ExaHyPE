@@ -61,7 +61,7 @@ struct exahype2::LargestErrors final {
 class exahype2::ErrorMeasurement final {
 public:
   TARGET_DECLARE
-  static constexpr int NumberOfNorms = ErrorSums::NumberOfNorms;
+  static constexpr int NumberOfNorms = exahype2::ErrorSums::NumberOfNorms;
   TARGET_DECLARE_END
 
   ErrorMeasurement()                                         = default;
@@ -83,44 +83,44 @@ public:
   [[nodiscard]] tarch::AllocatedBytes getAllocatedBytes() const;
 
 private:
-  [[nodiscard]] static ErrorSums getEmptySumsOfAllRanks(const LargestErrors& largestErrors);
-  std::array<double, NumberOfNorms> record(const ErrorSums& localSums, double timeStamp);
+  [[nodiscard]] static exahype2::ErrorSums getEmptySumsOfAllRanks(const exahype2::LargestErrors& largestErrors);
+  std::array<double, NumberOfNorms> record(const exahype2::ErrorSums& localSums, double timeStamp);
 
-  static INLINE_METHOD LargestErrors getLargestErrorsOfCells(const double* errorsPerCell, int numberOfCells);
-  static INLINE_METHOD ErrorSums sumErrorsOfCells(
-    const double*                          errorsPerCell,
-    int                                    numberOfCells,
-    const ErrorSums&                       emptySums,
-    tarch::accelerator::Buffer<ErrorSums>& partialSums
+  static INLINE_METHOD exahype2::LargestErrors getLargestErrorsOfCells(const double* errorsPerCell, int numberOfCells);
+  static INLINE_METHOD exahype2::ErrorSums sumErrorsOfCells(
+    const double*                                    errorsPerCell,
+    int                                              numberOfCells,
+    const exahype2::ErrorSums&                       emptySums,
+    tarch::accelerator::Buffer<exahype2::ErrorSums>& partialSums
   );
 
-  tarch::database::GlobalTimeSeriesDatabase _database{};
-  bool                                      _open{false};
-  tarch::accelerator::Buffer<double>        _errorsPerCell{tarch::MemoryLocation::Device};
-  tarch::accelerator::Buffer<ErrorSums>     _partialSums{tarch::MemoryLocation::Device};
+  tarch::database::GlobalTimeSeriesDatabase       _database{};
+  bool                                            _open{false};
+  tarch::accelerator::Buffer<double>              _errorsPerCell{tarch::MemoryLocation::Device};
+  tarch::accelerator::Buffer<exahype2::ErrorSums> _partialSums{tarch::MemoryLocation::Device};
 };
 
 TARGET_DECLARE
 struct exahype2::FindLargestErrorsOfCells final {
   const double* errorsPerCell{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int cell, LargestErrors& largestErrors) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int cell, exahype2::LargestErrors& largestErrors) const;
 };
 
 struct exahype2::SumErrorsOfCells final {
-  const double* errorsPerCell{nullptr};
-  int           numberOfCells{0};
-  int           numberOfPartialSums{0};
-  ErrorSums     emptySums{};
-  ErrorSums*    partialSums{nullptr};
+  const double*        errorsPerCell{nullptr};
+  int                  numberOfCells{0};
+  int                  numberOfPartialSums{0};
+  exahype2::ErrorSums  emptySums{};
+  exahype2::ErrorSums* partialSums{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int partialSum) const;
 };
 
 struct exahype2::MergeErrorSums final {
-  ErrorSums* partialSums{nullptr};
-  int        stride{0};
-  int        numberOfPartialSums{0};
+  exahype2::ErrorSums* partialSums{nullptr};
+  int                  stride{0};
+  int                  numberOfPartialSums{0};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int partialSum) const;
 };
@@ -132,7 +132,7 @@ namespace exahype2 {
     const Precision*                                 value,
     const double*                                    exactSolution,
     double                                           weight,
-    double (&errors)[ErrorMeasurement::NumberOfNorms]
+    double (&errors)[exahype2::ErrorMeasurement::NumberOfNorms]
   );
 
   template <
@@ -149,7 +149,7 @@ namespace exahype2 {
     double                                           timeStamp,
     double                                           timeStepSize,
     double                                           weight,
-    double (&errors)[ErrorMeasurement::NumberOfNorms],
+    double (&errors)[exahype2::ErrorMeasurement::NumberOfNorms],
     const typename SolverType::RuntimeParameters& parameters
   );
 } // namespace exahype2

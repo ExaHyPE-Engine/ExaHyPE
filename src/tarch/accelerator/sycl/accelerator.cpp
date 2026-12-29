@@ -12,7 +12,7 @@
 void*
 tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
-  sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(device));
+  sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   void*        data  = sycl::malloc_device(sizeInBytes, queue);
   ASSERTION(data);
   return data;
@@ -21,7 +21,7 @@ tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
 void*
 tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
-  sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(device));
+  sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   void*        data  = sycl::malloc_host(sizeInBytes, queue);
   ASSERTION(data);
   return data;
@@ -30,19 +30,19 @@ tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
 void
 tarch::accelerator::freeDeviceMemory(void* data, int device) {
   ASSERTION(device >= 0, device);
-  sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(device));
+  sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   sycl::free(data, queue);
 }
 
 void
 tarch::accelerator::freePinnedMemory(void* data, int device) {
-  freeDeviceMemory(data, device);
+  tarch::accelerator::freeDeviceMemory(data, device);
 }
 
 void
 tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
-  sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(device));
+  sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   queue.memcpy(target, source, sizeInBytes).wait();
 }
 
@@ -59,7 +59,7 @@ tarch::accelerator::copyToPinnedMemory(
 void
 tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::size_t sizeInBytes, int device) {
   ASSERTION(device >= 0, device);
-  sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(device));
+  sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   queue.memcpy(target, source, sizeInBytes).wait();
 }
 
@@ -78,7 +78,8 @@ tarch::accelerator::copyFromPinnedMemory(
  */
 void
 tarch::accelerator::waitForDevice() {
-  sycl::queue& queue = *static_cast<sycl::queue*>(getSYCLQueue(getCurrentDevice()));
+  sycl::queue& queue =
+    *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(tarch::accelerator::getCurrentDevice()));
   queue.wait();
 }
 

@@ -47,7 +47,7 @@ public:
     const peano4::CellConnectivity& cellConnectivity
   ) const;
 
-  [[nodiscard]] INLINE_METHOD std::uint64_t getNumberOfCellDoFs(const peano4::CellConnectivity& cellConnectivity) const;
+  [[nodiscard]] INLINE_METHOD std::uint64_t getNumberOfCellDOFs(const peano4::CellConnectivity& cellConnectivity) const;
 
   INLINE_METHOD void startSimulation();
   INLINE_METHOD void finishSimulation();
@@ -90,7 +90,7 @@ private:
 
   RuntimeParameters _parameters{};
 
-  RefinementRequests _refinementRequests{};
+  exahype2::RefinementRequests _refinementRequests{};
 
   std::vector<peano4::RefinementRequest> _requestsOfTheRun{};
   std::vector<peano4::RefinementRequest> _refinementsOfTheRegrid{};

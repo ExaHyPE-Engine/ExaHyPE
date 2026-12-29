@@ -403,7 +403,7 @@ exahype2::plotter::PatchPlotter::connectPatch(
     for (int corner = 0; corner < CornersPerCell; corner++) {
       tarch::la::Vector<DIMENSIONS, int> pointIndex;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        pointIndex(axis) = cellIndex(axis) + CellCorners[corner][axis];
+        pointIndex(axis) = cellIndex(axis) + exahype2::plotter::CellCorners[corner][axis];
       }
       const int point                                                 = peano4::dLinearised(pointIndex, PointsPerAxis);
       mesh.connectivity[(firstCell + cell) * CornersPerCell + corner] = pointOfCorner(point);

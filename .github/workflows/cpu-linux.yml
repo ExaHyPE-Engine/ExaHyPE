@@ -1,0 +1,91 @@
+name: CPU Linux
+
+on:
+  workflow_call:
+    inputs:
+      amd:
+        type: string
+        required: true
+      gcc:
+        type: string
+        required: true
+      intel:
+        type: string
+        required: true
+      llvm:
+        type: string
+        required: true
+      nvidia:
+        type: string
+        required: true
+      lfs-key:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  CPU-Linux:
+    name: ${{ matrix.toolchain.name }} ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain:
+          - { name: AMD, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, fpe: OFF }
+          - { name: AMD FPE, image: amd, cc: amdclang, cxx: amdclang++, curve: Peano, fpe: ON }
+          - { name: GCC, image: gcc, cc: gcc, cxx: g++, curve: Hilbert, fpe: OFF }
+          - { name: GCC FPE, image: gcc, cc: gcc, cxx: g++, curve: Hilbert, fpe: ON }
+          - { name: Intel, image: intel, cc: icx, cxx: icpx, curve: Peano, fpe: OFF }
+          - { name: Intel FPE, image: intel, cc: icx, cxx: icpx, curve: Peano, fpe: ON }
+          - { name: LLVM, image: llvm, cc: clang, cxx: clang++, curve: Peano, fpe: OFF }
+          - { name: LLVM FPE, image: llvm, cc: clang, cxx: clang++, curve: Peano, fpe: ON }
+          - { name: NVIDIA, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, fpe: OFF }
+          - { name: NVIDIA FPE, image: nvidia, cc: nvc, cxx: nvc++, curve: Peano, fpe: ON }
+        mode: [Release, Debug, Asserts]
+    uses: ./.github/workflows/toolchain.yml
+    with:
+      workflow: CPU Linux
+      platform: linux
+      name: ${{ matrix.toolchain.name }}
+      runner: ubuntu-24.04
+      image: ${{ inputs[matrix.toolchain.image] }}
+      cc: ${{ matrix.toolchain.cc }}
+      cxx: ${{ matrix.toolchain.cxx }}
+      mode: ${{ matrix.mode }}
+      curve: ${{ matrix.toolchain.curve }}
+      cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=${{ matrix.toolchain.fpe }}
+      examples: true
+      tutorials: true
+      applications: true
+      lfs-key: ${{ inputs.lfs-key }}
+
+  Sanitizers:
+    name: ${{ matrix.toolchain.name }} Asserts
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain:
+          - { name: GCC Sanitizers, image: gcc, cc: gcc, cxx: g++, curve: Hilbert }
+          - { name: LLVM Sanitizers, image: llvm, cc: clang, cxx: clang++, curve: Peano }
+    uses: ./.github/workflows/toolchain.yml
+    with:
+      workflow: CPU Linux
+      platform: linux
+      name: ${{ matrix.toolchain.name }}
+      runner: ubuntu-24.04
+      image: ${{ inputs[matrix.toolchain.image] }}
+      cc: ${{ matrix.toolchain.cc }}
+      cxx: ${{ matrix.toolchain.cxx }}
+      mode: Asserts
+      curve: ${{ matrix.toolchain.curve }}
+      cmake-options: -DPEANO_WITH_CPU_ARCH=x86-64-v3 -DPEANO_WITH_FPE=ON -DPEANO_WITH_SANITIZER=address+undefined
+      # Switches the memory patcher of Open MPI off because it rewrites the allocation functions that the address sanitizer intercepts, and MPI then stops with a segmentation fault.
+      environment: >-
+        ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 OMPI_MCA_pml=ob1
+        OMPI_MCA_osc=^ucx OMPI_MCA_btl=self,sm,tcp OMPI_MCA_memory=^patcher UCX_TLS=tcp,sm
+      examples: true
+      tutorials: true
+      applications: true
+      lfs-key: ${{ inputs.lfs-key }}

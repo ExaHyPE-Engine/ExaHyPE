@@ -6,7 +6,7 @@ TARGET_DECLARE
  * Returns whether a cell of this status recomputes its step on the subcell scheme.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
-exahype2::dg::limiting::runsSubcellScheme(const LimiterStatus status) {
+exahype2::dg::limiting::runsSubcellScheme(const exahype2::dg::limiting::LimiterStatus status) {
   return static_cast<int>(status) >= static_cast<int>(exahype2::dg::limiting::LimiterStatus::Limited);
 }
 
@@ -15,7 +15,10 @@ exahype2::dg::limiting::runsSubcellScheme(const LimiterStatus status) {
  * depend on the order of the merges.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::LimiterStatus
-exahype2::dg::limiting::mergeLimiterStatus(const LimiterStatus left, const LimiterStatus right) {
+exahype2::dg::limiting::mergeLimiterStatus(
+  const exahype2::dg::limiting::LimiterStatus left,
+  const exahype2::dg::limiting::LimiterStatus right
+) {
   return static_cast<int>(left) > static_cast<int>(right) ? left : right;
 }
 
@@ -24,7 +27,7 @@ exahype2::dg::limiting::mergeLimiterStatus(const LimiterStatus left, const Limit
  * round. Troubled gives Limited, Limited gives Halo, and every other status gives Regular.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::LimiterStatus
-exahype2::dg::limiting::spreadLimiterStatus(const LimiterStatus neighbourStatus) {
+exahype2::dg::limiting::spreadLimiterStatus(const exahype2::dg::limiting::LimiterStatus neighbourStatus) {
   const int loweredStatus = static_cast<int>(neighbourStatus) - 1;
   return loweredStatus > static_cast<int>(exahype2::dg::limiting::LimiterStatus::Regular)
     ? static_cast<exahype2::dg::limiting::LimiterStatus>(loweredStatus)

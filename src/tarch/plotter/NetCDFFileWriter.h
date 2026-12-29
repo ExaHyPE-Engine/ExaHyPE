@@ -23,8 +23,14 @@ public:
   NetCDFFileWriter& operator=(NetCDFFileWriter&& other)      = delete;
   ~NetCDFFileWriter() override                               = default;
 
-  void write(const Mesh& mesh, const std::string& outputDirectory, const std::string& filename, double time) override;
-  [[nodiscard]] Format getFormat() const override;
+  void write(
+    const tarch::plotter::Mesh& mesh,
+    const std::string&          outputDirectory,
+    const std::string&          filename,
+    double                      time
+  ) override;
+
+  [[nodiscard]] tarch::plotter::Format getFormat() const override;
 
 private:
   struct Snapshot final {

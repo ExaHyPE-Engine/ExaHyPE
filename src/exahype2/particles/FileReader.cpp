@@ -16,7 +16,7 @@ exahype2::particles::FileReader::readDatFile(const std::string& filename, const 
   ASSERTION(std::isfinite(scale), scale);
   std::fstream input(filename, std::ios::in);
   if (not input) {
-    tarch::terminateWithError("The particle reader cannot open the file '" + filename + "'.");
+    tarch::terminateWithError("The particle reader cannot open the file '" + filename + "'");
   }
 
   std::string line;
@@ -32,7 +32,7 @@ exahype2::particles::FileReader::readDatFile(const std::string& filename, const 
       if (not(currentLine >> newEntry(dimension))) {
         tarch::terminateWithError(
           "Line " + std::to_string(lineNumber) + " of the particle file expects " + std::to_string(DIMENSIONS)
-          + " coordinates."
+          + " coordinates"
         );
       }
       newEntry(dimension) *= scale;
@@ -42,7 +42,7 @@ exahype2::particles::FileReader::readDatFile(const std::string& filename, const 
     if (currentLine >> trailingValue) {
       tarch::terminateWithError(
         "Line " + std::to_string(lineNumber) + " of the particle file expects " + std::to_string(DIMENSIONS)
-        + " coordinates."
+        + " coordinates"
       );
     }
     _data.push_back(newEntry);

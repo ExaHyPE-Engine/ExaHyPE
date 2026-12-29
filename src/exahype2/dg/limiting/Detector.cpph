@@ -2,7 +2,7 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 #include "exahype2/dg/limiting/LimiterStatus.h"
-#include "exahype2/terms/DmpRelaxationParameter.h"
+#include "exahype2/terms/DMPRelaxationParameter.h"
 #include "exahype2/terms/PhysicalAdmissibility.h"
 #include "tarch/Assertions.h"
 #include "tarch/accelerator/Device.h"
@@ -213,7 +213,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceSampledExtrem
   const StoragePrecision* NOALIAS const      subcells,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable.");
+  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
   ASSERTION(extrema != nullptr);
   ASSERTION(subcells != nullptr);
   clearExtrema(extrema);
@@ -258,7 +258,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtrema(
   const StoragePrecision* NOALIAS const      nodesToSubcells,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable.");
+  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
   ASSERTION(extrema != nullptr);
   ASSERTION(nodes != nullptr);
   ASSERTION(nodesToLobatto != nullptr);
@@ -284,7 +284,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtremaInTeam
   [[maybe_unused]] StoragePrecision* NOALIAS const      scratch,
   const typename Derived::RuntimeParameters&            parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable.");
+  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
   ASSERTION(extrema != nullptr);
   ASSERTION(nodes != nullptr);
   COMPILE_IF_ON_HOST(reduceExtrema(extrema, nodes, nodesToLobatto, nodesToSubcells, parameters);)
@@ -697,10 +697,10 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceObservableExt
   const int                                  numberOfStates,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable.");
+  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
   StoragePrecision observables[NumberOfObservables];
   for (int state = 0; state < numberOfStates; state++) {
-    Derived::mapDmpObservables(
+    Derived::mapDMPObservables(
       observables,
       states + static_cast<std::ptrdiff_t>(state) * Scheme::NumberOfData,
       parameters
@@ -770,8 +770,8 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::project(
   const StoragePrecision* NOALIAS const samplingMatrix,
   StoragePrecision* NOALIAS const       samples
 ) {
-  static_assert(DIMENSIONS == 2 or DIMENSIONS == 3, "The limiter supports 2D and 3D only.");
-  static_assert(OutputsPerAxis > 0, "The limiter needs at least one sample per axis.");
+  static_assert(DIMENSIONS == 2 or DIMENSIONS == 3, "The limiter supports 2D and 3D only");
+  static_assert(OutputsPerAxis > 0, "The limiter needs at least one sample per axis");
   ASSERTION(nodes != nullptr);
   ASSERTION(samplingMatrix != nullptr);
   ASSERTION(samples != nullptr);
@@ -798,7 +798,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::projectInTeam(
   StoragePrecision* NOALIAS const       samples,
   StoragePrecision* NOALIAS const       scratch
 ) {
-  static_assert(OutputsPerAxis <= SamplesPerAxis, "The scratch of a team provides SamplesPerAxis samples per axis.");
+  static_assert(OutputsPerAxis <= SamplesPerAxis, "The scratch of a team provides SamplesPerAxis samples per axis");
   ASSERTION(nodes != nullptr);
   ASSERTION(samplingMatrix != nullptr);
   ASSERTION(samples != nullptr);
@@ -806,7 +806,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::projectInTeam(
   const int  thread  = tarch::accelerator::getThreadOfTeam(team);
   const int  threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
   const auto weights =
-    exahype2::dg::getProjectionWeightsOfDofPairs<Scheme::NodesPerAxis, OutputsPerAxis>(samplingMatrix);
+    exahype2::dg::getProjectionWeightsOfDOFPairs<Scheme::NodesPerAxis, OutputsPerAxis>(samplingMatrix);
   for (int stage = 0; stage < exahype2::dg::getStagesOfTensorProduct<DIMENSIONS>(); stage++) {
     exahype2::dg::projectTensorProductStage<
       DIMENSIONS,
@@ -944,7 +944,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeMinimum(
   const StoragePrecision left,
   const StoragePrecision right
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only.");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
   if (std::isnan(left) or std::isnan(right)) {
     return std::numeric_limits<StoragePrecision>::quiet_NaN();
   }
@@ -965,7 +965,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeMaximum(
   const StoragePrecision left,
   const StoragePrecision right
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only.");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
   if (std::isnan(left) or std::isnan(right)) {
     return std::numeric_limits<StoragePrecision>::quiet_NaN();
   }
@@ -1080,7 +1080,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::satisfiesRelaxedMax
   const StoragePrecision                     differencesScaling,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable.");
+  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
   ASSERTION(candidateExtrema != nullptr);
   ASSERTION(referenceExtrema != nullptr);
   ASSERTION(relaxationParameter >= static_cast<StoragePrecision>(0));
@@ -1116,7 +1116,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getRelaxationParame
   const StoragePrecision                                      relaxationParameter,
   [[maybe_unused]] const typename Derived::RuntimeParameters& parameters
 ) {
-  if constexpr (exahype2::terms::HasDmpRelaxationParameter<Derived, StoragePrecision>) {
+  if constexpr (exahype2::terms::HasDMPRelaxationParameter<Derived, StoragePrecision>) {
     return Derived::dmpRelaxationParameter(observable, relaxationParameter, parameters);
   } else {
     return relaxationParameter;
@@ -1139,7 +1139,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::satisfiesDiscreteMa
   const StoragePrecision relaxationParameter,
   const StoragePrecision differencesScaling
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only.");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
   if (not std::isfinite(candidateMinimum) or not std::isfinite(candidateMaximum)) {
     return false;
   }
@@ -1171,7 +1171,7 @@ INLINE_METHOD GPU_CALLABLE_METHOD StoragePrecision
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::quantiseObservableExtremum(
   const StoragePrecision extremum
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only.");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
   ASSERTION(std::isfinite(extremum), extremum);
   constexpr int DiscardedMantissaBits = 12;
   if (extremum == static_cast<StoragePrecision>(0)) {

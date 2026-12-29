@@ -41,7 +41,7 @@ struct exahype2::plotter::DataField final {
  */
 class exahype2::plotter::PatchPlotter final {
 public:
-  PatchPlotter(std::string filename, std::vector<DataField> fields);
+  PatchPlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields);
   PatchPlotter(const PatchPlotter& other)            = delete;
   PatchPlotter(PatchPlotter&& other)                 = delete;
   PatchPlotter& operator=(const PatchPlotter& other) = delete;
@@ -147,7 +147,7 @@ private:
   ) const;
 
   std::string                                 _filename;
-  std::vector<DataField>                      _fields;
+  std::vector<exahype2::plotter::DataField>   _fields;
   std::unique_ptr<tarch::plotter::FileWriter> _fileWriter{};
 };
 

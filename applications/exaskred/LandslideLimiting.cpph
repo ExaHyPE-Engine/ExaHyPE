@@ -53,7 +53,10 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
   const double                                                maxFrictionToWaveSpeedRatio
 ) {
   for (const State& state : Q) {
-    if (not isAdmissibleGranularLayerState<Height, Momentum>(state, physics)) {
+    if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState<Height, Momentum>(
+          state,
+          physics
+        )) {
       return false;
     }
 
@@ -156,7 +159,7 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
  */
 template <typename State, typename Observables>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::mapGranularLayerDmpObservables(Observables& observables, const State& Q) {
+applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(Observables& observables, const State& Q) {
   observables(0) = Q.h;
   observables(1) = Q.hu(0);
   observables(2) = Q.hu(1);

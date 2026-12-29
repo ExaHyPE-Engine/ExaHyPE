@@ -29,21 +29,21 @@ struct exahype2::dg::ader::TeamWorkers final {
 };
 
 namespace exahype2::dg::ader {
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD TeamWorkers getWorkers(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ader::TeamWorkers getWorkers(
     const tarch::accelerator::TeamHandle& team,
     int                                   threadsPerCell
   );
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD TeamWorkers getWorkersWithThreadsOfTeam(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ader::TeamWorkers getWorkersWithThreadsOfTeam(
     const tarch::accelerator::TeamHandle& team,
     int                                   threadsPerCell
   );
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier(const TeamWorkers& workers);
+  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier(const exahype2::dg::ader::TeamWorkers& workers);
 
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInAnyThreadOfTeam(
-    const TeamWorkers& workers,
-    bool               condition
+    const exahype2::dg::ader::TeamWorkers& workers,
+    bool                                   condition
   );
 } // namespace exahype2::dg::ader
 TARGET_DECLARE_END

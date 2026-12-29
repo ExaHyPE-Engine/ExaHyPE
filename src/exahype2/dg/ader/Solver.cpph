@@ -23,7 +23,7 @@
  */
 INLINE_METHOD constexpr double
 exahype2::dg::ader::getCFLFactor(const int order) {
-  constexpr double Factors[] = {
+  /*static*/ constexpr double Factors[] = {
     1.0,
     0.33,
     0.17,
@@ -51,11 +51,8 @@ INLINE_METHOD exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePreci
   const std::vector<exahype2::plotter::DataField>& plottedFields
 ) :
   Base(timeStepFactor, name, plottedFields) {
-  static_assert(not HasLimiter, "The solver with a limiter expects the relaxation parameters of the limiter.");
-  static_assert(
-    Derived::DGOrder >= 0 and Derived::DGOrder < 16,
-    "The ADER-DG solver supports the orders 0 to 15 only."
-  );
+  static_assert(not HasLimiter, "The solver with a limiter expects the relaxation parameters of the limiter");
+  static_assert(Derived::DGOrder >= 0 and Derived::DGOrder < 16, "The ADER-DG solver supports the orders 0 to 15 only");
 }
 
 /**
@@ -72,11 +69,8 @@ INLINE_METHOD exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePreci
 ) :
   Base(timeStepFactor, name, plottedFields),
   _limiter(std::in_place, relaxationParameter, differencesScaling) {
-  static_assert(HasLimiter, "Only a solver with a limiter takes relaxation parameters.");
-  static_assert(
-    Derived::DGOrder >= 0 and Derived::DGOrder < 16,
-    "The ADER-DG solver supports the orders 0 to 15 only."
-  );
+  static_assert(HasLimiter, "Only a solver with a limiter takes relaxation parameters");
+  static_assert(Derived::DGOrder >= 0 and Derived::DGOrder < 16, "The ADER-DG solver supports the orders 0 to 15 only");
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>
@@ -147,7 +141,7 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
   if constexpr (Derived::NumberOfPointSources > 0) {
     static_assert(
       exahype2::terms::HasPointSourceLocations<Derived, Derived::NumberOfPointSources>,
-      "The point sources of the solver expect their locations."
+      "The point sources of the solver expect their locations"
     );
     double locations[Derived::NumberOfPointSources][DIMENSIONS];
     Derived::initPointSourceLocations(locations, parameters);
@@ -258,9 +252,9 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
 ) {
   static_assert(
     exahype2::terms::HasCellPredicate<Derived> and exahype2::terms::HasCellPredicate<typename Partner::DerivedType>,
-    "Each coupled solver expects its cells through restrict_to_cells."
+    "Each coupled solver expects its cells through restrict_to_cells"
   );
-  static_assert(Partner::NumberOfData == NumberOfData, "Coupled solvers store the same number of values per node.");
+  static_assert(Partner::NumberOfData == NumberOfData, "Coupled solvers store the same number of values per node");
   ASSERTION(not _drivenByPartner and not _coupledTimeStep);
   setCouplingMatrix(fromPartnerMatrix);
   partner.setCouplingMatrix(toPartnerMatrix);
@@ -471,7 +465,7 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
         if (kind != peano4::FaceKind::Interior) {
           tarch::terminateWithError(
             "The coupling face " + toString(cellConnectivity.getFaceLattice(face)) + " on level "
-            + std::to_string(cellConnectivity.getFaceLevel(face)) + " must lie away from level jumps."
+            + std::to_string(cellConnectivity.getFaceLevel(face)) + " must lie away from level jumps"
           );
         }
         couplingFaces.push_back(face);
@@ -626,7 +620,7 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
       message << "The space-time predictor diverges at t = " << this->_timeStepping.getTimeStamp()
               << " in the cell with the centre " << toString(cellConnectivity.getCellCentre(counts.firstDivergedCell))
               << " (diverged cells on this rank: " << counts.divergedCells
-              << "). Add a subcell limiter to the solver or lower its time step factor.";
+              << "). Add a subcell limiter to the solver or lower its time step factor";
       tarch::terminateWithError(message.str());
     }
   }
@@ -674,7 +668,7 @@ exahype2::dg::ader::Solver<Derived, StoragePrecision, ComputePrecision, Limiter>
       LOG_WARNING(
         "The Picard iteration of " << globalPredictions
                                    << " cells reaches its sweep limit at t = " << this->_timeStepping.getTimeStamp()
-                                   << " before it converges. The cells continue with the last iterate."
+                                   << " before it converges. The cells continue with the last iterate"
       );
     }
   }

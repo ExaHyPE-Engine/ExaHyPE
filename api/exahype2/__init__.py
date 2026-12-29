@@ -10,6 +10,7 @@ _LAZY_MODULES = {
 }
 
 _LAZY_ATTRIBUTES = {
+    "ArgumentParser": (".project", "ArgumentParser"),
     "log": (".log", "log"),
     "Main": (".main", "Main"),
     "Precision": (".precision", "Precision"),
@@ -34,4 +35,4 @@ def __getattr__(name):
         globals()[name] = value
         return value
 
-    raise AttributeError(f"The module {__name__!r} cannot find the attribute {name!r}.")
+    raise AttributeError(f"The module {__name__!r} cannot find the attribute {name!r}")

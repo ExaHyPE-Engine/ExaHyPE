@@ -224,13 +224,18 @@ UNIT_TEST("Faces whose flux differences are zero leave every node of the cell un
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cell.cellState[getStateIndexOf(cellNode)] = 1.0 / 3.0 + 0.1 * cellNode;
     }
+    const Cell cellBeforeCorrection = cell;
 
     WHEN("The corrector runs without reporting the wave speeds") {
       correct<false>(cell, tables);
 
       THEN("Every node keeps its value bitwise") {
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-          VALIDATE_EQUALS(cell.cellState[getStateIndexOf(cellNode)], 1.0 / 3.0 + 0.1 * cellNode, cellNode);
+          VALIDATE_EQUALS(
+            cell.cellState[getStateIndexOf(cellNode)],
+            cellBeforeCorrection.cellState[getStateIndexOf(cellNode)],
+            cellNode
+          );
         }
       }
     }

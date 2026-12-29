@@ -1,8 +1,8 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-from .Scenario import Scenario
-
 import os
+
+from .Scenario import Scenario
 
 
 class Zugspitze(Scenario):
@@ -64,7 +64,7 @@ class Zugspitze(Scenario):
   const double     sourceTimeFunction = M0 * t / (t0 * t0) * std::exp(-t / t0);
 
   forceVector             = {};
-  forceVector.sigma(0, 2) = sourceTimeFunction;
+  forceVector.sigma(0, 2) = -sourceTimeFunction;
   forceVector.sigma(0, 2) /= Q.jacobian;
 """
 
@@ -85,7 +85,7 @@ class Zugspitze(Scenario):
             raise FileNotFoundError(
                 "The Zugspitze scenario reads the topography file '"
                 + source
-                + "'. The command 'git lfs pull' downloads it."
+                + "'. The command 'git lfs pull' downloads it"
             )
 
         try:

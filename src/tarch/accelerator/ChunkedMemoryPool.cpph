@@ -83,10 +83,12 @@ tarch::accelerator::ChunkedMemoryPool<T>::operator=(tarch::accelerator::ChunkedM
   return *this;
 }
 
-template <typename T>
-INLINE_METHOD tarch::accelerator::ChunkedMemoryPool<T>::ChunkedMemoryPool::~ChunkedMemoryPool() noexcept {
-  release();
-}
+namespace tarch::accelerator {
+  template <typename T>
+  INLINE_METHOD ChunkedMemoryPool<T>::~ChunkedMemoryPool() noexcept {
+    release();
+  }
+} // namespace tarch::accelerator
 
 /**
  * Grows the capacity without moving existing chunks. The first reservation fixes the segment size.
@@ -114,7 +116,7 @@ INLINE_METHOD void
 tarch::accelerator::ChunkedMemoryPool<T>::appendSegment() {
   constexpr auto MaximumNumberOfSlots = static_cast<std::size_t>(std::numeric_limits<int>::max());
   if (static_cast<std::size_t>(getCapacity()) + static_cast<std::size_t>(getSegmentSize()) > MaximumNumberOfSlots) {
-    tarch::terminateWithError("A memory pool must fit its slots into the 32-bit range of a parallel loop.");
+    tarch::terminateWithError("A memory pool must fit its slots into the 32-bit range of a parallel loop");
   }
   auto& segment = _segments.emplace_back(_location);
   segment.allocate(static_cast<std::size_t>(getSegmentSize()) * static_cast<std::size_t>(_paddedChunkSize));

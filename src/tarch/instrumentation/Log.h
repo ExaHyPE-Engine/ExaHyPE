@@ -92,12 +92,12 @@ private:
   };
 
   struct Context {
-    long int timestampNanoseconds{0};
-    int      rank{-1};
-    int      threadId{-1};
+    std::int64_t timestampNanoseconds{0};
+    int          rank{-1};
+    int          threadId{-1};
   };
 
-  static long int getTimeStamp();
+  static std::int64_t getTimeStamp();
   static Context createContext();
 
   static bool isWhitespace(char value) noexcept;
@@ -121,11 +121,11 @@ private:
     std::string_view       message
   );
 
-  static std::string getTimeStampHumanReadable(long int timestampNanoseconds);
+  static std::string getTimeStampHumanReadable(std::int64_t timestampNanoseconds);
 
   static std::string constructMessageString(
     std::string_view     messageType,
-    long int             timestampNanoseconds,
+    std::int64_t         timestampNanoseconds,
     int                  rank,
     int                  threadId,
     std::string_view     scopeName,
@@ -150,7 +150,7 @@ private:
 
   static void writeMessage(
     std::string_view messageType,
-    long int         timestampNanoseconds,
+    std::int64_t     timestampNanoseconds,
     int              rank,
     int              threadId,
     std::string_view scopeName,

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -28,14 +29,18 @@ CPP_SUFFIXES = (
 PYTHON_SUFFIXES = (".py",)
 STYLE_FILE = ".clang-format"
 
-SOURCE_HIDDEN_DIRECTORIES = frozenset({".gitlab"})
+SOURCE_HIDDEN_DIRECTORIES = frozenset({".github"})
 CACHE_DIRECTORIES = frozenset({"CMakeFiles", "__pycache__"})
 EXTERNAL_DIRECTORIES = frozenset({"node_modules", "submodules"})
 BUILD_DIRECTORY = re.compile(r"^(build|install)(-.+)?$")
 APPLICATION_OUTPUT_DIRECTORY = re.compile(r"\.(build|generated|output)$")
 VIRTUAL_ENVIRONMENT_MARKER = "pyvenv.cfg"
+SPACK_REPOSITORY_MARKER = "repo.yaml"
 
 PRECOMPILED_HEADER_ARGUMENTS = ("-Winvalid-pch", "-Werror")
+
+DIFF_LINE_LIMIT = 40
+HUNK_HEADER = re.compile(r"^@@ -(?P<line>\d+)")
 
 
 class ToolError(RuntimeError):
@@ -59,6 +64,43 @@ class Finding:
         )
 
 
+def counted(count: int, noun: str) -> str:
+    """Returns the count and the noun, in the plural for every count except one."""
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def file_digests(paths: list[str]) -> list[bytes]:
+    """Returns the SHA-256 digest of every file in the order of the paths."""
+    digests = []
+    for path in paths:
+        with open(path, "rb") as source:
+            digests.append(hashlib.sha256(source.read()).digest())
+    return digests
+
+
+def first_changed_line(diff: list[str]) -> int:
+    """Returns the first line of the original file that a unified diff changes."""
+    line = 0
+    for text in diff[2:]:
+        header = HUNK_HEADER.match(text)
+        if header is not None:
+            line = int(header.group("line"))
+        elif text.startswith(("-", "+")):
+            return max(line, 1)
+        elif text.startswith(" "):
+            line += 1
+    return 0
+
+
+def diff_excerpt(diff: list[str]) -> str:
+    """Returns the first DIFF_LINE_LIMIT lines of a unified diff and the count of the remaining lines."""
+    lines = [text.rstrip("\r\n") for text in diff]
+    if len(lines) > DIFF_LINE_LIMIT:
+        remaining = counted(len(lines) - DIFF_LINE_LIMIT, "more line")
+        lines = lines[:DIFF_LINE_LIMIT] + [f"The diff continues for {remaining}"]
+    return "\n".join(lines)
+
+
 def find_repository_root(start: str) -> str:
     """Returns the closest directory at or above start that contains the clang-format style file."""
     directory = os.path.abspath(start)
@@ -66,14 +108,15 @@ def find_repository_root(start: str) -> str:
         parent = os.path.dirname(directory)
         if parent == directory:
             raise FileNotFoundError(
-                f"A directory at or above {start} must contain {STYLE_FILE}."
+                f"A directory at or above {start} must contain {STYLE_FILE}"
             )
         directory = parent
     return directory
 
 
 def is_excluded_directory(path: str) -> bool:
-    """Returns whether a directory contains tool state, build output, external code or a virtual environment."""
+    """Returns whether a directory contains tool state, build output, external code, a virtual environment or
+    Spack recipes."""
     name = os.path.basename(os.path.abspath(path))
     if name.startswith("."):
         return name not in SOURCE_HIDDEN_DIRECTORIES
@@ -83,6 +126,7 @@ def is_excluded_directory(path: str) -> bool:
         or BUILD_DIRECTORY.match(name) is not None
         or APPLICATION_OUTPUT_DIRECTORY.search(name) is not None
         or os.path.isfile(os.path.join(path, VIRTUAL_ENVIRONMENT_MARKER))
+        or os.path.isfile(os.path.join(path, SPACK_REPOSITORY_MARKER))
     )
 
 
@@ -125,7 +169,7 @@ def require_tool(name: str, minimum_major_version: int = 0) -> str:
     path = shutil.which(name)
     if path is None:
         raise ToolError(
-            f"{name} is not installed; pip install -r requirements.txt provides it."
+            f"{name} is not installed; pip install -r requirements.txt provides it"
         )
     if minimum_major_version > 0:
         version_output = subprocess.run(
@@ -134,7 +178,7 @@ def require_tool(name: str, minimum_major_version: int = 0) -> str:
         version = major_version(version_output)
         if version < minimum_major_version:
             raise ToolError(
-                f"{name} {version} is older than the required version {minimum_major_version}."
+                f"{name} {version} is older than the required version {minimum_major_version}"
             )
     return path
 
@@ -163,7 +207,7 @@ def run_commands(
 def positive_integer(value: str) -> int:
     number = int(value)
     if number < 1:
-        raise argparse.ArgumentTypeError("The value has to be positive.")
+        raise argparse.ArgumentTypeError("The value has to be positive")
     return number
 
 
@@ -171,14 +215,14 @@ def add_common_arguments(parser: argparse.ArgumentParser) -> None:
     """Adds the repository root and the number of parallel jobs to a parser."""
     parser.add_argument(
         "--root",
-        help=f"Repository to analyse (default: the closest directory above the working directory that contains {STYLE_FILE})",
+        help=f"Repository to analyse, the closest directory above the working directory that contains {STYLE_FILE} if omitted (default: auto)",
     )
     parser.add_argument(
         "-j",
         "--jobs",
         type=positive_integer,
         default=os.cpu_count() or 1,
-        help="Number of tool processes that run at the same time (default: the number of processors)",
+        help="Number of tool processes that run at the same time, one per processor if omitted (default: auto)",
     )
 
 
@@ -313,10 +357,10 @@ def ruff_command(
     return command + files
 
 
-def report(findings: list[Finding], root: str, summary: str) -> int:
-    """Prints the findings once each in path order, then the summary, and returns the exit status."""
+def report(findings: list[Finding], root: str, noun: str, total: int, unit: str) -> int:
+    """Prints the findings once each in path order, then their count, and returns the exit status."""
     unique = sorted(set(findings))
     for finding in unique:
         print(finding.render(root))
-    print(summary.format(len(unique)))
+    print(f"{counted(len(unique), noun)} in {counted(total, unit)}")
     return 1 if unique else 0

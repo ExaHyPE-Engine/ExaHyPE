@@ -123,7 +123,7 @@ public:
   [[nodiscard]] INLINE_METHOD const exahype2::TimeStepping& getTimeStepping() const;
   [[nodiscard]] INLINE_METHOD const Patches& getSolution() const;
   [[nodiscard]] INLINE_METHOD tarch::AllocatedBytes getAllocatedBytes() const;
-  [[nodiscard]] INLINE_METHOD int getNumberOfDoFs() const;
+  [[nodiscard]] INLINE_METHOD int getNumberOfDOFs() const;
 
 private:
   template <typename RuntimeParameters>

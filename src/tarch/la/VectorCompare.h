@@ -16,11 +16,11 @@ namespace tarch::la {
 template <int N>
 struct tarch::la::VectorCompare {
 public:
-  INLINE_METHOD GPU_CALLABLE_METHOD VectorCompare(double accuracy = NUMERICAL_ZERO_DIFFERENCE);
+  INLINE_METHOD GPU_CALLABLE_METHOD VectorCompare(double accuracy = tarch::la::NUMERICAL_ZERO_DIFFERENCE);
 
   INLINE_METHOD GPU_CALLABLE_METHOD bool operator()(
-    const Vector<N, double>& left,
-    const Vector<N, double>& right
+    const tarch::la::Vector<N, double>& left,
+    const tarch::la::Vector<N, double>& right
   ) const;
 
 private:

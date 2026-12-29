@@ -28,13 +28,13 @@ public:
   virtual ~FileWriter()                          = default;
 
   virtual void write(
-    const Mesh&        mesh,
-    const std::string& outputDirectory,
-    const std::string& filename,
-    double             time
+    const tarch::plotter::Mesh& mesh,
+    const std::string&          outputDirectory,
+    const std::string&          filename,
+    double                      time
   ) = 0;
 
-  [[nodiscard]] virtual Format getFormat() const = 0;
+  [[nodiscard]] virtual tarch::plotter::Format getFormat() const = 0;
 
   static void setDoublePrecisionOutput(bool value);
   static bool getDoublePrecisionOutput();
@@ -48,7 +48,7 @@ protected:
     int writtenComponents{1};
   };
 
-  static void validateMesh(const Mesh& mesh);
+  static void validateMesh(const tarch::plotter::Mesh& mesh);
   static void createOutputDirectory(const std::string& outputDirectory);
 
   [[nodiscard]] static std::string getSnapshotName(const std::string& filename, double time);

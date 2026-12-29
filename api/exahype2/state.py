@@ -133,7 +133,7 @@ class State:
         values start at ``position`` of the state."""
         if isinstance(data, bool):
             raise TypeError(
-                "A variable count expects an int or a dictionary (got a bool)."
+                "A variable count expects an int or a dictionary (got a bool)"
             )
         if isinstance(data, int):
             if data < 0:
@@ -169,7 +169,7 @@ class State:
                 position += member["entries"]
             return sum(member["entries"] for member in members)
         raise TypeError(
-            "A variable count expects an int or a dictionary (got '{}').".format(
+            "A variable count expects an int or a dictionary (got '{}')".format(
                 type(data).__name__
             )
         )
@@ -212,7 +212,7 @@ class State:
         for item in selection:
             if isinstance(item, bool):
                 raise TypeError(
-                    "A measured unknown expects an int or a str (got a bool)."
+                    "A measured unknown expects an int or a str (got a bool)"
                 )
             if isinstance(item, str):
                 variables = [
@@ -234,7 +234,7 @@ class State:
                 indices.append(item)
             else:
                 raise TypeError(
-                    "A measured unknown expects an int or a str (got {}).".format(
+                    "A measured unknown expects an int or a str (got {})".format(
                         type(item).__name__
                     )
                 )
@@ -242,7 +242,7 @@ class State:
         for index in indices:
             if index < 0 or index >= self._unknowns:
                 raise ValueError(
-                    "A measured unknown expects an index below {} (got {}).".format(
+                    "A measured unknown expects an index below {} (got {})".format(
                         self._unknowns, index
                     )
                 )
@@ -250,7 +250,7 @@ class State:
                 result.append(index)
         if not result:
             raise ValueError(
-                "The selection of measured unknowns needs at least one unknown."
+                "The selection of measured unknowns needs at least one unknown"
             )
         return result
 

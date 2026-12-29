@@ -19,7 +19,7 @@ namespace {
   struct PatchLayout final {
     struct RuntimeParameters final {};
 
-    static constexpr int PatchSize                  = Setup::DofsPerAxis;
+    static constexpr int PatchSize                  = Setup::DOFsPerAxis;
     static constexpr int NumberOfUnknowns           = Setup::NumberOfData;
     static constexpr int NumberOfAuxiliaryVariables = 0;
   };
@@ -75,14 +75,14 @@ UNIT_TEST("Every volume of a new child takes the value of the parent volume that
       THEN("Every fine volume of every child equals the parent volume that covers it") {
         for (int child = 0; child < Setup::ChildrenPerCell; child++) {
           const auto childPosition = peano4::dDelinearised(child, Setup::SubdivisionFactor);
-          peano4::dForEach(Setup::DofsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
+          peano4::dForEach(Setup::DOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
             tarch::la::Vector<DIMENSIONS, int> coarseVolume;
             for (int axis = 0; axis < DIMENSIONS; axis++) {
               coarseVolume(axis) =
-                (fineVolume(axis) + Setup::DofsPerAxis * childPosition(axis)) / Setup::SubdivisionFactor;
+                (fineVolume(axis) + Setup::DOFsPerAxis * childPosition(axis)) / Setup::SubdivisionFactor;
             }
-            const int fineIndex   = peano4::dLinearised(fineVolume, Setup::DofsPerAxis) * Setup::NumberOfData;
-            const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::DofsPerAxis) * Setup::NumberOfData;
+            const int fineIndex   = peano4::dLinearised(fineVolume, Setup::DOFsPerAxis) * Setup::NumberOfData;
+            const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::DOFsPerAxis) * Setup::NumberOfData;
             for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
               VALIDATE_EQUALS(
                 children[child][fineIndex + unknown],
@@ -116,8 +116,8 @@ UNIT_TEST("Every volume of a coarsened parent takes the mean of the child volume
 
       THEN("Every coarse volume equals the mean of the fine volumes it covers") {
         constexpr int VolumesPerCoarseVolume = peano4::power(Setup::SubdivisionFactor, DIMENSIONS);
-        peano4::dForEach(Setup::DofsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& coarseVolume) {
-          const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::DofsPerAxis) * Setup::NumberOfData;
+        peano4::dForEach(Setup::DOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& coarseVolume) {
+          const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::DOFsPerAxis) * Setup::NumberOfData;
           for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
             double sum = 0.0;
             peano4::dForEach(Setup::SubdivisionFactor, [&](const tarch::la::Vector<DIMENSIONS, int>& fineOffset) {
@@ -125,11 +125,11 @@ UNIT_TEST("Every volume of a coarsened parent takes the mean of the child volume
               tarch::la::Vector<DIMENSIONS, int> fineVolume;
               for (int axis = 0; axis < DIMENSIONS; axis++) {
                 const int globalFineVolume = Setup::SubdivisionFactor * coarseVolume(axis) + fineOffset(axis);
-                childPosition(axis)        = globalFineVolume / Setup::DofsPerAxis;
-                fineVolume(axis)           = globalFineVolume % Setup::DofsPerAxis;
+                childPosition(axis)        = globalFineVolume / Setup::DOFsPerAxis;
+                fineVolume(axis)           = globalFineVolume % Setup::DOFsPerAxis;
               }
               const double* const child = pool.getChunk(peano4::dLinearised(childPosition, Setup::SubdivisionFactor));
-              sum += child[peano4::dLinearised(fineVolume, Setup::DofsPerAxis) * Setup::NumberOfData + unknown];
+              sum += child[peano4::dLinearised(fineVolume, Setup::DOFsPerAxis) * Setup::NumberOfData + unknown];
             });
             VALIDATE_NUMERICAL_EQUALS(
               target[coarseIndex + unknown],

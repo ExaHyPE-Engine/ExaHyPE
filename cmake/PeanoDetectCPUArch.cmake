@@ -4,7 +4,7 @@
 include_guard(GLOBAL)
 
 set(PEANO_WITH_CPU_ARCH "native" CACHE STRING "Instruction set architecture (e.g. native, skylake, zen3, armv8-a)")
-set(PEANO_WITH_CPU_TUNE "native" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3)")
+set(PEANO_WITH_CPU_TUNE "" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3); empty tunes for PEANO_WITH_CPU_ARCH")
 
 # Sets out_var to whether the compiler predefines macro under flags. check_cxx_source_compiles()
 # caches the result.
@@ -110,14 +110,13 @@ function(peano_detect_cpu_architecture)
   )
   # CPU_ARCH_FLAGS (e.g. -march=native -mtune=native, or -tp=native for NVHPC) are host-compiler
   # flags, and they are only validated against the C++ compiler (check_cxx_compiler_flag above).
-  # Apply them to C, C++ and HIP directly, and forward them to nvcc via -Xcompiler. Fortran is
-  # excluded.
+  # Apply them to C, C++ and HIP directly, and forward them to nvcc via -Xcompiler.
   set(_peano_cuda_arch_flags "")
   foreach(_peano_flag ${CPU_ARCH_FLAGS})
     list(APPEND _peano_cuda_arch_flags "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=${_peano_flag}>")
   endforeach()
   target_compile_options(PeanoOptions INTERFACE
-    $<$<AND:$<NOT:$<COMPILE_LANGUAGE:CUDA>>,$<NOT:$<COMPILE_LANGUAGE:Fortran>>>:${CPU_ARCH_FLAGS}>
+    $<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:${CPU_ARCH_FLAGS}>
     ${_peano_cuda_arch_flags}
   )
 endfunction()

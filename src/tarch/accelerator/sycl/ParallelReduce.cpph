@@ -1,22 +1,24 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#if defined(PEANO_WITH_GPU_BACKEND_SYCL)
+
 namespace tarch::accelerator {
   template <typename T>
-  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const Max<T> reducer) {
+  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const tarch::accelerator::Max<T> reducer) {
     return ::sycl::maximum<T>{};
   }
   template <typename T>
-  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const Min<T> reducer) {
+  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const tarch::accelerator::Min<T> reducer) {
     return ::sycl::minimum<T>{};
   }
   template <typename T>
-  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const Sum<T> reducer) {
+  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const tarch::accelerator::Sum<T> reducer) {
     return ::sycl::plus<T>{};
   }
 
   template <typename Op>
-  struct SyclCombine final {
+  struct SYCLCombine final {
     INLINE_METHOD GPU_CALLABLE_METHOD typename Op::ValueType operator()(
       const typename Op::ValueType& left,
       const typename Op::ValueType& right
@@ -26,8 +28,8 @@ namespace tarch::accelerator {
   };
 
   template <typename Op>
-  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const Custom<Op> reducer) {
-    return SyclCombine<Op>{};
+  INLINE_METHOD auto getSYCLOperator([[maybe_unused]] const tarch::accelerator::Custom<Op> reducer) {
+    return tarch::accelerator::SYCLCombine<Op>{};
   }
 
   /**
@@ -35,9 +37,9 @@ namespace tarch::accelerator {
    */
   template <typename Reducer>
   INLINE_METHOD GPU_CALLABLE_METHOD void reduceOverTeam(
-    const SyclTeam&                   team,
-    const typename Reducer::ValueType threadValue,
-    const Reducer                     reducer
+    const tarch::accelerator::SYCLTeam& team,
+    const typename Reducer::ValueType   threadValue,
+    const Reducer                       reducer
   ) {
     const typename Reducer::ValueType groupResult = tarch::accelerator::reduceTeamValue(team, threadValue, reducer);
     if (team.item.get_local_id(0) == 0) {
@@ -47,10 +49,10 @@ namespace tarch::accelerator {
 
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
-    const SyclTeam& team,
-    const Range&    range,
-    const Functor   functor,
-    const Reducer   reducer
+    const tarch::accelerator::SYCLTeam& team,
+    const tarch::accelerator::Range&    range,
+    const Functor                       functor,
+    const Reducer                       reducer
   ) {
     typename Reducer::ValueType threadAccumulator = Reducer::identity();
     const int                   localIndex        = static_cast<int>(team.item.get_local_id(0));
@@ -66,10 +68,10 @@ namespace tarch::accelerator {
   }
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
-    const SyclTeam&   team,
-    const RangeMD<2>& range,
-    const Functor     functor,
-    const Reducer     reducer
+    const tarch::accelerator::SYCLTeam&   team,
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
   ) {
     typename Reducer::ValueType threadAccumulator = Reducer::identity();
     const int                   numberOfItems     = range.n[0] * range.n[1];
@@ -87,10 +89,10 @@ namespace tarch::accelerator {
   }
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
-    const SyclTeam&   team,
-    const RangeMD<3>& range,
-    const Functor     functor,
-    const Reducer     reducer
+    const tarch::accelerator::SYCLTeam&   team,
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
   ) {
     typename Reducer::ValueType threadAccumulator = Reducer::identity();
     const int                   numberOfItems     = range.n[0] * range.n[1] * range.n[2];
@@ -109,7 +111,11 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const Range& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::Range& range,
+    const Functor                    functor,
+    const Reducer                    reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -135,12 +141,16 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<2>& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     const int extentY = range.n[1];
     tarch::accelerator::parallelReduce(
-      Range(range.n[0] * range.n[1]),
+      tarch::accelerator::Range(range.n[0] * range.n[1]),
       [=](const int index, typename Reducer::ValueType& accumulator) {
         functor(index / extentY, index % extentY, accumulator);
       },
@@ -148,14 +158,18 @@ namespace tarch::accelerator {
     );
   }
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<3>& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
     const int extentY = range.n[1];
     const int extentZ = range.n[2];
     tarch::accelerator::parallelReduce(
-      Range(range.n[0] * range.n[1] * range.n[2]),
+      tarch::accelerator::Range(range.n[0] * range.n[1] * range.n[2]),
       [=](const int index, typename Reducer::ValueType& accumulator) {
         functor(index / (extentY * extentZ), (index / extentZ) % extentY, index % extentZ, accumulator);
       },
@@ -164,7 +178,11 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const TeamRange& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::TeamRange& range,
+    const Functor                        functor,
+    const Reducer                        reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -172,7 +190,7 @@ namespace tarch::accelerator {
     using ValueType = typename Reducer::ValueType;
     static_assert(
       std::is_trivially_copyable_v<Functor>,
-      "The SYCL backend supports team reductions with trivially copyable functors only."
+      "The SYCL backend supports team reductions with trivially copyable functors only"
     );
     auto& queue =
       *static_cast<::sycl::queue*>(tarch::accelerator::getSYCLQueue(tarch::accelerator::getCurrentDevice()));
@@ -205,7 +223,7 @@ namespace tarch::accelerator {
         ValueType threadAccumulator = Reducer::identity();
         (*functorOnDevice)(
           static_cast<int>(item.get_group(0)),
-          tarch::accelerator::SyclTeam{item, reinterpret_cast<unsigned char*>(&scratch[0])},
+          tarch::accelerator::SYCLTeam{item, reinterpret_cast<unsigned char*>(&scratch[0])},
           threadAccumulator
         );
         if (item.get_local_id(0) == 0) {
@@ -230,7 +248,7 @@ namespace tarch::accelerator {
 template <typename Reducer>
 INLINE_METHOD GPU_CALLABLE_METHOD typename Reducer::ValueType
 tarch::accelerator::reduceTeamValue(
-  const tarch::accelerator::SyclTeam& team,
+  const tarch::accelerator::SYCLTeam& team,
   const typename Reducer::ValueType   value,
   const Reducer                       reducer
 ) {
@@ -244,16 +262,16 @@ tarch::accelerator::reduceTeamValue(
 template <typename Op>
 INLINE_METHOD GPU_CALLABLE_METHOD typename Op::ValueType
 tarch::accelerator::reduceTeamValue(
-  const tarch::accelerator::SyclTeam&                   team,
+  const tarch::accelerator::SYCLTeam&                   team,
   const typename Op::ValueType                          value,
   [[maybe_unused]] const tarch::accelerator::Custom<Op> reducer
 ) {
   using ValueType = typename Op::ValueType;
   static_assert(
-    sizeof(ValueType) * tarch::accelerator::SyclLocalSize <= tarch::accelerator::TeamScratchBytes,
-    "A team reduction of the SYCL backend supports values of at most 64 bytes."
+    sizeof(ValueType) * tarch::accelerator::SYCLLocalSize <= tarch::accelerator::TeamScratchBytes,
+    "A team reduction of the SYCL backend supports values of at most 64 bytes"
   );
-  static_assert(alignof(ValueType) <= alignof(std::uint64_t), "A reduction value must align to 8 bytes or less.");
+  static_assert(alignof(ValueType) <= alignof(std::uint64_t), "A reduction value must align to 8 bytes or less");
   ValueType* const partials   = reinterpret_cast<ValueType*>(team.scratch);
   const auto       group      = team.item.get_group();
   const int        localIndex = static_cast<int>(team.item.get_local_id(0));
@@ -272,3 +290,5 @@ tarch::accelerator::reduceTeamValue(
   ::sycl::group_barrier(group);
   return result;
 }
+
+#endif // defined(PEANO_WITH_GPU_BACKEND_SYCL)

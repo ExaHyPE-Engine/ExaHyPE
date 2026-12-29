@@ -19,7 +19,7 @@ applications::exahype2::exaskred::coupled::getSlideGravity(
   const applications::exahype2::exaskred::landslide::Physics& physics,
   const double                                                minimumWaterHeight
 ) {
-  return isSlideSubmerged(Q, minimumWaterHeight)
+  return applications::exahype2::exaskred::coupled::isSlideSubmerged(Q, minimumWaterHeight)
     ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
     : physics.gravity;
 }
@@ -55,9 +55,9 @@ applications::exahype2::exaskred::coupled::sanitiseDryLayers(
 template <typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::coupled::addRemovedLayersToBed(
-  const State&                    Q,
-  const State&                    sanitisedQ,
-  WaterLayer<decltype(State::h)>& waterLayer
+  const State&                                                               Q,
+  const State&                                                               sanitisedQ,
+  applications::exahype2::exaskred::coupled::WaterLayer<decltype(State::h)>& waterLayer
 ) {
   if (std::isfinite(static_cast<double>(Q.h)) and Q.h > sanitisedQ.h) {
     waterLayer.b += Q.h - sanitisedQ.h;
@@ -98,16 +98,16 @@ applications::exahype2::exaskred::coupled::flux(
 ) {
   applications::exahype2::exaskred::shallowwater::flux(Q, x, h, t, dt, normal, minimumWaterHeight, F);
 
-  SlideLayer<decltype(State::h)> slideFlux;
+  applications::exahype2::exaskred::coupled::SlideLayer<decltype(State::h)> slideFlux;
   applications::exahype2::exaskred::landslide::flux(
-    getSlideLayerOf(Q),
+    applications::exahype2::exaskred::coupled::getSlideLayerOf(Q),
     x,
     h,
     t,
     dt,
     normal,
     physics,
-    getSlideGravity(Q, physics, minimumWaterHeight),
+    applications::exahype2::exaskred::coupled::getSlideGravity(Q, physics, minimumWaterHeight),
     slideFlux
   );
   F.lsh  = slideFlux.h;
@@ -138,15 +138,15 @@ applications::exahype2::exaskred::coupled::maxEigenvalue(
     minimumWaterHeight
   );
   const double slideSpeed = applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
-    getSlideLayerOf(Q),
+    applications::exahype2::exaskred::coupled::getSlideLayerOf(Q),
     x,
     h,
     t,
     dt,
     normal,
     physics,
-    getSlideGravity(Q, physics, minimumWaterHeight),
-    isSlideSubmerged(Q, minimumWaterHeight),
+    applications::exahype2::exaskred::coupled::getSlideGravity(Q, physics, minimumWaterHeight),
+    applications::exahype2::exaskred::coupled::isSlideSubmerged(Q, minimumWaterHeight),
     sourceEigenvalueScaling
   );
   return std::fmax(waterSpeed, slideSpeed);
@@ -182,17 +182,17 @@ applications::exahype2::exaskred::coupled::nonconservativeProduct(
     BTimesDeltaQ.hu(normal) = static_cast<Value>(physics.gravity) * Q.h * (deltaQ.h + deltaQ.z + deltaQ.lsh);
   }
 
-  SlideLayer<Value> slideProduct;
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideProduct;
   applications::exahype2::exaskred::landslide::nonconservativeProduct(
-    getSlideLayerOf(Q),
-    getSlideLayerOf(deltaQ),
+    applications::exahype2::exaskred::coupled::getSlideLayerOf(Q),
+    applications::exahype2::exaskred::coupled::getSlideLayerOf(deltaQ),
     x,
     h,
     t,
     dt,
     normal,
     physics,
-    getSlideGravity(Q, physics, minimumWaterHeight),
+    applications::exahype2::exaskred::coupled::getSlideGravity(Q, physics, minimumWaterHeight),
     slideProduct
   );
   BTimesDeltaQ.lshu(normal) = slideProduct.hu(normal);
@@ -212,22 +212,22 @@ applications::exahype2::exaskred::coupled::diffusiveSourceTerm(
   Source&                                                     S
 ) {
   using Value = decltype(State::h);
-  SlideLayer<Value> slideGradient[DIMENSIONS];
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideGradient[DIMENSIONS];
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    slideGradient[axis] = getSlideLayerOf(deltaQ[axis]);
+    slideGradient[axis] = applications::exahype2::exaskred::coupled::getSlideLayerOf(deltaQ[axis]);
   }
 
-  SlideLayer<Value> slideSource;
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideSource;
   applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
-    getSlideLayerOf(Q),
+    applications::exahype2::exaskred::coupled::getSlideLayerOf(Q),
     slideGradient,
     x,
     h,
     t,
     dt,
     physics,
-    getSlideGravity(Q, physics, minimumWaterHeight),
-    isSlideSubmerged(Q, minimumWaterHeight),
+    applications::exahype2::exaskred::coupled::getSlideGravity(Q, physics, minimumWaterHeight),
+    applications::exahype2::exaskred::coupled::isSlideSubmerged(Q, minimumWaterHeight),
     slideSource
   );
   S      = {};
@@ -258,26 +258,26 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
   using Value                     = decltype(State::h);
   constexpr int NumberOfFaceNodes = std::extent_v<FaceStates>;
 
-  WaterLayer<Value> waterLayerL[NumberOfFaceNodes];
-  WaterLayer<Value> waterLayerR[NumberOfFaceNodes];
-  SlideLayer<Value> slideLayerL[NumberOfFaceNodes];
-  SlideLayer<Value> slideLayerR[NumberOfFaceNodes];
-  WaterLayer<Value> waterFluxL[NumberOfFaceNodes];
-  WaterLayer<Value> waterFluxR[NumberOfFaceNodes];
-  SlideLayer<Value> slideFluxL[NumberOfFaceNodes];
-  SlideLayer<Value> slideFluxR[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterLayerL[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterLayerR[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideLayerL[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideLayerR[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterFluxL[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterFluxR[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideFluxL[NumberOfFaceNodes];
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideFluxR[NumberOfFaceNodes];
 
   for (int node = 0; node < NumberOfFaceNodes; node++) {
     State sanitisedL;
     State sanitisedR;
-    sanitiseDryLayers(QL[node], sanitisedL, physics, minimumWaterHeight);
-    sanitiseDryLayers(QR[node], sanitisedR, physics, minimumWaterHeight);
-    waterLayerL[node] = getWaterLayerOf(sanitisedL);
-    waterLayerR[node] = getWaterLayerOf(sanitisedR);
-    addRemovedLayersToBed(QL[node], sanitisedL, waterLayerL[node]);
-    addRemovedLayersToBed(QR[node], sanitisedR, waterLayerR[node]);
-    slideLayerL[node] = getSlideLayerOf(sanitisedL);
-    slideLayerR[node] = getSlideLayerOf(sanitisedR);
+    applications::exahype2::exaskred::coupled::sanitiseDryLayers(QL[node], sanitisedL, physics, minimumWaterHeight);
+    applications::exahype2::exaskred::coupled::sanitiseDryLayers(QR[node], sanitisedR, physics, minimumWaterHeight);
+    waterLayerL[node] = applications::exahype2::exaskred::coupled::getWaterLayerOf(sanitisedL);
+    waterLayerR[node] = applications::exahype2::exaskred::coupled::getWaterLayerOf(sanitisedR);
+    applications::exahype2::exaskred::coupled::addRemovedLayersToBed(QL[node], sanitisedL, waterLayerL[node]);
+    applications::exahype2::exaskred::coupled::addRemovedLayersToBed(QR[node], sanitisedR, waterLayerR[node]);
+    slideLayerL[node] = applications::exahype2::exaskred::coupled::getSlideLayerOf(sanitisedL);
+    slideLayerR[node] = applications::exahype2::exaskred::coupled::getSlideLayerOf(sanitisedR);
 
     waterFluxL[node].h  = FL[node].h;
     waterFluxL[node].hu = FL[node].hu;
@@ -290,12 +290,12 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
   }
 
   const auto waterEigenvalue = [minimumWaterHeight, &physics](
-                                 const WaterLayer<Value>&                     layer,
-                                 const tarch::la::Vector<DIMENSIONS, double>& facePosition,
-                                 const tarch::la::Vector<DIMENSIONS, double>& faceSize,
-                                 const double                                 time,
-                                 const double                                 timeStepSize,
-                                 const int                                    direction
+                                 const applications::exahype2::exaskred::coupled::WaterLayer<Value>& layer,
+                                 const tarch::la::Vector<DIMENSIONS, double>&                        facePosition,
+                                 const tarch::la::Vector<DIMENSIONS, double>&                        faceSize,
+                                 const double                                                        time,
+                                 const double                                                        timeStepSize,
+                                 const int                                                           direction
                                ) {
     return applications::exahype2::exaskred::shallowwater::maxEigenvalue(
       layer,
@@ -308,31 +308,22 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
       minimumWaterHeight
     );
   };
-  const auto   waterGravity   = [&physics](
-                                  [[maybe_unused]] const WaterLayer<Value>& leftLayer,
-                                  [[maybe_unused]] const WaterLayer<Value>& rightLayer
-                                ) { return physics.gravity; };
-  const double waterWaveSpeed = applications::exahype2::exaskred::riemann::wellBalancedRusanov<&WaterLayer<Value>::b>(
-    waterLayerL,
-    waterLayerR,
-    x,
-    h,
-    t,
-    dt,
-    normal,
-    waterEigenvalue,
-    waterGravity,
-    waterFluxL,
-    waterFluxR
-  );
+  const auto waterGravity =
+    [&physics](
+      [[maybe_unused]] const applications::exahype2::exaskred::coupled::WaterLayer<Value>& leftLayer,
+      [[maybe_unused]] const applications::exahype2::exaskred::coupled::WaterLayer<Value>& rightLayer
+    ) { return physics.gravity; };
+  const double waterWaveSpeed = applications::exahype2::exaskred::riemann::wellBalancedRusanov<
+    &applications::exahype2::exaskred::coupled::WaterLayer<Value>::b
+  >(waterLayerL, waterLayerR, x, h, t, dt, normal, waterEigenvalue, waterGravity, waterFluxL, waterFluxR);
 
   const auto slideEigenvalue = [minimumWaterHeight, &physics](
-                                 const SlideLayer<Value>&                     layer,
-                                 const tarch::la::Vector<DIMENSIONS, double>& facePosition,
-                                 const tarch::la::Vector<DIMENSIONS, double>& faceSize,
-                                 const double                                 time,
-                                 const double                                 timeStepSize,
-                                 const int                                    direction
+                                 const applications::exahype2::exaskred::coupled::SlideLayer<Value>& layer,
+                                 const tarch::la::Vector<DIMENSIONS, double>&                        facePosition,
+                                 const tarch::la::Vector<DIMENSIONS, double>&                        faceSize,
+                                 const double                                                        time,
+                                 const double                                                        timeStepSize,
+                                 const int                                                           direction
                                ) {
     const double gravity = layer.waterDepth > static_cast<Value>(minimumWaterHeight)
       ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics)
@@ -348,25 +339,17 @@ applications::exahype2::exaskred::coupled::solveRiemannProblem(
       gravity
     );
   };
-  const auto slideGravityAtFace = [minimumWaterHeight,
-                                   &physics](const SlideLayer<Value>& leftLayer, const SlideLayer<Value>& rightLayer) {
+  const auto slideGravityAtFace = [minimumWaterHeight, &physics](
+                                    const applications::exahype2::exaskred::coupled::SlideLayer<Value>& leftLayer,
+                                    const applications::exahype2::exaskred::coupled::SlideLayer<Value>& rightLayer
+                                  ) {
     const bool bothSubmerged = leftLayer.waterDepth > static_cast<Value>(minimumWaterHeight)
       and rightLayer.waterDepth > static_cast<Value>(minimumWaterHeight);
     return bothSubmerged ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics) : physics.gravity;
   };
-  const double slideWaveSpeed = applications::exahype2::exaskred::riemann::wellBalancedRusanov<&SlideLayer<Value>::z>(
-    slideLayerL,
-    slideLayerR,
-    x,
-    h,
-    t,
-    dt,
-    normal,
-    slideEigenvalue,
-    slideGravityAtFace,
-    slideFluxL,
-    slideFluxR
-  );
+  const double slideWaveSpeed = applications::exahype2::exaskred::riemann::wellBalancedRusanov<
+    &applications::exahype2::exaskred::coupled::SlideLayer<Value>::z
+  >(slideLayerL, slideLayerR, x, h, t, dt, normal, slideEigenvalue, slideGravityAtFace, slideFluxL, slideFluxR);
 
   for (int node = 0; node < NumberOfFaceNodes; node++) {
     FL[node].h    = waterFluxL[node].h;
@@ -405,41 +388,36 @@ applications::exahype2::exaskred::coupled::solveSubcellRiemannProblem(
 
   State sanitisedL;
   State sanitisedR;
-  sanitiseDryLayers(QL, sanitisedL, physics, minimumWaterHeight);
-  sanitiseDryLayers(QR, sanitisedR, physics, minimumWaterHeight);
+  applications::exahype2::exaskred::coupled::sanitiseDryLayers(QL, sanitisedL, physics, minimumWaterHeight);
+  applications::exahype2::exaskred::coupled::sanitiseDryLayers(QR, sanitisedR, physics, minimumWaterHeight);
 
-  WaterLayer<Value> waterLayerL = getWaterLayerOf(sanitisedL);
-  WaterLayer<Value> waterLayerR = getWaterLayerOf(sanitisedR);
-  addRemovedLayersToBed(QL, sanitisedL, waterLayerL);
-  addRemovedLayersToBed(QR, sanitisedR, waterLayerR);
-  const SlideLayer<Value> slideLayerL = getSlideLayerOf(sanitisedL);
-  const SlideLayer<Value> slideLayerR = getSlideLayerOf(sanitisedR);
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterLayerL =
+    applications::exahype2::exaskred::coupled::getWaterLayerOf(sanitisedL);
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterLayerR =
+    applications::exahype2::exaskred::coupled::getWaterLayerOf(sanitisedR);
+  applications::exahype2::exaskred::coupled::addRemovedLayersToBed(QL, sanitisedL, waterLayerL);
+  applications::exahype2::exaskred::coupled::addRemovedLayersToBed(QR, sanitisedR, waterLayerR);
+  const applications::exahype2::exaskred::coupled::SlideLayer<Value> slideLayerL =
+    applications::exahype2::exaskred::coupled::getSlideLayerOf(sanitisedL);
+  const applications::exahype2::exaskred::coupled::SlideLayer<Value> slideLayerR =
+    applications::exahype2::exaskred::coupled::getSlideLayerOf(sanitisedR);
 
-  WaterLayer<Value> waterFluxL;
-  WaterLayer<Value> waterFluxR;
-  SlideLayer<Value> slideFluxL;
-  SlideLayer<Value> slideFluxR;
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterFluxL;
+  applications::exahype2::exaskred::coupled::WaterLayer<Value> waterFluxR;
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideFluxL;
+  applications::exahype2::exaskred::coupled::SlideLayer<Value> slideFluxR;
 
-  const double waterWaveSpeed = applications::exahype2::exaskred::riemann::augmentedState<&WaterLayer<Value>::b>(
-    waterLayerL,
-    waterLayerR,
-    x,
-    h,
-    t,
-    dt,
-    normal,
-    physics.gravity,
-    minimumWaterHeight,
-    waterFluxL,
-    waterFluxR
-  );
+  const double waterWaveSpeed = applications::exahype2::exaskred::riemann::augmentedState<
+    &applications::exahype2::exaskred::coupled::WaterLayer<Value>::b
+  >(waterLayerL, waterLayerR, x, h, t, dt, normal, physics.gravity, minimumWaterHeight, waterFluxL, waterFluxR);
 
   const bool bothSubmerged = slideLayerL.waterDepth > static_cast<Value>(minimumWaterHeight)
     and slideLayerR.waterDepth > static_cast<Value>(minimumWaterHeight);
   const double faceSlideGravity =
     bothSubmerged ? applications::exahype2::exaskred::landslide::getSubmergedGravity(physics) : physics.gravity;
-  const double slideWaveSpeed = applications::exahype2::exaskred::riemann::augmentedState<&SlideLayer<Value>::z>(
-    slideLayerL,
+  const double slideWaveSpeed = applications::exahype2::exaskred::riemann::augmentedState<
+    &applications::exahype2::exaskred::coupled::SlideLayer<Value>::z
+  >(slideLayerL,
     slideLayerR,
     x,
     h,
@@ -449,8 +427,7 @@ applications::exahype2::exaskred::coupled::solveSubcellRiemannProblem(
     faceSlideGravity,
     physics.dryHeightThreshold,
     slideFluxL,
-    slideFluxR
-  );
+    slideFluxR);
 
   FL.h    = waterFluxL.h;
   FL.hu   = waterFluxL.hu;

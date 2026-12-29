@@ -95,7 +95,7 @@ tarch::mpi::mpiReturnValueToString(const int result) {
     out << "Unknown MPI error";
     break;
   }
-  out << ", MPI error text: " << errorString.data() << ".";
+  out << ", MPI error text: " << errorString.data();
 
   return out.str();
 }
@@ -160,10 +160,10 @@ tarch::mpi::Diagnostics::plotMessageQueues() {
   MPI_Status status;
   MPI_Iprobe(MPI_ANY_SOURCE, MPI_ANY_TAG, tarch::mpi::Rank::getInstance().getCommunicator(), &flag, &status);
   if (flag == 0) {
-    LOG_ERROR("The MPI queue is empty.");
+    LOG_ERROR("The MPI queue is empty");
   } else {
     LOG_ERROR(
-      "The MPI queue still contains a message from rank " << status.MPI_SOURCE << " with tag " << status.MPI_TAG << "."
+      "The MPI queue still contains a message from rank " << status.MPI_SOURCE << " with tag " << status.MPI_TAG
     );
   }
 }

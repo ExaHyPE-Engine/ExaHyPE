@@ -92,6 +92,41 @@ UNIT_TEST("The database appends every snapshot of every particle to its file onc
   }
 }
 
+UNIT_TEST("The next dump writes the snapshots added without a dump in the order of the particle numbers") {
+  GIVEN("A database that writes into a new file of this rank and the particles two and one with one data entry") {
+    const std::string         baseName = getTestFileBaseName("TrajectoryDatabaseTest_dump");
+    const std::string         fileName = getOutputFileName(baseName);
+    const std::pair<int, int> firstParticle(2, 0);
+    const std::pair<int, int> secondParticle(1, 0);
+    const double              data = 7.0;
+    std::filesystem::remove(fileName);
+    exahype2::particles::TrajectoryDatabase database;
+    database.setOutputFileName(baseName);
+
+    WHEN("The database adds one snapshot of the particle two and then one of the particle one without a dump") {
+      database.addParticleSnapshot(firstParticle, 1.0, getMovingPosition(1, 0.0), 1, &data, false);
+      database.addParticleSnapshot(secondParticle, 1.0, getMovingPosition(1, 100.0), 1, &data, false);
+      const bool fileExistsBeforeTheDump = std::filesystem::exists(fileName);
+
+      THEN("The database writes no file") { VALIDATE(not fileExistsBeforeTheDump, fileName); }
+
+      AND_WHEN("The database dumps its file") {
+        database.dumpCSVFile();
+        const std::vector<std::string> lines = readNonEmptyLines(fileName);
+        const int firstRowParticle           = lines.size() == 3 ? static_cast<int>(parseRow(lines[1])[0]) : -1;
+        const int secondRowParticle          = lines.size() == 3 ? static_cast<int>(parseRow(lines[2])[0]) : -1;
+
+        THEN("The file contains the header, the row of the particle one and the row of the particle two") {
+          VALIDATE_EQUALS(static_cast<int>(lines.size()), 3, fileName);
+          VALIDATE_EQUALS(firstRowParticle, 1);
+          VALIDATE_EQUALS(secondRowParticle, 2);
+        }
+      }
+    }
+    std::filesystem::remove(fileName);
+  }
+}
+
 UNIT_TEST("A cleared database writes its file from scratch") {
   GIVEN("A database that writes into a new file of this rank and one particle") {
     const std::string         baseName = getTestFileBaseName("TrajectoryDatabaseTest_clear");

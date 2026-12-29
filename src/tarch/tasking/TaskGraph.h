@@ -9,22 +9,25 @@ namespace tarch::tasking {
 
   enum class RunSerial { No, Yes };
 
+  using DependencyTokens    = std::span<void* const>;
+  using DependencyTokenList = std::initializer_list<void*>;
+
   void spawnTask(
-    tarch::tasking::Task*     task,
-    std::span<void* const>    inDependencies  = {},
-    std::span<void* const>    outDependencies = {},
-    tarch::tasking::RunSerial runSerial       = tarch::tasking::RunSerial::No
+    tarch::tasking::Task*            task,
+    tarch::tasking::DependencyTokens inDependencies  = {},
+    tarch::tasking::DependencyTokens outDependencies = {},
+    tarch::tasking::RunSerial        runSerial       = tarch::tasking::RunSerial::No
   );
 
   INLINE_METHOD void spawnTask(
-    tarch::tasking::Task*        task,
-    std::initializer_list<void*> inDependencies,
-    std::initializer_list<void*> outDependencies,
-    tarch::tasking::RunSerial    runSerial = tarch::tasking::RunSerial::No
+    tarch::tasking::Task*               task,
+    tarch::tasking::DependencyTokenList inDependencies,
+    tarch::tasking::DependencyTokenList outDependencies,
+    tarch::tasking::RunSerial           runSerial = tarch::tasking::RunSerial::No
   );
 
   void waitForDependency(void* dependency);
-  void waitForDependencies(std::span<void* const> dependencies);
+  void waitForDependencies(tarch::tasking::DependencyTokens dependencies);
 } // namespace tarch::tasking
 
 #include "tarch/tasking/TaskGraph.cpph"

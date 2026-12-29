@@ -1,0 +1,11 @@
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    python: "3.13"
+  commands:
+    - pip install -r requirements.txt
+    - wget -q https://github.com/doxygen/doxygen/releases/download/Release_1_10_0/doxygen-1.10.0.linux.bin.tar.gz
+    - tar -xzf doxygen-1.10.0.linux.bin.tar.gz
+    - PATH=$PWD/doxygen-1.10.0/bin:$PATH python3 documentation/build.py --output $READTHEDOCS_OUTPUT/html

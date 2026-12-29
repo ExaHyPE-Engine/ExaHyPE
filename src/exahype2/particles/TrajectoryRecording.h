@@ -9,29 +9,29 @@
 namespace exahype2::particles {
   template <int NumberOfData>
   [[nodiscard]] INLINE_METHOD bool isSnapshotDue(
-    ParticleSet<NumberOfData>& particles,
-    double                     timeStamp,
-    double                     initialRecordTime,
-    double                     lastRecordTime,
-    TrajectoryDatabase&        database
+    exahype2::particles::ParticleSet<NumberOfData>& particles,
+    double                                          timeStamp,
+    double                                          initialRecordTime,
+    double                                          lastRecordTime,
+    exahype2::particles::TrajectoryDatabase&        database
   );
 
   template <int NumberOfData>
   [[nodiscard]] INLINE_METHOD bool isSnapshotDueOnSomeRank(
-    ParticleSet<NumberOfData>& particles,
-    double                     timeStamp,
-    double                     initialRecordTime,
-    double                     lastRecordTime,
-    TrajectoryDatabase&        database
+    exahype2::particles::ParticleSet<NumberOfData>& particles,
+    double                                          timeStamp,
+    double                                          initialRecordTime,
+    double                                          lastRecordTime,
+    exahype2::particles::TrajectoryDatabase&        database
   );
 
   template <int NumberOfData>
   INLINE_METHOD void recordSnapshots(
-    ParticleSet<NumberOfData>& particles,
-    double                     timeStamp,
-    double                     initialRecordTime,
-    double                     lastRecordTime,
-    TrajectoryDatabase&        database
+    exahype2::particles::ParticleSet<NumberOfData>& particles,
+    double                                          timeStamp,
+    double                                          initialRecordTime,
+    double                                          lastRecordTime,
+    exahype2::particles::TrajectoryDatabase&        database
   );
 } // namespace exahype2::particles
 

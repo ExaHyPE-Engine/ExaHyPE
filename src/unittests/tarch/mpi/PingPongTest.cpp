@@ -26,11 +26,11 @@ namespace {
       const int outgoingValue = 23 + _payloadOffset;
       if (_useBlockingCall) {
         tarch::mpi::send(&outgoingValue, 1, MPI_INT, 1, _tag, MPI_COMM_WORLD);
-        LOG_DEBUG("Sent blocking message " << outgoingValue << " to rank 1 with tag " << _tag << ".");
+        LOG_DEBUG("Sent blocking message " << outgoingValue << " to rank 1 with tag " << _tag);
       } else {
         MPI_Request sendRequest{MPI_REQUEST_NULL};
         tarch::mpi::isend(&outgoingValue, 1, MPI_INT, 1, _tag, MPI_COMM_WORLD, &sendRequest);
-        LOG_DEBUG("Posted non-blocking message " << outgoingValue << " to rank 1 with tag " << _tag << ".");
+        LOG_DEBUG("Posted non-blocking message " << outgoingValue << " to rank 1 with tag " << _tag);
         tarch::mpi::wait(&sendRequest, MPI_STATUS_IGNORE);
       }
     }
@@ -54,7 +54,7 @@ namespace {
     ~PingPongReceiveTask() override                                  = default;
 
     void run() override {
-      LOG_DEBUG("Receiving a message from rank 0 with tag " << _tag << ".");
+      LOG_DEBUG("Receiving a message from rank 0 with tag " << _tag);
       if (_useBlockingCall) {
         tarch::mpi::receive(&_incomingValue, 1, MPI_INT, 0, _tag, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
       } else {
@@ -62,7 +62,7 @@ namespace {
         tarch::mpi::irecv(&_incomingValue, 1, MPI_INT, 0, _tag, MPI_COMM_WORLD, &receiveRequest);
         tarch::mpi::wait(&receiveRequest, MPI_STATUS_IGNORE);
       }
-      LOG_DEBUG("Received value " << _incomingValue << ".");
+      LOG_DEBUG("Received value " << _incomingValue);
     }
 
   private:

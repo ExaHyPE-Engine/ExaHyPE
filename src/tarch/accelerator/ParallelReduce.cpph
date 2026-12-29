@@ -8,19 +8,19 @@ namespace tarch::accelerator {
    */
   template <typename Reducer>
   INLINE_METHOD void reduceOverTeam(
-    [[maybe_unused]] const CpuTeam&   team,
-    const typename Reducer::ValueType threadValue,
-    const Reducer                     reducer
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const typename Reducer::ValueType                   threadValue,
+    const Reducer                                       reducer
   ) {
     reducer.target = Reducer::combine(reducer.target, threadValue);
   }
 
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const CpuTeam& team,
-    const Range&                    range,
-    const Functor                   functor,
-    const Reducer                   reducer
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const tarch::accelerator::Range&                    range,
+    const Functor                                       functor,
+    const Reducer                                       reducer
   ) {
     ASSERTION(range.n >= 0, range.n);
     typename Reducer::ValueType teamAccumulator = Reducer::identity();
@@ -31,10 +31,10 @@ namespace tarch::accelerator {
   }
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const CpuTeam& team,
-    const RangeMD<2>&               range,
-    const Functor                   functor,
-    const Reducer                   reducer
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const tarch::accelerator::RangeMD<2>&               range,
+    const Functor                                       functor,
+    const Reducer                                       reducer
   ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
@@ -48,10 +48,10 @@ namespace tarch::accelerator {
   }
   template <typename Reducer, typename Functor>
   INLINE_METHOD void parallelReduce(
-    [[maybe_unused]] const CpuTeam& team,
-    const RangeMD<3>&               range,
-    const Functor                   functor,
-    const Reducer                   reducer
+    [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
+    const tarch::accelerator::RangeMD<3>&               range,
+    const Functor                                       functor,
+    const Reducer                                       reducer
   ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
@@ -73,7 +73,11 @@ namespace tarch::accelerator {
    * this functor type sets the number of tasks. An empty range returns at once.
    */
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const Range& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::Range& range,
+    const Functor                    functor,
+    const Reducer                    reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     using ValueType = typename Reducer::ValueType;
     if (range.n == 0) {
@@ -84,9 +88,13 @@ namespace tarch::accelerator {
       const auto                 startTime       = std::chrono::steady_clock::now();
       const int                  numberOfThreads = omp_get_num_threads();
       // The blocks fix the merge order of the partial values for every number of tasks.
-      const int numberOfBlocks = std::max(1, std::min(range.n, MaximumHostTasksPerThread * numberOfThreads));
-      const int numberOfTasks =
-        getNumberOfHostTasks(range.n, numberOfThreads, secondsPerItem.load(std::memory_order_relaxed));
+      const int numberOfBlocks =
+        std::max(1, std::min(range.n, tarch::accelerator::MaximumHostTasksPerThread * numberOfThreads));
+      const int numberOfTasks = tarch::accelerator::getNumberOfHostTasks(
+        range.n,
+        numberOfThreads,
+        secondsPerItem.load(std::memory_order_relaxed)
+      );
       const int              rangeSize = range.n;
       std::vector<ValueType> partials(static_cast<std::size_t>(numberOfBlocks), Reducer::identity());
       ValueType* const       partialValues = partials.data();
@@ -152,7 +160,8 @@ namespace tarch::accelerator {
       reducer.target = Reducer::combine(reducer.target, accumulator);
       return;
     }
-    const int numberOfBlocks = std::max(1, std::min(range.n, MaximumHostTasksPerThread * omp_get_max_threads()));
+    const int numberOfBlocks =
+      std::max(1, std::min(range.n, tarch::accelerator::MaximumHostTasksPerThread * omp_get_max_threads()));
     std::vector<ValueType> partials(static_cast<std::size_t>(numberOfBlocks), Reducer::identity());
     tarch::accelerator::runInParallelRegion([&]() {
 #pragma omp for schedule(static)
@@ -174,7 +183,11 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<2>& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     using ValueType = typename Reducer::ValueType;
@@ -197,7 +210,11 @@ namespace tarch::accelerator {
   }
 
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const RangeMD<3>& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor,
+    const Reducer                         reducer
+  ) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
@@ -227,13 +244,17 @@ namespace tarch::accelerator {
    * reduction.
    */
   template <typename Reducer, typename Functor>
-  INLINE_METHOD void parallelReduce(const TeamRange& range, const Functor functor, const Reducer reducer) {
+  INLINE_METHOD void parallelReduce(
+    const tarch::accelerator::TeamRange& range,
+    const Functor                        functor,
+    const Reducer                        reducer
+  ) {
     ASSERTION(range.n >= 0, range.n);
     using ValueType = typename Reducer::ValueType;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(range.n),
       [&functor](const int team, ValueType& partial) {
-        functor(team, tarch::accelerator::CpuTeam{tarch::accelerator::getTeamScratchOfThread()}, partial);
+        functor(team, tarch::accelerator::CPUTeam{tarch::accelerator::getTeamScratchOfThread()}, partial);
       },
       reducer
     );

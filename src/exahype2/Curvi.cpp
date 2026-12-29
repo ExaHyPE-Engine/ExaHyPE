@@ -9,11 +9,11 @@ void
 exahype2::Curvi::reserveAxis(int normal) {
   ASSERTION(
     normal >= 0 and normal < DIMENSIONS,
-    "A curvilinear transformation acts on the axes of the domain only.",
+    "A curvilinear transformation acts on the axes of the domain only",
     normal,
     DIMENSIONS
   );
-  ASSERTION(not _axisIsTransformed[normal], "Each axis takes one curvilinear transformation only.", normal);
+  ASSERTION(not _axisIsTransformed[normal], "Each axis takes one curvilinear transformation only", normal);
   _axisIsTransformed[normal] = true;
 }
 
@@ -26,7 +26,7 @@ void
 exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
   ASSERTION(
     faceIndex >= 0 and faceIndex < 2 * DIMENSIONS,
-    "A perturbation acts on the faces of the domain only.",
+    "A perturbation acts on the faces of the domain only",
     faceIndex,
     DIMENSIONS
   );
@@ -57,7 +57,7 @@ exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
 
       const double a = isUpperFace ? (upperBound + perturb - lowerBound) / (upperBound - lowerBound)
                                    : (upperBound - lowerBound - perturb) / (upperBound - lowerBound);
-      ASSERTION(tarch::la::greater(a, 0.0), "A perturbation must keep the domain width positive.", a, perturb, normal);
+      ASSERTION(tarch::la::greater(a, 0.0), "A perturbation must keep the domain width positive", a, perturb, normal);
 
       if (isUpperFace) {
         solution[normal] = lowerBound + (solution[normal] - lowerBound) * a;
@@ -82,7 +82,7 @@ exahype2::Curvi::applyPerturbation(int faceIndex, Perturbation perturbation) {
 
       const double a = isUpperFace ? (upperBound + perturb - lowerBound) / (upperBound - lowerBound)
                                    : (upperBound - lowerBound - perturb) / (upperBound - lowerBound);
-      ASSERTION(tarch::la::greater(a, 0.0), "A perturbation must keep the domain width positive.", a, perturb, normal);
+      ASSERTION(tarch::la::greater(a, 0.0), "A perturbation must keep the domain width positive", a, perturb, normal);
 
       if (isUpperFace) {
         solution[normal] = (solution[normal] - lowerBound) / a + lowerBound;
@@ -107,10 +107,10 @@ exahype2::Curvi::split(int normal, int index, double position, Perturbation pert
   const double upperBound    = _domainOffset[normal] + _domainSize[normal];
   const double splitPosition = lowerBound + _cellSize[normal] * index;
 
-  ASSERTION(index >= 1, "An interface must lie strictly inside the domain.", index, normal);
+  ASSERTION(index >= 1, "An interface must lie strictly inside the domain", index, normal);
   ASSERTION(
     tarch::la::smaller(splitPosition, upperBound),
-    "An interface must lie strictly inside the domain.",
+    "An interface must lie strictly inside the domain",
     splitPosition,
     upperBound,
     normal

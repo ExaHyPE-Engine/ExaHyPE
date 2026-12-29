@@ -48,7 +48,17 @@ class ApplyClangFormatTest(unittest.TestCase):
     def test_a_check_lists_the_unformatted_file_and_leaves_it_alone(self):
         result = self.repository.run("apply_clang_format", "--check")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("src/main.cpp: clang-format changes this file", result.stdout)
+        finding = (
+            "src/main.cpp:1: The formatting of this line differs from the style in "
+            ".clang-format\n"
+        )
+        summary = (
+            "1 formatting finding in 1 C and C++ file\n"
+            "Run python3 -m postprocessing.apply_clang_format to apply the formatting\n"
+        )
+        self.assertIn(finding, result.stdout)
+        self.assertIn("-int    main( ) {return 0;}", result.stdout)
+        self.assertTrue(result.stdout.endswith(summary), result.stdout)
         self.assertEqual(self.repository.read("src/main.cpp"), UNFORMATTED)
 
     def test_formatting_rewrites_the_sources_and_skips_build_directories(self):
@@ -58,6 +68,12 @@ class ApplyClangFormatTest(unittest.TestCase):
         self.assertEqual(
             self.repository.run("apply_clang_format", "--check").returncode, 0
         )
+
+    def test_formatting_counts_the_changed_files(self):
+        first = self.repository.run("apply_clang_format").stdout
+        second = self.repository.run("apply_clang_format").stdout
+        self.assertIn("Formatted 1 of 1 C and C++ file", first)
+        self.assertIn("Formatted 0 of 1 C and C++ file", second)
 
 
 if __name__ == "__main__":

@@ -83,7 +83,7 @@ def point_source():
   constexpr double OnsetTime       = 0.1;
   constexpr double MomentMagnitude = 10.0;
   forceVector                      = {};
-  forceVector.sigma(0, 2)          = MomentMagnitude * t / (OnsetTime * OnsetTime) * std::exp(-t / OnsetTime);
+  forceVector.sigma(0, 2)          = -MomentMagnitude * t / (OnsetTime * OnsetTime) * std::exp(-t / OnsetTime);
 """
 
 

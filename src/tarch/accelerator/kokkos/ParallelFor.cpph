@@ -18,7 +18,10 @@ namespace tarch::accelerator {
     Functor functor{};
     int     scratchBytes{0};
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const tarch::accelerator::KokkosTeam::MemberType& team) const {
-      functor(team.league_rank(), tarch::accelerator::KokkosTeam{team, takeTeamScratch(team, scratchBytes)});
+      functor(
+        team.league_rank(),
+        tarch::accelerator::KokkosTeam{team, tarch::accelerator::takeTeamScratch(team, scratchBytes)}
+      );
     }
   };
 
@@ -49,52 +52,64 @@ namespace tarch::accelerator {
 
   template <typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
-    const KokkosTeam& team,
-    const Range&      range,
-    const Functor     functor
+    const tarch::accelerator::KokkosTeam& team,
+    const tarch::accelerator::Range&      range,
+    const Functor                         functor
   ) {
-    Kokkos::parallel_for(Kokkos::TeamVectorRange(team.member, range.n), TeamFor1D<Functor>{functor});
+    Kokkos::parallel_for(
+      Kokkos::TeamVectorRange(team.member, range.n),
+      tarch::accelerator::TeamFor1D<Functor>{functor}
+    );
   }
 
   template <typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
-    const KokkosTeam& team,
-    const RangeMD<2>& range,
-    const Functor     functor
+    const tarch::accelerator::KokkosTeam& team,
+    const tarch::accelerator::RangeMD<2>& range,
+    const Functor                         functor
   ) {
     Kokkos::parallel_for(
       Kokkos::TeamVectorRange(team.member, range.n[0] * range.n[1]),
-      TeamFor2D<Functor>{functor, range.n[1]}
+      tarch::accelerator::TeamFor2D<Functor>{functor, range.n[1]}
     );
   }
 
   template <typename Functor>
   INLINE_METHOD GPU_CALLABLE_METHOD void parallelFor(
-    const KokkosTeam& team,
-    const RangeMD<3>& range,
-    const Functor     functor
+    const tarch::accelerator::KokkosTeam& team,
+    const tarch::accelerator::RangeMD<3>& range,
+    const Functor                         functor
   ) {
     Kokkos::parallel_for(
       Kokkos::TeamVectorRange(team.member, range.n[0] * range.n[1] * range.n[2]),
-      TeamFor3D<Functor>{functor, range.n[1], range.n[2]}
+      tarch::accelerator::TeamFor3D<Functor>{functor, range.n[1], range.n[2]}
     );
   }
 
-  INLINE_METHOD GPU_CALLABLE_METHOD int getThreadOfTeam(const KokkosTeam& team) { return team.member.team_rank(); }
+  INLINE_METHOD GPU_CALLABLE_METHOD int getThreadOfTeam(const tarch::accelerator::KokkosTeam& team) {
+    return team.member.team_rank();
+  }
 
-  INLINE_METHOD GPU_CALLABLE_METHOD unsigned char* getTeamScratch(const KokkosTeam& team) { return team.scratch; }
+  INLINE_METHOD GPU_CALLABLE_METHOD unsigned char* getTeamScratch(const tarch::accelerator::KokkosTeam& team) {
+    return team.scratch;
+  }
 
-  INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfThreadsPerTeam(const KokkosTeam& team) {
+  INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfThreadsPerTeam(const tarch::accelerator::KokkosTeam& team) {
     return team.member.team_size();
   }
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier(const KokkosTeam& team) { team.member.team_barrier(); }
+  INLINE_METHOD GPU_CALLABLE_METHOD void teamBarrier(const tarch::accelerator::KokkosTeam& team) {
+    team.member.team_barrier();
+  }
 
   /**
    * Returns whether condition is true in every thread of the team. Every thread receives the same
    * value.
    */
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInEveryThreadOfTeam(const KokkosTeam& team, const bool condition) {
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInEveryThreadOfTeam(
+    const tarch::accelerator::KokkosTeam& team,
+    const bool                            condition
+  ) {
     int isTrueInEveryThread = condition ? 1 : 0;
     team.member.team_reduce(Kokkos::LAnd<int>(isTrueInEveryThread));
     return isTrueInEveryThread != 0;
@@ -104,7 +119,10 @@ namespace tarch::accelerator {
    * Returns whether condition is true in any thread of the team. Every thread receives the same
    * value.
    */
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInAnyThreadOfTeam(const KokkosTeam& team, const bool condition) {
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isTrueInAnyThreadOfTeam(
+    const tarch::accelerator::KokkosTeam& team,
+    const bool                            condition
+  ) {
     int isTrueInAnyThread = condition ? 1 : 0;
     team.member.team_reduce(Kokkos::LOr<int>(isTrueInAnyThread));
     return isTrueInAnyThread != 0;
@@ -142,7 +160,7 @@ namespace tarch::accelerator {
   // INLINE_METHOD on a redeclared function template fails under nvcc. The launchers that
   // ParallelFor.h declares use plain inline.
   template <typename Functor>
-  inline void parallelFor(const Range& range, const Functor functor) {
+  inline void parallelFor(const tarch::accelerator::Range& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -152,7 +170,7 @@ namespace tarch::accelerator {
   }
 
   template <typename Functor>
-  inline void parallelFor(const RangeMD<2>& range, const Functor functor) {
+  inline void parallelFor(const tarch::accelerator::RangeMD<2>& range, const Functor functor) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     if (range.n[0] <= 0 or range.n[1] <= 0) {
@@ -166,7 +184,7 @@ namespace tarch::accelerator {
   }
 
   template <typename Functor>
-  inline void parallelFor(const RangeMD<3>& range, const Functor functor) {
+  inline void parallelFor(const tarch::accelerator::RangeMD<3>& range, const Functor functor) {
     ASSERTION(range.n[0] >= 0, range.n[0]);
     ASSERTION(range.n[1] >= 0, range.n[1]);
     ASSERTION(range.n[2] >= 0, range.n[2]);
@@ -184,7 +202,7 @@ namespace tarch::accelerator {
   }
 
   template <typename Functor>
-  inline void parallelFor(const TeamRange& range, const Functor functor) {
+  inline void parallelFor(const tarch::accelerator::TeamRange& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);
     if (range.n <= 0) {
       return;
@@ -193,7 +211,7 @@ namespace tarch::accelerator {
     const tarch::accelerator::KokkosTeamPolicy policy =
       tarch::accelerator::KokkosTeamPolicy(range.n, tarch::accelerator::getTeamThreads(range.threads))
         .set_scratch_size(0, Kokkos::PerTeam(scratchBytes));
-    Kokkos::parallel_for(policy, LeagueFor<Functor>{functor, scratchBytes});
+    Kokkos::parallel_for(policy, tarch::accelerator::LeagueFor<Functor>{functor, scratchBytes});
     Kokkos::fence();
   }
 } // namespace tarch::accelerator

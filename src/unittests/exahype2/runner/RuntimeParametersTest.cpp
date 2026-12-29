@@ -3,6 +3,7 @@
 #include "exahype2/runner/RuntimeParameters.h"
 
 #include "peano4/CellConnectivity.h"
+#include "tarch/EnvironmentVariables.h"
 #include "tarch/Termination.h"
 #include "tarch/la/Vector.h"
 #include "tarch/plotter/Format.h"
@@ -45,7 +46,7 @@ namespace {
       / std::filesystem::path("parameter-table-" + testRunIdentifier + "-" + std::to_string(counter++) + ".json");
     std::ofstream output(path);
     if (not output.is_open()) {
-      tarch::terminateWithError("The test cannot create the temporary file '" + path.string() + "'.");
+      tarch::terminateWithError("The test cannot create the temporary file '" + path.string() + "'");
     }
     output << content;
     return path.string();
@@ -223,10 +224,10 @@ UNIT_TEST("A maximum terminal time from the command line or the environment lowe
     }
 
     WHEN("The environment bounds the maximum terminal time by one half") {
-      setenv("PEANO_MAX_TERMINAL_TIME", "0.5", 1); // NOLINT(concurrency-mt-unsafe)
+      tarch::setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
       Arguments arguments{"ExaHyPE"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      unsetenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
+      tarch::removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
       const double minTerminalTime = parameters.getMinTerminalTime();
       const double maxTerminalTime = parameters.getMaxTerminalTime();
 
@@ -242,10 +243,10 @@ UNIT_TEST("A maximum terminal time from the command line or the environment lowe
     parameters.setGeneratedDefaults(0.1, 0.1, -1, -1, "");
 
     WHEN("The environment bounds the maximum terminal time by one half") {
-      setenv("PEANO_MAX_TERMINAL_TIME", "0.5", 1); // NOLINT(concurrency-mt-unsafe)
+      tarch::setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
       Arguments arguments{"ExaHyPE"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      unsetenv("PEANO_MAX_TERMINAL_TIME"); // NOLINT(concurrency-mt-unsafe)
+      tarch::removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
       const double minTerminalTime = parameters.getMinTerminalTime();
       const double maxTerminalTime = parameters.getMaxTerminalTime();
 
@@ -382,13 +383,13 @@ UNIT_TEST("The table usage lists every entry with its default") {
       const std::string emptyUsage = exahype2::runner::ParameterTable{}.getUsage();
 
       THEN("The usage lists every entry with type and default and explains arrays and the empty usage reads <none>") {
-        VALIDATE(usage.find("--speed <double> (default: 1.5).") != std::string::npos);
-        VALIDATE(usage.find("--count <int> (default: 2).") != std::string::npos);
-        VALIDATE(usage.find("--verbose <bool> (default: false).") != std::string::npos);
-        VALIDATE(usage.find("--name <string> (default: <none>).") != std::string::npos);
-        VALIDATE(usage.find("--offset <double[2]> (default: 0,0).") != std::string::npos);
-        VALIDATE(usage.find("--flags <bool[3]> (default: false,false,false).") != std::string::npos);
-        VALIDATE(usage.find("Array values are comma-separated.") != std::string::npos);
+        VALIDATE(usage.find("--speed <double> (default: 1.5)") != std::string::npos);
+        VALIDATE(usage.find("--count <int> (default: 2)") != std::string::npos);
+        VALIDATE(usage.find("--verbose <bool> (default: false)") != std::string::npos);
+        VALIDATE(usage.find("--name <string> (default: <none>)") != std::string::npos);
+        VALIDATE(usage.find("--offset <double[2]> (default: 0,0)") != std::string::npos);
+        VALIDATE(usage.find("--flags <bool[3]> (default: false,false,false)") != std::string::npos);
+        VALIDATE(usage.find("Array values are comma-separated") != std::string::npos);
         VALIDATE(emptyUsage.find("<none>") != std::string::npos);
       }
     }

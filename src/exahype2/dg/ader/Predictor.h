@@ -67,7 +67,7 @@ public:
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD int predictInTeam(
-    const TeamWorkers&                           workers,
+    const exahype2::dg::ader::TeamWorkers&       workers,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     ComputePrecision* const*                     faceStates,
@@ -84,11 +84,11 @@ public:
 private:
   template <bool AccumulatesFlux, bool AccumulatesSource, typename StoragePrecision, typename SourceOfNode>
   static INLINE_METHOD GPU_CALLABLE_METHOD void subtractTimeAveragedVolumeIntegral(
-    StoragePrecision* NOALIAS cellState,
-    ComputePrecision* NOALIAS timeAveragedFlux,
-    const SourceOfNode&       sourceOfNode,
-    double                    timeStepSize,
-    const TeamWorkers&        workers = TeamWorkers{}
+    StoragePrecision* NOALIAS              cellState,
+    ComputePrecision* NOALIAS              timeAveragedFlux,
+    const SourceOfNode&                    sourceOfNode,
+    double                                 timeStepSize,
+    const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}
   );
 };
 
@@ -141,9 +141,9 @@ struct exahype2::dg::ader::PredictCells final {
   typename Derived::RuntimeParameters         parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
-    int                            entry,
-    tarch::accelerator::TeamHandle team,
-    PredictionCounts&              accumulator
+    int                                   entry,
+    tarch::accelerator::TeamHandle        team,
+    exahype2::dg::ader::PredictionCounts& accumulator
   ) const;
 };
 TARGET_DECLARE_END

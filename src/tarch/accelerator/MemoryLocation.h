@@ -24,11 +24,11 @@ namespace tarch {
 
   struct AllocatedBytes;
 
-  std::string toString(MemoryLocation value);
+  std::string toString(tarch::MemoryLocation value);
 
-  [[nodiscard]] INLINE_METHOD bool isGPUMemory(MemoryLocation location);
+  [[nodiscard]] INLINE_METHOD bool isGPUMemory(tarch::MemoryLocation location);
 
-  INLINE_METHOD AllocatedBytes operator+(const AllocatedBytes& left, const AllocatedBytes& right);
+  INLINE_METHOD tarch::AllocatedBytes operator+(const tarch::AllocatedBytes& left, const tarch::AllocatedBytes& right);
 } // namespace tarch
 
 /**
@@ -39,7 +39,7 @@ struct tarch::AllocatedBytes final {
   std::size_t host{0};
   std::size_t device{0};
 
-  [[nodiscard]] static INLINE_METHOD AllocatedBytes in(MemoryLocation location, std::size_t bytes);
+  [[nodiscard]] static INLINE_METHOD AllocatedBytes in(tarch::MemoryLocation location, std::size_t bytes);
   [[nodiscard]] static INLINE_METHOD AllocatedBytes onHost(std::size_t bytes);
   [[nodiscard]] INLINE_METHOD std::size_t getTotal() const;
   INLINE_METHOD AllocatedBytes& operator+=(const AllocatedBytes& other);

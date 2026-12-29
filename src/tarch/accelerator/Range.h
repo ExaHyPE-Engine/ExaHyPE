@@ -19,16 +19,16 @@ namespace tarch::accelerator {
    */
   template <int D>
   struct RangeMD {
-    static_assert(D == 2 or D == 3, "A multidimensional parallel loop supports 2D and 3D only.");
+    static_assert(D == 2 or D == 3, "A multidimensional parallel loop supports 2D and 3D only");
     int n[D];
 
     GPU_CALLABLE_METHOD constexpr RangeMD(int nx, int ny) :
       n{nx, ny} {
-      static_assert(D == 2, "Only a 2D parallel loop takes two extents.");
+      static_assert(D == 2, "Only a 2D parallel loop takes two extents");
     }
     GPU_CALLABLE_METHOD constexpr RangeMD(int nx, int ny, int nz) :
       n{nx, ny, nz} {
-      static_assert(D == 3, "Only a 3D parallel loop takes three extents.");
+      static_assert(D == 3, "Only a 3D parallel loop takes three extents");
     }
   };
 

@@ -1,0 +1,35 @@
+name: CPU macOS
+
+on:
+  workflow_call:
+    inputs:
+      lfs-key:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  CPU-macOS:
+    name: Apple Clang ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [Release, Debug, Asserts]
+    uses: ./.github/workflows/toolchain.yml
+    with:
+      workflow: CPU macOS
+      platform: macos
+      name: Apple Clang
+      runner: macos-15
+      cc: clang
+      cxx: clang++
+      mode: ${{ matrix.mode }}
+      curve: Peano
+      cmake-options: -DPEANO_WITH_CPU_ARCH=armv8.2-a -DPEANO_WITH_FPE=OFF
+      examples: true
+      tutorials: true
+      applications: true
+      lfs-key: ${{ inputs.lfs-key }}

@@ -63,17 +63,17 @@ private:
       typename std::remove_cv_t<decltype(CurveGrammar::Productions)>::value_type,
       peano4::sfc::Production<NonTerminal, ChildrenPerCell>
     >,
-    "A rule of the space-filling curve must list as many children as a cell contains."
+    "A rule of the space-filling curve must list as many children as a cell contains"
   );
   static_assert(
     productionsAreInSymbolOrder(),
-    "The space-filling curve must list each rule at the position of its symbol."
+    "The space-filling curve must list each rule at the position of its symbol"
   );
   static_assert(
     everyProductionTilesTheCell(),
-    "A rule of the space-filling curve must visit every child of a cell once in unit steps."
+    "A rule of the space-filling curve must visit every child of a cell once in unit steps"
   );
-  static_assert(childrenConnect(), "The space-filling curve must enter each child where it leaves the previous child.");
+  static_assert(childrenConnect(), "The space-filling curve must enter each child where it leaves the previous child");
 };
 TARGET_DECLARE_END
 

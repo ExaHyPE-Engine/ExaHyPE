@@ -16,6 +16,6 @@ namespace tarch {
     bool   communicationThreadEnabled{false};
   };
 
-  void init(int* argc, char*** argv, const InitConfiguration& configuration);
+  void init(int* argc, char*** argv, const tarch::InitConfiguration& configuration);
   void shutdown();
 } // namespace tarch

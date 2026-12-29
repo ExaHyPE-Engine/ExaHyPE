@@ -25,15 +25,15 @@ class SubcellScheme:
         includes=None,
     ):
         if not reconstruction:
-            raise ValueError("A subcell scheme needs a reconstruction policy type.")
+            raise ValueError("A subcell scheme needs a reconstruction policy type")
         if not time_stepping:
-            raise ValueError("A subcell scheme needs a time-stepping policy type.")
+            raise ValueError("A subcell scheme needs a time-stepping policy type")
         if (
             isinstance(halo_width, bool)
             or not isinstance(halo_width, int)
             or halo_width < 1
         ):
-            raise ValueError("A subcell scheme needs a positive integer halo width.")
+            raise ValueError("A subcell scheme needs a positive integer halo width")
         self._reconstruction = reconstruction
         self._time_stepping = time_stepping
         self._halo_width = halo_width
@@ -82,7 +82,7 @@ class Godunov:
         return "Godunov()"
 
 
-class MusclHancock:
+class MUSCLHancock:
     """Second-order MUSCL-Hancock: Limited linear reconstruction with two halo volumes.
 
     ``limiter`` is a policy type of :class:`Limiter`; a solver that sets the
@@ -95,7 +95,7 @@ class MusclHancock:
         if not isinstance(limiter, str) or not limiter.startswith("::"):
             raise ValueError(
                 "The MUSCL-Hancock scheme expects a limiter of exahype2.fv.Limiter. A C++ "
-                "limiter body belongs into the limited_difference PDE term."
+                "limiter body belongs into the limited_difference PDE term"
             )
         self.limiter = limiter
 
@@ -118,4 +118,4 @@ class MusclHancock:
         )
 
     def __repr__(self):
-        return "MusclHancock(limiter={})".format(self.limiter)
+        return "MUSCLHancock(limiter={})".format(self.limiter)
