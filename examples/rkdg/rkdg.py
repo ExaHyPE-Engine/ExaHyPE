@@ -8,6 +8,15 @@ import exahype2
 sys.path.insert(0, os.path.abspath("../aderdg"))
 import scenarios
 
+available_precisions = (
+    "float",
+    "double",
+    "fp32",
+    "fp64",
+    "fp16",
+    "bf16",
+)
+
 scenario_factories = {
     "AdvectionLinear": scenarios.AdvectionLinear,
     "AcousticPlanarWaves": lambda: scenarios.AcousticPlanarWaves(dimensions=2),
@@ -31,6 +40,9 @@ def parse_arguments():
     parser.add_argument("-et", "--end-time", type=float, default=None)
     parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=3)
     parser.add_argument("-l", "--grid-levels", type=int, default=3)
+    parser.add_argument(
+        "-pr", "--precision", choices=available_precisions, default="fp64"
+    )
     parser.add_argument(
         "-s", "--scenario", choices=scenario_factories.keys(), default=None
     )
@@ -90,6 +102,7 @@ solver = exahype2.dg.rk.Solver(
     time_stepping=exahype2.TimeStepping.Adaptive(0.9),
     basis=exahype2.dg.GaussLegendre,
     linear=equation.is_linear,
+    precision=args.precision,
 )
 
 solver.set_pde_terms(

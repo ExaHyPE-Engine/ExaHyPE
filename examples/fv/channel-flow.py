@@ -37,7 +37,7 @@ boundary_conditions = """
     const double internalEnergyInside = Qinside.rhoE - kineticEnergyOf(Qinside);
     Qoutside.rhoU(0)                  = 1.0;
     // Adapts the energy to the prescribed momentum, because the pressure at the inlet would otherwise change.
-    Qoutside.rhoE = internalEnergyInside + kineticEnergyOf(Qoutside);
+    Qoutside.rhoE                     = internalEnergyInside + kineticEnergyOf(Qoutside);
   }
 """
 
