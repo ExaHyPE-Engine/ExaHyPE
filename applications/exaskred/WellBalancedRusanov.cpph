@@ -1,13 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Replaces the physical fluxes FL and FR of the nodes of one Galerkin face by a well-balanced
- * Rusanov flux and returns the largest wave speed of the nodes. The dissipation acts on the
- * free-surface jump. A resting layer with a flat free surface then stays at rest over any terrain. The
- * callable maxEigenvalue(Q, x, h, t, dt, normal) returns the wave speed of one state and
- * interfaceGravity(QL, QR) the gravity between two states.
- */
 template <
   class Shortcuts,
   int BathymetryIndex,
@@ -32,43 +25,45 @@ applications::exahype2::exaskred::riemann::wellBalancedRusanov(
   T* const NOALIAS                             FL,
   T* const NOALIAS                             FR
 ) {
-  constexpr int NumberOfData      = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  constexpr int NumberOfFaceNodes = []() constexpr {
+  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
+  constexpr int NodesPerFace = []() constexpr {
     int result = 1;
-    for (int dimension = 1; dimension < DIMENSIONS; dimension++) {
+    for (int axis = 1; axis < DIMENSIONS; axis++) {
       result *= Order + 1;
     }
     return result;
   }();
 
-  double maximumEigenvalue = 0.0;
-  for (int node = 0; node < NumberOfFaceNodes; node++) {
-    maximumEigenvalue =
-      std::max(maximumEigenvalue, static_cast<double>(maxEigenvalue(QL + node * NumberOfData, x, h, t, dt, normal)));
-    maximumEigenvalue =
-      std::max(maximumEigenvalue, static_cast<double>(maxEigenvalue(QR + node * NumberOfData, x, h, t, dt, normal)));
+  double maxEigenvalueOfFace = 0.0;
+  for (int node = 0; node < NodesPerFace; node++) {
+    maxEigenvalueOfFace =
+      std::max(maxEigenvalueOfFace, static_cast<double>(maxEigenvalue(QL + node * NumberOfData, x, h, t, dt, normal)));
+    maxEigenvalueOfFace =
+      std::max(maxEigenvalueOfFace, static_cast<double>(maxEigenvalue(QR + node * NumberOfData, x, h, t, dt, normal)));
   }
-  const auto dissipation = static_cast<T>(maximumEigenvalue);
+  const auto dissipation = static_cast<T>(maxEigenvalueOfFace);
 
-  for (int node = 0; node < NumberOfFaceNodes; node++) {
+  for (int node = 0; node < NodesPerFace; node++) {
     const auto* const leftState  = QL + node * NumberOfData;
     const auto* const rightState = QR + node * NumberOfData;
     auto* const       leftFlux   = FL + node * NumberOfUnknowns;
     auto* const       rightFlux  = FR + node * NumberOfUnknowns;
 
+    // Applies the dissipation to the jump of the free surface, because the jump of the water height would disturb a
+    // lake at rest over uneven terrain.
     leftFlux[Shortcuts::h] = static_cast<T>(0.5)
       * (leftFlux[Shortcuts::h] + rightFlux[Shortcuts::h]
          + dissipation
            * (leftState[Shortcuts::h] + leftState[BathymetryIndex] - rightState[Shortcuts::h] - rightState[BathymetryIndex]));
-    for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-      leftFlux[Shortcuts::hu + dimension] = static_cast<T>(0.5)
-        * (leftFlux[Shortcuts::hu + dimension] + rightFlux[Shortcuts::hu + dimension]
-           + dissipation * (leftState[Shortcuts::hu + dimension] - rightState[Shortcuts::hu + dimension]));
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      leftFlux[Shortcuts::hu + axis] = static_cast<T>(0.5)
+        * (leftFlux[Shortcuts::hu + axis] + rightFlux[Shortcuts::hu + axis]
+           + dissipation * (leftState[Shortcuts::hu + axis] - rightState[Shortcuts::hu + axis]));
     }
 
     rightFlux[Shortcuts::h] = leftFlux[Shortcuts::h];
-    for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-      rightFlux[Shortcuts::hu + dimension] = leftFlux[Shortcuts::hu + dimension];
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      rightFlux[Shortcuts::hu + axis] = leftFlux[Shortcuts::hu + axis];
     }
     if constexpr (BathymetryIndex < NumberOfUnknowns) {
       leftFlux[BathymetryIndex]  = T{};
@@ -82,5 +77,5 @@ applications::exahype2::exaskred::riemann::wellBalancedRusanov(
     leftFlux[Shortcuts::hu + normal] += static_cast<T>(0.5) * gravity * averageHeight * hydrostaticJump;
     rightFlux[Shortcuts::hu + normal] -= static_cast<T>(0.5) * gravity * averageHeight * hydrostaticJump;
   }
-  return maximumEigenvalue;
+  return maxEigenvalueOfFace;
 }

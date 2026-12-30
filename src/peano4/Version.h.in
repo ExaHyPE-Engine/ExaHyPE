@@ -6,4 +6,4 @@ namespace peano4::version {
   inline constexpr char GitBranch[] = "@GIT_BRANCH_ESCAPED@";
   inline constexpr char GitCommitHash[] = "@GIT_COMMIT_HASH_ESCAPED@";
   inline constexpr char GitCommitMessage[] = "@GIT_COMMIT_MESSAGE_ESCAPED@";
-}
+} // namespace peano4::version

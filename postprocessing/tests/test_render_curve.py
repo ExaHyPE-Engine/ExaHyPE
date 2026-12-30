@@ -8,10 +8,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-from postprocessing.render_curve import cell_polygons
+from postprocessing.render_curve import cell_boxes
+from postprocessing.render_curve import cell_centres_along_curve
 from postprocessing.render_curve import label_colours
-from postprocessing.render_curve import patch_boxes
-from postprocessing.render_curve import patch_centres_along_curve
+from postprocessing.render_curve import mesh_cell_polygons
 from postprocessing.render_curve import render_curve
 from postprocessing.solution_io import MeshSnapshot
 
@@ -19,7 +19,6 @@ from postprocessing.solution_io import MeshSnapshot
 def make_grid_snapshot(
     cells_per_axis: int, subdomains, curve_indices=None
 ) -> MeshSnapshot:
-    """Builds a unit-square grid whose cells are written row by row along x."""
     axis = np.linspace(0.0, 1.0, cells_per_axis + 1)
     points = np.asarray([[x, y] for y in axis for x in axis])
     cells = []
@@ -39,7 +38,7 @@ def make_grid_snapshot(
         curve_indices = np.arange(len(subdomains))
     return MeshSnapshot(
         name="test",
-        time=0.25,
+        time_stamp=0.25,
         points=points,
         cells=np.asarray(cells),
         node_data={},
@@ -52,9 +51,9 @@ def make_grid_snapshot(
 
 
 class RenderCurveTest(unittest.TestCase):
-    def test_cell_polygons_take_the_first_four_corners(self):
+    def test_mesh_cell_polygons_take_the_first_four_corners(self):
         snapshot = make_grid_snapshot(2, [0, 0, 1, 1])
-        polygons = cell_polygons(snapshot)
+        polygons = mesh_cell_polygons(snapshot)
         self.assertEqual(polygons.shape, (4, 4, 2))
         np.testing.assert_allclose(
             polygons[0], [[0.0, 0.0], [0.5, 0.0], [0.5, 0.5], [0.0, 0.5]]
@@ -63,32 +62,30 @@ class RenderCurveTest(unittest.TestCase):
             polygons[3], [[0.5, 0.5], [1.0, 0.5], [1.0, 1.0], [0.5, 1.0]]
         )
 
-    def test_cell_polygons_reject_three_dimensional_points(self):
+    def test_mesh_cell_polygons_reject_three_dimensional_points(self):
         snapshot = make_grid_snapshot(1, [0])
         snapshot.points = np.hstack(
             [snapshot.points, np.zeros((len(snapshot.points), 1))]
         )
         with self.assertRaises(ValueError):
-            cell_polygons(snapshot)
+            mesh_cell_polygons(snapshot)
 
-    def test_the_patch_centres_follow_the_curve_index_not_the_snapshot_order(self):
-        # The file stores the cells as (0.75, 0.25), (0.25, 0.25), (0.75, 0.75), (0.25, 0.75).
+    def test_the_cell_centres_follow_the_curve_index_not_the_snapshot_order(self):
         snapshot = make_grid_snapshot(2, [0, 0, 0, 0], curve_indices=[1, 0, 2, 3])
         snapshot.cells = snapshot.cells[[1, 0, 3, 2]]
-        centres = patch_centres_along_curve(snapshot, cell_polygons(snapshot))
+        centres = cell_centres_along_curve(snapshot, mesh_cell_polygons(snapshot))
         np.testing.assert_allclose(
             centres, [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]]
         )
 
-    def test_the_cells_of_one_patch_join_into_one_centre(self):
-        # The left and the right column form one patch each. The right one comes first on the curve.
+    def test_the_mesh_cells_of_one_cell_join_into_one_centre(self):
         snapshot = make_grid_snapshot(2, [0, 0, 0, 0], curve_indices=[7, 3, 7, 3])
-        centres = patch_centres_along_curve(snapshot, cell_polygons(snapshot))
+        centres = cell_centres_along_curve(snapshot, mesh_cell_polygons(snapshot))
         np.testing.assert_allclose(centres, [[0.75, 0.5], [0.25, 0.5]])
 
-    def test_render_curve_joins_the_patch_centres_for_different_rank_labels(self):
+    def test_render_curve_joins_the_cell_centres_for_different_rank_labels(self):
         snapshot = make_grid_snapshot(2, [0, 0, 0, 0], curve_indices=[1, 0, 2, 3])
-        centres = patch_centres_along_curve(snapshot, cell_polygons(snapshot))
+        centres = cell_centres_along_curve(snapshot, mesh_cell_polygons(snapshot))
         with tempfile.TemporaryDirectory() as directory:
             for labels in ([0, 0, 0, 0], [1, 1, 0, 0]):
                 snapshot.cell_data["Subdomain"] = np.asarray(labels)
@@ -98,9 +95,9 @@ class RenderCurveTest(unittest.TestCase):
                 np.testing.assert_allclose(plot.call_args.args[0], centres[:, 0])
                 np.testing.assert_allclose(plot.call_args.args[1], centres[:, 1])
 
-    def test_render_curve_marks_the_first_and_the_last_patch_of_the_curve(self):
+    def test_render_curve_marks_the_first_and_the_last_cell_of_the_curve(self):
         snapshot = make_grid_snapshot(2, [0, 0, 1, 1], curve_indices=[1, 0, 2, 3])
-        centres = patch_centres_along_curve(snapshot, cell_polygons(snapshot))
+        centres = cell_centres_along_curve(snapshot, mesh_cell_polygons(snapshot))
         with tempfile.TemporaryDirectory() as directory:
             with patch("matplotlib.axes.Axes.scatter") as scatter:
                 render_curve(snapshot, "unit test", Path(directory) / "curve.png")
@@ -116,16 +113,14 @@ class RenderCurveTest(unittest.TestCase):
         entries = [handle.get_label() for handle in legend.call_args.kwargs["handles"]]
         self.assertEqual(entries, ["Rank 1", "Rank 3"])
 
-    def test_the_box_of_a_finite_volume_patch_is_the_box_of_its_cells(self):
+    def test_the_box_of_a_finite_volume_patch_is_the_box_of_its_volumes(self):
         snapshot = make_grid_snapshot(2, [0, 0, 0, 0], curve_indices=[0, 0, 0, 0])
-        low, size, first_cells = patch_boxes(snapshot, cell_polygons(snapshot))
+        low, size, first_mesh_cells = cell_boxes(snapshot, mesh_cell_polygons(snapshot))
         np.testing.assert_allclose(low, [[0.0, 0.0]])
         np.testing.assert_allclose(size, [[1.0, 1.0]])
-        np.testing.assert_array_equal(first_cells, [0])
+        np.testing.assert_array_equal(first_mesh_cells, [0])
 
-    def test_the_box_of_a_patch_between_gauss_legendre_nodes_grows_to_the_grid_cell(
-        self,
-    ):
+    def test_the_box_of_the_gauss_legendre_nodes_grows_to_the_cell(self):
         nodes, _ = np.polynomial.legendre.leggauss(4)
         axis = 2.0 + 0.5 * (0.5 * (nodes + 1.0))
         points = np.asarray([[x, y] for y in axis for x in axis])
@@ -141,14 +136,14 @@ class RenderCurveTest(unittest.TestCase):
         ]
         snapshot = MeshSnapshot(
             name="test",
-            time=0.0,
+            time_stamp=0.0,
             points=points,
             cells=np.asarray(cells),
             node_data={},
             cell_data={"Subdomain": np.zeros(9), "CurveIndex": np.zeros(9)},
             field_order=[("Subdomain", "cell"), ("CurveIndex", "cell")],
         )
-        low, size, _ = patch_boxes(snapshot, cell_polygons(snapshot))
+        low, size, _ = cell_boxes(snapshot, mesh_cell_polygons(snapshot))
         np.testing.assert_allclose(low, [[2.0, 2.0]])
         np.testing.assert_allclose(size, [[0.5, 0.5]])
 
@@ -164,7 +159,7 @@ class RenderCurveTest(unittest.TestCase):
         np.testing.assert_allclose(colours[0], colours[2])
         self.assertFalse(np.allclose(colours[0], colours[1]))
 
-    def test_render_curve_writes_an_image_and_counts_ranks_patches_and_cells(self):
+    def test_render_curve_writes_an_image_and_counts_ranks_cells_and_mesh_cells(self):
         snapshot = make_grid_snapshot(
             4, [0] * 8 + [1] * 8, curve_indices=np.arange(16) // 2
         )
@@ -173,15 +168,15 @@ class RenderCurveTest(unittest.TestCase):
             summary = render_curve(snapshot, "unit test", output)
             self.assertTrue(output.exists())
             self.assertGreater(output.stat().st_size, 0)
-        self.assertEqual(summary["subdomains"], 2)
-        self.assertEqual(summary["patches"], 8)
-        self.assertEqual(summary["cells"], 16)
+        self.assertEqual(summary["number_of_subdomains"], 2)
+        self.assertEqual(summary["number_of_cells"], 8)
+        self.assertEqual(summary["number_of_mesh_cells"], 16)
 
     def test_render_curve_counts_labels_that_start_at_one_and_skip_values(self):
         snapshot = make_grid_snapshot(4, [1] * 6 + [2] * 6 + [4] * 4)
         with tempfile.TemporaryDirectory() as directory:
             summary = render_curve(snapshot, "unit test", Path(directory) / "curve.png")
-        self.assertEqual(summary["subdomains"], 3)
+        self.assertEqual(summary["number_of_subdomains"], 3)
 
 
 if __name__ == "__main__":

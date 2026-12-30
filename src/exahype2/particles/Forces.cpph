@@ -6,27 +6,27 @@
 #include "tarch/la/VectorOperations.h"
 
 TARGET_DECLARE
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 exahype2::particles::Forces::enables(const exahype2::particles::ForceType force) const {
   return (forceMethod & static_cast<int>(force)) == static_cast<int>(force);
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD double
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr double
 exahype2::particles::getMass(const exahype2::particles::Particle& particle) {
   return particle.getData(exahype2::particles::ParticleMassAttribute);
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD double
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr double
 exahype2::particles::getRadius(const exahype2::particles::Particle& particle) {
   return particle.getData(exahype2::particles::ParticleRadiusAttribute);
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD double
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr double
 exahype2::particles::getFluidDensity(const exahype2::particles::Particle& particle) {
   return particle.getData(exahype2::particles::FluidDensityAttribute);
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double>
 exahype2::particles::getFluidVelocity(const exahype2::particles::Particle& particle) {
   tarch::la::Vector<DIMENSIONS, double> velocity;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -35,7 +35,7 @@ exahype2::particles::getFluidVelocity(const exahype2::particles::Particle& parti
   return velocity;
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double>
 exahype2::particles::getVelocity(const exahype2::particles::Particle& particle) {
   tarch::la::Vector<DIMENSIONS, double> velocity;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -44,7 +44,7 @@ exahype2::particles::getVelocity(const exahype2::particles::Particle& particle) 
   return velocity;
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double>
 exahype2::particles::getAcceleration(const exahype2::particles::Particle& particle) {
   tarch::la::Vector<DIMENSIONS, double> acceleration;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -73,7 +73,7 @@ exahype2::particles::setAcceleration(
   }
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::particles::State
 exahype2::particles::getState(const exahype2::particles::Particle& particle) {
   exahype2::particles::State state;
   state.position     = particle.getX();
@@ -82,26 +82,19 @@ exahype2::particles::getState(const exahype2::particles::Particle& particle) {
   return state;
 }
 
-/**
- * Writes the velocity and the acceleration of state. The caller sets the position.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::setState(exahype2::particles::Particle& particle, const exahype2::particles::State& state) {
   exahype2::particles::setVelocity(particle, state.velocity);
   exahype2::particles::setAcceleration(particle, state.acceleration);
 }
 
-/**
- * Writes the acceleration of the enabled forces at position into particle. A particle without mass
- * is a tracer with zero acceleration.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::applyForces(
   exahype2::particles::Particle&               particle,
   const tarch::la::Vector<DIMENSIONS, double>& position,
   const exahype2::particles::Forces&           forces,
   const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-  const tarch::la::Vector<DIMENSIONS, double>& domainWidth
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize
 ) {
   const double mass = exahype2::particles::getMass(particle);
   if (tarch::la::smallerEquals(mass, 0.0)) {
@@ -113,7 +106,7 @@ exahype2::particles::applyForces(
   if (forces.enables(exahype2::particles::ForceType::CentralGravity)) {
     tarch::la::Vector<DIMENSIONS, double> distanceVector;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      distanceVector(axis) = position(axis) - (domainOffset(axis) + domainWidth(axis) / 2.0);
+      distanceVector(axis) = position(axis) - (domainOffset(axis) + domainSize(axis) / 2.0);
     }
     const double distance       = tarch::la::norm2(distanceVector);
     const double forceMagnitude = mass * forces.gravitationalParameter / (distance * distance);

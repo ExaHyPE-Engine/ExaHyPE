@@ -23,20 +23,20 @@ NOTEBOOKS = [
 
 
 def build_cells(notebook):
-    """Returns the code cells of a notebook up to the cell that calls generate_and_build()."""
     cells = []
     for cell in json.loads(notebook.read_text(encoding="utf-8"))["cells"]:
         if cell["cell_type"] == "code":
             cells.append("".join(cell["source"]))
             if "generate_and_build(" in cells[-1]:
                 return cells
-    raise ValueError(f"{notebook} calls generate_and_build() in none of its cells")
+    raise ValueError(
+        f"Terminated because the notebook '{notebook}' contains 0 code cells that generate and build the "
+        "application. Generate and build the application in a code cell of the notebook"
+    )
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser()
     parser.add_argument(
         "--build-only", action="store_true", help="Runs the cells up to the build"
     )

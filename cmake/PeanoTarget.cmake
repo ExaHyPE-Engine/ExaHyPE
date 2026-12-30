@@ -11,8 +11,7 @@ macro(peano_find_gpu_backend)
   elseif(_peano_fgb_backend STREQUAL "hip")
     find_package(PeanoHIP REQUIRED)
   elseif(_peano_fgb_backend STREQUAL "sycl")
-    # In an application, PEANO_WITH_GPU_BACKEND is sycl for AdaptiveCpp and Intel oneAPI alike. A
-    # non-empty PEANO_ACPP_TARGETS marks AdaptiveCpp.
+    # Detects AdaptiveCpp by its targets too, because an application has the same backend setting for AdaptiveCpp and Intel oneAPI.
     if((DEFINED PEANO_WITH_GPU_BACKEND AND PEANO_WITH_GPU_BACKEND STREQUAL "acpp")
        OR (DEFINED PEANO_ACPP_TARGETS AND NOT PEANO_ACPP_TARGETS STREQUAL ""))
       find_package(PeanoAdaptiveCpp REQUIRED)
@@ -50,12 +49,12 @@ function(peano_add_target)
 
   foreach(required_arg IN ITEMS TYPE NAME)
     if(NOT ARG_${required_arg})
-      message(FATAL_ERROR "peano_add_target() requires ${required_arg}")
+      message(FATAL_ERROR "Cannot add a Peano target with an empty ${required_arg}. Pass the argument ${required_arg}")
     endif()
   endforeach()
 
   if(NOT ARG_MODE)
-    message(FATAL_ERROR "peano_add_target() requires MODE")
+    message(FATAL_ERROR "Cannot add the Peano target ${ARG_NAME} with an empty MODE. Pass the argument MODE")
   endif()
 
   string(TOUPPER "${ARG_TYPE}" target_type)
@@ -78,7 +77,10 @@ function(peano_add_target)
     set(install_as_executable TRUE)
     set(variant_scope PRIVATE)
   else()
-    message(FATAL_ERROR "Unsupported peano_add_target TYPE ${ARG_TYPE}")
+    message(FATAL_ERROR
+      "Cannot add the Peano target ${ARG_NAME} of TYPE ${ARG_TYPE}. "
+      "Pass LIBRARY, STATIC_LIBRARY, OBJECT_LIBRARY or EXECUTABLE as TYPE"
+    )
   endif()
 
   if(ARG_NO_INSTALL)
@@ -122,13 +124,15 @@ function(peano_add_target)
   elseif(TARGET PeanoOptions)
     set(peano_options_target PeanoOptions)
   else()
-    message(FATAL_ERROR "PeanoOptions target is not available")
+    message(FATAL_ERROR
+      "Cannot add the Peano target ${target} before the target PeanoOptions exists. "
+      "Create the target PeanoOptions before the first Peano target"
+    )
   endif()
 
   target_link_libraries(${target} PRIVATE
     ${ARG_LINK_LIBRARIES}
-    # PeanoOptions follows the linked libraries. Its diagnostic flags then override the build-mode
-    # defaults.
+    # Links the options last, so their diagnostic flags override the defaults of the build mode.
     ${peano_options_target}
   )
 
@@ -161,15 +165,11 @@ function(peano_add_target)
     )
   endif()
 
-  # The PEANO_<MODE>_DEFINITIONS and PEANO_<LANGUAGE>_FLAGS_<MODE> cache variables exist in the core
-  # build only. An application inherits them through the PUBLIC scope of the static libraries that
-  # Peano::PeanoRuntime<MODE><DIM>D links.
+  # Passes the definitions and flags of the build mode on to the applications, because their own builds never set them.
   target_compile_definitions(${target} ${variant_scope}
     ${PEANO_${mode_upper}_DEFINITIONS}
   )
 
-  # The CUDA compiler passes -Xcompiler flags to the host compiler and -Xptxas flags to the device
-  # assembler.
   set(_peano_cuda_mode_flags "")
   foreach(_peano_flag ${PEANO_CXX_FLAGS_${mode_upper}})
     list(APPEND _peano_cuda_mode_flags "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=${_peano_flag}>")
@@ -216,8 +216,7 @@ function(peano_add_target)
     )
   endif()
 
-  # The macro peano_find_gpu_backend() loads AdaptiveCpp and its add_sycl_to_target() before any
-  # target exists.
+  # Searching for AdaptiveCpp after this point would build the target without SYCL.
   if(DEFINED AdaptiveCpp_FOUND AND AdaptiveCpp_FOUND)
     add_sycl_to_target(TARGET ${target} SOURCES "$<TARGET_PROPERTY:${target},SOURCES>")
   endif()

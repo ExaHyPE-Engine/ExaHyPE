@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import json
@@ -15,24 +14,14 @@ from pathlib import Path
 
 import numpy as np
 
-# The number of nodes of each XDMF mixed-topology element code in the HDF5 /topology stream.
-XDMF_NODE_COUNTS = {4: 3, 5: 4, 6: 4, 7: 5, 8: 6, 9: 8}
-# XDMF poly types store their node count in the stream.
+XDMF_NODES_PER_CELL = {4: 3, 5: 4, 6: 4, 7: 5, 8: 6, 9: 8}
 XDMF_POLY_TYPES = {1, 2, 3}
 
 
 @dataclass
 class MeshSnapshot:
-    """One snapshot in a common form, whatever format it was read from.
-
-    ``cells`` is an ``(Ncells, k)`` integer array when every cell has the same
-    number of corners, otherwise a list of per-cell index arrays. ``points`` is
-    ``(Npoints, dim)`` with ``dim`` 2 or 3. Scalar fields are 1D, vector and
-    tensor fields keep their component axis.
-    """
-
     name: str
-    time: float | None
+    time_stamp: float | None
     points: np.ndarray
     cells: object
     node_data: dict[str, np.ndarray]
@@ -45,7 +34,7 @@ class MeshSnapshot:
         return [name for name, _ in self.field_order]
 
     @property
-    def num_cells(self) -> int:
+    def number_of_cells(self) -> int:
         cells = self.cells
         return cells.shape[0] if isinstance(cells, np.ndarray) else len(cells)
 
@@ -55,23 +44,21 @@ class MeshSnapshot:
         if name in self.cell_data:
             return self.cell_data[name], "cell"
         raise KeyError(
-            f"The solution reader cannot find the field {name!r} in {self.name}"
+            f"Terminated because the field {name!r} cannot be found in the snapshot "
+            f"{self.name!r}"
         )
 
 
 @dataclass
 class SnapshotRef:
-    """A picklable reference to one snapshot that a worker process loads without parsing the index."""
-
     fmt: str
     path: str
-    time: float | None
+    time_stamp: float | None
     name: str
     payload: dict = dataclass_field(default_factory=dict)
 
 
 def _squeeze_field(values: np.ndarray) -> np.ndarray:
-    """Returns a single-column field as a 1D array and every other field unchanged."""
     values = np.asarray(values)
     if values.ndim == 2 and values.shape[1] == 1:
         return values[:, 0]
@@ -79,11 +66,9 @@ def _squeeze_field(values: np.ndarray) -> np.ndarray:
 
 
 def _pack_cells(cell_list: list[np.ndarray]) -> object:
-    """Returns an ``(Ncells, k)`` array when every cell has the same corner count, else a list."""
     if not cell_list:
         return np.empty((0, 0), dtype=np.int64)
-    widths = {len(cell) for cell in cell_list}
-    if len(widths) == 1:
+    if len({len(cell) for cell in cell_list}) == 1:
         return np.asarray(cell_list, dtype=np.int64)
     return [np.asarray(cell, dtype=np.int64) for cell in cell_list]
 
@@ -96,34 +81,35 @@ def _ordered_field_names(
     ]
 
 
-# The file name elastic-0_500000.h5 encodes the snapshot time 0.5.
-def _time_from_name(path: Path) -> float:
+def _time_stamp_from_name(path: Path) -> float:
     try:
+        # Reads the time stamp behind the last dash of the file name, with an underscore as the decimal point.
         return float(path.stem.rsplit("-", 1)[1].replace("_", "."))
     except (IndexError, ValueError):
         return float("nan")
 
 
-def _time_sort_key(path: Path):
-    time = _time_from_name(path)
-    return (1, 0.0, path.name) if time != time else (0, time, path.name)
+def _time_stamp_sort_key(path: Path):
+    time_stamp = _time_stamp_from_name(path)
+    return (1, 0.0, path.name) if math.isnan(time_stamp) else (0, time_stamp, path.name)
 
 
-# A VTKHDF file stores all steps one after the other.
 def _scan_vtkhdf(path: Path) -> tuple[str, list[SnapshotRef]]:
     import h5py
 
     with h5py.File(path, "r") as handle:
         group = handle["VTKHDF"]
         if "Steps" in group:
-            times = np.asarray(group["Steps"]["Values"]).reshape(-1)
-            count = int(group["Steps"].attrs.get("NSteps", len(times)))
+            time_stamps = np.asarray(group["Steps"]["Values"]).reshape(-1)
+            number_of_snapshots = int(
+                group["Steps"].attrs.get("NSteps", len(time_stamps))
+            )
         else:
-            times = np.array([float("nan")])
-            count = 1
+            time_stamps = np.array([float("nan")])
+            number_of_snapshots = 1
     refs = [
-        SnapshotRef("vtkhdf", str(path), float(times[i]), path.stem, {"step": i})
-        for i in range(count)
+        SnapshotRef("vtkhdf", str(path), float(time_stamps[i]), path.stem, {"step": i})
+        for i in range(number_of_snapshots)
     ]
     return path.stem, refs
 
@@ -134,44 +120,56 @@ def _load_vtkhdf_step(ref: SnapshotRef) -> MeshSnapshot:
     step = ref.payload["step"]
     with h5py.File(ref.path, "r") as handle:
         group = handle["VTKHDF"]
-        n_points = np.asarray(group["NumberOfPoints"]).reshape(-1)
-        n_cells = np.asarray(group["NumberOfCells"]).reshape(-1)
-        n_conn = np.asarray(group["NumberOfConnectivityIds"]).reshape(-1)
+        points_per_step = np.asarray(group["NumberOfPoints"]).reshape(-1)
+        cells_per_step = np.asarray(group["NumberOfCells"]).reshape(-1)
+        connectivity_ids_per_step = np.asarray(
+            group["NumberOfConnectivityIds"]
+        ).reshape(-1)
         if "Steps" in group:
             steps = group["Steps"]
             point_offsets = np.asarray(steps["PointOffsets"]).reshape(-1)
             cell_offsets = np.asarray(steps["CellOffsets"]).reshape(-1)
-            conn_offsets = np.asarray(steps["ConnectivityIdOffsets"]).reshape(-1)
+            connectivity_offsets = np.asarray(steps["ConnectivityIdOffsets"]).reshape(
+                -1
+            )
         else:
-            point_offsets = cell_offsets = conn_offsets = np.zeros(1, dtype=np.int64)
+            point_offsets = cell_offsets = connectivity_offsets = np.zeros(
+                1, dtype=np.int64
+            )
 
-        npt = int(n_points[step])
-        ncl = int(n_cells[step])
-        ncn = int(n_conn[step])
+        number_of_points = int(points_per_step[step])
+        number_of_cells = int(cells_per_step[step])
+        number_of_connectivity_ids = int(connectivity_ids_per_step[step])
         point_start = int(point_offsets[step])
         cell_start = int(cell_offsets[step])
-        conn_start = int(conn_offsets[step])
+        connectivity_start = int(connectivity_offsets[step])
 
         points = np.asarray(
-            group["Points"][point_start : point_start + npt, :], dtype=float
+            group["Points"][point_start : point_start + number_of_points, :],
+            dtype=float,
         )
 
-        # The Offsets block of every step restarts at zero, has Ncells + 1 entries and
-        # follows the blocks of the earlier steps.
-        block_start = int(np.sum(n_cells[:step] + 1))
+        # Skips the blocks of the earlier steps, each with one entry more than the step has cells.
+        block_start = int(np.sum(cells_per_step[:step] + 1))
         offsets_block = np.asarray(
-            group["Offsets"][block_start : block_start + ncl + 1]
+            group["Offsets"][block_start : block_start + number_of_cells + 1]
         )
-        connectivity = np.asarray(group["Connectivity"][conn_start : conn_start + ncn])
-        cells = _cells_from_offsets(connectivity, offsets_block, ncl)
+        connectivity = np.asarray(
+            group["Connectivity"][
+                connectivity_start : connectivity_start + number_of_connectivity_ids
+            ]
+        )
+        cells = _cells_from_offsets(connectivity, offsets_block, number_of_cells)
 
-        node_data = _read_vtkhdf_fields(group, "PointData", point_start, npt)
-        cell_data = _read_vtkhdf_fields(group, "CellData", cell_start, ncl)
+        node_data = _read_vtkhdf_fields(
+            group, "PointData", point_start, number_of_points
+        )
+        cell_data = _read_vtkhdf_fields(group, "CellData", cell_start, number_of_cells)
 
     points = _drop_trivial_z(points)
     return MeshSnapshot(
         name=ref.name,
-        time=ref.time,
+        time_stamp=ref.time_stamp,
         points=points,
         cells=cells,
         node_data=node_data,
@@ -182,34 +180,42 @@ def _load_vtkhdf_step(ref: SnapshotRef) -> MeshSnapshot:
 
 
 def _read_vtkhdf_fields(
-    group, kind: str, start: int, length: int
+    group, kind: str, start: int, number_of_rows: int
 ) -> dict[str, np.ndarray]:
     if kind not in group:
         return {}
     fields = {}
     for name, dataset in group[kind].items():
-        fields[name] = _squeeze_field(np.asarray(dataset[start : start + length, :]))
+        fields[name] = _squeeze_field(
+            np.asarray(dataset[start : start + number_of_rows, :])
+        )
     return fields
 
 
 def _cells_from_offsets(
-    connectivity: np.ndarray, offsets: np.ndarray, num_cells: int
+    connectivity: np.ndarray, offsets: np.ndarray, number_of_cells: int
 ) -> object:
-    """Returns the cells of a flat connectivity stream and its num_cells + 1 offsets."""
-    if num_cells == 0:
+    if number_of_cells == 0:
         return np.empty((0, 0), dtype=np.int64)
-    widths = np.diff(offsets)
-    if np.all(widths == widths[0]):
-        return connectivity.reshape(num_cells, int(widths[0])).astype(np.int64)
+    nodes_per_cell = np.diff(offsets)
+    if np.all(nodes_per_cell == nodes_per_cell[0]):
+        return connectivity.reshape(number_of_cells, int(nodes_per_cell[0])).astype(
+            np.int64
+        )
     return _pack_cells(
-        [connectivity[offsets[c] : offsets[c + 1]] for c in range(num_cells)]
+        [
+            connectivity[offsets[cell] : offsets[cell + 1]]
+            for cell in range(number_of_cells)
+        ]
     )
 
 
-# The temporal XDMF index of an HDF5 run inlines one grid per step.
 def _data_item_ref(index_dir: Path, text: str | None) -> tuple[Path, str]:
     if text is None:
-        raise ValueError("Missing DataItem reference")
+        raise ValueError(
+            "Terminated because a data item of the XDMF file is empty. "
+            "Give every data item a reference to an HDF5 dataset"
+        )
     location = text.strip()
     file_name, dataset = location.split(":/", 1)
     return (index_dir / file_name).resolve(), dataset
@@ -219,19 +225,21 @@ def _grid_to_payload(index_dir: Path, grid: ET.Element) -> dict:
     topology = grid.find("Topology")
     geometry = grid.find("Geometry")
     if topology is None or geometry is None:
-        raise ValueError("XDMF grid is missing Topology or Geometry")
+        raise ValueError(
+            "Terminated because a grid of the XDMF file is incomplete. "
+            "Give every grid a Topology and a Geometry element"
+        )
     topology_ref = _data_item_ref(index_dir, topology.find("DataItem").text)
-    # An XYZ geometry is one interleaved DataItem. An X_Y_Z geometry has one DataItem per axis.
     geometry_refs = [
         _data_item_ref(index_dir, di.text) for di in geometry.findall("DataItem")
     ]
     attributes = []
     for attribute in grid.findall("Attribute"):
-        center = attribute.attrib.get("Center")
-        if center not in {"Node", "Cell"}:
+        centring = attribute.attrib.get("Center")
+        if centring not in {"Node", "Cell"}:
             continue
         file_name, dataset = _data_item_ref(index_dir, attribute.find("DataItem").text)
-        attributes.append((attribute.attrib["Name"], center, str(file_name), dataset))
+        attributes.append((attribute.attrib["Name"], centring, str(file_name), dataset))
     return {
         "topology": (str(topology_ref[0]), topology_ref[1]),
         "geometry": [(str(f), d) for f, d in geometry_refs],
@@ -246,13 +254,15 @@ def _scan_xdmf(path: Path) -> tuple[str, list[SnapshotRef]]:
     refs: list[SnapshotRef] = []
     if temporal is not None:
         for grid in temporal.findall("./Grid"):
-            time_node = grid.find("Time")
-            time = None if time_node is None else float(time_node.attrib["Value"])
+            time_element = grid.find("Time")
+            time_stamp = (
+                None if time_element is None else float(time_element.attrib["Value"])
+            )
             refs.append(
                 SnapshotRef(
                     "xdmf",
                     str(path),
-                    time,
+                    time_stamp,
                     path.stem,
                     _grid_to_payload(index_dir, grid),
                 )
@@ -261,10 +271,12 @@ def _scan_xdmf(path: Path) -> tuple[str, list[SnapshotRef]]:
 
     grid = root.find(".//Grid")
     if grid is None:
-        raise ValueError(f"The solution reader cannot find a Grid element in {path}")
+        raise ValueError(
+            f"Terminated because a Grid element cannot be found in the XDMF file '{path}'"
+        )
     payload = _grid_to_payload(index_dir, grid)
     return path.stem, [
-        SnapshotRef("xdmf", str(path), _time_from_name(path), path.stem, payload)
+        SnapshotRef("xdmf", str(path), _time_stamp_from_name(path), path.stem, payload)
     ]
 
 
@@ -287,16 +299,16 @@ def _load_xdmf_step(ref: SnapshotRef) -> MeshSnapshot:
         cells = _decode_xdmf_topology(read(*payload["topology"]))
         node_data: dict[str, np.ndarray] = {}
         cell_data: dict[str, np.ndarray] = {}
-        for name, center, file_name, dataset in payload["attributes"]:
+        for name, centring, file_name, dataset in payload["attributes"]:
             values = _squeeze_field(read(file_name, dataset))
-            (node_data if center == "Node" else cell_data)[name] = values
+            (node_data if centring == "Node" else cell_data)[name] = values
     finally:
         for handle in handles.values():
             handle.close()
 
     return MeshSnapshot(
         name=ref.name,
-        time=ref.time,
+        time_stamp=ref.time_stamp,
         points=points,
         cells=cells,
         node_data=node_data,
@@ -311,11 +323,9 @@ def _decode_xdmf_topology(topology: np.ndarray) -> object:
     if flat.size == 0:
         return np.empty((0, 0), dtype=np.int64)
 
-    # The elements of a stream of one fixed-arity element type follow at a constant stride. One
-    # reshape splits such a stream.
     first = int(flat[0])
-    if first in XDMF_NODE_COUNTS:
-        stride = XDMF_NODE_COUNTS[first] + 1
+    if first in XDMF_NODES_PER_CELL:
+        stride = XDMF_NODES_PER_CELL[first] + 1
         if flat.size % stride == 0:
             block = flat.reshape(-1, stride)
             if np.all(block[:, 0] == first):
@@ -328,20 +338,23 @@ def _decode_xdmf_topology(topology: np.ndarray) -> object:
         cell_type = int(flat[index])
         index += 1
         if cell_type in XDMF_POLY_TYPES:
-            width = int(flat[index])
+            nodes_per_cell = int(flat[index])
             index += 1
-        elif cell_type in XDMF_NODE_COUNTS:
-            width = XDMF_NODE_COUNTS[cell_type]
+        elif cell_type in XDMF_NODES_PER_CELL:
+            nodes_per_cell = XDMF_NODES_PER_CELL[cell_type]
         else:
-            raise ValueError(f"Unsupported XDMF topology type {cell_type}")
-        cells.append(flat[index : index + width])
-        index += width
+            raise ValueError(
+                "Terminated because the XDMF topology contains the unsupported element "
+                f"type {cell_type}"
+            )
+        cells.append(flat[index : index + nodes_per_cell])
+        index += nodes_per_cell
     return _pack_cells(cells)
 
 
 def _scan_bare_hdf5(path: Path) -> tuple[str, list[SnapshotRef]]:
     return path.stem, [
-        SnapshotRef("h5", str(path), _time_from_name(path), path.stem, {})
+        SnapshotRef("h5", str(path), _time_stamp_from_name(path), path.stem, {})
     ]
 
 
@@ -368,7 +381,7 @@ def _load_bare_hdf5(ref: SnapshotRef) -> MeshSnapshot:
         }
     return MeshSnapshot(
         name=ref.name,
-        time=ref.time,
+        time_stamp=ref.time_stamp,
         points=points,
         cells=cells,
         node_data=node_data,
@@ -378,7 +391,6 @@ def _load_bare_hdf5(ref: SnapshotRef) -> MeshSnapshot:
     )
 
 
-# A NetCDF UGRID run writes one .nc file per step and lists the files in a .nc.series JSON index.
 def _scan_netcdf(path: Path) -> tuple[str, list[SnapshotRef]]:
     if str(path).endswith(".nc.series"):
         base = path.name[: -len(".nc.series")]
@@ -392,7 +404,7 @@ def _scan_netcdf(path: Path) -> tuple[str, list[SnapshotRef]]:
             )
         return base, refs
     return path.stem, [
-        SnapshotRef("netcdf", str(path), _time_from_name(path), path.stem, {})
+        SnapshotRef("netcdf", str(path), _time_stamp_from_name(path), path.stem, {})
     ]
 
 
@@ -430,14 +442,14 @@ def _load_netcdf(ref: SnapshotRef) -> MeshSnapshot:
         cell_dim = connectivity_variable.dimensions[0]
         node_data = _netcdf_fields(dataset, node_dim, coordinate_names)
         cell_data = _netcdf_fields(dataset, cell_dim, coordinate_names)
-        time = ref.time
+        time_stamp = ref.time_stamp
         if "time" in dataset.variables:
-            time = float(np.asarray(dataset.variables["time"][:]).reshape(-1)[0])
+            time_stamp = float(np.asarray(dataset.variables["time"][:]).reshape(-1)[0])
 
     points = _drop_trivial_z(points)
     return MeshSnapshot(
         name=ref.name,
-        time=time,
+        time_stamp=time_stamp,
         points=points,
         cells=cells,
         node_data=node_data,
@@ -451,7 +463,10 @@ def _netcdf_mesh_variable(dataset):
     for variable in dataset.variables.values():
         if getattr(variable, "cf_role", None) == "mesh_topology":
             return variable
-    raise ValueError("The NetCDF reader reads files with a mesh_topology variable only")
+    raise ValueError(
+        "Terminated because a variable with the role 'mesh_topology' cannot be found in the "
+        "NetCDF file. Pass a NetCDF file in the UGRID format"
+    )
 
 
 _COMPONENT_SUFFIX = re.compile(r"^(.*)_(\d+)$")
@@ -461,19 +476,13 @@ _COMPONENT_LONG_NAME = re.compile(r"^(.*) \(component (\d+)\)$")
 def _netcdf_fields(
     dataset, dimension: str, coordinate_names: list[str]
 ) -> dict[str, np.ndarray]:
-    """Groups the variables over ``dimension`` into scalar and vector fields.
-
-    A vector field stacks its components ``name_0``, ``name_1`` ... into one
-    ``(N, components)`` array, guided by the ``long_name`` of each variable.
-    """
     scalars: dict[str, str] = {}
     components: dict[str, dict[int, str]] = {}
     reserved = set(coordinate_names) | {"time"}
     for name, variable in dataset.variables.items():
         if variable.dimensions != (dimension,) or name in reserved:
             continue
-        # A variable named after its own dimension is a CF coordinate variable, here the
-        # dimension-scale placeholder of the plotter.
+        # Skips the coordinate variable that the plotter writes under the name of its dimension.
         if name == dimension:
             continue
         if getattr(variable, "cf_role", None) is not None:
@@ -489,7 +498,6 @@ def _netcdf_fields(
         elif long_name is not None:
             scalars[name] = name
         else:
-            # A file without long_name attributes groups components by their name suffix.
             match = _COMPONENT_SUFFIX.match(name)
             if match and match.group(1):
                 components.setdefault(match.group(1), {})[int(match.group(2))] = name
@@ -507,7 +515,6 @@ def _netcdf_fields(
     return fields
 
 
-# A .pvd collection lists one .pvtu file per step. Each .pvtu file lists one .vtu file per rank.
 def _local_tag(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
@@ -522,24 +529,26 @@ def _scan_vtu(path: Path) -> tuple[str, list[SnapshotRef]]:
             if _local_tag(element.tag) != "DataSet":
                 continue
             snapshot = directory / element.attrib["file"]
-            time = float(element.attrib.get("timestep", "nan"))
-            refs.append(SnapshotRef("vtu", str(snapshot), time, path.stem, {}))
+            time_stamp = float(element.attrib.get("timestep", "nan"))
+            refs.append(SnapshotRef("vtu", str(snapshot), time_stamp, path.stem, {}))
         refs.sort(
             key=lambda ref: (
-                math.isnan(ref.time if ref.time is not None else float("nan")),
-                ref.time or 0.0,
+                math.isnan(
+                    ref.time_stamp if ref.time_stamp is not None else float("nan")
+                ),
+                ref.time_stamp or 0.0,
             )
         )
         return path.stem, refs
     return path.stem, [
-        SnapshotRef("vtu", str(path), _time_from_name(path), path.stem, {})
+        SnapshotRef("vtu", str(path), _time_stamp_from_name(path), path.stem, {})
     ]
 
 
 def _load_vtu(ref: SnapshotRef) -> MeshSnapshot:
-    # VTK reads appended data and multi-piece grids. Without VTK, meshio reads the file.
     path = Path(ref.path)
     try:
+        # Prefers VTK because meshio reads only the first piece of a grid with several pieces.
         return _load_vtu_vtk(ref, path)
     except ImportError:
         return _load_vtu_meshio(ref, path)
@@ -574,7 +583,7 @@ def _load_vtu_vtk(ref: SnapshotRef, path: Path) -> MeshSnapshot:
     cell_data = _vtk_field_arrays(grid.GetCellData(), vtk_to_numpy)
     return MeshSnapshot(
         name=ref.name,
-        time=ref.time,
+        time_stamp=ref.time_stamp,
         points=points,
         cells=cells,
         node_data=node_data,
@@ -623,8 +632,8 @@ def _load_vtu_meshio(ref: SnapshotRef, path: Path) -> MeshSnapshot:
             import warnings
 
             warnings.warn(
-                f"meshio reads only one of the <Piece> elements of the VTU file {piece.name}. "
-                "The vtk package reads all of them",
+                f"Detected several <Piece> elements in the VTU file '{piece.name}'. "
+                "Reading only the first element. Install the vtk package to read every element",
                 stacklevel=2,
             )
         points, blocks, node_data, cell_data = _read_vtu_piece(piece)
@@ -642,7 +651,7 @@ def _load_vtu_meshio(ref: SnapshotRef, path: Path) -> MeshSnapshot:
     cell_data = {name: np.concatenate(values) for name, values in cell_acc.items()}
     return MeshSnapshot(
         name=ref.name,
-        time=ref.time,
+        time_stamp=ref.time_stamp,
         points=_drop_trivial_z(np.asarray(points, dtype=float)),
         cells=_pack_cell_blocks(cell_blocks),
         node_data={name: _squeeze_field(values) for name, values in node_data.items()},
@@ -653,7 +662,6 @@ def _load_vtu_meshio(ref: SnapshotRef, path: Path) -> MeshSnapshot:
 
 
 def _pack_cell_blocks(blocks: list[np.ndarray]) -> object:
-    """Returns the cell blocks as one array when they have one arity, else as a per-cell list."""
     blocks = [block for block in blocks if block.size]
     if not blocks:
         return np.empty((0, 0), dtype=np.int64)
@@ -686,7 +694,6 @@ def _read_vtu_piece(path: Path):
 
 
 def _drop_trivial_z(points: np.ndarray) -> np.ndarray:
-    """Drops a z column of zeros. A planar mesh stored with three columns then reads as 2D."""
     if points.ndim == 2 and points.shape[1] == 3 and np.all(points[:, 2] == 0.0):
         return points[:, :2]
     return points
@@ -717,37 +724,40 @@ def _scan_path(path: Path) -> tuple[str, list[SnapshotRef]]:
         return _scan_netcdf(path)
     if suffix in {".pvd", ".pvtu", ".vtu"}:
         return _scan_vtu(path)
-    raise ValueError(f"Unsupported input type: {path}")
+    raise ValueError(
+        f"Terminated because the type of the file '{path}' is unknown. "
+        "Pass a VTKHDF, XDMF, HDF5, NetCDF or VTU file"
+    )
 
 
-# An index file pattern per format, tried in this order during discovery.
+# Reordering the patterns would change which index a folder with several formats opens.
 INDEX_PATTERNS = ("{name}.vtkhdf", "{name}.xmf", "{name}.nc.series", "{name}.pvd")
 SNAPSHOT_PATTERNS = ("{name}-*.vtkhdf", "{name}-*.xmf", "{name}-*.nc", "{name}-*.h5")
 OUTPUT_SUBFOLDERS = ("", "volume", "face", "particle")
 
 
 class SolutionSource:
-    """A time-ordered series of snapshots, lazily loaded one frame at a time."""
-
     def __init__(
         self, name: str, refs: list[SnapshotRef], path: str | Path | None = None
     ):
         if not refs:
-            raise ValueError(f"The solution reader cannot find a snapshot of {name!r}")
+            raise ValueError(
+                f"Terminated because the snapshots of {name!r} cannot be found"
+            )
         self.name = name
         self.refs = refs
-        self.path = path  # The opened file, index or directory, for messages.
+        self.path = path
         self._cache_index: int | None = None
         self._cache_snapshot: MeshSnapshot | None = None
         self._variables: list[str] | None = None
 
     @property
-    def count(self) -> int:
+    def number_of_snapshots(self) -> int:
         return len(self.refs)
 
     @property
-    def times(self) -> list[float | None]:
-        return [ref.time for ref in self.refs]
+    def time_stamps(self) -> list[float | None]:
+        return [ref.time_stamp for ref in self.refs]
 
     def load(self, index: int) -> MeshSnapshot:
         return load_snapshot_ref(self.refs[index])
@@ -776,7 +786,6 @@ class SolutionSource:
         return names.get(self.refs[0].fmt, self.refs[0].fmt) if self.refs else "unknown"
 
     def describe(self) -> str:
-        """Returns a one-line summary of the source, the format, the snapshot count and the time span."""
         where = (
             self.path
             if self.path is not None
@@ -784,11 +793,12 @@ class SolutionSource:
         )
         finite = [
             t
-            for t in self.times
+            for t in self.time_stamps
             if t is not None and not (isinstance(t, float) and math.isnan(t))
         ]
         span = f", t = {min(finite):g} … {max(finite):g}" if finite else ""
-        return f"{where} ({self.format}, {self.count} snapshot{'' if self.count == 1 else 's'}{span})"
+        plural = "" if self.number_of_snapshots == 1 else "s"
+        return f"{where} ({self.format}, {self.number_of_snapshots} snapshot{plural}{span})"
 
     @classmethod
     def open(cls, path: str | Path) -> "SolutionSource":
@@ -796,7 +806,9 @@ class SolutionSource:
         if path.is_dir():
             return cls.open(_index_in_directory(path))
         if not path.exists():
-            raise FileNotFoundError(f"The solution reader cannot find the file {path}")
+            raise FileNotFoundError(
+                f"Terminated because the file '{path}' cannot be found"
+            )
         name, refs = _scan_path(path)
         refs = [ref for ref in refs if Path(ref.path).exists()]
         return cls(name, refs, path)
@@ -815,8 +827,10 @@ class SolutionSource:
                 refs.extend(_scan_path(snapshot)[1])
             refs.sort(
                 key=lambda ref: (
-                    math.isnan(ref.time if ref.time is not None else float("nan")),
-                    ref.time or 0.0,
+                    math.isnan(
+                        ref.time_stamp if ref.time_stamp is not None else float("nan")
+                    ),
+                    ref.time_stamp or 0.0,
                 )
             )
             return cls(name, refs, snapshots[0])
@@ -824,16 +838,12 @@ class SolutionSource:
             str(directory) for directory in _candidate_directories(directory)
         )
         raise FileNotFoundError(
-            f"The solution reader cannot find the plotter output of {name!r} in {searched}. "
-            "Run the cells that build and execute the solver first"
+            f"Terminated because the plotter output of {name!r} cannot be found in {searched}. "
+            "Build and run the solver first"
         )
 
     @classmethod
     def locate(cls, spec, directory: str | Path | None = None) -> "SolutionSource":
-        """Returns the source at the path ``spec``, or the one discovered for the solver name ``spec``.
-
-        Returns an object that is not a path, such as a SolutionSource, unchanged.
-        """
         if not isinstance(spec, (str, os.PathLike)):
             return spec
         path = Path(spec)
@@ -841,13 +851,12 @@ class SolutionSource:
             return cls.open(path)
         if path.is_absolute():
             raise FileNotFoundError(
-                f"The solution reader cannot find the file or directory {path}"
+                f"Terminated because the file or folder '{path}' cannot be found"
             )
         return cls.discover(str(spec), directory)
 
 
 def _index_in_directory(directory: Path) -> Path:
-    """Returns the index of the only solver output in a directory or its output sub-folders."""
     candidates: list[Path] = []
     for subfolder in OUTPUT_SUBFOLDERS:
         base = directory / subfolder if subfolder else directory
@@ -858,11 +867,14 @@ def _index_in_directory(directory: Path) -> Path:
         candidates.extend(sorted(_temporal_xmf_files(base)))
     if not candidates:
         raise FileNotFoundError(
-            f"The solution reader cannot find a plotter index under {directory}"
+            f"Terminated because a plotter index cannot be found below the folder '{directory}'"
         )
     if len({path.name for path in candidates}) > 1:
         listing = ", ".join(str(path) for path in candidates)
-        raise ValueError(f"Several solver outputs found; point at one of: {listing}")
+        raise ValueError(
+            f"Terminated because the folder '{directory}' contains several solver outputs. "
+            f"Pass one of them: {listing}"
+        )
     return candidates[0]
 
 
@@ -884,8 +896,7 @@ def _candidate_directories(directory: str | Path | None) -> list[Path]:
     else:
         cwd = Path(".")
         roots = [cwd, Path("output")] + sorted(cwd.glob("*.output"))
-        # The output directory can have any name. The search includes every immediate
-        # sub-directory.
+        # Searches every immediate subfolder because the output folder can have any name.
         roots += [
             child
             for child in sorted(cwd.iterdir())
@@ -915,7 +926,9 @@ def _discover_snapshots(name: str, directory: str | Path | None) -> list[Path]:
         if bare.exists():
             return [bare]
         for pattern in SNAPSHOT_PATTERNS:
-            matches = sorted(base.glob(pattern.format(name=name)), key=_time_sort_key)
+            matches = sorted(
+                base.glob(pattern.format(name=name)), key=_time_stamp_sort_key
+            )
             if matches:
                 return matches
     return []

@@ -3,45 +3,40 @@
 import os
 import sys
 
-import jinja2
-
 from .scenario import Scenario
 
 sys.path.insert(0, os.path.abspath("../equations"))
-from equations import SWE_W_Bathymetry
+from equations import SWE
 
 
 class SWESteadyVortex(Scenario):
-    """
-    Steady state vortex with varying bathimetry, from Clain & Figueiredo
-    (https://doi.org/10.1016/j.compfluid.2016.11.013, section 4.4), used
-    also in e.g. https://arxiv.org/pdf/2508.20596
+    """Reproduces the steady vortex over a varying bathymetry of Clain & Figueiredo,
+    https://doi.org/10.1016/j.compfluid.2016.11.013 (section 4.4).
     """
 
     _offset = -3.0
     _domain_size = 6.0
     _periodic_bc = False
     _dimensions = 2
-    _equation = SWE_W_Bathymetry()
+    _equation = SWE()
     _end_time = 1.0
 
-    def _initial_conditions(self, Q):
-        d = {"VARIABLE": Q}
-        return jinja2.Template("""
-    constexpr double inv_g_quarter = 1/(4*9.81); // 1/(4*g)
-    const double r = (1-x[0]*x[0]-x[1]*x[1]); // 1 - (x^2 + y^2)
+    def _state(self, variable):
+        return f"""
+    constexpr double Gravity = 9.81;
+    const double r = (1-x[0]*x[0]-x[1]*x[1]);
 
-    {{VARIABLE}}[Shortcuts::b]    = std::exp(r/2)/5;
-    {{VARIABLE}}[Shortcuts::h]    = 1 - inv_g_quarter*std::exp(2*r) - {{VARIABLE}}[Shortcuts::b];
-    {{VARIABLE}}[Shortcuts::hv+0]  =  x[1]*std::exp(r)*{{VARIABLE}}[Shortcuts::h];
-    {{VARIABLE}}[Shortcuts::hv+1]  = -x[0]*std::exp(r)*{{VARIABLE}}[Shortcuts::h];
-""").render(**d)
+    {variable}[Shortcuts::b]    = std::exp(r/2)/5;
+    {variable}[Shortcuts::h]    = 1 - 1/(4*Gravity)*std::exp(2*r) - {variable}[Shortcuts::b];
+    {variable}[Shortcuts::hv+0] =  x[1]*std::exp(r)*{variable}[Shortcuts::h];
+    {variable}[Shortcuts::hv+1] = -x[0]*std::exp(r)*{variable}[Shortcuts::h];
+"""
 
     def initial_conditions(self):
-        return self._initial_conditions("Q")
+        return self._state("Q")
 
     def boundary_conditions(self):
-        return self._initial_conditions("Qoutside")
+        return self._state("Qoutside")
 
     def analytical_solution(self):
-        return self._initial_conditions("solution")
+        return self._state("solution")

@@ -28,8 +28,14 @@ Rank:0 Info │     Average Performance  1.3147e+07 Cell/s · 1.1501e+11 DoF/s  
 """
 
 
-def run_of(nodes, time, cells=531441, dimensions=3):
-    return Run(nodes, dimensions, cells, time, cells * 8748 / time)
+def run_of(number_of_nodes, time_per_step, number_of_cells=531441, dimensions=3):
+    return Run(
+        number_of_nodes,
+        dimensions,
+        number_of_cells,
+        time_per_step,
+        number_of_cells * 8748 / time_per_step,
+    )
 
 
 RUNS = [run_of(2, 4.0), run_of(4, 2.1), run_of(8, 1.1)]
@@ -38,15 +44,15 @@ RUNS = [run_of(2, 4.0), run_of(4, 2.1), run_of(8, 1.1)]
 class PlotScalingTest(unittest.TestCase):
     def test_a_log_reports_nodes_grid_time_and_rate(self):
         run = _read_run(LOG)
-        self.assertEqual(run.nodes, 256)
+        self.assertEqual(run.number_of_nodes, 256)
         self.assertEqual(run.dimensions, 3)
-        self.assertEqual(run.cells, 531441)
+        self.assertEqual(run.number_of_cells, 531441)
         self.assertAlmostEqual(run.time_per_step, 0.0404)
         self.assertAlmostEqual(run.degrees_of_freedom_per_second, 1.1501e11)
 
     def test_a_run_on_one_node_counts(self):
         run = _read_run(LOG.replace("512 Ranks on 256 Nodes", "1 Rank on 1 Node"))
-        self.assertEqual(run.nodes, 1)
+        self.assertEqual(run.number_of_nodes, 1)
 
     def test_a_run_that_ended_early_is_left_out(self):
         self.assertIsNone(_read_run("512 Ranks on 256 Nodes\nKilled by signal 9\n"))
@@ -57,7 +63,7 @@ class PlotScalingTest(unittest.TestCase):
             runs = _read_runs([str(folder / "run-*.log")])
         self.assertEqual(len(runs), 1)
 
-    def test_the_runs_come_sorted_by_their_node_count(self):
+    def test_the_runs_come_sorted_by_their_number_of_nodes(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = pathlib.Path(directory)
             (folder / "a.log").write_text(LOG, encoding="utf-8")
@@ -66,7 +72,7 @@ class PlotScalingTest(unittest.TestCase):
                 encoding="utf-8",
             )
             runs = _read_runs([str(folder / "*.log")])
-        self.assertEqual([run.nodes for run in runs], [4, 256])
+        self.assertEqual([run.number_of_nodes for run in runs], [4, 256])
 
     def test_repetitions_give_their_median_and_the_fastest_layout_wins(self):
         def log_with(rate, threads, communication_thread):
@@ -103,7 +109,7 @@ class PlotScalingTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 _read_runs([str(folder / "*.log")])
 
-    def test_a_label_shows_the_cells_per_axis_of_the_logged_dimension(self):
+    def test_a_label_shows_the_cells_per_axis_of_the_logged_dimensions(self):
         self.assertEqual(_grid_label(run_of(2, 1.0, 729, dimensions=2)), "$27^2$")
         self.assertEqual(_grid_label(run_of(2, 1.0, 729, dimensions=3)), "$9^3$")
         self.assertEqual(_grid_label(run_of(2, 1.0, 1000, dimensions=2)), "1,000 cells")

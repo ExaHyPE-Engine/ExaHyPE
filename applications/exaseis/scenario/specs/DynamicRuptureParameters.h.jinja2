@@ -1,0 +1,43 @@
+// This file is part of the ExaHyPE2 project. For conditions of distribution and
+// use, please see the copyright notice at www.peano-framework.org
+#pragma once
+
+#include "tarch/accelerator/CompileTarget.h"
+
+namespace applications::exahype2::exaseis {
+  template <typename Shortcuts, typename Value>
+  INLINE_METHOD GPU_CALLABLE_METHOD void writeInitialStress(
+    const Value*  Q,
+    const double* x,
+    Value&        sxx,
+    Value&        syy,
+    Value&        szz,
+    Value&        sxy,
+    Value&        sxz,
+    Value&        syz
+  );
+
+  template <typename Shortcuts, typename Value>
+  INLINE_METHOD GPU_CALLABLE_METHOD Value getAdditionalShearStress(const Value* Q, const double* x);
+
+  template <typename Shortcuts, typename Value>
+  INLINE_METHOD GPU_CALLABLE_METHOD Value getCohesion(const Value* Q, const double* x);
+
+  template <typename Shortcuts, typename Value>
+  INLINE_METHOD GPU_CALLABLE_METHOD Value getForcedRuptureTime(const Value* Q, const double* x);
+
+  template <typename Shortcuts, typename Value>
+  INLINE_METHOD GPU_CALLABLE_METHOD Value getCriticalSlipDistance(const Value* Q, const double* x);
+
+  TARGET_DECLARE
+  constexpr double DynamicFrictionCoefficient = {{mu_d}};
+  constexpr double StaticFrictionCoefficient  = {{mu_s}};
+  constexpr double ForcedRuptureDuration      = {{t0_rupture}};
+  constexpr double CohesionBoxCentreY         = {{f_cy}};
+  constexpr double CohesionBoxHalfSizeY       = {{f_wy}};
+  constexpr double CohesionBoxCentreZ         = {{f_cz}};
+  constexpr double CohesionBoxHalfSizeZ       = {{f_wz}};
+  TARGET_DECLARE_END
+} // namespace applications::exahype2::exaseis
+
+#include "DynamicRuptureParameters.cpph"

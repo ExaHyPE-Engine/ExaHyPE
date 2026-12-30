@@ -1,7 +1,7 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-INLINE_METHOD peano4::RefinementRequest::RefinementControl
+INLINE_METHOD constexpr peano4::RefinementRequest::RefinementControl
 peano4::RefinementRequest::getRefinementControl() const noexcept {
   return static_cast<RefinementControl>(refinementControl);
 }

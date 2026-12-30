@@ -7,54 +7,50 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Returns the sum over the axes of the entry of point times extent to the power of the axis.
-   */
-  int getIndexWithFirstAxisFastest(const tarch::la::Vector<DIMENSIONS, int>& point, const int extent) {
+  int getIndexWithFirstAxisFastest(const tarch::la::Vector<DIMENSIONS, int>& point, const int pointsPerAxis) {
     int index  = 0;
     int factor = 1;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       index += point(axis) * factor;
-      factor *= extent;
+      factor *= pointsPerAxis;
     }
     return index;
   }
 } // namespace
 
 UNIT_TEST("A loop over a cube visits every point once in linearised order, with the first axis running fastest") {
-  GIVEN("The extents from zero to five") {
-    constexpr int SmallestExtent = 0;
-    constexpr int LargestExtent  = 5;
+  GIVEN("The cubes with zero to five points per axis") {
+    constexpr int MaxPointsPerAxis = 5;
 
-    WHEN("A loop over the cube of every extent lists the points it visits") {
-      std::vector<std::vector<tarch::la::Vector<DIMENSIONS, int>>> pointsOfExtent;
-      for (int extent = SmallestExtent; extent <= LargestExtent; extent++) {
+    WHEN("A loop over every cube lists the points it visits") {
+      std::vector<std::vector<tarch::la::Vector<DIMENSIONS, int>>> pointsOfCube;
+      for (int pointsPerAxis = 0; pointsPerAxis <= MaxPointsPerAxis; pointsPerAxis++) {
         std::vector<tarch::la::Vector<DIMENSIONS, int>> points;
-        peano4::dForEach(extent, [&points](const tarch::la::Vector<DIMENSIONS, int>& point) {
+        peano4::dForEach(pointsPerAxis, [&points](const tarch::la::Vector<DIMENSIONS, int>& point) {
           points.push_back(point);
         });
-        pointsOfExtent.push_back(points);
+        pointsOfCube.push_back(points);
       }
 
       THEN("Every loop visits the points of its cube in linearised order, one visit per point of the cube") {
-        for (int extent = SmallestExtent; extent <= LargestExtent; extent++) {
-          const auto& points = pointsOfExtent[static_cast<std::size_t>(extent - SmallestExtent)];
+        for (int pointsPerAxis = 0; pointsPerAxis <= MaxPointsPerAxis; pointsPerAxis++) {
+          const auto& points = pointsOfCube[static_cast<std::size_t>(pointsPerAxis)];
           for (std::size_t visit = 0; visit < points.size(); visit++) {
             VALIDATE_EQUALS(
-              getIndexWithFirstAxisFastest(points[visit], extent),
+              getIndexWithFirstAxisFastest(points[visit], pointsPerAxis),
               static_cast<int>(visit),
               points[visit]
             );
           }
-          VALIDATE_EQUALS(static_cast<int>(points.size()), peano4::power(extent, DIMENSIONS));
+          VALIDATE_EQUALS(static_cast<int>(points.size()), peano4::power(pointsPerAxis, DIMENSIONS));
         }
       }
     }
   }
 }
 
-UNIT_TEST("A loop over a box with one extent per axis visits every point once, also with an axis of extent one") {
-  GIVEN("The boxes of extent two plus the axis number per axis with zero or one flat axis and their sizes") {
+UNIT_TEST("A loop over a box with its own number of points per axis visits every point once, also with a flat axis") {
+  GIVEN("The boxes of two points plus the axis number per axis with zero or one flat axis and their total of points") {
     std::vector<tarch::la::Vector<DIMENSIONS, int>> boxes;
     std::vector<long>                               numberOfPointsOfBox;
     for (int flatAxis = -1; flatAxis < DIMENSIONS; flatAxis++) {
@@ -94,21 +90,21 @@ UNIT_TEST("A loop over a box with one extent per axis visits every point once, a
   }
 }
 
-UNIT_TEST("The linearised index of a point sums its entries times the extent to the power of their axis") {
-  GIVEN("The extent four") {
-    constexpr int Extent = 4;
+UNIT_TEST("The linearised index of a point sums its entries times the points per axis to the power of their axis") {
+  GIVEN("A cube with four points per axis") {
+    constexpr int PointsPerAxis = 4;
 
-    WHEN("The test linearises every point of the cube of this extent") {
+    WHEN("The test linearises every point of the cube") {
       std::vector<tarch::la::Vector<DIMENSIONS, int>> points;
       std::vector<int>                                indices;
-      peano4::dForEach(Extent, [&points, &indices](const tarch::la::Vector<DIMENSIONS, int>& point) {
+      peano4::dForEach(PointsPerAxis, [&points, &indices](const tarch::la::Vector<DIMENSIONS, int>& point) {
         points.push_back(point);
-        indices.push_back(peano4::dLinearised(point, Extent));
+        indices.push_back(peano4::dLinearised(point, PointsPerAxis));
       });
 
-      THEN("Every index equals the sum of the entries of its point times the powers of the extent") {
+      THEN("Every index equals the sum of the entries of its point times the powers of the points per axis") {
         for (std::size_t visit = 0; visit < points.size(); visit++) {
-          VALIDATE_EQUALS(indices[visit], getIndexWithFirstAxisFastest(points[visit], Extent), points[visit]);
+          VALIDATE_EQUALS(indices[visit], getIndexWithFirstAxisFastest(points[visit], PointsPerAxis), points[visit]);
         }
       }
     }
@@ -116,28 +112,32 @@ UNIT_TEST("The linearised index of a point sums its entries times the extent to 
 }
 
 UNIT_TEST("The delinearisation of the linearised index of a point returns the point") {
-  GIVEN("The extents from one to four") {
-    constexpr int SmallestExtent = 1;
-    constexpr int LargestExtent  = 4;
+  GIVEN("The cubes with one to four points per axis") {
+    constexpr int MaxPointsPerAxis = 4;
 
-    WHEN("The test linearises and delinearises every point of the cube of every extent") {
-      std::vector<int>                                extentOfVisit;
+    WHEN("The test linearises and delinearises every point of every cube") {
+      std::vector<int>                                pointsPerAxisOfVisit;
       std::vector<tarch::la::Vector<DIMENSIONS, int>> pointOfVisit;
       std::vector<int>                                indexOfVisit;
       std::vector<tarch::la::Vector<DIMENSIONS, int>> restoredPointOfVisit;
-      for (int extent = SmallestExtent; extent <= LargestExtent; extent++) {
-        peano4::dForEach(extent, [&](const tarch::la::Vector<DIMENSIONS, int>& point) {
-          const int index = peano4::dLinearised(point, extent);
-          extentOfVisit.push_back(extent);
+      for (int pointsPerAxis = 1; pointsPerAxis <= MaxPointsPerAxis; pointsPerAxis++) {
+        peano4::dForEach(pointsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& point) {
+          const int index = peano4::dLinearised(point, pointsPerAxis);
+          pointsPerAxisOfVisit.push_back(pointsPerAxis);
           pointOfVisit.push_back(point);
           indexOfVisit.push_back(index);
-          restoredPointOfVisit.push_back(peano4::dDelinearised(index, extent));
+          restoredPointOfVisit.push_back(peano4::dDelinearised(index, pointsPerAxis));
         });
       }
 
       THEN("Every restored point equals its point") {
         for (std::size_t visit = 0; visit < pointOfVisit.size(); visit++) {
-          VALIDATE_EQUALS(restoredPointOfVisit[visit], pointOfVisit[visit], extentOfVisit[visit], indexOfVisit[visit]);
+          VALIDATE_EQUALS(
+            restoredPointOfVisit[visit],
+            pointOfVisit[visit],
+            pointsPerAxisOfVisit[visit],
+            indexOfVisit[visit]
+          );
         }
       }
     }
@@ -145,15 +145,15 @@ UNIT_TEST("The delinearisation of the linearised index of a point returns the po
 }
 
 UNIT_TEST("The exclusive delinearisation enumerates the points of a face, with the entry of the fixed axis at zero") {
-  GIVEN("The extent three and the number of points of a face of the cube of this extent") {
-    constexpr int Extent        = 3;
-    constexpr int PointsPerFace = peano4::power(Extent, DIMENSIONS - 1);
+  GIVEN("Three points per axis of a cube and the points per face of the cube") {
+    constexpr int PointsPerAxis = 3;
+    constexpr int PointsPerFace = peano4::power(PointsPerAxis, DIMENSIONS - 1);
 
     WHEN("The test delinearises every index of a face with every axis as the fixed axis") {
       std::vector<std::vector<tarch::la::Vector<DIMENSIONS, int>>> pointsOfFixedAxis(DIMENSIONS);
       for (int fixedAxis = 0; fixedAxis < DIMENSIONS; fixedAxis++) {
         for (int index = 0; index < PointsPerFace; index++) {
-          pointsOfFixedAxis[fixedAxis].push_back(peano4::dDelinearisedExclusive(index, Extent, fixedAxis));
+          pointsOfFixedAxis[fixedAxis].push_back(peano4::dDelinearisedExclusive(index, PointsPerAxis, fixedAxis));
         }
       }
 
@@ -165,12 +165,12 @@ UNIT_TEST("The exclusive delinearisation enumerates the points of a face, with t
             VALIDATE_EQUALS(point(fixedAxis), 0, index, fixedAxis);
             std::vector<int> entries;
             for (int axis = 0; axis < DIMENSIONS; axis++) {
-              VALIDATE(point(axis) >= 0 and point(axis) < Extent);
+              VALIDATE(point(axis) >= 0 and point(axis) < PointsPerAxis);
               entries.push_back(point(axis));
             }
             visited.insert(entries);
           }
-          VALIDATE_EQUALS(static_cast<int>(visited.size()), PointsPerFace, fixedAxis, Extent);
+          VALIDATE_EQUALS(static_cast<int>(visited.size()), PointsPerFace, fixedAxis, PointsPerAxis);
         }
       }
     }
@@ -178,27 +178,29 @@ UNIT_TEST("The exclusive delinearisation enumerates the points of a face, with t
 }
 
 UNIT_TEST("The exclusive linearisation returns the index of a point of a face for every value of the fixed axis") {
-  GIVEN("The extent three and the number of points of a face of the cube of this extent") {
-    constexpr int Extent        = 3;
-    constexpr int PointsPerFace = peano4::power(Extent, DIMENSIONS - 1);
+  GIVEN("Three points per axis of a cube and the points per face of the cube") {
+    constexpr int PointsPerAxis = 3;
+    constexpr int PointsPerFace = peano4::power(PointsPerAxis, DIMENSIONS - 1);
 
     WHEN("The test linearises every point of a face as delinearised and with the last position on the fixed axis") {
       std::vector<std::vector<int>> indexOfPoint(DIMENSIONS);
       std::vector<std::vector<int>> indexOfPointAtTheLastPosition(DIMENSIONS);
       for (int fixedAxis = 0; fixedAxis < DIMENSIONS; fixedAxis++) {
         for (int index = 0; index < PointsPerFace; index++) {
-          auto point = peano4::dDelinearisedExclusive(index, Extent, fixedAxis);
-          indexOfPoint[fixedAxis].push_back(peano4::dLinearisedExclusive(point, Extent, fixedAxis));
-          point(fixedAxis) = Extent - 1;
-          indexOfPointAtTheLastPosition[fixedAxis].push_back(peano4::dLinearisedExclusive(point, Extent, fixedAxis));
+          auto point = peano4::dDelinearisedExclusive(index, PointsPerAxis, fixedAxis);
+          indexOfPoint[fixedAxis].push_back(peano4::dLinearisedExclusive(point, PointsPerAxis, fixedAxis));
+          point(fixedAxis) = PointsPerAxis - 1;
+          indexOfPointAtTheLastPosition[fixedAxis].push_back(
+            peano4::dLinearisedExclusive(point, PointsPerAxis, fixedAxis)
+          );
         }
       }
 
       THEN("Both linearisations return the index from which the delinearisation derived the point") {
         for (int fixedAxis = 0; fixedAxis < DIMENSIONS; fixedAxis++) {
           for (int index = 0; index < PointsPerFace; index++) {
-            VALIDATE_EQUALS(indexOfPoint[fixedAxis][index], index, fixedAxis, Extent);
-            VALIDATE_EQUALS(indexOfPointAtTheLastPosition[fixedAxis][index], index, fixedAxis, Extent);
+            VALIDATE_EQUALS(indexOfPoint[fixedAxis][index], index, fixedAxis, PointsPerAxis);
+            VALIDATE_EQUALS(indexOfPointAtTheLastPosition[fixedAxis][index], index, fixedAxis, PointsPerAxis);
           }
         }
       }

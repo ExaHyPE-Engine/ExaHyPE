@@ -7,27 +7,17 @@
 #include "tarch/instrumentation/Info.h"
 
 namespace {
-  /**
-   * Columns of the text inside the frame. The frame adds two columns on either side.
-   */
   constexpr std::size_t ReportWidth = 93;
 
-  /**
-   * Durations beyond this many days render as a fixed-width text.
-   */
   constexpr int MaxDurationDays = 999;
 
   constexpr std::string_view Separator = " · ";
 
-  struct LineBreak {
+  struct LineBreak final {
     std::size_t keptBytes{0};
     std::size_t skippedBytes{0};
   };
 
-  /**
-   * Returns the break of a line after the last separator that fits, else at the last space, else
-   * at the width. The broken line ends with the separator " ·".
-   */
   LineBreak getLineBreak(const std::string& prefix, const std::size_t indentationBytes) {
     const auto separator = prefix.rfind(Separator);
     if (separator != std::string::npos and separator > indentationBytes) {
@@ -98,12 +88,10 @@ exahype2::runner::Format::getGroupedNumber(const unsigned long value) {
   return result;
 }
 
-/**
- * Renders the two most significant units of a duration.
- */
 std::string
 exahype2::runner::Format::getDuration(const double seconds) {
-  // The clamp precedes the integer cast. A huge or infinite duration fits into long and into the field width.
+  // Clamps the duration before the integer cast, so a huge or infinite duration fits into long and into the field
+  // width.
   constexpr long SecondsPerHour = 3600L;
   constexpr long SecondsPerDay  = 24L * SecondsPerHour;
   const auto     capSeconds     = static_cast<double>((MaxDurationDays + 1) * SecondsPerDay);
@@ -129,63 +117,55 @@ exahype2::runner::Format::getDuration(const double seconds) {
   return result.str();
 }
 
-/**
- * Returns the number of UTF-8 code points. The count equals the terminal columns for the glyphs of
- * the reports but not for combining or wide characters.
- */
 std::size_t
 exahype2::runner::getDisplayWidth(const std::string& text) {
-  std::size_t columns = 0;
+  std::size_t displayWidth = 0;
   for (const unsigned char character : text) {
     if ((character & 0xC0) != 0x80) {
-      ++columns;
+      ++displayWidth;
     }
   }
-  return columns;
+  return displayWidth;
 }
 
 std::string
-exahype2::runner::truncateToDisplayWidth(const std::string& text, const std::size_t columns) {
-  std::size_t seenColumns = 0;
+exahype2::runner::truncateToDisplayWidth(const std::string& text, const std::size_t width) {
+  std::size_t column = 0;
   for (std::size_t byteIndex = 0; byteIndex < text.size(); ++byteIndex) {
     if ((static_cast<unsigned char>(text[byteIndex]) & 0xC0) != 0x80) {
-      if (seenColumns == columns) {
+      if (column == width) {
         return text.substr(0, byteIndex);
       }
-      ++seenColumns;
+      ++column;
     }
   }
   return text;
 }
 
 std::string
-exahype2::runner::padToWidth(const std::string& text, const std::size_t columns) {
-  const auto width = exahype2::runner::getDisplayWidth(text);
-  return width < columns ? text + std::string(columns - width, ' ') : text;
+exahype2::runner::padToWidth(const std::string& text, const std::size_t width) {
+  const auto displayWidth = exahype2::runner::getDisplayWidth(text);
+  return displayWidth < width ? text + std::string(width - displayWidth, ' ') : text;
 }
 
-/**
- * Breaks a line wider than columns into lines of at most columns. Every continuation starts at
- * continuationColumn if continuationColumn is less than columns and at the first column otherwise.
- */
 std::vector<std::string>
 exahype2::runner::wrapToDisplayWidth(
   const std::string& text,
-  const std::size_t  columns,
+  const std::size_t  width,
   const std::size_t  continuationColumn
 ) {
-  if (columns == 0 or exahype2::runner::getDisplayWidth(text) <= columns) {
+  if (width == 0 or exahype2::runner::getDisplayWidth(text) <= width) {
     return {text};
   }
-  const auto               continuation = std::string(continuationColumn < columns ? continuationColumn : 0, ' ');
+  const auto               continuation = std::string(continuationColumn < width ? continuationColumn : 0, ' ');
   std::vector<std::string> lines;
   auto                     remaining = text;
-  while (exahype2::runner::getDisplayWidth(remaining) > columns) {
-    const auto prefix           = exahype2::runner::truncateToDisplayWidth(remaining, columns);
+  while (exahype2::runner::getDisplayWidth(remaining) > width) {
+    const auto prefix           = exahype2::runner::truncateToDisplayWidth(remaining, width);
     const auto firstNonSpace    = remaining.find_first_not_of(' ');
     const auto indentationBytes = firstNonSpace == std::string::npos ? std::size_t{0} : firstNonSpace;
     const auto lineBreak        = getLineBreak(prefix, indentationBytes);
-    ASSERTION(lineBreak.skippedBytes > indentationBytes, text, columns);
+    ASSERTION(lineBreak.skippedBytes > indentationBytes, text, width);
     lines.push_back(remaining.substr(0, lineBreak.keptBytes));
     remaining.erase(0, lineBreak.skippedBytes);
     const auto nextNonSpace = remaining.find_first_not_of(' ');
@@ -250,9 +230,6 @@ exahype2::runner::Report::Report(const Writer& writer) :
   ASSERTION(_writer != nullptr);
 }
 
-/**
- * Writes a thin rule across the frame, or the top border if the frame is closed.
- */
 void
 exahype2::runner::Report::rule() {
   if (_lastWasRule) {
@@ -263,9 +240,6 @@ exahype2::runner::Report::rule() {
   _lastWasRule = true;
 }
 
-/**
- * Continues a broken line at its own indentation.
- */
 void
 exahype2::runner::Report::line(const std::string& text) {
   const auto firstNonSpace = text.find_first_not_of(' ');
@@ -287,9 +261,6 @@ exahype2::runner::Report::line(const std::string& text, const std::size_t contin
   _lastWasRule = false;
 }
 
-/**
- * Writes the bottom border of an open frame. The next line or rule opens a new frame.
- */
 void
 exahype2::runner::Report::close() {
   if (_open) {

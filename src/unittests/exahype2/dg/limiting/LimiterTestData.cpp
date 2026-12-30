@@ -5,29 +5,34 @@
 #include "tarch/Assertions.h"
 
 namespace {
-  const double QuadratureNodes[exahype2::dg::limiting::unittests::StubLayout::NodesPerAxis] = {
+  const double QuadraturePoints[exahype2::dg::limiting::unittests::StubLayout::NodesPerAxis] = {
     0.5 - 0.5 / std::sqrt(3.0),
     0.5 + 0.5 / std::sqrt(3.0)
   };
 
   double getBasisValue(const double x, const int node) {
     const int other = 1 - node;
-    return (x - QuadratureNodes[other]) / (QuadratureNodes[node] - QuadratureNodes[other]);
+    return (x - QuadraturePoints[other]) / (QuadraturePoints[node] - QuadraturePoints[other]);
   }
 
   /**
-   * Overwrites every entry of table and its point mirror with their mean. The generator of the
-   * projection tables does the same. The butterfly projections of the limiter require that symmetry.
+   * Makes the tables symmetric to the last bit, because the limiter reads only half of their entries.
    */
-  void averageMirrorPairs(std::vector<double>& table, const int rows, const int columns) {
-    ASSERTION(table.size() == static_cast<std::size_t>(rows) * columns, table.size(), rows, columns);
-    for (int row = 0; row < rows; row++) {
-      for (int column = 0; column < columns; column++) {
-        const std::size_t entry  = static_cast<std::size_t>(row) * columns + column;
-        const std::size_t mirror = static_cast<std::size_t>(rows - 1 - row) * columns + (columns - 1 - column);
-        const double      mean   = 0.5 * (table[entry] + table[mirror]);
-        table[entry]             = mean;
-        table[mirror]            = mean;
+  void averageMirrorPairs(std::vector<double>& table, const int numberOfRows, const int numberOfColumns) {
+    ASSERTION(
+      table.size() == static_cast<std::size_t>(numberOfRows) * numberOfColumns,
+      table.size(),
+      numberOfRows,
+      numberOfColumns
+    );
+    for (int row = 0; row < numberOfRows; row++) {
+      for (int column = 0; column < numberOfColumns; column++) {
+        const std::size_t entry = static_cast<std::size_t>(row) * numberOfColumns + column;
+        const std::size_t mirror =
+          static_cast<std::size_t>(numberOfRows - 1 - row) * numberOfColumns + (numberOfColumns - 1 - column);
+        const double mean = 0.5 * (table[entry] + table[mirror]);
+        table[entry]      = mean;
+        table[mirror]     = mean;
       }
     }
   }
@@ -37,9 +42,9 @@ exahype2::dg::limiting::unittests::SubcellProjections::SubcellProjections() {
   constexpr int NodesPerAxis    = StubLayout::NodesPerAxis;
   constexpr int SubcellsPerAxis = StubLayout::SubcellsPerAxis;
   for (int node = 0; node < NodesPerAxis; node++) {
-    quadraturePoints[static_cast<std::size_t>(node)] = QuadratureNodes[node];
-    // A node takes the value of the subcell it lies in.
-    const int subcellOfNode = static_cast<int>(QuadratureNodes[node] * SubcellsPerAxis);
+    quadraturePoints[static_cast<std::size_t>(node)] = QuadraturePoints[node];
+
+    const int subcellOfNode = static_cast<int>(QuadraturePoints[node] * SubcellsPerAxis);
     for (int subcell = 0; subcell < SubcellsPerAxis; subcell++) {
       nodesToSubcells[static_cast<std::size_t>(node) * SubcellsPerAxis + subcell] =
         getBasisValue((subcell + 0.5) / SubcellsPerAxis, node);

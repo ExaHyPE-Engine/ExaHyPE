@@ -5,7 +5,10 @@ set(KOKKOS_VERSION "5.2.2" CACHE STRING "")
 
 function(_kokkos_build_user_args out_var)
   if(NOT DEFINED PEANO_WITH_GPU_ARCH OR "${PEANO_WITH_GPU_ARCH}" STREQUAL "none")
-    message(FATAL_ERROR "PEANO_WITH_GPU_ARCH must be set to one of: sm_<cc>, gfx<arch>, spir64")
+    message(FATAL_ERROR
+      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
+      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
+    )
   endif()
 
   set(_args
@@ -38,7 +41,7 @@ function(_kokkos_build_user_args out_var)
       list(GET _CUDA_MAP ${_val_idx} _kokkos_arch)
       list(APPEND _args "-DKokkos_ARCH_${_kokkos_arch}=ON")
     else()
-      message(WARNING "Kokkos ${KOKKOS_VERSION} builds for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' without a Kokkos_ARCH_* option")
+      message(WARNING "Building Kokkos ${KOKKOS_VERSION} without a Kokkos_ARCH_* option for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'")
     endif()
 
   elseif(_w MATCHES "^gfx[0-9a-z]+$")
@@ -49,7 +52,10 @@ function(_kokkos_build_user_args out_var)
   elseif(_w STREQUAL "spir64")
     list(APPEND _args "-DKokkos_ENABLE_SYCL=ON")
   else()
-    message(FATAL_ERROR "Invalid PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Expected sm_<cc>, gfx<arch>, or spir64")
+    message(FATAL_ERROR
+      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
+      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
+    )
   endif()
 
   set(${out_var} "${_args}" PARENT_SCOPE)
@@ -77,7 +83,7 @@ endif()
 find_package(Kokkos CONFIG QUIET)
 
 if(NOT Kokkos_FOUND)
-  message(STATUS "Kokkos ${KOKKOS_VERSION} not found; fetching sources...")
+  message(STATUS "Fetching the sources of Kokkos ${KOKKOS_VERSION}")
   include(FetchContent)
   set(FETCHCONTENT_QUIET ON)
 
@@ -113,7 +119,7 @@ if(NOT Kokkos_FOUND)
     # ERROR_QUIET
   )
   if(result)
-    message(FATAL_ERROR "CMake step for Kokkos failed: ${result}")
+    message(FATAL_ERROR "Cannot configure Kokkos: ${result}")
   endif()
 
   execute_process(
@@ -123,10 +129,10 @@ if(NOT Kokkos_FOUND)
     # ERROR_QUIET
   )
   if(result)
-    message(FATAL_ERROR "Build step for Kokkos failed: ${result}")
+    message(FATAL_ERROR "Cannot build Kokkos: ${result}")
   endif()
 
-  message(STATUS "Kokkos was successfully installed at ${kokkos_INSTALL_DIR}")
+  message(STATUS "Installed Kokkos at ${kokkos_INSTALL_DIR}")
   find_package(Kokkos CONFIG REQUIRED HINTS ${kokkos_INSTALL_DIR})
 endif()
 
@@ -147,8 +153,8 @@ else()
   set(_peano_kokkos_requested "")
 endif()
 if(NOT _peano_kokkos_provided STREQUAL _peano_kokkos_requested)
-  message(FATAL_ERROR "Kokkos at ${Kokkos_DIR} builds device code for architecture '${_peano_kokkos_provided}'. "
-    "PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' needs '${_peano_kokkos_requested}'. "
+  message(FATAL_ERROR "Terminated because Kokkos at ${Kokkos_DIR} builds device code for the architecture '${_peano_kokkos_provided}' "
+    "and PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' needs '${_peano_kokkos_requested}'. "
     "Set Kokkos_DIR to a Kokkos for this architecture or remove the Kokkos installation from CMAKE_PREFIX_PATH")
 endif()
 
@@ -157,7 +163,7 @@ set(PeanoKokkos_FOUND "${Kokkos_FOUND}")
 if(TARGET PeanoOptions)
   target_link_libraries(PeanoOptions INTERFACE Kokkos::kokkos)
   target_compile_definitions(PeanoOptions INTERFACE PEANO_WITH_GPU_BACKEND_KOKKOS PEANO_WITH_GPU_BACKEND)
-  # The nvcc_wrapper script passes -Werror to the host compiler only.
+  # Turns the warnings of nvcc into errors here, because the compiler wrapper of Kokkos passes this setting only to the host compiler.
   if(Kokkos_CXX_COMPILER_ID STREQUAL "NVIDIA")
     target_compile_options(PeanoOptions INTERFACE
       $<$<COMPILE_LANGUAGE:CXX>:--expt-relaxed-constexpr>

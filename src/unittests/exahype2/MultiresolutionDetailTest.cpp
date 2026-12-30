@@ -16,12 +16,12 @@
 
 namespace {
   TARGET_DECLARE
-  constexpr int    NumberOfDOFsPerAxis   = 4;
-  constexpr int    NumberOfVolumes       = peano4::power(NumberOfDOFsPerAxis, DIMENSIONS);
-  constexpr int    NumberOfPatchUnknowns = 3;
-  constexpr int    NumberOfPatchValues   = NumberOfVolumes * NumberOfPatchUnknowns;
-  constexpr double Eps                   = 1.0e-2;
-  constexpr double CoarsenSafetyFactor   = 9.0;
+  constexpr int    VolumesPerAxis      = 4;
+  constexpr int    VolumesPerPatch     = peano4::power(VolumesPerAxis, DIMENSIONS);
+  constexpr int    NumberOfUnknowns    = 3;
+  constexpr int    ValuesPerPatch      = VolumesPerPatch * NumberOfUnknowns;
+  constexpr double Eps                 = 1.0e-2;
+  constexpr double CoarsenSafetyFactor = 9.0;
 
   template <typename Value>
   struct Density final {
@@ -39,9 +39,9 @@ namespace {
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int patch) const {
       commands[patch] = exahype2::refineOnDetail(
-        patches + static_cast<std::ptrdiff_t>(patch) * NumberOfPatchValues,
-        exahype2::getVolumeCentresInUnitInterval<NumberOfDOFsPerAxis>(),
-        NumberOfPatchUnknowns,
+        patches + static_cast<std::ptrdiff_t>(patch) * ValuesPerPatch,
+        exahype2::getVolumeCentresInUnitInterval<VolumesPerAxis>(),
+        NumberOfUnknowns,
         Eps,
         CoarsenSafetyFactor,
         Density<double>{},
@@ -56,8 +56,8 @@ namespace {
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int patch) const {
       details[patch] = exahype2::computeMultiresolutionDetail(
-        patches + static_cast<std::ptrdiff_t>(patch) * NumberOfVolumes,
-        exahype2::getVolumeCentresInUnitInterval<NumberOfDOFsPerAxis>(),
+        patches + static_cast<std::ptrdiff_t>(patch) * VolumesPerPatch,
+        exahype2::getVolumeCentresInUnitInterval<VolumesPerAxis>(),
         1,
         Density<double>{}
       );
@@ -65,8 +65,8 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  constexpr auto VolumeCentres = exahype2::getVolumeCentresInUnitInterval<NumberOfDOFsPerAxis>();
-  constexpr std::array<double, NumberOfDOFsPerAxis> LobattoNodes{0.0, 0.2763932, 0.7236068, 1.0};
+  constexpr auto VolumeCentres = exahype2::getVolumeCentresInUnitInterval<VolumesPerAxis>();
+  constexpr std::array<double, VolumesPerAxis> LobattoNodes{0.0, 0.2763932, 0.7236068, 1.0};
 
   double getValueOf(const double* const volume) { return volume[0]; }
 
@@ -75,26 +75,26 @@ namespace {
   }
 
   double getVolumeCoordinate(const int volume) {
-    return (static_cast<double>(volume) + 0.5) / static_cast<double>(NumberOfDOFsPerAxis) - 0.5;
+    return (static_cast<double>(volume) + 0.5) / static_cast<double>(VolumesPerAxis) - 0.5;
   }
 
   std::vector<double> getAsymmetricPatch() {
-    std::vector<double> patch(NumberOfVolumes);
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& counter) {
-      double value = 1.0 + std::sin(3.0 * getVolumeCoordinate(counter(0)));
+    std::vector<double> patch(VolumesPerPatch);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+      double value = 1.0 + std::sin(3.0 * getVolumeCoordinate(volume(0)));
       for (int axis = 1; axis < DIMENSIONS; axis++) {
-        value += 0.3 * std::cos(2.0 * getVolumeCoordinate(counter(axis)))
-          + 0.7 * getVolumeCoordinate(counter(0)) * getVolumeCoordinate(counter(axis));
+        value += 0.3 * std::cos(2.0 * getVolumeCoordinate(volume(axis)))
+          + 0.7 * getVolumeCoordinate(volume(0)) * getVolumeCoordinate(volume(axis));
       }
-      patch[peano4::dLinearised(counter, NumberOfDOFsPerAxis)] = value;
+      patch[peano4::dLinearised(volume, VolumesPerAxis)] = value;
     });
     return patch;
   }
 
   std::vector<double> getSmoothPatch() {
-    std::vector<double> patch(static_cast<std::size_t>(NumberOfPatchValues), 0.0);
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
-      const int index  = peano4::dLinearised(volume, NumberOfDOFsPerAxis) * NumberOfPatchUnknowns;
+    std::vector<double> patch(static_cast<std::size_t>(ValuesPerPatch), 0.0);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+      const int index  = peano4::dLinearised(volume, VolumesPerAxis) * NumberOfUnknowns;
       patch[index]     = 1.0 + 0.25 * volume(0) - 0.5 * volume(1);
       patch[index + 1] = -3.0;
       patch[index + 2] = 2.0;
@@ -104,23 +104,21 @@ namespace {
 
   std::vector<double> getPatchWithAPressureJump() {
     std::vector<double> patch = getSmoothPatch();
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
-      const int index  = peano4::dLinearised(volume, NumberOfDOFsPerAxis) * NumberOfPatchUnknowns;
-      patch[index + 2] = volume(0) < NumberOfDOFsPerAxis / 2 ? 2.0 : 20.0;
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+      const int index  = peano4::dLinearised(volume, VolumesPerAxis) * NumberOfUnknowns;
+      patch[index + 2] = volume(0) < VolumesPerAxis / 2 ? 2.0 : 20.0;
     });
     return patch;
   }
 } // namespace
 
-UNIT_TEST("The volume centres of the unit interval lie at odd multiples of half the volume width") {
+UNIT_TEST("The volume centres of the unit interval lie at odd multiples of half the volume size") {
   GIVEN("The unit interval divided into the four volumes of a patch axis") {
-    constexpr std::size_t NumberOfVolumesPerAxis = NumberOfDOFsPerAxis;
+    WHEN("The centres of the volumes are computed") {
+      static constexpr auto Centres = exahype2::getVolumeCentresInUnitInterval<VolumesPerAxis>();
 
-    WHEN("The function getVolumeCentresInUnitInterval() returns the centres of the volumes") {
-      static constexpr auto Centres = exahype2::getVolumeCentresInUnitInterval<NumberOfVolumesPerAxis>();
-
-      THEN("Every centre lies at an odd multiple of half the volume width") {
-        for (std::size_t volume = 0; volume < NumberOfVolumesPerAxis; volume++) {
+      THEN("Every centre lies at an odd multiple of half the volume size") {
+        for (std::size_t volume = 0; volume < Centres.size(); volume++) {
           VALIDATE_NUMERICAL_EQUALS(Centres[volume], getVolumeCoordinate(static_cast<int>(volume)) + 0.5, volume);
         }
       }
@@ -130,10 +128,10 @@ UNIT_TEST("The volume centres of the unit interval lie at odd multiples of half 
 
 UNIT_TEST("A constant field has zero detail in double and in single precision") {
   GIVEN("A patch of the value one in double and in single precision") {
-    const std::vector<double> patch(NumberOfVolumes, 1.0);
-    const std::vector<float>  singlePrecisionPatch(NumberOfVolumes, 1.0F);
+    const std::vector<double> patch(VolumesPerPatch, 1.0);
+    const std::vector<float>  singlePrecisionPatch(VolumesPerPatch, 1.0F);
 
-    WHEN("The function computeMultiresolutionDetail() evaluates both patches") {
+    WHEN("The detail criterion evaluates both patches") {
       const double detail                = getDetailOf(patch);
       const double singlePrecisionDetail = exahype2::computeMultiresolutionDetail(
         singlePrecisionPatch.data(),
@@ -152,16 +150,16 @@ UNIT_TEST("A constant field has zero detail in double and in single precision") 
 
 UNIT_TEST("An affine field has zero detail") {
   GIVEN("A patch whose value grows affinely along every axis") {
-    std::vector<double> patch(NumberOfVolumes);
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& counter) {
+    std::vector<double> patch(VolumesPerPatch);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
       double value = 1.0;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        value += static_cast<double>(axis + 2) * getVolumeCoordinate(counter(axis));
+        value += static_cast<double>(axis + 2) * getVolumeCoordinate(volume(axis));
       }
-      patch[peano4::dLinearised(counter, NumberOfDOFsPerAxis)] = value;
+      patch[peano4::dLinearised(volume, VolumesPerAxis)] = value;
     });
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch") {
+    WHEN("The detail criterion evaluates the patch") {
       const double detail = getDetailOf(patch);
 
       THEN("The detail is zero") { VALIDATE_NUMERICAL_EQUALS(detail, 0.0); }
@@ -169,17 +167,17 @@ UNIT_TEST("An affine field has zero detail") {
   }
 }
 
-UNIT_TEST("A jump between two halves of the patch has a detail far above the one of a ramp over the same values") {
+UNIT_TEST("A jump between two halves of the patch has a detail far above the one of a ramp along the same axis") {
   GIVEN("A patch that jumps from one to two halfway along the first axis and a ramp along the same axis") {
-    std::vector<double> step(NumberOfVolumes);
-    std::vector<double> ramp(NumberOfVolumes);
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& counter) {
-      const int linearised = peano4::dLinearised(counter, NumberOfDOFsPerAxis);
-      step[linearised]     = (counter(0) < NumberOfDOFsPerAxis / 2) ? 1.0 : 2.0;
-      ramp[linearised]     = 1.0 + getVolumeCoordinate(counter(0));
+    std::vector<double> step(VolumesPerPatch);
+    std::vector<double> ramp(VolumesPerPatch);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+      const int index = peano4::dLinearised(volume, VolumesPerAxis);
+      step[index]     = (volume(0) < VolumesPerAxis / 2) ? 1.0 : 2.0;
+      ramp[index]     = 1.0 + getVolumeCoordinate(volume(0));
     });
 
-    WHEN("The function computeMultiresolutionDetail() evaluates both patches") {
+    WHEN("The detail criterion evaluates both patches") {
       const double stepDetail = getDetailOf(step);
       const double rampDetail = getDetailOf(ramp);
 
@@ -192,7 +190,7 @@ UNIT_TEST("A jump between two halves of the patch has a detail far above the one
 }
 
 UNIT_TEST("Every reflection and axis swap of a patch yields the bitwise-identical detail for both node layouts") {
-  GIVEN("A patch without symmetry and two node layouts, the volume centres and the Lobatto nodes") {
+  GIVEN("An asymmetric patch and two node layouts, the volume centres and the Lobatto nodes") {
     const std::vector<double>   patch = getAsymmetricPatch();
     static constexpr std::array NodeLayouts{VolumeCentres, LobattoNodes};
 
@@ -200,17 +198,17 @@ UNIT_TEST("Every reflection and axis swap of a patch yields the bitwise-identica
       std::vector<double>              patchDetails;
       std::vector<std::vector<double>> reflectionDetails;
       std::vector<std::vector<double>> swapDetails;
-      std::vector<double>              transformed(NumberOfVolumes);
+      std::vector<double>              transformed(VolumesPerPatch);
       for (const auto& nodes : NodeLayouts) {
         patchDetails.push_back(exahype2::computeMultiresolutionDetail(patch.data(), nodes, 1, getValueOf));
 
         std::vector<double>& reflectionDetailsOfTheLayout = reflectionDetails.emplace_back();
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& counter) {
-            tarch::la::Vector<DIMENSIONS, int> reflected = counter;
-            reflected(axis)                              = NumberOfDOFsPerAxis - 1 - counter(axis);
-            transformed[peano4::dLinearised(counter, NumberOfDOFsPerAxis)] =
-              patch[peano4::dLinearised(reflected, NumberOfDOFsPerAxis)];
+          peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+            tarch::la::Vector<DIMENSIONS, int> reflected = volume;
+            reflected(axis)                              = VolumesPerAxis - 1 - volume(axis);
+            transformed[peano4::dLinearised(volume, VolumesPerAxis)] =
+              patch[peano4::dLinearised(reflected, VolumesPerAxis)];
           });
           reflectionDetailsOfTheLayout.push_back(
             exahype2::computeMultiresolutionDetail(transformed.data(), nodes, 1, getValueOf)
@@ -220,12 +218,12 @@ UNIT_TEST("Every reflection and axis swap of a patch yields the bitwise-identica
         std::vector<double>& swapDetailsOfTheLayout = swapDetails.emplace_back();
         for (int firstAxis = 0; firstAxis < DIMENSIONS; firstAxis++) {
           for (int secondAxis = firstAxis + 1; secondAxis < DIMENSIONS; secondAxis++) {
-            peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& counter) {
-              tarch::la::Vector<DIMENSIONS, int> swapped = counter;
-              swapped(firstAxis)                         = counter(secondAxis);
-              swapped(secondAxis)                        = counter(firstAxis);
-              transformed[peano4::dLinearised(counter, NumberOfDOFsPerAxis)] =
-                patch[peano4::dLinearised(swapped, NumberOfDOFsPerAxis)];
+            peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+              tarch::la::Vector<DIMENSIONS, int> swapped = volume;
+              swapped(firstAxis)                         = volume(secondAxis);
+              swapped(secondAxis)                        = volume(firstAxis);
+              transformed[peano4::dLinearised(volume, VolumesPerAxis)] =
+                patch[peano4::dLinearised(swapped, VolumesPerAxis)];
             });
             swapDetailsOfTheLayout.push_back(
               exahype2::computeMultiresolutionDetail(transformed.data(), nodes, 1, getValueOf)
@@ -251,23 +249,23 @@ UNIT_TEST("Every reflection and axis swap of a patch yields the bitwise-identica
 
 UNIT_TEST("A NaN or an infinite value in a patch yields an infinite detail") {
   GIVEN("A patch of the value one") {
-    std::vector<double> patch(NumberOfVolumes, 1.0);
+    std::vector<double> patch(VolumesPerPatch, 1.0);
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch") {
+    WHEN("The detail criterion evaluates the patch") {
       const double detail = getDetailOf(patch);
 
       THEN("The detail is zero") { VALIDATE_NUMERICAL_EQUALS(detail, 0.0); }
     }
 
-    WHEN("A NaN overwrites the middle volume and computeMultiresolutionDetail() evaluates the patch") {
-      patch[NumberOfVolumes / 2] = std::numeric_limits<double>::quiet_NaN();
+    WHEN("A NaN overwrites the middle volume and the detail criterion evaluates the patch") {
+      patch[VolumesPerPatch / 2] = std::numeric_limits<double>::quiet_NaN();
       const double detail        = getDetailOf(patch);
 
       THEN("The detail is infinite") { VALIDATE(std::isinf(detail)); }
     }
 
-    WHEN("An infinite value overwrites the middle volume and computeMultiresolutionDetail() evaluates the patch") {
-      patch[NumberOfVolumes / 2] = std::numeric_limits<double>::infinity();
+    WHEN("An infinite value overwrites the middle volume and the detail criterion evaluates the patch") {
+      patch[VolumesPerPatch / 2] = std::numeric_limits<double>::infinity();
       const double detail        = getDetailOf(patch);
 
       THEN("The detail is infinite") { VALIDATE(std::isinf(detail)); }
@@ -277,16 +275,16 @@ UNIT_TEST("A NaN or an infinite value in a patch yields an infinite detail") {
 
 UNIT_TEST("A field affine in the Lobatto nodes fits exactly with these nodes and misfits with the volume centres") {
   GIVEN("A patch whose value grows affinely in the Lobatto nodes along every axis") {
-    std::vector<double> patch(NumberOfVolumes, 0.0);
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& node) {
+    std::vector<double> patch(VolumesPerPatch, 0.0);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& node) {
       double value = 1.0;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         value += (2.0 + axis) * LobattoNodes[static_cast<std::size_t>(node(axis))];
       }
-      patch[peano4::dLinearised(node, NumberOfDOFsPerAxis)] = value;
+      patch[peano4::dLinearised(node, VolumesPerAxis)] = value;
     });
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch with both node layouts") {
+    WHEN("The detail criterion evaluates the patch with both node layouts") {
       const double detailAtTheLobattoNodes =
         exahype2::computeMultiresolutionDetail(patch.data(), LobattoNodes, 1, getValueOf);
       const double detailAtTheVolumeCentres = getDetailOf(patch);
@@ -299,13 +297,12 @@ UNIT_TEST("A field affine in the Lobatto nodes fits exactly with these nodes and
   }
 }
 
-UNIT_TEST("The indicator reads one unknown of an AoS patch and the other unknowns leave the detail unchanged") {
+UNIT_TEST("The indicator reads one of several unknowns per volume and the other unknowns leave the detail unchanged") {
   GIVEN("A patch whose three unknowns store a jump, an affine field and a quadratic field") {
-    constexpr int       NumberOfUnknowns = 3;
-    std::vector<double> patch(static_cast<std::size_t>(NumberOfVolumes) * NumberOfUnknowns, 0.0);
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
-      const int index  = peano4::dLinearised(volume, NumberOfDOFsPerAxis) * NumberOfUnknowns;
-      patch[index]     = volume(0) < NumberOfDOFsPerAxis / 2 ? -5.0 : 5.0;
+    std::vector<double> patch(static_cast<std::size_t>(ValuesPerPatch), 0.0);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+      const int index  = peano4::dLinearised(volume, VolumesPerAxis) * NumberOfUnknowns;
+      patch[index]     = volume(0) < VolumesPerAxis / 2 ? -5.0 : 5.0;
       patch[index + 1] = 2.0 + 0.5 * volume(0) + 0.25 * volume(1);
       patch[index + 2] = 1000.0 * volume(0) * volume(0);
     });
@@ -332,11 +329,11 @@ UNIT_TEST("The indicator reads one unknown of an AoS patch and the other unknown
   }
 }
 
-UNIT_TEST("A patch of one node has zero detail") {
+UNIT_TEST("A patch of one volume has zero detail") {
   GIVEN("A patch of the one value 42") {
     constexpr double SingleValue = 42.0;
 
-    WHEN("The function computeMultiresolutionDetail() evaluates the patch at its one volume centre") {
+    WHEN("The detail criterion evaluates the patch at its one volume centre") {
       const double detail = exahype2::computeMultiresolutionDetail(
         &SingleValue,
         exahype2::getVolumeCentresInUnitInterval<1>(),
@@ -358,7 +355,7 @@ UNIT_TEST("The command of a detail refines above eps, erases below eps over the 
     constexpr double SmallDetail        = 1.0e-4;
     constexpr double ZeroDetail         = 0.0;
 
-    WHEN("The function getRefinementCommandFromDetail() derives the command of every detail") {
+    WHEN("The detail criterion derives the command of every detail") {
       const exahype2::RefinementCommand commandAboveEps =
         exahype2::getRefinementCommandFromDetail(DetailAboveEps, Eps, CoarsenSafetyFactor);
       const exahype2::RefinementCommand commandAtEps =
@@ -384,18 +381,18 @@ UNIT_TEST("The command of a detail refines above eps, erases below eps over the 
   }
 }
 
-UNIT_TEST("The function refineOnDetail() keeps a null patch, erases an affine patch and refines a pressure jump") {
+UNIT_TEST("The detail criterion keeps a null patch, erases an affine patch and refines a pressure jump") {
   GIVEN("A null patch, a smooth patch and a patch with a pressure jump in double and in single precision") {
     const double* const       nullPatch   = nullptr;
     const std::vector<double> smoothPatch = getSmoothPatch();
     const std::vector<double> jumpPatch   = getPatchWithAPressureJump();
     const std::vector<float>  singlePrecisionPatch(jumpPatch.begin(), jumpPatch.end());
 
-    WHEN("The function refineOnDetail() evaluates every patch with the density or with the density and the pressure") {
+    WHEN("The detail criterion evaluates every patch with the density or with the density and the pressure") {
       const exahype2::RefinementCommand commandOfTheNullPatch = exahype2::refineOnDetail(
         nullPatch,
         VolumeCentres,
-        NumberOfPatchUnknowns,
+        NumberOfUnknowns,
         Eps,
         CoarsenSafetyFactor,
         Density<double>{}
@@ -403,7 +400,7 @@ UNIT_TEST("The function refineOnDetail() keeps a null patch, erases an affine pa
       const exahype2::RefinementCommand commandOfTheSmoothPatch = exahype2::refineOnDetail(
         smoothPatch.data(),
         VolumeCentres,
-        NumberOfPatchUnknowns,
+        NumberOfUnknowns,
         Eps,
         CoarsenSafetyFactor,
         Density<double>{},
@@ -412,7 +409,7 @@ UNIT_TEST("The function refineOnDetail() keeps a null patch, erases an affine pa
       const exahype2::RefinementCommand commandOfTheDensityOfTheJumpPatch = exahype2::refineOnDetail(
         jumpPatch.data(),
         VolumeCentres,
-        NumberOfPatchUnknowns,
+        NumberOfUnknowns,
         Eps,
         CoarsenSafetyFactor,
         Density<double>{}
@@ -420,7 +417,7 @@ UNIT_TEST("The function refineOnDetail() keeps a null patch, erases an affine pa
       const exahype2::RefinementCommand commandOfTheJumpPatch = exahype2::refineOnDetail(
         jumpPatch.data(),
         VolumeCentres,
-        NumberOfPatchUnknowns,
+        NumberOfUnknowns,
         Eps,
         CoarsenSafetyFactor,
         Density<double>{},
@@ -429,7 +426,7 @@ UNIT_TEST("The function refineOnDetail() keeps a null patch, erases an affine pa
       const exahype2::RefinementCommand commandOfTheSinglePrecisionPatch = exahype2::refineOnDetail(
         singlePrecisionPatch.data(),
         VolumeCentres,
-        NumberOfPatchUnknowns,
+        NumberOfUnknowns,
         Eps,
         CoarsenSafetyFactor,
         Density<float>{},
@@ -474,17 +471,17 @@ UNIT_TEST("A device kernel derives the same refinement commands from patches in 
 }
 
 UNIT_TEST("A device kernel derives the bitwise-identical detail from a patch and from its first two axes swapped") {
-  GIVEN("A patch without symmetry and the same patch with its first two axes swapped in device memory") {
+  GIVEN("An asymmetric patch and the same patch with its first two axes swapped in device memory") {
     constexpr int             NumberOfPatches = 2;
     const std::vector<double> patch           = getAsymmetricPatch();
-    std::vector<double>       patches(NumberOfPatches * NumberOfVolumes);
-    peano4::dForEach(NumberOfDOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& counter) {
-      tarch::la::Vector<DIMENSIONS, int> swapped = counter;
-      swapped(0)                                 = counter(1);
-      swapped(1)                                 = counter(0);
-      const int volume                           = peano4::dLinearised(counter, NumberOfDOFsPerAxis);
-      patches[volume]                            = patch[volume];
-      patches[NumberOfVolumes + volume]          = patch[peano4::dLinearised(swapped, NumberOfDOFsPerAxis)];
+    std::vector<double>       patches(NumberOfPatches * VolumesPerPatch);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+      tarch::la::Vector<DIMENSIONS, int> swapped = volume;
+      swapped(0)                                 = volume(1);
+      swapped(1)                                 = volume(0);
+      const int index                            = peano4::dLinearised(volume, VolumesPerAxis);
+      patches[index]                             = patch[index];
+      patches[VolumesPerPatch + index]           = patch[peano4::dLinearised(swapped, VolumesPerAxis)];
     });
     tarch::accelerator::Buffer<double> devicePatches(patches.size(), tarch::MemoryLocation::Device);
     devicePatches.setValues(patches);

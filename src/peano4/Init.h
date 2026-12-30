@@ -6,8 +6,8 @@
 
 namespace peano4 {
   void init(
-    const tarch::la::Vector<DIMENSIONS, double>& offset,
-    const tarch::la::Vector<DIMENSIONS, double>& width,
+    const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize,
     const std::bitset<DIMENSIONS>&               periodicBoundaries = 0
   );
 

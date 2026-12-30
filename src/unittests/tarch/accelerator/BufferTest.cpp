@@ -8,9 +8,9 @@
 namespace {
   constexpr std::size_t NumberOfEntries = 37;
 
-  std::vector<double> getRampOf(const std::size_t size, const double offset) {
-    std::vector<double> result(size);
-    for (std::size_t entry = 0; entry < size; entry++) {
+  std::vector<double> getRampOf(const std::size_t numberOfEntries, const double offset) {
+    std::vector<double> result(numberOfEntries);
+    for (std::size_t entry = 0; entry < numberOfEntries; entry++) {
       result[entry] = offset + static_cast<double>(entry);
     }
     return result;
@@ -188,20 +188,20 @@ UNIT_TEST("A copy between a device buffer and pinned host memory has ended when 
       AND_WHEN("A kernel doubles every device entry and the device buffer copies its entries into the pinned buffer") {
         doubleEveryEntry(device);
         device.copyToHost(values, LargeNumberOfEntries);
-        int mismatches = 0;
+        int numberOfMismatches = 0;
         for (std::size_t entry = 0; entry < LargeNumberOfEntries; entry++) {
           if (values[entry] != 2.0 * static_cast<double>(entry)) {
-            mismatches++;
+            numberOfMismatches++;
           }
         }
 
-        THEN("Every pinned entry equals twice its index") { VALIDATE_EQUALS(mismatches, 0); }
+        THEN("Every pinned entry equals twice its index") { VALIDATE_EQUALS(numberOfMismatches, 0); }
       }
     }
   }
 }
 
-UNIT_TEST("Heap and pinned buffers count host bytes and a device buffer counts device bytes in a GPU build only") {
+UNIT_TEST("Heap and pinned buffers count host bytes and a device buffer counts device bytes only in a GPU build") {
   GIVEN("A heap, a pinned and a device buffer of 37 integers each") {
     const tarch::accelerator::Buffer<int> heap(NumberOfEntries, tarch::MemoryLocation::Heap);
     const tarch::accelerator::Buffer<int> pinned(NumberOfEntries, tarch::MemoryLocation::Pinned);

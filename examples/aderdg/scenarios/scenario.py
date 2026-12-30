@@ -3,7 +3,7 @@
 
 
 class Scenario:
-    """A term hook returns ``True`` for a function the project defines, a C++ body or ``None``."""
+    """Defines the initial and boundary conditions of one scenario."""
 
     _equation = None
     _dimensions = 2
@@ -17,9 +17,6 @@ class Scenario:
 
     def boundary_conditions(self):
         return None if self._periodic_bc else True
-
-    def refinement_criterion(self):
-        return None
 
     def analytical_solution(self):
         return None

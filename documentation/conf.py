@@ -10,7 +10,6 @@ DOXYGEN_OUTPUT = DOCUMENTATION / "_build" / "doxygen"
 
 sys.path.insert(0, str(DOCUMENTATION.parent / "api"))
 
-
 project = "ExaHyPE"
 
 extensions = [

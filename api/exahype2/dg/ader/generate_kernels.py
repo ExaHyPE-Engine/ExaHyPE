@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the generator of the operator tables for the ADER-DG kernels and the subcell limiter."""
+
 from exahype2.dg.operator_tables import add_operator_tables_to_dictionary
 from exahype2.dg.operator_tables import flatten
 from exahype2.dg.operator_tables import generate_operator_tables
@@ -12,9 +14,9 @@ def generate_kernels(solver, dictionary, output):
     )
     dictionary["OPERATOR_TABLES"][1]["tables"].append(
         table(
-            "InversePicardOperator1D",
+            "InversePicardOperator",
             flatten(solver._basis.inverse_picard_operator),
-            solver._basis.InversePicardOperator1DDocumentation,
+            solver._basis.INVERSE_PICARD_OPERATOR_DOCUMENTATION,
         )
     )
     if solver.subcell_limiter_is_enabled:

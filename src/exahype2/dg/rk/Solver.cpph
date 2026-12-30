@@ -34,11 +34,11 @@ INLINE_METHOD void
 exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::reserveStageScratch(
   const peano4::CellConnectivity& cellConnectivity
 ) {
-  const auto chunks =
+  const auto numberOfScratchChunks =
     static_cast<std::size_t>(tarch::accelerator::getNumberOfScratchChunks(this->getNumberOfCells(cellConnectivity)));
-  const auto size = chunks * static_cast<std::size_t>(Stage::StateValuesPerCell);
-  if (_stageScratch.getSize() < size) {
-    _stageScratch.allocate(size);
+  const auto numberOfValues = numberOfScratchChunks * static_cast<std::size_t>(Stage::StateValuesPerCell);
+  if (_stageScratch.getSize() < numberOfValues) {
+    _stageScratch.allocate(numberOfValues);
   }
 }
 
@@ -56,11 +56,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getAlloca
   return Base::getAllocatedBytes() + _estimates.getAllocatedBytes() + _stageScratch.getAllocatedBytes();
 }
 
-/**
- * Advances every cell by the time step size that the previous time step proposed. The open of a
- * stage and the final combination add the face integrals of the stage before. Both read the
- * restricted fluxes that the ranks exchange in that stage.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -77,14 +72,14 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::performTi
   const typename Base::InterpolateHalves interpolateHalves{
     this->_faceStates.getView(),
     this->_faceFluxes.getView(),
-    DGMatrices<double>::ProlongationMatrix1D
+    DGMatrices<double>::InterpolationMatrix
   };
   const typename Base::RestrictFluxes restrictFluxes{
     cellConnectivity.onDevice(),
     this->_faceFluxes.getView(),
-    DGMatrices<double>::WeightedRestrictionMatrix1D
+    DGMatrices<double>::WeightedRestrictionMatrix
   };
-  for (int stage = 0; stage < NumberOfRungeKuttaStages; stage++) {
+  for (int stage = 0; stage < Tableau::NumberOfStages; stage++) {
     const double stageTimeStamp = this->_timeStepping.getTimeStamp() + Tableau::Nodes[stage] * timeStepSize;
     if (stage > 0) {
       this->_restrictedFluxExchange.wait();
@@ -111,9 +106,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::performTi
   this->voteOnRefinement(cellConnectivity, requests, parameters);
 }
 
-/**
- * Moves the solution through the regrid and grows the estimate pool with the slot range.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -128,33 +120,25 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   reserveStageScratch(cellConnectivity);
 }
 
-/**
- * Returns the time step size of the CFL condition of Cockburn and Shu on the scaled wave
- * speed, damped by the square of the polynomial degree.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getTimeStepSizeFromCFL() const {
   if constexpr (UsesAdaptiveTimeStepping) {
     constexpr double CockburnShuDamping = 1.0 / (2.0 * Derived::RungeKuttaOrder - 1.0);
-    constexpr double MeshDamping        = Derived::DGOrder == 0 ? 1.0 : 1.0 / (Derived::DGOrder * Derived::DGOrder);
-    return this->_timeStepping.getFactor() * CockburnShuDamping * MeshDamping
+    constexpr double OrderDamping       = Derived::DGOrder == 0 ? 1.0 : 1.0 / (Derived::DGOrder * Derived::DGOrder);
+    return this->_timeStepping.getFactor() * CockburnShuDamping * OrderDamping
       / this->_timeStepping.getMaxScaledEigenvalueOfThisStep();
   } else {
     return 0.0;
   }
 }
 
-/**
- * Returns the normalised fraction of the admissible mesh width a fixed rule advances by,
- * damped by the square of the Runge-Kutta order.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getFixedTimeStepSize() const {
-  const double maxAdmissibleMeshWidth = this->_timeStepping.getLimits().maxAdmissibleMeshWidth;
-  ASSERTION(std::isfinite(maxAdmissibleMeshWidth) and maxAdmissibleMeshWidth > 0.0, maxAdmissibleMeshWidth);
-  return this->_timeStepping.getFactor() * this->_timeStepping.getMinMeshWidth() / maxAdmissibleMeshWidth
+  const double maxAdmissibleMeshSize = this->_timeStepping.getLimits().maxAdmissibleMeshSize;
+  ASSERTION(std::isfinite(maxAdmissibleMeshSize) and maxAdmissibleMeshSize > 0.0, maxAdmissibleMeshSize);
+  return this->_timeStepping.getFactor() * this->_timeStepping.getMinMeshSize() / maxAdmissibleMeshSize
     / (Derived::RungeKuttaOrder * Derived::RungeKuttaOrder);
 }
 
@@ -164,11 +148,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::getEstima
   return _estimates;
 }
 
-/**
- * Adds the face integrals of the stage before to the estimate of every local or remote cell. Writes
- * the volume terms of the stage state into the estimate of the stage and the face states and fluxes
- * of that state into the own face halves of the cell.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -181,7 +160,7 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::openStage
 ) {
   using Tableau    = typename Stage::Tableau;
   const auto cells = this->getCells(cellConnectivity, adjacency);
-  ASSERTION(stage >= 0 and stage < NumberOfRungeKuttaStages, stage);
+  ASSERTION(stage >= 0 and stage < Tableau::NumberOfStages, stage);
   ASSERTION(
     _stageScratch.getSize()
     >= static_cast<std::size_t>(tarch::accelerator::getNumberOfScratchChunks(cells.size)) * Stage::StateValuesPerCell
@@ -197,12 +176,12 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::openStage
       this->_faceStates.getView(),
       this->_faceFluxes.getView(),
       Tableau::Matrix[stageIndex],
-      Quadrature<ComputePrecision>::QuadraturePoints1D,
-      DGMatrices<ComputePrecision>::DerivativeOperator1D,
+      Quadrature<ComputePrecision>::QuadraturePoints,
+      DGMatrices<ComputePrecision>::DerivativeOperator,
       Quadrature<ComputePrecision>::QuadratureWeightsOnFace,
       Quadrature<ComputePrecision>::InverseQuadratureWeightsInCell,
-      DGMatrices<ComputePrecision>::BasisFunctionValuesLeft1D,
-      DGMatrices<ComputePrecision>::BasisFunctionValuesRight1D,
+      DGMatrices<ComputePrecision>::BasisFunctionValuesLeft,
+      DGMatrices<ComputePrecision>::BasisFunctionValuesRight,
       stage,
       this->_timeStepping.getTimeStamp() + Tableau::Nodes[stageIndex] * timeStepSize,
       timeStepSize,
@@ -212,10 +191,6 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::openStage
   );
 }
 
-/**
- * Adds the face integrals of the last stage to its estimate and the weighted estimates to the
- * solution of every cell. Returns the wave-speed maxima of the new solution.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -238,9 +213,9 @@ exahype2::dg::rk::Solver<Derived, StoragePrecision, ComputePrecision>::combineFi
       Tableau::Weights,
       Quadrature<ComputePrecision>::QuadratureWeightsOnFace,
       Quadrature<ComputePrecision>::InverseQuadratureWeightsInCell,
-      DGMatrices<ComputePrecision>::BasisFunctionValuesLeft1D,
-      DGMatrices<ComputePrecision>::BasisFunctionValuesRight1D,
-      Quadrature<StoragePrecision>::QuadraturePoints1D,
+      DGMatrices<ComputePrecision>::BasisFunctionValuesLeft,
+      DGMatrices<ComputePrecision>::BasisFunctionValuesRight,
+      Quadrature<StoragePrecision>::QuadraturePoints,
       this->_timeStepping.getTimeStamp(),
       timeStepSize,
       parameters

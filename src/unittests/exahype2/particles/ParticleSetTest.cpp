@@ -64,11 +64,6 @@ namespace {
     }
   };
 
-  /**
-   * Raises data entry one of every particle by one and moves the particle whose first data entry
-   * is target to the position with every coordinate equal to coordinate. The functor marks and
-   * counts every particle that it moves out of its cell.
-   */
   struct MoveParticleOnDevice final {
     exahype2::particles::ParticleSetView<NumberOfData> particles{};
     peano4::CellConnectivity                           cellConnectivity{};
@@ -92,8 +87,8 @@ namespace {
   TARGET_DECLARE_END
 
   /**
-   * Returns the number of particles whose device copy has an unexpected slot or first data entry.
-   * The kernel also writes secondData and firstCoordinate into every particle on the device.
+   * Overwrites the second data entry and the first coordinate of every particle on the device as well, so a later
+   * download shows the kernel write.
    */
   int getNumberOfMismatchesOfTheDeviceCopy(
     Set&         particles,
@@ -108,14 +103,14 @@ namespace {
     tarch::accelerator::Buffer<int> expectedSlots(tarch::MemoryLocation::Device);
     expectedSlots.setValues(slotsOnHost);
     particles.upload();
-    const auto view       = particles.getView();
-    int        mismatches = 0;
+    const auto view               = particles.getView();
+    int        numberOfMismatches = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(view.numberOfParticles),
       CheckAndOverwriteParticle{view, expectedSlots.getData(), firstData, secondData, firstCoordinate},
-      tarch::accelerator::Sum<int>{mismatches}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return mismatches;
+    return numberOfMismatches;
   }
 } // namespace
 
@@ -159,8 +154,8 @@ UNIT_TEST(
   "A coordinate on or beside a face belongs to the neighbour of the face towards the lattice centre and a coordinate "
   "on the face through the centre to the cell below that face"
 ) {
-  GIVEN("Lattices of three and of four cells of width 0.25 and shifts of half the numerical zero difference") {
-    constexpr double        Width       = 0.25;
+  GIVEN("Lattices of three and of four cells of size 0.25 and shifts of half the numerical zero difference") {
+    constexpr double        CellSize    = 0.25;
     constexpr double        Band        = 0.5 * tarch::la::NUMERICAL_ZERO_DIFFERENCE;
     static constexpr int    Lattices[2] = {3, 4};
     static constexpr double Shifts[3]   = {-Band, 0.0, Band};
@@ -177,18 +172,18 @@ UNIT_TEST(
         for (int face = 0; face <= cellsPerAxis; face++) {
           const int cellTowardsTheCentre = 2 * face < cellsPerAxis ? face : face - 1;
           for (const double shift : Shifts) {
-            const double coordinate = face * Width + shift;
+            const double coordinate = face * CellSize + shift;
             lookups.push_back(
-              {exahype2::particles::getLatticeIndexOf(coordinate, 0.0, Width, cellsPerAxis),
+              {exahype2::particles::getLatticeCoordinateOf(coordinate, 0.0, CellSize, cellsPerAxis),
                cellTowardsTheCentre,
                cellsPerAxis,
                coordinate}
             );
           }
           if (2 * face != cellsPerAxis) {
-            const double mirror = (cellsPerAxis - face) * Width;
+            const double mirror = (cellsPerAxis - face) * CellSize;
             lookups.push_back(
-              {exahype2::particles::getLatticeIndexOf(mirror, 0.0, Width, cellsPerAxis),
+              {exahype2::particles::getLatticeCoordinateOf(mirror, 0.0, CellSize, cellsPerAxis),
                cellsPerAxis - 1 - cellTowardsTheCentre,
                cellsPerAxis,
                mirror}
@@ -196,9 +191,12 @@ UNIT_TEST(
           }
         }
         for (int cell = 0; cell < cellsPerAxis; cell++) {
-          const double centre = (cell + 0.5) * Width;
+          const double centre = (cell + 0.5) * CellSize;
           lookups.push_back(
-            {exahype2::particles::getLatticeIndexOf(centre, 0.0, Width, cellsPerAxis), cell, cellsPerAxis, centre}
+            {exahype2::particles::getLatticeCoordinateOf(centre, 0.0, CellSize, cellsPerAxis),
+             cell,
+             cellsPerAxis,
+             centre}
           );
         }
       }
@@ -214,25 +212,25 @@ UNIT_TEST(
 
 UNIT_TEST("A position on a face lies in the cell towards the domain centre, a position on a domain wall in its cell") {
   GIVEN("A regular grid over every rank and positions on two inner faces, on both walls and outside the domain") {
+    constexpr int                         CellsPerAxis     = peano4::power(peano4::SubdivisionFactor, Depth);
+    constexpr double                      CellSize         = 1.0 / CellsPerAxis;
     const auto&                           cellConnectivity = buildGrid();
-    const int                             cellsPerAxis     = peano4::power(peano4::SubdivisionFactor, Depth);
-    const double                          width            = 1.0 / cellsPerAxis;
-    tarch::la::Vector<DIMENSIONS, double> onLowerFace(0.5 * width);
-    onLowerFace(0) = width;
-    tarch::la::Vector<DIMENSIONS, double> onUpperFace(0.5 * width);
-    onUpperFace(0) = (cellsPerAxis - 1) * width;
-    tarch::la::Vector<DIMENSIONS, double> onWall(0.5 * width);
+    tarch::la::Vector<DIMENSIONS, double> onLowerFace(0.5 * CellSize);
+    onLowerFace(0) = CellSize;
+    tarch::la::Vector<DIMENSIONS, double> onUpperFace(0.5 * CellSize);
+    onUpperFace(0) = (CellsPerAxis - 1) * CellSize;
+    tarch::la::Vector<DIMENSIONS, double> onWall(0.5 * CellSize);
     onWall(0) = 0.0;
-    tarch::la::Vector<DIMENSIONS, double> onUpperWall(0.5 * width);
+    tarch::la::Vector<DIMENSIONS, double> onUpperWall(0.5 * CellSize);
     onUpperWall(0) = 1.0;
-    tarch::la::Vector<DIMENSIONS, double> outside(0.5 * width);
-    outside(0) = -0.5 * width;
+    tarch::la::Vector<DIMENSIONS, double> outside(0.5 * CellSize);
+    outside(0) = -0.5 * CellSize;
     tarch::la::Vector<DIMENSIONS, int> secondLattice(0);
     secondLattice(0) = 1;
     tarch::la::Vector<DIMENSIONS, int> secondLastLattice(0);
-    secondLastLattice(0) = cellsPerAxis - 2;
+    secondLastLattice(0) = CellsPerAxis - 2;
     tarch::la::Vector<DIMENSIONS, int> lastLattice(0);
-    lastLattice(0) = cellsPerAxis - 1;
+    lastLattice(0) = CellsPerAxis - 1;
 
     WHEN("The set looks up the slot of every position") {
       const int slotOnLowerFace = Set::getSlotAt(cellConnectivity, onLowerFace);
@@ -254,15 +252,15 @@ UNIT_TEST("A position on a face lies in the cell towards the domain centre, a po
 
 UNIT_TEST("A relocation moves a particle into the cell that contains its new position, on its rank or another one") {
   GIVEN("A particle inserted near the lower corner of a regular grid over every rank and a target near the upper one") {
-    const auto&                                 cellConnectivity = buildGrid();
-    const tarch::la::Vector<DIMENSIONS, double> target(0.95);
-    Set                                         particles;
+    static constexpr tarch::la::Vector<DIMENSIONS, double> Target(0.95);
+    const auto&                                            cellConnectivity = buildGrid();
+    Set                                                    particles;
     particles.insert(cellConnectivity, getCandidateAt(0.05, 0.05, 1.0));
     const int globalNumberOfInsertedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
 
     WHEN("The particle moves to the target and the set relocates it") {
       for (int index = 0; index < particles.getSize(); index++) {
-        particles.getParticle(index).setX(target);
+        particles.getParticle(index).setX(Target);
       }
       particles.relocate(cellConnectivity);
       const int globalNumberOfParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
@@ -271,7 +269,7 @@ UNIT_TEST("A relocation moves a particle into the cell that contains its new pos
         VALIDATE_EQUALS(globalNumberOfInsertedParticles, 1);
         VALIDATE_EQUALS(globalNumberOfParticles, 1);
         for (int index = 0; index < particles.getSize(); index++) {
-          VALIDATE_EQUALS(particles.getSlot(index), Set::getSlotAt(cellConnectivity, target));
+          VALIDATE_EQUALS(particles.getSlot(index), Set::getSlotAt(cellConnectivity, Target));
           VALIDATE(particles.getSlot(index) >= 0);
           VALIDATE_NUMERICAL_EQUALS(particles.getPosition(index)(0), 0.95);
           VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[0], 1.0);
@@ -284,37 +282,37 @@ UNIT_TEST("A relocation moves a particle into the cell that contains its new pos
 
 UNIT_TEST("Every rank counts the particles of all ranks after an insert or a relocation and zero after a release") {
   GIVEN("A regular grid over every rank, an empty set, three candidates and a target near the upper domain corner") {
-    const auto&         cellConnectivity = buildGrid();
-    std::vector<double> candidates;
+    static constexpr tarch::la::Vector<DIMENSIONS, double> Target(0.95);
+    const auto&                                            cellConnectivity = buildGrid();
+    std::vector<double>                                    candidates;
     for (const auto& candidate :
          {getCandidateAt(0.1, 0.1, 10.0), getCandidateAt(0.5, 0.5, 20.0), getCandidateAt(0.9, 0.9, 30.0)}) {
       candidates.insert(candidates.end(), candidate.begin(), candidate.end());
     }
-    Set                                         particles;
-    const int                                   countOfTheEmptySet = particles.getGlobalNumberOfParticles();
-    const tarch::la::Vector<DIMENSIONS, double> target(0.95);
+    Set       particles;
+    const int numberOfParticlesOfTheEmptySet = particles.getGlobalNumberOfParticles();
 
     WHEN("The set inserts the candidates, relocates them, moves them to the target, relocates them and releases them") {
       particles.insert(cellConnectivity, candidates);
-      const int countAfterTheInsert = particles.getGlobalNumberOfParticles();
+      const int numberOfParticlesAfterTheInsert = particles.getGlobalNumberOfParticles();
       particles.relocate(cellConnectivity);
-      const int countAfterTheRelocation = particles.getGlobalNumberOfParticles();
+      const int numberOfParticlesAfterTheRelocation = particles.getGlobalNumberOfParticles();
       for (int index = 0; index < particles.getSize(); index++) {
-        particles.getParticle(index).setX(target);
+        particles.getParticle(index).setX(Target);
       }
       particles.relocate(cellConnectivity);
-      const int countAfterTheMove = particles.getGlobalNumberOfParticles();
-      const int sumAfterTheMove   = peano4::unittests::getGlobalSumOf(particles.getSize());
+      const int numberOfParticlesAfterTheMove = particles.getGlobalNumberOfParticles();
+      const int sumOfTheRanksAfterTheMove     = peano4::unittests::getGlobalSumOf(particles.getSize());
       particles.release();
-      const int countAfterTheRelease = particles.getGlobalNumberOfParticles();
+      const int numberOfParticlesAfterTheRelease = particles.getGlobalNumberOfParticles();
 
       THEN("The empty set counts zero and the set counts three from the insert to the release and zero after it") {
-        VALIDATE_EQUALS(countOfTheEmptySet, 0);
-        VALIDATE_EQUALS(countAfterTheInsert, 3);
-        VALIDATE_EQUALS(countAfterTheRelocation, 3);
-        VALIDATE_EQUALS(countAfterTheMove, 3);
-        VALIDATE_EQUALS(sumAfterTheMove, 3);
-        VALIDATE_EQUALS(countAfterTheRelease, 0);
+        VALIDATE_EQUALS(numberOfParticlesOfTheEmptySet, 0);
+        VALIDATE_EQUALS(numberOfParticlesAfterTheInsert, 3);
+        VALIDATE_EQUALS(numberOfParticlesAfterTheRelocation, 3);
+        VALIDATE_EQUALS(numberOfParticlesAfterTheMove, 3);
+        VALIDATE_EQUALS(sumOfTheRanksAfterTheMove, 3);
+        VALIDATE_EQUALS(numberOfParticlesAfterTheRelease, 0);
       }
     }
   }
@@ -327,14 +325,14 @@ UNIT_TEST("An upload copies the values to the device for a kernel and a download
     particles.insert(cellConnectivity, getCandidateAt(0.5, 0.5, 3.0));
 
     WHEN("A kernel checks the uploaded copy and writes into the second data entry and the first coordinate") {
-      const int mismatches                 = getNumberOfMismatchesOfTheDeviceCopy(particles, 3.0, 7.0, 0.25);
+      const int numberOfMismatches         = getNumberOfMismatchesOfTheDeviceCopy(particles, 3.0, 7.0, 0.25);
       const int numberOfParticlesOfTheView = particles.getView().numberOfParticles;
 
       AND_WHEN("The set downloads the values") {
         particles.download();
 
         THEN("The device copy contains the slots and the data and the host values contain what the kernel wrote") {
-          VALIDATE_EQUALS(mismatches, 0);
+          VALIDATE_EQUALS(numberOfMismatches, 0);
           VALIDATE_EQUALS(numberOfParticlesOfTheView, particles.getSize());
           for (int index = 0; index < particles.getSize(); index++) {
             VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[1], 7.0);
@@ -357,9 +355,9 @@ UNIT_TEST("A value written through the host particle reaches the device copy wit
       for (int index = 0; index < particles.getSize(); index++) {
         particles.getParticle(index).setData(0, 5.0);
       }
-      const int mismatches = getNumberOfMismatchesOfTheDeviceCopy(particles, 5.0, 7.0, 0.5);
+      const int numberOfMismatches = getNumberOfMismatchesOfTheDeviceCopy(particles, 5.0, 7.0, 0.5);
 
-      THEN("The device copy stores the first data entry five") { VALIDATE_EQUALS(mismatches, 0); }
+      THEN("The device copy stores the first data entry five") { VALIDATE_EQUALS(numberOfMismatches, 0); }
     }
   }
 }
@@ -372,13 +370,13 @@ UNIT_TEST("A relocation in which every particle stays in its cell keeps the valu
     particles.relocate(cellConnectivity);
 
     WHEN("A kernel checks the device copy and writes a data entry and the set relocates, uploads and downloads") {
-      const int mismatchesOfTheDeviceCopy = getNumberOfMismatchesOfTheDeviceCopy(particles, 3.0, 7.0, 0.5);
+      const int numberOfMismatches = getNumberOfMismatchesOfTheDeviceCopy(particles, 3.0, 7.0, 0.5);
       particles.relocate(cellConnectivity);
       particles.upload();
       particles.download();
 
       THEN("The ranks together store one particle whose host values keep the data entry three and the kernel write") {
-        VALIDATE_EQUALS(mismatchesOfTheDeviceCopy, 0);
+        VALIDATE_EQUALS(numberOfMismatches, 0);
         VALIDATE_EQUALS(particles.getGlobalNumberOfParticles(), 1);
         for (int index = 0; index < particles.getSize(); index++) {
           VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[0], 3.0);
@@ -415,7 +413,7 @@ UNIT_TEST("A release frees every array of the set") {
 }
 
 UNIT_TEST("A relocation moves a particle that a kernel marked as moved out of its cell to the cell that contains it") {
-  GIVEN("Three particles over every rank and a kernel that raises data entry one of every particle by one") {
+  GIVEN("Three particles over every rank and a kernel that adds one to data entry one of every particle") {
     const auto&         cellConnectivity = buildGrid();
     std::vector<double> candidates;
     for (const auto& candidate :
@@ -443,7 +441,7 @@ UNIT_TEST("A relocation moves a particle that a kernel marked as moved out of it
       const int globalNumberOfParticles      = peano4::unittests::getGlobalSumOf(particles.getSize());
       particles.download();
 
-      THEN("The ranks keep three particles, each in the cell that contains it and with data entry one raised once") {
+      THEN("The ranks keep three particles, each in the cell that contains it and with one added to data entry one") {
         VALIDATE_EQUALS(globalNumberOfInsertedParticles, 3);
         VALIDATE_EQUALS(globalNumberOfMovedParticles, 1);
         VALIDATE_EQUALS(globalNumberOfParticles, 3);
@@ -461,11 +459,11 @@ UNIT_TEST("A relocation moves a particle that a kernel marked as moved out of it
         }
       }
 
-      AND_WHEN("The kernel raises data entry one again and moves zero particles") {
+      AND_WHEN("The kernel adds one to data entry one again and moves zero particles") {
         const int globalNumberOfMovedParticlesOfTheSecondRun = peano4::unittests::getGlobalSumOf(moveOnTheDevice(-1.0));
         particles.download();
 
-        THEN("The kernel moves zero particles and raises data entry one of every particle a second time") {
+        THEN("The kernel moves zero particles and adds one to data entry one of every particle a second time") {
           VALIDATE_EQUALS(globalNumberOfMovedParticlesOfTheSecondRun, 0);
           for (int index = 0; index < particles.getSize(); index++) {
             VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[1], particles.getData(index)[0] + 3.0, index);

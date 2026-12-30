@@ -13,11 +13,11 @@ namespace exahype2::particles {
  */
 class exahype2::particles::FileReader final {
 public:
-  void readDatFile(const std::string& filename, double scale);
+  void readDatFile(const std::string& fileName, double scale);
 
   std::list<tarch::la::Vector<DIMENSIONS, double>> getParticlesWithinVoxel(
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    const tarch::la::Vector<DIMENSIONS, double>& h,
+    const tarch::la::Vector<DIMENSIONS, double>& voxelCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& voxelSize,
     bool                                         remove
   );
 

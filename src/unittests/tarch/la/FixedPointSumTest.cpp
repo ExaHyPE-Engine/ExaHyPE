@@ -14,8 +14,7 @@ namespace {
   constexpr int Divisor       = 27;
 
   /**
-   * Returns the term index of the sum entry. The terms span 24 binary orders of magnitude and both
-   * signs. The fused multiply-adds round every term alike on the host and on a device.
+   * Rounds with fused multiply-adds, so every term has the same bits on the host and on a device.
    */
   GPU_CALLABLE_METHOD double getTermOf(const int entry, const int index) {
     const double unscaledMagnitude =
@@ -50,20 +49,21 @@ namespace {
   int getNumberOfDeviceMismatchesOf(const std::vector<std::uint64_t>& expectedOnHost) {
     tarch::accelerator::Buffer<std::uint64_t> expectedBits(tarch::MemoryLocation::Device);
     expectedBits.setValues(expectedOnHost);
-    int mismatches = 0;
+    int numberOfMismatches = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(static_cast<int>(expectedOnHost.size() / 2)),
       CountMismatch{expectedBits.getData()},
-      tarch::accelerator::Sum<int>{mismatches}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return mismatches;
+    return numberOfMismatches;
   }
 } // namespace
 
 UNIT_TEST("Every order of the terms returns the same bits") {
   GIVEN("Eight terms of mixed magnitudes and signs and three orders of them") {
-    const double values[NumberOfTerms] = {0.7, -0.3333333333333333, 1.0e-9, -0x1p-40, 0.125, 0.999, -0.5, 3.0e-17};
-    const int    permutations[3][NumberOfTerms] = {
+    static constexpr double Values[NumberOfTerms] =
+      {0.7, -0.3333333333333333, 1.0e-9, -0x1p-40, 0.125, 0.999, -0.5, 3.0e-17};
+    static constexpr int Permutations[3][NumberOfTerms] = {
       {0, 1, 2, 3, 4, 5, 6, 7},
       {7, 6, 5, 4, 3, 2, 1, 0},
       {4, 0, 6, 2, 7, 5, 1, 3},
@@ -72,10 +72,10 @@ UNIT_TEST("Every order of the terms returns the same bits") {
     WHEN("A sum adds the terms in every order") {
       std::vector<std::uint64_t>              bits;
       tarch::la::FixedPointSum<NumberOfTerms> sum;
-      for (const auto& permutation : permutations) {
+      for (const auto& permutation : Permutations) {
         sum.clear(1.0);
         for (const int index : permutation) {
-          sum.add(values[index]);
+          sum.add(Values[index]);
         }
         bits.push_back(std::bit_cast<std::uint64_t>(sum.round()));
       }
@@ -126,7 +126,7 @@ UNIT_TEST("Terms on the grid of the sum return their exact sum") {
       std::vector<std::uint64_t> sums;
       std::vector<std::uint64_t> exactSums;
       for (int entry = 0; entry < NumberOfSets; entry++) {
-        // Small integer multiples of powers of two sum exactly in any order.
+        // Picks small integer multiples of powers of two, because they sum exactly in any order.
         tarch::la::FixedPointSum<NumberOfTerms> sum;
         double                                  exactSum = 0.0;
         sum.clear(1024.0);
@@ -148,14 +148,14 @@ UNIT_TEST("Terms on the grid of the sum return their exact sum") {
   }
 }
 
-UNIT_TEST("One term returns its value and a sum without terms returns zero") {
+UNIT_TEST("One term returns its value and an empty sum returns zero") {
   GIVEN("Five values between 3e-200 and 7.5e250 in magnitude") {
-    const double values[] = {1.0, -0.1, 1.0e5 + 0x1p-30, 3.0e-200, -7.5e250};
+    static constexpr double Values[] = {1.0, -0.1, 1.0e5 + 0x1p-30, 3.0e-200, -7.5e250};
 
     WHEN("A sum adds every value on its own") {
       std::vector<std::uint64_t>              sums;
       tarch::la::FixedPointSum<NumberOfTerms> sum;
-      for (const double value : values) {
+      for (const double value : Values) {
         sum.clear(std::abs(value));
         sum.add(value);
         sums.push_back(std::bit_cast<std::uint64_t>(sum.round()));
@@ -163,7 +163,7 @@ UNIT_TEST("One term returns its value and a sum without terms returns zero") {
 
       THEN("The sum returns every value bit for bit") {
         for (std::size_t entry = 0; entry < sums.size(); entry++) {
-          VALIDATE_EQUALS(sums[entry], std::bit_cast<std::uint64_t>(values[entry]), entry);
+          VALIDATE_EQUALS(sums[entry], std::bit_cast<std::uint64_t>(Values[entry]), entry);
         }
       }
     }
@@ -188,7 +188,8 @@ UNIT_TEST("The quotient of an exact sum rounds the exact quotient to the nearest
     constexpr int NumberOfSets = 64;
 
     WHEN("A sum and a double add the terms of every set and divide by 1, 3, 9 and 27") {
-      // Integer multiples of 2^-20 below 2^24 sum exactly in a double. A double division rounds once.
+      // Compares with a double, because integer multiples of 2^-20 below 2^24 sum exactly in it and its division rounds
+      // once.
       std::vector<std::uint64_t> quotients;
       std::vector<std::uint64_t> expectedQuotients;
       for (int entry = 0; entry < NumberOfSets; entry++) {
@@ -220,11 +221,11 @@ UNIT_TEST("The quotient of an exact sum rounds the exact quotient to the nearest
       }
     }
 
-    WHEN("A sum halves 2^54 + 2, 2^54 + 6 and their negative counterpart") {
-      // The halves of 2^54 + 2 and of 2^54 + 6 lie in the middle between two doubles.
-      const double        terms[3][2] = {{0x1p54, 2.0}, {0x1p54, 6.0}, {-0x1p54, -6.0}};
-      std::vector<double> halves;
-      for (const auto& pair : terms) {
+    WHEN("A sum halves 2^54 + 2, 2^54 + 6 and -(2^54 + 6)") {
+      // Picks 2^54 + 2 and 2^54 + 6, because their halves lie in the middle between two doubles.
+      static constexpr double Terms[3][2] = {{0x1p54, 2.0}, {0x1p54, 6.0}, {-0x1p54, -6.0}};
+      std::vector<double>     halves;
+      for (const auto& pair : Terms) {
         tarch::la::FixedPointSum<2> sum;
         sum.clear(0x1p54);
         sum.add(pair[0]);
@@ -252,9 +253,9 @@ UNIT_TEST("A dispatch returns the bits of the host for every sum and quotient") 
     }
 
     WHEN("A dispatch computes every sum and quotient and counts the values that differ from the host") {
-      const int mismatches = getNumberOfDeviceMismatchesOf(hostBits);
+      const int numberOfDeviceMismatches = getNumberOfDeviceMismatchesOf(hostBits);
 
-      THEN("Every value of the dispatch has the bits of the host") { VALIDATE_EQUALS(mismatches, 0); }
+      THEN("Every value of the dispatch has the bits of the host") { VALIDATE_EQUALS(numberOfDeviceMismatches, 0); }
     }
   }
 }

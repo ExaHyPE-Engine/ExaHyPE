@@ -16,7 +16,7 @@ namespace applications::exahype2::exaskred::forcing {
     double momentumY,
     double gravity,
     double manningCoefficient,
-    double minimumWaterHeight
+    double minWaterHeight
   );
 } // namespace applications::exahype2::exaskred::forcing
 

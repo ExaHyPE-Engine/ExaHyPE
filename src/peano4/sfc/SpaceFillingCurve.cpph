@@ -4,7 +4,7 @@
 #include "tarch/Assertions.h"
 
 template <class CurveGrammar>
-INLINE_METHOD tarch::la::Vector<DIMENSIONS, int>
+INLINE_METHOD constexpr tarch::la::Vector<DIMENSIONS, int>
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::Child::getPositionWithinParent() const {
   tarch::la::Vector<DIMENSIONS, int> result;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -13,9 +13,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::Child::getPositionWithinParent() c
   return result;
 }
 
-/**
- * Returns the children of a cell in curve order for one curve state.
- */
 template <class CurveGrammar>
 INLINE_METHOD const typename peano4::sfc::SpaceFillingCurve<CurveGrammar>::ChildSequence&
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::getChildren(const int state) {
@@ -56,10 +53,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::productionsAreInSymbolOrder() {
   return true;
 }
 
-/**
- * Returns whether the turtle walk of every production stays within DIMENSIONS axes and visits every
- * child position once.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr bool
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::everyProductionTilesTheCell() {
@@ -89,16 +82,12 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::everyProductionTilesTheCell() {
   return true;
 }
 
-/**
- * Returns whether, within every production, the exit point of each child meets the entry point of
- * the next child.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr bool
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::childrenConnect() {
-  constexpr double ConnectionTolerance = 1e-9;
-  const auto       entryPoints         = getLimitPointsWithin(0);
-  const auto       exitPoints          = getLimitPointsWithin(ChildrenPerCell - 1);
+  constexpr double          ConnectionTolerance = 1e-9;
+  /*static*/ constexpr auto EntryPoints         = getLimitPointsWithin(0);
+  /*static*/ constexpr auto ExitPoints          = getLimitPointsWithin(ChildrenPerCell - 1);
   for (int state = 0; state < NumberOfStates; state++) {
     const auto& production = CurveGrammar::Productions[state];
     const auto  positions  = getPositions(state);
@@ -106,8 +95,8 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::childrenConnect() {
       const auto exitState  = static_cast<int>(production.children[child]);
       const auto entryState = static_cast<int>(production.children[child + 1]);
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        const double exitPoint  = positions[child][axis] + exitPoints[exitState][axis];
-        const double entryPoint = positions[child + 1][axis] + entryPoints[entryState][axis];
+        const double exitPoint  = positions[child][axis] + ExitPoints[exitState][axis];
+        const double entryPoint = positions[child + 1][axis] + EntryPoints[entryState][axis];
         const double difference = exitPoint > entryPoint ? exitPoint - entryPoint : entryPoint - exitPoint;
         if (difference > ConnectionTolerance) {
           return false;
@@ -118,10 +107,6 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::childrenConnect() {
   return true;
 }
 
-/**
- * Returns the child positions that the turtle steps of one production visit, shifted so that the
- * lowest position is the origin.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr std::array<
   typename peano4::sfc::SpaceFillingCurve<CurveGrammar>::Position,
@@ -147,18 +132,13 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::getPositions(const int state) {
   return positions;
 }
 
-/**
- * Returns for every state the limit point of the curve within the given child, in cell widths.
- * Child 0 yields the entry points and the last child the exit points. The loop iterates to the
- * fixed point of a contraction.
- */
 template <class CurveGrammar>
 INLINE_METHOD constexpr std::array<
   typename peano4::sfc::SpaceFillingCurve<CurveGrammar>::Point,
   peano4::sfc::SpaceFillingCurve<CurveGrammar>::NumberOfStates
 >
 peano4::sfc::SpaceFillingCurve<CurveGrammar>::getLimitPointsWithin(const int child) {
-  constexpr int                        Iterations = 64;
+  constexpr int                        NumberOfIterations = 64;
   std::array<Position, NumberOfStates> childPositions{};
   std::array<int, NumberOfStates>      childStates{};
   for (int state = 0; state < NumberOfStates; state++) {
@@ -166,7 +146,7 @@ peano4::sfc::SpaceFillingCurve<CurveGrammar>::getLimitPointsWithin(const int chi
     childStates[state]    = static_cast<int>(CurveGrammar::Productions[state].children[child]);
   }
   std::array<Point, NumberOfStates> points{};
-  for (int iteration = 0; iteration < Iterations; iteration++) {
+  for (int iteration = 0; iteration < NumberOfIterations; iteration++) {
     std::array<Point, NumberOfStates> next{};
     for (int state = 0; state < NumberOfStates; state++) {
       for (int axis = 0; axis < DIMENSIONS; axis++) {

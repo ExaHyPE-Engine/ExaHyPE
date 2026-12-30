@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the matrices that convert between two node sets and between nodes and subcells."""
+
 import math
 
 
@@ -23,18 +25,18 @@ def inverse(matrix):
         augmented[row][row + size] = 1.0
 
     for pivot_row in range(size):
-        largest_row = pivot_row
-        largest_value = math.fabs(augmented[pivot_row][pivot_row])
+        max_row = pivot_row
+        max_value = math.fabs(augmented[pivot_row][pivot_row])
         for row in range(pivot_row + 1, size):
-            if math.fabs(augmented[row][pivot_row]) > largest_value:
-                largest_row = row
-                largest_value = math.fabs(augmented[row][pivot_row])
-        augmented[largest_row], augmented[pivot_row] = (
+            if math.fabs(augmented[row][pivot_row]) > max_value:
+                max_row = row
+                max_value = math.fabs(augmented[row][pivot_row])
+        augmented[max_row], augmented[pivot_row] = (
             augmented[pivot_row],
-            augmented[largest_row],
+            augmented[max_row],
         )
         if augmented[pivot_row][pivot_row] == 0.0:
-            raise ValueError("The DG basis cannot invert a singular matrix")
+            raise ValueError("Terminated because a matrix of the DG basis is singular")
         pivot = 1.0 / augmented[pivot_row][pivot_row]
         for column in range(2 * size):
             augmented[pivot_row][column] *= pivot
@@ -55,7 +57,7 @@ def inverse(matrix):
 
 
 def lagrange_basis_values(position, nodes):
-    """Returns the values of the Lagrange basis polynomials of ``nodes`` at ``position``."""
+    """Returns the values of the Lagrange basis polynomials of a node set at a position."""
     values = []
     for node in range(len(nodes)):
         value = 1.0
@@ -67,7 +69,7 @@ def lagrange_basis_values(position, nodes):
 
 
 def quadrature_conversion(from_nodes, to_nodes):
-    """Returns the matrix that evaluates a polynomial on ``from_nodes`` at ``to_nodes``."""
+    """Returns the matrix that evaluates a polynomial of one node set at another node set."""
     size = len(from_nodes)
     result = [[0.0 for _ in range(size)] for _ in range(size)]
     for column in range(size):
@@ -77,32 +79,33 @@ def quadrature_conversion(from_nodes, to_nodes):
     return result
 
 
-def dg_to_fv(nodes, weights, subcells):
-    """Returns the matrix that averages a polynomial on ``nodes`` over ``subcells`` equal
-    intervals of the unit interval, with the quadrature ``weights`` of the nodes."""
+def dg_to_fv(nodes, weights, number_of_subcells):
+    """Returns the matrix that averages a polynomial over equal subcells of the unit interval."""
     size = len(nodes)
-    result = [[0.0 for _ in range(subcells)] for _ in range(size)]
-    width = 1.0 / float(subcells)
-    for subcell in range(subcells):
-        left = subcell * width
+    result = [[0.0 for _ in range(number_of_subcells)] for _ in range(size)]
+    subcell_size = 1.0 / float(number_of_subcells)
+    for subcell in range(number_of_subcells):
+        left = subcell * subcell_size
         for node in range(size):
-            values = lagrange_basis_values(left + width * nodes[node], nodes)
+            values = lagrange_basis_values(left + subcell_size * nodes[node], nodes)
             for row in range(size):
                 result[row][subcell] += weights[node] * values[row]
     return result
 
 
-def fv_to_dg(averaging, weights, subcells):
-    """Returns the conservation-constrained least-squares inverse of a ``dg_to_fv`` matrix."""
+def fv_to_dg(averaging, weights, number_of_subcells):
+    """Returns the conservation-constrained least-squares inverse of the subcell averaging matrix."""
     size = len(weights)
-    result = [[0.0 for _ in range(size)] for _ in range(subcells)]
+    result = [[0.0 for _ in range(size)] for _ in range(number_of_subcells)]
     system = [[0.0 for _ in range(size + 1)] for _ in range(size + 1)]
-    right_hand_side = [[0.0 for _ in range(subcells)] for _ in range(size + 1)]
-    width = 1.0 / float(subcells)
+    right_hand_side = [
+        [0.0 for _ in range(number_of_subcells)] for _ in range(size + 1)
+    ]
+    subcell_size = 1.0 / float(number_of_subcells)
 
     for row in range(size):
         for column in range(size):
-            for subcell in range(subcells):
+            for subcell in range(number_of_subcells):
                 system[column][row] += (
                     2 * averaging[row][subcell] * averaging[column][subcell]
                 )
@@ -113,12 +116,12 @@ def fv_to_dg(averaging, weights, subcells):
 
     inverted = inverse(system)
 
-    for subcell in range(subcells):
+    for subcell in range(number_of_subcells):
         for row in range(size):
             right_hand_side[row][subcell] = 2 * averaging[row][subcell]
-        right_hand_side[size][subcell] = width
+        right_hand_side[size][subcell] = subcell_size
 
-    for subcell in range(subcells):
+    for subcell in range(number_of_subcells):
         for row in range(size):
             for column in range(size + 1):
                 result[subcell][row] += (

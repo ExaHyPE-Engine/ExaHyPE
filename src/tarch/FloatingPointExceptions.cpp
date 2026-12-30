@@ -11,13 +11,18 @@
 #include <unistd.h>
 
 #if not defined(PEANO_FPE_SYMBOLISER)
-#error "A floating-point exception symboliser is required"
+#error "Expected the path of llvm-addr2line or addr2line from the CMake configuration"
 #endif
 #endif
 
 namespace {
   void terminateAfterTrapSetupFailure(const char* const file, const int line) noexcept {
-    std::fprintf(stderr, "Fatal floating-point exception trap setup failure in (%s:%d)\n", file, line);
+    std::fprintf(
+      stderr,
+      "Terminated because the floating-point exception traps at %s:%d cannot be set up\n",
+      file,
+      line
+    );
     std::fflush(stderr);
     tarch::mpi::abort(EXIT_FAILURE);
   }
@@ -106,35 +111,35 @@ namespace {
   }
 
   struct FloatingPointEvent final {
-    tarch::FloatingPointExceptions::ExceptionMask exceptions;
-    std::uintptr_t                                instructionAddress;
-    std::uintptr_t                                stackPointer;
-    std::uintptr_t                                framePointer;
-    std::uintptr_t                                stackReturnAddress;
+    tarch::FloatingPointExceptions::ExceptionMask exceptions{0};
+    std::uintptr_t                                instructionAddress{0};
+    std::uintptr_t                                stackPointer{0};
+    std::uintptr_t                                framePointer{0};
+    std::uintptr_t                                stackReturnAddress{0};
   };
 
   struct ProcessMapping final {
-    std::uintptr_t mappingStart;
-    std::uintptr_t mappingEnd;
-    std::uintptr_t fileOffset;
-    std::string    objectFile;
-    bool           readable;
-    bool           executable;
+    std::uintptr_t mappingStart{0};
+    std::uintptr_t mappingEnd{0};
+    std::uintptr_t fileOffset{0};
+    std::string    objectFile{};
+    bool           readable{false};
+    bool           executable{false};
   };
 
   struct SymbolisedLocation final {
-    std::string sourceFile;
-    int         sourceLine = 0;
-    std::string functionName;
-    std::string additionalFrames;
+    std::string sourceFile{};
+    int         sourceLine{0};
+    std::string functionName{};
+    std::string additionalFrames{};
   };
 
   struct CodeLocation final {
-    std::string instruction;
-    std::string sourceFile;
-    int         sourceLine = 0;
-    std::string functionName;
-    std::string additionalFrames;
+    std::string instruction{};
+    std::string sourceFile{};
+    int         sourceLine{0};
+    std::string functionName{};
+    std::string additionalFrames{};
   };
 
   std::once_flag                  floatingPointSignalHandlerInstallation;
@@ -144,9 +149,9 @@ namespace {
   volatile std::sig_atomic_t      signalHandlerProcessId        = -1;
   thread_local FloatingPointEvent trappedEvent{};
 
-  void writeSignalMessage(const char* const message, const std::size_t numberOfBytes) noexcept {
-    const auto numberOfBytesWritten = write(STDERR_FILENO, message, numberOfBytes);
-    static_cast<void>(numberOfBytesWritten);
+  void writeSignalMessage(const char* const message, const std::size_t bytes) noexcept {
+    const auto writtenBytes = write(STDERR_FILENO, message, bytes);
+    static_cast<void>(writtenBytes);
   }
 
   std::uintptr_t getInstructionAddress(const void* const context) noexcept {
@@ -207,7 +212,7 @@ namespace {
     return value;
   }
 
-  std::string quoteForShell(std::string value) {
+  std::string quoteForShell(const std::string& value) {
     std::string result = "'";
     for (const char character : value) {
       if (character == '\'') {
@@ -399,10 +404,10 @@ namespace {
   }
 
   std::vector<std::uintptr_t> collectCallerAddresses(const FloatingPointEvent& event) {
-    constexpr std::size_t MaximumNumberOfCallers = 16;
+    constexpr std::size_t MaxNumberOfCallers = 16;
 
     std::vector<std::uintptr_t> callers;
-    callers.reserve(MaximumNumberOfCallers);
+    callers.reserve(MaxNumberOfCallers);
 
     ProcessMapping faultMapping{};
     if (findProcessMapping(event.instructionAddress, faultMapping) and faultMapping.objectFile.empty()) {
@@ -421,7 +426,7 @@ namespace {
     }
 
     auto framePointer = event.framePointer;
-    while (callers.size() < MaximumNumberOfCallers and containsReadableWords(stackMapping, framePointer, 2)) {
+    while (callers.size() < MaxNumberOfCallers and containsReadableWords(stackMapping, framePointer, 2)) {
       const auto* const frame         = reinterpret_cast<const std::uintptr_t*>(framePointer);
       const auto        nextFrame     = frame[0];
       const auto        returnAddress = frame[1];
@@ -471,11 +476,11 @@ namespace {
     const auto faultLocation = describeCodeLocation(event.instructionAddress);
 
     std::ostringstream report;
-    report << "Fatal floating-point exception";
+    report << "Terminated because a floating-point exception occurred";
     if (not faultLocation.sourceFile.empty()) {
-      report << " in (" << faultLocation.sourceFile << ":" << faultLocation.sourceLine << ")";
+      report << " at " << faultLocation.sourceFile << ":" << faultLocation.sourceLine;
     }
-    report << "\nException=" << toString(event.exceptions) << "\nFault=" << faultLocation.instruction;
+    report << ".\nException=" << toString(event.exceptions) << "\nFault=" << faultLocation.instruction;
     if (not faultLocation.sourceFile.empty()) {
       report << " [" << faultLocation.sourceFile << ":" << faultLocation.sourceLine << "]";
     }
@@ -512,7 +517,8 @@ namespace {
     try {
       reportFloatingPointEvent(trappedEvent);
     } catch (...) {
-      static constexpr char FailureMessage[] = "Fatal floating-point exception reporting failure\n";
+      static constexpr char FailureMessage[] =
+        "Terminated because a floating-point exception occurred. The report of the exception failed\n";
       writeSignalMessage(FailureMessage, sizeof(FailureMessage) - 1);
     }
     tarch::mpi::abort(128 + SIGFPE);
@@ -616,7 +622,8 @@ namespace {
     }
 
     if (getpid() != signalHandlerProcessId) {
-      static constexpr char ForkedProcessMessage[] = "Fatal floating-point exception in a forked process\n";
+      static constexpr char ForkedProcessMessage[] =
+        "Terminated because a floating-point exception occurred in a forked process\n";
       writeSignalMessage(ForkedProcessMessage, sizeof(ForkedProcessMessage) - 1);
       std::_Exit(128 + SIGFPE);
     }
@@ -631,14 +638,15 @@ namespace {
       .stackReturnAddress = stackPointer == 0 ? 0 : *reinterpret_cast<const std::uintptr_t*>(stackPointer),
     };
     if (not maskExceptionTrapsInSignalContext(signalContext)) {
-      static constexpr char ContextFailureMessage[] = "Fatal floating-point exception context failure\n";
+      static constexpr char ContextFailureMessage[] =
+        "Terminated because a floating-point exception occurred. The signal handler cannot access the floating-point "
+        "registers\n";
       writeSignalMessage(ContextFailureMessage, sizeof(ContextFailureMessage) - 1);
       std::_Exit(128 + SIGFPE);
     }
     armedExceptions = tarch::FloatingPointExceptions::None;
 
-    // The handler does async-signal-safe work only. The report follows in
-    // terminateAfterFloatingPointSignal().
+    // Redirects the return of the handler to the report, because a signal handler may do only async-signal-safe work.
     auto* const          machineContext    = static_cast<ucontext_t*>(signalContext);
     const std::uintptr_t entryStackPointer = (stackPointer & ~std::uintptr_t{15}) - sizeof(std::uintptr_t);
 #if defined(__x86_64__)

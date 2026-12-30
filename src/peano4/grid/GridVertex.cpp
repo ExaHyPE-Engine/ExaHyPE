@@ -4,11 +4,11 @@
 
 static_assert(
   std::is_standard_layout_v<peano4::grid::GridVertex>,
-  "The ranks exchange standard-layout grid vertices only"
+  "Expected standard-layout grid vertices for the exchange between ranks"
 );
 static_assert(
   std::is_trivially_copyable_v<peano4::grid::GridVertex>,
-  "The ranks exchange trivially copyable grid vertices only"
+  "Expected trivially copyable grid vertices for the exchange between ranks"
 );
 
 std::ostream&

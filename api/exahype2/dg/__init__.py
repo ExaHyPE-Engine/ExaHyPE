@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the discontinuous Galerkin solver families with their bases and subcell limiter."""
+
 import importlib
 
 from .basis import GaussLegendreBasis as GaussLegendre
@@ -20,4 +22,7 @@ def __getattr__(name):
         globals()[name] = value
         return value
 
-    raise AttributeError(f"The module {__name__!r} cannot find the attribute {name!r}")
+    raise AttributeError(
+        f"Terminated because the attribute {name!r} of the module {__name__!r} cannot be found. "
+        f"Choose one of {', '.join(__all__)}"
+    )

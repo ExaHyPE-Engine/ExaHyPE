@@ -1,9 +1,11 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the README of a generated project with the papers to cite."""
+
 import sys
 
 _HEADER = """
-# Readme of a Peano 4 project
+# README of an ExaHyPE Project
 
 This experiment relies on Peano 4.
 If you publish results obtained with this source code, we would appreciate
@@ -14,7 +16,7 @@ http://www.peano-framework.org/
 and cite the appropriate papers from below.
 
 
-## Peano 4 ##
+## Peano 4
 
 Peano's core ideas, algorithms and (usage) vision are best discussed in the
 TOMS paper below. The TOMS paper describes the third generation of Peano.
@@ -69,10 +71,9 @@ paper for previous Peano code generations (generation 2).
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
-## ExaHyPE 2
+## ExaHyPE
 
-ExaHyPE 2 is the second-generation ExaHyPE engine built on Peano 4. Please cite
-the ExaHyPE release paper:
+ExaHyPE is built on Peano 4. Please cite the ExaHyPE release paper:
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
        @article{Reinarz:2020:ExaHyPE,
@@ -90,16 +91,16 @@ the ExaHyPE release paper:
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
-## Particle handling
+## Particle Handling
 
 Peano associates particles with vertices of a dual spacetree and moves them
-between mesh levels as their position or search radius changes. The algorithm is
+between grid levels as their position or search radius changes. The algorithm is
 described by T. Weinzierl et al., *Two particle-in-grid realisations on
 spacetrees*, Parallel Computing 52 (2016), 42-64,
 https://doi.org/10.1016/j.parco.2015.12.007.
 
 
-## MPI parallelisation
+## MPI Parallelisation
 
 Peano's distributed memory parallelisation is based upon plain space-filling
 curves which are used first to split the cells among the ranks, and, after
@@ -122,7 +123,7 @@ publication:
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
-## OpenMP parallelisation
+## OpenMP Parallelisation
 
 Peano 4 uses a wrapper around OpenMP to obtain a high task efficiency.
 The wrapper can be read as user-level threading implemented on top of OpenMP's
@@ -144,7 +145,7 @@ and the tasking adds flexibility and scalability on top.
 
 _SUBCELL_LIMITER = """
 
-## A-posteriori subcell limiting
+## A Posteriori Subcell Limiting
 
 The ADER-DG solver of this project recomputes troubled cells on a finite-volume
 subgrid. The limiter follows
@@ -183,7 +184,7 @@ class Readme:
         self.cites_subcell_limiter = False
 
     def generate(self, directory):
-        with open(directory + "/README.md", "w", encoding="utf-8") as readme:
+        with open(f"{directory}/README.md", "w", encoding="utf-8") as readme:
             readme.write(_HEADER)
             if self.cites_subcell_limiter:
                 readme.write(_SUBCELL_LIMITER)

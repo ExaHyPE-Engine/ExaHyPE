@@ -13,22 +13,20 @@ namespace tarch::accelerator {
 } // namespace tarch::accelerator
 
 /**
- * Owns aligned chunks of one padded size in segments that a slot number addresses. reserve() keeps
- * the address of every chunk and invalidates every view. The segment table of a view lies in the
- * memory location of the pool.
+ * Stores the data of the cells or faces in chunks of equal size and grows without moving the existing chunks.
  */
 template <typename T>
 class tarch::accelerator::ChunkedMemoryPool final {
   static_assert(
     std::is_trivial_v<T> and std::is_standard_layout_v<T>,
-    "A memory pool stores trivial standard-layout values only"
+    "Expected trivial standard-layout values in a memory pool"
   );
 
 public:
   using ValueType = T;
 
   static constexpr int InvalidSlot                 = -1;
-  static constexpr int MinimumSegmentSizeExponent  = 6;
+  static constexpr int MinSegmentSizeExponent      = 6;
   static constexpr int SegmentsPerFirstReservation = 16;
 
   struct View final {
@@ -37,7 +35,7 @@ public:
     int       slotMask{0};
     int       paddedChunkSize{0};
 
-    [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD T* getChunk(int slot) const noexcept;
+    [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr T* getChunk(int slot) const noexcept;
   };
 
   struct ConstView final {
@@ -46,16 +44,18 @@ public:
     int             slotMask{0};
     int             paddedChunkSize{0};
 
-    [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD const T* getChunk(int slot) const noexcept;
+    [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr const T* getChunk(int slot) const noexcept;
   };
 
   ChunkedMemoryPool()                                                      = delete;
   ChunkedMemoryPool(const tarch::accelerator::ChunkedMemoryPool<T>& other) = delete;
   INLINE_METHOD ChunkedMemoryPool(tarch::accelerator::ChunkedMemoryPool<T>&& other) noexcept;
   tarch::accelerator::ChunkedMemoryPool<T>& operator=(const tarch::accelerator::ChunkedMemoryPool<T>& other) = delete;
+
   INLINE_METHOD tarch::accelerator::ChunkedMemoryPool<T>& operator=(
     tarch::accelerator::ChunkedMemoryPool<T>&& other
   ) noexcept;
+
   INLINE_METHOD ~ChunkedMemoryPool() noexcept;
 
   INLINE_METHOD explicit ChunkedMemoryPool(
@@ -95,7 +95,7 @@ public:
   [[nodiscard]] INLINE_METHOD bool isHostAccessible() const noexcept;
 
 private:
-  [[nodiscard]] static INLINE_METHOD int getPaddedChunkSizeOf(int chunkSize) noexcept;
+  [[nodiscard]] static INLINE_METHOD constexpr int getPaddedChunkSizeOf(int chunkSize) noexcept;
   INLINE_METHOD void appendSegment();
   INLINE_METHOD void uploadSegmentTable();
   INLINE_METHOD void copySegmentsTo(tarch::accelerator::ChunkedMemoryPool<T>& copyOnHost) const;

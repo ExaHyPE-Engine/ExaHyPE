@@ -9,55 +9,55 @@
 TARGET_DECLARE
 namespace tarch::la {
   template <int Rows, int Cols, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar>& operator*=(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<Rows, Cols, Scalar>& operator*=(
     tarch::la::Matrix<Rows, Cols, Scalar>& matrix,
     const Scalar&                          scalar
   );
 
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, Scalar>& operator*=(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<2, 2, Scalar>& operator*=(
     tarch::la::Matrix<2, 2, Scalar>& matrix,
     const Scalar&                    scalar
   );
 
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<3, 3, Scalar>& operator*=(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<3, 3, Scalar>& operator*=(
     tarch::la::Matrix<3, 3, Scalar>& matrix,
     const Scalar&                    scalar
   );
 
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<4, 4, Scalar>& operator*=(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<4, 4, Scalar>& operator*=(
     tarch::la::Matrix<4, 4, Scalar>& matrix,
     const Scalar&                    scalar
   );
 
   template <int Rows, int Cols, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar> operator*(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<Rows, Cols, Scalar> operator*(
     const tarch::la::Matrix<Rows, Cols, Scalar>& matrix,
     const Scalar&                                scalar
   );
 
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, Scalar> operator*(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<2, 2, Scalar> operator*(
     const tarch::la::Matrix<2, 2, Scalar>& matrix,
     const Scalar&                          scalar
   );
 
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<3, 3, Scalar> operator*(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<3, 3, Scalar> operator*(
     const tarch::la::Matrix<3, 3, Scalar>& matrix,
     const Scalar&                          scalar
   );
 
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<4, 4, Scalar> operator*(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<4, 4, Scalar> operator*(
     const tarch::la::Matrix<4, 4, Scalar>& matrix,
     const Scalar&                          scalar
   );
 
   template <int Rows, int Cols, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar> operator*(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<Rows, Cols, Scalar> operator*(
     const Scalar&                                scalar,
     const tarch::la::Matrix<Rows, Cols, Scalar>& matrix
   );

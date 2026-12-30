@@ -12,7 +12,7 @@ tarch::database::GlobalTimeSeriesDatabase::~GlobalTimeSeriesDatabase() { clear()
 
 void
 tarch::database::GlobalTimeSeriesDatabase::writeRow(std::ostream& file, const Snapshot& snapshot) const {
-  file << snapshot.timestamp;
+  file << snapshot.timeStamp;
   for (const double value : snapshot.data) {
     file << ", " << value;
   }
@@ -34,18 +34,18 @@ tarch::database::GlobalTimeSeriesDatabase::writeHeader(std::ostream& file) const
 
 bool
 tarch::database::GlobalTimeSeriesDatabase::hasUnwrittenSnapshots() const {
-  return static_cast<int>(_data.size()) > _numberOfEntriesWrittenToFile;
+  return static_cast<int>(_data.size()) > _numberOfWrittenSnapshots;
 }
 
 void
 tarch::database::GlobalTimeSeriesDatabase::writeUnwrittenSnapshots(std::ostream& file) {
-  const int totalSnapshotCount     = static_cast<int>(_data.size());
-  const int unwrittenSnapshotCount = totalSnapshotCount - _numberOfEntriesWrittenToFile;
-  // The list stores the newest row first. The flush writes the unwritten rows in reverse.
+  const int numberOfSnapshots          = static_cast<int>(_data.size());
+  const int numberOfUnwrittenSnapshots = numberOfSnapshots - _numberOfWrittenSnapshots;
+  // Writes the unwritten rows in reverse, because the list stores the newest row first.
   std::vector<const Snapshot*> unwrittenSnapshots;
-  unwrittenSnapshots.reserve(unwrittenSnapshotCount);
+  unwrittenSnapshots.reserve(numberOfUnwrittenSnapshots);
   auto snapshot = _data.begin();
-  for (int collectedSnapshotCount = 0; collectedSnapshotCount < unwrittenSnapshotCount; collectedSnapshotCount++) {
+  for (int snapshotNumber = 0; snapshotNumber < numberOfUnwrittenSnapshots; snapshotNumber++) {
     unwrittenSnapshots.push_back(&(*snapshot));
     ++snapshot;
   }
@@ -53,7 +53,7 @@ tarch::database::GlobalTimeSeriesDatabase::writeUnwrittenSnapshots(std::ostream&
        ++snapshotToWrite) {
     writeRow(file, **snapshotToWrite);
   }
-  _numberOfEntriesWrittenToFile = totalSnapshotCount;
+  _numberOfWrittenSnapshots = numberOfSnapshots;
 }
 
 void
@@ -63,7 +63,7 @@ tarch::database::GlobalTimeSeriesDatabase::clearStorage() {
 
 void
 tarch::database::GlobalTimeSeriesDatabase::resetWriteTracking() {
-  _numberOfEntriesWrittenToFile = 0;
+  _numberOfWrittenSnapshots = 0;
 }
 
 void
@@ -71,61 +71,49 @@ tarch::database::GlobalTimeSeriesDatabase::setDataName(const std::string& dataNa
   _dataName = dataName;
 }
 
-/**
- * Returns whether a measurement at timestamp appends a row, replaces the newest row with the same
- * time stamp, or comes too early and is ignored. Under SnapshotRule::EveryLaterTimestamp only a
- * later time stamp than the newest row appends a row.
- */
 tarch::database::SnapshotDatabase::AddSnapshotAction
-tarch::database::GlobalTimeSeriesDatabase::getAction(const double timestamp) const {
+tarch::database::GlobalTimeSeriesDatabase::getAction(const double timeStamp) const {
   if (_data.empty()) {
     return AddSnapshotAction::Append;
-  } else if (_snapshotRule == tarch::database::SnapshotRule::EveryLaterTimestamp) {
-    return tarch::la::greater(timestamp, _data.front().timestamp) ? AddSnapshotAction::Append
+  } else if (_snapshotRule == tarch::database::SnapshotRule::EveryLaterTimeStamp) {
+    return tarch::la::greater(timeStamp, _data.front().timeStamp) ? AddSnapshotAction::Append
                                                                   : AddSnapshotAction::Ignore;
-  } else if (tarch::la::equals(_data.front().timestamp, timestamp)) {
+  } else if (tarch::la::equals(_data.front().timeStamp, timeStamp)) {
     return AddSnapshotAction::Replace;
-  } else if (timestamp - _data.front().timestamp >= _timeDelta and _timeDelta >= 0.0) {
+  } else if (timeStamp - _data.front().timeStamp >= _timeDelta and _timeDelta >= 0.0) {
     return AddSnapshotAction::Append;
   } else {
     return AddSnapshotAction::Ignore;
   }
 }
 
-/**
- * Returns whether addGlobalSnapshot() appends or replaces a snapshot at timestamp.
- */
 bool
-tarch::database::GlobalTimeSeriesDatabase::isSnapshotDue(const double timestamp) {
+tarch::database::GlobalTimeSeriesDatabase::isSnapshotDue(const double timeStamp) {
   const std::scoped_lock lock(_mutex);
-  return getAction(timestamp) != AddSnapshotAction::Ignore;
+  return getAction(timeStamp) != AddSnapshotAction::Ignore;
 }
 
-/**
- * Adds one measurement. A repeated time stamp replaces the newest row. A database without an
- * output file name keeps its rows in memory only.
- */
 void
 tarch::database::GlobalTimeSeriesDatabase::addGlobalSnapshot(
-  const double        timestamp,
-  const int           numberOfDataEntries,
+  const double        timeStamp,
+  const int           valuesPerSnapshot,
   const double* const data
 ) {
   ASSERTION(data != nullptr);
-  ASSERTION(numberOfDataEntries > 0, numberOfDataEntries);
+  ASSERTION(valuesPerSnapshot > 0, valuesPerSnapshot);
   {
     const std::scoped_lock lock(_mutex);
-    ASSERTION(_numberOfGlobalDataPoints == numberOfDataEntries or _data.empty());
-    _numberOfGlobalDataPoints = std::max(_numberOfGlobalDataPoints, numberOfDataEntries);
-    switch (getAction(timestamp)) {
+    ASSERTION(_valuesPerSnapshot == valuesPerSnapshot or _data.empty());
+    _valuesPerSnapshot = std::max(_valuesPerSnapshot, valuesPerSnapshot);
+    switch (getAction(timeStamp)) {
     case AddSnapshotAction::Ignore:
       break;
     case AddSnapshotAction::Append:
-      _data.push_front(Snapshot(timestamp, _numberOfGlobalDataPoints));
-      std::copy_n(data, _numberOfGlobalDataPoints, _data.front().data.begin());
+      _data.push_front(Snapshot(timeStamp, _valuesPerSnapshot));
+      std::copy_n(data, _valuesPerSnapshot, _data.front().data.begin());
       break;
     case AddSnapshotAction::Replace:
-      std::copy_n(data, _numberOfGlobalDataPoints, _data.front().data.begin());
+      std::copy_n(data, _valuesPerSnapshot, _data.front().data.begin());
       if (not hasUnwrittenSnapshots()) {
         resetWriteTracking();
         _csvHeaderWritten = false;

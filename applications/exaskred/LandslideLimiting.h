@@ -9,36 +9,36 @@
 namespace applications::exahype2::exaskred::landslide {
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleGranularLayerState(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleGranularLayerCell(
-    const T* const NOALIAS                                      Q,
-    const int                                                   numberOfStates,
+    const T* NOALIAS                                            Q,
+    int                                                         numberOfStates,
     const tarch::la::Vector<DIMENSIONS, double>&                cellSize,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                maxFrictionToWaveSpeedRatio
+    double                                                      maxFrictionToWaveSpeedRatio
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool hasAdmissibleGranularLayerHeightCurvature2D(
-    const T* const NOALIAS                                      Q,
-    const int                                                   nodesPerAxis,
+    const T* NOALIAS                                            Q,
+    int                                                         nodesPerAxis,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                maxCurvatureRatio
+    double                                                      maxHeightCurvatureRatio
   );
 
   template <class Shortcuts, typename ObservableT, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void mapGranularLayerDMPObservables(
-    ObservableT* const NOALIAS observables,
-    const T* const NOALIAS     Q
+    ObservableT* NOALIAS observables,
+    const T* NOALIAS     Q
   );
 
   INLINE_METHOD GPU_CALLABLE_METHOD double getGranularLayerDMPRelaxationParameter(
-    const int                                                   observable,
-    const double                                                specifiedRelaxationParameter,
+    int                                                         observable,
+    double                                                      specifiedRelaxationParameter,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 } // namespace applications::exahype2::exaskred::landslide

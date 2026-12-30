@@ -3,14 +3,14 @@
 #include "VolumePlotter.h"
 
 exahype2::plotter::VolumePlotter::VolumePlotter(
-  std::string                               filename,
+  std::string                               fileName,
   std::vector<exahype2::plotter::DataField> fields
 ) :
-  _filename(std::move(filename)),
+  _fileName(std::move(fileName)),
   _fields(std::move(fields)) {
-  ASSERTION(not _filename.empty());
+  ASSERTION(not _fileName.empty());
   for ([[maybe_unused]] const auto& field : _fields) {
-    ASSERTION(field.components > 0, field.name, field.components);
+    ASSERTION(field.numberOfComponents > 0, field.name, field.numberOfComponents);
   }
 }
 
@@ -18,8 +18,8 @@ std::vector<exahype2::plotter::VolumePlotter::PatchCorner>
 exahype2::plotter::VolumePlotter::classifyCorners(const int cornersPerAxis) {
   ASSERTION(cornersPerAxis > 1, cornersPerAxis);
   std::vector<PatchCorner> result(static_cast<std::size_t>(peano4::power(cornersPerAxis, DIMENSIONS)));
-  int                      faceCorners     = 0;
-  int                      interiorCorners = 0;
+  int                      numberOfFaceCorners     = 0;
+  int                      numberOfInteriorCorners = 0;
   for (std::size_t corner = 0; corner < result.size(); corner++) {
     const auto cornerIndex = peano4::dDelinearised(static_cast<int>(corner), cornersPerAxis);
     bool       onFace      = false;
@@ -28,14 +28,18 @@ exahype2::plotter::VolumePlotter::classifyCorners(const int cornersPerAxis) {
       onFace         = onFace or step == 0 or step == cornersPerAxis - 1;
     }
     if (onFace) {
-      result[corner] = {true, faceCorners};
-      faceCorners++;
+      result[corner] = {true, numberOfFaceCorners};
+      numberOfFaceCorners++;
     } else {
-      result[corner] = {false, interiorCorners};
-      interiorCorners++;
+      result[corner] = {false, numberOfInteriorCorners};
+      numberOfInteriorCorners++;
     }
   }
-  ASSERTION(interiorCorners == peano4::power(cornersPerAxis - 2, DIMENSIONS), interiorCorners, cornersPerAxis);
+  ASSERTION(
+    numberOfInteriorCorners == peano4::power(cornersPerAxis - 2, DIMENSIONS),
+    numberOfInteriorCorners,
+    cornersPerAxis
+  );
   return result;
 }
 
@@ -54,47 +58,36 @@ exahype2::plotter::VolumePlotter::hashLatticeKey(const std::array<std::int64_t, 
   return result;
 }
 
-/**
- * Returns a mesh with numberOfPoints points and uninitialised arrays that the caller writes. The
- * data fields become point fields or cell fields, followed by the cell fields RefinementLevel,
- * Subdomain, CurveIndex and, with writesStatus, LimiterStatus. A single-precision plot file stores
- * the curve indices of up to 2^24 grid cells exactly.
- */
 tarch::plotter::Mesh
 exahype2::plotter::VolumePlotter::createMesh(
-  const int         numberOfPatches,
-  const int         cellsPerPatch,
+  const std::size_t numberOfMeshCells,
   const std::size_t numberOfPoints,
   const bool        writesPointData,
   const bool        writesStatus
 ) const {
   using Values = tarch::plotter::MeshArray<double>;
-  ASSERTION(numberOfPatches >= 0, numberOfPatches);
-  ASSERTION(cellsPerPatch > 0, cellsPerPatch);
-  const auto numberOfCells = static_cast<std::size_t>(numberOfPatches) * cellsPerPatch;
-
   tarch::plotter::Mesh mesh;
   mesh.pointsXYZ.resize(numberOfPoints * 3);
-  mesh.connectivity.resize(numberOfCells * peano4::VerticesPerCell);
-  mesh.offsets.resize(numberOfCells);
-  mesh.types.resize(numberOfCells);
+  mesh.connectivity.resize(numberOfMeshCells * peano4::VerticesPerCell);
+  mesh.offsets.resize(numberOfMeshCells);
+  mesh.types.resize(numberOfMeshCells);
   for (const auto& field : _fields) {
-    auto&      fields   = writesPointData ? mesh.pointFields : mesh.cellFields;
-    const auto entities = writesPointData ? numberOfPoints : numberOfCells;
-    fields.push_back({field.name, field.components, Values(entities * field.components)});
+    auto&      fields           = writesPointData ? mesh.pointFields : mesh.cellFields;
+    const auto numberOfEntities = writesPointData ? numberOfPoints : numberOfMeshCells;
+    fields.push_back({field.name, field.numberOfComponents, Values(numberOfEntities * field.numberOfComponents)});
   }
-  mesh.cellFields.push_back({"RefinementLevel", 1, Values(numberOfCells)});
-  mesh.cellFields.push_back({"Subdomain", 1, Values(numberOfCells)});
-  mesh.cellFields.push_back({"CurveIndex", 1, Values(numberOfCells)});
+  mesh.cellFields.push_back({"RefinementLevel", 1, Values(numberOfMeshCells)});
+  mesh.cellFields.push_back({"Subdomain", 1, Values(numberOfMeshCells)});
+  // Stores the curve index as a floating-point number, so a plot file in single precision rounds an index above 2^24.
+  mesh.cellFields.push_back({"CurveIndex", 1, Values(numberOfMeshCells)});
   if (writesStatus) {
-    mesh.cellFields.push_back({"LimiterStatus", 1, Values(numberOfCells)});
+    mesh.cellFields.push_back({"LimiterStatus", 1, Values(numberOfMeshCells)});
   }
   return mesh;
 }
 
 /**
- * Writes mesh as the snapshot at timeStamp. Every rank calls this at the same time with the same
- * format.
+ * Writes collectively, so a rank that skips the call stalls the others.
  */
 void
 exahype2::plotter::VolumePlotter::write(
@@ -107,5 +100,5 @@ exahype2::plotter::VolumePlotter::write(
     _fileWriter = tarch::plotter::createFileWriter(format);
   }
   ASSERTION(_fileWriter->getFormat() == format);
-  _fileWriter->write(mesh, outputDirectory + OutputSubdirectory, _filename, timeStamp);
+  _fileWriter->write(mesh, outputDirectory + OutputSubdirectory, _fileName, timeStamp);
 }

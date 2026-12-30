@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the project that generates and builds one executable from its solvers, and its command-line options."""
+
 import argparse
 import json
 import logging
@@ -19,6 +21,8 @@ from .main import Main
 
 
 class ArgumentParser(argparse.ArgumentParser):
+    """Adds the options that every ExaHyPE Python script accepts to the options of your script."""
+
     def __init__(self, **kwargs):
         super().__init__(allow_abbrev=False, **kwargs)
         group = self.add_argument_group("ExaHyPE options")
@@ -46,7 +50,8 @@ class ArgumentParser(argparse.ArgumentParser):
             "-j",
             "--jobs",
             type=int,
-            help="Number of parallel build jobs, 0 or less for the detected CPU count (default: auto)",
+            help="Number of build jobs that run at the same time, one per processor if omitted "
+            "or for a value of 0 or below (default: auto)",
         )
         group.add_argument(
             "--clean-first",
@@ -67,8 +72,8 @@ class ArgumentParser(argparse.ArgumentParser):
 
 
 class Project:
-    """Generates one executable, whose command line overrides the terminal times and the grid levels of
-    the script."""
+    """Generates one executable, whose command line overrides the end times and the grid levels of the
+    script."""
 
     _arguments = None
 
@@ -104,8 +109,8 @@ class Project:
         self._domain_offset = list(offset)[0:dimensions]
         self._domain_size = list(size)[0:dimensions]
         self._periodic_bc = list(periodic_bc)[0:dimensions]
-        self._min_terminal_time = min_end_time
-        self._max_terminal_time = max_end_time
+        self._min_end_time = min_end_time
+        self._max_end_time = max_end_time
         self._min_grid_levels = min_grid_levels
         self._max_grid_levels = max_grid_levels
         self._build_mode = exahype2.codegen.Makefile.Mode[arguments.build_mode]
@@ -128,9 +133,7 @@ class Project:
         return Project._arguments
 
     def __str__(self):
-        return "Project(name={}, solvers={})".format(
-            self.project_name, [solver.name for solver in self._solvers]
-        )
+        return f"Project(name={self.project_name}, solvers={[solver.name for solver in self._solvers]})"
 
     @property
     def dimensions(self):
@@ -203,10 +206,10 @@ class Project:
                 f"Terminated because the solver {first.name} is coupled with itself. "
                 "Pass two different solvers"
             )
-        if first.state.number_of_values != second.state.number_of_values:
+        if first.state.number_of_data != second.state.number_of_data:
             raise ValueError(
                 f"Terminated because the coupled solvers {first.name} and {second.name} store "
-                f"{first.state.number_of_values} and {second.state.number_of_values} values per node. "
+                f"{first.state.number_of_data} and {second.state.number_of_data} values per node. "
                 "Give both the same unknowns and auxiliary variables"
             )
         self._couplings.append((first, second))
@@ -463,22 +466,20 @@ class Project:
     def _configure_main(self):
         # Drops a maximum at or below the minimum, because it would stop the run before every solver
         # reaches the minimum.
-        max_terminal_time = self._max_terminal_time
+        max_end_time = self._max_end_time
         if (
-            max_terminal_time is not None
-            and self._min_terminal_time is not None
-            and max_terminal_time <= self._min_terminal_time
+            max_end_time is not None
+            and self._min_end_time is not None
+            and max_end_time <= self._min_end_time
         ):
-            max_terminal_time = None
+            max_end_time = None
         self.main.template_dictionary.update(
             {
-                "DEFAULT_MIN_TERMINAL_TIME": self._optional_default(
-                    self._min_terminal_time, "-1.0"
+                "DEFAULT_MIN_END_TIME": self._optional_default(
+                    self._min_end_time, "-1.0"
                 ),
-                "DEFAULT_MAX_TERMINAL_TIME": self._optional_default(
-                    max_terminal_time, "-1.0"
-                ),
-                "DEFAULT_GRID_LEVELS": self._optional_default(
+                "DEFAULT_MAX_END_TIME": self._optional_default(max_end_time, "-1.0"),
+                "DEFAULT_MIN_GRID_LEVELS": self._optional_default(
                     self._min_grid_levels, "-1"
                 ),
                 "DEFAULT_MAX_GRID_LEVELS": self._optional_default(
@@ -501,7 +502,7 @@ class Project:
         self._solver_set_generated = True
         self.output.makefile.parse_configuration_outcome()
         self._makefile_configured = True
-        self.output.makefile.set_dimension(self._dimensions)
+        self.output.makefile.set_dimensions(self._dimensions)
         self.output.makefile.set_mode(self._build_mode)
 
         pre_generation_artefacts = list(self.output.artefacts)
@@ -548,14 +549,13 @@ class Project:
             env=environment,
             text=True,
         )
-        captured = []
         for line in process.stdout:
             sys.stdout.write(line)
-            captured.append(line)
         process.stdout.close()
         if process.wait() != 0:
             raise RuntimeError(
-                f"Terminated because {action} failed:\n{''.join(captured).strip()}"
+                f"Terminated because {action} failed with the exit status {process.returncode}. "
+                "Read the output above"
             )
 
     def _build(self):
@@ -578,13 +578,13 @@ class Project:
                         environment,
                         "the cleaning with CMake",
                     )
-            except Exception as error:
+                log.info("Cleaned the project")
+            except RuntimeError as error:
                 log.debug(
                     "Skipped the cleaning in %s: %s",
                     os.path.abspath(self.directory),
                     error,
                 )
-            log.info("Cleaned the project")
 
         log.info(
             "Compiling the project in %s with %d jobs",
@@ -628,7 +628,7 @@ class Project:
                 "the build with CMake",
             )
             log.info("Compiled the project")
-        except Exception as error:
+        except (OSError, RuntimeError) as error:
             log.error("%s", error)
             log.error("Cannot build the project %s", self.project_name)
             raise

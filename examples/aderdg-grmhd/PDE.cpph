@@ -4,10 +4,6 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Returns the sum of the three products of the components of first and second. Every order of the
- * axes returns the same bits.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::dotProduct(const double* const first, const double* const second) {
   return tarch::la::sumInOrderOfMagnitude(
@@ -17,11 +13,6 @@ examples::exahype2::aderdg::grmhd::dotProduct(const double* const first, const d
   );
 }
 
-/**
- * Writes scale times the cross product of first and second into result. Every product rounds on
- * its own before the difference. A permutation of the axes returns the permuted result bitwise,
- * negated for an odd permutation.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::crossProduct(
   const double* const first,
@@ -39,10 +30,6 @@ examples::exahype2::aderdg::grmhd::crossProduct(
   }
 }
 
-/**
- * Writes the product of matrix and vector into result. A permutation of the axes returns the
- * permuted product bitwise.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::multiplyMatrixVector(
   const double (&matrix)[3][3],
@@ -56,13 +43,6 @@ examples::exahype2::aderdg::grmhd::multiplyMatrixVector(
   result[2] = examples::exahype2::aderdg::grmhd::dotProduct(matrix[2], vector);
 }
 
-/**
- * Writes the inverse of the symmetric matrix into inverse and returns the determinant of matrix. The
- * determinant is the product of the diagonal entries plus twice the product of the off-diagonal
- * entries minus the sum of every diagonal entry times the square of the off-diagonal entry outside
- * its row and column. A permutation of the axes returns the same determinant and the permuted
- * inverse bitwise.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::invertMatrix3x3(const double (&matrix)[3][3], double (&inverse)[3][3]) {
   ASSERTION(matrix[0][1] == matrix[1][0] and matrix[0][2] == matrix[2][0] and matrix[1][2] == matrix[2][1]);
@@ -99,9 +79,7 @@ examples::exahype2::aderdg::grmhd::invertMatrix3x3(const double (&matrix)[3][3],
 }
 
 /**
- * Writes the enthalpy w, the residual of the recovery equation and its derivative at the squared
- * velocity squaredVelocity. The equation follows choice 3 of section 3.2 in Del Zanna et al. (2007),
- * A&A 473, 11-30.
+ * Follows choice 3 of section 3.2 in Del Zanna et al. (2007), A&A 473, 11-30.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
@@ -131,11 +109,20 @@ examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
   if (std::abs(c0) < 1.0e-20) {
     w[0] = -c2ic3;
   } else {
-    const double c2ic33  = c2ic3 * c2ic3 * c2ic3;
-    const double q       = c0 / c3 + 2.0 * InverseOf27 * c2ic33;
-    const double p       = -Third * c2ic3 * c2ic3;
-    const double sqrtdet = std::sqrt(0.25 * q * q + InverseOf27 * p * p * p);
-    w[0]                 = -Third * c2ic3 + std::pow(-0.5 * q + sqrtdet, Third) + std::pow(-0.5 * q - sqrtdet, Third);
+    const double c2ic33       = c2ic3 * c2ic3 * c2ic3;
+    const double q            = c0 / c3 + 2.0 * InverseOf27 * c2ic33;
+    const double p            = -Third * c2ic3 * c2ic3;
+    const double discriminant = 0.25 * q * q + InverseOf27 * p * p * p;
+    if (discriminant < 0.0) {
+      // Takes the largest of three real roots with the trigonometric formula, because strong magnetic fields give a
+      // negative discriminant.
+      const double angle = std::acos(-0.5 * q / std::sqrt(-InverseOf27 * p * p * p));
+      w[0]               = -Third * c2ic3 + 2.0 * std::sqrt(-Third * p) * std::cos(Third * angle);
+    } else {
+      const double sqrtdet = std::sqrt(discriminant);
+
+      w[0] = -Third * c2ic3 + std::pow(-0.5 * q + sqrtdet, Third) + std::pow(-0.5 * q - sqrtdet, Third);
+    }
   }
 
   const double dc3 = gam;
@@ -148,11 +135,6 @@ examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
   residualDerivative[0] = wb * (wb + 2.0 * dlogw * (w[0] * v2 + vb2));
 }
 
-/**
- * Writes the squared velocity between lowerStart and upperStart into v2, found with a safeguarded
- * Newton method. The method sets failed when the residuals at both starts have the same sign or
- * when it exceeds its iterations.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   double* const       v2,
@@ -229,7 +211,6 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   } else {
     upperBound = lowerStart[0];
     lowerBound = upperStart[0];
-    std::swap(lowerResidual, upperResidual);
   }
 
   v2[0]               = .5 * (lowerStart[0] + upperStart[0]);
@@ -250,8 +231,8 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
     w
   );
 
-  constexpr int MaximumIterations = 400;
-  for (int iteration = 0; iteration < MaximumIterations; iteration++) {
+  constexpr int MaxNumberOfIterations = 400;
+  for (int iteration = 0; iteration < MaxNumberOfIterations; iteration++) {
     if (
       (((v2[0] - upperBound) * residualDerivative - residual) * ((v2[0] - lowerBound) * residualDerivative - residual)
        > 0.)
@@ -260,7 +241,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
       previousStep = step;
       step         = 0.5 * (upperBound - lowerBound);
       v2[0]        = lowerBound + step;
-      // The midpoint of a bracket that spans two adjacent doubles rounds onto one of its ends.
+      // Stops at a bracket of two adjacent doubles, because its midpoint rounds onto one of its ends.
       if (lowerBound == v2[0] or upperBound == v2[0]) {
         return;
       }
@@ -292,11 +273,9 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
     );
 
     if (residual < 0) {
-      lowerBound    = v2[0];
-      lowerResidual = residual;
+      lowerBound = v2[0];
     } else {
-      upperBound    = v2[0];
-      upperResidual = residual;
+      upperBound = v2[0];
     }
 
     if (std::abs(residual) < ResidualTolerance) {
@@ -308,20 +287,17 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   v2[0]     = 0.;
 }
 
-/**
- * Converts the primitive variables V into the conserved variables Q. V stores the pressure in the
- * slot of E. The suffixes Cov and Contr mark the covariant and the contravariant components.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, const double* const V) {
   constexpr double AdiabaticIndex = 4.0 / 3.0;
+  constexpr double EnthalpyFactor = AdiabaticIndex / (AdiabaticIndex - 1.0);
 
+  // Reads the pressure from the energy entry, because the primitive variables store it there.
   const double rho       = V[Shortcuts::rho];
   const double vCov[3]   = {V[Shortcuts::vel + 0], V[Shortcuts::vel + 1], V[Shortcuts::vel + 2]};
   const double p         = V[Shortcuts::E];
   const double bContr[3] = {V[Shortcuts::B + 0], V[Shortcuts::B + 1], V[Shortcuts::B + 2]};
 
-  // The six metric components fill the symmetric 3x3 matrix.
   const double gCov[3][3] = {
     {V[Shortcuts::gij + 0], V[Shortcuts::gij + 1], V[Shortcuts::gij + 2]},
     {V[Shortcuts::gij + 1], V[Shortcuts::gij + 3], V[Shortcuts::gij + 4]},
@@ -355,15 +331,14 @@ examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, 
   const double electromagneticEnergy = 0.5 * (b2 + e2);
 
   const double lorentzFactor  = 1.0 / std::sqrt(1.0 - v2);
-  const double enthalpyFactor = AdiabaticIndex / (AdiabaticIndex - 1.0);
-  const double enthalpy       = rho + enthalpyFactor * p;
+  const double enthalpy       = rho + EnthalpyFactor * p;
   const double scaledEnthalpy = enthalpy * lorentzFactor * lorentzFactor;
 
   Q[Shortcuts::rho]     = rootDeterminant * rho * lorentzFactor;
-  Q[Shortcuts::vel + 0] = rootDeterminant * scaledEnthalpy * vCov[0] + b2 * vCov[0] - vDotB * bCov[0];
-  Q[Shortcuts::vel + 1] = rootDeterminant * scaledEnthalpy * vCov[1] + b2 * vCov[1] - vDotB * bCov[1];
-  Q[Shortcuts::vel + 2] = rootDeterminant * scaledEnthalpy * vCov[2] + b2 * vCov[2] - vDotB * bCov[2];
-  Q[Shortcuts::E]       = rootDeterminant * scaledEnthalpy - p + electromagneticEnergy - Q[Shortcuts::rho];
+  Q[Shortcuts::vel + 0] = rootDeterminant * (scaledEnthalpy * vCov[0] + b2 * vCov[0] - vDotB * bCov[0]);
+  Q[Shortcuts::vel + 1] = rootDeterminant * (scaledEnthalpy * vCov[1] + b2 * vCov[1] - vDotB * bCov[1]);
+  Q[Shortcuts::vel + 2] = rootDeterminant * (scaledEnthalpy * vCov[2] + b2 * vCov[2] - vDotB * bCov[2]);
+  Q[Shortcuts::E]       = rootDeterminant * (scaledEnthalpy - p + electromagneticEnergy) - Q[Shortcuts::rho];
   Q[Shortcuts::B + 0]   = rootDeterminant * V[Shortcuts::B + 0];
   Q[Shortcuts::B + 1]   = rootDeterminant * V[Shortcuts::B + 1];
   Q[Shortcuts::B + 2]   = rootDeterminant * V[Shortcuts::B + 2];
@@ -381,22 +356,18 @@ examples::exahype2::aderdg::grmhd::convertPrimitiveToConserved(double* const Q, 
   Q[Shortcuts::gij + 5]   = V[Shortcuts::gij + 5];
 }
 
-/**
- * Converts the conserved variables Q into the primitive variables V, writes the inverse of the
- * spatial metric into gContr and returns the determinant of the spatial metric. V stores the
- * pressure in the slot of E. A failed recovery and a density or pressure below the atmosphere values
- * set the velocity to zero and raise the state to the atmosphere.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double* const Q,
   double* const       V,
   double (&gContr)[3][3]
 ) {
-  constexpr double AdiabaticIndex      = 4.0 / 3.0;
-  constexpr double AtmospherePressure  = 1e-12;
-  constexpr double AtmosphereDensity   = 1e-11;
-  constexpr int    NumberOfFluidValues = 8;
+  constexpr double AdiabaticIndex        = 4.0 / 3.0;
+  constexpr double EnthalpyFactor        = AdiabaticIndex / (AdiabaticIndex - 1.0);
+  constexpr double InverseEnthalpyFactor = 1.0 / EnthalpyFactor;
+  constexpr double AtmospherePressure    = 1e-12;
+  constexpr double AtmosphereDensity     = 1e-11;
+  constexpr int    NumberOfFluidValues   = 8;
 
   const double psi              = Q[Shortcuts::psi];
   const double lapse            = Q[Shortcuts::lapse];
@@ -421,7 +392,8 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double rootDeterminant        = std::sqrt(determinant);
   const double inverseRootDeterminant = 1. / rootDeterminant;
 
-  // Q stores the fluid values multiplied by the root of the metric determinant.
+  // Divides the fluid values by the root of the metric determinant, because the conserved state stores them multiplied
+  // by it.
   double fluidValues[NumberOfFluidValues];
   for (int i = 0; i < NumberOfFluidValues; i++) {
     fluidValues[i] = inverseRootDeterminant * Q[i];
@@ -440,9 +412,6 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
     fluidValues[Shortcuts::vel + 2]
   };
 
-  const double enthalpyFactor        = AdiabaticIndex / (AdiabaticIndex - 1.0);
-  const double inverseEnthalpyFactor = 1.0 / enthalpyFactor;
-
   bool failed = false;
 
   double sContr[3];
@@ -455,23 +424,22 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   const double sb  = examples::exahype2::aderdg::grmhd::dotProduct(sCov, bContr);
   const double sb2 = sb * sb;
 
-  // The root finder follows method 3 of Del Zanna et al. (2007), A&A 473, 11-30.
   const double e = fluidValues[Shortcuts::E] + density;
 
-  const double lowerStart = 0.;
-  const double upperStart = 1.0 - 1e-10;
-  // The tolerance lies above the spacing of doubles near v2. The root finder stops before
-  // MaximumIterations.
-  const double tolerance = 1.0e-15;
-  double       w         = 0;
-  double       v2        = 0;
+  constexpr double LowerStart = 0.;
+  constexpr double UpperStart = 1.0 - 1e-10;
+  // Sets the tolerance above the spacing of doubles near the squared velocity, so the root finder stops before its
+  // iteration limit.
+  constexpr double Tolerance = 1.0e-15;
+  double           w         = 0;
+  double           v2        = 0;
   examples::exahype2::aderdg::grmhd::findSquaredVelocity(
     &v2,
-    &lowerStart,
-    &upperStart,
-    &tolerance,
+    &LowerStart,
+    &UpperStart,
+    &Tolerance,
     &w,
-    inverseEnthalpyFactor,
+    InverseEnthalpyFactor,
     density,
     e,
     s2,
@@ -497,7 +465,7 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
     vCov[0]                           = (sCov[0] + vDotB * bCov[0]) * inverseTotalEnthalpy;
     vCov[1]                           = (sCov[1] + vDotB * bCov[1]) * inverseTotalEnthalpy;
     vCov[2]                           = (sCov[2] + vDotB * bCov[2]) * inverseTotalEnthalpy;
-    p                                 = inverseEnthalpyFactor * (w * (1. - v2) - rho);
+    p                                 = InverseEnthalpyFactor * (w * (1. - v2) - rho);
   }
 
   if (rho < AtmosphereDensity * 1.01) {
@@ -506,7 +474,7 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
     vCov[2] = 0.0;
     v2      = 0.;
     rho     = AtmosphereDensity;
-    p       = inverseEnthalpyFactor * (w * (1. - v2) - rho);
+    p       = InverseEnthalpyFactor * (w * (1. - v2) - rho);
   }
   if (p < AtmospherePressure * 1.01) {
     vCov[0] = 0.0;
@@ -516,6 +484,7 @@ examples::exahype2::aderdg::grmhd::convertConservedToPrimitive(
   }
   p = std::max(p, AtmospherePressure);
 
+  // Stores the pressure in the energy entry, because the primitive variables lack an entry of their own for it.
   V[Shortcuts::rho]       = rho;
   V[Shortcuts::vel + 0]   = vCov[0];
   V[Shortcuts::vel + 1]   = vCov[1];

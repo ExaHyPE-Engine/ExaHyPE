@@ -5,6 +5,11 @@
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/accelerator/CompileTarget.h"
 
+/**
+ * @namespace exahype2::fv::limiter
+ *
+ * Contains the slope limiters of the limited linear reconstruction.
+ */
 namespace exahype2::fv::limiter {
   template <typename Limiter>
   concept SlopeLimiter = std::is_empty_v<Limiter>;
@@ -18,9 +23,6 @@ namespace exahype2::fv::limiter {
 } // namespace exahype2::fv::limiter
 
 TARGET_DECLARE
-/**
- * Zero slope. The scheme becomes first-order piecewise constant.
- */
 struct exahype2::fv::limiter::Zero final {
   template <typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static ComputePrecision limitedDifference(
@@ -29,9 +31,6 @@ struct exahype2::fv::limiter::Zero final {
   );
 };
 
-/**
- * Unlimited central difference. The scheme is not monotone.
- */
 struct exahype2::fv::limiter::Average final {
   template <typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static ComputePrecision limitedDifference(
@@ -40,9 +39,6 @@ struct exahype2::fv::limiter::Average final {
   );
 };
 
-/**
- * Most diffusive second-order limiter.
- */
 struct exahype2::fv::limiter::Minmod final {
   template <typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static ComputePrecision limitedDifference(
@@ -51,9 +47,6 @@ struct exahype2::fv::limiter::Minmod final {
   );
 };
 
-/**
- * Smooth limiter, less diffusive than Minmod. Opposite-sign differences give a small counter-slope.
- */
 struct exahype2::fv::limiter::VanAlbada final {
   template <typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static ComputePrecision limitedDifference(
@@ -62,9 +55,6 @@ struct exahype2::fv::limiter::VanAlbada final {
   );
 };
 
-/**
- * Most compressive second-order limiter. The limiter also steepens smooth profiles.
- */
 struct exahype2::fv::limiter::Superbee final {
   template <typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static ComputePrecision limitedDifference(
@@ -73,9 +63,6 @@ struct exahype2::fv::limiter::Superbee final {
   );
 };
 
-/**
- * Monotonised central-difference limiter.
- */
 struct exahype2::fv::limiter::MinmodCentral final {
   template <typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD static ComputePrecision limitedDifference(

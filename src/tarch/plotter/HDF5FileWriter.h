@@ -11,8 +11,7 @@ namespace tarch::plotter {
 } // namespace tarch::plotter
 
 /**
- * Writes one .h5 file and one .xmf file per snapshot. The .xmf file of the series embeds the grids
- * of all snapshots.
+ * Writes one HDF5 file per snapshot, with an XDMF file that opens it in ParaView.
  */
 class tarch::plotter::HDF5FileWriter final : public tarch::plotter::FileWriter {
 public:
@@ -26,15 +25,15 @@ public:
   void write(
     const tarch::plotter::Mesh& mesh,
     const std::string&          outputDirectory,
-    const std::string&          filename,
-    double                      time
+    const std::string&          fileName,
+    double                      timeStamp
   ) override;
 
   [[nodiscard]] tarch::plotter::Format getFormat() const override;
 
 private:
   struct Snapshot final {
-    double      time{0.0};
+    double      timeStamp{0.0};
     std::string file{};
     std::string grid{};
   };

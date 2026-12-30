@@ -8,7 +8,7 @@ JupyterLab with one of the two routes below and open a notebook.
 | Part | Notebook | Content |
 |---|---|---|
 | 1 | `01-acoustic/AcousticWaves.ipynb` | A complete linear ADER-DG solver with a point source, and the loop of build, run and visualisation |
-| 2 | `02-shallow-water/ShallowWater.ipynb` | A non-linear ADER-DG solver to complete yourself, a non-conservative product and static mesh refinement |
+| 2 | `02-shallow-water/ShallowWater.ipynb` | A nonlinear ADER-DG solver to complete yourself, a non-conservative product and static mesh refinement |
 | 3 | `03-euler/Euler.ipynb` | A finite-volume solver for compressible flow around an airfoil with a bow shock |
 | 4 | `04-limiting/EulerShock.ipynb` | A 2D Riemann problem with the a posteriori subcell limiter, and the same run without it |
 | 5 | `05-elastic/ElasticWaves.ipynb` | 3D elastic waves, a slice viewer and the OpenMP strong scaling of the solver |

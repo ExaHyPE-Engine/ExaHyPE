@@ -10,14 +10,11 @@
 namespace {
   using TimeoutPoint = std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<double>>;
 
-  /**
-   * Warns about and aborts a wait on a request that the pending-request table does not track.
-   */
   void reportUntrackedWait(
     const char*                 operation,
     const std::source_location& location,
-    TimeoutPoint&               startedWaiting,
-    TimeoutPoint&               nextWarning,
+    TimeoutPoint&               waitStartedAt,
+    TimeoutPoint&               nextWarningAt,
     bool&                       waitingStarted
   ) {
     auto& diagnostics = tarch::mpi::Diagnostics::getInstance();
@@ -28,25 +25,26 @@ namespace {
     const auto now = std::chrono::steady_clock::now();
     if (not waitingStarted) {
       waitingStarted = true;
-      startedWaiting = now;
-      nextWarning    = now + diagnostics.getTimeoutWarning();
+      waitStartedAt  = now;
+      nextWarningAt  = now + diagnostics.getTimeoutWarning();
     }
 
-    if (diagnostics.getTimeoutWarning() > std::chrono::seconds(0) and now >= nextWarning) {
+    if (diagnostics.getTimeoutWarning() > std::chrono::seconds(0) and now >= nextWarningAt) {
       LOG_WARNING(
-        operation << " at " << location.file_name() << ":" << location.line() << " still waits for MPI request"
+        "Detected a long wait in " << operation << " at " << location.file_name() << ":" << location.line()
+                                   << " for an MPI request"
       );
-      nextWarning = now + diagnostics.getTimeoutWarning();
+      nextWarningAt = now + diagnostics.getTimeoutWarning();
     }
 
     if (
       diagnostics.getDeadlockTimeout() > std::chrono::seconds(0)
-      and now - startedWaiting >= diagnostics.getDeadlockTimeout()
+      and now - waitStartedAt >= diagnostics.getDeadlockTimeout()
     ) {
       std::ostringstream message;
-      message << operation << " at " << location.file_name() << ":" << location.line()
-              << " deadlocked while waiting for MPI request after " << diagnostics.getDeadlockTimeout().count()
-              << " second(s)";
+      message << "Terminated because the wait in " << operation << " at " << location.file_name() << ":"
+              << location.line() << " for an MPI request exceeded the deadlock timeout of "
+              << diagnostics.getDeadlockTimeout().count() << " second(s)";
       diagnostics.plotMessageQueues();
       tarch::terminateWithError(message.str(), tarch::mpi::Diagnostics::DeadlockExitCode, location);
     }
@@ -56,10 +54,10 @@ namespace {
 int
 tarch::mpi::isend(
   const void*          buffer,
-  int                  count,
+  const int            count,
   MPI_Datatype         datatype,
-  int                  destination,
-  int                  tag,
+  const int            destination,
+  const int            tag,
   MPI_Comm             communicator,
   MPI_Request*         request,
   std::source_location location
@@ -73,10 +71,10 @@ tarch::mpi::isend(
 int
 tarch::mpi::irecv(
   void*                buffer,
-  int                  count,
+  const int            count,
   MPI_Datatype         datatype,
-  int                  source,
-  int                  tag,
+  const int            source,
+  const int            tag,
   MPI_Comm             communicator,
   MPI_Request*         request,
   std::source_location location
@@ -99,24 +97,20 @@ tarch::mpi::test(MPI_Request* request, int* flag, MPI_Status* status, std::sourc
   return result;
 }
 
-/**
- * Waits for one request in a loop of MPI_Test() calls. A wait that never finishes reports its
- * operation and its partner. The reports need a timeout that a caller has configured.
- */
 int
 tarch::mpi::wait(MPI_Request* request, MPI_Status* status, std::source_location location) {
   int                    flag           = 0;
   bool                   waitingStarted = false;
-  TimeoutPoint           startedWaiting;
-  TimeoutPoint           nextWarning;
+  TimeoutPoint           waitStartedAt;
+  TimeoutPoint           nextWarningAt;
   tarch::mpi::PollPacing pacing;
   while (not flag) {
     tarch::mpi::test(request, &flag, status, location);
     if (not flag) {
-      // The timeout check costs more than the request test and runs on the stride of the pacing.
+      // Checks the timeout on the stride of the pacing, because the check costs more than the request test.
       if (pacing.reportProgressNow()) {
         if (not tarch::mpi::Diagnostics::getInstance().reportRequest(request, "MPI_Wait", location)) {
-          reportUntrackedWait("MPI_Wait", location, startedWaiting, nextWarning, waitingStarted);
+          reportUntrackedWait("MPI_Wait", location, waitStartedAt, nextWarningAt, waitingStarted);
         }
       }
     }
@@ -129,10 +123,10 @@ tarch::mpi::wait(MPI_Request* request, MPI_Status* status, std::source_location 
 int
 tarch::mpi::send(
   const void*          buffer,
-  int                  count,
+  const int            count,
   MPI_Datatype         datatype,
-  int                  destination,
-  int                  tag,
+  const int            destination,
+  const int            tag,
   MPI_Comm             communicator,
   std::source_location location
 ) {
@@ -144,10 +138,10 @@ tarch::mpi::send(
 int
 tarch::mpi::receive(
   void*                buffer,
-  int                  count,
+  const int            count,
   MPI_Datatype         datatype,
-  int                  source,
-  int                  tag,
+  const int            source,
+  const int            tag,
   MPI_Comm             communicator,
   MPI_Status*          status,
   std::source_location location
@@ -160,15 +154,15 @@ tarch::mpi::receive(
 int
 tarch::mpi::sendrecv(
   const void*          sendBuffer,
-  int                  sendCount,
+  const int            sendCount,
   MPI_Datatype         sendDatatype,
-  int                  destination,
-  int                  sendTag,
+  const int            destination,
+  const int            sendTag,
   void*                receiveBuffer,
-  int                  receiveCount,
+  const int            receiveCount,
   MPI_Datatype         receiveDatatype,
-  int                  source,
-  int                  receiveTag,
+  const int            source,
+  const int            receiveTag,
   MPI_Comm             communicator,
   MPI_Status*          status,
   std::source_location location

@@ -18,9 +18,6 @@ exahype2::runner::makeCountStatistic(const char* const label, const long value) 
   return {label, exahype2::runner::SolverStatistic::Kind::Count, 0.0, 0.0, value};
 }
 
-/**
- * Returns the statistics of one solver for the time step report.
- */
 template <typename Solver, typename AppendAdditionalStatistics>
 INLINE_METHOD std::pair<std::string, std::vector<exahype2::runner::SolverStatistic>>
 exahype2::runner::makeSolverStatistics(
@@ -32,7 +29,7 @@ exahype2::runner::makeSolverStatistics(
   std::vector<exahype2::runner::SolverStatistic> statistics;
   statistics.push_back(exahype2::runner::makeValueStatistic("dt", timeStepping.getTimeStepSizeOfLastStep()));
   statistics.push_back(
-    exahype2::runner::makeRangeStatistic("h", timeStepping.getMinMeshWidth(), timeStepping.getMaxMeshWidth())
+    exahype2::runner::makeRangeStatistic("h", timeStepping.getMinMeshSize(), timeStepping.getMaxMeshSize())
   );
   appendAdditionalStatistics(statistics);
   if (timeStepping.getRule() == exahype2::TimeStepping::Rule::Adaptive) {

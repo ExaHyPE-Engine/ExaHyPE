@@ -20,9 +20,6 @@ namespace {
   using Tables = exahype2::dg::unittests::BasisTableSet;
 
   TARGET_DECLARE
-  /**
-   * The layout constants the stub solvers of the Runge-Kutta tests derive from.
-   */
   struct StubLayout {
     struct RuntimeParameters final {};
 
@@ -39,23 +36,23 @@ namespace {
 
   using CellLayout = exahype2::dg::PaddedLayout<StubLayout>;
 
-  constexpr int    NodesPerAxis          = CellLayout::NodesPerAxis;
-  constexpr int    NodesPerCell          = CellLayout::NodesPerCell;
-  constexpr int    NodesPerFace          = CellLayout::NodesPerFace;
-  constexpr int    NumberOfUnknowns      = CellLayout::NumberOfUnknowns;
-  constexpr int    NumberOfData          = CellLayout::NumberOfData;
-  constexpr int    NumberOfStages        = StageOf<StubLayout>::Tableau::Stages;
-  constexpr int    UnknownsPerStage      = StageOf<StubLayout>::UnknownsPerStage;
-  constexpr int    EstimateValuesPerCell = StageOf<StubLayout>::EstimateValuesPerCell;
-  constexpr int    StateValuesPerCell    = StageOf<StubLayout>::StateValuesPerCell;
-  constexpr int    StateValuesPerFace    = NodesPerFace * NumberOfData;
-  constexpr int    FluxValuesPerFace     = NodesPerFace * NumberOfUnknowns;
-  constexpr int    OpenedStage           = 1;
-  constexpr double TimeStamp             = 0.5;
-  constexpr double TimeStepSize          = 0.125;
-  constexpr double Slope                 = 3.0;
-  constexpr double WaveSpeed             = 3.0;
-  constexpr double UniformCellExtent     = 0.5;
+  constexpr int    NodesPerAxis           = CellLayout::NodesPerAxis;
+  constexpr int    NodesPerCell           = CellLayout::NodesPerCell;
+  constexpr int    NodesPerFace           = CellLayout::NodesPerFace;
+  constexpr int    NumberOfUnknowns       = CellLayout::NumberOfUnknowns;
+  constexpr int    NumberOfData           = CellLayout::NumberOfData;
+  constexpr int    NumberOfStages         = StageOf<StubLayout>::Tableau::NumberOfStages;
+  constexpr int    EstimateValuesPerStage = StageOf<StubLayout>::EstimateValuesPerStage;
+  constexpr int    EstimateValuesPerCell  = StageOf<StubLayout>::EstimateValuesPerCell;
+  constexpr int    StateValuesPerCell     = StageOf<StubLayout>::StateValuesPerCell;
+  constexpr int    StateValuesPerHalfFace = NodesPerFace * NumberOfData;
+  constexpr int    FluxValuesPerHalfFace  = NodesPerFace * NumberOfUnknowns;
+  constexpr int    OpenedStage            = 1;
+  constexpr double TimeStamp              = 0.5;
+  constexpr double TimeStepSize           = 0.125;
+  constexpr double Slope                  = 3.0;
+  constexpr double WaveSpeed              = 3.0;
+  constexpr double UniformCellSize        = 0.5;
 
   struct FluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -64,12 +61,12 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        fluxValues[unknown] = (1.0 + direction) * state[unknown];
+        fluxValues[unknown] = (1.0 + normal) * state[unknown];
       }
     }
   };
@@ -82,7 +79,7 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      [[maybe_unused]] const int                                    direction,
+      [[maybe_unused]] const int                                    normal,
       double* NOALIAS const                                         fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
@@ -119,7 +116,7 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      [[maybe_unused]] const int                                    direction,
+      [[maybe_unused]] const int                                    normal,
       double* NOALIAS const                                         productValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
@@ -130,7 +127,8 @@ namespace {
   };
 
   /**
-   * A wave speed that is nonzero only at the end of the time step of the tests.
+   * Returns zero before the end of the time step, because the time step size of the next step depends on the wave speed
+   * at its start.
    */
   struct WaveSpeedTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
@@ -139,7 +137,7 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       const double                                                  timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      [[maybe_unused]] const int                                    direction,
+      [[maybe_unused]] const int                                    normal,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       return timeStamp == TimeStamp + TimeStepSize ? WaveSpeed : 0.0;
@@ -156,8 +154,7 @@ namespace {
   struct WaveSpeedSolver final : StubLayout, WaveSpeedTerm {};
 
   /**
-   * A solver whose acoustic flux along an axis couples the pressure with the velocity of that axis.
-   * A swap of two axes maps the flux onto itself.
+   * Couples the pressure with the velocity of an axis, so a swap of two axes maps the flux onto itself.
    */
   struct AcousticSolver final {
     using RuntimeParameters = StubLayout::RuntimeParameters;
@@ -173,31 +170,30 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         fluxValues[unknown] = 0.0;
       }
-      fluxValues[0]             = state[1 + direction];
-      fluxValues[1 + direction] = state[0];
+      fluxValues[0]          = state[1 + normal];
+      fluxValues[1 + normal] = state[0];
     }
   };
   TARGET_DECLARE_END
 
-  constexpr int AcousticUnknowns              = AcousticSolver::NumberOfUnknowns;
-  constexpr int AcousticUnknownsPerStage      = StageOf<AcousticSolver>::UnknownsPerStage;
-  constexpr int AcousticEstimateValuesPerCell = StageOf<AcousticSolver>::EstimateValuesPerCell;
+  constexpr int NumberOfAcousticUnknowns       = AcousticSolver::NumberOfUnknowns;
+  constexpr int AcousticEstimateValuesPerStage = StageOf<AcousticSolver>::EstimateValuesPerStage;
+  constexpr int AcousticEstimateValuesPerCell  = StageOf<AcousticSolver>::EstimateValuesPerCell;
 
   /**
-   * The stage state of these weights equals the cell state bitwise.
+   * Sets every weight to zero, so the stage state equals the cell state bitwise.
    */
   constexpr std::array<double, NumberOfStages> ZeroWeights{};
 
-  /**
-   * Returns the node that node moves to when the first two axes swap.
-   */
+  constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(1.0);
+
   int getMirroredNode(const int node) {
     const auto                         index = peano4::dDelinearised(node, NodesPerAxis);
     tarch::la::Vector<DIMENSIONS, int> mirrored(index);
@@ -206,9 +202,6 @@ namespace {
     return peano4::dLinearised(mirrored, NodesPerAxis);
   }
 
-  /**
-   * Returns the unknown that unknown moves to when the first two axes swap.
-   */
   int getMirroredUnknown(const int unknown) {
     if (unknown == 1) {
       return 2;
@@ -227,9 +220,6 @@ namespace {
     return cellSize;
   }
 
-  /**
-   * Fills the state with a profile that is linear along one axis and constant along the others.
-   */
   void fillLinearState(const Tables& tables, double* const cellState, const int axis, const double slope) {
     for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
       const double reference = tables.quadraturePoints[peano4::dDelinearised(cellNode, NodesPerAxis)(axis)];
@@ -239,9 +229,6 @@ namespace {
     }
   }
 
-  /**
-   * Returns the cell state plus the weighted estimates of every stage, with the auxiliary variables of the cell state.
-   */
   std::array<double, StateValuesPerCell> getWeightedSum(
     const std::array<double, NumberOfStages>& weights,
     const double* const                       cellState,
@@ -258,7 +245,7 @@ namespace {
         for (int stage = 0; stage < NumberOfStages; stage++) {
           weightedSum[static_cast<std::size_t>(cellNode * NumberOfData + unknown)] +=
             weights[static_cast<std::size_t>(stage)]
-            * estimates[stage * UnknownsPerStage + cellNode * NumberOfUnknowns + unknown];
+            * estimates[stage * EstimateValuesPerStage + cellNode * NumberOfUnknowns + unknown];
         }
       }
     }
@@ -285,15 +272,16 @@ namespace {
 
     double  states[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfData]{};
     double  fluxes[peano4::FacesPerCell][SolverLayout::NodesPerFace * SolverLayout::NumberOfUnknowns]{};
-    double* statePointers[peano4::FacesPerCell]{};
-    double* fluxPointers[peano4::FacesPerCell]{};
+    double* stateHalves[peano4::FacesPerCell]{};
+    double* fluxHalves[peano4::FacesPerCell]{};
 
     FaceHalvesOf() {
-      for (int face = 0; face < peano4::FacesPerCell; face++) {
-        statePointers[face] = states[face];
-        fluxPointers[face]  = fluxes[face];
+      for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+        stateHalves[faceNumber] = states[faceNumber];
+        fluxHalves[faceNumber]  = fluxes[faceNumber];
       }
     }
+
     FaceHalvesOf(const FaceHalvesOf& other)            = delete;
     FaceHalvesOf(FaceHalvesOf&& other)                 = delete;
     FaceHalvesOf& operator=(const FaceHalvesOf& other) = delete;
@@ -301,10 +289,6 @@ namespace {
     ~FaceHalvesOf()                                    = default;
   };
 
-  /**
-   * Opens the stage OpenedStage of one cell of Solver at TimeStamp with the operators of tables and writes its face
-   * states and face fluxes into halves.
-   */
   template <typename Solver>
   void openStageOfCell(
     const Tables&                                tables,
@@ -313,7 +297,6 @@ namespace {
     double* const                                estimates,
     double* const                                stageState,
     FaceHalvesOf<Solver>&                        halves,
-    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize
   ) {
     StageOf<Solver>::open(
@@ -322,13 +305,13 @@ namespace {
       estimates,
       stageState,
       OpenedStage,
-      halves.statePointers,
-      halves.fluxPointers,
+      halves.stateHalves,
+      halves.fluxHalves,
       tables.quadraturePoints.data(),
       tables.derivativeOperator.data(),
       tables.leftFaceCoefficients.data(),
       tables.rightFaceCoefficients.data(),
-      cellCentre,
+      CellCentre,
       cellSize,
       TimeStamp,
       TimeStepSize,
@@ -341,13 +324,13 @@ namespace {
     const int     cell,
     double* const faceStates,
     double* const faceFluxes,
-    double* (&faceState)[peano4::FacesPerCell],
-    double* (&faceFlux)[peano4::FacesPerCell]
+    double* (&stateHalves)[peano4::FacesPerCell],
+    double* (&fluxHalves)[peano4::FacesPerCell]
   ) {
-    for (int face = 0; face < peano4::FacesPerCell; face++) {
-      const auto slot = static_cast<std::ptrdiff_t>(cell) * peano4::FacesPerCell + face;
-      faceState[face] = faceStates + slot * StateValuesPerFace;
-      faceFlux[face]  = faceFluxes + slot * FluxValuesPerFace;
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      const auto slot         = static_cast<std::ptrdiff_t>(cell) * peano4::FacesPerCell + faceNumber;
+      stateHalves[faceNumber] = faceStates + slot * StateValuesPerHalfFace;
+      fluxHalves[faceNumber]  = faceFluxes + slot * FluxValuesPerHalfFace;
     }
   }
 
@@ -364,9 +347,9 @@ namespace {
     const double*                     cellSizes{nullptr};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int cell) const {
-      double* faceState[peano4::FacesPerCell];
-      double* faceFlux[peano4::FacesPerCell];
-      collectFacePointers(cell, faceStates, faceFluxes, faceState, faceFlux);
+      double* stateHalves[peano4::FacesPerCell];
+      double* fluxHalves[peano4::FacesPerCell];
+      collectFacePointers(cell, faceStates, faceFluxes, stateHalves, fluxHalves);
       const int  coordinateOffset = cell * DIMENSIONS;
       const auto cellOffset       = static_cast<std::ptrdiff_t>(cell);
       StageOf<Solver>::open(
@@ -375,8 +358,8 @@ namespace {
         estimates + cellOffset * EstimateValuesPerCell,
         stageStates + cellOffset * StateValuesPerCell,
         OpenedStage,
-        faceState,
-        faceFlux,
+        stateHalves,
+        fluxHalves,
         tables.quadraturePoints,
         tables.derivativeOperator,
         tables.leftFaceCoefficients,
@@ -475,18 +458,20 @@ namespace {
       estimates.size()
     );
     ASSERTION(
-      faceStates.size() == static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * StateValuesPerFace,
+      faceStates.size()
+        == static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * StateValuesPerHalfFace,
       faceStates.size()
     );
     ASSERTION(
-      faceFluxes.size() == static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * FluxValuesPerFace,
+      faceFluxes.size()
+        == static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * FluxValuesPerHalfFace,
       faceFluxes.size()
     );
     std::vector<double> stageState(StateValuesPerCell, 0.0);
     for (int cell = 0; cell < Setup::NumberOfCells; cell++) {
-      double* faceState[peano4::FacesPerCell];
-      double* faceFlux[peano4::FacesPerCell];
-      collectFacePointers(cell, faceStates.data(), faceFluxes.data(), faceState, faceFlux);
+      double* stateHalves[peano4::FacesPerCell];
+      double* fluxHalves[peano4::FacesPerCell];
+      collectFacePointers(cell, faceStates.data(), faceFluxes.data(), stateHalves, fluxHalves);
       const int  coordinateOffset = cell * DIMENSIONS;
       const auto cellOffset       = static_cast<std::ptrdiff_t>(cell);
       StageOf<Solver>::open(
@@ -495,8 +480,8 @@ namespace {
         estimates.data() + cellOffset * EstimateValuesPerCell,
         stageState.data(),
         OpenedStage,
-        faceState,
-        faceFlux,
+        stateHalves,
+        fluxHalves,
         tables.quadraturePoints.data(),
         tables.derivativeOperator.data(),
         tables.leftFaceCoefficients.data(),
@@ -569,10 +554,9 @@ namespace {
 
 UNIT_TEST("The stage state adds every weighted estimate to the unknowns and copies the auxiliary variables") {
   GIVEN("A cell state and estimates that rise with their entry, the weights one half, minus one and two and the sum") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
     for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry] = 1.0 + 0.5 * entry;
     }
@@ -580,13 +564,13 @@ UNIT_TEST("The stage state adds every weighted estimate to the unknowns and copi
     for (int entry = 0; entry < EstimateValuesPerCell; entry++) {
       estimates[entry] = 0.25 * entry;
     }
-    const StageOf<InertSolver>::Weights weights{0.5, -1.0, 2.0};
-    const auto                          weightedSum = getWeightedSum(weights, cellState, estimates);
+    static constexpr StageOf<InertSolver>::Weights Weights{0.5, -1.0, 2.0};
+    const auto                                     weightedSum = getWeightedSum(Weights, cellState, estimates);
 
     WHEN("A stage of the solver without terms opens") {
       double                    stageState[StateValuesPerCell];
       FaceHalvesOf<InertSolver> halves;
-      openStageOfCell<InertSolver>(tables, weights, cellState, estimates, stageState, halves, cellCentre, cellSize);
+      openStageOfCell<InertSolver>(tables, Weights, cellState, estimates, stageState, halves, cellSize);
 
       THEN("The unknowns of the stage state store the sum and its auxiliary variables those of the cell state") {
         for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
@@ -612,10 +596,9 @@ UNIT_TEST("The stage state adds every weighted estimate to the unknowns and copi
 
 UNIT_TEST("A stage with zero weights reproduces the cell state bitwise from estimates of NaN") {
   GIVEN("A cell state that falls with its entry and estimates filled with NaN") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
     for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry] = 3.0 - 0.125 * entry;
     }
@@ -627,7 +610,7 @@ UNIT_TEST("A stage with zero weights reproduces the cell state bitwise from esti
     WHEN("A stage of the solver without terms opens with zero weights") {
       double                    stageState[StateValuesPerCell];
       FaceHalvesOf<InertSolver> halves;
-      openStageOfCell<InertSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellCentre, cellSize);
+      openStageOfCell<InertSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellSize);
 
       THEN("The stage state equals the cell state bitwise") {
         for (int entry = 0; entry < StateValuesPerCell; entry++) {
@@ -640,11 +623,10 @@ UNIT_TEST("A stage with zero weights reproduces the cell state bitwise from esti
 
 UNIT_TEST("The weighted sum written over the cell state equals the weighted sum written into the stage state") {
   GIVEN("A cell state, a copy of it and estimates that rise with their entry and the weights of Kutta's scheme") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
-    double                                      closedState[StateValuesPerCell];
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
+    double       closedState[StateValuesPerCell];
     for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry]   = 2.0 + 0.5 * entry;
       closedState[entry] = cellState[entry];
@@ -653,15 +635,15 @@ UNIT_TEST("The weighted sum written over the cell state equals the weighted sum 
     for (int entry = 0; entry < EstimateValuesPerCell; entry++) {
       estimates[entry] = 1.0 + entry;
     }
-    const StageOf<InertSolver>::Weights weights{1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0};
+    static constexpr StageOf<InertSolver>::Weights Weights{1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0};
 
     WHEN("The step closes over the copy and a stage opens from the cell state") {
       static_cast<void>(StageOf<InertSolver>::close<false>(
-        weights,
+        Weights,
         closedState,
         estimates,
         static_cast<const double*>(nullptr),
-        cellCentre,
+        CellCentre,
         cellSize,
         TimeStamp,
         TimeStepSize,
@@ -669,20 +651,19 @@ UNIT_TEST("The weighted sum written over the cell state equals the weighted sum 
       ));
       double                    stageState[StateValuesPerCell];
       FaceHalvesOf<InertSolver> halves;
-      openStageOfCell<InertSolver>(tables, weights, cellState, estimates, stageState, halves, cellCentre, cellSize);
+      openStageOfCell<InertSolver>(tables, Weights, cellState, estimates, stageState, halves, cellSize);
 
       THEN("Both weighted sums agree") { VALIDATE_NUMERICAL_BUFFERS_EQUALS(closedState, stageState); }
     }
   }
 }
 
-UNIT_TEST("The open and the close add every weighted estimate to the cell state with one rounding") {
+UNIT_TEST("The open and the close add every weighted estimate to the cell state with one rounding per estimate") {
   GIVEN("A cell state, a copy of it, rising estimates, the weights of Kutta's scheme and their fused sums") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
-    double                                      closedState[StateValuesPerCell];
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
+    double       closedState[StateValuesPerCell];
     for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry]   = 2.0 + 0.5 * entry;
       closedState[entry] = cellState[entry];
@@ -691,16 +672,16 @@ UNIT_TEST("The open and the close add every weighted estimate to the cell state 
     for (int entry = 0; entry < EstimateValuesPerCell; entry++) {
       estimates[entry] = 1.0 + entry;
     }
-    const StageOf<InertSolver>::Weights    weights{1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0};
-    std::array<double, StateValuesPerCell> fusedSum{};
+    static constexpr StageOf<InertSolver>::Weights Weights{1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0};
+    std::array<double, StateValuesPerCell>         fusedSum{};
     for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         const int entry = cellNode * NumberOfData + unknown;
         double    sum   = cellState[entry];
         for (int stage = 0; stage < NumberOfStages; stage++) {
           sum = std::fma(
-            weights[static_cast<std::size_t>(stage)],
-            estimates[stage * UnknownsPerStage + cellNode * NumberOfUnknowns + unknown],
+            Weights[static_cast<std::size_t>(stage)],
+            estimates[stage * EstimateValuesPerStage + cellNode * NumberOfUnknowns + unknown],
             sum
           );
         }
@@ -710,11 +691,11 @@ UNIT_TEST("The open and the close add every weighted estimate to the cell state 
 
     WHEN("The step closes over the copy and a stage opens from the cell state") {
       static_cast<void>(StageOf<InertSolver>::close<false>(
-        weights,
+        Weights,
         closedState,
         estimates,
         static_cast<const double*>(nullptr),
-        cellCentre,
+        CellCentre,
         cellSize,
         TimeStamp,
         TimeStepSize,
@@ -722,7 +703,7 @@ UNIT_TEST("The open and the close add every weighted estimate to the cell state 
       ));
       double                    stageState[StateValuesPerCell];
       FaceHalvesOf<InertSolver> halves;
-      openStageOfCell<InertSolver>(tables, weights, cellState, estimates, stageState, halves, cellCentre, cellSize);
+      openStageOfCell<InertSolver>(tables, Weights, cellState, estimates, stageState, halves, cellSize);
 
       THEN("Every unknown of the closed state and of the stage state equals its fused sum bitwise") {
         for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
@@ -738,11 +719,10 @@ UNIT_TEST("The open and the close add every weighted estimate to the cell state 
 }
 
 UNIT_TEST("A constant state gives a zero flux divergence bitwise") {
-  GIVEN("A cell state that is constant over the cell and estimates of nine") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
+  GIVEN("A cell state that is constant over the cell and estimates preset to nine") {
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
     for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = 2.0 + value;
@@ -756,11 +736,11 @@ UNIT_TEST("A constant state gives a zero flux divergence bitwise") {
     WHEN("A stage of the solver with a flux opens with zero weights") {
       double                   stageState[StateValuesPerCell];
       FaceHalvesOf<FluxSolver> halves;
-      openStageOfCell<FluxSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellCentre, cellSize);
-      const double* const estimate = estimates + OpenedStage * UnknownsPerStage;
+      openStageOfCell<FluxSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellSize);
+      const double* const estimate = estimates + OpenedStage * EstimateValuesPerStage;
 
       THEN("Every value of the estimate of the opened stage is zero bitwise") {
-        for (int entry = 0; entry < UnknownsPerStage; entry++) {
+        for (int entry = 0; entry < EstimateValuesPerStage; entry++) {
           VALIDATE_EQUALS(estimate[entry], 0.0, entry);
         }
       }
@@ -770,21 +750,20 @@ UNIT_TEST("A constant state gives a zero flux divergence bitwise") {
 
 UNIT_TEST("A flux that is linear along the first axis subtracts its physical slope times the time step at every node") {
   GIVEN("A cell state that is linear along the first axis with the slope three and zero estimates") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
     fillLinearState(tables, cellState, 0, Slope);
     double estimates[EstimateValuesPerCell] = {};
 
     WHEN("A stage of the solver with a flux opens with zero weights") {
       double                   stageState[StateValuesPerCell];
       FaceHalvesOf<FluxSolver> halves;
-      openStageOfCell<FluxSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellCentre, cellSize);
-      const double* const estimate = estimates + OpenedStage * UnknownsPerStage;
+      openStageOfCell<FluxSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellSize);
+      const double* const estimate = estimates + OpenedStage * EstimateValuesPerStage;
 
-      THEN("Every value of the estimate is minus the time step times the slope over the extent of the first axis") {
-        for (int entry = 0; entry < UnknownsPerStage; entry++) {
+      THEN("Every value of the estimate is minus the time step times the slope over the size along the first axis") {
+        for (int entry = 0; entry < EstimateValuesPerStage; entry++) {
           VALIDATE_NUMERICAL_EQUALS(estimate[entry], -TimeStepSize * Slope / cellSize(0), entry);
         }
       }
@@ -793,11 +772,10 @@ UNIT_TEST("A flux that is linear along the first axis subtracts its physical slo
 }
 
 UNIT_TEST("The source of every node enters the estimate times the time step") {
-  GIVEN("A cell state that rises with its entry and estimates of nine") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
+  GIVEN("A cell state that rises with its entry and estimates preset to nine") {
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
     for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry] = 0.5 + 0.25 * entry;
     }
@@ -809,17 +787,8 @@ UNIT_TEST("The source of every node enters the estimate times the time step") {
     WHEN("A stage of the solver with a source opens with zero weights") {
       double                     stageState[StateValuesPerCell];
       FaceHalvesOf<SourceSolver> halves;
-      openStageOfCell<SourceSolver>(
-        tables,
-        ZeroWeights,
-        cellState,
-        estimates,
-        stageState,
-        halves,
-        cellCentre,
-        cellSize
-      );
-      const double* const estimate = estimates + OpenedStage * UnknownsPerStage;
+      openStageOfCell<SourceSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellSize);
+      const double* const estimate = estimates + OpenedStage * EstimateValuesPerStage;
 
       THEN("The estimate of every unknown is the time step times the source of its node") {
         for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
@@ -839,30 +808,20 @@ UNIT_TEST("The source of every node enters the estimate times the time step") {
 
 UNIT_TEST("The product of a state that is linear along the last axis reads the exact physical gradient of that axis") {
   GIVEN("A cell state that is linear along the last axis with the slope three and zero estimates") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
     fillLinearState(tables, cellState, DIMENSIONS - 1, Slope);
     double estimates[EstimateValuesPerCell] = {};
 
     WHEN("A stage of the solver whose product returns the gradient opens with zero weights") {
       double                      stageState[StateValuesPerCell];
       FaceHalvesOf<ProductSolver> halves;
-      openStageOfCell<ProductSolver>(
-        tables,
-        ZeroWeights,
-        cellState,
-        estimates,
-        stageState,
-        halves,
-        cellCentre,
-        cellSize
-      );
-      const double* const estimate = estimates + OpenedStage * UnknownsPerStage;
+      openStageOfCell<ProductSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellSize);
+      const double* const estimate = estimates + OpenedStage * EstimateValuesPerStage;
 
-      THEN("Every value of the estimate is minus the time step times the slope over the extent of the last axis") {
-        for (int entry = 0; entry < UnknownsPerStage; entry++) {
+      THEN("Every value of the estimate is minus the time step times the slope over the size along the last axis") {
+        for (int entry = 0; entry < EstimateValuesPerStage; entry++) {
           VALIDATE_NUMERICAL_EQUALS(estimate[entry], -TimeStepSize * Slope / cellSize(DIMENSIONS - 1), entry);
         }
       }
@@ -872,30 +831,20 @@ UNIT_TEST("The product of a state that is linear along the last axis reads the e
 
 UNIT_TEST("A diffusive flux reads the gradient of every axis at the node") {
   GIVEN("A cell state that is linear along the last axis with the slope three and zero estimates") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const auto                                  cellSize = getCellSize();
-    double                                      cellState[StateValuesPerCell];
+    const Tables tables;
+    const auto   cellSize = getCellSize();
+    double       cellState[StateValuesPerCell];
     fillLinearState(tables, cellState, DIMENSIONS - 1, Slope);
     double estimates[EstimateValuesPerCell] = {};
 
     WHEN("A stage of the solver whose diffusive flux sums the weighted gradients opens with zero weights") {
       double                        stageState[StateValuesPerCell];
       FaceHalvesOf<DiffusiveSolver> halves;
-      openStageOfCell<DiffusiveSolver>(
-        tables,
-        ZeroWeights,
-        cellState,
-        estimates,
-        stageState,
-        halves,
-        cellCentre,
-        cellSize
-      );
-      const double* const estimate = estimates + OpenedStage * UnknownsPerStage;
+      openStageOfCell<DiffusiveSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellSize);
+      const double* const estimate = estimates + OpenedStage * EstimateValuesPerStage;
 
       THEN("The diffusive flux is constant along every axis and the estimate is zero") {
-        for (int entry = 0; entry < UnknownsPerStage; entry++) {
+        for (int entry = 0; entry < EstimateValuesPerStage; entry++) {
           VALIDATE_NUMERICAL_EQUALS(estimate[entry], 0.0, entry);
         }
       }
@@ -905,36 +854,26 @@ UNIT_TEST("A diffusive flux reads the gradient of every axis at the node") {
 
 UNIT_TEST("Two cells whose states mirror each other across the first diagonal receive mirrored estimates bitwise") {
   GIVEN("A state of the acoustic system and its mirror image across the first diagonal") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellSize(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    double                                      cellState[NodesPerCell * AcousticUnknowns];
-    double                                      mirroredCellState[NodesPerCell * AcousticUnknowns];
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(UniformCellSize);
+    const Tables                                           tables;
+    double                                                 cellState[NodesPerCell * NumberOfAcousticUnknowns];
+    double                                                 mirroredCellState[NodesPerCell * NumberOfAcousticUnknowns];
     for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
-      for (int unknown = 0; unknown < AcousticUnknowns; unknown++) {
-        const double value                               = std::sin(1.0 + cellNode) * std::cos(1.0 + unknown);
-        cellState[cellNode * AcousticUnknowns + unknown] = value;
-        mirroredCellState[getMirroredNode(cellNode) * AcousticUnknowns + getMirroredUnknown(unknown)] = value;
+      for (int unknown = 0; unknown < NumberOfAcousticUnknowns; unknown++) {
+        const double value                                       = std::sin(1.0 + cellNode) * std::cos(1.0 + unknown);
+        cellState[cellNode * NumberOfAcousticUnknowns + unknown] = value;
+        mirroredCellState[getMirroredNode(cellNode) * NumberOfAcousticUnknowns + getMirroredUnknown(unknown)] = value;
       }
     }
 
     WHEN("A stage of the acoustic solver opens with zero weights in both cells") {
       double                       estimates[AcousticEstimateValuesPerCell]{};
       double                       mirroredEstimates[AcousticEstimateValuesPerCell]{};
-      double                       stageState[NodesPerCell * AcousticUnknowns];
-      double                       mirroredStageState[NodesPerCell * AcousticUnknowns];
+      double                       stageState[NodesPerCell * NumberOfAcousticUnknowns];
+      double                       mirroredStageState[NodesPerCell * NumberOfAcousticUnknowns];
       FaceHalvesOf<AcousticSolver> halves;
       FaceHalvesOf<AcousticSolver> mirroredHalves;
-      openStageOfCell<AcousticSolver>(
-        tables,
-        ZeroWeights,
-        cellState,
-        estimates,
-        stageState,
-        halves,
-        cellCentre,
-        cellSize
-      );
+      openStageOfCell<AcousticSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, CellSize);
       openStageOfCell<AcousticSolver>(
         tables,
         ZeroWeights,
@@ -942,18 +881,17 @@ UNIT_TEST("Two cells whose states mirror each other across the first diagonal re
         mirroredEstimates,
         mirroredStageState,
         mirroredHalves,
-        cellCentre,
-        cellSize
+        CellSize
       );
-      const double* const estimate         = estimates + OpenedStage * AcousticUnknownsPerStage;
-      const double* const mirroredEstimate = mirroredEstimates + OpenedStage * AcousticUnknownsPerStage;
+      const double* const estimate         = estimates + OpenedStage * AcousticEstimateValuesPerStage;
+      const double* const mirroredEstimate = mirroredEstimates + OpenedStage * AcousticEstimateValuesPerStage;
 
       THEN("Every value of the estimate of the mirror cell equals the mirrored value of the estimate bitwise") {
         for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
-          for (int unknown = 0; unknown < AcousticUnknowns; unknown++) {
+          for (int unknown = 0; unknown < NumberOfAcousticUnknowns; unknown++) {
             VALIDATE_EQUALS(
-              mirroredEstimate[getMirroredNode(cellNode) * AcousticUnknowns + getMirroredUnknown(unknown)],
-              estimate[cellNode * AcousticUnknowns + unknown],
+              mirroredEstimate[getMirroredNode(cellNode) * NumberOfAcousticUnknowns + getMirroredUnknown(unknown)],
+              estimate[cellNode * NumberOfAcousticUnknowns + unknown],
               cellNode,
               unknown
             );
@@ -966,17 +904,16 @@ UNIT_TEST("Two cells whose states mirror each other across the first diagonal re
 
 UNIT_TEST("A state that is linear along the first axis extrapolates to its values at the two faces of that axis") {
   GIVEN("A cell state that is linear along the first axis with the slope three and zero estimates") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const tarch::la::Vector<DIMENSIONS, double> cellSize(0.5);
-    double                                      cellState[StateValuesPerCell];
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(UniformCellSize);
+    const Tables                                           tables;
+    double                                                 cellState[StateValuesPerCell];
     fillLinearState(tables, cellState, 0, Slope);
     double estimates[EstimateValuesPerCell] = {};
 
     WHEN("A stage of the solver with a flux opens with zero weights") {
       double                   stageState[StateValuesPerCell];
       FaceHalvesOf<FluxSolver> halves;
-      openStageOfCell<FluxSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, cellCentre, cellSize);
+      openStageOfCell<FluxSolver>(tables, ZeroWeights, cellState, estimates, stageState, halves, CellSize);
 
       THEN("Each face of that axis stores the state and the flux at its end of the axis") {
         for (int faceNode = 0; faceNode < NodesPerFace; faceNode++) {
@@ -1011,45 +948,44 @@ UNIT_TEST("A state that is linear along the first axis extrapolates to its value
 
 UNIT_TEST("A constant state opens a stage with a zero estimate and writes itself and its flux onto every face") {
   GIVEN("A constant cell state, zero estimates and the weight one half of the first stage") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const tarch::la::Vector<DIMENSIONS, double> cellSize(0.5);
-    double                                      cellState[StateValuesPerCell];
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(UniformCellSize);
+    static constexpr StageOf<FluxSolver>::Weights          Weights{0.5, 0.0, 0.0};
+    const Tables                                           tables;
+    double                                                 cellState[StateValuesPerCell];
     for (int cellNode = 0; cellNode < NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = 4.0 + value;
       }
     }
-    double                             estimates[EstimateValuesPerCell] = {};
-    const StageOf<FluxSolver>::Weights weights{0.5, 0.0, 0.0};
+    double estimates[EstimateValuesPerCell] = {};
 
     WHEN("A stage of the solver with a flux opens") {
       double                   stageState[StateValuesPerCell];
       FaceHalvesOf<FluxSolver> halves;
-      openStageOfCell<FluxSolver>(tables, weights, cellState, estimates, stageState, halves, cellCentre, cellSize);
-      const double* const estimate = estimates + OpenedStage * UnknownsPerStage;
+      openStageOfCell<FluxSolver>(tables, Weights, cellState, estimates, stageState, halves, CellSize);
+      const double* const estimate = estimates + OpenedStage * EstimateValuesPerStage;
 
       THEN("The estimate of the opened stage is zero and every face stores the state and its flux along the normal") {
-        for (int entry = 0; entry < UnknownsPerStage; entry++) {
+        for (int entry = 0; entry < EstimateValuesPerStage; entry++) {
           VALIDATE_EQUALS(estimate[entry], 0.0, entry);
         }
-        for (int face = 0; face < peano4::FacesPerCell; face++) {
+        for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
           for (int faceNode = 0; faceNode < NodesPerFace; faceNode++) {
             for (int value = 0; value < NumberOfData; value++) {
               VALIDATE_NUMERICAL_EQUALS(
-                halves.states[face][faceNode * NumberOfData + value],
+                halves.states[faceNumber][faceNode * NumberOfData + value],
                 4.0 + value,
-                face,
+                faceNumber,
                 faceNode,
                 value
               );
             }
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-              const double expected = (1.0 + face % DIMENSIONS) * (4.0 + unknown);
+              const double expected = (1.0 + faceNumber % DIMENSIONS) * (4.0 + unknown);
               VALIDATE_NUMERICAL_EQUALS(
-                halves.fluxes[face][faceNode * NumberOfUnknowns + unknown],
+                halves.fluxes[faceNumber][faceNode * NumberOfUnknowns + unknown],
                 expected,
-                face,
+                faceNumber,
                 faceNode,
                 unknown
               );
@@ -1061,7 +997,7 @@ UNIT_TEST("A constant state opens a stage with a zero estimate and writes itself
   }
 }
 
-UNIT_TEST("The face integrals add the Galerkin face integral to the estimate of the given stage only") {
+UNIT_TEST("The face integrals add the Galerkin face integral only to the estimate of the given stage") {
   GIVEN(
     "Estimates that rise with their entry, face fluxes that rise with face and entry and the estimates that the "
     "Galerkin face integral gives"
@@ -1076,14 +1012,14 @@ UNIT_TEST("The face integrals add the Galerkin face integral to the estimate of 
       expected[entry]  = estimates[entry];
     }
     FaceHalvesOf<InertSolver> halves;
-    for (int face = 0; face < peano4::FacesPerCell; face++) {
-      for (int entry = 0; entry < FluxValuesPerFace; entry++) {
-        halves.fluxes[face][entry] = 2.0 + face + 0.5 * entry;
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      for (int entry = 0; entry < FluxValuesPerHalfFace; entry++) {
+        halves.fluxes[faceNumber][entry] = 2.0 + faceNumber + 0.5 * entry;
       }
     }
     exahype2::dg::addFaceIntegrals<InertSolver, NumberOfUnknowns>(
-      expected + static_cast<std::ptrdiff_t>(OpenedStage) * UnknownsPerStage,
-      halves.fluxPointers,
+      expected + static_cast<std::ptrdiff_t>(OpenedStage) * EstimateValuesPerStage,
+      halves.fluxHalves,
       faceWeights.data(),
       tables.inverseCellQuadratureWeights.data(),
       tables.leftFaceCoefficients.data(),
@@ -1096,7 +1032,7 @@ UNIT_TEST("The face integrals add the Galerkin face integral to the estimate of 
       StageOf<InertSolver>::addFaceIntegrals(
         estimates,
         OpenedStage,
-        halves.fluxPointers,
+        halves.fluxHalves,
         faceWeights.data(),
         tables.inverseCellQuadratureWeights.data(),
         tables.leftFaceCoefficients.data(),
@@ -1119,12 +1055,11 @@ UNIT_TEST("The face integrals add the Galerkin face integral to the estimate of 
 
 UNIT_TEST("The close writes the weighted sum over the cell state and reports the wave speeds of the new state") {
   GIVEN("A cell state, a copy of it, estimates that rise with their entry, the weights of the tableau and the sum") {
-    const Tables                                tables;
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
-    const tarch::la::Vector<DIMENSIONS, double> cellSize(UniformCellExtent);
-    const auto                                  weights = StageOf<WaveSpeedSolver>::Tableau::Weights;
-    double                                      cellState[StateValuesPerCell];
-    double                                      silentCellState[StateValuesPerCell];
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(UniformCellSize);
+    static constexpr auto                                  Weights = StageOf<WaveSpeedSolver>::Tableau::Weights;
+    const Tables                                           tables;
+    double                                                 cellState[StateValuesPerCell];
+    double                                                 silentCellState[StateValuesPerCell];
     for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry]       = 2.0 + 0.5 * entry;
       silentCellState[entry] = cellState[entry];
@@ -1133,37 +1068,37 @@ UNIT_TEST("The close writes the weighted sum over the cell state and reports the
     for (int entry = 0; entry < EstimateValuesPerCell; entry++) {
       estimates[entry] = 1.0 + 0.125 * entry;
     }
-    const auto weightedSum = getWeightedSum(weights, cellState, estimates);
+    const auto weightedSum = getWeightedSum(Weights, cellState, estimates);
 
-    WHEN("The step closes over the cell state with the report of the wave speeds and over the copy without") {
+    WHEN("The step closes over the cell state with the report of the wave speeds and over the copy silently") {
       const auto statistics = StageOf<WaveSpeedSolver>::close<true>(
-        weights,
+        Weights,
         cellState,
         estimates,
         tables.quadraturePoints.data(),
-        cellCentre,
-        cellSize,
+        CellCentre,
+        CellSize,
         TimeStamp,
         TimeStepSize,
         RuntimeParameters{}
       );
       const auto silentStatistics = StageOf<WaveSpeedSolver>::close<false>(
-        weights,
+        Weights,
         silentCellState,
         estimates,
         tables.quadraturePoints.data(),
-        cellCentre,
-        cellSize,
+        CellCentre,
+        CellSize,
         TimeStamp,
         TimeStepSize,
         RuntimeParameters{}
       );
 
-      THEN("Both states store the sum and only the report gives the wave speed plain and per extent") {
+      THEN("Both states store the sum and only the report gives the wave speed and its sum over the axes per size") {
         VALIDATE_NUMERICAL_BUFFERS_EQUALS(cellState, weightedSum);
         VALIDATE_NUMERICAL_BUFFERS_EQUALS(silentCellState, weightedSum);
         VALIDATE_NUMERICAL_EQUALS(statistics.maxPhysicalEigenvalue, WaveSpeed);
-        VALIDATE_NUMERICAL_EQUALS(statistics.maxScaledEigenvalue, DIMENSIONS * WaveSpeed / UniformCellExtent);
+        VALIDATE_NUMERICAL_EQUALS(statistics.maxScaledEigenvalue, DIMENSIONS * WaveSpeed / UniformCellSize);
         VALIDATE_NUMERICAL_EQUALS(silentStatistics.maxPhysicalEigenvalue, 0.0);
         VALIDATE_NUMERICAL_EQUALS(silentStatistics.maxScaledEigenvalue, 0.0);
       }
@@ -1173,19 +1108,19 @@ UNIT_TEST("The close writes the weighted sum over the cell state and reports the
 
 UNIT_TEST("Every tableau is explicit, its nodes are the row sums of its matrix and its weights sum to one") {
   GIVEN("The Butcher tableaus of the orders one to four") {
-    const exahype2::dg::rk::ButcherTableau<1> firstOrder{};
-    const exahype2::dg::rk::ButcherTableau<2> secondOrder{};
-    const exahype2::dg::rk::ButcherTableau<3> thirdOrder{};
-    const exahype2::dg::rk::ButcherTableau<4> fourthOrder{};
+    static constexpr exahype2::dg::rk::ButcherTableau<1> FirstOrder{};
+    static constexpr exahype2::dg::rk::ButcherTableau<2> SecondOrder{};
+    static constexpr exahype2::dg::rk::ButcherTableau<3> ThirdOrder{};
+    static constexpr exahype2::dg::rk::ButcherTableau<4> FourthOrder{};
 
-    THEN("The matrix of every tableau vanishes on and above its diagonal and fits its nodes and weights") {
+    THEN("Every matrix vanishes on and above its diagonal, its rows sum to the nodes and the weights sum to one") {
       const auto check = [](const auto& tableau) {
         using Tableau    = std::remove_cvref_t<decltype(tableau)>;
         double weightSum = 0.0;
-        for (int stage = 0; stage < Tableau::Stages; stage++) {
+        for (int stage = 0; stage < Tableau::NumberOfStages; stage++) {
           weightSum += Tableau::Weights[static_cast<std::size_t>(stage)];
           double rowSum = 0.0;
-          for (int earlier = 0; earlier < Tableau::Stages; earlier++) {
+          for (int earlier = 0; earlier < Tableau::NumberOfStages; earlier++) {
             const double entry = Tableau::Matrix[static_cast<std::size_t>(stage)][static_cast<std::size_t>(earlier)];
             rowSum += entry;
             if (earlier >= stage) {
@@ -1196,20 +1131,20 @@ UNIT_TEST("Every tableau is explicit, its nodes are the row sums of its matrix a
         }
         VALIDATE_NUMERICAL_EQUALS(weightSum, 1.0);
       };
-      check(firstOrder);
-      check(secondOrder);
-      check(thirdOrder);
-      check(fourthOrder);
+      check(FirstOrder);
+      check(SecondOrder);
+      check(ThirdOrder);
+      check(FourthOrder);
     }
   }
 }
 
 UNIT_TEST("The opened stage of every cell of a device range reproduces the serial host loop") {
   GIVEN("The cell chain, cell states and estimates that rise over the chain and the weights of the opened stage") {
-    const Tables                             tables;
+    static constexpr auto Weights = StageOf<FullSolver>::Tableau::Matrix[static_cast<std::size_t>(OpenedStage)];
+    const Tables          tables;
     const exahype2::dg::unittests::CellChain geometry;
-    const auto                weights = StageOf<FullSolver>::Tableau::Matrix[static_cast<std::size_t>(OpenedStage)];
-    const std::vector<double> cellStates =
+    const std::vector<double>                cellStates =
       exahype2::dg::unittests::getRamp(static_cast<std::size_t>(Setup::NumberOfCells) * StateValuesPerCell, 0.8, 0.021);
     const std::vector<double> estimates = exahype2::dg::unittests::getRamp(
       static_cast<std::size_t>(Setup::NumberOfCells) * EstimateValuesPerCell,
@@ -1217,11 +1152,11 @@ UNIT_TEST("The opened stage of every cell of a device range reproduces the seria
       0.017
     );
     const std::vector<double> faceStates(
-      static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * StateValuesPerFace,
+      static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * StateValuesPerHalfFace,
       0.0
     );
     const std::vector<double> faceFluxes(
-      static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * FluxValuesPerFace,
+      static_cast<std::size_t>(Setup::NumberOfCells) * peano4::FacesPerCell * FluxValuesPerHalfFace,
       0.0
     );
 
@@ -1232,7 +1167,7 @@ UNIT_TEST("The opened stage of every cell of a device range reproduces the seria
       openOnDevice<FullSolver>(
         tables,
         geometry,
-        weights,
+        Weights,
         cellStates,
         deviceEstimates,
         deviceFaceStates,
@@ -1241,7 +1176,7 @@ UNIT_TEST("The opened stage of every cell of a device range reproduces the seria
       std::vector<double> hostEstimates  = estimates;
       std::vector<double> hostFaceStates = faceStates;
       std::vector<double> hostFaceFluxes = faceFluxes;
-      openOnHost<FullSolver>(tables, geometry, weights, cellStates, hostEstimates, hostFaceStates, hostFaceFluxes);
+      openOnHost<FullSolver>(tables, geometry, Weights, cellStates, hostEstimates, hostFaceStates, hostFaceFluxes);
 
       THEN("Both give the same estimates, face states and face fluxes") {
         VALIDATE_NUMERICAL_BUFFERS_EQUALS(deviceEstimates, hostEstimates);
@@ -1257,7 +1192,7 @@ UNIT_TEST("The opened stage of every cell of a device range reproduces the seria
       openOnDevice<DiffusiveFullSolver>(
         tables,
         geometry,
-        weights,
+        Weights,
         cellStates,
         deviceEstimates,
         deviceFaceStates,
@@ -1269,7 +1204,7 @@ UNIT_TEST("The opened stage of every cell of a device range reproduces the seria
       openOnHost<DiffusiveFullSolver>(
         tables,
         geometry,
-        weights,
+        Weights,
         cellStates,
         hostEstimates,
         hostFaceStates,
@@ -1287,8 +1222,8 @@ UNIT_TEST("The opened stage of every cell of a device range reproduces the seria
 
 UNIT_TEST("The closed step of every cell of a device range reproduces the serial host loop") {
   GIVEN("The cell chain, cell states and estimates that rise over the chain and the weights of the tableau") {
+    static constexpr auto                    Weights = StageOf<FullSolver>::Tableau::Weights;
     const exahype2::dg::unittests::CellChain geometry;
-    const auto                               weights = StageOf<FullSolver>::Tableau::Weights;
     const std::vector<double>                cellStates =
       exahype2::dg::unittests::getRamp(static_cast<std::size_t>(Setup::NumberOfCells) * StateValuesPerCell, 1.0, 0.01);
     const std::vector<double> estimates = exahype2::dg::unittests::getRamp(
@@ -1299,9 +1234,9 @@ UNIT_TEST("The closed step of every cell of a device range reproduces the serial
 
     WHEN("Every cell closes its step on the device and in a serial host loop") {
       std::vector<double> deviceCellStates = cellStates;
-      closeOnDevice(geometry, weights, deviceCellStates, estimates);
+      closeOnDevice(geometry, Weights, deviceCellStates, estimates);
       std::vector<double> hostCellStates = cellStates;
-      closeOnHost(geometry, weights, hostCellStates, estimates);
+      closeOnHost(geometry, Weights, hostCellStates, estimates);
 
       THEN("Both give the same cell states") { VALIDATE_NUMERICAL_BUFFERS_EQUALS(deviceCellStates, hostCellStates); }
     }

@@ -3,8 +3,8 @@
 
 INLINE_METHOD bool
 tarch::mpi::PollPacing::reportProgressNow() {
-  if (_iterationsUntilNextTurn > 0) {
-    --_iterationsUntilNextTurn;
+  if (_numberOfIterationsUntilNextTurn > 0) {
+    --_numberOfIterationsUntilNextTurn;
     return false;
   }
 
@@ -13,6 +13,6 @@ tarch::mpi::PollPacing::reportProgressNow() {
   } else {
     std::this_thread::yield();
   }
-  _iterationsUntilNextTurn = _stride;
+  _numberOfIterationsUntilNextTurn = _stride;
   return true;
 }

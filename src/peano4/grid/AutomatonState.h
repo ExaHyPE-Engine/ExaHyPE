@@ -9,15 +9,9 @@ namespace peano4::grid {
   struct AutomatonState;
 } // namespace peano4::grid
 
-/**
- * Describes one cell of the traversal: Its geometry, its level and the state
- * of the space-filling curve within it. The curve state selects the order in
- * which refineState() visits the children. The members run from the widest to
- * the narrowest and leave the least padding.
- */
-struct peano4::grid::AutomatonState {
-  tarch::la::Vector<DIMENSIONS, double> x{};
-  tarch::la::Vector<DIMENSIONS, double> h{};
+struct peano4::grid::AutomatonState final {
+  tarch::la::Vector<DIMENSIONS, double> cellOffset{};
+  tarch::la::Vector<DIMENSIONS, double> cellSize{};
 
   int level{0};
 

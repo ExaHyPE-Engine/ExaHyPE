@@ -10,67 +10,42 @@
 #include "tarch/accelerator/Reducer.h"
 #include "tarch/accelerator/Scratch.h"
 
-/**
- * Returns the threads per team of a detector launch. Thread c of a team evaluates the admissibility
- * term of cell c of a batch alone.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
-exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getTeamThreads() {
-  return tarch::accelerator::getTeamThreads(tarch::accelerator::ThreadsPerWarp);
+exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getThreadsPerTeam() {
+  return tarch::accelerator::getThreadsPerTeam(tarch::accelerator::ThreadsPerWarp);
 }
 
-/**
- * Returns the number of teams of a detector launch over workItems cells or batches of cells. The
- * host launches one team per work item. A device launches at most as many teams as it runs at
- * once.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD int
-exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getNumberOfTeams(const int workItems) {
-  ASSERTION(workItems >= 0, workItems);
-  return tarch::accelerator::getNumberOfPersistentTeams(workItems, getTeamThreads());
+exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getNumberOfTeams(const int numberOfWorkItems) {
+  ASSERTION(numberOfWorkItems >= 0, numberOfWorkItems);
+  return tarch::accelerator::getNumberOfPersistentTeams(numberOfWorkItems, getThreadsPerTeam());
 }
 
-/**
- * Returns the team scratch bytes of a judging launch. The scratch receives the admissibility of
- * every cell of a batch.
- */
 template <typename Derived, typename ComputePrecision>
-INLINE_METHOD int
+INLINE_METHOD constexpr int
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getTeamScratchBytes() {
   return CellsPerBatch * static_cast<int>(sizeof(int));
 }
 
-/**
- * Returns the number of values in the scratch chunk of one judging team of teamThreads threads. The
- * chunk stores the subcells of the candidates of a batch and then the chunk of
- * getExtremaScratchValuesPerTeam(). Only device code reads the chunk. A build without a GPU backend
- * gets zero.
- */
 template <typename Derived, typename ComputePrecision>
-INLINE_METHOD int
-exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getScratchValuesPerTeam(const int teamThreads) {
-  ASSERTION(teamThreads > 0, teamThreads);
+INLINE_METHOD constexpr int
+exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getScratchValuesPerTeam(const int threadsPerTeam) {
+  ASSERTION(threadsPerTeam > 0, threadsPerTeam);
 #if defined(PEANO_WITH_GPU_BACKEND)
-  return CellsPerBatch * Scheme::SubcellValuesPerCell + getExtremaScratchValuesPerTeam(teamThreads);
+  return CellsPerBatch * Scheme::SubcellValuesPerCell + getExtremaScratchValuesPerTeam(threadsPerTeam);
 #else
   return 0;
 #endif
 }
 
-/**
- * Returns the number of values in the scratch chunk of one team of teamThreads threads that runs
- * reduceExtremaInTeam(). The chunk stores the samples and the stages of a projection, the extrema
- * of every thread and the merged extrema. Only device code reads the chunk. A build without a GPU
- * backend gets zero.
- */
 template <typename Derived, typename ComputePrecision>
-INLINE_METHOD int
-exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getExtremaScratchValuesPerTeam(const int teamThreads) {
-  ASSERTION(teamThreads > 0, teamThreads);
+INLINE_METHOD constexpr int
+exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getExtremaScratchValuesPerTeam(const int threadsPerTeam) {
+  ASSERTION(threadsPerTeam > 0, threadsPerTeam);
 #if defined(PEANO_WITH_GPU_BACKEND)
-  return ProjectionScratchValues + (teamThreads + 1) * ExtremaPerCell;
+  return ScratchValuesPerProjection + (threadsPerTeam + 1) * ExtremaPerCell;
 #else
   return 0;
 #endif
@@ -104,9 +79,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::openInitialStatus(
   );
 }
 
-/**
- * Runs openInitialStatus() on a host thread and openInitialStatusWithThreadsOfTeam() on a device.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -146,10 +118,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::openInitialStatusIn
   );)
 }
 
-/**
- * Divides the extrema of the nodal interpolant among the threads of team. Thread 0 writes status.
- * scratch provides getExtremaScratchValuesPerTeam() values.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -184,10 +152,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::openInitialStatusWi
   }
 }
 
-/**
- * Opens status on the Galerkin scheme in the current and the previous step. wasTroubled marks a cell
- * whose nodal interpolant leaves its sampled extrema.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::writeInitialStatus(
@@ -202,9 +166,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::writeInitialStatus(
   status[static_cast<int>(exahype2::dg::limiting::StatusEntry::WasTroubled)]       = wasTroubled ? 1 : 0;
 }
 
-/**
- * Writes the extrema of the observables of Derived over the sampled subcells of a cell into extrema.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -213,17 +174,16 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceSampledExtrem
   const StoragePrecision* NOALIAS const      subcells,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
+  static_assert(
+    UsesMaximumPrinciple,
+    "Expected at least one observable for the discrete maximum principle of the limiter"
+  );
   ASSERTION(extrema != nullptr);
   ASSERTION(subcells != nullptr);
   clearExtrema(extrema);
   reduceObservableExtrema(extrema, subcells, Scheme::SubcellsPerCell, parameters);
 }
 
-/**
- * Copies solution into previousSolution and the status into the previous status. A cell that was
- * troubled opens as Limited. Every other cell opens as Regular.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -232,7 +192,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::openStep(
   const StoragePrecision* NOALIAS const solution,
   StoragePrecision* NOALIAS const       previousSolution
 ) {
-  for (int value = 0; value < Scheme::ValuesPerCell; value++) {
+  for (int value = 0; value < Scheme::StateValuesPerCell; value++) {
     previousSolution[value] = solution[value];
   }
   status[static_cast<int>(exahype2::dg::limiting::StatusEntry::PreviousStatus)] =
@@ -243,11 +203,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::openStep(
     : static_cast<int>(exahype2::dg::limiting::LimiterStatus::Regular);
 }
 
-/**
- * Writes the observable extrema over the nodes, the Lobatto samples and the subcell averages into
- * extrema. A polynomial attains extrema between its nodes. The samples widen the range of the
- * nodes.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -258,7 +213,10 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtrema(
   const StoragePrecision* NOALIAS const      nodesToSubcells,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
+  static_assert(
+    UsesMaximumPrinciple,
+    "Expected at least one observable for the discrete maximum principle of the limiter"
+  );
   ASSERTION(extrema != nullptr);
   ASSERTION(nodes != nullptr);
   ASSERTION(nodesToLobatto != nullptr);
@@ -269,9 +227,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtrema(
   reduceProjectedObservableExtrema<Scheme::SubcellsPerAxis>(extrema, nodes, nodesToSubcells, parameters);
 }
 
-/**
- * Runs reduceExtrema() on a host thread and reduceExtremaWithThreadsOfTeam() on a device.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -284,7 +239,10 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtremaInTeam
   [[maybe_unused]] StoragePrecision* NOALIAS const      scratch,
   const typename Derived::RuntimeParameters&            parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
+  static_assert(
+    UsesMaximumPrinciple,
+    "Expected at least one observable for the discrete maximum principle of the limiter"
+  );
   ASSERTION(extrema != nullptr);
   ASSERTION(nodes != nullptr);
   COMPILE_IF_ON_HOST(reduceExtrema(extrema, nodes, nodesToLobatto, nodesToSubcells, parameters);)
@@ -293,11 +251,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtremaInTeam
   )
 }
 
-/**
- * Writes the extrema of reduceExtrema() into extrema. The threads of team divide the nodes and the
- * samples among themselves and merge their extrema. scratch provides
- * getExtremaScratchValuesPerTeam() values.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -311,23 +264,23 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtremaWithTh
   const typename Derived::RuntimeParameters& parameters
 ) {
   ASSERTION(scratch != nullptr);
-  const int        thread  = tarch::accelerator::getThreadOfTeam(team);
-  const int        threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int        thread         = tarch::accelerator::getThreadOfTeam(team);
+  const int        threadsPerTeam = tarch::accelerator::getThreadsPerTeam(team);
   StoragePrecision threadExtrema[ExtremaPerCell];
   clearExtrema(threadExtrema);
-  for (int node = thread; node < Scheme::NodesPerCell; node += threads) {
+  for (int node = thread; node < Scheme::NodesPerCell; node += threadsPerTeam) {
     reduceObservableExtrema(threadExtrema, nodes + node * Scheme::NumberOfData, 1, parameters);
   }
-  projectInTeam<Scheme::NodesPerAxis>(team, nodes, nodesToLobatto, scratch, scratch + SampleValues);
-  for (int sample = thread; sample < Scheme::NodesPerCell; sample += threads) {
+  projectInTeam<Scheme::NodesPerAxis>(team, nodes, nodesToLobatto, scratch, scratch + MaxNumberOfSampleValues);
+  for (int sample = thread; sample < Scheme::NodesPerCell; sample += threadsPerTeam) {
     reduceObservableExtrema(threadExtrema, scratch + sample * Scheme::NumberOfData, 1, parameters);
   }
   tarch::accelerator::teamBarrier(team);
-  projectInTeam<Scheme::SubcellsPerAxis>(team, nodes, nodesToSubcells, scratch, scratch + SampleValues);
-  for (int sample = thread; sample < Scheme::SubcellsPerCell; sample += threads) {
+  projectInTeam<Scheme::SubcellsPerAxis>(team, nodes, nodesToSubcells, scratch, scratch + MaxNumberOfSampleValues);
+  for (int sample = thread; sample < Scheme::SubcellsPerCell; sample += threadsPerTeam) {
     reduceObservableExtrema(threadExtrema, scratch + sample * Scheme::NumberOfData, 1, parameters);
   }
-  mergeExtremaOfTeam(team, threadExtrema, scratch + ProjectionScratchValues);
+  mergeExtremaOfTeam(team, threadExtrema, scratch + ScratchValuesPerProjection);
   if (thread == 0) {
     for (int value = 0; value < ExtremaPerCell; value++) {
       extrema[value] = threadExtrema[value];
@@ -335,10 +288,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceExtremaWithTh
   }
 }
 
-/**
- * Writes the identity of the extrema reduction. Every minimum becomes plus infinity. Every maximum
- * becomes minus infinity.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -349,10 +298,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::clearExtrema(Storag
   }
 }
 
-/**
- * Lowers every minimum of extrema to the minimum of other. Raises every maximum of extrema to the
- * maximum of other.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -367,12 +312,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::widenExtrema(
   }
 }
 
-/**
- * Writes the verdict on candidate into status and into the own half of every face. A
- * PredictorDiverged mark or a rejected candidate turns the cell Troubled and an accepted cell that
- * was troubled stays Limited. Returns the wave speeds of an accepted candidate whose cell was not
- * troubled and empty maxima for every other candidate.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -400,7 +339,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidate(
   status[WasTroubledIndex]             = 0;
 
   StoragePrecision candidateSubcells[Scheme::SubcellValuesPerCell];
-  StoragePrecision lobattoSamples[Scheme::ValuesPerCell];
+  StoragePrecision lobattoSamples[Scheme::StateValuesPerCell];
   Scheme::projectNodesOntoSubcells(candidate, candidateSubcells, nodesToSubcells);
   project<Scheme::NodesPerAxis>(candidate, nodesToLobatto, lobattoSamples);
   bool admissible                = status[PredictorDivergedIndex] == 0;
@@ -437,9 +376,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidate(
   return statistics;
 }
 
-/**
- * Runs judgeCandidate() on a host thread and judgeCandidateWithThreadsOfTeam() on a device.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -510,11 +446,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidateInTea
   return statistics;
 }
 
-/**
- * Writes the verdict of judgeCandidate() into status and onto the faces. Returns the wave speeds of
- * the nodes that this thread of team judges. candidate is the cell cellOfBatch of a batch. The
- * caller first writes the subcells of the batch into scratch with projectCandidateOfBatchInTeam().
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -543,7 +474,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidateWithT
   constexpr int WasTroubledIndex       = static_cast<int>(exahype2::dg::limiting::StatusEntry::WasTroubled);
   constexpr int PredictorDivergedIndex = static_cast<int>(exahype2::dg::limiting::StatusEntry::PredictorDiverged);
   const int     thread                 = tarch::accelerator::getThreadOfTeam(team);
-  const int     threads                = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int     threadsPerTeam         = tarch::accelerator::getThreadsPerTeam(team);
   const StoragePrecision* const candidateSubcells = scratch + cellOfBatch * Scheme::SubcellValuesPerCell;
   StoragePrecision* const       cellScratch       = scratch + CellsPerBatch * Scheme::SubcellValuesPerCell;
   const int* const admissibleCells = reinterpret_cast<const int*>(tarch::accelerator::getTeamScratch(team));
@@ -553,15 +484,21 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidateWithT
   StoragePrecision threadExtrema[ExtremaPerCell];
   clearExtrema(threadExtrema);
   if constexpr (UsesMaximumPrinciple) {
-    for (int node = thread; node < Scheme::NodesPerCell; node += threads) {
+    for (int node = thread; node < Scheme::NodesPerCell; node += threadsPerTeam) {
       reduceObservableExtrema(threadExtrema, candidate + node * Scheme::NumberOfData, 1, parameters);
     }
-    for (int subcell = thread; subcell < Scheme::SubcellsPerCell; subcell += threads) {
+    for (int subcell = thread; subcell < Scheme::SubcellsPerCell; subcell += threadsPerTeam) {
       reduceObservableExtrema(threadExtrema, candidateSubcells + subcell * Scheme::NumberOfData, 1, parameters);
     }
   }
-  projectInTeam<Scheme::NodesPerAxis>(team, candidate, nodesToLobatto, cellScratch, cellScratch + SampleValues);
-  for (int sample = thread; sample < Scheme::NodesPerCell; sample += threads) {
+  projectInTeam<Scheme::NodesPerAxis>(
+    team,
+    candidate,
+    nodesToLobatto,
+    cellScratch,
+    cellScratch + MaxNumberOfSampleValues
+  );
+  for (int sample = thread; sample < Scheme::NodesPerCell; sample += threadsPerTeam) {
     const StoragePrecision* const state = cellScratch + sample * Scheme::NumberOfData;
     if constexpr (exahype2::terms::HasPhysicalAdmissibility<Derived, StoragePrecision>) {
       admissible = admissible and Derived::isPhysicallyAdmissible(state, 1, cellCentre, cellSize, parameters);
@@ -573,7 +510,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidateWithT
   admissible    = tarch::accelerator::isTrueInEveryThreadOfTeam(team, admissible);
   bool accepted = admissible;
   if constexpr (UsesMaximumPrinciple) {
-    mergeExtremaOfTeam(team, threadExtrema, cellScratch + ProjectionScratchValues);
+    mergeExtremaOfTeam(team, threadExtrema, cellScratch + ScratchValuesPerProjection);
     accepted = admissible
       and satisfiesRelaxedMaximumPrinciple(
                  threadExtrema,
@@ -586,7 +523,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidateWithT
   exahype2::dg::MaxEigenvalueStatistics statistics;
   if constexpr (Scheme::ReportEigenvalues) {
     if (accepted and not remains) {
-      for (int node = thread; node < Scheme::NodesPerCell; node += threads) {
+      for (int node = thread; node < Scheme::NodesPerCell; node += threadsPerTeam) {
         statistics = exahype2::dg::MaxEigenvalueStatistics::combine(
           statistics,
           exahype2::dg::getMaxEigenvaluesOfNode<Derived>(
@@ -623,15 +560,11 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::judgeCandidateWithT
       }
     }
   }
-  // The next cell of the team overwrites scratch once every thread has left this one.
+  // Waits for every thread because the next cell of the team overwrites the scratch memory.
   tarch::accelerator::teamBarrier(team);
   return statistics;
 }
 
-/**
- * A neighbour of a troubled cell turns Limited. It stays on the subcell scheme in the next step.
- * A neighbour of a limited cell turns Halo.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::spreadStatus(
@@ -652,11 +585,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::spreadStatus(
   }
 }
 
-/**
- * Returns whether the nodal interpolant leaves the relaxed extrema sampledExtrema of the initial
- * condition. An overshoot indicates a discontinuous initial state. Without a discrete maximum
- * principle, it returns false.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
@@ -684,10 +612,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::interpolantOscillat
   }
 }
 
-/**
- * Widens extrema by the observables of states that lie NumberOfData values apart. A NaN observable
- * turns its extrema into NaN. The maximum principle rejects NaN extrema.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -697,7 +621,10 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceObservableExt
   const int                                  numberOfStates,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
+  static_assert(
+    UsesMaximumPrinciple,
+    "Expected at least one observable for the discrete maximum principle of the limiter"
+  );
   StoragePrecision observables[NumberOfObservables];
   for (int state = 0; state < numberOfStates; state++) {
     Derived::mapDMPObservables(
@@ -713,9 +640,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceObservableExt
   }
 }
 
-/**
- * Widens extrema by the observables of every state that forEachProjectedState() samples.
- */
 template <typename Derived, typename ComputePrecision>
 template <int SamplesPerAxis, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -735,11 +659,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::reduceProjectedObse
   );
 }
 
-/**
- * Calls visitor with the state of every sample of the projection of nodes onto SamplesPerAxis
- * samples per axis. samplingMatrix stores the projection in the layout of
- * exahype2::dg::projectTensorProduct().
- */
 template <typename Derived, typename ComputePrecision>
 template <int SamplesPerAxis, typename StoragePrecision, typename Visitor>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -758,38 +677,30 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::forEachProjectedSta
   }
 }
 
-/**
- * Projects nodes onto OutputsPerAxis samples per axis and writes them into samples.
- * samplingMatrix stores the projection in the layout of exahype2::dg::projectTensorProduct().
- */
 template <typename Derived, typename ComputePrecision>
-template <int OutputsPerAxis, typename StoragePrecision>
+template <int SamplesPerAxis, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::project(
   const StoragePrecision* NOALIAS const nodes,
   const StoragePrecision* NOALIAS const samplingMatrix,
   StoragePrecision* NOALIAS const       samples
 ) {
-  static_assert(DIMENSIONS == 2 or DIMENSIONS == 3, "The limiter supports 2D and 3D only");
-  static_assert(OutputsPerAxis > 0, "The limiter needs at least one sample per axis");
+  static_assert(DIMENSIONS == 2 or DIMENSIONS == 3, "Expected a build in 2D or 3D");
+  static_assert(SamplesPerAxis > 0, "Expected at least one sample per axis for the limiter");
   ASSERTION(nodes != nullptr);
   ASSERTION(samplingMatrix != nullptr);
   ASSERTION(samples != nullptr);
   exahype2::dg::projectTensorProduct<
     DIMENSIONS,
     Scheme::NodesPerAxis,
-    OutputsPerAxis,
+    SamplesPerAxis,
     Scheme::NumberOfData,
     exahype2::dg::ProjectionRule::Butterfly
   >(nodes, samples, samplingMatrix);
 }
 
-/**
- * Projects nodes onto OutputsPerAxis samples per axis with every thread of team and writes them
- * into samples. The projection writes its stages into scratch.
- */
 template <typename Derived, typename ComputePrecision>
-template <int OutputsPerAxis, typename StoragePrecision>
+template <int SamplesPerAxis, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::projectInTeam(
   const tarch::accelerator::TeamHandle  team,
@@ -798,32 +709,28 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::projectInTeam(
   StoragePrecision* NOALIAS const       samples,
   StoragePrecision* NOALIAS const       scratch
 ) {
-  static_assert(OutputsPerAxis <= SamplesPerAxis, "The scratch of a team provides SamplesPerAxis samples per axis");
+  static_assert(SamplesPerAxis <= MaxSamplesPerAxis, "Expected team scratch for all samples of an axis");
   ASSERTION(nodes != nullptr);
   ASSERTION(samplingMatrix != nullptr);
   ASSERTION(samples != nullptr);
   ASSERTION(scratch != nullptr);
-  const int  thread  = tarch::accelerator::getThreadOfTeam(team);
-  const int  threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
+  const int  thread         = tarch::accelerator::getThreadOfTeam(team);
+  const int  threadsPerTeam = tarch::accelerator::getThreadsPerTeam(team);
   const auto weights =
-    exahype2::dg::getProjectionWeightsOfDOFPairs<Scheme::NodesPerAxis, OutputsPerAxis>(samplingMatrix);
-  for (int stage = 0; stage < exahype2::dg::getStagesOfTensorProduct<DIMENSIONS>(); stage++) {
+    exahype2::dg::getProjectionWeightsOfDOFPairs<Scheme::NodesPerAxis, SamplesPerAxis>(samplingMatrix);
+  for (int stage = 0; stage < exahype2::dg::getNumberOfStagesOfTensorProduct<DIMENSIONS>(); stage++) {
     exahype2::dg::projectTensorProductStage<
       DIMENSIONS,
       Scheme::NodesPerAxis,
-      OutputsPerAxis,
+      SamplesPerAxis,
       Scheme::NumberOfData,
       exahype2::dg::ProjectionRule::Butterfly,
       exahype2::dg::ProjectionItem::ValueOfLine
-    >(stage, nodes, samples, samplingMatrix, weights, scratch, thread, threads);
+    >(stage, nodes, samples, samplingMatrix, weights, scratch, thread, threadsPerTeam);
     tarch::accelerator::teamBarrier(team);
   }
 }
 
-/**
- * Projects candidate onto its subcells with every thread of team and writes them at scratch +
- * cellOfBatch * Scheme::SubcellValuesPerCell. scratch provides getScratchValuesPerTeam() values.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -843,15 +750,10 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::projectCandidateOfB
     candidate,
     nodesToSubcells,
     scratch + cellOfBatch * Scheme::SubcellValuesPerCell,
-    scratch + CellsPerBatch * Scheme::SubcellValuesPerCell + SampleValues
+    scratch + CellsPerBatch * Scheme::SubcellValuesPerCell + MaxNumberOfSampleValues
   );
 }
 
-/**
- * Writes whether the nodes of candidate and its subcells at scratch + cellOfBatch *
- * Scheme::SubcellValuesPerCell pass the admissibility term into the team scratch of team. One
- * thread of team calls it for every cell of a batch.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -879,11 +781,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::admitCandidateOfBat
     : 0;
 }
 
-/**
- * Overwrites extrema of every thread of team with the merged extrema of all its threads.
- * teamExtrema stores the extrema of every thread followed by the merged extrema. Every order of the
- * merges returns the same bits.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -894,35 +791,35 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeExtremaOfTeam(
 ) {
   ASSERTION(extrema != nullptr);
   ASSERTION(teamExtrema != nullptr);
-  const int               thread  = tarch::accelerator::getThreadOfTeam(team);
-  const int               threads = tarch::accelerator::getNumberOfThreadsPerTeam(team);
-  StoragePrecision* const merged  = teamExtrema + threads * ExtremaPerCell;
-  ASSERTION(thread >= 0 and thread < threads, thread, threads);
+  const int               thread         = tarch::accelerator::getThreadOfTeam(team);
+  const int               threadsPerTeam = tarch::accelerator::getThreadsPerTeam(team);
+  StoragePrecision* const merged         = teamExtrema + threadsPerTeam * ExtremaPerCell;
+  ASSERTION(thread >= 0 and thread < threadsPerTeam, thread, threadsPerTeam);
   const auto mergeExtremum = [](const int value, const StoragePrecision left, const StoragePrecision right) {
     return value < NumberOfObservables ? mergeMinimum(left, right) : mergeMaximum(left, right);
   };
-  // Every thread of the first merge owns one extremum of one group.
-  const int maximumGroups   = threads / ExtremaPerCell > 1 ? threads / ExtremaPerCell : 1;
-  const int threadsPerGroup = (threads + maximumGroups - 1) / maximumGroups;
-  const int groups          = (threads + threadsPerGroup - 1) / threadsPerGroup;
+  const int maxNumberOfGroups = threadsPerTeam / ExtremaPerCell > 1 ? threadsPerTeam / ExtremaPerCell : 1;
+  const int threadsPerGroup   = (threadsPerTeam + maxNumberOfGroups - 1) / maxNumberOfGroups;
+  const int numberOfGroups    = (threadsPerTeam + threadsPerGroup - 1) / threadsPerGroup;
   for (int value = 0; value < ExtremaPerCell; value++) {
     teamExtrema[thread * ExtremaPerCell + value] = extrema[value];
   }
   tarch::accelerator::teamBarrier(team);
-  for (int groupValue = thread; groupValue < groups * ExtremaPerCell; groupValue += threads) {
-    const int        value       = groupValue % ExtremaPerCell;
-    const int        firstThread = groupValue / ExtremaPerCell * threadsPerGroup;
-    const int        lastThread  = firstThread + threadsPerGroup < threads ? firstThread + threadsPerGroup : threads;
-    StoragePrecision extremum    = teamExtrema[firstThread * ExtremaPerCell + value];
+  for (int groupValue = thread; groupValue < numberOfGroups * ExtremaPerCell; groupValue += threadsPerTeam) {
+    const int value       = groupValue % ExtremaPerCell;
+    const int firstThread = groupValue / ExtremaPerCell * threadsPerGroup;
+    const int lastThread =
+      firstThread + threadsPerGroup < threadsPerTeam ? firstThread + threadsPerGroup : threadsPerTeam;
+    StoragePrecision extremum = teamExtrema[firstThread * ExtremaPerCell + value];
     for (int other = firstThread + 1; other < lastThread; other++) {
       extremum = mergeExtremum(value, extremum, teamExtrema[other * ExtremaPerCell + value]);
     }
     teamExtrema[firstThread * ExtremaPerCell + value] = extremum;
   }
   tarch::accelerator::teamBarrier(team);
-  for (int value = thread; value < ExtremaPerCell; value += threads) {
+  for (int value = thread; value < ExtremaPerCell; value += threadsPerTeam) {
     StoragePrecision extremum = teamExtrema[value];
-    for (int group = 1; group < groups; group++) {
+    for (int group = 1; group < numberOfGroups; group++) {
       extremum = mergeExtremum(value, extremum, teamExtrema[group * threadsPerGroup * ExtremaPerCell + value]);
     }
     merged[value] = extremum;
@@ -935,7 +832,8 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeExtremaOfTeam(
 }
 
 /**
- * Returns a commutative minimum with one quiet NaN representation and deterministic signed zero.
+ * Returns a commutative minimum with one quiet NaN representation and a deterministic signed zero,
+ * because the standard minimum depends on the order of its arguments.
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
@@ -944,7 +842,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeMinimum(
   const StoragePrecision left,
   const StoragePrecision right
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "Expected floating-point values for the limiter");
   if (std::isnan(left) or std::isnan(right)) {
     return std::numeric_limits<StoragePrecision>::quiet_NaN();
   }
@@ -956,7 +854,8 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeMinimum(
 }
 
 /**
- * Returns a commutative maximum with one quiet NaN representation and deterministic signed zero.
+ * Returns a commutative maximum with one quiet NaN representation and a deterministic signed zero,
+ * because the standard maximum depends on the order of its arguments.
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
@@ -965,7 +864,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeMaximum(
   const StoragePrecision left,
   const StoragePrecision right
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "Expected floating-point values for the limiter");
   if (std::isnan(left) or std::isnan(right)) {
     return std::numeric_limits<StoragePrecision>::quiet_NaN();
   }
@@ -976,11 +875,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::mergeMaximum(
   return std::max(left, right);
 }
 
-/**
- * Returns whether the nodes, the subcells and every Lobatto sample of a cell pass the physical
- * admissibility term of Derived. The Lobatto samples include the face points. The Riemann solvers
- * read the states at these points.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
@@ -1007,10 +901,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::isPhysicallyAdmissi
   return admissible;
 }
 
-/**
- * Returns whether the nodes and the subcells of a cell pass the physical admissibility term of
- * Derived. The term reads all nodes in one call and all subcells in another one.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
@@ -1031,11 +921,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::isPhysicallyAdmissi
   }
 }
 
-/**
- * Writes the extrema of the observables of candidate over its nodes, lobattoSamples and
- * candidateSubcells into candidateExtrema. Returns whether they stay within the relaxed reference
- * extrema. Without a discrete maximum principle, it returns true.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
@@ -1067,9 +952,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::satisfiesMaximumPri
   }
 }
 
-/**
- * Returns whether every observable of the candidate extrema stays inside the relaxed reference extrema.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
@@ -1080,7 +962,10 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::satisfiesRelaxedMax
   const StoragePrecision                     differencesScaling,
   const typename Derived::RuntimeParameters& parameters
 ) {
-  static_assert(UsesMaximumPrinciple, "The discrete maximum principle of the limiter expects at least one observable");
+  static_assert(
+    UsesMaximumPrinciple,
+    "Expected at least one observable for the discrete maximum principle of the limiter"
+  );
   ASSERTION(candidateExtrema != nullptr);
   ASSERTION(referenceExtrema != nullptr);
   ASSERTION(relaxationParameter >= static_cast<StoragePrecision>(0));
@@ -1104,10 +989,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::satisfiesRelaxedMax
   return satisfied;
 }
 
-/**
- * Returns the relaxation parameter of one observable. Derived::dmpRelaxationParameter() can replace
- * it.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD StoragePrecision
@@ -1123,11 +1004,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::getRelaxationParame
   }
 }
 
-/**
- * Returns whether a finite candidate range lies inside a finite reference range after quantisation
- * and relaxation. The relaxation is the larger of an absolute parameter and a scaled fraction of
- * the reference range.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
@@ -1139,7 +1015,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::satisfiesDiscreteMa
   const StoragePrecision relaxationParameter,
   const StoragePrecision differencesScaling
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "Expected floating-point values for the limiter");
   if (not std::isfinite(candidateMinimum) or not std::isfinite(candidateMaximum)) {
     return false;
   }
@@ -1161,9 +1037,8 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::satisfiesDiscreteMa
 }
 
 /**
- * Rounds an observable extremum to DiscardedMantissaBits fewer mantissa bits. The tensor-product
- * sums of two mirror-image cells add in different orders and differ in the last bits. The rounding
- * keeps a check at the margin from failing in one of the two cells only.
+ * Rounds an observable extremum to fewer mantissa bits, because the sums of two mirror-image cells
+ * differ in their last bits and the check could reject one of them alone.
  */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
@@ -1171,7 +1046,7 @@ INLINE_METHOD GPU_CALLABLE_METHOD StoragePrecision
 exahype2::dg::limiting::Detector<Derived, ComputePrecision>::quantiseObservableExtremum(
   const StoragePrecision extremum
 ) {
-  static_assert(std::is_floating_point_v<StoragePrecision>, "The limiter supports floating-point values only");
+  static_assert(std::is_floating_point_v<StoragePrecision>, "Expected floating-point values for the limiter");
   ASSERTION(std::isfinite(extremum), extremum);
   constexpr int DiscardedMantissaBits = 12;
   if (extremum == static_cast<StoragePrecision>(0)) {
@@ -1180,7 +1055,7 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::quantiseObservableE
   int exponent = 0;
   static_cast<void>(std::frexp(extremum, &exponent));
   const int roundingStepExponent = exponent - (std::numeric_limits<StoragePrecision>::digits - DiscardedMantissaBits);
-  // Close to the smallest normal number, the rounding step would be subnormal.
+  // Returns the extremum unrounded close to the smallest normal number, because the rounding step would be subnormal.
   if (roundingStepExponent < std::numeric_limits<StoragePrecision>::min_exponent - 1) {
     return extremum;
   }
@@ -1188,10 +1063,6 @@ exahype2::dg::limiting::Detector<Derived, ComputePrecision>::quantiseObservableE
   return std::nearbyint(extremum / roundingStep) * roundingStep;
 }
 
-/**
- * Returns the wave-speed maxima of an accepted candidate over its nodes at the end of the time
- * step. A solver with a fixed time step rule returns empty maxima.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -1227,13 +1098,16 @@ exahype2::dg::limiting::OpenInitialStatuses<Derived, StoragePrecision, ComputePr
 ) const {
   ASSERTION(numberOfTeams > 0, numberOfTeams);
   ASSERTION(entry >= 0 and entry < numberOfTeams, entry, numberOfTeams);
-  ASSERTION(scratchValuesPerTeam == 0 or scratchValuesPerTeam >= Kernel::ProjectionScratchValues, scratchValuesPerTeam);
+  ASSERTION(
+    scratchValuesPerTeam == 0 or scratchValuesPerTeam >= Kernel::ScratchValuesPerProjection,
+    scratchValuesPerTeam
+  );
   StoragePrecision* const chunk =
     scratch + static_cast<std::ptrdiff_t>(tarch::accelerator::getScratchChunk(entry)) * scratchValuesPerTeam;
   const tarch::Span<const int> cells = cellConnectivity.getCells();
   for (int cell = entry; cell < cells.size; cell += numberOfTeams) {
     const int slot = cells[cell];
-    // SubcellLimiter reserves the extrema pool only with a discrete maximum principle.
+    // Reads the extrema pool only with a discrete maximum principle because the limiter reserves it only then.
     const StoragePrecision* const sampled = Kernel::UsesMaximumPrinciple ? sampledExtrema.getChunk(slot) : nullptr;
     Kernel::openInitialStatusInTeam(
       team,
@@ -1267,7 +1141,7 @@ exahype2::dg::limiting::ClearFaces<Derived, StoragePrecision, ComputePrecision>:
   status[1]         = static_cast<int>(exahype2::dg::limiting::LimiterStatus::Regular);
   if constexpr (Kernel::UsesMaximumPrinciple) {
     StoragePrecision* const extrema = extremaFaces.getChunk(face);
-    for (int set = 0; set < 2 * Kernel::ExtremaSetsPerHalf; set++) {
+    for (int set = 0; set < 2 * Kernel::ExtremaSetsPerHalfFace; set++) {
       Kernel::clearExtrema(extrema + set * Kernel::ExtremaPerCell);
     }
   }
@@ -1299,7 +1173,10 @@ exahype2::dg::limiting::ReduceReferenceExtrema<Derived, StoragePrecision, Comput
   const tarch::accelerator::TeamHandle team
 ) const {
   ASSERTION(numberOfTeams > 0, numberOfTeams);
-  ASSERTION(scratchValuesPerTeam == 0 or scratchValuesPerTeam >= Kernel::ProjectionScratchValues, scratchValuesPerTeam);
+  ASSERTION(
+    scratchValuesPerTeam == 0 or scratchValuesPerTeam >= Kernel::ScratchValuesPerProjection,
+    scratchValuesPerTeam
+  );
   StoragePrecision* const chunk =
     scratch + static_cast<std::ptrdiff_t>(tarch::accelerator::getScratchChunk(entry)) * scratchValuesPerTeam;
   for (int cell = entry; cell < cells.size; cell += numberOfTeams) {
@@ -1332,40 +1209,34 @@ exahype2::dg::limiting::WriteExtremaOntoFaces<Derived, StoragePrecision, Compute
   const StoragePrecision* const extrema = referenceExtrema.getChunk(slot);
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
     StoragePrecision* const half = extremaFaces.getChunk(cellConnectivity.getCellFace(slot, faceNumber))
-      + exahype2::dg::getOwnHalf(faceNumber) * Kernel::ExtremaSetsPerHalf * Kernel::ExtremaPerCell;
+      + exahype2::dg::getOwnHalf(faceNumber) * Kernel::ExtremaValuesPerHalfFace;
     for (int entry = 0; entry < Kernel::ExtremaPerCell; entry++) {
       half[entry] = extrema[entry];
     }
   }
 }
 
-/**
- * In 2D the single writing round widens the extrema of the cell along each axis and writes each
- * result onto the faces along the other axis. In 3D the first round writes the extrema widened
- * along one axis onto the faces along the two other axes and the second round those widened along
- * two axes onto the faces along the third axis. The last round widens the reference extrema by the
- * last set of every face.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::MergeNeighbourExtrema<Derived, StoragePrecision, ComputePrecision>::operator()(
   const int entry
 ) const {
-  constexpr int Values  = Kernel::ExtremaPerCell;
-  constexpr int LastSet = Kernel::ExtremaSetsPerHalf - 1;
+  constexpr int ExtremaPerCell = Kernel::ExtremaPerCell;
+  constexpr int LastSet        = Kernel::ExtremaSetsPerHalfFace - 1;
   ASSERTION(round >= 1 and round <= DIMENSIONS, round);
   const int               slot      = cells[entry];
   StoragePrecision* const reference = referenceExtrema.getChunk(slot);
-  // On the faces along faceAxis the extrema widened along axis lie in this set.
+  // Starts behind the extrema of the cell itself and leaves out the axis of the face, because the neighbour across the
+  // face widens along it.
   const auto getSetOfAxis = [](const int faceAxis, const int axis) { return 1 + axis - (axis > faceAxis ? 1 : 0); };
   if (round == DIMENSIONS) {
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       widenAlongAxis(reference, slot, axis, LastSet);
     }
   } else if (round == 1) {
-    StoragePrecision widened[DIMENSIONS][Values];
+    StoragePrecision widened[DIMENSIONS][ExtremaPerCell];
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      for (int value = 0; value < Values; value++) {
+      for (int value = 0; value < ExtremaPerCell; value++) {
         widened[axis][value] = reference[value];
       }
       widenAlongAxis(widened[axis], slot, axis, 0);
@@ -1385,11 +1256,11 @@ exahype2::dg::limiting::MergeNeighbourExtrema<Derived, StoragePrecision, Compute
     for (int faceAxis = 0; faceAxis < DIMENSIONS; faceAxis++) {
       const int                     first  = faceAxis == 0 ? 1 : 0;
       const int                     second = faceAxis == 2 ? 1 : 2;
-      StoragePrecision              widened[Values];
-      StoragePrecision              widenedInOtherOrder[Values];
+      StoragePrecision              widened[ExtremaPerCell];
+      StoragePrecision              widenedInOtherOrder[ExtremaPerCell];
       const StoragePrecision* const alongSecond = getSet(slot, first, true, getSetOfAxis(first, second));
       const StoragePrecision* const alongFirst  = getSet(slot, second, true, getSetOfAxis(second, first));
-      for (int value = 0; value < Values; value++) {
+      for (int value = 0; value < ExtremaPerCell; value++) {
         widened[value]             = alongSecond[value];
         widenedInOtherOrder[value] = alongFirst[value];
       }
@@ -1402,21 +1273,18 @@ exahype2::dg::limiting::MergeNeighbourExtrema<Derived, StoragePrecision, Compute
   }
 }
 
-/**
- * Returns one set of extrema in the own or the neighbour half of a face of the cell.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
-INLINE_METHOD GPU_CALLABLE_METHOD StoragePrecision*
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr StoragePrecision*
 exahype2::dg::limiting::MergeNeighbourExtrema<Derived, StoragePrecision, ComputePrecision>::getSet(
   const int  slot,
   const int  faceNumber,
-  const bool ownHalf,
+  const bool isOwnHalf,
   const int  set
 ) const {
-  ASSERTION(set >= 0 and set < Kernel::ExtremaSetsPerHalf, set);
-  const int half = ownHalf ? exahype2::dg::getOwnHalf(faceNumber) : 1 - exahype2::dg::getOwnHalf(faceNumber);
+  ASSERTION(set >= 0 and set < Kernel::ExtremaSetsPerHalfFace, set);
+  const int half = isOwnHalf ? exahype2::dg::getOwnHalf(faceNumber) : 1 - exahype2::dg::getOwnHalf(faceNumber);
   return extremaFaces.getChunk(cellConnectivity.getCellFace(slot, faceNumber))
-    + (half * Kernel::ExtremaSetsPerHalf + set) * Kernel::ExtremaPerCell;
+    + (half * Kernel::ExtremaSetsPerHalfFace + set) * Kernel::ExtremaPerCell;
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
@@ -1448,17 +1316,17 @@ exahype2::dg::limiting::MergeNeighbourExtrema<Derived, StoragePrecision, Compute
   }
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::limiting::JudgedCells::ValueType
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::JudgedCells::ValueType
 exahype2::dg::limiting::JudgedCells::identity() {
   return ValueType{};
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::limiting::JudgedCells::ValueType
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::JudgedCells::ValueType
 exahype2::dg::limiting::JudgedCells::combine(const ValueType left, const ValueType right) {
   return ValueType{
     exahype2::dg::MaxEigenvalueStatistics::combine(left.statistics, right.statistics),
-    left.recomputedCells + right.recomputedCells,
-    left.troubledCells + right.troubledCells
+    left.numberOfRecomputedCells + right.numberOfRecomputedCells,
+    left.numberOfTroubledCells + right.numberOfTroubledCells
   };
 }
 
@@ -1474,18 +1342,20 @@ exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecis
   ASSERTION(entry >= 0 and entry < numberOfTeams, entry, numberOfTeams);
   ASSERTION(
     scratchValuesPerTeam == 0
-      or scratchValuesPerTeam >= CellsPerBatch * Kernel::Scheme::SubcellValuesPerCell + Kernel::ProjectionScratchValues,
+      or scratchValuesPerTeam
+        >= CellsPerBatch * Kernel::Scheme::SubcellValuesPerCell + Kernel::ScratchValuesPerProjection,
     scratchValuesPerTeam
   );
   const auto              cells = cellConnectivity.getCells();
   StoragePrecision* const chunk =
     scratch + static_cast<std::ptrdiff_t>(tarch::accelerator::getScratchChunk(entry)) * scratchValuesPerTeam;
   exahype2::dg::limiting::JudgedCells judged;
-  for (int first = entry * CellsPerBatch; first < cells.size; first += numberOfTeams * CellsPerBatch) {
-    const int cellsOfBatch = cells.size - first < CellsPerBatch ? cells.size - first : CellsPerBatch;
-    COMPILE_IF_ON_DEVICE(admitBatchWithThreadsOfTeam(team, first, cellsOfBatch, chunk);)
-    for (int cell = 0; cell < cellsOfBatch; cell++) {
-      judged = exahype2::dg::limiting::JudgedCells::combine(judged, judgeCell(team, cells[first + cell], cell, chunk));
+  for (int firstCell = entry * CellsPerBatch; firstCell < cells.size; firstCell += numberOfTeams * CellsPerBatch) {
+    const int numberOfCells = cells.size - firstCell < CellsPerBatch ? cells.size - firstCell : CellsPerBatch;
+    COMPILE_IF_ON_DEVICE(admitBatchWithThreadsOfTeam(team, firstCell, numberOfCells, chunk);)
+    for (int cell = 0; cell < numberOfCells; cell++) {
+      judged =
+        exahype2::dg::limiting::JudgedCells::combine(judged, judgeCell(team, cells[firstCell + cell], cell, chunk));
     }
   }
   COMPILE_IF_ON_HOST(accumulator = exahype2::dg::limiting::JudgedCells::combine(accumulator, judged);)
@@ -1498,32 +1368,34 @@ exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecis
   )
 }
 
-/**
- * Projects the candidates of the cellsOfBatch cells from first onto their subcells in chunk. Thread
- * i of team then admits cell i of the batch.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecision>::admitBatchWithThreadsOfTeam(
   const tarch::accelerator::TeamHandle team,
-  const int                            first,
-  const int                            cellsOfBatch,
+  const int                            firstCell,
+  const int                            numberOfCells,
   StoragePrecision* const              chunk
 ) const {
-  ASSERTION(cellsOfBatch <= tarch::accelerator::getNumberOfThreadsPerTeam(team), cellsOfBatch);
+  ASSERTION(numberOfCells <= tarch::accelerator::getThreadsPerTeam(team), numberOfCells);
   const auto cells = cellConnectivity.getCells();
-  for (int cell = 0; cell < cellsOfBatch; cell++) {
-    Kernel::projectCandidateOfBatchInTeam(team, candidates.getChunk(cells[first + cell]), nodesToSubcells, cell, chunk);
+  for (int cell = 0; cell < numberOfCells; cell++) {
+    Kernel::projectCandidateOfBatchInTeam(
+      team,
+      candidates.getChunk(cells[firstCell + cell]),
+      nodesToSubcells,
+      cell,
+      chunk
+    );
   }
   const int cell = tarch::accelerator::getThreadOfTeam(team);
-  if (cell < cellsOfBatch) {
-    const int slot = cells[first + cell];
+  if (cell < numberOfCells) {
+    const int slot = cells[firstCell + cell];
     Kernel::admitCandidateOfBatch(
       team,
       candidates.getChunk(slot),
       cell,
       cellConnectivity.getCellCentre(slot),
-      cellConnectivity.getCellWidth(slot),
+      cellConnectivity.getCellSize(slot),
       chunk,
       parameters
     );
@@ -1531,11 +1403,6 @@ exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecis
   tarch::accelerator::teamBarrier(team);
 }
 
-/**
- * Judges the candidate of slot, cell cellOfBatch of its batch, with every thread of team. Returns
- * the wave speeds of the nodes that this thread judges. Thread 0 adds the verdict to the cell
- * counts.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::limiting::JudgedCells
 exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecision>::judgeCell(
@@ -1544,14 +1411,14 @@ exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecis
   const int                            cellOfBatch,
   StoragePrecision* const              chunk
 ) const {
-  constexpr int LastSet     = Kernel::ExtremaSetsPerHalf - 1;
+  constexpr int LastSet     = Kernel::ExtremaSetsPerHalfFace - 1;
   constexpr int StatusIndex = static_cast<int>(exahype2::dg::limiting::StatusEntry::Status);
   int*          ownStatusHalves[peano4::FacesPerCell];
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
     ownStatusHalves[faceNumber] =
       faceStatuses.getChunk(cellConnectivity.getCellFace(slot, faceNumber)) + exahype2::dg::getOwnHalf(faceNumber);
   }
-  // SubcellLimiter reserves the extrema pool only with a discrete maximum principle.
+  // Reads the extrema pool only with a discrete maximum principle because the limiter reserves it only then.
   StoragePrecision        reference[Kernel::ExtremaPerCell];
   StoragePrecision* const extrema = Kernel::UsesMaximumPrinciple ? referenceExtrema.getChunk(slot) : nullptr;
   if constexpr (Kernel::UsesMaximumPrinciple) {
@@ -1562,7 +1429,8 @@ exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecis
       Kernel::widenExtrema(
         reference,
         extremaFaces.getChunk(cellConnectivity.getCellFace(slot, faceNumber))
-          + ((1 - exahype2::dg::getOwnHalf(faceNumber)) * Kernel::ExtremaSetsPerHalf + LastSet) * Kernel::ExtremaPerCell
+          + ((1 - exahype2::dg::getOwnHalf(faceNumber)) * Kernel::ExtremaSetsPerHalfFace + LastSet)
+            * Kernel::ExtremaPerCell
       );
     }
   }
@@ -1581,7 +1449,7 @@ exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecis
     relaxationParameter,
     differencesScaling,
     cellConnectivity.getCellCentre(slot),
-    cellConnectivity.getCellWidth(slot),
+    cellConnectivity.getCellSize(slot),
     timeStamp,
     timeStepSize,
     extrema,
@@ -1589,9 +1457,9 @@ exahype2::dg::limiting::JudgeCandidates<Derived, StoragePrecision, ComputePrecis
     parameters
   );
   if (tarch::accelerator::getThreadOfTeam(team) == 0) {
-    const auto verdict     = static_cast<exahype2::dg::limiting::LimiterStatus>(status[StatusIndex]);
-    judged.recomputedCells = exahype2::dg::limiting::runsSubcellScheme(verdict) ? 1 : 0;
-    judged.troubledCells   = verdict == exahype2::dg::limiting::LimiterStatus::Troubled ? 1 : 0;
+    const auto verdict             = static_cast<exahype2::dg::limiting::LimiterStatus>(status[StatusIndex]);
+    judged.numberOfRecomputedCells = exahype2::dg::limiting::runsSubcellScheme(verdict) ? 1 : 0;
+    judged.numberOfTroubledCells   = verdict == exahype2::dg::limiting::LimiterStatus::Troubled ? 1 : 0;
   }
   return judged;
 }
@@ -1603,9 +1471,9 @@ exahype2::dg::limiting::SpreadStatuses<Derived, ComputePrecision>::operator()(co
   const int  slot = cells[entry];
   const int* neighbourStatusHalves[peano4::FacesPerCell];
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
-    const int* const face             = faceStatuses.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
+    const int* const faceStatus       = faceStatuses.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
     const int        ownHalf          = exahype2::dg::getOwnHalf(faceNumber);
-    neighbourStatusHalves[faceNumber] = face + (1 - ownHalf);
+    neighbourStatusHalves[faceNumber] = faceStatus + (1 - ownHalf);
   }
   Kernel::spreadStatus(statuses.getChunk(slot), neighbourStatusHalves);
 }
@@ -1617,30 +1485,27 @@ exahype2::dg::limiting::WriteStatusesOntoFaces::operator()(const int entry) cons
   const int slot   = cells[entry];
   const int status = statuses.getChunk(slot)[static_cast<int>(exahype2::dg::limiting::StatusEntry::Status)];
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
-    int* const face                            = faceStatuses.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
-    face[exahype2::dg::getOwnHalf(faceNumber)] = status;
+    int* const faceStatus = faceStatuses.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
+    faceStatus[exahype2::dg::getOwnHalf(faceNumber)] = status;
   }
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::limiting::SubcellSchemeCountsReduction::ValueType
-exahype2::dg::limiting::SubcellSchemeCountsReduction::identity() {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::SubcellSchemeStatisticsReduction::ValueType
+exahype2::dg::limiting::SubcellSchemeStatisticsReduction::identity() {
   return ValueType{};
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::limiting::SubcellSchemeCountsReduction::ValueType
-exahype2::dg::limiting::SubcellSchemeCountsReduction::combine(const ValueType left, const ValueType right) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::limiting::SubcellSchemeStatisticsReduction::ValueType
+exahype2::dg::limiting::SubcellSchemeStatisticsReduction::combine(const ValueType left, const ValueType right) {
   return ValueType{
-    left.cellsOnScheme + right.cellsOnScheme,
-    left.recomputedCells + right.recomputedCells,
-    left.localRecomputedCells + right.localRecomputedCells,
-    left.troubledCells + right.troubledCells
+    left.numberOfCellsOnSubcellScheme + right.numberOfCellsOnSubcellScheme,
+    left.numberOfRecomputedCells + right.numberOfRecomputedCells,
+    left.numberOfLocalRecomputedCells + right.numberOfLocalRecomputedCells,
+    left.numberOfTroubledCells + right.numberOfTroubledCells
   };
 }
 
-/**
- * Returns the first cell of block when numberOfBlocks blocks split numberOfCells cells evenly.
- */
-INLINE_METHOD GPU_CALLABLE_METHOD int
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
 exahype2::dg::limiting::getFirstCellOfBlock(const int block, const int numberOfBlocks, const int numberOfCells) {
   ASSERTION(numberOfBlocks > 0 and block >= 0 and block <= numberOfBlocks, block, numberOfBlocks);
   ASSERTION(numberOfCells >= 0, numberOfCells);
@@ -1649,12 +1514,12 @@ exahype2::dg::limiting::getFirstCellOfBlock(const int block, const int numberOfB
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::CountCellsOnSubcellScheme::operator()(
-  const int                                    block,
-  exahype2::dg::limiting::SubcellSchemeCounts& counts
+  const int                                        block,
+  exahype2::dg::limiting::SubcellSchemeStatistics& accumulator
 ) const {
   ASSERTION(block >= 0 and block < numberOfBlocks, block, numberOfBlocks);
-  exahype2::dg::limiting::SubcellSchemeCounts countsOfBlock{};
-  const auto                                  cells = cellConnectivity.getCells();
+  exahype2::dg::limiting::SubcellSchemeStatistics statisticsOfBlock{};
+  const auto                                      cells = cellConnectivity.getCells();
   const int lastCell = exahype2::dg::limiting::getFirstCellOfBlock(block + 1, numberOfBlocks, cells.size);
   for (int cell = exahype2::dg::limiting::getFirstCellOfBlock(block, numberOfBlocks, cells.size); cell < lastCell;
        cell++) {
@@ -1663,23 +1528,23 @@ exahype2::dg::limiting::CountCellsOnSubcellScheme::operator()(
       statuses.getChunk(slot)[static_cast<int>(exahype2::dg::limiting::StatusEntry::Status)]
     );
     const bool recomputes = exahype2::dg::limiting::runsSubcellScheme(status);
-    countsOfBlock.cellsOnScheme += status != exahype2::dg::limiting::LimiterStatus::Regular ? 1 : 0;
-    countsOfBlock.recomputedCells += recomputes ? 1 : 0;
-    countsOfBlock.localRecomputedCells += recomputes and cell < numberOfLocalCells ? 1 : 0;
-    countsOfBlock.troubledCells += status == exahype2::dg::limiting::LimiterStatus::Troubled ? 1 : 0;
+    statisticsOfBlock.numberOfCellsOnSubcellScheme += status != exahype2::dg::limiting::LimiterStatus::Regular ? 1 : 0;
+    statisticsOfBlock.numberOfRecomputedCells += recomputes ? 1 : 0;
+    statisticsOfBlock.numberOfLocalRecomputedCells += recomputes and cell < numberOfLocalCells ? 1 : 0;
+    statisticsOfBlock.numberOfTroubledCells += status == exahype2::dg::limiting::LimiterStatus::Troubled ? 1 : 0;
   }
-  countsOfBlocks[block] = countsOfBlock;
-  counts                = exahype2::dg::limiting::SubcellSchemeCountsReduction::combine(counts, countsOfBlock);
+  statisticsOfBlocks[block] = statisticsOfBlock;
+  accumulator = exahype2::dg::limiting::SubcellSchemeStatisticsReduction::combine(accumulator, statisticsOfBlock);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::ListCellsOnSubcellScheme::operator()(const int block) const {
   ASSERTION(block >= 0 and block < numberOfBlocks, block, numberOfBlocks);
-  int cellOnScheme   = 0;
-  int recomputedCell = 0;
+  int cellOnSubcellScheme = 0;
+  int recomputedCell      = 0;
   for (int earlierBlock = 0; earlierBlock < block; earlierBlock++) {
-    cellOnScheme += countsOfBlocks[earlierBlock].cellsOnScheme;
-    recomputedCell += countsOfBlocks[earlierBlock].recomputedCells;
+    cellOnSubcellScheme += statisticsOfBlocks[earlierBlock].numberOfCellsOnSubcellScheme;
+    recomputedCell += statisticsOfBlocks[earlierBlock].numberOfRecomputedCells;
   }
   const auto cells    = cellConnectivity.getCells();
   const int  lastCell = exahype2::dg::limiting::getFirstCellOfBlock(block + 1, numberOfBlocks, cells.size);
@@ -1690,8 +1555,8 @@ exahype2::dg::limiting::ListCellsOnSubcellScheme::operator()(const int block) co
       statuses.getChunk(slot)[static_cast<int>(exahype2::dg::limiting::StatusEntry::Status)]
     );
     if (status != exahype2::dg::limiting::LimiterStatus::Regular) {
-      cellsOnScheme[cellOnScheme] = slot;
-      cellOnScheme++;
+      cellsOnSubcellScheme[cellOnSubcellScheme] = slot;
+      cellOnSubcellScheme++;
     }
     if (exahype2::dg::limiting::runsSubcellScheme(status)) {
       recomputedCells[recomputedCell] = slot;
@@ -1724,13 +1589,12 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::limiting::InterpolateExtremaHalves<Derived, StoragePrecision, ComputePrecision>::operator()(
   const peano4::LevelJump& levelJump
 ) const {
-  constexpr int                 ValuesPerHalf = Kernel::ExtremaSetsPerHalf * Kernel::ExtremaPerCell;
   const StoragePrecision* const coarse =
-    extremaFaces.getChunk(levelJump.coarseFace) + levelJump.coarseSide * ValuesPerHalf;
+    extremaFaces.getChunk(levelJump.coarseFace) + levelJump.coarseSide * Kernel::ExtremaValuesPerHalfFace;
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
     StoragePrecision* const fine =
-      extremaFaces.getChunk(levelJump.fineFaces[subface]) + levelJump.coarseSide * ValuesPerHalf;
-    for (int entry = 0; entry < ValuesPerHalf; entry++) {
+      extremaFaces.getChunk(levelJump.fineFaces[subface]) + levelJump.coarseSide * Kernel::ExtremaValuesPerHalfFace;
+    for (int entry = 0; entry < Kernel::ExtremaValuesPerHalfFace; entry++) {
       fine[entry] = coarse[entry];
     }
   }
@@ -1742,8 +1606,8 @@ exahype2::dg::limiting::RestrictExtremaHalves<Derived, StoragePrecision, Compute
   const peano4::LevelJump& levelJump
 ) const {
   const int fineSide = 1 - levelJump.coarseSide;
-  for (int set = 0; set < Kernel::ExtremaSetsPerHalf; set++) {
-    const int               offset = (fineSide * Kernel::ExtremaSetsPerHalf + set) * Kernel::ExtremaPerCell;
+  for (int set = 0; set < Kernel::ExtremaSetsPerHalfFace; set++) {
+    const int               offset = (fineSide * Kernel::ExtremaSetsPerHalfFace + set) * Kernel::ExtremaPerCell;
     StoragePrecision* const coarse = extremaFaces.getChunk(levelJump.coarseFace) + offset;
     Kernel::clearExtrema(coarse);
     for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
@@ -1777,11 +1641,11 @@ exahype2::dg::limiting::StatusTransfer::restrictFromChildren(
   [[maybe_unused]] const double* const prepared
 ) const {
   ASSERTION(itemOfChunk >= 0 and itemOfChunk < WorkItemsPerChunk, itemOfChunk);
-  int largest = 0;
+  int maxEntry = 0;
   for (int child = 0; child < peano4::ChildrenPerCell; child++) {
     const int entry = source.getChunk(childSlots[child])[itemOfChunk];
-    largest         = entry > largest ? entry : largest;
+    maxEntry        = entry > maxEntry ? entry : maxEntry;
   }
-  target[itemOfChunk] = largest;
+  target[itemOfChunk] = maxEntry;
 }
 TARGET_DECLARE_END

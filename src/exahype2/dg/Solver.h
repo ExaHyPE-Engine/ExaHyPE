@@ -32,15 +32,19 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2::dg
+ *
+ * Contains the discontinuous Galerkin solver families with their bases, their face kernels and
+ * their particle tracing.
+ */
 namespace exahype2::dg {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   class Solver;
 } // namespace exahype2::dg
 
 /**
- * The base of the discontinuous Galerkin solver families. A solver family defines
- * getTimeStepSizeFromCFL() and getFixedTimeStepSize(). StoragePrecision is the type of the nodal
- * values and ComputePrecision the type of the face data and the kernels.
+ * Implements the steps that are the same in the ADER-DG and the Runge-Kutta DG solver, such as the regrid.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::dg::Solver {
@@ -50,7 +54,7 @@ public:
   static constexpr int  NodesPerFace             = exahype2::dg::getNodesPerFace(NodesPerAxis);
   static constexpr int  PointsPerCell            = NodesPerCell;
   static constexpr int  NumberOfData             = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
-  static constexpr int  ValuesPerCell            = NodesPerCell * NumberOfData;
+  static constexpr int  StateValuesPerCell       = NodesPerCell * NumberOfData;
   static constexpr int  StateValuesPerFace       = 2 * NodesPerFace * NumberOfData;
   static constexpr int  FluxValuesPerFace        = 2 * NodesPerFace * Derived::NumberOfUnknowns;
   static constexpr bool UsesAdaptiveTimeStepping = Derived::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive;
@@ -224,7 +228,7 @@ protected:
 
   exahype2::TimeStepping _timeStepping;
 
-  CellPool  _solution{ValuesPerCell};
+  CellPool  _solution{StateValuesPerCell};
   StatePool _faceStates{StateValuesPerFace};
   FluxPool  _faceFluxes{FluxValuesPerFace};
 
@@ -234,8 +238,8 @@ protected:
 
   exahype2::plotter::VolumePlotter _volumePlotter;
 
-  std::vector<double> _nodePositionsOnHost{};
-  std::vector<double> _nodeWeightsOnHost{};
+  std::vector<double> _quadraturePointsOnHost{};
+  std::vector<double> _quadratureWeightsOnHost{};
 
 private:
   template <typename RuntimeParameters>
@@ -244,12 +248,12 @@ private:
     const RuntimeParameters&        parameters
   );
 
-  INLINE_METHOD void measureMeshWidths(const peano4::CellConnectivity& cellConnectivity);
+  INLINE_METHOD void measureMeshSizes(const peano4::CellConnectivity& cellConnectivity);
 
   peano4::MigrationExchange<StoragePrecision> _migration{_solution.getLocation()};
 
   exahype2::RefinementVotes _votes{};
-  bool                      _meshChangedSinceLastTimeStep{false};
+  bool                      _gridChangedSinceLastTimeStep{false};
 
   tarch::accelerator::Buffer<int> _ownedCells{tarch::MemoryLocation::Device};
   std::vector<int>                _ownedCellsOnHost{};
@@ -262,7 +266,7 @@ private:
 
   exahype2::ErrorMeasurement _errorMeasurement{};
 
-  CellPool                                      _solutionOnHost{ValuesPerCell, tarch::MemoryLocation::Heap};
+  CellPool                                      _solutionOnHost{StateValuesPerCell, tarch::MemoryLocation::Heap};
   StatePool                                     _faceStatesOnHost{StateValuesPerFace, tarch::MemoryLocation::Heap};
   std::optional<exahype2::plotter::FacePlotter> _facePlotter{};
 };

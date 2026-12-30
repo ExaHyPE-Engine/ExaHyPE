@@ -4,43 +4,39 @@
 
 #include "tarch/testing/UnitTest.h"
 
-UNIT_TEST("The calendar time of a stopped watch covers every sleep between its start and its stop") {
-  GIVEN("A watch that starts on construction and a sleep time") {
+UNIT_TEST("The wall-clock time of a stopped watch covers every sleep between its start and its stop") {
+  GIVEN("A watch that starts and a sleep time") {
     constexpr double              SleepTime = 0.02;
-    tarch::instrumentation::Watch watch("tarch/instrumentation/WatchTest", "sleep", false);
+    tarch::instrumentation::Watch watch;
+    watch.start();
 
     WHEN("The watch stops after one sleep and stops again after a second sleep") {
       std::this_thread::sleep_for(std::chrono::duration<double>(SleepTime));
       watch.stop();
-      const double firstCalendarTime = watch.getCalendarTime();
-      const double firstCPUTime      = watch.getCPUTime();
+      const double firstWallClockTime = watch.getWallClockTime();
       std::this_thread::sleep_for(std::chrono::duration<double>(SleepTime));
       watch.stop();
-      const double secondCalendarTime = watch.getCalendarTime();
+      const double secondWallClockTime = watch.getWallClockTime();
 
-      THEN("The first calendar time covers one sleep, the second covers both and the CPU time is not negative") {
-        VALIDATE(firstCalendarTime >= SleepTime, firstCalendarTime);
-        VALIDATE(secondCalendarTime >= firstCalendarTime + SleepTime, firstCalendarTime, secondCalendarTime);
-        VALIDATE(firstCPUTime >= 0.0, firstCPUTime);
+      THEN("The first wall-clock time covers one sleep and the second covers both") {
+        VALIDATE(firstWallClockTime >= SleepTime, firstWallClockTime);
+        VALIDATE(secondWallClockTime >= firstWallClockTime + SleepTime, firstWallClockTime, secondWallClockTime);
       }
     }
   }
 }
 
-UNIT_TEST("A watch that does not start on construction reports zero times until start() and stop()") {
-  GIVEN("A watch that does not start on construction") {
-    tarch::instrumentation::Watch watch("tarch/instrumentation/WatchTest", "idle", false, false);
+UNIT_TEST("A watch reports a wall-clock time of zero until it starts and stops") {
+  GIVEN("A watch") {
+    tarch::instrumentation::Watch watch;
 
-    THEN("The calendar time and the CPU time are zero") {
-      VALIDATE_EQUALS(watch.getCalendarTime(), 0.0);
-      VALIDATE_EQUALS(watch.getCPUTime(), 0.0);
-    }
+    THEN("The wall-clock time is zero") { VALIDATE_EQUALS(watch.getWallClockTime(), 0.0); }
 
     WHEN("The watch starts and stops") {
       watch.start();
       watch.stop();
 
-      THEN("The calendar time is not negative") { VALIDATE(watch.getCalendarTime() >= 0.0); }
+      THEN("The wall-clock time is not negative") { VALIDATE(watch.getWallClockTime() >= 0.0); }
     }
   }
 }

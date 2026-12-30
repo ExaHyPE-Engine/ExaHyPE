@@ -15,7 +15,7 @@ namespace exahype2::plotter {
  */
 class exahype2::plotter::ParticlePlotter final {
 public:
-  INLINE_METHOD explicit ParticlePlotter(std::string filename);
+  INLINE_METHOD explicit ParticlePlotter(std::string fileName);
   ParticlePlotter(const ParticlePlotter& other)            = delete;
   ParticlePlotter(ParticlePlotter&& other)                 = delete;
   ParticlePlotter& operator=(const ParticlePlotter& other) = delete;
@@ -33,7 +33,7 @@ public:
 private:
   static constexpr const char* OutputSubdirectory = "particle/";
 
-  std::string                                 _filename;
+  std::string                                 _fileName;
   std::unique_ptr<tarch::plotter::FileWriter> _fileWriter{};
 };
 

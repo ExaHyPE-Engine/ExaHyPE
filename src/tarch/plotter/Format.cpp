@@ -31,9 +31,6 @@ namespace {
   }
 } // namespace
 
-/**
- * Returns the format of name. Terminates for an unknown name.
- */
 tarch::plotter::Format
 tarch::plotter::parseFormat(const std::string& name) {
   for (const auto& [format, formatName] : FormatNames) {
@@ -42,7 +39,8 @@ tarch::plotter::parseFormat(const std::string& name) {
     }
   }
   tarch::terminateWithError(
-    "The plotter supports the formats " + getKnownFormatNames() + " only (got \"" + name + "\")"
+    "Terminated because the plot format \"" + name + "\" is unknown. Choose one of the plot formats "
+    + getKnownFormatNames()
   );
 }
 
@@ -53,12 +51,11 @@ tarch::plotter::toString(const tarch::plotter::Format format) {
       return name;
     }
   }
-  tarch::terminateWithError("The plotter supports the formats " + getKnownFormatNames() + " only");
+  tarch::terminateWithError(
+    "Terminated because the plot format is unknown. Choose one of the plot formats " + getKnownFormatNames()
+  );
 }
 
-/**
- * Returns whether the build links the library the format writes with.
- */
 bool
 tarch::plotter::isAvailable(const tarch::plotter::Format format) {
   switch (format) {
@@ -78,12 +75,11 @@ tarch::plotter::isAvailable(const tarch::plotter::Format format) {
     return false;
 #endif
   }
-  tarch::terminateWithError("The plotter supports the formats " + getKnownFormatNames() + " only");
+  tarch::terminateWithError(
+    "Terminated because the plot format is unknown. Choose one of the plot formats " + getKnownFormatNames()
+  );
 }
 
-/**
- * Returns VTKHDF where the build links HDF5 and VTU otherwise.
- */
 tarch::plotter::Format
 tarch::plotter::getDefaultFormat() {
   return tarch::plotter::isAvailable(tarch::plotter::Format::VTKHDF) ? tarch::plotter::Format::VTKHDF
@@ -109,7 +105,7 @@ tarch::plotter::createFileWriter(const tarch::plotter::Format format) {
     break;
   }
   tarch::terminateWithError(
-    "This build cannot write the plot format \"" + tarch::plotter::toString(format)
+    "Terminated because this build cannot write the plot format \"" + tarch::plotter::toString(format)
     + "\". Rebuild with the library of this format"
   );
 }

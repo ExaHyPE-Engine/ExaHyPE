@@ -7,14 +7,13 @@
 #include "tarch/plotter/FileWriter.h"
 
 INLINE_METHOD
-exahype2::plotter::ParticlePlotter::ParticlePlotter(std::string filename) :
-  _filename(std::move(filename)) {
-  ASSERTION(not _filename.empty());
+exahype2::plotter::ParticlePlotter::ParticlePlotter(std::string fileName) :
+  _fileName(std::move(fileName)) {
+  ASSERTION(not _fileName.empty());
 }
 
 /**
- * Writes one snapshot of the particles of every rank in the order of their numbers. Particles has
- * the interface of exahype2::particles::ParticleSet. Every rank calls this function collectively.
+ * Writes collectively, so a rank without particles has to call it too.
  */
 template <typename Particles>
 INLINE_METHOD void
@@ -72,5 +71,5 @@ exahype2::plotter::ParticlePlotter::plot(
     _fileWriter = tarch::plotter::createFileWriter(format);
   }
   ASSERTION(_fileWriter->getFormat() == format);
-  _fileWriter->write(mesh, outputDirectory + OutputSubdirectory, _filename, timeStamp);
+  _fileWriter->write(mesh, outputDirectory + OutputSubdirectory, _fileName, timeStamp);
 }

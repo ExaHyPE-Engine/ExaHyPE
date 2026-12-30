@@ -18,17 +18,13 @@ namespace exahype2::dg::ader {
   template <typename Derived, typename ComputePrecision>
   class Predictor;
 
-  struct PredictionCounts;
+  struct PredictionStatistics;
 
   template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename DivergenceMarks>
   struct PredictCells;
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The predictor phase of one cell of an ADER-DG solver. Derived::IsLinear selects LinearPredictor
- * or NonlinearPredictor.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::Predictor final {
 public:
@@ -39,16 +35,13 @@ public:
 
   static constexpr int ScratchSize = Derived::IsLinear ? Linear::Scratch::Size : Nonlinear::Scratch::Size;
 
-  /**
-   * True if predict() writes the face fluxes.
-   */
   static constexpr bool WritesFaceFluxes = not Derived::IsLinear or Linear::WritesFaceFluxes;
 
-  [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+  [[nodiscard]] static INLINE_METHOD int getThreadsPerTeam();
   [[nodiscard]] static INLINE_METHOD int getThreadsPerCell();
-  [[nodiscard]] static INLINE_METHOD int getNumberOfTeams(int cells);
-  [[nodiscard]] static INLINE_METHOD int getNumberOfScratchChunks(int cells);
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int getTeamScratchBytes(int teamThreads);
+  [[nodiscard]] static INLINE_METHOD int getNumberOfTeams(int numberOfCells);
+  [[nodiscard]] static INLINE_METHOD int getNumberOfScratchChunks(int numberOfCells);
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getTeamScratchBytes(int threadsPerTeam);
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD int predict(
@@ -56,8 +49,8 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
     const tarch::la::Vector<DIMENSIONS, double>& domainSize,
-    ComputePrecision* const*                     faceStates,
-    ComputePrecision* const*                     faceFluxes,
+    ComputePrecision* const*                     stateHalves,
+    ComputePrecision* const*                     fluxHalves,
     StoragePrecision* NOALIAS                    cellState,
     const double* NOALIAS                        pointSourceLocations,
     ComputePrecision* NOALIAS                    scratch,
@@ -74,8 +67,8 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
     const tarch::la::Vector<DIMENSIONS, double>& domainSize,
-    ComputePrecision* const*                     faceStates,
-    ComputePrecision* const*                     faceFluxes,
+    ComputePrecision* const*                     stateHalves,
+    ComputePrecision* const*                     fluxHalves,
     StoragePrecision* NOALIAS                    cellState,
     const double* NOALIAS                        pointSourceLocations,
     ComputePrecision* NOALIAS                    scratch,
@@ -96,28 +89,17 @@ private:
   );
 };
 
-/**
- * The numbers of cells of one predictor sweep whose Picard iteration diverged or stopped at its
- * sweep limit, and the smallest slot of a diverged cell. firstDivergedCell is -1 without a diverged
- * cell.
- */
-struct exahype2::dg::ader::PredictionCounts final {
-  using ValueType = exahype2::dg::ader::PredictionCounts;
+struct exahype2::dg::ader::PredictionStatistics final {
+  using ValueType = exahype2::dg::ader::PredictionStatistics;
 
-  int divergedCells{0};
-  int unconvergedCells{0};
+  int numberOfDivergedCells{0};
+  int numberOfUnconvergedCells{0};
   int firstDivergedCell{-1};
 
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD ValueType identity();
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD ValueType combine(ValueType left, ValueType right);
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD constexpr ValueType identity();
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD constexpr ValueType combine(ValueType left, ValueType right);
 };
 
-/**
- * Runs the predictor of every listed cell on teams with threadsPerCell threads per cell. With a
- * limiter, DivergenceMarks is its status view and a cell whose Picard iteration diverged or
- * stopped at its sweep limit marks itself there. Without a limiter, DivergenceMarks is an empty
- * type and the reduction counts those cells.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename DivergenceMarks>
 struct exahype2::dg::ader::PredictCells final {
   using Kernel     = exahype2::dg::ader::Predictor<Derived, ComputePrecision>;
@@ -145,9 +127,9 @@ struct exahype2::dg::ader::PredictCells final {
   typename Derived::RuntimeParameters         parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(
-    int                                   entry,
-    tarch::accelerator::TeamHandle        team,
-    exahype2::dg::ader::PredictionCounts& accumulator
+    int                                       entry,
+    tarch::accelerator::TeamHandle            team,
+    exahype2::dg::ader::PredictionStatistics& accumulator
   ) const;
 };
 TARGET_DECLARE_END

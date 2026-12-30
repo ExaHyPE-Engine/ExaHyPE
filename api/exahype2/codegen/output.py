@@ -1,5 +1,7 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the list of all files that a project generates."""
+
 import os
 
 from .makefile import Makefile
@@ -7,7 +9,7 @@ from .readme import Readme
 
 
 class Output:
-    """The artefacts a project generates and the build configuration they compile with."""
+    """Collects the files that a project generates and the build configuration that compiles them."""
 
     def __init__(self):
         self.artefacts = []
@@ -21,9 +23,7 @@ class Output:
             self.artefacts = [artefact] + self.artefacts
 
     def generate(self, directory, generated_subdir=None):
-        """Writes every artefact and the README into ``generated_subdir`` of ``directory``, or
-        into ``directory`` itself, and the build files into ``directory``. A file the makefile
-        registers as user source is never overwritten."""
+        """Writes every generated file, the README and the build files of a project."""
         protected_files = self.makefile.protected_files()
         self.makefile.generate(directory, generated_subdir)
 

@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -13,12 +12,11 @@ import numpy as np
 
 from scipy.spatial import cKDTree
 
-# The first import works in the package. The second one works in a direct run from the
-# postprocessing/ directory.
 try:
     from postprocessing.solution_io import MeshSnapshot
     from postprocessing.solution_io import SolutionSource
 except ImportError:
+    # Removing this import would break a run of the script from its own directory.
     from solution_io import MeshSnapshot
     from solution_io import SolutionSource
 
@@ -36,7 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
         "only in such a domain",
     )
     parser.add_argument(
-        "input", help="Solver name, index or snapshot file, or output directory"
+        "input",
+        help="Solver name (searched below the working directory), index or snapshot file, or output directory",
     )
     parser.add_argument(
         "--centre",
@@ -52,13 +51,16 @@ def build_parser() -> argparse.ArgumentParser:
         "reflects that axis. A pair swaps the two axes (default: all)",
     )
     parser.add_argument(
-        "--rtol", type=float, default=0.0, help="Relative tolerance (default: 0)"
+        "--rtol",
+        type=float,
+        default=0.0,
+        help="Relative tolerance, 0 for an exact match (default: 0)",
     )
     parser.add_argument(
         "--atol",
         type=float,
         default=0.0,
-        help="Absolute tolerance, 0 for bitwise symmetry (default: 0)",
+        help="Absolute tolerance, 0 for an exact match (default: 0)",
     )
     parser.add_argument(
         "--frame", type=int, help="Snapshot index to check (default: all)"
@@ -89,13 +91,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Fields to transform as symmetric rank-2 tensors, written as FIELD for the six "
         "components xx, xy, xz, yy, yz and zz or as FIELD:COMPONENT,COMPONENT,... for another "
-        "order, e.g. sigma:xx,yy,xy",
+        "order, such as sigma:xx,yy,xy (default: none)",
     )
     parser.add_argument(
         "--scalar-fields",
         nargs="+",
         default=[],
-        help="Fields to treat as per-component scalars, e.g. packed state vectors",
+        help="Fields to treat as per-component scalars, such as packed state vectors (default: none)",
     )
     parser.add_argument(
         "--vector-parts",
@@ -103,14 +105,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Packed fields whose components FIRST to LAST form a geometric vector, written as "
         "FIELD:FIRST:LAST. A field takes several parts. Every component outside the parts of a "
-        "field becomes a scalar field",
+        "field becomes a scalar field (default: none)",
     )
     parser.add_argument(
         "--vector-groups",
         nargs="+",
         default=[],
         help="Scalar fields that form one geometric vector together, written as FIELD,FIELD or "
-        "FIELD,FIELD,FIELD",
+        "FIELD,FIELD,FIELD (default: none)",
     )
     parser.add_argument(
         "--antisymmetric-fields",
@@ -125,8 +127,6 @@ def build_parser() -> argparse.ArgumentParser:
 def symmetric_tensor_components(
     specifications: list[str],
 ) -> dict[str, tuple[str, ...]]:
-    """Returns the component names of each symmetric tensor field, read from FIELD or from
-    FIELD:COMPONENT,COMPONENT,..."""
     result = {}
     for specification in specifications:
         name, _, components = specification.partition(":")
@@ -138,7 +138,7 @@ def symmetric_tensor_components(
 
 def field_kind(
     name: str,
-    components: int,
+    number_of_components: int,
     vector_fields: list[str],
     tensor_fields: list[str],
     scalar_fields: list[str],
@@ -152,9 +152,9 @@ def field_kind(
         return "symmetric tensor"
     if name in scalar_fields:
         return "scalar"
-    if components in (2, 3):
+    if number_of_components in (2, 3):
         return "vector"
-    if components == 9:
+    if number_of_components == 9:
         return "tensor"
     return "scalar"
 
@@ -184,7 +184,6 @@ def mirror_values(
     if kind == "scalar" or values.ndim == 1 or values.shape[-1] == 1:
         return values
     if kind == "symmetric tensor":
-        # The letters of a component name such as xy index the row and the column of its entry.
         rows = ["xyz".index(component[0]) for component in components]
         columns = ["xyz".index(component[1]) for component in components]
         tensor = np.zeros(values.shape[:-1] + (3, 3))
@@ -224,11 +223,13 @@ def mirror_values(
 
 
 def cell_geometry(snapshot: MeshSnapshot) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Returns the corner coordinates, the centres and the sizes of the cells in float64."""
     points = np.asarray(snapshot.points, dtype=np.float64)
     cells = snapshot.cells
     if not isinstance(cells, np.ndarray):
-        raise ValueError("Mixed cell types are not supported")
+        raise ValueError(
+            "Terminated because the cells of the mesh differ in their number of corners. "
+            "Pass a mesh with one cell type"
+        )
     corners = points[cells]
     centres = corners.mean(axis=1)
     sizes = corners.max(axis=1) - corners.min(axis=1)
@@ -252,25 +253,19 @@ def sort_nodes_by_position(
 def regroup_fields(
     snapshot: MeshSnapshot, vector_parts: list[str], vector_groups: list[str]
 ) -> MeshSnapshot:
-    """Returns the snapshot with packed fields split and scalar fields grouped into vectors.
-
-    A vector part FIELD:FIRST:LAST turns the components FIRST to LAST of FIELD into one vector
-    field. Every component of FIELD outside its vector parts becomes a scalar field. A vector group
-    FIELD,FIELD[,FIELD] turns its scalar fields into one vector field.
-    """
     node_data = dict(snapshot.node_data)
     cell_data = dict(snapshot.cell_data)
     field_order = list(snapshot.field_order)
 
     def replace(names: list[str], fields: list[tuple[str, np.ndarray]]) -> None:
         position = [name for name, _ in field_order].index(names[0])
-        centering = field_order[position][1]
-        data = node_data if centering == "node" else cell_data
+        centring = field_order[position][1]
+        data = node_data if centring == "node" else cell_data
         for name in names:
             del data[name]
         kept = [entry for entry in field_order[:position] if entry[0] not in names]
         later = [entry for entry in field_order[position:] if entry[0] not in names]
-        field_order[:] = kept + [(name, centering) for name, _ in fields] + later
+        field_order[:] = kept + [(name, centring) for name, _ in fields] + later
         for name, values in fields:
             data[name] = values
 
@@ -313,10 +308,6 @@ def check_snapshot(
     symmetric_tensor_fields: dict[str, tuple[str, ...]] | None = None,
     antisymmetric_fields: Collection[str] = (),
 ) -> str | None:
-    """Returns None if the snapshot is symmetric under the mirror, else a message.
-
-    The symmetric tensor fields map each field to the names of its components.
-    """
     corners, centres, sizes = cell_geometry(snapshot)
     mirrored_centres = mirror_transform(centres, centre, mirror)
 
@@ -327,20 +318,21 @@ def check_snapshot(
             :, [second_axis, first_axis]
         ]
 
-    # The mirror arithmetic rounds the coordinates. Every mirrored cell pairs with its nearest
-    # original cell.
+    # Pairs every mirrored cell with its nearest original cell, because the mirror arithmetic rounds
+    # the coordinates.
     tree = cKDTree(np.column_stack([centres, sizes]))
     distances, partners = tree.query(
         np.column_stack([mirrored_centres, mirrored_sizes])
     )
 
-    # The tolerance lies far above the float32 rounding of the coordinates and far
-    # below the cell width.
+    # Keeps the tolerance far above the single-precision rounding of the coordinates and far below
+    # the cell size, because a smaller one rejects rounded pairs and a larger one accepts wrong
+    # partners.
     per_cell_tolerance = 1.0e-3 * sizes.min(axis=1)
     if bool((distances > per_cell_tolerance).any()) or len(np.unique(partners)) != len(
         partners
     ):
-        return "The mesh topology is not symmetric"
+        return "Found an asymmetric mesh topology"
 
     nodes = sort_nodes_by_position(snapshot.cells, corners, centres, sizes)[partners]
     mirrored_nodes = sort_nodes_by_position(
@@ -349,16 +341,16 @@ def check_snapshot(
         mirrored_centres,
         mirrored_sizes,
     )
-    num_points = len(snapshot.points)
+    number_of_points = len(snapshot.points)
     nodes, mirrored_nodes = np.divmod(
-        np.unique(nodes * num_points + mirrored_nodes), num_points
+        np.unique(nodes * number_of_points + mirrored_nodes), number_of_points
     )
 
     deviations = []
     for name in snapshot.variables:
         if name in skip_fields:
             continue
-        values, centering = snapshot.field(name)
+        values, centring = snapshot.field(name)
         values = np.asarray(values, dtype=np.float64)
         kind = field_kind(
             name,
@@ -376,14 +368,16 @@ def check_snapshot(
         )
         if name in antisymmetric_fields:
             mirrored = -mirrored
-        if centering == "node":
+        if centring == "node":
             values, mirrored = values[nodes], mirrored[mirrored_nodes]
         else:
             values = values[partners]
         if not np.allclose(values, mirrored, rtol=rtol, atol=atol):
             deviations.append(np.abs(values - mirrored).max())
     if deviations:
-        return f"The field values break the symmetry (worst deviation {np.max(deviations):.6e})"
+        return (
+            f"Found asymmetric field values (worst deviation {np.max(deviations):.6e})"
+        )
     return None
 
 
@@ -391,13 +385,13 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     try:
         source = SolutionSource.locate(args.input)
-    except Exception as error:
-        print(f"Cannot read {args.input!r}: {error}", file=sys.stderr)
+    except (OSError, ValueError, KeyError) as error:
+        print(error, file=sys.stderr)
         sys.exit(2)
 
     first = source.snapshot(0)
     points = np.asarray(first.points, dtype=np.float64)
-    dimension = points.shape[1]
+    dimensions = points.shape[1]
 
     if args.centre is not None:
         centre = np.asarray(args.centre, dtype=np.float64)
@@ -407,10 +401,12 @@ def main(argv: list[str] | None = None) -> None:
     if args.mirrors is not None:
         mirrors = args.mirrors
     else:
-        mirrors = ["xyz"[d] for d in range(dimension)] + ["xy"]
+        mirrors = ["xyz"[axis] for axis in range(dimensions)] + ["xy"]
 
     tensor_components = symmetric_tensor_components(args.symmetric_tensor_fields)
-    frames = [args.frame] if args.frame is not None else range(source.count)
+    frames = (
+        [args.frame] if args.frame is not None else range(source.number_of_snapshots)
+    )
     failed = False
     for index in frames:
         snapshot = regroup_fields(
@@ -434,17 +430,17 @@ def main(argv: list[str] | None = None) -> None:
             if message is not None:
                 failed = True
                 verdicts.append(f"{mirror}: {message}")
-        time = snapshot.time
-        label = f"t={time:g}" if time is not None else f"frame {index}"
+        time_stamp = snapshot.time_stamp
+        label = f"t={time_stamp:g}" if time_stamp is not None else f"frame {index}"
         if verdicts:
             print(f"  {label}: " + "; ".join(verdicts))
         else:
             print(
-                f"  {label}: Symmetric under {', '.join(mirrors)} ({snapshot.num_cells} cells)"
+                f"  {label}: Symmetric under {', '.join(mirrors)} ({snapshot.number_of_cells} cells)"
             )
 
     if failed:
-        print("The solution is not mirror-symmetric")
+        print("Found a solution without mirror symmetry")
         sys.exit(1)
     print(f"{source.describe()} is mirror-symmetric under {', '.join(mirrors)}")
 

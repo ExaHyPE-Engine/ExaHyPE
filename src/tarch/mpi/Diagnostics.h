@@ -11,21 +11,16 @@ namespace tarch::mpi {
   void checkReturnValue(int result, const char* operation, const std::source_location& location);
 } // namespace tarch::mpi
 
-/**
- * Warns when a wait on a request exceeds the warning threshold and terminates the program when it
- * exceeds the deadlock threshold. A table records the origin, the partner and the tag of every
- * tracked request for the timeout report.
- */
 class tarch::mpi::Diagnostics final {
 public:
   static constexpr int DeadlockExitCode = -2;
 
   static Diagnostics& getInstance();
 
-  Diagnostics(const Diagnostics&)            = delete;
-  Diagnostics(Diagnostics&&)                 = delete;
-  Diagnostics& operator=(const Diagnostics&) = delete;
-  Diagnostics& operator=(Diagnostics&&)      = delete;
+  Diagnostics(const Diagnostics& other)            = delete;
+  Diagnostics(Diagnostics&& other)                 = delete;
+  Diagnostics& operator=(const Diagnostics& other) = delete;
+  Diagnostics& operator=(Diagnostics&& other)      = delete;
 
   void setTimeoutWarning(double valueInSeconds);
   void setDeadlockTimeout(double valueInSeconds);
@@ -51,7 +46,7 @@ public:
 private:
   using TimeoutPoint = std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<double>>;
 
-  struct Slot {
+  struct Slot final {
     std::atomic<std::uint32_t>      sequence{0};
     std::atomic<const MPI_Request*> key{nullptr};
     const char*                     originOperation{nullptr};
@@ -79,7 +74,7 @@ private:
 
   std::array<Slot, TableSize> _slots{};
 
-  std::atomic<int> _pendingCount{0};
+  std::atomic<int> _numberOfPendingRequests{0};
 
   std::atomic<std::size_t> _maxProbeDisplacement{0};
 };

@@ -7,7 +7,7 @@ include(CheckIPOSupported)
 
 macro(peano_report_ipo)
   if(IPO_SUPPORTED)
-    message(STATUS "IPO/LTO enabled except in Debug mode")
+    message(STATUS "Enabling IPO/LTO except in Debug mode")
   else()
     message(STATUS "Disabling IPO/LTO because ${PEANO_IPO_REASON}")
   endif()

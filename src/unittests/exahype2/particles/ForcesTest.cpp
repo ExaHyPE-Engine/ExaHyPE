@@ -11,8 +11,8 @@
 namespace {
   constexpr int NumberOfData = exahype2::particles::ParticleRadiusAttribute + 1;
 
-  const tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
-  const tarch::la::Vector<DIMENSIONS, double> DomainWidth(1.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainSize(1.0);
 
   struct Values final {
     std::array<double, DIMENSIONS + NumberOfData> values{};
@@ -34,8 +34,8 @@ namespace {
                                ) {};
 } // namespace
 
-UNIT_TEST("The forces write a zero acceleration into a particle without mass") {
-  GIVEN("A particle without mass with the acceleration four along the first axis and the constant gravity") {
+UNIT_TEST("The forces write a zero acceleration into a particle of zero mass") {
+  GIVEN("A particle of zero mass with the acceleration four along the first axis and the constant gravity") {
     Values values;
     auto   particle = values.getParticle();
     particle.setData(exahype2::particles::ParticleMassAttribute, 0.0);
@@ -44,7 +44,7 @@ UNIT_TEST("The forces write a zero acceleration into a particle without mass") {
     forces.forceMethod = static_cast<int>(exahype2::particles::ForceType::ConstantGravity);
 
     WHEN("The forces act on the particle") {
-      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
       const auto acceleration = exahype2::particles::getAcceleration(particle);
 
       THEN("The acceleration is zero along the first and the last axis") {
@@ -55,7 +55,7 @@ UNIT_TEST("The forces write a zero acceleration into a particle without mass") {
   }
 }
 
-UNIT_TEST("Every force writes its acceleration into a particle and a sum of forces enables its members only") {
+UNIT_TEST("Every force writes its acceleration into a particle and a sum of forces enables only its members") {
   GIVEN("Forces with the gravity magnitude three, the viscosity two and the gravitational parameter ten") {
     exahype2::particles::Forces forces;
     forces.gravityMagnitude       = 3.0;
@@ -66,7 +66,7 @@ UNIT_TEST("Every force writes its acceleration into a particle and a sum of forc
       Values values;
       auto   particle    = values.getParticle();
       forces.forceMethod = static_cast<int>(exahype2::particles::ForceType::ConstantGravity);
-      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
       const auto acceleration = exahype2::particles::getAcceleration(particle);
 
       THEN("The acceleration is minus the gravity magnitude along the last axis and zero along the first axis") {
@@ -80,7 +80,7 @@ UNIT_TEST("Every force writes its acceleration into a particle and a sum of forc
       auto   particle = values.getParticle();
       particle.setData(exahype2::particles::FluidDensityAttribute, 2.0);
       forces.forceMethod = static_cast<int>(exahype2::particles::ForceType::Buoyancy);
-      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
       const auto acceleration = exahype2::particles::getAcceleration(particle);
 
       THEN("The buoyancy pushes the particle along the last axis with the density times its volume times the gravity") {
@@ -94,7 +94,7 @@ UNIT_TEST("Every force writes its acceleration into a particle and a sum of forc
       auto   particle = values.getParticle();
       particle.setData(exahype2::particles::FluidVelocityAttribute, 1.0);
       forces.forceMethod = static_cast<int>(exahype2::particles::ForceType::StokesDrag);
-      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
       const auto acceleration = exahype2::particles::getAcceleration(particle);
 
       THEN("The drag accelerates the particle towards the fluid velocity over the relaxation time") {
@@ -108,7 +108,7 @@ UNIT_TEST("Every force writes its acceleration into a particle and a sum of forc
       auto   particle = values.getParticle();
       particle.setX(0, 0.75);
       forces.forceMethod = static_cast<int>(exahype2::particles::ForceType::CentralGravity);
-      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
       const auto acceleration = exahype2::particles::getAcceleration(particle);
 
       THEN("The gravity pulls the particle towards the centre with the parameter over the squared distance") {
@@ -121,7 +121,7 @@ UNIT_TEST("Every force writes its acceleration into a particle and a sum of forc
       forces.forceMethod = static_cast<int>(exahype2::particles::ForceType::ConstantGravity)
         + static_cast<int>(exahype2::particles::ForceType::CentralGravity);
 
-      THEN("The forces enable both gravities only") {
+      THEN("The forces enable only the two gravities") {
         VALIDATE(forces.enables(exahype2::particles::ForceType::ConstantGravity));
         VALIDATE(forces.enables(exahype2::particles::ForceType::CentralGravity));
         VALIDATE(not forces.enables(exahype2::particles::ForceType::Buoyancy));
@@ -138,12 +138,12 @@ UNIT_TEST("The explicit Euler scheme moves with the old velocity, the semi-impli
     Values values;
     auto   particle = values.getParticle();
     particle.setData(exahype2::particles::ParticleVelocityAttribute, 1.0);
-    exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+    exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
 
     WHEN("The explicit Euler scheme advances the particle by the time step one half") {
       forces.integrationScheme = exahype2::particles::IntegrationScheme::ExplicitEuler;
       const auto position =
-        exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainWidth);
+        exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainSize);
       const auto velocity     = exahype2::particles::getVelocity(particle);
       const auto acceleration = exahype2::particles::getAcceleration(particle);
 
@@ -162,7 +162,7 @@ UNIT_TEST("The explicit Euler scheme moves with the old velocity, the semi-impli
     WHEN("The semi-implicit Euler scheme advances the particle by the time step one half") {
       forces.integrationScheme = exahype2::particles::IntegrationScheme::SemiImplicitEuler;
       const auto position =
-        exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainWidth);
+        exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainSize);
       const auto velocity     = exahype2::particles::getVelocity(particle);
       const auto acceleration = exahype2::particles::getAcceleration(particle);
 
@@ -196,7 +196,7 @@ UNIT_TEST("Every scheme of second or higher order advances exactly under a const
       auto particle = values.getParticle();
       particle.setData(exahype2::particles::ParticleVelocityAttribute, 1.0);
       particle.setData(exahype2::particles::ParticleVelocityAttribute + DIMENSIONS - 1, 0.5);
-      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+      exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
     }
 
     WHEN("Every scheme advances its particle by the time step one quarter") {
@@ -208,7 +208,7 @@ UNIT_TEST("Every scheme of second or higher order advances exactly under a const
         auto particle            = valuesOfScheme[scheme].getParticle();
         forces.integrationScheme = Schemes[scheme];
         positionOfScheme.push_back(
-          exahype2::particles::advance(particle, forces, TimeStepSize, NoInterpolation, DomainOffset, DomainWidth)
+          exahype2::particles::advance(particle, forces, TimeStepSize, NoInterpolation, DomainOffset, DomainSize)
         );
         lastVelocityOfScheme.push_back(exahype2::particles::getVelocity(particle)(DIMENSIONS - 1));
         lastAccelerationOfScheme.push_back(exahype2::particles::getAcceleration(particle)(DIMENSIONS - 1));
@@ -251,14 +251,21 @@ UNIT_TEST("The velocity of the midpoint and the Runge-Kutta schemes converges wi
     static constexpr std::array<int, 3> Orders{2, 3, 4};
 
     WHEN("Every scheme integrates a particle of velocity one up to the end time in four and in eight steps") {
-      const auto getVelocityError = [&](const int steps) {
+      const auto getVelocityError = [&](const int numberOfTimeSteps) {
         Values values;
         auto   particle = values.getParticle();
         particle.setData(exahype2::particles::ParticleVelocityAttribute, 1.0);
-        for (int step = 0; step < steps; step++) {
-          exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainWidth);
+        for (int timeStep = 0; timeStep < numberOfTimeSteps; timeStep++) {
+          exahype2::particles::applyForces(particle, particle.getX(), forces, DomainOffset, DomainSize);
           particle.setX(
-            exahype2::particles::advance(particle, forces, EndTime / steps, NoInterpolation, DomainOffset, DomainWidth)
+            exahype2::particles::advance(
+              particle,
+              forces,
+              EndTime / numberOfTimeSteps,
+              NoInterpolation,
+              DomainOffset,
+              DomainSize
+            )
           );
         }
         return std::abs(exahype2::particles::getVelocity(particle)(0) - exactVelocity);
@@ -281,7 +288,7 @@ UNIT_TEST("The velocity of the midpoint and the Runge-Kutta schemes converges wi
 }
 
 UNIT_TEST("The static scheme keeps the position of a particle without reading its data") {
-  GIVEN("A particle at the domain centre without data entries and the static scheme") {
+  GIVEN("A particle at the domain centre with zero data entries and the static scheme") {
     std::array<double, DIMENSIONS> values{};
     values.fill(0.5);
     exahype2::particles::Particle     particle{values.data(), 0};
@@ -289,7 +296,7 @@ UNIT_TEST("The static scheme keeps the position of a particle without reading it
 
     WHEN("The static scheme advances the particle by the time step one half") {
       const auto position =
-        exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainWidth);
+        exahype2::particles::advance(particle, forces, 0.5, NoInterpolation, DomainOffset, DomainSize);
 
       THEN("The particle stays at the domain centre") {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -312,7 +319,7 @@ UNIT_TEST("A particle reflects at the walls of an axis that is not periodic and 
     position(DIMENSIONS - 1) = -0.25;
 
     WHEN("The particle reflects at the walls with the damping factor 0.8") {
-      exahype2::particles::reflectAtWalls(particle, position, 0.8, DomainOffset, DomainWidth, LastAxisPeriodic);
+      exahype2::particles::reflectAtWalls(particle, position, 0.8, DomainOffset, DomainSize, LastAxisPeriodic);
       const auto velocity = exahype2::particles::getVelocity(particle);
 
       THEN("Along the first axis the position mirrors and the damped velocity reverses and the last axis keeps both") {
@@ -323,9 +330,9 @@ UNIT_TEST("A particle reflects at the walls of an axis that is not periodic and 
       }
 
       AND_WHEN("The position wraps into the domain") {
-        exahype2::particles::wrapIntoDomain(position, DomainOffset, DomainWidth, LastAxisPeriodic);
+        exahype2::particles::wrapIntoDomain(position, DomainOffset, DomainSize, LastAxisPeriodic);
 
-        THEN("The position moves by one domain width along the periodic last axis and stays along the first axis") {
+        THEN("The position moves by one domain size along the periodic last axis and stays along the first axis") {
           VALIDATE_NUMERICAL_EQUALS(position(DIMENSIONS - 1), 0.75);
           VALIDATE_NUMERICAL_EQUALS(position(0), 0.6);
         }
@@ -339,13 +346,13 @@ UNIT_TEST("A particle reflects at the walls of an axis that is not periodic and 
     onTheUpperWall(DIMENSIONS - 1) = 1.0;
 
     WHEN("The position wraps into the domain") {
-      exahype2::particles::wrapIntoDomain(onTheUpperWall, DomainOffset, DomainWidth, LastAxisPeriodic);
+      exahype2::particles::wrapIntoDomain(onTheUpperWall, DomainOffset, DomainSize, LastAxisPeriodic);
 
       THEN("The position moves to the lower wall") { VALIDATE_NUMERICAL_EQUALS(onTheUpperWall(DIMENSIONS - 1), 0.0); }
     }
   }
 
-  GIVEN("The periodic axes of a domain that is periodic along the last axis only") {
+  GIVEN("The periodic axes of a domain that is periodic only along the last axis") {
     constexpr int LastAxisPeriodic = 1 << (DIMENSIONS - 1);
 
     THEN("The last axis is periodic and the first axis is not") {

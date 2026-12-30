@@ -8,16 +8,10 @@ from spack.package import *
 
 
 class Exahype2(CMakePackage, CudaPackage):
-    """ExaHyPE 2 - ExaHyPE is an open source simulation engine to solve
-    hyperbolic PDE systems. It is built on top of dynamically
-    adaptive Cartesian meshes and offers support for Finite Volume,
-    Runge-Kutta Discontinuous Galerkin and ADER-DG discretisations.
-    ExaHyPE is written in a way that most computer science aspects
-    as well as most of the numerics are hidden away from the user:
-    Users plug in user functions for their PDE formulation
-    (such as flux functions and eigenvalues) into the engine and
-    then delegate all further work to ExaHyPE.
-    """
+    """ExaHyPE is an open-source engine for solving hyperbolic partial differential
+    equations with high-order methods on dynamically adaptive meshes. You describe
+    your model in a short Python script and get optimised C++ code that runs on
+    anything from a laptop to a GPU supercomputer."""
 
     homepage = "https://exahype.org"
     url = "https://github.com/ExaHyPE-Engine/ExaHyPE"
@@ -25,8 +19,8 @@ class Exahype2(CMakePackage, CudaPackage):
 
     version("main", branch="main")
 
-    variant("hdf5", default=True, description="Build with HDF5 support")
-    variant("netcdf", default=True, description="Build with NetCDF support")
+    variant("hdf5", default=True, description="Builds with HDF5 support")
+    variant("netcdf", default=True, description="Builds with NetCDF support")
 
     depends_on("cmake@3.31:", type="build")
     depends_on("python")
@@ -45,7 +39,8 @@ class Exahype2(CMakePackage, CudaPackage):
     conflicts(
         "cuda_arch=none",
         when="+cuda",
-        msg="A value for cuda_arch must be specified. Add cuda_arch=XX",
+        msg="Terminated because the CUDA architecture of the spec is none. "
+        "Add cuda_arch=XX to the spec",
     )
 
     variant(
@@ -71,7 +66,7 @@ class Exahype2(CMakePackage, CudaPackage):
         return args
 
     def install(self, spec, prefix):
-        super(Exahype2, self).install(spec, prefix)
+        super().install(spec, prefix)
 
         python_exe = Executable(spec["python"].command.path)
 
@@ -82,22 +77,18 @@ class Exahype2(CMakePackage, CudaPackage):
             )
 
     def setup_run_environment(self, env):
-        env.set("PEANO_SRC_ROOT_DIR", self.spec.prefix)
         env.set("PEANO_BUILD_DIR", self.spec.prefix)
-        env.set("PEANO_CMAKE_BUILD_DIR", self.spec.prefix)  # alias for PEANO_BUILD_DIR
         env.prepend_path("PYTHONPATH", self.spec.prefix + "/api")
         env.prepend_path(
             "PYTHONPATH",
             join_path(
                 self.spec.prefix,
                 "lib",
-                "python" + str(self.spec["python"].version.up_to(2)),
+                f"python{self.spec['python'].version.up_to(2)}",
                 "site-packages",
             ),
         )
-        # The JupyterLab server reads its frontend extensions and kernels from the
-        # directories on JUPYTER_PATH and JUPYTER_CONFIG_PATH. Both point into the
-        # package prefix that install() pip-installs them into.
+        # Adds the folders of the package, because JupyterLab would otherwise miss its extensions and kernels.
         env.prepend_path("PATH", join_path(self.spec.prefix, "bin"))
         env.prepend_path(
             "JUPYTER_PATH", join_path(self.spec.prefix, "share", "jupyter")

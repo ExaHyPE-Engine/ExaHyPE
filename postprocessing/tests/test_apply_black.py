@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import shutil
 import unittest
 
@@ -37,7 +36,7 @@ class ApplyBlackTest(unittest.TestCase):
         result = self.repository.run("apply_black", "--check")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         finding = (
-            "scripts/values.py:1: The formatting of this line differs from the style of "
+            "scripts/values.py:1: Detected a line whose formatting differs from the style of "
             "black\n"
         )
         summary = (

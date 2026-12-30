@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import json
 import tempfile
 import unittest
@@ -26,8 +25,8 @@ from postprocessing.solution_io import _ordered_field_names
 from postprocessing.solution_io import _pack_cells
 from postprocessing.solution_io import _scan_path
 from postprocessing.solution_io import _squeeze_field
-from postprocessing.solution_io import _time_from_name
-from postprocessing.solution_io import _time_sort_key
+from postprocessing.solution_io import _time_stamp_from_name
+from postprocessing.solution_io import _time_stamp_sort_key
 from postprocessing.solution_io import load_snapshot_ref
 
 QUAD_POINTS = [
@@ -41,9 +40,8 @@ QUAD_POINTS = [
 QUAD_CONNECTIVITY = [0, 1, 4, 3, 1, 2, 5, 4]
 
 
-def write_vtkhdf(path, times):
-    """Writes a growing VTKHDF file whose steps repeat the same two-quad mesh."""
-    number_of_steps = len(times)
+def write_vtkhdf(path, time_stamps):
+    number_of_steps = len(time_stamps)
     with h5py.File(path, "w") as handle:
         group = handle.create_group("VTKHDF")
         group.create_dataset("NumberOfPoints", data=[6] * number_of_steps)
@@ -66,7 +64,7 @@ def write_vtkhdf(path, times):
 
         steps = group.create_group("Steps")
         steps.attrs["NSteps"] = number_of_steps
-        steps.create_dataset("Values", data=np.asarray(times, dtype=float))
+        steps.create_dataset("Values", data=np.asarray(time_stamps, dtype=float))
         steps.create_dataset(
             "PointOffsets", data=[6 * step for step in range(number_of_steps)]
         )
@@ -80,7 +78,6 @@ def write_vtkhdf(path, times):
 
 
 def write_bare_hdf5(path):
-    """Writes one step in the bare HDF5 layout, whose topology stores element codes."""
     with h5py.File(path, "w") as handle:
         geometry = handle.create_group("geometry")
         points = np.asarray(QUAD_POINTS, dtype=float)
@@ -96,7 +93,7 @@ def write_bare_hdf5(path):
 def make_snapshot():
     return MeshSnapshot(
         name="Solver",
-        time=0.5,
+        time_stamp=0.5,
         points=np.asarray(QUAD_POINTS, dtype=float)[:, :2],
         cells=np.asarray([[0, 1, 4, 3], [1, 2, 5, 4]]),
         node_data={"pressure": np.zeros(6)},
@@ -112,7 +109,7 @@ class HelperTest(unittest.TestCase):
     def test_squeeze_field_keeps_a_vector_field(self):
         self.assertEqual(_squeeze_field(np.zeros((4, 3))).shape, (4, 3))
 
-    def test_pack_cells_returns_an_array_for_a_uniform_corner_count(self):
+    def test_pack_cells_returns_an_array_for_a_uniform_number_of_corners(self):
         packed = _pack_cells([np.asarray([0, 1, 2, 3]), np.asarray([1, 2, 3, 4])])
         self.assertIsInstance(packed, np.ndarray)
         self.assertEqual(packed.shape, (2, 4))
@@ -131,17 +128,17 @@ class HelperTest(unittest.TestCase):
             [("p", "node"), ("v", "cell")],
         )
 
-    def test_time_from_name_reads_the_encoded_stamp(self):
-        self.assertAlmostEqual(_time_from_name(Path("elastic-0_500000.h5")), 0.5)
+    def test_time_stamp_from_name_reads_the_encoded_stamp(self):
+        self.assertAlmostEqual(_time_stamp_from_name(Path("elastic-0_500000.h5")), 0.5)
 
-    def test_time_from_name_is_not_a_number_without_a_stamp(self):
-        time = _time_from_name(Path("elastic.h5"))
-        self.assertNotEqual(time, time)
+    def test_time_stamp_from_name_is_not_a_number_without_a_stamp(self):
+        time_stamp = _time_stamp_from_name(Path("elastic.h5"))
+        self.assertNotEqual(time_stamp, time_stamp)
 
-    def test_time_sort_key_puts_stamped_files_first(self):
+    def test_time_stamp_sort_key_puts_stamped_files_first(self):
         paths = [Path("a.h5"), Path("a-1_0.h5"), Path("a-0_5.h5")]
         self.assertEqual(
-            [path.name for path in sorted(paths, key=_time_sort_key)],
+            [path.name for path in sorted(paths, key=_time_stamp_sort_key)],
             ["a-0_5.h5", "a-1_0.h5", "a.h5"],
         )
 
@@ -151,7 +148,7 @@ class HelperTest(unittest.TestCase):
         )
         np.testing.assert_array_equal(cells, [[0, 1, 4, 3], [1, 2, 5, 4]])
 
-    def test_cells_from_offsets_handles_mixed_widths(self):
+    def test_cells_from_offsets_handles_mixed_cells(self):
         cells = _cells_from_offsets(
             np.asarray([0, 1, 2, 0, 1, 2, 3]), np.asarray([0, 3, 7]), 2
         )
@@ -175,7 +172,6 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(_local_tag("{http://www.w3.org/XML}Grid"), "Grid")
 
     def test_decode_xdmf_topology_reads_a_uniform_stream(self):
-        # Element code 5 is a quadrilateral with four corners.
         cells = _decode_xdmf_topology(np.asarray([5, 0, 1, 4, 3, 5, 1, 2, 5, 4]))
         np.testing.assert_array_equal(cells, [[0, 1, 4, 3], [1, 2, 5, 4]])
 
@@ -197,13 +193,13 @@ class MeshSnapshotTest(unittest.TestCase):
     def test_variables_follow_the_field_order(self):
         self.assertEqual(make_snapshot().variables, ["pressure", "velocity"])
 
-    def test_num_cells_counts_an_array_mesh(self):
-        self.assertEqual(make_snapshot().num_cells, 2)
+    def test_number_of_cells_counts_an_array_mesh(self):
+        self.assertEqual(make_snapshot().number_of_cells, 2)
 
-    def test_num_cells_counts_a_mixed_mesh(self):
+    def test_number_of_cells_counts_a_mixed_mesh(self):
         snapshot = make_snapshot()
         snapshot.cells = [np.asarray([0, 1, 2]), np.asarray([1, 2, 3, 4])]
-        self.assertEqual(snapshot.num_cells, 2)
+        self.assertEqual(snapshot.number_of_cells, 2)
 
     def test_field_reports_where_a_field_lives(self):
         snapshot = make_snapshot()
@@ -230,7 +226,7 @@ class VTKHDFTest(unittest.TestCase):
     def test_scan_lists_one_reference_per_step(self):
         name, refs = _scan_path(self.path)
         self.assertEqual(name, "Solver")
-        self.assertEqual([ref.time for ref in refs], [0.0, 0.5])
+        self.assertEqual([ref.time_stamp for ref in refs], [0.0, 0.5])
         self.assertEqual([ref.payload["step"] for ref in refs], [0, 1])
 
     def test_load_returns_the_mesh_of_the_requested_step(self):
@@ -238,7 +234,7 @@ class VTKHDFTest(unittest.TestCase):
         snapshot = load_snapshot_ref(refs[1])
         self.assertEqual(snapshot.points.shape, (6, 2))
         np.testing.assert_array_equal(snapshot.cells, [[0, 1, 4, 3], [1, 2, 5, 4]])
-        self.assertEqual(snapshot.time, 0.5)
+        self.assertEqual(snapshot.time_stamp, 0.5)
 
     def test_load_slices_the_fields_of_the_requested_step(self):
         _, refs = _scan_path(self.path)
@@ -268,10 +264,10 @@ class BareHDF5Test(unittest.TestCase):
     def tearDown(self):
         self._directory.cleanup()
 
-    def test_scan_reads_the_time_from_the_file_name(self):
+    def test_scan_reads_the_time_stamp_from_the_file_name(self):
         _, refs = _scan_path(self.path)
         self.assertEqual(len(refs), 1)
-        self.assertAlmostEqual(refs[0].time, 0.5)
+        self.assertAlmostEqual(refs[0].time_stamp, 0.5)
 
     def test_load_assembles_the_mesh_from_its_three_coordinate_arrays(self):
         _, refs = _scan_path(self.path)
@@ -350,7 +346,7 @@ class WriterFormatsTest(unittest.TestCase):
         )
         source = SolutionSource.open(path)
         snapshot = source.load(0)
-        self.assertEqual(source.times, [0.5])
+        self.assertEqual(source.time_stamps, [0.5])
         np.testing.assert_array_equal(
             snapshot.cells, np.asarray(QUAD_CONNECTIVITY).reshape(2, 4)
         )
@@ -405,7 +401,7 @@ class WriterFormatsTest(unittest.TestCase):
         )
         source = SolutionSource.open(path)
         snapshot = source.load(0)
-        self.assertEqual(source.times, [0.5])
+        self.assertEqual(source.time_stamps, [0.5])
         self.assertEqual(
             set(snapshot.variables), {"velocity", "species_0", "Subdomain"}
         )
@@ -433,12 +429,12 @@ class SolutionSourceTest(unittest.TestCase):
 
     def test_open_reads_every_step(self):
         source = SolutionSource.open(self.path)
-        self.assertEqual(source.count, 2)
-        self.assertEqual(source.times, [0.0, 0.5])
+        self.assertEqual(source.number_of_snapshots, 2)
+        self.assertEqual(source.time_stamps, [0.0, 0.5])
         self.assertEqual(source.format, "VTKHDF")
 
     def test_open_accepts_a_directory(self):
-        self.assertEqual(SolutionSource.open(self.directory).count, 2)
+        self.assertEqual(SolutionSource.open(self.directory).number_of_snapshots, 2)
 
     def test_open_rejects_a_missing_file(self):
         with self.assertRaises(FileNotFoundError):
@@ -454,7 +450,7 @@ class SolutionSourceTest(unittest.TestCase):
             SolutionSource.open(self.path).variables, ["pressure", "velocity"]
         )
 
-    def test_describe_names_the_source_and_its_time_span(self):
+    def test_describe_shows_the_source_and_its_time_span(self):
         description = SolutionSource.open(self.path).describe()
         self.assertIn("VTKHDF", description)
         self.assertIn("2 snapshots", description)
@@ -462,7 +458,7 @@ class SolutionSourceTest(unittest.TestCase):
 
     def test_discover_finds_an_index_by_solver_name(self):
         source = SolutionSource.discover("Solver", self.directory)
-        self.assertEqual(source.count, 2)
+        self.assertEqual(source.number_of_snapshots, 2)
 
     def test_discover_reports_a_solver_without_output(self):
         with self.assertRaises(FileNotFoundError):
@@ -474,14 +470,16 @@ class SolutionSourceTest(unittest.TestCase):
         write_vtkhdf(snapshots / "Wave-0_000000.vtkhdf", [0.0])
         write_vtkhdf(snapshots / "Wave-1_000000.vtkhdf", [1.0])
         source = SolutionSource.discover("Wave", snapshots)
-        self.assertEqual(source.count, 2)
-        self.assertEqual(source.times, [0.0, 1.0])
+        self.assertEqual(source.number_of_snapshots, 2)
+        self.assertEqual(source.time_stamps, [0.0, 1.0])
 
     def test_locate_opens_an_existing_path(self):
-        self.assertEqual(SolutionSource.locate(self.path).count, 2)
+        self.assertEqual(SolutionSource.locate(self.path).number_of_snapshots, 2)
 
     def test_locate_discovers_a_solver_name(self):
-        self.assertEqual(SolutionSource.locate("Solver", self.directory).count, 2)
+        self.assertEqual(
+            SolutionSource.locate("Solver", self.directory).number_of_snapshots, 2
+        )
 
     def test_locate_rejects_an_absolute_path_that_does_not_exist(self):
         with self.assertRaises(FileNotFoundError):

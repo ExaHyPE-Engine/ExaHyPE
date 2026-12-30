@@ -35,9 +35,6 @@ namespace {
     }
   };
 
-  /**
-   * Deletes the time series file that only the global master writes.
-   */
   void deleteTimeSeriesFile(const std::string& fileName) {
     if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
       std::filesystem::remove(fileName + ".csv");
@@ -63,7 +60,8 @@ UNIT_TEST("The norms sum the position errors of every particle of every rank") {
     const auto globalNumberOfParticles = static_cast<double>(peano4::unittests::getGlobalSumOf(particles.getSize()));
 
     exahype2::ErrorMeasurement measurement;
-    const std::string fileName = (tarch::testing::getWritableTestDirectory() / "ParticleErrorMeasurementTest").string();
+    const std::string          fileName =
+      (tarch::testing::getWritableTestDirectory() / "ParticleErrorMeasurementTestNorms").string();
     measurement.open(fileName, 0.0);
 
     WHEN("The measurement records the position errors against the exact position half a unit along the first axis") {
@@ -71,7 +69,7 @@ UNIT_TEST("The norms sum the position errors of every particle of every rank") {
       const auto                             norms =
         exahype2::particles::measurePositionErrors<ShiftedSolver>(particles, 0.25, 0.1, measurement, parameters);
 
-      THEN("The L1 norm adds one half and the squared L2 norm one quarter per particle, the Linf norm is one half") {
+      THEN("The L1 norm adds one half and the squared L2 norm one quarter per particle and the Linf norm is one half") {
         VALIDATE_NUMERICAL_EQUALS(norms[0], 0.5 * globalNumberOfParticles);
         VALIDATE_NUMERICAL_EQUALS(norms[1], std::sqrt(0.25 * globalNumberOfParticles));
         VALIDATE_NUMERICAL_EQUALS(norms[2], 0.5);

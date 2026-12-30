@@ -8,6 +8,9 @@ namespace tarch::database {
   class GlobalTimeSeriesDatabase;
 } // namespace tarch::database
 
+/**
+ * Records global values over time and writes them into a CSV file with one row per snapshot.
+ */
 class tarch::database::GlobalTimeSeriesDatabase final : public tarch::database::SnapshotDatabase {
 public:
   explicit GlobalTimeSeriesDatabase(double timeDelta = 0.0);
@@ -18,8 +21,8 @@ public:
   ~GlobalTimeSeriesDatabase() override;
 
   void setDataName(const std::string& dataName);
-  [[nodiscard]] bool isSnapshotDue(double timestamp);
-  void addGlobalSnapshot(double timestamp, int numberOfDataEntries, const double* data);
+  [[nodiscard]] bool isSnapshotDue(double timeStamp);
+  void addGlobalSnapshot(double timeStamp, int valuesPerSnapshot, const double* data);
 
 protected:
   void prepareOutputStream(std::ostream& file) const override;
@@ -31,11 +34,11 @@ protected:
 
 private:
   std::string _dataName{" data "};
-  int         _numberOfGlobalDataPoints{0};
-  int         _numberOfEntriesWrittenToFile{0};
+  int         _valuesPerSnapshot{0};
+  int         _numberOfWrittenSnapshots{0};
 
   std::list<Snapshot> _data{};
 
   void writeRow(std::ostream& file, const Snapshot& snapshot) const;
-  AddSnapshotAction getAction(double timestamp) const;
+  AddSnapshotAction getAction(double timeStamp) const;
 };

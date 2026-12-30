@@ -75,8 +75,8 @@ aderdg_solver.add_subcell_limiter(
 project.add_solver(aderdg_solver)
 
 for name, kind, value in (
-    ("bathymetryFile", "string", "bathymetry/TohokuBathymetry.nc"),
-    ("displacementFile", "string", "bathymetry/TohokuDisplacement.nc"),
+    ("bathymetryFile", "string", "bathymetry/tohoku-bathymetry.nc"),
+    ("displacementFile", "string", "bathymetry/tohoku-displacement.nc"),
     ("bathymetrySize", ("double", 2), [6998000.0, 3998000.0]),
     ("bathymetryOffset", ("double", 2), [-499000.0, -2490000.0]),
     ("displacementSize", ("double", 2), [498000.0, 798000.0]),
@@ -107,15 +107,15 @@ if args.use_probes:
         initialisation=False,
     )
 
-project.add_constant("g", 9.81)
-project.add_constant("hThreshold", 1.0)
-project.add_constant("limiterBathymetryThreshold", 10.0)
-project.add_constant("limiterRelativeFreeSurfaceVariation", 3.0e-4)
-project.add_constant("limiterRelativeNegativeFreeSurfaceVariation", 1.6e-4)
-project.add_constant("limiterRelativeSourceFreeSurfaceAmplitude", 1.0e-3)
-project.add_constant("sourceLowPassEffectiveRadius", 12.0 * displacement_grid_spacing)
+project.add_constant("Gravity", 9.81)
+project.add_constant("MinWaterHeight", 1.0)
+project.add_constant("LimiterBathymetryThreshold", 10.0)
+project.add_constant("LimiterRelativeFreeSurfaceVariation", 3.0e-4)
+project.add_constant("LimiterRelativeNegativeFreeSurfaceVariation", 1.6e-4)
+project.add_constant("LimiterRelativeSourceFreeSurfaceAmplitude", 1.0e-3)
+project.add_constant("SourceLowPassEffectiveRadius", 12.0 * displacement_grid_spacing)
 project.add_constant(
-    "sourceFilterMinimumCellH", min([1798000.0, 1798000.0]) / (3.0**args.grid_levels)
+    "SourceFilterMinCellSize", min([1798000.0, 1798000.0]) / (3.0**args.grid_levels)
 )
 
 project.output.makefile.add_include_directory("../../../..")

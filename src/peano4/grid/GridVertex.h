@@ -5,11 +5,17 @@
 #include "tarch/CompilerSpecificSettings.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace peano4::grid
+ *
+ * Contains the vertices and the automaton states of a tree traversal and the hash map of lattice
+ * positions.
+ */
 namespace peano4::grid {
   struct GridVertex;
 } // namespace peano4::grid
 
-struct peano4::grid::GridVertex {
+struct peano4::grid::GridVertex final {
   enum class State : std::uint8_t { HangingVertex = 0, Unrefined = 1, Refined = 2 };
 
   std::uint8_t state{static_cast<std::uint8_t>(State::Unrefined)};
@@ -22,13 +28,13 @@ struct peano4::grid::GridVertex {
 
   GridVertex() noexcept = default;
 
-  [[nodiscard]] INLINE_METHOD State getState() const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr State getState() const noexcept;
   INLINE_METHOD void setState(State value) noexcept;
 
 #if PEANO_DEBUG
-  [[nodiscard]] INLINE_METHOD const tarch::la::Vector<DIMENSIONS, double>& getX() const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr const tarch::la::Vector<DIMENSIONS, double>& getX() const noexcept;
   INLINE_METHOD void setX(const tarch::la::Vector<DIMENSIONS, double>& value) noexcept;
-  [[nodiscard]] INLINE_METHOD double getX(int axis) const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr double getX(int axis) const noexcept;
   INLINE_METHOD void setX(int axis, double value) noexcept;
 #endif
 

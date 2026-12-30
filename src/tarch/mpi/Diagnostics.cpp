@@ -107,7 +107,7 @@ tarch::mpi::checkReturnValue(const int result, const char* operation, const std:
   }
 
   std::ostringstream message;
-  message << operation << " failed at " << locationToString(location) << ": "
+  message << "Terminated because the MPI call " << operation << " at " << locationToString(location) << " failed. "
           << tarch::mpi::mpiReturnValueToString(result);
   tarch::terminateWithError(message.str(), result, location);
 }
@@ -150,27 +150,25 @@ tarch::mpi::Diagnostics::useTimeoutChecks() const {
     and (_timeoutWarning > std::chrono::seconds(0) or _deadlockTimeout > std::chrono::seconds(0));
 }
 
-/**
- * Logs whether a message waits in the incoming queue. A timeout report then shows a message that
- * arrived while the rank waits for a different one.
- */
 void
 tarch::mpi::Diagnostics::plotMessageQueues() {
   int        flag = 0;
   MPI_Status status;
   MPI_Iprobe(MPI_ANY_SOURCE, MPI_ANY_TAG, tarch::mpi::Rank::getInstance().getCommunicator(), &flag, &status);
   if (flag == 0) {
-    LOG_ERROR("The MPI queue is empty");
+    LOG_ERROR("Cannot find any message in the MPI queue");
   } else {
     LOG_ERROR(
-      "The MPI queue still contains a message from rank " << status.MPI_SOURCE << " with tag " << status.MPI_TAG
+      "Cannot match the message from rank " << status.MPI_SOURCE << " with tag " << status.MPI_TAG
+                                            << " in the MPI queue to a receive"
     );
   }
 }
 
 std::size_t
 tarch::mpi::Diagnostics::getSlotIndex(const MPI_Request* request, const std::size_t displacement) {
-  // Fibonacci hashing over the pointer bits above the allocation granularity.
+  // Hashes the pointer bits above the allocation granularity with the Fibonacci constant, because the bits below it
+  // are the same for every request.
   const auto address = reinterpret_cast<std::uintptr_t>(request);
   return (static_cast<std::size_t>(address >> 4) * 2654435761U + displacement) & (TableSize - 1U);
 }
@@ -209,20 +207,21 @@ tarch::mpi::Diagnostics::registerRequest(
     slot.waitingStarted       = false;
     slot.key.store(request, std::memory_order_release);
     slot.sequence.store(sequence + 2U, std::memory_order_release);
-    _pendingCount.fetch_add(1, std::memory_order_release);
+    _numberOfPendingRequests.fetch_add(1, std::memory_order_release);
 
-    std::size_t knownMaximum = _maxProbeDisplacement.load(std::memory_order_relaxed);
-    while (displacement > knownMaximum
-           and not _maxProbeDisplacement.compare_exchange_weak(knownMaximum, displacement, std::memory_order_relaxed)) {
+    std::size_t maxDisplacement = _maxProbeDisplacement.load(std::memory_order_relaxed);
+    while (
+      displacement > maxDisplacement
+      and not _maxProbeDisplacement.compare_exchange_weak(maxDisplacement, displacement, std::memory_order_relaxed)) {
     }
     return;
   }
-  // A full table drops the entry. A timeout report cannot identify that request.
+  // Drops the entry when the table is full, so a timeout report cannot identify that request.
 }
 
 void
 tarch::mpi::Diagnostics::clearRequest(const MPI_Request* request) {
-  if (request == nullptr or _pendingCount.load(std::memory_order_acquire) == 0) {
+  if (request == nullptr or _numberOfPendingRequests.load(std::memory_order_acquire) == 0) {
     return;
   }
 
@@ -243,18 +242,13 @@ tarch::mpi::Diagnostics::clearRequest(const MPI_Request* request) {
     if (slot.key.load(std::memory_order_relaxed) == request) {
       slot.key.store(nullptr, std::memory_order_release);
       slot.sequence.store(sequence + 2U, std::memory_order_release);
-      _pendingCount.fetch_sub(1, std::memory_order_release);
+      _numberOfPendingRequests.fetch_sub(1, std::memory_order_release);
       return;
     }
     slot.sequence.store(sequence + 2U, std::memory_order_release);
   }
 }
 
-/**
- * Reports the pending request of a wait, warns after the warning threshold and terminates after
- * the deadlock threshold. Returns whether the table tracks the request. Only the thread that waits
- * on a request updates its deadlines.
- */
 bool
 tarch::mpi::Diagnostics::reportRequest(
   const MPI_Request*          request,
@@ -263,7 +257,7 @@ tarch::mpi::Diagnostics::reportRequest(
 ) {
   if (
     request == nullptr or not _requestTrackingEnabled or not useTimeoutChecks()
-    or _pendingCount.load(std::memory_order_acquire) == 0
+    or _numberOfPendingRequests.load(std::memory_order_acquire) == 0
   ) {
     return false;
   }
@@ -280,7 +274,7 @@ tarch::mpi::Diagnostics::reportRequest(
       (sequence % 2U) != 0U
       or not slot.sequence.compare_exchange_strong(sequence, sequence + 1U, std::memory_order_acq_rel)
     ) {
-      // The completion removes the entry at this moment.
+      // Returns at once, because the completion removes the entry at this moment.
       return true;
     }
     if (slot.key.load(std::memory_order_relaxed) != request) {
@@ -310,16 +304,18 @@ tarch::mpi::Diagnostics::reportRequest(
 
     if (warnNow) {
       LOG_WARNING(
-        waitOperation << " at " << locationToString(waitLocation) << " still waits for request from " << originOperation
-                      << " posted at " << locationToString(originLocation) << " (partner=" << partner << ", tag=" << tag
-                      << ")"
+        "Detected a long wait in " << waitOperation << " at " << locationToString(waitLocation)
+                                   << " for the request of " << originOperation << " posted at "
+                                   << locationToString(originLocation) << " (partner=" << partner << ", tag=" << tag
+                                   << ")"
       );
     }
     if (abortNow) {
       std::ostringstream message;
-      message << waitOperation << " at " << locationToString(waitLocation) << " deadlocked on request from "
-              << originOperation << " posted at " << locationToString(originLocation) << " (partner=" << partner
-              << ", tag=" << tag << ") after " << _deadlockTimeout.count() << " second(s)";
+      message << "Terminated because the wait in " << waitOperation << " at " << locationToString(waitLocation)
+              << " for the request of " << originOperation << " posted at " << locationToString(originLocation)
+              << " (partner=" << partner << ", tag=" << tag << ") exceeded the deadlock timeout of "
+              << _deadlockTimeout.count() << " second(s)";
       plotMessageQueues();
       tarch::terminateWithError(message.str(), DeadlockExitCode, waitLocation);
     }

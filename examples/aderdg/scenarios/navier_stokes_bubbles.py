@@ -10,9 +10,8 @@ from equations import NavierStokes
 
 
 class NavierStokesBubbles(Scenario):
-    """
-    Cloud formations of the compressible Navier-Stokes equations after
-    doi.org/10.1007/978-3-030-43229-4_27. The note on mapQuantities() explains the visualisation.
+    """Sets up cloud formations of the compressible Navier-Stokes equations
+    (https://doi.org/10.1007/978-3-030-43229-4_27).
     """
 
     _dimensions = 2
@@ -21,7 +20,7 @@ class NavierStokesBubbles(Scenario):
     _periodic_bc = False
     _end_time = 100
 
-    # The heat capacity at constant volume is gas_constant / (gamma - 1).
+    # Derives the heat capacity at constant volume from the gas constant and the ratio of specific heats.
     cv = 1 / (1.4 - 1) * 287.058
     _equation = NavierStokes(
         dimensions=2,
@@ -38,11 +37,11 @@ class NavierStokesBubbles(Scenario):
     _reference_pressure = 100000.0
     _background_potential_temperature = 300.0
 
-    def __init__(self):
-        return
-
     def evaluate_perturbation(self):
-        raise NotImplementedError("A subclass defines the perturbation")
+        raise NotImplementedError(
+            "Terminated because the scenario calls the perturbation of the generic "
+            "bubble setup. Define the perturbation in a subclass"
+        )
 
     def evaluate_hydrostatic_pressure(self):
         return """
@@ -59,23 +58,20 @@ class NavierStokesBubbles(Scenario):
   );
 """
 
-    def initial_conditions(self):
-        return (
-            """
-
+    def _constants(self):
+        return f"""
   constexpr auto AdiabaticIndex = 1.4;
   constexpr auto GasConstant = 287.058;
   constexpr auto IsobaricHeatCapacity = AdiabaticIndex / (AdiabaticIndex - 1) * GasConstant;
-  constexpr auto ReferencePressure = """
-            + str(self._reference_pressure)
-            + """;
-  constexpr auto BackgroundPotentialTemperature = """
-            + str(self._background_potential_temperature)
-            + """;
+  constexpr auto ReferencePressure = {self._reference_pressure};
+  constexpr auto BackgroundPotentialTemperature = {self._background_potential_temperature};
   constexpr auto Gravity = 9.81;
-  constexpr auto HeatRelease = 0;
+  constexpr auto HeatRelease = 0.0;
+"""
 
-  """
+    def initial_conditions(self):
+        return (
+            self._constants()
             + self.evaluate_perturbation()
             + """
 
@@ -83,7 +79,7 @@ class NavierStokesBubbles(Scenario):
 
   std::fill_n(Q, NumberOfUnknowns+NumberOfAuxiliaryVariables, 0);
 
-  // The state with the perturbation of the potential temperature. """
+  // Computes the state from the perturbed potential temperature. """
             + (self.evaluate_hydrostatic_pressure())
             + """
   const auto temperature = potentialTemperature *
@@ -103,7 +99,7 @@ class NavierStokesBubbles(Scenario):
 
   Q[Shortcuts::E] = E;
 
-  // The background state without the perturbation of the potential temperature.
+  // Computes the background state from the unperturbed potential temperature.
   const auto backgroundTemperature = BackgroundPotentialTemperature *
     std::pow((pressure / ReferencePressure), GasConstant / IsobaricHeatCapacity
   );
@@ -115,27 +111,16 @@ class NavierStokesBubbles(Scenario):
 
     def boundary_conditions(self):
         return (
-            """
-  constexpr auto AdiabaticIndex = 1.4;
-  constexpr auto GasConstant = 287.058;
-  constexpr auto IsobaricHeatCapacity = AdiabaticIndex / (AdiabaticIndex - 1) * GasConstant;
-  constexpr auto ReferencePressure = """
-            + str(self._reference_pressure)
-            + """;
-  constexpr auto BackgroundPotentialTemperature = """
-            + str(self._background_potential_temperature)
-            + """;
-  constexpr auto Gravity = 9.81;
-  constexpr auto HeatRelease = 0;
-
+            self._constants()
+            + """
   for (int value = 0; value < NumberOfUnknowns + NumberOfAuxiliaryVariables; value++) {
     Qoutside[value] = Qinside[value];
   }
 
-  // The mirrored normal momentum gives a zero normal velocity at the wall.
+  // Mirrors the normal momentum, because the normal velocity is zero at the wall.
   Qoutside[Shortcuts::j+normal] = -Qinside[Shortcuts::j+normal];
 
-  // The hydrostatic background state. """
+  // Sets the outside density and pressure to the hydrostatic background state. """
             + (self.evaluate_hydrostatic_pressure())
             + """
   const auto temperature = BackgroundPotentialTemperature *
@@ -149,7 +134,7 @@ class NavierStokesBubbles(Scenario):
   Qoutside[Shortcuts::backgroundstate+0] = Qoutside[Shortcuts::rho];
   Qoutside[Shortcuts::backgroundstate+1] = pressure;
 
-  const auto Z = 0;
+  constexpr auto Z = 0;
   """
             + self._equation.evaluate_energy()
             + """
@@ -157,61 +142,13 @@ class NavierStokesBubbles(Scenario):
 """
         )
 
-    # Returns the C++ code of a mapping from the conserved variables to the density, the velocities,
-    # the pressure and the potential temperature. The potential temperature shows the bubbles, whose
-    # variation in the conserved variables is small against the reference pressure.
-    def mapQuantities(self):
-        return (
-            """
-void examples::exahype2::aderdg::ADERDGSolver::mapQuantities(
-  [[maybe_unused]] const double* const NOALIAS  Q, // Q[4+3]
-  [[maybe_unused]] double* const NOALIAS  outputQuantities // Q[4+3]
-){
-  constexpr auto AdiabaticIndex = 1.4;
-  constexpr auto GasConstant = 287.058;
-  constexpr auto IsobaricHeatCapacity = AdiabaticIndex / (AdiabaticIndex - 1) * GasConstant;
-  constexpr auto ReferencePressure = """
-            + str(self._reference_pressure)
-            + """;
-  constexpr auto Gravity = 9.81;
-  constexpr auto HeatRelease = 0;
-
-  const auto* const j = &Q[Shortcuts::j];
-  const auto E = Q[Shortcuts::E];
-  const auto rho = Q[Shortcuts::rho];
-  const auto height = Q[Shortcuts::height];
-
-  const auto Z = 0;
-  """
-            + self._equation.evaluate_pressure()
-            + """
-
-  outputQuantities[Shortcuts::rho] = rho;
-  outputQuantities[Shortcuts::j+0] = Q[Shortcuts::j+0]/rho;
-  outputQuantities[Shortcuts::j+1] = Q[Shortcuts::j+1]/rho;
-#if DIMENSIONS == 3
-  outputQuantities[Shortcuts::j+2] = Q[Shortcuts::j+2]/rho;
-#endif
-  outputQuantities[Shortcuts::E] = pressure;
-
-  const auto temperature = pressure/(GasConstant * rho);
-  const auto potentialTemperature = temperature / std::pow((pressure / ReferencePressure), (GasConstant / IsobaricHeatCapacity));
-
-  outputQuantities[Shortcuts::height] = potentialTemperature;
-}
-"""
-        )
-
 
 class NavierStokesCosineBubble(NavierStokesBubbles):
-    """
-    A single warm bubble in a homogeneous domain. The bubble rises and diffuses outward. The
-    potential temperature shows the bubble best.
-    """
+    """Sets up a single warm bubble that rises and diffuses in a homogeneous domain."""
 
     def evaluate_perturbation(self):
         return """
-  const tarch::la::Vector<DIMENSIONS, double> bubbleCentre = {
+  static constexpr tarch::la::Vector<DIMENSIONS, double> BubbleCentre = {
     0, -150
 #if DIMENSIONS == 3
     ,-150
@@ -221,7 +158,7 @@ class NavierStokesCosineBubble(NavierStokesBubbles):
   constexpr double BubbleRadius = 250;
   constexpr auto TemperatureDifference = 0.5;
 
-  const auto distance = tarch::la::norm2(x-bubbleCentre);
+  const auto distance = tarch::la::norm2(x-BubbleCentre);
   const auto perturbation = distance <= BubbleRadius ?
     TemperatureDifference / 2 * (1 + std::cos((std::numbers::pi * distance) / BubbleRadius))
     : 0;
@@ -229,21 +166,18 @@ class NavierStokesCosineBubble(NavierStokesBubbles):
 
 
 class NavierStokesTwoBubbles(NavierStokesBubbles):
-    """
-    A warm bubble beneath a cold bubble in a homogeneous domain. The bubbles move towards each
-    other, collide and mix.
-    """
+    """Sets up a warm bubble beneath a cold bubble that collide and mix."""
 
     def evaluate_perturbation(self):
         return """
-  const tarch::la::Vector<DIMENSIONS, double> hotBubbleCentre = {
+  static constexpr tarch::la::Vector<DIMENSIONS, double> HotBubbleCentre = {
     0, -200
 #if DIMENSIONS == 3
     ,-200
 #endif
   };
 
-  const tarch::la::Vector<DIMENSIONS, double> coldBubbleCentre = {
+  static constexpr tarch::la::Vector<DIMENSIONS, double> ColdBubbleCentre = {
     60, 140
 #if DIMENSIONS == 3
     ,140
@@ -256,10 +190,10 @@ class NavierStokesTwoBubbles(NavierStokesBubbles):
   constexpr double HotTemperatureDifference  = 0.5;
   constexpr double ColdTemperatureDifference = -0.15;
 
-  const auto hotBubbleDistance = tarch::la::norm2(x-hotBubbleCentre) - HotBubbleRadius;
+  const auto hotBubbleDistance = tarch::la::norm2(x-HotBubbleCentre) - HotBubbleRadius;
   auto perturbation = hotBubbleDistance <= 0 ? HotTemperatureDifference
     : HotTemperatureDifference * std::exp(-(hotBubbleDistance * hotBubbleDistance) / (DecayLength * DecayLength));
 
-  const auto coldBubbleDistance = tarch::la::norm2(x-coldBubbleCentre) - ColdBubbleRadius;
+  const auto coldBubbleDistance = tarch::la::norm2(x-ColdBubbleCentre) - ColdBubbleRadius;
   perturbation += ColdTemperatureDifference * std::exp(-(coldBubbleDistance * coldBubbleDistance) / (DecayLength * DecayLength));
 """

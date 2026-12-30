@@ -15,22 +15,22 @@
 template <typename T>
 INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool) :
   _pool(pool),
-  _halfSize(pool.getChunkSize() / 2),
+  _valuesPerHalfFace(pool.getChunkSize() / 2),
   _entries(pool.getLocation()),
   _sendBuffer(pool.getLocation()),
   _receiveBuffer(pool.getLocation()) {
-  ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values", pool.getChunkSize());
+  ASSERTION(pool.getChunkSize() % 2 == 0, "Expected an even number of values per face", pool.getChunkSize());
 }
 
 template <typename T>
 INLINE_METHOD peano4::HaloExchange<T>::HaloExchange(Pool& pool, const peano4::FaceKind exchangedFaceKind) :
   _pool(pool),
-  _halfSize(pool.getChunkSize() / 2),
+  _valuesPerHalfFace(pool.getChunkSize() / 2),
   _exchangedFaceKind(exchangedFaceKind),
   _entries(pool.getLocation()),
   _sendBuffer(pool.getLocation()),
   _receiveBuffer(pool.getLocation()) {
-  ASSERTION(pool.getChunkSize() % 2 == 0, "A face must store an even number of values", pool.getChunkSize());
+  ASSERTION(pool.getChunkSize() % 2 == 0, "Expected an even number of values per face", pool.getChunkSize());
 }
 
 namespace peano4 {
@@ -40,11 +40,6 @@ namespace peano4 {
   }
 } // namespace peano4
 
-/**
- * Copies the exchanged faces of the cell connectivity into one entry table and sizes the buffers. A
- * caller rebuilds after every build of the cell connectivity and after every post completes. The
- * first call reserves the tag and every rank makes it in the same order for its exchanges.
- */
 template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivity) {
@@ -75,10 +70,12 @@ peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivit
       continue;
     }
     const std::size_t bytes =
-      static_cast<std::size_t>(numberOfEntries) * static_cast<std::size_t>(_halfSize) * sizeof(T);
+      static_cast<std::size_t>(numberOfEntries) * static_cast<std::size_t>(_valuesPerHalfFace) * sizeof(T);
     if (bytes > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
       tarch::terminateWithError(
-        "The halo message to rank " + std::to_string(neighbour.rank) + " must fit into one MPI message"
+        "Terminated because the halo message for rank " + std::to_string(neighbour.rank) + " has "
+        + std::to_string(bytes) + " bytes and exceeds the limit of " + std::to_string(std::numeric_limits<int>::max())
+        + " bytes per MPI message"
       );
     }
     _messages.push_back({neighbour.rank, firstEntry, numberOfEntries});
@@ -86,14 +83,11 @@ peano4::HaloExchange<T>::rebuild(const peano4::CellConnectivity& cellConnectivit
 
   _numberOfEntries = static_cast<int>(entries.size());
   _entries.setValues(entries);
-  _sendBuffer.allocate(entries.size() * static_cast<std::size_t>(_halfSize));
-  _receiveBuffer.allocate(entries.size() * static_cast<std::size_t>(_halfSize));
+  _sendBuffer.allocate(entries.size() * static_cast<std::size_t>(_valuesPerHalfFace));
+  _receiveBuffer.allocate(entries.size() * static_cast<std::size_t>(_valuesPerHalfFace));
   _requests.assign(2 * _messages.size(), MPI_REQUEST_NULL);
 }
 
-/**
- * Frees the entry table and the buffers. The tag stays reserved for the next rebuild.
- */
 template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::release() {
@@ -106,35 +100,29 @@ peano4::HaloExchange<T>::release() {
   _receiveBuffer.release();
 }
 
-/**
- * Gathers the local halves into the send buffer and registers the messages of every neighbour rank
- * with the progress engine. This function posts GPU buffers itself because the GPU IPC of HPE Cray
- * MPI hangs on GPU buffers that the communication thread posts. A caller leaves the exchanged faces
- * of the pool unchanged until wait() returns.
- */
 template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::post() {
   ASSERTION(not _inFlight);
-  ASSERTION(_tag != NoTag, "A halo exchange starts only after the grid lists its faces");
+  ASSERTION(_tag != NoTag, "Expected the grid to list its faces before a halo exchange starts");
   ASSERTION(_messagesCompleted.load(std::memory_order_acquire));
   ASSERTION(_requests.size() == 2 * _messages.size(), _requests.size(), _messages.size());
   ASSERTION(
-    _sendBuffer.getSize() == static_cast<std::size_t>(_numberOfEntries) * static_cast<std::size_t>(_halfSize),
+    _sendBuffer.getSize() == static_cast<std::size_t>(_numberOfEntries) * static_cast<std::size_t>(_valuesPerHalfFace),
     _sendBuffer.getSize()
   );
 
   if (_numberOfEntries > 0) {
     tarch::accelerator::parallelFor(
-      tarch::accelerator::Range(_numberOfEntries * _halfSize),
+      tarch::accelerator::Range(_numberOfEntries * _valuesPerHalfFace),
       peano4::communication::GatherHaloHalves<T>{
         std::as_const(_pool).getView(),
         _entries.getData(),
         _sendBuffer.getData(),
-        _halfSize
+        _valuesPerHalfFace
       }
     );
-    // The sends read the send buffer without a copy. The gather has to be complete first.
+    // Waits for the gather, because the sends read the send buffer without a copy.
     tarch::accelerator::waitForDevice();
   }
 
@@ -143,6 +131,7 @@ peano4::HaloExchange<T>::post() {
     return;
   }
   _messagesPosted = false;
+  // Posts GPU buffers on the calling thread, because HPE Cray MPI hangs when the communication thread posts them.
   if (
     tarch::isGPUMemory(_sendBuffer.getLocation()) or not tarch::mpi::AbstractCommunicationManager::usesDedicatedThread()
   ) {
@@ -154,21 +143,18 @@ peano4::HaloExchange<T>::post() {
   });
 }
 
-/**
- * Posts the receives and sends of every neighbour rank.
- */
 template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::postMessages() {
   ASSERTION(not _messagesPosted);
   const MPI_Comm communicator = peano4::communication::CommunicationManager::getInstance().getCommunicator();
   for (std::size_t messageNumber = 0; messageNumber < _messages.size(); messageNumber++) {
-    const Message& message   = _messages[messageNumber];
-    const int      byteCount = message.numberOfEntries * _halfSize * static_cast<int>(sizeof(T));
-    const auto     offset    = static_cast<std::size_t>(message.firstEntry) * static_cast<std::size_t>(_halfSize);
+    const Message& message = _messages[messageNumber];
+    const int      bytes   = message.numberOfEntries * _valuesPerHalfFace * static_cast<int>(sizeof(T));
+    const auto     offset = static_cast<std::size_t>(message.firstEntry) * static_cast<std::size_t>(_valuesPerHalfFace);
     tarch::mpi::irecv(
       _receiveBuffer.getData() + offset,
-      byteCount,
+      bytes,
       MPI_BYTE,
       message.rank,
       _tag,
@@ -177,7 +163,7 @@ peano4::HaloExchange<T>::postMessages() {
     );
     tarch::mpi::isend(
       _sendBuffer.getData() + offset,
-      byteCount,
+      bytes,
       MPI_BYTE,
       message.rank,
       _tag,
@@ -188,10 +174,6 @@ peano4::HaloExchange<T>::postMessages() {
   _messagesPosted = true;
 }
 
-/**
- * Blocks until every message of the post has completed, then scatters the received halves into
- * the side of each face that the neighbour owns.
- */
 template <typename T>
 INLINE_METHOD void
 peano4::HaloExchange<T>::wait() {
@@ -204,12 +186,12 @@ peano4::HaloExchange<T>::wait() {
 
   if (_numberOfEntries > 0) {
     tarch::accelerator::parallelFor(
-      tarch::accelerator::Range(_numberOfEntries * _halfSize),
+      tarch::accelerator::Range(_numberOfEntries * _valuesPerHalfFace),
       peano4::communication::ScatterHaloHalves<T>{
         _entries.getData(),
         _receiveBuffer.getData(),
         _pool.getView(),
-        _halfSize
+        _valuesPerHalfFace
       }
     );
   }
@@ -217,10 +199,6 @@ peano4::HaloExchange<T>::wait() {
   _inFlight = false;
 }
 
-/**
- * Posts the messages of the post on the first call unless post() posted them, and tests every
- * request once. Only the poller calls this and touches the requests while a post is in flight.
- */
 template <typename T>
 INLINE_METHOD bool
 peano4::HaloExchange<T>::pollMessages() {

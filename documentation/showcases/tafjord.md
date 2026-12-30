@@ -47,7 +47,7 @@ shores and the release area.
 
 ```{figure} ../results/tafjord/tafjord-mesh-light.png
 :name: fig-tafjord-mesh
-:alt: Refinement levels of the mesh over the fjord system and around the release area
+:alt: Refinement levels of the grid over the fjord system and around the release area
 :width: 100%
 :figclass: only-light
 
@@ -56,7 +56,7 @@ is the shoreline.
 ```
 
 ```{figure} ../results/tafjord/tafjord-mesh-dark.png
-:alt: Refinement levels of the mesh over the fjord system and around the release area
+:alt: Refinement levels of the grid over the fjord system and around the release area
 :width: 100%
 :figclass: only-dark
 

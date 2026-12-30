@@ -2,25 +2,30 @@
 // use, please see the copyright notice at www.peano-framework.org
 #pragma once
 
+/**
+ * @namespace tarch::database
+ *
+ * Contains the snapshot database and the global time series database.
+ */
 namespace tarch::database {
   enum class SnapshotRule;
   class SnapshotDatabase;
 } // namespace tarch::database
 
-enum class tarch::database::SnapshotRule { Deltas, EveryLaterTimestamp };
+enum class tarch::database::SnapshotRule { Deltas, EveryLaterTimeStamp };
 
 class tarch::database::SnapshotDatabase {
 public:
-  SnapshotDatabase(const SnapshotDatabase&)            = delete;
-  SnapshotDatabase(SnapshotDatabase&&)                 = delete;
-  SnapshotDatabase& operator=(const SnapshotDatabase&) = delete;
-  SnapshotDatabase& operator=(SnapshotDatabase&&)      = delete;
-  virtual ~SnapshotDatabase()                          = default;
+  SnapshotDatabase(const SnapshotDatabase& other)            = delete;
+  SnapshotDatabase(SnapshotDatabase&& other)                 = delete;
+  SnapshotDatabase& operator=(const SnapshotDatabase& other) = delete;
+  SnapshotDatabase& operator=(SnapshotDatabase&& other)      = delete;
+  virtual ~SnapshotDatabase()                                = default;
 
   void dumpCSVFile();
   void clear(bool lockMutex = true);
 
-  void setOutputFileName(const std::string& filename);
+  void setOutputFileName(const std::string& fileName);
   void setOutputPrecision(int precision);
   void setTimeDeltaBetweenTwoSnapshots(double value);
   void setSnapshotRule(tarch::database::SnapshotRule rule);
@@ -37,10 +42,10 @@ protected:
   enum class AddSnapshotAction { Ignore, Append, Replace };
 
   struct Snapshot {
-    double              timestamp{0.0};
+    double              timeStamp{0.0};
     std::vector<double> data{};
 
-    Snapshot(double timestamp, int numberOfDataEntries);
+    Snapshot(double timeStamp, int valuesPerSnapshot);
   };
 
   std::mutex _mutex{};

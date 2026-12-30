@@ -22,16 +22,9 @@ namespace {
 
   using Pool = tarch::accelerator::ChunkedMemoryPool<double>;
 
-  /**
-   * Returns the value the test writes into element of the slot.
-   */
-  GPU_CALLABLE_METHOD double getValueOf(const int slot, const int element) { return 10.0 * slot + element; }
+  GPU_CALLABLE_METHOD double getValueOf(const int slot, const int entry) { return 10.0 * slot + entry; }
 
   TARGET_DECLARE
-  /**
-   * A transfer that copies an element, adds the child position to the element of the parent and
-   * writes the sum of the element of the children. Every element is one work item.
-   */
   struct SumTransfer final {
     static constexpr int                  WorkItemsPerChunk      = ChunkSize;
     [[maybe_unused]] static constexpr int PreparedValuesPerChunk = 0;
@@ -65,10 +58,6 @@ namespace {
     }
   };
 
-  /**
-   * A SumTransfer that prepares the elements of the parent or of the first child. Preparation item
-   * k copies element k into prepared[k + 1]. Work item w adds prepared[ChunkSize - w].
-   */
   struct PreparedSumTransfer final {
     static constexpr int WorkItemsPerChunk        = ChunkSize;
     static constexpr int PreparedValuesPerChunk   = ChunkSize + 1;
@@ -125,29 +114,26 @@ namespace {
     std::vector<double> chunks          = tarch::accelerator::unittests::getChunksOf(pool);
     const auto          paddedChunkSize = static_cast<std::size_t>(pool.getPaddedChunkSize());
     for (int slot = 0; slot < NumberOfSlots; slot++) {
-      for (int element = 0; element < ChunkSize; element++) {
-        chunks[static_cast<std::size_t>(slot) * paddedChunkSize + static_cast<std::size_t>(element)] =
-          getValueOf(slot, element);
+      for (int entry = 0; entry < ChunkSize; entry++) {
+        chunks[static_cast<std::size_t>(slot) * paddedChunkSize + static_cast<std::size_t>(entry)] =
+          getValueOf(slot, entry);
       }
     }
     tarch::accelerator::unittests::setChunksOf(pool, chunks);
     return pool;
   }
 
-  double getChunkValue(const Pool& pool, const int slot, const int element) {
+  double getChunkValue(const Pool& pool, const int slot, const int entry) {
     const std::vector<double> chunks = tarch::accelerator::unittests::getChunksOf(pool);
     return chunks
       [static_cast<std::size_t>(slot) * static_cast<std::size_t>(pool.getPaddedChunkSize())
-       + static_cast<std::size_t>(element)];
+       + static_cast<std::size_t>(entry)];
   }
 
-  /**
-   * Returns the sum of getValueOf() over the first ChildrenPerCell slots.
-   */
-  double getSumOfFirstChildren(const int element) {
+  double getSumOfFirstChildren(const int entry) {
     double sum = 0.0;
     for (int child = 0; child < peano4::ChildrenPerCell; child++) {
-      sum += getValueOf(child, element);
+      sum += getValueOf(child, entry);
     }
     return sum;
   }
@@ -162,29 +148,25 @@ namespace {
   }
 } // namespace
 
-UNIT_TEST("The prolongation fills the slot of a child from the chunk of its parent and the position of the child") {
-  GIVEN("A filled pool and the prolongation from slot zero into the last slot at the child position three") {
-    Pool                                             pool = getFilledPool();
-    tarch::accelerator::Buffer<peano4::Prolongation> prolongations(tarch::MemoryLocation::Device);
-    prolongations.setValues(std::vector<peano4::Prolongation>{{0, NumberOfSlots - 1, 3}});
+UNIT_TEST("The interpolation fills the slot of a child from the chunk of its parent and the position of the child") {
+  GIVEN("A filled pool and the interpolation from slot zero into the last slot at the child position three") {
+    Pool                                              pool = getFilledPool();
+    tarch::accelerator::Buffer<peano4::Interpolation> interpolations(tarch::MemoryLocation::Device);
+    interpolations.setValues(std::vector<peano4::Interpolation>{{0, NumberOfSlots - 1, 3}});
 
-    WHEN("The prolongation kernel runs with a transfer that adds the child position to the chunk of the parent") {
+    WHEN("The interpolation kernel runs with a transfer that adds the child position to the chunk of the parent") {
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(SumTransfer::WorkItemsPerChunk),
-        peano4::communication::ProlongChunks<double, SumTransfer>{
-          prolongations.getData(),
+        peano4::communication::InterpolateChunks<double, SumTransfer>{
+          interpolations.getData(),
           pool.getView(),
           SumTransfer{std::as_const(pool).getView()}
         }
       );
 
       THEN("The kernel writes the values of slot zero plus three into the last slot") {
-        for (int element = 0; element < ChunkSize; element++) {
-          VALIDATE_NUMERICAL_EQUALS(
-            getChunkValue(pool, NumberOfSlots - 1, element),
-            getValueOf(0, element) + 3.0,
-            element
-          );
+        for (int entry = 0; entry < ChunkSize; entry++) {
+          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, NumberOfSlots - 1, entry), getValueOf(0, entry) + 3.0, entry);
         }
       }
     }
@@ -208,12 +190,8 @@ UNIT_TEST("The restriction fills the slot of a parent from the chunks of its chi
       );
 
       THEN("The kernel writes the sum of the values of the children into the last slot") {
-        for (int element = 0; element < ChunkSize; element++) {
-          VALIDATE_NUMERICAL_EQUALS(
-            getChunkValue(pool, NumberOfSlots - 1, element),
-            getSumOfFirstChildren(element),
-            element
-          );
+        for (int entry = 0; entry < ChunkSize; entry++) {
+          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, NumberOfSlots - 1, entry), getSumOfFirstChildren(entry), entry);
         }
       }
     }
@@ -249,11 +227,11 @@ UNIT_TEST("The gather takes every kind of sent cell into the send buffer in the 
       const std::vector<double> sent = send.getValues();
 
       THEN("The gather writes the kept chunk, the interpolated child and the restricted parent in this order") {
-        for (int element = 0; element < ChunkSize; element++) {
-          const auto index = static_cast<std::size_t>(element);
-          VALIDATE_NUMERICAL_EQUALS(sent[index], getValueOf(1, element), element);
-          VALIDATE_NUMERICAL_EQUALS(sent[ChunkSize + index], getValueOf(0, element) + 2.0, element);
-          VALIDATE_NUMERICAL_EQUALS(sent[2 * ChunkSize + index], getSumOfFirstChildren(element), element);
+        for (int entry = 0; entry < ChunkSize; entry++) {
+          const auto index = static_cast<std::size_t>(entry);
+          VALIDATE_NUMERICAL_EQUALS(sent[index], getValueOf(1, entry), entry);
+          VALIDATE_NUMERICAL_EQUALS(sent[ChunkSize + index], getValueOf(0, entry) + 2.0, entry);
+          VALIDATE_NUMERICAL_EQUALS(sent[2 * ChunkSize + index], getSumOfFirstChildren(entry), entry);
         }
       }
     }
@@ -261,17 +239,19 @@ UNIT_TEST("The gather takes every kind of sent cell into the send buffer in the 
 }
 
 UNIT_TEST(
-  "The prolongation, the restriction and the gather of a preparing transfer read what every preparation item wrote"
+  "The interpolation, the restriction and the gather of a preparing transfer read what every preparation item wrote"
 ) {
-  GIVEN("A filled pool, a preparing transfer, a prolongation, a restriction, three sent cells and a prepared buffer") {
-    constexpr int Values = PreparedSumTransfer::PreparedValuesPerChunk;
-    // The blocks of prepared belong to the prolongation, the restriction, kept, fromParent and
-    // fromChildren in this order. Slot -1 marks the block of kept that the preparation skips.
-    static constexpr std::array<int, 5>              SlotOfBlock{1, 0, -1, 2, 0};
-    Pool                                             pool = getFilledPool();
-    const PreparedSumTransfer                        transfer{std::as_const(pool).getView()};
-    tarch::accelerator::Buffer<peano4::Prolongation> prolongations(tarch::MemoryLocation::Device);
-    prolongations.setValues(std::vector<peano4::Prolongation>{{1, NumberOfSlots - 1, 3}});
+  GIVEN(
+    "A filled pool, a preparing transfer, an interpolation, a restriction, three sent cells and a prepared buffer"
+  ) {
+    constexpr int PreparedValuesPerChunk = PreparedSumTransfer::PreparedValuesPerChunk;
+    // Lists the slot of the prepared block of the interpolation, the restriction, the kept cell, the cell from a parent
+    // and the cell from children, with -1 for the kept block, because the preparation skips it.
+    static constexpr std::array<int, 5>               SlotOfBlock{1, 0, -1, 2, 0};
+    Pool                                              pool = getFilledPool();
+    const PreparedSumTransfer                         transfer{std::as_const(pool).getView()};
+    tarch::accelerator::Buffer<peano4::Interpolation> interpolations(tarch::MemoryLocation::Device);
+    interpolations.setValues(std::vector<peano4::Interpolation>{{1, NumberOfSlots - 1, 3}});
     tarch::accelerator::Buffer<peano4::Restriction> restrictions(tarch::MemoryLocation::Device);
     restrictions.setValues(std::vector<peano4::Restriction>{getRestrictionOfFirstChildren(NumberOfSlots - 2)});
     peano4::TransferredCell kept;
@@ -287,13 +267,13 @@ UNIT_TEST(
     cells.setValues(std::vector<peano4::TransferredCell>{kept, fromParent, fromChildren});
     tarch::accelerator::Buffer<double> send(3 * ChunkSize, tarch::MemoryLocation::Device);
     tarch::accelerator::Buffer<double> prepared(tarch::MemoryLocation::Device);
-    prepared.setValues(std::vector<double>(SlotOfBlock.size() * Values, -1.0));
+    prepared.setValues(std::vector<double>(SlotOfBlock.size() * PreparedValuesPerChunk, -1.0));
 
-    WHEN("The preparation kernels run and then the prolongation, the restriction and the gather kernels") {
+    WHEN("The preparation kernels run and then the interpolation, the restriction and the gather kernels") {
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(PreparedSumTransfer::PreparationItemsPerChunk),
-        peano4::communication::PrepareProlongations<PreparedSumTransfer>{
-          prolongations.getData(),
+        peano4::communication::PrepareInterpolations<PreparedSumTransfer>{
+          interpolations.getData(),
           transfer,
           prepared.getData()
         }
@@ -303,7 +283,7 @@ UNIT_TEST(
         peano4::communication::PrepareRestrictions<PreparedSumTransfer>{
           restrictions.getData(),
           transfer,
-          prepared.getData() + Values
+          prepared.getData() + PreparedValuesPerChunk
         }
       );
       tarch::accelerator::parallelFor(
@@ -311,13 +291,13 @@ UNIT_TEST(
         peano4::communication::PrepareSentCells<PreparedSumTransfer>{
           cells.getData(),
           transfer,
-          prepared.getData() + 2 * Values
+          prepared.getData() + 2 * PreparedValuesPerChunk
         }
       );
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(PreparedSumTransfer::WorkItemsPerChunk),
-        peano4::communication::ProlongChunks<double, PreparedSumTransfer>{
-          prolongations.getData(),
+        peano4::communication::InterpolateChunks<double, PreparedSumTransfer>{
+          interpolations.getData(),
           pool.getView(),
           transfer,
           prepared.getData()
@@ -329,7 +309,7 @@ UNIT_TEST(
           restrictions.getData(),
           pool.getView(),
           transfer,
-          prepared.getData() + Values
+          prepared.getData() + PreparedValuesPerChunk
         }
       );
       tarch::accelerator::parallelFor(
@@ -339,7 +319,7 @@ UNIT_TEST(
           send.getData(),
           transfer,
           ChunkSize,
-          prepared.getData() + 2 * Values
+          prepared.getData() + 2 * PreparedValuesPerChunk
         }
       );
       const std::vector<double> preparedValues = prepared.getValues();
@@ -347,43 +327,43 @@ UNIT_TEST(
 
       THEN("The preparation copies the slot of every block behind its first value and leaves the kept block at -1") {
         for (std::size_t block = 0; block < SlotOfBlock.size(); block++) {
-          const std::size_t first = block * Values;
+          const std::size_t first = block * PreparedValuesPerChunk;
           VALIDATE_NUMERICAL_EQUALS(preparedValues[first], -1.0, block);
-          for (int element = 0; element < ChunkSize; element++) {
+          for (int entry = 0; entry < ChunkSize; entry++) {
             VALIDATE_NUMERICAL_EQUALS(
-              preparedValues[first + 1 + static_cast<std::size_t>(element)],
-              SlotOfBlock[block] < 0 ? -1.0 : getValueOf(SlotOfBlock[block], element),
+              preparedValues[first + 1 + static_cast<std::size_t>(entry)],
+              SlotOfBlock[block] < 0 ? -1.0 : getValueOf(SlotOfBlock[block], entry),
               block,
-              element
+              entry
             );
           }
         }
       }
 
-      THEN("Every interpolated or restricted chunk adds the mirrored prepared element and the kept chunk is a copy") {
-        for (int element = 0; element < ChunkSize; element++) {
-          const auto index    = static_cast<std::size_t>(element);
-          const int  mirrored = ChunkSize - 1 - element;
+      THEN("Every interpolated or restricted chunk adds the mirrored prepared value and the kept chunk is a copy") {
+        for (int entry = 0; entry < ChunkSize; entry++) {
+          const auto index    = static_cast<std::size_t>(entry);
+          const int  mirrored = ChunkSize - 1 - entry;
           VALIDATE_NUMERICAL_EQUALS(
-            getChunkValue(pool, NumberOfSlots - 1, element),
-            getValueOf(1, element) + 3.0 + getValueOf(1, mirrored),
-            element
+            getChunkValue(pool, NumberOfSlots - 1, entry),
+            getValueOf(1, entry) + 3.0 + getValueOf(1, mirrored),
+            entry
           );
           VALIDATE_NUMERICAL_EQUALS(
-            getChunkValue(pool, NumberOfSlots - 2, element),
-            getSumOfFirstChildren(element) + getValueOf(0, mirrored),
-            element
+            getChunkValue(pool, NumberOfSlots - 2, entry),
+            getSumOfFirstChildren(entry) + getValueOf(0, mirrored),
+            entry
           );
-          VALIDATE_NUMERICAL_EQUALS(sent[index], getValueOf(1, element), element);
+          VALIDATE_NUMERICAL_EQUALS(sent[index], getValueOf(1, entry), entry);
           VALIDATE_NUMERICAL_EQUALS(
             sent[ChunkSize + index],
-            getValueOf(2, element) + 2.0 + getValueOf(2, mirrored),
-            element
+            getValueOf(2, entry) + 2.0 + getValueOf(2, mirrored),
+            entry
           );
           VALIDATE_NUMERICAL_EQUALS(
             sent[2 * ChunkSize + index],
-            getSumOfFirstChildren(element) + getValueOf(0, mirrored),
-            element
+            getSumOfFirstChildren(entry) + getValueOf(0, mirrored),
+            entry
           );
         }
       }
@@ -406,10 +386,10 @@ UNIT_TEST("The scatter writes every received chunk into its slot and leaves the 
       );
 
       THEN("The scatter writes the first chunk into slot three, the second into slot one and keeps slot zero") {
-        for (int element = 0; element < ChunkSize; element++) {
-          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, 3, element), 100.0 + element, element);
-          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, 1, element), 200.0 + element, element);
-          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, 0, element), getValueOf(0, element), element);
+        for (int entry = 0; entry < ChunkSize; entry++) {
+          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, 3, entry), 100.0 + entry, entry);
+          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, 1, entry), 200.0 + entry, entry);
+          VALIDATE_NUMERICAL_EQUALS(getChunkValue(pool, 0, entry), getValueOf(0, entry), entry);
         }
       }
     }

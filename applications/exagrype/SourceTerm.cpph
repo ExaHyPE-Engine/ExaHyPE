@@ -1,10 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Writes the algebraic right-hand side of the first-order CCZ4 system.
- * The conformal metric must be positive definite.
- */
 template <class Shortcuts>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, double* const NOALIAS S) {
@@ -18,7 +14,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     faa = -fa / alpha;
   }
 
-  const double g_cov[3][3] = {
+  const double gCov[3][3] = {
     {Q[Shortcuts::gamma_tilde + 0], Q[Shortcuts::gamma_tilde + 1], Q[Shortcuts::gamma_tilde + 2]},
     {Q[Shortcuts::gamma_tilde + 1], Q[Shortcuts::gamma_tilde + 3], Q[Shortcuts::gamma_tilde + 4]},
     {Q[Shortcuts::gamma_tilde + 2], Q[Shortcuts::gamma_tilde + 4], Q[Shortcuts::gamma_tilde + 5]}
@@ -31,7 +27,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   ASSERTION(std::isfinite(det) and det > 0.0, det);
   const double invdet = 1. / det;
 
-  const double g_contr[3][3] = {
+  const double gContr[3][3] = {
     {(Q[Shortcuts::gamma_tilde + 3] * Q[Shortcuts::gamma_tilde + 5]
       - Q[Shortcuts::gamma_tilde + 4] * Q[Shortcuts::gamma_tilde + 4])
        * invdet,
@@ -70,13 +66,13 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   double traceA = 0;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      traceA += g_contr[i][j] * aEx[i][j];
+      traceA += gContr[i][j] * aEx[i][j];
     }
   }
 
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      aEx[i][j] -= 1. / 3. * traceA * g_cov[i][j];
+      aEx[i][j] -= 1. / 3. * traceA * gCov[i][j];
     }
   }
 
@@ -84,7 +80,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
       for (int u = 0; u < 3; u++) {
-        aMix[i][j] += g_contr[i][u] * aEx[u][j];
+        aMix[i][j] += gContr[i][u] * aEx[u][j];
       }
     }
   }
@@ -92,7 +88,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
       for (int u = 0; u < 3; u++) {
-        aUp[i][j] += g_contr[i][u] * aMix[j][u];
+        aUp[i][j] += gContr[i][u] * aMix[j][u];
       }
     }
   }
@@ -111,14 +107,14 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
      {Q[Shortcuts::grad_gamma_tilde + 14], Q[Shortcuts::grad_gamma_tilde + 16], Q[Shortcuts::grad_gamma_tilde + 17]}}
   };
 
-  // Derivative of the inverse conformal metric, from d_k(g^ml g_lj) = 0.
+  // Multiplies by two, because the unknowns store only half the derivative of the metric.
   double dgup[3][3][3] = {};
   for (int k = 0; k < 3; k++) {
     for (int m = 0; m < 3; m++) {
       for (int l = 0; l < 3; l++) {
         for (int n = 0; n < 3; n++) {
           for (int j = 0; j < 3; j++) {
-            dgup[k][m][l] -= 2.0 * g_contr[m][n] * g_contr[j][l] * dd[k][n][j];
+            dgup[k][m][l] -= 2.0 * gContr[m][n] * gContr[j][l] * dd[k][n][j];
           }
         }
       }
@@ -135,7 +131,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     for (int i = 0; i < 3; i++) {
       for (int k = 0; k < 3; k++) {
         for (int l = 0; l < 3; l++) {
-          christoffelTilde[i][j][k] += g_contr[k][l] * (dd[i][j][l] + dd[j][i][l] - dd[l][i][j]);
+          christoffelTilde[i][j][k] += gContr[k][l] * (dd[i][j][l] + dd[j][i][l] - dd[l][i][j]);
         }
       }
     }
@@ -154,7 +150,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   for (int l = 0; l < 3; l++) {
     for (int j = 0; j < 3; j++) {
       for (int i = 0; i < 3; i++) {
-        gTilde[i] += g_contr[j][l] * christoffelTilde[j][l][i];
+        gTilde[i] += gContr[j][l] * christoffelTilde[j][l][i];
       }
     }
   }
@@ -164,17 +160,16 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   double z[3] = {};
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      z[i] += 0.5 * CCZ4Ds * (g_cov[i][j] * (gHat[j] - gTilde[j]));
+      z[i] += 0.5 * CCZ4Ds * (gCov[i][j] * (gHat[j] - gTilde[j]));
     }
   }
   double zUp[3] = {};
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      zUp[i] += phi2 * g_contr[i][j] * z[j];
+      zUp[i] += phi2 * gContr[i][j] * z[j];
     }
   }
 
-  // The Ricci tensor includes the symmetrised derivative of the Z4 vector.
   double ricciPlusNablaZSrc[3][3] = {};
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
@@ -182,15 +177,15 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
         ricciPlusNablaZSrc[i][j] += gHat[k] * dd[k][i][j];
         ricciPlusNablaZSrc[i][j] -= pp[k] * christoffelTilde[i][j][k] / phi;
         ricciPlusNablaZSrc[i][j] +=
-          2.0 * zUp[k] / (phi * phi2) * (g_cov[i][k] * pp[j] + g_cov[j][k] * pp[i] - g_cov[i][j] * pp[k]);
+          2.0 * zUp[k] / (phi * phi2) * (gCov[i][k] * pp[j] + gCov[j][k] * pp[i] - gCov[i][j] * pp[k]);
         for (int l = 0; l < 3; l++) {
-          ricciPlusNablaZSrc[i][j] -= 2.0 * g_cov[i][j] * g_contr[k][l] * pp[k] * pp[l] / phi2;
+          ricciPlusNablaZSrc[i][j] -= 2.0 * gCov[i][j] * gContr[k][l] * pp[k] * pp[l] / phi2;
           for (int m = 0; m < 3; m++) {
-            ricciPlusNablaZSrc[i][j] += g_contr[l][m]
+            ricciPlusNablaZSrc[i][j] += gContr[l][m]
               * (christoffelTilde[l][i][k] * christoffelTildeDown[j][k][m]
                  + christoffelTilde[l][j][k] * christoffelTildeDown[i][k][m]
                  + christoffelTilde[i][m][k] * christoffelTildeDown[k][l][j]);
-            ricciPlusNablaZSrc[i][j] -= g_cov[i][j] * g_contr[l][m] * christoffelTilde[l][m][k] * pp[k] / phi;
+            ricciPlusNablaZSrc[i][j] -= gCov[i][j] * gContr[l][m] * christoffelTilde[l][m][k] * pp[k] / phi;
           }
         }
       }
@@ -200,7 +195,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   double rPlusTwoNablaZSrc = 0;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      rPlusTwoNablaZSrc += g_contr[i][j] * ricciPlusNablaZSrc[i][j];
+      rPlusTwoNablaZSrc += gContr[i][j] * ricciPlusNablaZSrc[i][j];
     }
   }
   rPlusTwoNablaZSrc *= phi2;
@@ -214,7 +209,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
       for (int k = 0; k < 3; k++) {
         nablaijalphaSrc[i][j] -= christoffelTilde[i][j][k] * aa[k];
         for (int l = 0; l < 3; l++) {
-          nablaijalphaSrc[i][j] -= g_cov[i][j] * g_contr[k][l] * pp[k] * aa[l] / phi;
+          nablaijalphaSrc[i][j] -= gCov[i][j] * gContr[k][l] * pp[k] * aa[l] / phi;
         }
       }
     }
@@ -223,7 +218,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   double nablanablaalphaSrc = 0;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      nablanablaalphaSrc += g_contr[i][j] * nablaijalphaSrc[i][j];
+      nablanablaalphaSrc += gContr[i][j] * nablaijalphaSrc[i][j];
     }
   }
   nablanablaalphaSrc *= phi2;
@@ -238,20 +233,20 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   double traceSrc = 0;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      traceSrc += g_contr[i][j] * secondOrderTermsSrc[i][j];
+      traceSrc += gContr[i][j] * secondOrderTermsSrc[i][j];
     }
   }
 
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      secondOrderTermsSrc[i][j] -= 1. / 3 * traceSrc * g_cov[i][j];
+      secondOrderTermsSrc[i][j] -= 1. / 3 * traceSrc * gCov[i][j];
     }
   }
 
   double dtgamma[3][3];
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      dtgamma[i][j] = -2.0 * alpha * aEx[i][j] - CCZ4Itau * (det - 1.0) * g_cov[i][j];
+      dtgamma[i][j] = -2.0 * alpha * aEx[i][j] - CCZ4Itau * (det - 1.0) * gCov[i][j];
     }
   }
 
@@ -267,8 +262,8 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   for (int k = 0; k < 3; k++) {
     for (int j = 0; j < 3; j++) {
       for (int i = 0; i < 3; i++) {
-        dtgamma[i][j] += g_cov[k][i] * bb[j][k] + g_cov[k][j] * bb[i][k] - 2. / 3. * g_cov[i][j] * bb[k][k]
-          + 2. * beta[k] * dd[k][i][j];
+        dtgamma[i][j] +=
+          gCov[k][i] * bb[j][k] + gCov[k][j] * bb[i][k] - 2. / 3. * gCov[i][j] * bb[k][k] + 2. * beta[k] * dd[k][i][j];
       }
     }
   }
@@ -300,13 +295,15 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  // K1 enters as K1/alpha. The damping then stays finite where the lapse collapses.
-  double dtTraceK = -nablanablaalphaSrc + alpha * (rPlusTwoNablaZSrc + traceK * traceK - 2.0 * CCZ4C * theta * traceK)
+  // Divides the damping constant by the lapse, so the damping does not vanish where the lapse collapses.
+  const double dtTraceK = -nablanablaalphaSrc
+    + alpha * (rPlusTwoNablaZSrc + traceK * traceK - 2.0 * CCZ4C * theta * traceK)
     - 3.0 * alpha * CCZ4K1 * (1. + CCZ4K2) * theta / alpha;
 
-  double dtchi = (beta[0] * pp[0] + beta[1] * pp[1] + beta[2] * pp[2]) + 1. / 3. * (alpha * traceK - traceB) * phi;
+  const double dtchi =
+    (beta[0] * pp[0] + beta[1] * pp[1] + beta[2] * pp[2]) + 1. / 3. * (alpha * traceK - traceB) * phi;
 
-  double dtalpha = -alpha * alpha * fa * (traceK - CCZ4K0 - 2. * CCZ4C * theta)
+  const double dtalpha = -alpha * alpha * fa * (traceK - CCZ4K0 - 2. * CCZ4C * theta)
     + (beta[0] * aa[0] + beta[1] * aa[1] + beta[2] * aa[2]);
 
   double aUpDown = 0;
@@ -320,7 +317,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   for (int i = 0; i < 3; i++) {
     sumzupaa += zUp[i] * aa[i];
   }
-  double dtTheta = 0.5 * alpha * CCZ4E * CCZ4E * (rPlusTwoNablaZSrc - aUpDown + 2. / 3. * traceK * traceK)
+  const double dtTheta = 0.5 * alpha * CCZ4E * CCZ4E * (rPlusTwoNablaZSrc - aUpDown + 2. / 3. * traceK * traceK)
     - alpha * (CCZ4C * theta * traceK + sumzupaa / alpha + CCZ4K1 * (2. + CCZ4K2) * theta / alpha);
 
   double dtGhat[3] = {};
@@ -329,8 +326,8 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     for (int m = 0; m < 3; m++) {
       temp1 += aUp[i][m] * pp[m] / phi;
       temp3 += aUp[i][m] * aa[m] / alpha;
-      temp2 += g_contr[m][i] * (-theta * aa[m] / alpha - 2. / 3. * traceK * z[m]);
-      temp4 += g_contr[i][m] * z[m];
+      temp2 += gContr[m][i] * (-theta * aa[m] / alpha - 2. / 3. * traceK * z[m]);
+      temp4 += gContr[i][m] * z[m];
       temp5 += gTilde[m] * bb[m][i];
       for (int n = 0; n < 3; n++) {
         temp6 += christoffelTilde[m][n][i] * aUp[m][n];
@@ -341,7 +338,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
 
     for (int l = 0; l < 3; l++) {
       for (int k = 0; k < 3; k++) {
-        dtGhat[i] += 2. * CCZ4K3 * (2. / 3. * g_contr[i][l] * z[l] * bb[k][k] - g_contr[l][k] * z[l] * bb[k][i]);
+        dtGhat[i] += 2. * CCZ4K3 * (2. / 3. * gContr[i][l] * z[l] * bb[k][k] - gContr[l][k] * z[l] * bb[k][i]);
       }
     }
   }
@@ -359,7 +356,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
 
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
-      dtGhat[i] += CCZ4Sk * g_contr[i][j] * ov[j];
+      dtGhat[i] += CCZ4Sk * gContr[i][j] * ov[j];
     }
   }
 
@@ -408,7 +405,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
       for (int i = 0; i < 3; i++) {
         for (int k = 0; k < 3; k++) {
           for (int n = 0; n < 3; n++) {
-            dtD[k][i][j] += 1. / 3 * alpha * g_cov[i][j] * dgup[k][n][m] * aEx[n][m];
+            dtD[k][i][j] += 1. / 3 * alpha * gCov[i][j] * dgup[k][n][m] * aEx[n][m];
           }
         }
       }

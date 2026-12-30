@@ -13,33 +13,33 @@ applications at the top down to the engine:
 :gutter: 2
 
 :::{grid-item-card} Tsunami
-Tōhoku 2011 and Chile 2010.
+Tōhoku 2011 and Chile 2010
 :::
 
 :::{grid-item-card} Meteotsunami
-Gulf of Mexico. Adds the atmospheric forcing.
+Gulf of Mexico, with the atmospheric forcing
 :::
 
 :::{grid-item-card} Landslide Tsunami
-Tafjord 1934. Adds the granular slide layer.
+Tafjord 1934, with the granular slide layer
 :::
 
 :::{grid-item-card} Shallow-Water Equations
 :columns: 12
 
-The model of every application.
+The model of every application
 :::
 
 :::{grid-item-card} Well-Balanced Riemann Solvers
 :columns: 12
 
-A Rusanov solver on the ADER-DG faces and an augmented-state solver in the limited cells.
+A Rusanov solver on the ADER-DG faces and an augmented-state solver in the limited cells
 :::
 
 :::{grid-item-card} ExaHyPE
 :columns: 12
 
-ADER-DG, subcell limiting, adaptive meshes, MPI, OpenMP and GPUs.
+ADER-DG, subcell limiting, adaptive meshes, MPI, OpenMP and GPUs
 :::
 ::::
 

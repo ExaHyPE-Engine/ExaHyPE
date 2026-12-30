@@ -14,10 +14,6 @@
 #include "tarch/accelerator/Reducer.h"
 #include "tarch/database/SnapshotDatabase.h"
 
-/**
- * The factor timeStepFactor is the CFL relaxation of an adaptive rule or the normalised time step
- * size of a fixed one. The arguments name and plottedFields describe the plot files.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::Solver(
   const double                                     timeStepFactor,
@@ -49,10 +45,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::requestRefine
   );
 }
 
-/**
- * Reserves the pools for the slots and faces of cellConnectivity and builds the halo exchange.
- * Every rank calls this at the same time. The exchanges of every solver then take the same tags.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -63,13 +55,9 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::allocate(
   _solution.reserve(cellConnectivity.getNumberOfSlots());
   _halo.reserve(cellConnectivity.getNumberOfFaces());
   _haloExchange.rebuild(cellConnectivity);
-  measureMeshWidths(cellConnectivity);
+  measureMeshSizes(cellConnectivity);
 }
 
-/**
- * Writes the initial condition of Derived on the host into every patch, fills the faces and votes
- * on the refinement.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -86,7 +74,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::initialise(
     FiniteVolumeScheme::initialise(
       patches.getChunk(slot),
       cellConnectivity.getCellCentre(slot),
-      cellConnectivity.getCellWidth(slot),
+      cellConnectivity.getCellSize(slot),
       parameters
     );
   });
@@ -100,7 +88,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::initialise(
       _halo.getView()
     }
   );
-  measureMeshWidths(cellConnectivity);
+  measureMeshSizes(cellConnectivity);
   measureError(cellConnectivity, parameters);
   _votes.voteOnEveryCell<Derived>(
     cellConnectivity,
@@ -112,11 +100,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::initialise(
   );
 }
 
-/**
- * Advances every patch in place by the time step size the previous step admitted. The local
- * patches update while the own halves of the exchanged faces travel. The patches beside a rank
- * boundary update once the halves of the neighbour ranks arrive.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -154,8 +137,8 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::performTimeSt
   _timeStepping.advanceTimeStamp(timeStepSize);
   proposeTimeStepSize(maxEigenvalue);
   measureError(cellConnectivity, parameters);
-  if (_meshChangedSinceLastTimeStep) {
-    _meshChangedSinceLastTimeStep = false;
+  if (_gridChangedSinceLastTimeStep) {
+    _gridChangedSinceLastTimeStep = false;
   } else {
     _votes.voteOnEveryCell<Derived>(
       cellConnectivity,
@@ -168,11 +151,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::performTimeSt
   }
 }
 
-/**
- * Moves the patches of the solution through the slot moves of a regrid. A new child takes its
- * patch from its parent and a new parent from its children. The patches that change rank travel
- * in _migration.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -201,13 +179,13 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
     }
   );
 
-  measureMeshWidths(cellConnectivity);
+  measureMeshSizes(cellConnectivity);
   if constexpr (Derived::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive) {
     if (_timeStepping.getTimeStepSizeOfNextStep() > 0.0) {
       _timeStepping.raiseMaxEigenvalue(measureMaxEigenvalue(cellConnectivity, parameters));
     }
   }
-  _meshChangedSinceLastTimeStep = true;
+  _gridChangedSinceLastTimeStep = true;
   _votes.voteOnCells<Derived>(
     cellConnectivity,
     regrid.createdSlots,
@@ -229,7 +207,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotVolumes(
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
   _volumePlotter
-    .template plotVolumes<Derived::PatchSize, Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables>(
+    .template plotVolumes<Derived::VolumesPerAxis, Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables>(
       cellConnectivity,
       cellConnectivity.getCells(),
       std::as_const(_solution).download(_solutionOnHost),
@@ -262,7 +240,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotFaces(
     exahype2::interpolateCoarseFaces(cellConnectivity, peano4::Adjacency::Remote, interpolateHalo);
 
     _facePlotter
-      ->template plotFaces<Derived::PatchSize, FiniteVolumeScheme::HaloSize, FiniteVolumeScheme::NumberOfData>(
+      ->template plotFaces<Derived::VolumesPerAxis, FiniteVolumeScheme::HaloSize, FiniteVolumeScheme::NumberOfData>(
         cellConnectivity,
         std::as_const(_halo).download(_haloOnHost),
         _timeStepping.getTimeStamp(),
@@ -277,9 +255,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::plotFaces(
   }
 }
 
-/**
- * Frees the pools, the exchanges and every device buffer.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::release() {
@@ -307,15 +282,11 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::openErrorMeas
 ) {
   static_assert(
     exahype2::terms::HasMeasuredUnknowns<Derived>,
-    "The error measurement of the solver expects an analytical solution and the unknowns to measure"
+    "Expected an analytical solution and a selection of measured unknowns for the error measurement"
   );
   _errorMeasurement.open(fileName, timeDeltaBetweenSnapshots);
 }
 
-/**
- * Records the error norms at the last time stamp of a run. The time loop calls it once after its
- * last time step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -323,7 +294,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::recordLastTim
   const peano4::CellConnectivity& cellConnectivity,
   const RuntimeParameters&        parameters
 ) {
-  _errorMeasurement.setSnapshotRule(tarch::database::SnapshotRule::EveryLaterTimestamp);
+  _errorMeasurement.setSnapshotRule(tarch::database::SnapshotRule::EveryLaterTimeStamp);
   measureError(cellConnectivity, parameters);
 }
 
@@ -347,9 +318,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedB
     + _solutionOnHost.getAllocatedBytes() + _haloOnHost.getAllocatedBytes();
 }
 
-/**
- * Returns the number of values of one patch.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDOFs() const {
@@ -384,7 +352,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::projectOntoFa
   tarch::accelerator::parallelFor(
     tarch::accelerator::TeamRange(
       cellConnectivity.getCells().size,
-      tarch::accelerator::getTeamThreads(FiniteVolumeScheme::ValuesPerHalfFace),
+      tarch::accelerator::getThreadsPerTeam(FiniteVolumeScheme::ValuesPerHalfFace),
       0
     ),
     exahype2::fv::ProjectPatchesOntoFaces<Derived, StoragePrecision, ComputePrecision>{
@@ -395,11 +363,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::projectOntoFa
   );
 }
 
-/**
- * Advances the local or the remote cells in place and returns the largest wave speed over them.
- * Every patch reads its neighbours through the halo alone. The result does not depend on the
- * order of the cells.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD double
@@ -414,7 +377,7 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::updatePatches
   tarch::accelerator::parallelReduce(
     tarch::accelerator::TeamRange(
       cells.size,
-      FiniteVolumeScheme::getTeamThreads(),
+      FiniteVolumeScheme::getThreadsPerTeam(),
       FiniteVolumeScheme::template getTeamScratchBytes<StoragePrecision>()
     ),
     exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>{
@@ -431,10 +394,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::updatePatches
   return maxEigenvalue;
 }
 
-/**
- * Returns the largest wave speed over the volumes of the solution. Returns zero unless a wave speed
- * feeds the time step size.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD double
@@ -491,36 +450,28 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::measureError(
   }
 }
 
-/**
- * Passes the smallest and the largest volume width of this rank to the time stepping. The reduction
- * of the step reduces them over all ranks.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
-exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::measureMeshWidths(
+exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::measureMeshSizes(
   const peano4::CellConnectivity& cellConnectivity
 ) {
-  double minimum = std::numeric_limits<double>::infinity();
-  double maximum = 0.0;
+  double minMeshSize = std::numeric_limits<double>::infinity();
+  double maxMeshSize = 0.0;
   if (not cellConnectivity.getCells().isEmpty()) {
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      minimum = std::min(
-        minimum,
-        cellConnectivity.getWidthOfLevel(cellConnectivity.getMaximumLevel(), axis) / Derived::PatchSize
+      minMeshSize = std::min(
+        minMeshSize,
+        cellConnectivity.getCellSizeOfLevel(cellConnectivity.getMaxLevel(), axis) / Derived::VolumesPerAxis
       );
-      maximum = std::max(
-        maximum,
-        cellConnectivity.getWidthOfLevel(cellConnectivity.getMinimumLevel(), axis) / Derived::PatchSize
+      maxMeshSize = std::max(
+        maxMeshSize,
+        cellConnectivity.getCellSizeOfLevel(cellConnectivity.getMinLevel(), axis) / Derived::VolumesPerAxis
       );
     }
   }
-  _timeStepping.setLocalMeshWidths(minimum, maximum);
+  _timeStepping.setLocalMeshSizes(minMeshSize, maxMeshSize);
 }
 
-/**
- * An adaptive rule raises maxEigenvalue of this rank. readValuesFromGlobalReduction() then derives
- * the size of the next time step. A fixed rule sets this size at once.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::proposeTimeStepSize(const double maxEigenvalue) {
@@ -531,32 +482,22 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::proposeTimeSt
   }
 }
 
-/**
- * Returns the time step size of the CFL condition on the smallest volume for the reduced wave
- * speed.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getTimeStepSizeFromCFL() const {
-  return _timeStepping.getFactor() * _timeStepping.getMinMeshWidth()
+  return _timeStepping.getFactor() * _timeStepping.getMinMeshSize()
     / (DIMENSIONS * _timeStepping.getMaxEigenvalueOfThisStep());
 }
 
-/**
- * Returns the normalised fraction of the largest admissible mesh width.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD double
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::getFixedTimeStepSize() const {
-  const double                maxAdmissibleMeshWidth = _timeStepping.getLimits().maxAdmissibleMeshWidth;
-  [[maybe_unused]] const bool meshWidthIsFinite      = std::isfinite(maxAdmissibleMeshWidth);
-  ASSERTION(meshWidthIsFinite and maxAdmissibleMeshWidth > 0.0, maxAdmissibleMeshWidth);
-  return _timeStepping.getFactor() * _timeStepping.getMinMeshWidth() / maxAdmissibleMeshWidth;
+  const double                maxAdmissibleMeshSize = _timeStepping.getLimits().maxAdmissibleMeshSize;
+  [[maybe_unused]] const bool meshSizeIsFinite      = std::isfinite(maxAdmissibleMeshSize);
+  ASSERTION(meshSizeIsFinite and maxAdmissibleMeshSize > 0.0, maxAdmissibleMeshSize);
+  return _timeStepping.getFactor() * _timeStepping.getMinMeshSize() / maxAdmissibleMeshSize;
 }
 
-/**
- * Adds the mesh widths and the wave speed of this rank to the reduction of the step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValuesToGlobalReduction(
@@ -565,11 +506,6 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValue
   _timeStepping.addLocalValuesToGlobalReduction(record);
 }
 
-/**
- * Reads the reduced mesh widths and wave speed. Before the terminal time, a new wave speed sets the
- * size of the next step. New mesh widths reset a fixed time step size once the time stepping has
- * started.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::readValuesFromGlobalReduction(
@@ -579,11 +515,11 @@ exahype2::fv::Solver<Derived, StoragePrecision, ComputePrecision>::readValuesFro
   if constexpr (Derived::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive) {
     if (
       _timeStepping.hasNewMaxEigenvalues() and _timeStepping.hasPositiveStabilityEigenvalue()
-      and _timeStepping.getTimeStamp() < _timeStepping.getLimits().terminalTime
+      and _timeStepping.getTimeStamp() < _timeStepping.getLimits().endTime
     ) {
       _timeStepping.setAdmissibleTimeStepSize(getTimeStepSizeFromCFL());
     }
-  } else if (_timeStepping.hasNewMeshWidths() and _timeStepping.getTimeStepSizeOfNextStep() > 0.0) {
+  } else if (_timeStepping.hasNewMeshSizes() and _timeStepping.getTimeStepSizeOfNextStep() > 0.0) {
     _timeStepping.setFixedTimeStepSize(getFixedTimeStepSize());
   }
 }

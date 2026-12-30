@@ -23,10 +23,6 @@ namespace exahype2 {
   struct VoteOnRefinement;
 } // namespace exahype2
 
-/**
- * Refinement votes of one solver, one command per slot of the cell connectivity. Every vote method
- * computes the commands on the device and merges them into requests.
- */
 class exahype2::RefinementVotes final {
 public:
   RefinementVotes()                                        = default;
@@ -78,7 +74,7 @@ private:
 
   INLINE_METHOD void merge(
     const peano4::CellConnectivity& cellConnectivity,
-    int                             votes,
+    int                             numberOfVotes,
     tarch::Span<const int>          cellsOnHost,
     exahype2::RefinementRequests&   requests
   );
@@ -91,44 +87,36 @@ private:
 TARGET_DECLARE
 namespace exahype2 {
   template <typename Derived, typename StoragePrecision>
-  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand voteWithinAdmissibleSizes(
+  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand voteWithinAdmissibleCellSizes(
     const StoragePrecision*                      Q,
-    const tarch::la::Vector<DIMENSIONS, double>& centre,
-    const tarch::la::Vector<DIMENSIONS, double>& width,
-    double                                       maxAdmissibleSize,
-    double                                       minAdmissibleSize,
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+    double                                       maxAdmissibleCellSize,
+    double                                       minAdmissibleCellSize,
     double                                       timeStamp,
     const typename Derived::RuntimeParameters&   parameters
   );
 } // namespace exahype2
 
-/**
- * Calls the refinement criterion of Derived on one cell of a grid under construction and adds one
- * to the accumulator when the command differs from Keep. The patch of the cell is still empty.
- */
 template <typename Derived, typename StoragePrecision>
 struct exahype2::VoteOnGridConstruction final {
   peano4::CellConnectivity            cellConnectivity{};
   exahype2::RefinementCommand*        commands{nullptr};
-  double                              maxAdmissibleSize{0.0};
-  double                              minAdmissibleSize{0.0};
+  double                              maxAdmissibleCellSize{0.0};
+  double                              minAdmissibleCellSize{0.0};
   typename Derived::RuntimeParameters parameters{};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, int& accumulator) const;
 };
 
-/**
- * Calls the refinement criterion of Derived on the patch of one listed cell and adds one to the
- * accumulator when the command differs from Keep.
- */
 template <typename Derived, typename SolutionView>
 struct exahype2::VoteOnRefinement final {
   peano4::CellConnectivity            cellConnectivity{};
   tarch::Span<const int>              cells{};
   SolutionView                        solution{};
   exahype2::RefinementCommand*        commands{nullptr};
-  double                              maxAdmissibleSize{0.0};
-  double                              minAdmissibleSize{0.0};
+  double                              maxAdmissibleCellSize{0.0};
+  double                              minAdmissibleCellSize{0.0};
   double                              timeStamp{0.0};
   typename Derived::RuntimeParameters parameters{};
 

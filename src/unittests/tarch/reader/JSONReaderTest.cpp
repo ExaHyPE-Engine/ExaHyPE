@@ -3,23 +3,18 @@
 #include "tarch/reader/JSONReader.h"
 
 #include "tarch/Termination.h"
+#include "tarch/mpi/Rank.h"
 #include "tarch/testing/UnitTest.h"
 
 namespace {
   std::string writeTempFile(const std::string& stem, const std::string& content) {
-    // The file name contains a per-run identifier. Two processes never write the same fixture.
-    static const std::string testRunIdentifier =
-      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-"
-      + std::to_string(std::random_device{}());
-    static std::atomic<int> counter = 0;
-
-    const std::filesystem::path path = tarch::testing::getWritableTestDirectory()
-      / std::filesystem::path(stem + "-" + testRunIdentifier + "-" + std::to_string(counter++) + ".json");
+    const std::string           rank = std::to_string(tarch::mpi::Rank::getInstance().getRank());
+    const std::filesystem::path path = tarch::testing::getWritableTestDirectory() / (stem + "-rank-" + rank + ".json");
 
     std::ofstream output(path);
     if (not output.is_open()) {
       std::stringstream message;
-      message << "The test cannot create the temporary file '" << path.string() << "'";
+      message << "Terminated because the temporary file '" << path.string() << "' cannot be created";
       tarch::terminateWithError(message.str());
     }
     output << content;
@@ -30,7 +25,7 @@ namespace {
 UNIT_TEST("The reader finds the keys of a file and returns its primitives, arrays and nested values") {
   GIVEN("A reader of a file with a string, an integer, a double, a boolean, four arrays and a nested object") {
     const std::string path = writeTempFile(
-      "peano-json-reader-valid",
+      "JSONReaderTestValues",
       R"({
         "name": "demo",
         "count": 7,
@@ -99,7 +94,7 @@ UNIT_TEST("The reader finds the keys of a file and returns its primitives, array
 UNIT_TEST("The reader returns an integer outside the range of int as a double") {
   GIVEN("A reader of a file with the integers 2147483647 and 10000000000 and the integer array [1, -3000000000]") {
     const std::string path = writeTempFile(
-      "peano-json-reader-large-integer",
+      "JSONReaderTestLargeInteger",
       R"({ "largestInteger": 2147483647, "endTime": 10000000000, "bounds": [1, -3000000000] })"
     );
     const tarch::reader::JSONReader reader(path);
@@ -123,8 +118,7 @@ UNIT_TEST("The reader returns an integer outside the range of int as a double") 
 
 UNIT_TEST("The reader writes an escaped surrogate pair as the UTF-8 bytes of one character") {
   GIVEN("A reader of a file with the escapes of U+00E9, U+20AC and the pair of U+1F600") {
-    const std::string path =
-      writeTempFile("peano-json-reader-surrogates", R"({ "text": "\u00e9 \u20ac \ud83d\ude00" })");
+    const std::string path = writeTempFile("JSONReaderTestSurrogates", R"({ "text": "\u00e9 \u20ac \ud83d\ude00" })");
     const tarch::reader::JSONReader reader(path);
 
     WHEN("The reader reads text") {
@@ -140,7 +134,7 @@ UNIT_TEST("The reader writes an escaped surrogate pair as the UTF-8 bytes of one
 
 UNIT_TEST("The unused keys are the top-level keys that the getters skipped") {
   GIVEN("A reader of a file with the top-level integers alpha, beta and gamma") {
-    const std::string path = writeTempFile("peano-json-reader-unused", R"({ "alpha": 1, "beta": 2, "gamma": 3 })");
+    const std::string path = writeTempFile("JSONReaderTestUnusedKeys", R"({ "alpha": 1, "beta": 2, "gamma": 3 })");
     const tarch::reader::JSONReader reader(path);
 
     WHEN("The reader reads zero keys") {
@@ -165,7 +159,7 @@ UNIT_TEST("The unused keys are the top-level keys that the getters skipped") {
 
   GIVEN("A reader of a file with the integer entry inside the object section and the top-level integer stray") {
     const std::string nestedPath =
-      writeTempFile("peano-json-reader-unused-nested", R"({ "section": { "entry": 1 }, "stray": 2 })");
+      writeTempFile("JSONReaderTestUnusedNestedKeys", R"({ "section": { "entry": 1 }, "stray": 2 })");
     const tarch::reader::JSONReader reader(nestedPath);
 
     WHEN("The reader reads the member entry of section") {

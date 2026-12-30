@@ -34,8 +34,8 @@ project = exahype2.Project(
 
 initial_conditions = """
   Q[Shortcuts::p] = 1.0;
-  for (int d = 0; d < DIMENSIONS; d++) {
-    Q[Shortcuts::u + d] = 0.0;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    Q[Shortcuts::u + axis] = 0.0;
   }
 """
 
@@ -47,20 +47,20 @@ boundary_conditions = """
 """
 
 refinement_criterion = """
-  const tarch::la::Vector<DIMENSIONS, double> centre(5.0);
+  static constexpr tarch::la::Vector<DIMENSIONS, double> Centre(5.0);
 #if DIMENSIONS == 3
   constexpr double MaxRadius = 7.5;
 #else
   constexpr double MaxRadius = 5.0;
 #endif
 
-  const double     startRadius = parameters.maxAdmissiblePatchSize;
+  const double     startRadius = parameters.maxAdmissibleCellSize;
   constexpr double GrowthRate  = 1.5;
   constexpr double BandWidth   = 0.05;
 
   const double frontRadius = std::min(MaxRadius, startRadius + GrowthRate * t);
   const double innerRadius = std::max(0.0, frontRadius - BandWidth);
-  const double radius      = tarch::la::norm2(x - centre);
+  const double radius      = tarch::la::norm2(x - Centre);
 
   const double cellReach = 0.5 * tarch::la::norm2(h);
 
@@ -76,8 +76,8 @@ refinement_criterion = """
 
 flux = """
   F[Shortcuts::p] = Q[Shortcuts::u + normal];
-  for (int d = 0; d < DIMENSIONS; d++) {
-    F[Shortcuts::u + d] = 0.0;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    F[Shortcuts::u + axis] = 0.0;
   }
   F[Shortcuts::u + normal] = Q[Shortcuts::p];
 """
@@ -100,8 +100,8 @@ solver.set_pde_terms(
     flux=flux,
     analytical_solution="""
   solution[Shortcuts::p] = 1.0;
-  for (int d = 0; d < DIMENSIONS; d++) {
-    solution[Shortcuts::u + d] = 0.0;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    solution[Shortcuts::u + axis] = 0.0;
   }
 """,
 )

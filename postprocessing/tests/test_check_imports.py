@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import ast
 import os
 import shutil
@@ -28,7 +27,7 @@ class StaleImportTest(unittest.TestCase):
         )
         self.assertEqual(
             [(finding.line, finding.message) for finding in findings],
-            [(1, "The import of os.path is unused")],
+            [(1, "Detected an unused import of os.path")],
         )
 
     def test_aliased_and_plain_imports_are_left_to_ruff(self):
@@ -39,7 +38,7 @@ class StaleImportTest(unittest.TestCase):
     def test_a_file_that_does_not_parse_is_reported(self):
         findings = stale_submodule_imports("a.py", "import (\n")
         self.assertEqual(len(findings), 1)
-        self.assertIn("Python cannot parse the file.", findings[0].message)
+        self.assertIn("Cannot parse the file.", findings[0].message)
 
 
 class PackageTest(unittest.TestCase):
@@ -50,7 +49,6 @@ class PackageTest(unittest.TestCase):
         self.repository.write(
             "api/solver/family/__init__.py", "from ..terms import VALUE\n"
         )
-        # A script in a plain subdirectory writes a file when it runs. The file shows an import.
         marker = os.path.join(self.repository.root, "script-ran")
         self.repository.write(
             "api/solver/tests/generate.py", f"open({marker!r}, 'w').close()\n"
@@ -73,7 +71,7 @@ class PackageTest(unittest.TestCase):
             top_level_packages(self.repository.root, self.files), [self.package]
         )
 
-    def test_a_script_of_a_plain_subdirectory_is_no_module(self):
+    def test_a_script_of_a_plain_subdirectory_stays_outside_the_modules(self):
         names = [name for name, _ in package_modules(self.package, self.files)]
         self.assertEqual(
             names,

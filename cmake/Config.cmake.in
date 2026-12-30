@@ -18,7 +18,7 @@ set(PEANO_CMAKE_CXX_COMPILER_ID "@CMAKE_CXX_COMPILER_ID@")
 set(PEANO_CMAKE_CXX_COMPILER_VERSION "@CMAKE_CXX_COMPILER_VERSION@")
 set(PEANO_CMAKE_CXX_COMPILER_FRONTEND_VARIANT "@CMAKE_CXX_COMPILER_FRONTEND_VARIANT@")
 
-# A generated project must use the compilers that built the core.
+# Checks the compilers of a generated project, because it must use the compilers that built the core.
 get_property(_peano_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
 foreach(_peano_language C CXX)
   if(_peano_language IN_LIST _peano_languages)
@@ -34,8 +34,8 @@ foreach(_peano_language C CXX)
     endif()
     if(NOT _peano_project_uses STREQUAL _peano_built_with)
       message(FATAL_ERROR
-        "Peano was built with the ${_peano_language} compiler ${_peano_built_with} "
-        "(${PEANO_CMAKE_${_peano_language}_COMPILER}). This project uses ${_peano_project_uses} "
+        "Terminated because Peano was built with the ${_peano_language} compiler ${_peano_built_with} "
+        "(${PEANO_CMAKE_${_peano_language}_COMPILER}) and this project uses ${_peano_project_uses} "
         "(${CMAKE_${_peano_language}_COMPILER}). Build the project with the compiler of Peano, or "
         "build Peano again with the compiler of the project")
     endif()
@@ -48,7 +48,7 @@ include(PeanoTarget)
 include(PeanoHostDependencies)
 include(PeanoIPO)
 
-# A generated project uses the link-time optimisation decision of the core build.
+# Passes the decision of the core build on link-time optimisation to a generated project.
 set(IPO_SUPPORTED "@IPO_SUPPORTED@")
 set(PEANO_IPO_REASON [=[@PEANO_IPO_REASON@]=])
 peano_report_ipo()

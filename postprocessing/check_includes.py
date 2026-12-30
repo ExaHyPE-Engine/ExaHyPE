@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import os
@@ -21,9 +20,6 @@ INLINE_DEFINITION_SUFFIX = ".cpph"
 TRANSLATION_UNIT_SUFFIXES = (".c", ".cc", ".cpp", ".cu", ".cxx")
 PRECOMPILED_HEADER = "StdAfx.h"
 PRECOMPILED_HEADER_PATH = "src/tarch/StdAfx.h"
-
-# Includes below this directory spell their path from it, and only the precompiled header
-# includes standard headers.
 SOURCE_DIRECTORY = "src"
 
 INCLUDE = re.compile(
@@ -51,7 +47,6 @@ STANDARD_HEADERS = frozenset("""
 
 
 def include_findings(root: str, path: str, text: str) -> list[Finding]:
-    """Returns the violations of the include conventions in the text of one C or C++ file."""
     findings = []
     in_source_directory = not os.path.relpath(
         path, os.path.join(root, SOURCE_DIRECTORY)
@@ -66,11 +61,11 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
         quoted = match.group("quoted")
         if spelling in seen:
             findings.append(
-                Finding(path, number, f"The file includes {spelling} a second time")
+                Finding(path, number, f"Detected a second include of {spelling}")
             )
         seen.add(spelling)
         if quoted is not None and quoted.split("/")[0] == os.pardir:
-            message = f"The file includes {spelling} through a parent directory"
+            message = f"Detected an include of {spelling} through a parent directory"
             findings.append(Finding(path, number, message))
         if not in_source_directory:
             continue
@@ -79,8 +74,8 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
             and os.path.basename(path) != PRECOMPILED_HEADER
         ):
             message = (
-                f"The file includes the standard header {spelling}. Only "
-                f"{PRECOMPILED_HEADER_PATH} includes standard headers. Move the include there"
+                f"Detected an include of the standard header {spelling}. Move the include to "
+                f"{PRECOMPILED_HEADER_PATH}, because this file alone includes standard headers"
             )
             findings.append(Finding(path, number, message))
         own_header = (
@@ -88,29 +83,27 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
             and os.path.splitext(quoted or "")[0] == stem
         )
         if quoted is not None and "/" not in quoted and not own_header:
-            message = (
-                f"The file includes {spelling} without its path from {SOURCE_DIRECTORY}"
-            )
+            message = f"Detected an include of {spelling} without its path from {SOURCE_DIRECTORY}"
             findings.append(Finding(path, number, message))
     has_pragma_once = PRAGMA_ONCE.search(text) is not None
     if suffix in HEADER_SUFFIXES and not has_pragma_once:
-        findings.append(Finding(path, 0, "The header needs a #pragma once"))
+        findings.append(Finding(path, 0, "Add #pragma once to the header"))
     if suffix == INLINE_DEFINITION_SUFFIX and has_pragma_once:
-        message = f"The file contains #pragma once. A {INLINE_DEFINITION_SUFFIX} file must not contain it"
+        message = (
+            f"Detected #pragma once in a {INLINE_DEFINITION_SUFFIX} file. Remove it"
+        )
         findings.append(Finding(path, 0, message))
     return findings
 
 
 INCLUDE_CLEANER_ARGUMENTS = ["--checks=-*,misc-include-cleaner"]
 
-# Standard headers reach every file through the precompiled header.
 PRECOMPILED_SYMBOL = re.compile(
     rf'no header providing "std::|included header {re.escape(PRECOMPILED_HEADER)} '
 )
 
 
 def include_cleaner_findings(findings: list[Finding]) -> list[Finding]:
-    """Returns the unused and indirect includes clang-tidy reports, without the standard library ones."""
     return [
         finding
         for finding in findings
@@ -147,8 +140,8 @@ def main() -> None:
     database = os.path.join(build_directory, "compile_commands.json")
     if not args.conventions_only and not os.path.isfile(database):
         print(
-            f"The clang-tidy analysis reads the compilation database {database}. "
-            "This run checks the include conventions only"
+            f"Cannot find the compilation database '{database}' for the clang-tidy analysis. "
+            "Checking only the include conventions"
         )
     elif not args.conventions_only:
         try:

@@ -39,9 +39,7 @@ exahype2::fv::limiter::Minmod::limitedDifference(
 }
 
 /**
- * Returns forwardDifference * backwardDifference * (forwardDifference + backwardDifference)
- * divided by the sum of their squares. Both differences scale by their larger magnitude. The
- * squares then neither overflow nor underflow.
+ * Scales both differences by the larger magnitude, so their squares neither overflow nor underflow.
  */
 template <typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD ComputePrecision
@@ -60,18 +58,12 @@ exahype2::fv::limiter::VanAlbada::limitedDifference(
   const ComputePrecision scale          = ComputePrecision(1) / largerMagnitude;
   const ComputePrecision scaledForward  = forwardDifference * scale;
   const ComputePrecision scaledBackward = backwardDifference * scale;
-  // productRoundedOnce() rounds each square once. Swapped differences then add the same rounded
-  // squares.
+  // Rounds each square once, so swapped differences add the same rounded squares.
   const ComputePrecision sumOfSquares = tarch::la::productRoundedOnce(scaledForward, scaledForward)
     + tarch::la::productRoundedOnce(scaledBackward, scaledBackward);
   return largerMagnitude * (scaledForward * scaledBackward) * (scaledForward + scaledBackward) / sumOfSquares;
 }
 
-/**
- * Returns the larger of min(2 |forwardDifference|, |backwardDifference|) and
- * min(|forwardDifference|, 2 |backwardDifference|). The result takes the common sign of both
- * differences. Differences without a common sign return zero.
- */
 template <typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD ComputePrecision
 exahype2::fv::limiter::Superbee::limitedDifference(
@@ -93,11 +85,6 @@ exahype2::fv::limiter::Superbee::limitedDifference(
   return bothNegative ? -magnitude : magnitude;
 }
 
-/**
- * Returns the smaller of the average magnitude and twice the smaller magnitude of both
- * differences. The result takes the common sign of both differences. Differences without a common
- * sign return zero.
- */
 template <typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD ComputePrecision
 exahype2::fv::limiter::MinmodCentral::limitedDifference(

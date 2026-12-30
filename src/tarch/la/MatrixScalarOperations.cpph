@@ -3,7 +3,7 @@
 
 TARGET_DECLARE
 template <int Rows, int Cols, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<Rows, Cols, Scalar>&
 tarch::la::operator*=(tarch::la::Matrix<Rows, Cols, Scalar>& matrix, const Scalar& scalar) {
   for (int i = 0; i < Rows; i++) {
     for (int j = 0; j < Cols; j++) {
@@ -14,9 +14,9 @@ tarch::la::operator*=(tarch::la::Matrix<Rows, Cols, Scalar>& matrix, const Scala
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<2, 2, Scalar>&
 tarch::la::operator*=(tarch::la::Matrix<2, 2, Scalar>& matrix, const Scalar& scalar) {
-  Scalar* values = matrix.getData();
+  Scalar* const values = matrix.getData();
   values[0] *= scalar;
   values[1] *= scalar;
   values[2] *= scalar;
@@ -25,9 +25,9 @@ tarch::la::operator*=(tarch::la::Matrix<2, 2, Scalar>& matrix, const Scalar& sca
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<3, 3, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<3, 3, Scalar>&
 tarch::la::operator*=(tarch::la::Matrix<3, 3, Scalar>& matrix, const Scalar& scalar) {
-  Scalar* values = matrix.getData();
+  Scalar* const values = matrix.getData();
   for (int i = 0; i < 9; i++) {
     values[i] *= scalar;
   }
@@ -35,9 +35,9 @@ tarch::la::operator*=(tarch::la::Matrix<3, 3, Scalar>& matrix, const Scalar& sca
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<4, 4, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<4, 4, Scalar>&
 tarch::la::operator*=(tarch::la::Matrix<4, 4, Scalar>& matrix, const Scalar& scalar) {
-  Scalar* values = matrix.getData();
+  Scalar* const values = matrix.getData();
   for (int i = 0; i < 16; i++) {
     values[i] *= scalar;
   }
@@ -45,7 +45,7 @@ tarch::la::operator*=(tarch::la::Matrix<4, 4, Scalar>& matrix, const Scalar& sca
 }
 
 template <int Rows, int Cols, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<Rows, Cols, Scalar>
 tarch::la::operator*(const tarch::la::Matrix<Rows, Cols, Scalar>& matrix, const Scalar& scalar) {
   tarch::la::Matrix<Rows, Cols, Scalar> result(matrix);
   for (int i = 0; i < Rows; i++) {
@@ -57,9 +57,9 @@ tarch::la::operator*(const tarch::la::Matrix<Rows, Cols, Scalar>& matrix, const 
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<2, 2, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<2, 2, Scalar>
 tarch::la::operator*(const tarch::la::Matrix<2, 2, Scalar>& matrix, const Scalar& scalar) {
-  const Scalar* values = matrix.getData();
+  const Scalar* const values = matrix.getData();
   return tarch::la::Matrix<2, 2, Scalar>{
     values[0] * scalar,
     values[1] * scalar,
@@ -69,9 +69,9 @@ tarch::la::operator*(const tarch::la::Matrix<2, 2, Scalar>& matrix, const Scalar
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<3, 3, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<3, 3, Scalar>
 tarch::la::operator*(const tarch::la::Matrix<3, 3, Scalar>& matrix, const Scalar& scalar) {
-  const Scalar* values = matrix.getData();
+  const Scalar* const values = matrix.getData();
   return tarch::la::Matrix<3, 3, Scalar>{
     values[0] * scalar,
     values[1] * scalar,
@@ -86,9 +86,9 @@ tarch::la::operator*(const tarch::la::Matrix<3, 3, Scalar>& matrix, const Scalar
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<4, 4, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<4, 4, Scalar>
 tarch::la::operator*(const tarch::la::Matrix<4, 4, Scalar>& matrix, const Scalar& scalar) {
-  const Scalar* values = matrix.getData();
+  const Scalar* const values = matrix.getData();
   return tarch::la::Matrix<4, 4, Scalar>{
     values[0] * scalar,
     values[1] * scalar,
@@ -110,7 +110,7 @@ tarch::la::operator*(const tarch::la::Matrix<4, 4, Scalar>& matrix, const Scalar
 }
 
 template <int Rows, int Cols, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Matrix<Rows, Cols, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Matrix<Rows, Cols, Scalar>
 tarch::la::operator*(const Scalar& scalar, const tarch::la::Matrix<Rows, Cols, Scalar>& matrix) {
   return matrix * scalar;
 }

@@ -3,7 +3,7 @@
 
 TARGET_DECLARE
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>::Vector(const Scalar* values) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>::Vector(const Scalar* const values) {
   ASSERTION(values != nullptr);
   for (int i = 0; i < Size; i++) {
     _values[i] = *(values + i);
@@ -25,66 +25,65 @@ INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>::Vec
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD tarch::la::Vector<Size, Scalar>::Vector(const std::bitset<Size>& values) {
+INLINE_METHOD constexpr tarch::la::Vector<Size, Scalar>::Vector(const std::bitset<Size>& values) {
   for (int i = 0; i < Size; i++) {
     _values[i] = values[i] ? Scalar(1) : Scalar(0);
   }
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>::Vector(const Scalar& initialValue) :
-  _values() {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>::Vector(const Scalar& initialValue) {
   for (int i = 0; i < Size; i++) {
     _values[i] = initialValue;
   }
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD int
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
 tarch::la::Vector<Size, Scalar>::getSize() const {
   return Size;
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD const Scalar&
-tarch::la::Vector<Size, Scalar>::operator[](int index) const {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr const Scalar&
+tarch::la::Vector<Size, Scalar>::operator[](const int index) const {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar&
-tarch::la::Vector<Size, Scalar>::operator[](int index) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar&
+tarch::la::Vector<Size, Scalar>::operator[](const int index) {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD const Scalar&
-tarch::la::Vector<Size, Scalar>::operator()(int index) const {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr const Scalar&
+tarch::la::Vector<Size, Scalar>::operator()(const int index) const {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar&
-tarch::la::Vector<Size, Scalar>::operator()(int index) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar&
+tarch::la::Vector<Size, Scalar>::operator()(const int index) {
   ASSERTION(index >= 0, index, Size, ::toString(*this));
   ASSERTION(index < Size, index, Size, ::toString(*this));
   return _values[index];
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar*
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar*
 tarch::la::Vector<Size, Scalar>::getData() {
   return _values;
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD const Scalar*
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr const Scalar*
 tarch::la::Vector<Size, Scalar>::getData() const {
   return _values;
 }
@@ -105,7 +104,7 @@ toString(const tarch::la::Vector<Size, Scalar>& vector) {
 }
 
 template <typename NewScalarType, int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, NewScalarType>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, NewScalarType>
 tarch::la::convertScalar(const tarch::la::Vector<Size, Scalar>& vector) {
   tarch::la::Vector<Size, NewScalarType> result;
   for (int i = 0; i < Size; i++) {

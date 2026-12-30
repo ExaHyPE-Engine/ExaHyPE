@@ -17,17 +17,17 @@ namespace applications::exahype2::exaskred::riemann {
     typename InterfaceGravity
   >
   INLINE_METHOD GPU_CALLABLE_METHOD double wellBalancedRusanov(
-    const T* const NOALIAS                       QL,
-    const T* const NOALIAS                       QR,
+    const T* NOALIAS                             QL,
+    const T* NOALIAS                             QR,
     const tarch::la::Vector<DIMENSIONS, double>& x,
     const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
+    double                                       t,
+    double                                       dt,
+    int                                          normal,
     MaxEigenvalue&&                              maxEigenvalue,
     InterfaceGravity&&                           interfaceGravity,
-    T* const NOALIAS                             FL,
-    T* const NOALIAS                             FR
+    T* NOALIAS                                   FL,
+    T* NOALIAS                                   FR
   );
 } // namespace applications::exahype2::exaskred::riemann
 

@@ -9,10 +9,6 @@
 
 namespace peano4::unittests {
   TARGET_DECLARE
-  /**
-   * The smallest depth whose regular grid keeps coarse cells on both sides of the block getRefinementOfCentreCell()
-   * refines.
-   */
   constexpr int DepthWithCoarseCellsBesideTheCentreBlock = peano4::SubdivisionFactor >= 3 ? 2 : 3;
   TARGET_DECLARE_END
 
@@ -20,7 +16,7 @@ namespace peano4::unittests {
     int                                          depth,
     const std::bitset<DIMENSIONS>&               periodicBoundaries = std::bitset<DIMENSIONS>(),
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset       = tarch::la::Vector<DIMENSIONS, double>(0.0),
-    const tarch::la::Vector<DIMENSIONS, double>& domainWidth        = tarch::la::Vector<DIMENSIONS, double>(1.0)
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize         = tarch::la::Vector<DIMENSIONS, double>(1.0)
   );
   void refineGrid(const std::vector<peano4::RefinementRequest>& requests);
 
@@ -28,7 +24,7 @@ namespace peano4::unittests {
   peano4::RefinementRequest getRefinementOfFirstChildOfRoot(int depth);
   std::vector<peano4::RefinementRequest> getErasureOfEveryCell(int depth);
 
-  int getNumberOfCellsPerAxisRefinedAroundTheCentre();
+  int getRefinedCellsPerAxisAroundTheCentre();
 
   int getGlobalSumOf(int localValue);
   std::vector<double> getGlobalMaximaOf(const std::vector<double>& localValues);

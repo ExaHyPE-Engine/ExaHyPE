@@ -4,7 +4,7 @@
 #include "tarch/Assertions.h"
 
 TARGET_DECLARE
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::particles::State
 exahype2::particles::advancePartialStep(
   const exahype2::particles::State& current,
   const double                      timeStepSize,
@@ -20,7 +20,7 @@ exahype2::particles::advancePartialStep(
   return state;
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::particles::State
 exahype2::particles::advancePartialStepWithBase(
   const exahype2::particles::State& base,
   const exahype2::particles::State& update,
@@ -37,10 +37,7 @@ exahype2::particles::advancePartialStepWithBase(
   return result;
 }
 
-/**
- * Returns the state after a partial step that moves the position with the updated velocity.
- */
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::particles::State
 exahype2::particles::advanceSemiImplicitPartialStep(
   const exahype2::particles::State& current,
   const double                      timeStepSize,
@@ -56,11 +53,6 @@ exahype2::particles::advanceSemiImplicitPartialStep(
   return state;
 }
 
-/**
- * Advances the velocity and the acceleration of particle by one time step and returns the new
- * position. A scheme with intermediate stages calls interpolateAt(particle, position) and
- * applyForces() at every stage position.
- */
 template <typename Interpolation>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
 exahype2::particles::advance(
@@ -69,7 +61,7 @@ exahype2::particles::advance(
   const double                                 timeStepSize,
   const Interpolation&                         interpolateAt,
   const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-  const tarch::la::Vector<DIMENSIONS, double>& domainWidth
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize
 ) {
   ASSERTION(std::isfinite(timeStepSize) and timeStepSize >= 0.0, timeStepSize);
   if (forces.integrationScheme == exahype2::particles::IntegrationScheme::Static) {
@@ -81,7 +73,7 @@ exahype2::particles::advance(
     exahype2::particles::setVelocity(particle, stage.velocity);
     interpolateAt(particle, stage.position);
     stage.velocity = exahype2::particles::getVelocity(particle);
-    exahype2::particles::applyForces(particle, stage.position, forces, domainOffset, domainWidth);
+    exahype2::particles::applyForces(particle, stage.position, forces, domainOffset, domainSize);
     stage.acceleration = exahype2::particles::getAcceleration(particle);
   };
 
@@ -157,23 +149,19 @@ exahype2::particles::advance(
   return finalState.position;
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 exahype2::particles::isPeriodic(const int periodicAxes, const int axis) {
   ASSERTION(axis >= 0 and axis < DIMENSIONS, axis);
   return ((periodicAxes >> axis) & 1) == 1;
 }
 
-/**
- * Mirrors position back into the domain along every non-periodic axis and scales the velocity along
- * that axis by -dampingFactor.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::reflectAtWalls(
   exahype2::particles::Particle&               particle,
   tarch::la::Vector<DIMENSIONS, double>&       position,
   const double                                 dampingFactor,
   const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-  const tarch::la::Vector<DIMENSIONS, double>& domainWidth,
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize,
   const int                                    periodicAxes
 ) {
   auto velocity = exahype2::particles::getVelocity(particle);
@@ -182,7 +170,7 @@ exahype2::particles::reflectAtWalls(
       continue;
     }
     const double lowerBound = domainOffset(axis);
-    const double upperBound = domainOffset(axis) + domainWidth(axis);
+    const double upperBound = domainOffset(axis) + domainSize(axis);
     if (position(axis) < lowerBound) {
       position(axis) = lowerBound + (lowerBound - position(axis));
       velocity(axis) = -velocity(axis) * dampingFactor;
@@ -194,14 +182,11 @@ exahype2::particles::reflectAtWalls(
   exahype2::particles::setVelocity(particle, velocity);
 }
 
-/**
- * Shifts position by one domain width along every periodic axis on which it left the domain.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::particles::wrapIntoDomain(
   tarch::la::Vector<DIMENSIONS, double>&       position,
   const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-  const tarch::la::Vector<DIMENSIONS, double>& domainWidth,
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize,
   const int                                    periodicAxes
 ) {
   for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -209,9 +194,9 @@ exahype2::particles::wrapIntoDomain(
       continue;
     }
     if (position(axis) < domainOffset(axis)) {
-      position(axis) += domainWidth(axis);
-    } else if (position(axis) >= domainOffset(axis) + domainWidth(axis)) {
-      position(axis) -= domainWidth(axis);
+      position(axis) += domainSize(axis);
+    } else if (position(axis) >= domainOffset(axis) + domainSize(axis)) {
+      position(axis) -= domainSize(axis);
     }
   }
 }

@@ -2,9 +2,6 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "NumberParsing.h"
 
-/**
- * Returns the double of the whole text, or std::nullopt for any other text and out-of-range numbers.
- */
 std::optional<double>
 tarch::reader::parseDouble(const std::string_view text) {
 #ifdef __cpp_lib_to_chars

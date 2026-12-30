@@ -30,25 +30,19 @@ tarch::accelerator::Device::getNumberOfDevices() const {
   return 0;
 }
 
-/**
- * Returns the threads of the host that run a dispatch at once.
- */
 int
 tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
   return std::max(1, omp_get_max_threads());
 }
 
 /**
- * Returns std::nullopt. A build without a GPU backend sends host buffers only.
+ * Returns an empty answer, because a build without a GPU backend sends host buffers.
  */
 std::optional<bool>
 tarch::accelerator::Device::isMPIGPUAware() const {
   return std::nullopt;
 }
 
-/**
- * Returns an empty string. A build without a GPU backend runs on the host only.
- */
 std::string
 tarch::accelerator::Device::getIdOfCurrentDevice() const {
   return {};

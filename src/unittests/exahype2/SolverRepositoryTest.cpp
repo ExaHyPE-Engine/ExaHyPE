@@ -24,11 +24,6 @@ namespace {
     int value{0};
   };
 
-  /**
-   * With OwnsCells, the solver reports its own number of cells. Without it, the repository counts
-   * every cell of the cell connectivity. The initialisation adds parameterIncrement to the runtime
-   * parameter value.
-   */
   template <bool OwnsCells>
   struct RecordingSolver final {
     exahype2::TimeStepping timeStepping{
@@ -40,7 +35,7 @@ namespace {
     int                   numberOfCells{0};
     tarch::AllocatedBytes allocatedBytes{};
 
-    int                         phaseCalls{0};
+    int                         numberOfPhaseCalls{0};
     int                         slot{-1};
     std::uint64_t               reducedValue{0};
     exahype2::RefinementCommand timeStepCommand{exahype2::RefinementCommand::Keep};
@@ -52,105 +47,120 @@ namespace {
 
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
     [[nodiscard]] int getNumberOfDOFs() const { return numberOfDOFs; }
+
     [[nodiscard]] int getNumberOfCells([[maybe_unused]] const peano4::CellConnectivity& cellConnectivity) const
       requires OwnsCells
     {
       return numberOfCells;
     }
+
     [[nodiscard]] tarch::AllocatedBytes getAllocatedBytes() const { return allocatedBytes; }
 
     void startSimulation(const RuntimeParameters& parameters) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
       parameterValueOfStart = parameters.value;
     }
-    void finishSimulation([[maybe_unused]] const RuntimeParameters& parameters) { phaseCalls++; }
+
+    void finishSimulation([[maybe_unused]] const RuntimeParameters& parameters) { numberOfPhaseCalls++; }
+
     void allocate(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const RuntimeParameters&        parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
     }
-    void release() { phaseCalls++; }
+
+    void release() { numberOfPhaseCalls++; }
+
     void requestRefinementForGridConstruction(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] exahype2::RefinementRequests&   requests,
       [[maybe_unused]] const RuntimeParameters&        parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
     }
+
     void initialise(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] exahype2::RefinementRequests&   requests,
       RuntimeParameters&                               parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
       parameters.value += parameterIncrement;
       parameterValueOfInitialisation = parameters.value;
     }
+
     void performTimeStep(
       const peano4::CellConnectivity& cellConnectivity,
       exahype2::RefinementRequests&   requests,
       const RuntimeParameters&        parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
       parameterValueOfTimeStep = parameters.value;
       requests.merge(timeStepCommand, cellConnectivity.getCells());
     }
+
     void regrid(
       const peano4::CellConnectivity&           cellConnectivity,
       [[maybe_unused]] const peano4::Regrid&    regrid,
       exahype2::RefinementRequests&             requests,
       [[maybe_unused]] const RuntimeParameters& parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
       requests.merge(regridCommand, cellConnectivity.getCells());
     }
+
     void plotVolumes(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const tarch::plotter::Format    format,
       [[maybe_unused]] const std::string&              outputDirectory,
       [[maybe_unused]] const RuntimeParameters&        parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
     }
+
     void plotFaces(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const tarch::plotter::Format    format,
       [[maybe_unused]] const std::string&              outputDirectory,
       [[maybe_unused]] const RuntimeParameters&        parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
     }
+
     void plotParticles(
       [[maybe_unused]] const tarch::plotter::Format format,
       [[maybe_unused]] const std::string&           outputDirectory
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
     }
+
     void recordLastTimeStamp(
       [[maybe_unused]] const peano4::CellConnectivity& cellConnectivity,
       [[maybe_unused]] const RuntimeParameters&        parameters
     ) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
     }
+
     void addLocalValuesToGlobalReduction(tarch::mpi::ReductionRecord& record) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
       slot = record.addSum(1);
     }
+
     void readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record) {
-      phaseCalls++;
+      numberOfPhaseCalls++;
       reducedValue = record.getSum(slot);
     }
   };
 
   struct ParticleSolver final {
-    int particlePlots{0};
+    int numberOfParticlePlots{0};
 
     void plotParticles(
       [[maybe_unused]] const tarch::plotter::Format format,
       [[maybe_unused]] const std::string&           outputDirectory
     ) {
-      particlePlots++;
+      numberOfParticlePlots++;
     }
   };
 
@@ -162,8 +172,13 @@ namespace {
   using RepositoryOfCountingAndPlainSolver = exahype2::SolverRepository<RuntimeParameters, CountingSolver, PlainSolver>;
 } // namespace
 
-UNIT_TEST("The repository reduces the values of every solver and counts every cell for a solver without a cell count") {
-  GIVEN("Two solvers with time stamps, degrees of freedom and bytes, the first with a cell count and a regular grid") {
+UNIT_TEST(
+  "The repository reduces the values of every solver and counts every grid cell unless a solver counts its own cells"
+) {
+  GIVEN(
+    "A regular grid and two solvers with time stamps, degrees of freedom and bytes, the first with its own number of "
+    "cells"
+  ) {
     CountingSolver coarse;
     PlainSolver    fine;
     coarse.timeStepping.advanceTimeStamp(0.5);
@@ -231,9 +246,11 @@ UNIT_TEST("Every phase call reaches every solver once and the requests of an emp
       const auto  numberOfRanks      = static_cast<std::uint64_t>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
       const auto& refinementRequests = repository.getRefinementRequests();
 
-      THEN("Every solver counts thirteen phases and one release and reads the rank count and the requests stay empty") {
-        VALIDATE_EQUALS(first.phaseCalls, 14);
-        VALIDATE_EQUALS(second.phaseCalls, 14);
+      THEN(
+        "Every solver counts thirteen phases and one release and reads the number of ranks and the requests stay empty"
+      ) {
+        VALIDATE_EQUALS(first.numberOfPhaseCalls, 14);
+        VALIDATE_EQUALS(second.numberOfPhaseCalls, 14);
         VALIDATE_EQUALS(first.reducedValue, numberOfRanks);
         VALIDATE_EQUALS(second.reducedValue, numberOfRanks);
         VALIDATE(refinementRequests.empty());
@@ -251,19 +268,19 @@ UNIT_TEST("A solver of particles plots its particles and skips the volumes and t
     WHEN("The repository plots the volumes, the faces and the particles") {
       repository.plotVolumes(cellConnectivity, tarch::plotter::Format::VTU, "");
       repository.plotFaces(cellConnectivity, tarch::plotter::Format::VTU, "");
-      const int plotsBeforeTheParticles = solver.particlePlots;
+      const int numberOfPlotsBeforeTheParticles = solver.numberOfParticlePlots;
       repository.plotParticles(tarch::plotter::Format::VTU, "");
 
       THEN("The solver plots once") {
-        VALIDATE_EQUALS(plotsBeforeTheParticles, 0);
-        VALIDATE_EQUALS(solver.particlePlots, 1);
+        VALIDATE_EQUALS(numberOfPlotsBeforeTheParticles, 0);
+        VALIDATE_EQUALS(solver.numberOfParticlePlots, 1);
       }
     }
   }
 }
 
 UNIT_TEST("A solver that overwrites the runtime parameters in its initialisation passes them to every later call") {
-  GIVEN("A repository with the runtime parameter value three over two solvers, the first of which adds four to it") {
+  GIVEN("A repository with the runtime parameter value three over two solvers whose first adds four to it") {
     PlainSolver first;
     PlainSolver second;
     first.parameterIncrement = 4;
@@ -369,7 +386,7 @@ UNIT_TEST("A regrid deletes the erase request of every cell that it refines for 
       runRegridStep(Depth, exahype2::RefinementCommand::Erase);
       const bool eraseOfTheNextRegridRequestsEveryCell = repository.getRefinementRequests() == eraseRequests;
 
-      THEN("Only the erase that follows the second refinement in one regrid deletes its erase requests") {
+      THEN("Only the erase that follows the second refinement in one regrid loses its erase requests") {
         VALIDATE(not eraseRequests.empty() or numberOfRanks > 1);
         VALIDATE(firstEraseRequestsEveryCell);
         VALIDATE(refinementRequestsAChange);

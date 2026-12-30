@@ -18,14 +18,10 @@
 #include "unittests/peano4/TestGrids.h"
 
 namespace {
-  constexpr double MaxAdmissibleSize = 1.0;
-  constexpr double MinAdmissibleSize = 0.1;
-  constexpr double TimeStamp         = 0.5;
+  constexpr double MaxAdmissibleCellSize = 1.0;
+  constexpr double MinAdmissibleCellSize = 0.1;
+  constexpr double TimeStamp             = 0.5;
 
-  /**
-   * Solver whose refinement criterion returns the command encoded in the first value of the state.
-   * The runtime parameter refinesEveryCell replaces this command by Refine.
-   */
   struct StubSolver final {
     struct RuntimeParameters final {
       bool refinesEveryCell{false};
@@ -33,8 +29,8 @@ namespace {
 
     static GPU_CALLABLE_METHOD exahype2::RefinementCommand refinementCriterion(
       const double* const                                           Q,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& centre,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& width,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       const RuntimeParameters&                                      parameters
     ) {
@@ -46,7 +42,7 @@ namespace {
     }
   };
 
-  constexpr StubSolver::RuntimeParameters CommandOfThePatch{};
+  constexpr StubSolver::RuntimeParameters CommandOfTheCell{};
   constexpr StubSolver::RuntimeParameters RefinementOfEveryCell{.refinesEveryCell = true};
 
   int getNumberOf(const exahype2::RefinementCommand command) { return static_cast<int>(command); }
@@ -87,37 +83,34 @@ namespace {
     );
   }
 
-  /**
-   * Returns limits that leave every vote on the regular grid of depth Depth to the criterion.
-   */
   exahype2::Limits getLimitsAroundTheGrid() {
     exahype2::Limits limits;
-    limits.minAdmissiblePatchSize = 0.0;
-    limits.maxAdmissiblePatchSize = 1.0;
+    limits.minAdmissibleCellSize = 0.0;
+    limits.maxAdmissibleCellSize = 1.0;
     return limits;
   }
 
-  exahype2::RefinementCommand getVoteOf(const exahype2::RefinementCommand criterion, const double width) {
+  exahype2::RefinementCommand getVoteOf(const exahype2::RefinementCommand criterion, const double cellSize) {
     const auto state = static_cast<double>(static_cast<std::uint8_t>(criterion));
-    return exahype2::voteWithinAdmissibleSizes<StubSolver>(
+    return exahype2::voteWithinAdmissibleCellSizes<StubSolver>(
       &state,
       tarch::la::Vector<DIMENSIONS, double>(0.5),
-      tarch::la::Vector<DIMENSIONS, double>(width),
-      MaxAdmissibleSize,
-      MinAdmissibleSize,
+      tarch::la::Vector<DIMENSIONS, double>(cellSize),
+      MaxAdmissibleCellSize,
+      MinAdmissibleCellSize,
       TimeStamp,
-      CommandOfThePatch
+      CommandOfTheCell
     );
   }
 } // namespace
 
-UNIT_TEST("A cell wider than the largest admissible size refines whatever the criterion says") {
-  GIVEN("A cell twice as wide as the largest admissible size") {
-    constexpr double Width = 2.0 * MaxAdmissibleSize;
+UNIT_TEST("A cell above the largest admissible size refines whatever the criterion says") {
+  GIVEN("A cell of twice the largest admissible size") {
+    constexpr double CellSize = 2.0 * MaxAdmissibleCellSize;
 
     WHEN("The criterion says keep or erase") {
-      const exahype2::RefinementCommand voteOfKeep  = getVoteOf(exahype2::RefinementCommand::Keep, Width);
-      const exahype2::RefinementCommand voteOfErase = getVoteOf(exahype2::RefinementCommand::Erase, Width);
+      const exahype2::RefinementCommand voteOfKeep  = getVoteOf(exahype2::RefinementCommand::Keep, CellSize);
+      const exahype2::RefinementCommand voteOfErase = getVoteOf(exahype2::RefinementCommand::Erase, CellSize);
 
       THEN("Both votes refine") {
         VALIDATE_EQUALS(getNumberOf(voteOfKeep), getNumberOf(exahype2::RefinementCommand::Refine));
@@ -128,13 +121,13 @@ UNIT_TEST("A cell wider than the largest admissible size refines whatever the cr
 }
 
 UNIT_TEST("A cell between the two admissible sizes takes the command of the criterion") {
-  GIVEN("A cell whose width is the largest admissible size over the subdivision factor") {
-    constexpr double Width = MaxAdmissibleSize / peano4::SubdivisionFactor;
+  GIVEN("A cell whose size is the largest admissible size over the subdivision factor") {
+    constexpr double CellSize = MaxAdmissibleCellSize / peano4::SubdivisionFactor;
 
     WHEN("The criterion says refine, keep or erase") {
-      const exahype2::RefinementCommand voteOfRefine = getVoteOf(exahype2::RefinementCommand::Refine, Width);
-      const exahype2::RefinementCommand voteOfKeep   = getVoteOf(exahype2::RefinementCommand::Keep, Width);
-      const exahype2::RefinementCommand voteOfErase  = getVoteOf(exahype2::RefinementCommand::Erase, Width);
+      const exahype2::RefinementCommand voteOfRefine = getVoteOf(exahype2::RefinementCommand::Refine, CellSize);
+      const exahype2::RefinementCommand voteOfKeep   = getVoteOf(exahype2::RefinementCommand::Keep, CellSize);
+      const exahype2::RefinementCommand voteOfErase  = getVoteOf(exahype2::RefinementCommand::Erase, CellSize);
 
       THEN("Every vote is the command of the criterion") {
         VALIDATE_EQUALS(getNumberOf(voteOfRefine), getNumberOf(exahype2::RefinementCommand::Refine));
@@ -147,10 +140,10 @@ UNIT_TEST("A cell between the two admissible sizes takes the command of the crit
 
 UNIT_TEST("A refine vote turns into keep when the children would fall below the smallest admissible size") {
   GIVEN("A cell of the smallest admissible size") {
-    constexpr double Width = MinAdmissibleSize;
+    constexpr double CellSize = MinAdmissibleCellSize;
 
     WHEN("The criterion says refine") {
-      const exahype2::RefinementCommand vote = getVoteOf(exahype2::RefinementCommand::Refine, Width);
+      const exahype2::RefinementCommand vote = getVoteOf(exahype2::RefinementCommand::Refine, CellSize);
 
       THEN("The vote keeps the cell") {
         VALIDATE_EQUALS(getNumberOf(vote), getNumberOf(exahype2::RefinementCommand::Keep));
@@ -161,10 +154,10 @@ UNIT_TEST("A refine vote turns into keep when the children would fall below the 
 
 UNIT_TEST("An erase vote turns into keep when the parent would pass the largest admissible size") {
   GIVEN("A cell of the largest admissible size") {
-    constexpr double Width = MaxAdmissibleSize;
+    constexpr double CellSize = MaxAdmissibleCellSize;
 
     WHEN("The criterion says erase") {
-      const exahype2::RefinementCommand vote = getVoteOf(exahype2::RefinementCommand::Erase, Width);
+      const exahype2::RefinementCommand vote = getVoteOf(exahype2::RefinementCommand::Erase, CellSize);
 
       THEN("The vote keeps the cell") {
         VALIDATE_EQUALS(getNumberOf(vote), getNumberOf(exahype2::RefinementCommand::Keep));
@@ -173,7 +166,9 @@ UNIT_TEST("An erase vote turns into keep when the parent would pass the largest 
   }
 }
 
-UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a keep vote and free in release()") {
+UNIT_TEST(
+  "The votes pass a refine vote of every cell into the requests, drop a keep vote and free their memory on release"
+) {
   GIVEN("A regular grid over every rank, a pool of one value per cell and the votes and requests of a solver") {
     const auto& cellConnectivity = buildGrid();
     const int   numberOfSlots    = cellConnectivity.getNumberOfSlots();
@@ -182,7 +177,7 @@ UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a 
     exahype2::RefinementVotes    votes;
     exahype2::RefinementRequests requests;
 
-    WHEN("Every patch says refine and the solver votes on every cell") {
+    WHEN("Every cell says refine and the solver votes on every cell") {
       writeCommandIntoEveryCell(pool, cellConnectivity, exahype2::RefinementCommand::Refine);
       requests.clear(numberOfSlots);
       votes.voteOnEveryCell<StubSolver>(
@@ -191,7 +186,7 @@ UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a 
         getLimitsAroundTheGrid(),
         TimeStamp,
         requests,
-        CommandOfThePatch
+        CommandOfTheCell
       );
       const auto        refinementRequests = requests.getRefinementRequests(cellConnectivity);
       const std::size_t allocatedBytes     = votes.getAllocatedBytes().getTotal();
@@ -201,7 +196,7 @@ UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a 
         VALIDATE(allocatedBytes >= static_cast<std::size_t>(numberOfSlots));
       }
 
-      AND_WHEN("Every patch says keep and the solver votes on every cell again") {
+      AND_WHEN("Every cell says keep and the solver votes on every cell again") {
         writeCommandIntoEveryCell(pool, cellConnectivity, exahype2::RefinementCommand::Keep);
         requests.clear(numberOfSlots);
         votes.voteOnEveryCell<StubSolver>(
@@ -210,7 +205,7 @@ UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a 
           getLimitsAroundTheGrid(),
           TimeStamp,
           requests,
-          CommandOfThePatch
+          CommandOfTheCell
         );
         const auto refinementRequestsOfTheKeep = requests.getRefinementRequests(cellConnectivity);
 
@@ -242,26 +237,28 @@ UNIT_TEST("The votes pass a refine vote of every cell into the requests, drop a 
   }
 }
 
-UNIT_TEST("Without patches, every cell above the largest admissible size refines and every other cell keeps its size") {
+UNIT_TEST(
+  "During grid construction, every cell above the largest admissible size refines and every other cell keeps its size"
+) {
   GIVEN("A regular grid over every rank, the votes and requests of a solver and the limits around the grid") {
     const auto&                  cellConnectivity = buildGrid();
     exahype2::RefinementVotes    votes;
     exahype2::RefinementRequests requests;
     exahype2::Limits             limits = getLimitsAroundTheGrid();
 
-    WHEN("The solver votes on the grid construction with a largest admissible size below the cell width") {
-      limits.maxAdmissiblePatchSize = 0.5 / peano4::SubdivisionFactor;
+    WHEN("The solver votes on the grid construction with a largest admissible size below the cell size") {
+      limits.maxAdmissibleCellSize = 0.5 / peano4::SubdivisionFactor;
       requests.clear(cellConnectivity.getNumberOfSlots());
-      votes.voteOnGridConstruction<StubSolver, double>(cellConnectivity, limits, requests, CommandOfThePatch);
+      votes.voteOnGridConstruction<StubSolver, double>(cellConnectivity, limits, requests, CommandOfTheCell);
       const auto refinementRequests = requests.getRefinementRequests(cellConnectivity);
 
       THEN("Refinement requests arise") { VALIDATE(not refinementRequests.empty()); }
     }
 
     WHEN("The solver votes on the grid construction with the largest admissible size one") {
-      limits.maxAdmissiblePatchSize = 1.0;
+      limits.maxAdmissibleCellSize = 1.0;
       requests.clear(cellConnectivity.getNumberOfSlots());
-      votes.voteOnGridConstruction<StubSolver, double>(cellConnectivity, limits, requests, CommandOfThePatch);
+      votes.voteOnGridConstruction<StubSolver, double>(cellConnectivity, limits, requests, CommandOfTheCell);
       const auto refinementRequests = requests.getRefinementRequests(cellConnectivity);
 
       THEN("The refinement requests stay empty") { VALIDATE(refinementRequests.empty()); }
@@ -269,8 +266,8 @@ UNIT_TEST("Without patches, every cell above the largest admissible size refines
   }
 }
 
-UNIT_TEST("Only the listed cells vote whatever the patches of the other cells say") {
-  GIVEN("A regular grid over every rank whose patches all say refine and the votes and requests of a solver") {
+UNIT_TEST("Only the listed cells vote whatever the other cells say") {
+  GIVEN("A regular grid over every rank whose cells all say refine and the votes and requests of a solver") {
     const auto& cellConnectivity = buildGrid();
     const int   numberOfSlots    = cellConnectivity.getNumberOfSlots();
     Pool        pool(1, tarch::MemoryLocation::Device);
@@ -289,7 +286,7 @@ UNIT_TEST("Only the listed cells vote whatever the patches of the other cells sa
         getLimitsAroundTheGrid(),
         TimeStamp,
         requests,
-        CommandOfThePatch
+        CommandOfTheCell
       );
       const auto refinementRequests = requests.getRefinementRequests(cellConnectivity);
 
@@ -309,7 +306,7 @@ UNIT_TEST("Only the listed cells vote whatever the patches of the other cells sa
         getLimitsAroundTheGrid(),
         TimeStamp,
         requests,
-        CommandOfThePatch
+        CommandOfTheCell
       );
       const auto refinementRequests = requests.getRefinementRequests(cellConnectivity);
 
@@ -318,14 +315,14 @@ UNIT_TEST("Only the listed cells vote whatever the patches of the other cells sa
   }
 }
 
-UNIT_TEST("Limits that fix the mesh skip the votes") {
-  GIVEN("A regular grid over every rank, limits that admit its cell width alone and a refine vote in every cell") {
+UNIT_TEST("Limits that fix the grid skip the votes") {
+  GIVEN("A regular grid over every rank, limits that admit its cell size alone and a refine vote in every cell") {
     const auto&      cellConnectivity = buildGrid();
     const int        numberOfSlots    = cellConnectivity.getNumberOfSlots();
-    const double     width            = cellConnectivity.getWidthOfLevel(cellConnectivity.getMaximumLevel(), 0);
+    const double     cellSize         = cellConnectivity.getCellSizeOfLevel(cellConnectivity.getMaxLevel(), 0);
     exahype2::Limits fixingLimits;
-    fixingLimits.minAdmissiblePatchSize = width;
-    fixingLimits.maxAdmissiblePatchSize = width;
+    fixingLimits.minAdmissibleCellSize = cellSize;
+    fixingLimits.maxAdmissibleCellSize = cellSize;
     Pool pool(1, tarch::MemoryLocation::Device);
     pool.reserve(numberOfSlots);
     writeCommandIntoEveryCell(pool, cellConnectivity, exahype2::RefinementCommand::Refine);
@@ -340,7 +337,7 @@ UNIT_TEST("Limits that fix the mesh skip the votes") {
         fixingLimits,
         TimeStamp,
         requests,
-        CommandOfThePatch
+        CommandOfTheCell
       );
       const auto fixedRequests = requests.getRefinementRequests(cellConnectivity);
       requests.clear(numberOfSlots);
@@ -350,12 +347,12 @@ UNIT_TEST("Limits that fix the mesh skip the votes") {
         getLimitsAroundTheGrid(),
         TimeStamp,
         requests,
-        CommandOfThePatch
+        CommandOfTheCell
       );
       const auto openRequests = requests.getRefinementRequests(cellConnectivity);
       votes.release();
 
-      THEN("The fixing limits leave the requests empty and the limits around the grid raise requests") {
+      THEN("The fixing limits leave the requests empty and the limits around the grid lead to requests") {
         VALIDATE(fixedRequests.empty());
         VALIDATE(not openRequests.empty());
       }

@@ -1,7 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-"""Builds the ExaHyPE documentation."""
-
 import argparse
 import shutil
 import subprocess
@@ -37,7 +35,6 @@ def build_parser():
 
 
 def stage_sources():
-    """Copies the pages and the tutorial notebooks into the source folder that Sphinx reads."""
     wanted = {}
     for entry in sorted(DOCUMENTATION.iterdir()):
         if entry.name in NOT_A_PAGE:
@@ -66,7 +63,6 @@ def stage_sources():
 
 
 def run_doxygen():
-    """Builds the C++ reference and returns the exit status of Doxygen."""
     doxygen = shutil.which("doxygen")
     if doxygen is None:
         print(

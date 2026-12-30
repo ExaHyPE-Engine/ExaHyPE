@@ -56,9 +56,9 @@ THEMES = {
 
 
 class Run(NamedTuple):
-    nodes: int
+    number_of_nodes: int
     dimensions: int
-    cells: int
+    number_of_cells: int
     time_per_step: float
     degrees_of_freedom_per_second: float
     layout: str = ""
@@ -72,8 +72,8 @@ class Series(NamedTuple):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Plots the strong scaling and the parallel efficiency of ExaHyPE runs from "
-        "their logs side by side. Several logs of one node count are repetitions: The plot "
-        "takes the median per thread layout and the fastest layout per node count"
+        "their logs side by side. Several logs of one number of nodes are repetitions: The plot "
+        "takes the median per thread layout and the fastest layout per number of nodes"
     )
     parser.add_argument(
         "logs",
@@ -86,23 +86,24 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         metavar=("LABEL", "LOG"),
         default=[],
-        help='Label and log files or glob patterns of one series. Repeat for several series, for example --series "81^3" "level4/*.log"',
+        help='Label and log files or glob patterns of one series, such as "81^3" "level4/*.log". Repeat the option for several series (default: none)',
     )
     parser.add_argument(
         "--top-axis",
         nargs=2,
         metavar=("LABEL", "PER_NODE"),
-        help='Label and count per node of a top axis, for example "Number of Cores" 48',
+        help='Label and number per node of a top axis, such as "Number of Cores" 48 (default: none)',
     )
     parser.add_argument(
-        "--title", default=None, help="Title above the two panels, such as the machine"
+        "--title",
+        default=None,
+        help="Title above the two panels, such as the machine (default: none)",
     )
     parser.add_argument(
         "-o",
         "--output",
         default="scaling",
-        help="Output path without suffix (default: scaling). The figure goes to <output>.pdf, "
-        ".svg and .png",
+        help="Output path without suffix of the .pdf, .svg and .png files (default: scaling)",
     )
     parser.add_argument(
         "--theme",
@@ -114,15 +115,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--dpi",
         type=int,
         default=DEFAULT_DPI,
-        help=f"PNG output DPI (default: {DEFAULT_DPI})",
+        help=f"Resolution in dots per inch (default: {DEFAULT_DPI})",
     )
     return parser
 
 
 def _read_run(text: str) -> Run | None:
-    """Returns the node count, the thread layout, the grid and the averages of a log, or nothing if
-    the run ended early.
-    """
     nodes = NODES.search(text)
     dimensions = DIMENSIONS.search(text)
     cells = CELLS.findall(text)
@@ -149,7 +147,6 @@ def _read_run(text: str) -> Run | None:
 
 
 def _read_runs(patterns: list[str]) -> list[Run]:
-    """Returns one run per node count, sorted by the node count."""
     paths = []
     for pattern in patterns:
         paths.extend(
@@ -165,64 +162,63 @@ def _read_runs(patterns: list[str]) -> list[Run]:
             ) from exc
         run = _read_run(text)
         if run is not None:
-            repetitions.setdefault((run.nodes, run.layout), []).append(run)
+            repetitions.setdefault((run.number_of_nodes, run.layout), []).append(run)
     fastest: dict[int, Run] = {}
-    for (nodes, layout), runs in repetitions.items():
-        cells = {run.cells for run in runs}
-        if len(cells) > 1:
+    for (number_of_nodes, layout), runs in repetitions.items():
+        numbers_of_cells = {run.number_of_cells for run in runs}
+        if len(numbers_of_cells) > 1:
             raise SystemExit(
-                f"Terminated because the runs of a series on {nodes} nodes have {', '.join(f'{count:,}' for count in sorted(cells))} cells. "
+                f"Terminated because the runs of a series on {number_of_nodes} nodes have {', '.join(f'{number:,}' for number in sorted(numbers_of_cells))} cells. "
                 "Pass logs of one grid per series"
             )
         median = Run(
-            nodes,
+            number_of_nodes,
             runs[0].dimensions,
-            runs[0].cells,
+            runs[0].number_of_cells,
             statistics.median(run.time_per_step for run in runs),
             statistics.median(run.degrees_of_freedom_per_second for run in runs),
             layout,
         )
         if (
-            nodes not in fastest
+            number_of_nodes not in fastest
             or median.degrees_of_freedom_per_second
-            > fastest[nodes].degrees_of_freedom_per_second
+            > fastest[number_of_nodes].degrees_of_freedom_per_second
         ):
-            fastest[nodes] = median
-    return [fastest[nodes] for nodes in sorted(fastest)]
+            fastest[number_of_nodes] = median
+    return [fastest[number_of_nodes] for number_of_nodes in sorted(fastest)]
 
 
 def _parallel_efficiency(runs: list[Run]) -> list[float]:
-    """Returns the parallel efficiency of every run against the run with the fewest nodes."""
     reference = runs[0]
     return [
         run.degrees_of_freedom_per_second
-        * reference.nodes
-        / (run.nodes * reference.degrees_of_freedom_per_second)
+        * reference.number_of_nodes
+        / (run.number_of_nodes * reference.degrees_of_freedom_per_second)
         for run in runs
     ]
 
 
 def _grid_label(run: Run) -> str:
-    cells_per_axis = round(run.cells ** (1.0 / run.dimensions))
-    if cells_per_axis**run.dimensions == run.cells:
+    cells_per_axis = round(run.number_of_cells ** (1.0 / run.dimensions))
+    if cells_per_axis**run.dimensions == run.number_of_cells:
         return f"${cells_per_axis}^{run.dimensions}$"
-    return f"{run.cells:,} cells"
+    return f"{run.number_of_cells:,} cells"
 
 
 def _series_label(label: str) -> str:
-    """
-    Returns a label in math text when it is a power such as 81^3.
-    """
     if re.fullmatch(r"[0-9]+\^[0-9]+", label):
         return f"${label}$"
     return label
 
 
 def _style_axis(
-    axis, node_counts: list[int], top_axis: tuple[str, float] | None, colours: dict
+    axis,
+    numbers_of_nodes: list[int],
+    top_axis: tuple[str, float] | None,
+    colours: dict,
 ):
     axis.set_xscale("log", base=2)
-    axis.xaxis.set_major_locator(FixedLocator(node_counts))
+    axis.xaxis.set_major_locator(FixedLocator(numbers_of_nodes))
     axis.xaxis.set_minor_locator(NullLocator())
     axis.xaxis.set_major_formatter(lambda value, _position: f"{value:g}")
     axis.set_xlabel("Number of Nodes")
@@ -246,10 +242,10 @@ def _style_axis(
     label, per_node = top_axis
     secondary_axis = axis.secondary_xaxis(
         "top",
-        functions=(lambda nodes: nodes * per_node, lambda count: count / per_node),
+        functions=(lambda value: value * per_node, lambda value: value / per_node),
     )
     secondary_axis.xaxis.set_major_locator(
-        FixedLocator([count * per_node for count in node_counts])
+        FixedLocator([number * per_node for number in numbers_of_nodes])
     )
     secondary_axis.xaxis.set_minor_locator(NullLocator())
     secondary_axis.xaxis.set_major_formatter(lambda value, _position: f"{value:g}")
@@ -264,7 +260,6 @@ def _create_figure(
     title: str | None,
     theme: str = "light",
 ):
-    """Returns a figure with the throughput and the parallel efficiency of every series."""
     colours = THEMES[theme]
     plt.rcParams.update(
         {
@@ -281,12 +276,14 @@ def _create_figure(
     figure, (throughput_axis, efficiency_axis) = plt.subplots(
         1, 2, figsize=(13.0, 4.6), layout="constrained"
     )
-    node_counts = sorted({run.nodes for one in series for run in one.runs})
+    all_numbers_of_nodes = sorted(
+        {run.number_of_nodes for one in series for run in one.runs}
+    )
     handles = []
     for index, one in enumerate(series):
         colour = colours["series"][index % len(colours["series"])]
         marker = MARKERS[index % len(MARKERS)]
-        nodes = [run.nodes for run in one.runs]
+        numbers_of_nodes = [run.number_of_nodes for run in one.runs]
         throughput = [run.degrees_of_freedom_per_second for run in one.runs]
         style = {
             "color": colour,
@@ -297,16 +294,19 @@ def _create_figure(
             "markeredgewidth": 1.5,
         }
         throughput_axis.plot(
-            nodes,
-            [throughput[0] * count / nodes[0] for count in nodes],
+            numbers_of_nodes,
+            [
+                throughput[0] * number / numbers_of_nodes[0]
+                for number in numbers_of_nodes
+            ],
             color=colours["ideal"],
             linestyle="--",
             linewidth=1.3,
             zorder=1,
         )
-        throughput_axis.plot(nodes, throughput, zorder=3, **style)
+        throughput_axis.plot(numbers_of_nodes, throughput, zorder=3, **style)
         efficiency_axis.plot(
-            nodes,
+            numbers_of_nodes,
             [100.0 * value for value in _parallel_efficiency(one.runs)],
             zorder=3,
             **style,
@@ -321,7 +321,7 @@ def _create_figure(
         )
     )
     for axis in (throughput_axis, efficiency_axis):
-        _style_axis(axis, node_counts, top_axis, colours)
+        _style_axis(axis, all_numbers_of_nodes, top_axis, colours)
     throughput_axis.set_yscale("log")
     throughput_axis.yaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
     throughput_axis.yaxis.set_major_formatter(
@@ -386,7 +386,7 @@ def main() -> None:
         print(one.label)
         for run, efficiency in zip(one.runs, _parallel_efficiency(one.runs)):
             print(
-                f"  {run.nodes:>5} nodes {run.degrees_of_freedom_per_second:12.4e} DoF/s "
+                f"  {run.number_of_nodes:>5} nodes {run.degrees_of_freedom_per_second:12.4e} DoF/s "
                 f"{run.time_per_step:10.4f} s per step efficiency {efficiency:6.1%}  "
                 f"{run.layout}"
             )
@@ -397,7 +397,7 @@ def main() -> None:
             top_axis = (label, float(per_node))
         except ValueError as exc:
             raise SystemExit(
-                f"Terminated because the count per node of --top-axis is '{per_node}'. "
+                f"Terminated because the number per node of --top-axis is '{per_node}'. "
                 "Pass a number"
             ) from exc
     _save(

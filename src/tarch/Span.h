@@ -10,18 +10,15 @@ namespace tarch {
   struct Span;
 } // namespace tarch
 
-/**
- * Addresses the size consecutive elements that start at data.
- */
 template <typename Element>
 struct tarch::Span final {
   Element* data{nullptr};
   int      size{0};
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD Element& operator[](int index) const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD Element* begin() const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD Element* end() const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD bool isEmpty() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr Element& operator[](int index) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr Element* begin() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr Element* end() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool isEmpty() const noexcept;
 };
 
 #include "tarch/Span.cpph"

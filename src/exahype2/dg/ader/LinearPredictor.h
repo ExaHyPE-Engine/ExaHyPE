@@ -23,10 +23,6 @@ namespace exahype2::dg::ader {
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The Cauchy-Kovalewski space-time predictor of a linear system. The threads of one cell split its
- * nodes and lines. Every buffer uses the padded strides of exahype2::dg::PaddedLayout.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::LinearPredictor final {
 public:
@@ -42,8 +38,8 @@ public:
   // Includes the point sources, because the volume integral reads them from the flux.
   static constexpr bool AccumulatesFlux   = EvaluateFlux or EvaluateNonconservativeProduct or EvaluatePointSources;
   static constexpr bool AccumulatesSource = EvaluateSource;
-  // A Riemann solver of Derived or of a coupling partner reads the face fluxes of the predictor.
-  // Only a solver with a cell predicate has a coupling partner.
+  // Writes the face fluxes for a Riemann solver of the user or of a coupling partner, because the built-in linear
+  // Riemann solver reads only the face states and a solver gets a coupling partner through its cell restriction.
   static constexpr bool WritesFaceFluxes =
     exahype2::terms::HasRiemannSolver<Derived, ComputePrecision> or exahype2::terms::HasCellPredicate<Derived>;
 
@@ -75,8 +71,8 @@ public:
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void predict(
-    ComputePrecision* const NOALIAS              faceStates[peano4::FacesPerCell],
-    ComputePrecision* const NOALIAS              faceFluxes[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS              stateHalves[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS              fluxHalves[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS              cellState,
     ComputePrecision* NOALIAS                    scratch,
     const int* NOALIAS                           pointSourceIndices,
@@ -94,11 +90,11 @@ public:
 
 private:
   static constexpr double LatticeCellsPerAxis = [] {
-    double cells = 1.0;
-    while (cells * peano4::SubdivisionFactor <= std::numeric_limits<int>::max()) {
-      cells *= peano4::SubdivisionFactor;
+    double cellsPerAxis = 1.0;
+    while (cellsPerAxis * peano4::SubdivisionFactor <= std::numeric_limits<int>::max()) {
+      cellsPerAxis *= peano4::SubdivisionFactor;
     }
-    return cells;
+    return cellsPerAxis;
   }();
 
   // Packs the periodic axes into one integer, because device code reads a constant, whereas the bitset of the solver
@@ -229,8 +225,8 @@ private:
   );
 
   static INLINE_METHOD GPU_CALLABLE_METHOD void extrapolateToFaces(
-    ComputePrecision* const NOALIAS        faceStates[peano4::FacesPerCell],
-    ComputePrecision* const NOALIAS        faceFluxes[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS        stateHalves[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS        fluxHalves[peano4::FacesPerCell],
     const ComputePrecision* NOALIAS        timeAveragedState,
     const Tables&                          tables,
     const exahype2::dg::ader::TeamWorkers& workers = exahype2::dg::ader::TeamWorkers{}

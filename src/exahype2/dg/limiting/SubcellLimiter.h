@@ -19,16 +19,19 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2::dg::limiting
+ *
+ * Contains the a posteriori subcell limiter with its troubled-cell detector and its finite-volume
+ * scheme.
+ */
 namespace exahype2::dg::limiting {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   class SubcellLimiter;
 } // namespace exahype2::dg::limiting
 
 /**
- * The a-posteriori subcell limiter of one ADER-DG solver. A cell whose candidate fails the
- * physical admissibility test or the discrete maximum principle recomputes its step with its
- * first ring of neighbours on the subcell scheme while the second ring supplies its subgrid. The
- * scheme follows Dumbser, Zanotti, Loubère and Diot, J. Comput. Phys. 278 (2014) 47-75.
+ * Recomputes the troubled cells of an ADER-DG solver with a finite-volume scheme on subcells.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::dg::limiting::SubcellLimiter final {
@@ -150,7 +153,7 @@ private:
   const double _relaxationParameter;
   const double _differencesScaling;
 
-  CellPool   _previousSolution{SubcellScheme::ValuesPerCell};
+  CellPool   _previousSolution{SubcellScheme::StateValuesPerCell};
   CellPool   _subcells{SubcellScheme::SubcellValuesPerCell};
   CellPool   _subcellHalo{SubcellScheme::HaloValuesPerFace};
   StatusPool _statuses{exahype2::dg::limiting::NumberOfStatusEntries};
@@ -170,14 +173,14 @@ private:
   tarch::accelerator::Buffer<int> _cellsOnSubcellScheme{tarch::MemoryLocation::Device};
   tarch::accelerator::Buffer<int> _recomputedCells{tarch::MemoryLocation::Device};
   tarch::accelerator::Buffer<int> _freedCells{tarch::MemoryLocation::Device};
-  tarch::accelerator::Buffer<exahype2::dg::limiting::SubcellSchemeCounts> _cellCountsOfBlocks{
+  tarch::accelerator::Buffer<exahype2::dg::limiting::SubcellSchemeStatistics> _statisticsOfBlocks{
     tarch::MemoryLocation::Device
   };
-  exahype2::dg::limiting::SubcellSchemeCounts _cellCounts{};
+  exahype2::dg::limiting::SubcellSchemeStatistics _subcellSchemeStatistics{};
 
-  int  _localTroubledCells{0};
-  int  _globalTroubledCells{0};
-  int  _troubledCellsSlot{0};
+  int  _localNumberOfTroubledCells{0};
+  int  _globalNumberOfTroubledCells{0};
+  int  _numberOfTroubledCellsSlot{0};
   bool _extremaOfSolutionAreReduced{false};
 
   tarch::accelerator::Buffer<StoragePrecision> _recomputeScratch{tarch::MemoryLocation::Device};

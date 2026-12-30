@@ -64,8 +64,7 @@ namespace {
 } // namespace
 
 /**
- * Submits a task and transfers ownership to the tasking backend. The function ignores null and
- * duplicate tokens. A token listed as input and output counts as an output dependency.
+ * Deletes the task after its run, so the caller has to allocate it on the heap.
  */
 void
 tarch::tasking::spawnTask(
@@ -118,8 +117,8 @@ tarch::tasking::spawnTask(
   [[maybe_unused]] char* const* const inTokenData                = filteredInDependencies.getData();
   [[maybe_unused]] char* const* const outTokenData               = filteredOutDependencies.getData();
 
-  // Each task clause lists the task pointer in firstprivate. A compiler that follows OpenMP 4.5
-  // would otherwise let the deferred task read the variable of this frame after the call returns.
+  // Lists the task pointer in firstprivate in each task clause, because a compiler that follows OpenMP 4.5 would
+  // otherwise let the deferred task read the variable of this frame after the call returns.
   if (numberOfInputDependencies == 0 and numberOfOutputDependencies == 0) {
 #pragma omp task firstprivate(task)
     runAndDelete(task);
@@ -223,7 +222,9 @@ tarch::tasking::spawnTask(
     runAndDelete(task);
   } else {
     if (not loggedConservativeSpawnTaskFallback.exchange(true, std::memory_order_relaxed)) {
-      LOG_WARNING("The compiler does not support OpenMP iterator dependencies. The tasks with dependencies run slower");
+      LOG_WARNING(
+        "Detected a compiler that rejects OpenMP iterator dependencies. The tasks with dependencies run slower"
+      );
     }
 
     for (int dependencyIndex = 0; dependencyIndex < filteredInDependencies.getSize(); dependencyIndex++) {
@@ -239,9 +240,6 @@ tarch::tasking::spawnTask(
 #endif
 }
 
-/**
- * Waits until the task that produces the dependency token has completed.
- */
 void
 tarch::tasking::waitForDependency(void* const dependency) {
   ASSERTION(dependency);
@@ -249,9 +247,7 @@ tarch::tasking::waitForDependency(void* const dependency) {
 }
 
 /**
- * Waits until every task producing one of the listed tokens has completed. The wait is a task
- * scheduling point and the calling thread may execute any spawned task meanwhile. Without compiler
- * support for dependent task waits, the function waits for every child task of the caller.
+ * Runs other tasks on the calling thread during the wait, so a caller that still owns a lock can block itself.
  */
 void
 tarch::tasking::waitForDependencies(const tarch::tasking::DependencyTokens dependencies) {
@@ -279,7 +275,7 @@ tarch::tasking::waitForDependencies(const tarch::tasking::DependencyTokens depen
   }
 
   if (not loggedConservativeDependencyWaitFallback.exchange(true, std::memory_order_relaxed)) {
-    LOG_WARNING("The compiler does not support OpenMP task waits with dependencies. The task waits run slower");
+    LOG_WARNING("Detected a compiler that rejects OpenMP task waits with dependencies. The task waits run slower");
   }
 
 #pragma omp taskwait

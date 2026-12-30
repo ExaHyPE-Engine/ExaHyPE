@@ -6,13 +6,12 @@ include_guard(GLOBAL)
 macro(peano_find_host_dependencies)
   if(TARGET PeanoOptions)
     find_package(MPI REQUIRED)
-    # MPI::MPI_C adds its settings to C sources only.
+    # Links the C target too, because C sources get the settings of MPI only from it.
     target_link_libraries(PeanoOptions INTERFACE
       MPI::MPI_CXX
       $<TARGET_NAME_IF_EXISTS:MPI::MPI_C>
     )
-    # Peano calls the MPI C API only. The <mpi.h> of some OpenMPI and MPICH installations includes
-    # the deprecated C++ bindings. These headers raise -Wcast-function-type warnings.
+    # Leaves out the deprecated C++ bindings in the headers of some MPI installations, because they trigger compiler warnings.
     target_compile_definitions(PeanoOptions INTERFACE OMPI_SKIP_MPICXX MPICH_SKIP_MPICXX)
   else()
     find_dependency(MPI REQUIRED)
@@ -20,13 +19,12 @@ macro(peano_find_host_dependencies)
 
   if(TARGET PeanoOptions)
     find_package(OpenMP REQUIRED)
-    # OpenMP::OpenMP_C adds its compile flag to C sources only.
+    # Links the C target too, because C sources get the OpenMP flag only from it.
     target_link_libraries(PeanoOptions INTERFACE
       OpenMP::OpenMP_CXX
       $<TARGET_NAME_IF_EXISTS:OpenMP::OpenMP_C>
     )
-    # OpenMP::OpenMP_CXX adds its compile flag to C++ sources only. A CUDA or HIP source gets the
-    # host OpenMP flag here. The host loops of such a source then run on every thread of the team.
+    # Passes the OpenMP flag to CUDA and HIP sources, because the C++ target skips them and their host loops would run on one thread.
     separate_arguments(_peano_openmp_flags NATIVE_COMMAND "${OpenMP_CXX_FLAGS}")
     foreach(_peano_openmp_flag ${_peano_openmp_flags})
       target_compile_options(PeanoOptions INTERFACE
@@ -44,7 +42,7 @@ macro(peano_find_host_dependencies)
       find_package(HDF5 COMPONENTS C)
       if(HDF5_FOUND)
         if(NOT HDF5_IS_PARALLEL)
-          message(FATAL_ERROR "Peano requires an HDF5 installation with parallel I/O")
+          message(FATAL_ERROR "Cannot use a serial HDF5 installation. Install HDF5 with parallel I/O")
         endif()
         target_link_libraries(PeanoOptions INTERFACE HDF5::HDF5)
         target_compile_definitions(PeanoOptions INTERFACE PEANO_WITH_HDF5)
@@ -62,11 +60,12 @@ macro(peano_find_host_dependencies)
       find_package(PeanoNetCDF)
       if(PeanoNetCDF_FOUND)
         if(NOT NetCDF_HAS_HDF5)
-          message(FATAL_ERROR "Peano requires a NetCDF installation with HDF5 support for NetCDF-4 files")
+          message(FATAL_ERROR "Cannot read NetCDF-4 files with this NetCDF installation. Install NetCDF with HDF5 support")
         endif()
         if(NOT NetCDF_IS_PARALLEL)
-          message(FATAL_ERROR "Peano requires a NetCDF installation with parallel I/O")
+          message(FATAL_ERROR "Cannot use a serial NetCDF installation. Install NetCDF with parallel I/O")
         endif()
+        # Links the library by its path, because an application that uses an installed Peano never searches for NetCDF.
         target_link_libraries(PeanoOptions INTERFACE ${NetCDF_LIBRARIES})
         target_include_directories(PeanoOptions INTERFACE ${NetCDF_INCLUDE_DIRS})
         target_compile_definitions(PeanoOptions INTERFACE PEANO_WITH_NETCDF)
@@ -75,8 +74,6 @@ macro(peano_find_host_dependencies)
         set(PEANO_WITH_NETCDF OFF CACHE BOOL "Build with NetCDF support" FORCE)
       endif()
     endif()
-    # The exported target stores the absolute NetCDF library path and include directory. A consumer
-    # of the export links without a NetCDF target.
   endif()
 
   if(PEANO_WITH_ZLIB)

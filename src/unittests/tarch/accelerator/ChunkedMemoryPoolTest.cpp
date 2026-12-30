@@ -10,14 +10,14 @@
 namespace {
   TARGET_DECLARE
   /**
-   * An odd chunk size makes the pool pad every chunk to the alignment.
+   * Picks an odd chunk size, so the pool has to pad every chunk to the alignment.
    */
   constexpr int ChunkSize = 5;
   TARGET_DECLARE_END
 
   using Pool = tarch::accelerator::ChunkedMemoryPool<double>;
 
-  constexpr int MinimumSegmentSize = 1 << Pool::MinimumSegmentSizeExponent;
+  constexpr int MinSegmentSize = 1 << Pool::MinSegmentSizeExponent;
 
   void fillChunk(Pool& pool, const int slot, const double seed) {
     double* const chunk = pool.getChunk(slot);
@@ -82,7 +82,7 @@ UNIT_TEST("A pool without a reservation reports a capacity of zero") {
   GIVEN("A heap pool") {
     const Pool pool(ChunkSize, tarch::MemoryLocation::Heap);
 
-    THEN("The pool is a heap pool without a capacity, a segment size, a segment or a byte") {
+    THEN("The heap pool reports zero capacity, segment size, segments and bytes") {
       VALIDATE_EQUALS(pool.getCapacity(), 0);
       VALIDATE_EQUALS(pool.getSegmentSize(), 0);
       VALIDATE_EQUALS(pool.getNumberOfSegments(), 0);
@@ -100,28 +100,28 @@ UNIT_TEST("A reservation allocates whole segments and keeps every segment") {
       pool.reserve(4);
 
       THEN("The pool allocates one segment of the minimum segment size") {
-        VALIDATE_EQUALS(pool.getSegmentSize(), MinimumSegmentSize);
+        VALIDATE_EQUALS(pool.getSegmentSize(), MinSegmentSize);
         VALIDATE_EQUALS(pool.getNumberOfSegments(), 1);
-        VALIDATE_EQUALS(pool.getCapacity(), MinimumSegmentSize);
+        VALIDATE_EQUALS(pool.getCapacity(), MinSegmentSize);
       }
 
       AND_WHEN("The pool reserves one segment, one slot more, five segments and three slots in turn") {
-        pool.reserve(MinimumSegmentSize);
-        const int segmentsForOneSegment = pool.getNumberOfSegments();
-        pool.reserve(MinimumSegmentSize + 1);
-        const int segmentsForOneSlotMore = pool.getNumberOfSegments();
-        const int capacityForOneSlotMore = pool.getCapacity();
-        pool.reserve(5 * MinimumSegmentSize);
-        const int segmentsForFiveSegments = pool.getNumberOfSegments();
+        pool.reserve(MinSegmentSize);
+        const int numberOfSegmentsForOneSegment = pool.getNumberOfSegments();
+        pool.reserve(MinSegmentSize + 1);
+        const int numberOfSegmentsForOneSlotMore = pool.getNumberOfSegments();
+        const int capacityForOneSlotMore         = pool.getCapacity();
+        pool.reserve(5 * MinSegmentSize);
+        const int numberOfSegmentsForFiveSegments = pool.getNumberOfSegments();
         pool.reserve(3);
-        const int segmentsForThreeSlots = pool.getNumberOfSegments();
+        const int numberOfSegmentsForThreeSlots = pool.getNumberOfSegments();
 
         THEN("The pool grows by whole segments and keeps its five segments for three slots") {
-          VALIDATE_EQUALS(segmentsForOneSegment, 1);
-          VALIDATE_EQUALS(segmentsForOneSlotMore, 2);
-          VALIDATE_EQUALS(capacityForOneSlotMore, 2 * MinimumSegmentSize);
-          VALIDATE_EQUALS(segmentsForFiveSegments, 5);
-          VALIDATE_EQUALS(segmentsForThreeSlots, 5);
+          VALIDATE_EQUALS(numberOfSegmentsForOneSegment, 1);
+          VALIDATE_EQUALS(numberOfSegmentsForOneSlotMore, 2);
+          VALIDATE_EQUALS(capacityForOneSlotMore, 2 * MinSegmentSize);
+          VALIDATE_EQUALS(numberOfSegmentsForFiveSegments, 5);
+          VALIDATE_EQUALS(numberOfSegmentsForThreeSlots, 5);
         }
 
         AND_WHEN("Every chunk receives values that identify it") {
@@ -167,7 +167,7 @@ UNIT_TEST("The segment size of a first reservation never falls below the minimum
     WHEN("The pool reserves one slot") {
       small.reserve(1);
 
-      THEN("The pool has the minimum segment size") { VALIDATE_EQUALS(small.getSegmentSize(), MinimumSegmentSize); }
+      THEN("The pool has the minimum segment size") { VALIDATE_EQUALS(small.getSegmentSize(), MinSegmentSize); }
     }
   }
 }
@@ -182,7 +182,7 @@ UNIT_TEST("A growing pool keeps its chunks in place") {
     const double* const firstChunk = pool.getChunk(0);
 
     WHEN("The pool reserves ten segments") {
-      pool.reserve(10 * MinimumSegmentSize);
+      pool.reserve(10 * MinSegmentSize);
 
       THEN("The first chunk keeps its address, every chunk keeps its values and the pool allocates ten segments") {
         VALIDATE(pool.getChunk(0) == firstChunk);
@@ -198,7 +198,7 @@ UNIT_TEST("A growing pool keeps its chunks in place") {
 UNIT_TEST("Every chunk starts aligned at its own address and the first two chunks lie one padded chunk apart") {
   GIVEN("A heap pool that reserved three segments") {
     Pool pool(ChunkSize, tarch::MemoryLocation::Heap);
-    pool.reserve(3 * MinimumSegmentSize);
+    pool.reserve(3 * MinSegmentSize);
 
     WHEN("The test collects the address of every chunk") {
       std::set<const double*> addresses;
@@ -240,7 +240,7 @@ UNIT_TEST("A pool stores chunks of floats and of integers") {
 UNIT_TEST("A view and a const view address every chunk of the pool") {
   GIVEN("A heap pool that reserved three segments") {
     Pool pool(ChunkSize, tarch::MemoryLocation::Heap);
-    pool.reserve(3 * MinimumSegmentSize);
+    pool.reserve(3 * MinSegmentSize);
 
     WHEN("The pool returns a view and, through a const reference, a const view") {
       const auto  view      = pool.getView();
@@ -257,9 +257,9 @@ UNIT_TEST("A view and a const view address every chunk of the pool") {
   }
 }
 
-UNIT_TEST("A kernel writes a device pool through its view and a reduction reads it back without a host access") {
+UNIT_TEST("A kernel writes a device pool through its view and a reduction on the device reads it") {
   GIVEN("A device pool that reserved three segments") {
-    constexpr int NumberOfSlots = 3 * MinimumSegmentSize;
+    constexpr int NumberOfSlots = 3 * MinSegmentSize;
     Pool          pool(ChunkSize, tarch::MemoryLocation::Device);
     pool.reserve(NumberOfSlots);
 
@@ -349,7 +349,7 @@ UNIT_TEST("A move transfers the segments of a pool") {
 UNIT_TEST("A release empties a pool and the pool reserves again afterwards") {
   GIVEN("A heap pool that reserved two segments") {
     Pool pool(ChunkSize, tarch::MemoryLocation::Heap);
-    pool.reserve(2 * MinimumSegmentSize);
+    pool.reserve(2 * MinSegmentSize);
 
     WHEN("The pool releases its segments") {
       pool.release();
@@ -373,10 +373,10 @@ UNIT_TEST("A release empties a pool and the pool reserves again afterwards") {
   }
 }
 
-UNIT_TEST("Host code reads and writes every chunk of a growing device pool through download() and upload()") {
+UNIT_TEST("Host code reads and writes every chunk of a growing device pool through a download and an upload") {
   GIVEN("A device pool of one segment and one slot whose chunks store their slot number and a heap pool as copy") {
     Pool pool(ChunkSize, tarch::MemoryLocation::Device);
-    pool.reserve(MinimumSegmentSize + 1);
+    pool.reserve(MinSegmentSize + 1);
     writeSlotIntoEveryElement(pool, pool.getCapacity());
     Pool copyOnHost(ChunkSize, tarch::MemoryLocation::Heap);
 

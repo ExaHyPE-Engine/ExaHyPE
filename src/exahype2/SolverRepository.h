@@ -17,26 +17,30 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2
+ *
+ * Contains the solver families, the solver repository, the time stepping, the refinement votes and
+ * the error measurement.
+ */
 namespace exahype2 {
   template <typename RuntimeParameters, typename... Solvers>
   class SolverRepository;
 } // namespace exahype2
 
 /**
- * Runs every phase on every solver and passes the runtime parameters to each. Every solver outlives
- * the repository. A phase that votes merges the votes of all solvers into one list of refinement
- * requests.
+ * Runs each step of the time loop on all solvers of a project and merges their refinement requests.
  */
 template <typename RuntimeParameters, typename... Solvers>
 class exahype2::SolverRepository final {
 public:
   INLINE_METHOD explicit SolverRepository(Solvers&... solvers);
 
-  SolverRepository(const SolverRepository&)            = delete;
-  SolverRepository(SolverRepository&&)                 = delete;
-  SolverRepository& operator=(const SolverRepository&) = delete;
-  SolverRepository& operator=(SolverRepository&&)      = delete;
-  ~SolverRepository()                                  = default;
+  SolverRepository(const SolverRepository& other)            = delete;
+  SolverRepository(SolverRepository&& other)                 = delete;
+  SolverRepository& operator=(const SolverRepository& other) = delete;
+  SolverRepository& operator=(SolverRepository&& other)      = delete;
+  ~SolverRepository()                                        = default;
 
   INLINE_METHOD void setParameters(const RuntimeParameters& parameters);
 

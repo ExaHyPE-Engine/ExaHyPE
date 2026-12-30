@@ -28,17 +28,17 @@ args = parse_arguments()
 
 channel_offset = [-39870.0, 0.0]
 channel_size = [379700.0, 100e3]
-mesh_side = max(channel_size)
+domain_size = max(channel_size)
 
 project = exahype2.Project(
     namespace=["applications", "exahype2", "exaskred"],
     project_name="MeteotsunamiR1",
     dimensions=2,
     offset=[
-        channel_offset[0] - 0.5 * (mesh_side - channel_size[0]),
-        channel_offset[1] - 0.5 * (mesh_side - channel_size[1]),
+        channel_offset[0] - 0.5 * (domain_size - channel_size[0]),
+        channel_offset[1] - 0.5 * (domain_size - channel_size[1]),
     ],
-    size=[mesh_side, mesh_side],
+    size=[domain_size, domain_size],
     periodic_bc=[False, False],
     executable="ExaSkred-Meteotsunami",
     min_end_time=args.end_time,
@@ -82,10 +82,10 @@ aderdg_solver.add_subcell_limiter(
 project.add_solver(aderdg_solver)
 
 for name, kind, value in (
-    ("bathymetryFile", "string", "bathymetry/R1BathymetryDepth50m.nc"),
+    ("bathymetryFile", "string", "bathymetry/r1-bathymetry-depth-50m.nc"),
     ("bathymetryOffset", ("double", 2), channel_offset),
     ("bathymetrySize", ("double", 2), channel_size),
-    ("minimumWaterHeight", "double", 1.0),
+    ("minWaterHeight", "double", 1.0),
     ("coastalDepth", "double", 5.0),
     ("waterDensity", "double", 1000.0),
     ("manningCoefficient", "double", manning_coefficient(50.0)),
@@ -96,7 +96,7 @@ for name, kind, value in (
 ):
     project.add_runtime_parameter(name, kind, value)
 
-project.add_constant("g", 9.81)
+project.add_constant("Gravity", 9.81)
 
 project.output.makefile.add_include_directory("../../../..")
 project.output.makefile.add_h_file("ADERDGSolver.cpph")

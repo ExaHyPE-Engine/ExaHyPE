@@ -3,10 +3,10 @@
 #pragma once
 
 namespace tarch {
-  struct StackSizeLimit {
-    bool               detected  = false;
-    bool               unlimited = false;
-    unsigned long long bytes     = 0;
+  struct StackSizeLimit final {
+    bool               detected{false};
+    bool               unlimited{false};
+    unsigned long long bytes{0};
 
     static StackSizeLimit detect();
   };

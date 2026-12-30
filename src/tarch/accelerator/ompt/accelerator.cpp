@@ -9,34 +9,38 @@
 #include <omp.h>
 
 void*
-tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
+tarch::accelerator::allocateDeviceMemory(const std::size_t sizeInBytes, const int device) {
   ASSERTION(device >= 0, device);
-  void* data = omp_target_alloc(sizeInBytes, device);
+  void* const data = omp_target_alloc(sizeInBytes, device);
   ASSERTION(data);
   return data;
 }
 
 void*
-tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, [[maybe_unused]] int device) {
-  // The pinned host allocator llvm_omp_target_host_mem_alloc is an extension of the LLVM OpenMP runtime.
-  void* data = omp_alloc(sizeInBytes, llvm_omp_target_host_mem_alloc);
+tarch::accelerator::allocatePinnedMemory(const std::size_t sizeInBytes, [[maybe_unused]] const int device) {
+  void* const data = omp_alloc(sizeInBytes, llvm_omp_target_host_mem_alloc);
   ASSERTION(data);
   return data;
 }
 
 void
-tarch::accelerator::freeDeviceMemory(void* data, int device) {
+tarch::accelerator::freeDeviceMemory(void* const data, const int device) {
   ASSERTION(device >= 0, device);
   omp_target_free(data, device);
 }
 
 void
-tarch::accelerator::freePinnedMemory(void* data, [[maybe_unused]] int device) {
+tarch::accelerator::freePinnedMemory(void* const data, [[maybe_unused]] const int device) {
   omp_free(data, llvm_omp_target_host_mem_alloc);
 }
 
 void
-tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::size_t sizeInBytes, int device) {
+tarch::accelerator::copyToDeviceMemory(
+  void* const       target,
+  const void* const source,
+  const std::size_t sizeInBytes,
+  const int         device
+) {
   constexpr std::size_t TargetOffset = 0;
   constexpr std::size_t SourceOffset = 0;
   const int             hostDevice   = omp_get_initial_device();
@@ -46,16 +50,21 @@ tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::si
 
 void
 tarch::accelerator::copyToPinnedMemory(
-  void*                target,
-  const void*          source,
-  std::size_t          sizeInBytes,
-  [[maybe_unused]] int device
+  void* const                target,
+  const void* const          source,
+  const std::size_t          sizeInBytes,
+  [[maybe_unused]] const int device
 ) {
   std::memcpy(target, source, sizeInBytes);
 }
 
 void
-tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::size_t sizeInBytes, int device) {
+tarch::accelerator::copyFromDeviceMemory(
+  const void* const source,
+  void* const       target,
+  const std::size_t sizeInBytes,
+  const int         device
+) {
   constexpr std::size_t TargetOffset = 0;
   constexpr std::size_t SourceOffset = 0;
   const int             hostDevice   = omp_get_initial_device();
@@ -65,17 +74,14 @@ tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::
 
 void
 tarch::accelerator::copyFromPinnedMemory(
-  const void*          source,
-  void*                target,
-  std::size_t          sizeInBytes,
-  [[maybe_unused]] int device
+  const void* const          source,
+  void* const                target,
+  const std::size_t          sizeInBytes,
+  [[maybe_unused]] const int device
 ) {
   std::memcpy(target, source, sizeInBytes);
 }
 
-/**
- * Returns at once. A target region of this backend returns after its completion.
- */
 void
 tarch::accelerator::waitForDevice() {}
 

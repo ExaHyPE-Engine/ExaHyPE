@@ -5,13 +5,13 @@ from .advection import Advection
 from .elastic import Elastic
 from .euler import Euler
 from .navier_stokes import NavierStokes
-from .swe import SWE_W_Bathymetry
+from .swe import SWE
 
 __all__ = [
     "Acoustic",
     "Advection",
     "Elastic",
     "Euler",
-    "SWE_W_Bathymetry",
+    "SWE",
     "NavierStokes",
 ]

@@ -61,9 +61,6 @@ namespace {
     timeStepping.readValuesFromGlobalReduction(record);
   }
 
-  /**
-   * Reduces the local statistics over all ranks in one reduction record with fresh memory figures.
-   */
   void reduceOverTheRanks(exahype2::runner::GlobalStatistics& statistics) {
     tarch::mpi::ReductionRecord record;
     statistics.addLocalValuesToGlobalReduction(record, true);
@@ -71,16 +68,15 @@ namespace {
     statistics.readValuesFromGlobalReduction(record);
   }
 
-  /**
-   * A solver with a fixed time step rule. The solver reports zero wave speeds.
-   */
   struct PlainSolver final {
     PlainSolver() {
       timeStepping.advanceTimeStamp(0.25);
-      timeStepping.setLocalMeshWidths(0.5, 1.5);
+      timeStepping.setLocalMeshSizes(0.5, 1.5);
       reduceOverTheRanks(timeStepping);
     }
+
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
+
     exahype2::TimeStepping timeStepping{
       exahype2::TimeStepping::Rule::Fixed,
       1.0,
@@ -92,36 +88,38 @@ namespace {
 namespace exahype2::runner::unittests {
   struct LimitedSolver final {
     static constexpr bool HasLimiter = true;
+
     LimitedSolver() {
       timeStepping.advanceTimeStamp(0.125);
-      timeStepping.setLocalMeshWidths(1.0, 3.0);
+      timeStepping.setLocalMeshSizes(1.0, 3.0);
       timeStepping.raiseMaxEigenvalue(7.0);
       reduceOverTheRanks(timeStepping);
     }
+
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
-    [[nodiscard]] long getNumberOfTroubledCells() const { return troubledCells; }
+    [[nodiscard]] long getNumberOfTroubledCells() const { return numberOfTroubledCells; }
+
     exahype2::TimeStepping timeStepping{
       exahype2::TimeStepping::Rule::Adaptive,
       1.0,
       exahype2::TimeStepping::Stability::PhysicalEigenvalue
     };
-    long troubledCells{0};
+    long numberOfTroubledCells{0};
   };
 
-  /**
-   * A solver with an adaptive time step rule and without a limiter. The solver offers a troubled cell
-   * count all the same.
-   */
   struct UnlimitedSolver final {
     static constexpr bool HasLimiter = false;
+
     UnlimitedSolver() {
       timeStepping.advanceTimeStamp(0.125);
-      timeStepping.setLocalMeshWidths(1.0, 3.0);
+      timeStepping.setLocalMeshSizes(1.0, 3.0);
       timeStepping.raiseMaxEigenvalue(7.0);
       reduceOverTheRanks(timeStepping);
     }
+
     [[nodiscard]] const exahype2::TimeStepping& getTimeStepping() const { return timeStepping; }
     [[nodiscard]] long getNumberOfTroubledCells() const { return 0; }
+
     exahype2::TimeStepping timeStepping{
       exahype2::TimeStepping::Rule::Adaptive,
       1.0,
@@ -137,62 +135,62 @@ UNIT_TEST("The global view sums and bounds the statistics of every rank and coun
     auto&       statistics = exahype2::runner::getGlobalStatistics();
     statistics.setLocalSolverBytes(100 + rank, 7 + rank);
     statistics.setLocalCellUpdates(8 * (rank + 1), 64 * (rank + 1));
-    const auto cells             = static_cast<std::uint64_t>(local.numberOfCells);
-    const auto faces             = static_cast<std::uint64_t>(local.numberOfFaces);
-    const auto rankBoundaryFaces = static_cast<std::uint64_t>(local.numberOfExchangedFaces);
-    const auto minimumLevel      = static_cast<std::uint64_t>(local.minimumLevel);
-    const auto maximumLevel      = static_cast<std::uint64_t>(local.maximumLevel);
-    const auto stationaryRegrids = static_cast<std::uint64_t>(local.numberOfStationaryRegrids);
+    const auto numberOfCells             = static_cast<std::uint64_t>(local.numberOfCells);
+    const auto numberOfFaces             = static_cast<std::uint64_t>(local.numberOfFaces);
+    const auto numberOfRankBoundaryFaces = static_cast<std::uint64_t>(local.numberOfExchangedFaces);
+    const auto minLevel                  = static_cast<std::uint64_t>(local.minLevel);
+    const auto maxLevel                  = static_cast<std::uint64_t>(local.maxLevel);
+    const auto numberOfStationaryRegrids = static_cast<std::uint64_t>(local.numberOfStationaryRegrids);
 
     WHEN("The ranks reduce the global view in one reduction record and their own statistics one by one") {
       reduceOverTheRanks(statistics);
-      const auto cellsOfAllRanks             = getGlobalSumOf(cells);
-      const auto refinedCellsOfAllRanks      = getGlobalSumOf(local.numberOfRefinedCells);
-      const auto rankBoundaryFacesOfAllRanks = getGlobalSumOf(rankBoundaryFaces);
-      const auto facesOfAllRanks             = getGlobalSumOf(faces);
-      const auto hangingFacesOfAllRanks      = getGlobalSumOf(local.numberOfHangingFaces);
-      const auto fewestRankBoundaryFaces     = getGlobalMinimumOf(rankBoundaryFaces);
-      const auto mostRankBoundaryFaces       = getGlobalMaximumOf(rankBoundaryFaces);
-      const auto smallestRankLoad            = getGlobalMinimumOf(cells);
-      const auto largestRankLoad             = getGlobalMaximumOf(cells);
-      const auto cellConnectivityHostBytes   = getGlobalSumOf(local.cellConnectivityBytes.host);
-      const auto cellConnectivityDeviceBytes = getGlobalSumOf(local.cellConnectivityBytes.device);
-      const auto treeBytes                   = getGlobalSumOf(local.treeBytes);
-      const auto solverHostBytes             = getGlobalSumOf(100 + rank);
-      const auto solverDeviceBytes           = getGlobalSumOf(7 + rank);
-      const auto solverCells                 = getGlobalSumOf(8 * (rank + 1));
-      const auto cellDOFs                    = getGlobalSumOf(64 * (rank + 1));
-      const auto smallestLevel               = getGlobalMinimumOf(minimumLevel);
-      const auto largestLevel                = getGlobalMaximumOf(maximumLevel);
-      const auto fewestStationaryRegrids     = getGlobalMinimumOf(stationaryRegrids);
-      const auto distinctRankBoundaryFaces   = rankBoundaryFacesOfAllRanks / 2;
-      const auto globalFaces                 = statistics.getGlobalNumberOfFaces();
-      const auto expectedPercentage          = globalFaces > 0
-        ? 100.0 * static_cast<double>(distinctRankBoundaryFaces) / static_cast<double>(globalFaces)
+      const auto globalNumberOfCells               = getGlobalSumOf(numberOfCells);
+      const auto globalNumberOfRefinedCells        = getGlobalSumOf(local.numberOfRefinedCells);
+      const auto sumOfRankBoundaryFaces            = getGlobalSumOf(numberOfRankBoundaryFaces);
+      const auto sumOfFaces                        = getGlobalSumOf(numberOfFaces);
+      const auto globalNumberOfHangingFaces        = getGlobalSumOf(local.numberOfHangingFaces);
+      const auto minNumberOfRankBoundaryFaces      = getGlobalMinimumOf(numberOfRankBoundaryFaces);
+      const auto maxNumberOfRankBoundaryFaces      = getGlobalMaximumOf(numberOfRankBoundaryFaces);
+      const auto minRankLoad                       = getGlobalMinimumOf(numberOfCells);
+      const auto maxRankLoad                       = getGlobalMaximumOf(numberOfCells);
+      const auto cellConnectivityHostBytes         = getGlobalSumOf(local.cellConnectivityBytes.host);
+      const auto cellConnectivityDeviceBytes       = getGlobalSumOf(local.cellConnectivityBytes.device);
+      const auto treeBytes                         = getGlobalSumOf(local.treeBytes);
+      const auto solverHostBytes                   = getGlobalSumOf(100 + rank);
+      const auto solverDeviceBytes                 = getGlobalSumOf(7 + rank);
+      const auto numberOfSolverCells               = getGlobalSumOf(8 * (rank + 1));
+      const auto numberOfCellDOFs                  = getGlobalSumOf(64 * (rank + 1));
+      const auto globalMinLevel                    = getGlobalMinimumOf(minLevel);
+      const auto globalMaxLevel                    = getGlobalMaximumOf(maxLevel);
+      const auto minNumberOfStationaryRegrids      = getGlobalMinimumOf(numberOfStationaryRegrids);
+      const auto numberOfDistinctRankBoundaryFaces = sumOfRankBoundaryFaces / 2;
+      const auto globalNumberOfFaces               = statistics.getGlobalNumberOfFaces();
+      const auto expectedPercentage                = globalNumberOfFaces > 0
+        ? 100.0 * static_cast<double>(numberOfDistinctRankBoundaryFaces) / static_cast<double>(globalNumberOfFaces)
         : 0.0;
 
       THEN("The view returns the sums, minima and maxima over the ranks and counts a rank boundary face once") {
-        VALIDATE_EQUALS(statistics.getGlobalNumberOfInnerUnrefinedCells(), cellsOfAllRanks);
-        VALIDATE_EQUALS(statistics.getGlobalNumberOfInnerRefinedCells(), refinedCellsOfAllRanks);
-        VALIDATE_EQUALS(rankBoundaryFacesOfAllRanks % 2, std::uint64_t{0});
-        VALIDATE_EQUALS(statistics.getGlobalNumberOfFaces(), facesOfAllRanks - distinctRankBoundaryFaces);
-        VALIDATE_EQUALS(statistics.getGlobalNumberOfHangingFaces(), hangingFacesOfAllRanks);
-        VALIDATE_EQUALS(statistics.getGlobalMinRankBoundaryFaces(), fewestRankBoundaryFaces);
-        VALIDATE_EQUALS(statistics.getGlobalMaxRankBoundaryFaces(), mostRankBoundaryFaces);
-        VALIDATE_EQUALS(statistics.getGlobalMinRankLoad(), smallestRankLoad);
-        VALIDATE_EQUALS(statistics.getGlobalMaxRankLoad(), largestRankLoad);
+        VALIDATE_EQUALS(statistics.getGlobalNumberOfInnerUnrefinedCells(), globalNumberOfCells);
+        VALIDATE_EQUALS(statistics.getGlobalNumberOfInnerRefinedCells(), globalNumberOfRefinedCells);
+        VALIDATE_EQUALS(sumOfRankBoundaryFaces % 2, std::uint64_t{0});
+        VALIDATE_EQUALS(statistics.getGlobalNumberOfFaces(), sumOfFaces - numberOfDistinctRankBoundaryFaces);
+        VALIDATE_EQUALS(statistics.getGlobalNumberOfHangingFaces(), globalNumberOfHangingFaces);
+        VALIDATE_EQUALS(statistics.getGlobalMinNumberOfRankBoundaryFaces(), minNumberOfRankBoundaryFaces);
+        VALIDATE_EQUALS(statistics.getGlobalMaxNumberOfRankBoundaryFaces(), maxNumberOfRankBoundaryFaces);
+        VALIDATE_EQUALS(statistics.getGlobalMinRankLoad(), minRankLoad);
+        VALIDATE_EQUALS(statistics.getGlobalMaxRankLoad(), maxRankLoad);
         VALIDATE_EQUALS(statistics.getGlobalCellConnectivityHostBytes(), cellConnectivityHostBytes);
         VALIDATE_EQUALS(statistics.getGlobalCellConnectivityDeviceBytes(), cellConnectivityDeviceBytes);
         VALIDATE_EQUALS(statistics.getGlobalTreeBytes(), treeBytes);
         VALIDATE_EQUALS(statistics.getGlobalSolverHostBytes(), solverHostBytes);
         VALIDATE_EQUALS(statistics.getGlobalSolverDeviceBytes(), solverDeviceBytes);
-        VALIDATE_EQUALS(statistics.getGlobalNumberOfSolverCells(), solverCells);
-        VALIDATE_EQUALS(statistics.getGlobalNumberOfCellDOFs(), cellDOFs);
-        VALIDATE_EQUALS(static_cast<std::uint64_t>(statistics.getGlobalMinimumLevel()), smallestLevel);
-        VALIDATE_EQUALS(static_cast<std::uint64_t>(statistics.getGlobalMaximumLevel()), largestLevel);
+        VALIDATE_EQUALS(statistics.getGlobalNumberOfSolverCells(), numberOfSolverCells);
+        VALIDATE_EQUALS(statistics.getGlobalNumberOfCellDOFs(), numberOfCellDOFs);
+        VALIDATE_EQUALS(static_cast<std::uint64_t>(statistics.getGlobalMinLevel()), globalMinLevel);
+        VALIDATE_EQUALS(static_cast<std::uint64_t>(statistics.getGlobalMaxLevel()), globalMaxLevel);
         VALIDATE_EQUALS(
           static_cast<std::uint64_t>(statistics.getGlobalNumberOfStationaryRegrids()),
-          fewestStationaryRegrids
+          minNumberOfStationaryRegrids
         );
         VALIDATE_NUMERICAL_EQUALS(statistics.getGlobalRankBoundaryFacePercentage(), expectedPercentage);
         VALIDATE(statistics.getGlobalInterRankBalance() > 0.0 and statistics.getGlobalInterRankBalance() <= 100.0);
@@ -246,7 +244,7 @@ UNIT_TEST("A filled row renders as value, suffix and bracketed detail under its 
     snapshot.entries[GridSnapshot::GridLevels] = {"2 .. 4", "", ""};
     snapshot.entries[GridSnapshot::MemoryFree] = {"4.29 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridSnapshot() writes the snapshot") {
+    WHEN("The console describes the snapshot") {
       const auto lines = exahype2::runner::describeGridSnapshot(snapshot);
 
       THEN("The grid section lists the cells with their detail and the levels, the memory section the free memory") {
@@ -275,7 +273,7 @@ UNIT_TEST("A transition writes an arrow for a changed value and the value alone 
     before.entries[GridSnapshot::MemoryFree]      = {"4.29 GiB", "", " of 15.56 GiB"};
     after.entries[GridSnapshot::MemoryFree]       = {"4.10 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridTransition() writes the transition between the snapshots") {
+    WHEN("The console describes the transition between the snapshots") {
       const auto lines = exahype2::runner::describeGridTransition(before, after);
 
       THEN("Every changed row shows both values with an arrow between them and the levels show their one value") {
@@ -302,7 +300,7 @@ UNIT_TEST("The free memory continues the line of the resident memory below the g
     before.entries[GridSnapshot::MemoryFree]     = {"13.45 GiB", "", " of 15.56 GiB"};
     after.entries[GridSnapshot::MemoryFree]      = {"13.42 GiB", "", " of 15.56 GiB"};
 
-    WHEN("describeGridSnapshot() writes the first snapshot and describeGridTransition() the transition") {
+    WHEN("The console describes the first snapshot and the transition") {
       const auto snapshot   = exahype2::runner::describeGridSnapshot(before);
       const auto transition = exahype2::runner::describeGridTransition(before, after);
 
@@ -336,7 +334,9 @@ UNIT_TEST("A value, a range and a count statistic store their label, their kind 
       const auto range = exahype2::runner::makeRangeStatistic(RangeLabel, Minimum, Maximum);
       const auto count = exahype2::runner::makeCountStatistic(CountLabel, Count);
 
-      THEN("The value and the range store their bounds with the kind Value and the count its number with Count") {
+      THEN(
+        "The value and the range store their bounds as value statistics and the count its number as a count statistic"
+      ) {
         VALIDATE_EQUALS(value.label, std::string("dt"));
         VALIDATE(value.kind == exahype2::runner::SolverStatistic::Kind::Value);
         VALIDATE_NUMERICAL_EQUALS(value.minimum, 2.0);
@@ -351,14 +351,14 @@ UNIT_TEST("A value, a range and a count statistic store their label, their kind 
   }
 }
 
-UNIT_TEST("A solver without an eigenvalue reports the time step size and the mesh width range") {
-  GIVEN("A solver with the fixed rule after the time step one quarter on mesh widths from one half to 1.5") {
+UNIT_TEST("A solver with the fixed rule reports the time step size and the mesh size range") {
+  GIVEN("A solver with the fixed rule after the time step one quarter on mesh sizes from one half to 1.5") {
     const PlainSolver solver;
 
     WHEN("The test makes the statistics of the solver") {
       const auto statistics = exahype2::runner::makeSolverStatistics("Plain", solver, appendNothing);
 
-      THEN("The statistics start with the name of the solver and list the time step size and the mesh width range") {
+      THEN("The statistics start with the name of the solver and list the time step size and the mesh size range") {
         VALIDATE_EQUALS(statistics.first, std::string("Plain"));
         VALIDATE_EQUALS(statistics.second.size(), 2U);
         VALIDATE_EQUALS(statistics.second[0].label, std::string("dt"));
@@ -371,16 +371,16 @@ UNIT_TEST("A solver without an eigenvalue reports the time step size and the mes
   }
 }
 
-UNIT_TEST("A solver with an eigenvalue and a limiter appends the largest eigenvalue and the troubled cells") {
-  GIVEN("A solver with the adaptive rule, the largest eigenvalue seven and a limiter") {
+UNIT_TEST("A solver with the adaptive rule and a limiter appends the maximum eigenvalue and the troubled cells") {
+  GIVEN("A solver with the adaptive rule, the maximum eigenvalue seven and a limiter") {
     exahype2::runner::unittests::LimitedSolver solver;
 
-    WHEN("The test makes the statistics of the solver without troubled cells and with five troubled cells") {
-      const auto calm      = exahype2::runner::makeSolverStatistics("Limited", solver, appendNothing);
-      solver.troubledCells = 5;
-      const auto troubled  = exahype2::runner::makeSolverStatistics("Limited", solver, appendNothing);
+    WHEN("The test makes the statistics of the solver with zero and with five troubled cells") {
+      const auto calm              = exahype2::runner::makeSolverStatistics("Limited", solver, appendNothing);
+      solver.numberOfTroubledCells = 5;
+      const auto troubled          = exahype2::runner::makeSolverStatistics("Limited", solver, appendNothing);
 
-      THEN("Both statistics end with the largest eigenvalue and the troubled cell count, zero included") {
+      THEN("Both statistics end with the maximum eigenvalue and the number of troubled cells, zero included") {
         VALIDATE_EQUALS(calm.second.size(), 4U);
         VALIDATE_EQUALS(calm.second[2].label, std::string("λ_max"));
         VALIDATE_NUMERICAL_EQUALS(calm.second[2].maximum, 7.0);
@@ -394,14 +394,14 @@ UNIT_TEST("A solver with an eigenvalue and a limiter appends the largest eigenva
   }
 }
 
-UNIT_TEST("The statistics of a solver with HasLimiter false skip the troubled cell count of the solver") {
-  GIVEN("A solver with the adaptive rule, HasLimiter false and a troubled cell count") {
+UNIT_TEST("The statistics of a solver that runs unlimited skip the number of troubled cells of the solver") {
+  GIVEN("A solver with the adaptive rule that runs unlimited and offers a number of troubled cells") {
     const exahype2::runner::unittests::UnlimitedSolver solver;
 
     WHEN("The test makes the statistics of the solver") {
       const auto statistics = exahype2::runner::makeSolverStatistics("Unlimited", solver, appendNothing);
 
-      THEN("The statistics end with the largest eigenvalue") {
+      THEN("The statistics end with the maximum eigenvalue") {
         VALIDATE_EQUALS(statistics.second.size(), 3U);
         VALIDATE_EQUALS(statistics.second[2].label, std::string("λ_max"));
       }
@@ -409,11 +409,11 @@ UNIT_TEST("The statistics of a solver with HasLimiter false skip the troubled ce
   }
 }
 
-UNIT_TEST("The additional statistics of a solver follow the mesh width") {
+UNIT_TEST("The additional statistics of a solver follow the mesh size") {
   GIVEN("A solver with the fixed rule") {
     const PlainSolver solver;
 
-    WHEN("The test makes the statistics of the solver with a tracer count of three as additional statistic") {
+    WHEN("The test makes the statistics of the solver with three tracers as additional statistic") {
       const auto statistics = exahype2::runner::makeSolverStatistics(
         "Plain",
         solver,
@@ -422,7 +422,7 @@ UNIT_TEST("The additional statistics of a solver follow the mesh width") {
         }
       );
 
-      THEN("The tracer count follows the time step size and the mesh width") {
+      THEN("The number of tracers follows the time step size and the mesh size") {
         VALIDATE_EQUALS(statistics.second.size(), 3U);
         VALIDATE_EQUALS(statistics.second[2].label, std::string("Tracers"));
         VALIDATE_EQUALS(statistics.second[2].count, 3L);

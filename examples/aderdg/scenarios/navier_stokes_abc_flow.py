@@ -11,9 +11,8 @@ from equations import NavierStokes
 
 
 class NavierStokesABCFlow(Scenario):
-    """
-    The Arnold-Beltrami-Childress flow, the 3D counterpart of the Taylor-Green vortex, described in
-    doi.org/10.1016/j.jcp.2016.05.009.
+    """Sets up the Arnold-Beltrami-Childress flow, the 3D counterpart of the Taylor-Green vortex
+    (https://doi.org/10.1016/j.jcp.2016.05.009).
     """
 
     _dimensions = 3
@@ -34,19 +33,16 @@ class NavierStokesABCFlow(Scenario):
         prandtl_number=0.7,
     )
 
-    def __init__(self):
-        return
-
     def analytical_solution(self):
         return (
             """
     constexpr auto AdiabaticIndex = 1.4;
-    constexpr auto HeatRelease = 0;
+    constexpr auto HeatRelease = 0.0;
     constexpr auto ReferenceViscosity = 0.01;
 
-    const auto meanPressure = 100 / AdiabaticIndex;
+    constexpr auto MeanPressure = 100 / AdiabaticIndex;
     const auto decayFactor = std::exp(-1 * ReferenceViscosity * t);
-    const auto pressure = meanPressure -
+    const auto pressure = MeanPressure -
         (std::sin(x[1]) * std::cos(x[0]) + std::sin(x[0]) * std::cos(x[2]) +
         std::sin(x[2]) * std::cos(x[1])) *
             decayFactor * decayFactor;
@@ -58,7 +54,7 @@ class NavierStokesABCFlow(Scenario):
     solution[Shortcuts::j+2] = (std::sin(x[1]) + std::cos(x[0])) * decayFactor;
 
     const auto* const j = &solution[Shortcuts::j];
-    const auto Z = 0;
+    constexpr auto Z = 0;
     """
             + self._equation.evaluate_energy()
             + """

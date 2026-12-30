@@ -1,31 +1,25 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Writes the linear profile at the nodes of block. setTransferCoordinatesOf() places the nodes.
- */
-template <int Nodes>
+template <int NumberOfNodes>
 INLINE_METHOD void
-exahype2::dg::unittests::fillLinearTransferProfile(double* const values, const int axes, const int block) {
+exahype2::dg::unittests::fillLinearTransferProfile(double* const values, const int numberOfAxes, const int block) {
   ASSERTION(values != nullptr);
-  ASSERTION(axes >= 0 and axes <= DIMENSIONS, axes);
-  for (int node = 0; node < Nodes; node++) {
+  ASSERTION(numberOfAxes >= 0 and numberOfAxes <= DIMENSIONS, numberOfAxes);
+  for (int node = 0; node < NumberOfNodes; node++) {
     double coordinates[DIMENSIONS]{};
-    setTransferCoordinatesOf(coordinates, axes, node, block);
+    setTransferCoordinatesOf(coordinates, numberOfAxes, node, block);
     for (int value = 0; value < TransferSetup::ValuesPerNode; value++) {
-      values[node * TransferSetup::ValuesPerNode + value] = getLinearTransferProfile(coordinates, axes, value);
+      values[node * TransferSetup::ValuesPerNode + value] = getLinearTransferProfile(coordinates, numberOfAxes, value);
     }
   }
 }
 
-/**
- * Writes the constant of every value into every node.
- */
-template <int Nodes>
+template <int NumberOfNodes>
 INLINE_METHOD void
 exahype2::dg::unittests::fillTransferConstant(double* const values) {
   ASSERTION(values != nullptr);
-  for (int node = 0; node < Nodes; node++) {
+  for (int node = 0; node < NumberOfNodes; node++) {
     for (int value = 0; value < TransferSetup::ValuesPerNode; value++) {
       values[node * TransferSetup::ValuesPerNode + value] = getTransferConstantOf(value);
     }

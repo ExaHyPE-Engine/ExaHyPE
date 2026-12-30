@@ -4,26 +4,35 @@
 
 #include <mpi.h>
 
+/**
+ * @namespace tarch::mpi
+ *
+ * Contains the MPI wrappers of the rank, the requests, the collectives, the reduction record and
+ * the communication managers.
+ */
 namespace tarch::mpi {
   void abort(int errorCode);
   [[noreturn]] void endRankWithErrorCodeOfAbort();
   class Rank;
 } // namespace tarch::mpi
 
+/**
+ * Starts and stops MPI and returns the position of this rank among all ranks and on its node.
+ */
 class tarch::mpi::Rank final {
 public:
   static tarch::mpi::Rank& getInstance();
 
-  Rank(const Rank&)            = delete;
-  Rank(Rank&&)                 = delete;
-  Rank& operator=(const Rank&) = delete;
-  Rank& operator=(Rank&&)      = delete;
+  Rank(const Rank& other)            = delete;
+  Rank(Rank&& other)                 = delete;
+  Rank& operator=(const Rank& other) = delete;
+  Rank& operator=(Rank&& other)      = delete;
 
   static int getGlobalMasterRank();
 
-  static int reserveFreeTag(const std::string& fullQualifiedMessageName, const int numberOfTags = 1);
+  static int reserveFreeTag(const std::string& fullQualifiedMessageName, int numberOfTags = 1);
 
-  bool init(int* const argc, char*** const argv);
+  bool init(int* argc, char*** argv);
   void shutdown();
   bool isInitialised() const;
 
@@ -40,7 +49,7 @@ public:
 private:
   static Rank _singleton;
 
-  static int _maximumTagValue;
+  static int _maxTag;
   static int _nextFreeTag;
 
   bool _initIsCalled{false};
@@ -58,5 +67,5 @@ private:
   Rank()  = default;
   ~Rank() = default;
 
-  static bool validateReservedTagsAreSupported();
+  static void validateReservedTagsAreSupported();
 };

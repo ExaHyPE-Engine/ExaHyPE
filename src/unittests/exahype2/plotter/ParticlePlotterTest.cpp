@@ -52,20 +52,20 @@ UNIT_TEST("The ranks together write every particle once as one point with the fi
     particles.insert(cellConnectivity, candidates);
 
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "ParticlePlotterTest").string() + "/";
+      (tarch::testing::getWritableTestDirectory() / "ParticlePlotterTestParticles").string() + "/";
     std::filesystem::create_directories(outputDirectory + "particle/");
-    exahype2::plotter::ParticlePlotter plotter("ParticlePlotterTest");
+    exahype2::plotter::ParticlePlotter plotter("ParticlePlotterTestParticles");
     const std::filesystem::path        vtuPath = std::filesystem::path(outputDirectory) / "particle"
-      / ("ParticlePlotterTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
+      / ("ParticlePlotterTestParticles-0_250000-rank-" + std::to_string(rank) + ".vtu");
 
     WHEN("The plotter writes the particles at the time one quarter and every rank reads its file back") {
       plotter.plot(particles, 0.25, tarch::plotter::Format::VTU, outputDirectory);
-      const int         plottedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
-      const std::string content          = getFileContent(vtuPath);
+      const int         numberOfPlottedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
+      const std::string content                  = getFileContent(vtuPath);
       deleteOutputDirectory(outputDirectory);
 
       THEN("The ranks own every particle and the file contains a point and a cell per particle and every field") {
-        VALIDATE_EQUALS(plottedParticles, NumberOfParticles);
+        VALIDATE_EQUALS(numberOfPlottedParticles, NumberOfParticles);
         VALIDATE(
           content.find("NumberOfPoints=\"" + std::to_string(particles.getSize()) + "\"") != std::string::npos,
           vtuPath.string()

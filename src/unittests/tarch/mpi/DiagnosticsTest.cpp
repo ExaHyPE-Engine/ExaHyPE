@@ -7,7 +7,7 @@
 namespace {
   /**
    * Switches the pending-request table on for one test and restores the previous configuration in
-   * its destructor. Both thresholds lie beyond the run time of the test.
+   * its destructor.
    */
   class ScopedTracking final {
   public:
@@ -17,10 +17,12 @@ namespace {
       diagnostics.setDeadlockTimeout(3600.0);
       diagnostics.setRequestTracking(true);
     }
+
     ScopedTracking(const ScopedTracking& other)            = delete;
     ScopedTracking(ScopedTracking&& other)                 = delete;
     ScopedTracking& operator=(const ScopedTracking& other) = delete;
     ScopedTracking& operator=(ScopedTracking&& other)      = delete;
+
     ~ScopedTracking() {
       auto& diagnostics = tarch::mpi::Diagnostics::getInstance();
       diagnostics.setRequestTracking(_requestTrackingWasEnabled);
@@ -35,8 +37,7 @@ namespace {
   };
 
   /**
-   * Returns a handle other than MPI_REQUEST_NULL. The table keys on the address of the handle and
-   * never passes the handle to MPI.
+   * Fabricates a handle only for the request table, because MPI never created a request for it.
    */
   template <typename Request>
   Request getFabricatedHandle() {
@@ -82,9 +83,9 @@ UNIT_TEST("The table ends empty after two threads register, report and clear the
     partnerThreadRequests.fill(getFabricatedHandle<MPI_Request>());
 
     WHEN("The main thread and a partner thread each register, report and clear their disjoint requests 500 times") {
-      constexpr int Rounds               = 500;
+      constexpr int NumberOfRounds       = 500;
       const auto    exerciseRequestTable = [&diagnostics](const std::array<MPI_Request, RequestsPerThread>& requests) {
-        for (int round = 0; round < Rounds; round++) {
+        for (int round = 0; round < NumberOfRounds; round++) {
           for (const auto& request : requests) {
             diagnostics.registerRequest(&request, "MPI_Irecv", 1, 2, std::source_location::current());
           }

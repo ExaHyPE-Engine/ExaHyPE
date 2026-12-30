@@ -18,12 +18,18 @@
 #include "tarch/accelerator/ompt/Abort.h"
 #endif
 
+/**
+ * @namespace tarch::accelerator
+ *
+ * Contains the interface to the host and the GPU backends with memory pools, buffers and parallel
+ * loops.
+ */
 namespace tarch::accelerator {
 #if not defined(PEANO_WITH_GPU_BACKEND_KOKKOS) and not defined(PEANO_WITH_GPU_BACKEND_CUDA) \
   and not defined(PEANO_WITH_GPU_BACKEND_HIP) and not defined(PEANO_WITH_GPU_BACKEND_SYCL) \
   and not defined(PEANO_WITH_GPU_BACKEND_OMPT)
   TARGET_DECLARE
-  inline GPU_CALLABLE_METHOD void abort(const char* message) {
+  inline GPU_CALLABLE_METHOD void abort(const char* const message) {
     std::fputs(message, stderr);
     std::fflush(stderr);
     std::_Exit(EXIT_FAILURE);
@@ -50,6 +56,10 @@ namespace tarch::accelerator {
 
   void setCurrentDevice(int device);
   int getCurrentDevice();
+
+  /**
+   * Waits for the launched loops, because CUDA and HIP loops return early and MPI would otherwise send old values.
+   */
   void waitForDevice();
 
   void* lockReductionScratch(std::size_t sizeInBytes);
@@ -57,46 +67,46 @@ namespace tarch::accelerator {
   void unlockReductionScratch();
   void releaseReductionScratch();
 
-  inline constexpr int    MaximumHostTasksPerThread = 64;
-  inline constexpr double MinimumSecondsPerHostTask = 50e-6;
+  inline constexpr int    MaxHostTasksPerThread = 64;
+  inline constexpr double MinSecondsPerHostTask = 50e-6;
 
   int getNumberOfHostTasks(int numberOfItems, int numberOfThreads, double secondsPerItem);
   void reportMissingTaskloopSupportOnce();
 } // namespace tarch::accelerator
 
 namespace tarch {
-  template <class T>
+  template <typename T>
   T* allocateMemory(
-    std::size_t           count,
-    tarch::MemoryLocation location,
-    int                   device = tarch::accelerator::getCurrentDevice()
+    const std::size_t           numberOfValues,
+    const tarch::MemoryLocation location,
+    const int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    return reinterpret_cast<T*>(tarch::accelerator::allocateRawData(count * sizeof(T), location, device));
+    return reinterpret_cast<T*>(tarch::accelerator::allocateRawData(numberOfValues * sizeof(T), location, device));
   }
 
-  void freeMemory(void* memoryPtr, tarch::MemoryLocation location, int device = tarch::accelerator::getCurrentDevice());
+  void freeMemory(void* data, tarch::MemoryLocation location, int device = tarch::accelerator::getCurrentDevice());
 
-  template <class To, class From>
+  template <typename To, typename From>
   void copyTo(
-    To*                   to,
-    const From*           from,
-    std::size_t           count,
-    tarch::MemoryLocation location,
-    int                   device = tarch::accelerator::getCurrentDevice()
+    To* const                   to,
+    const From* const           from,
+    const std::size_t           numberOfValues,
+    const tarch::MemoryLocation location,
+    const int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(To) == sizeof(From), "The source and the target of a copy need values of equal size");
-    tarch::accelerator::copyTo(to, from, count * sizeof(To), location, device);
+    static_assert(sizeof(To) == sizeof(From), "Expected source and target values of equal size");
+    tarch::accelerator::copyTo(to, from, numberOfValues * sizeof(To), location, device);
   }
 
-  template <class From, class To>
+  template <typename From, typename To>
   void copyFrom(
-    const From*           from,
-    To*                   to,
-    std::size_t           count,
-    tarch::MemoryLocation location,
-    int                   device = tarch::accelerator::getCurrentDevice()
+    const From* const           from,
+    To* const                   to,
+    const std::size_t           numberOfValues,
+    const tarch::MemoryLocation location,
+    const int                   device = tarch::accelerator::getCurrentDevice()
   ) {
-    static_assert(sizeof(From) == sizeof(To), "The source and the target of a copy need values of equal size");
-    tarch::accelerator::copyFrom(from, to, count * sizeof(From), location, device);
+    static_assert(sizeof(From) == sizeof(To), "Expected source and target values of equal size");
+    tarch::accelerator::copyFrom(from, to, numberOfValues * sizeof(From), location, device);
   }
 } // namespace tarch

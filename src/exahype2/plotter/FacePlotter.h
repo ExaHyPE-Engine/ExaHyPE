@@ -25,7 +25,7 @@ namespace exahype2::plotter {
  */
 class exahype2::plotter::FacePlotter final {
 public:
-  FacePlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields);
+  FacePlotter(std::string fileName, std::vector<exahype2::plotter::DataField> fields);
   FacePlotter(const FacePlotter& other)            = delete;
   FacePlotter(FacePlotter&& other)                 = delete;
   FacePlotter& operator=(const FacePlotter& other) = delete;
@@ -46,7 +46,7 @@ public:
   INLINE_METHOD void plotNodes(
     const peano4::CellConnectivity&                         cellConnectivity,
     const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
-    const double*                                           nodePositions,
+    const double*                                           quadraturePoints,
     double                                                  timeStamp,
     tarch::plotter::Format                                  format,
     const std::string&                                      outputDirectory,
@@ -77,7 +77,7 @@ private:
 
   [[nodiscard]] static std::vector<int> getPlottedFaces(const peano4::CellConnectivity& cellConnectivity);
 
-  std::string                                 _filename;
+  std::string                                 _fileName;
   std::vector<exahype2::plotter::DataField>   _fields;
   std::unique_ptr<tarch::plotter::FileWriter> _fileWriter{};
 };

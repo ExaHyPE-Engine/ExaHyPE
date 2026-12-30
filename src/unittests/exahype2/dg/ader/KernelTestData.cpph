@@ -9,12 +9,12 @@ exahype2::dg::ader::unittests::StubSolver::flux(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int unknown = 0; unknown < KernelTestSetup::NumberOfUnknowns; unknown++) {
-    values[unknown] = KernelTestSetup::FluxSpeed * (1.0 + direction) * state[unknown] + 0.01 * position(0);
+    values[unknown] = KernelTestSetup::FluxSpeed * (1.0 + normal) * state[unknown] + 0.01 * position(0);
   }
 }
 
@@ -26,13 +26,13 @@ exahype2::dg::ader::unittests::StubSolver::flux(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int unknown = 0; unknown < KernelTestSetup::NumberOfUnknowns; unknown++) {
-    values[unknown] = KernelTestSetup::FluxSpeed * (1.0 + direction) * state[unknown] + 0.01 * position(0)
-      + KernelTestSetup::DiffusionSpeed * stateGradients[direction][unknown];
+    values[unknown] = KernelTestSetup::FluxSpeed * (1.0 + normal) * state[unknown] + 0.01 * position(0)
+      + KernelTestSetup::DiffusionSpeed * stateGradients[normal][unknown];
   }
 }
 
@@ -44,13 +44,12 @@ exahype2::dg::ader::unittests::StubSolver::nonconservativeProduct(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int unknown = 0; unknown < KernelTestSetup::NumberOfUnknowns; unknown++) {
-    values[unknown] =
-      KernelTestSetup::ProductSpeed * (1.0 + direction) * stateGradient[unknown] + 0.01 * state[unknown];
+    values[unknown] = KernelTestSetup::ProductSpeed * (1.0 + normal) * stateGradient[unknown] + 0.01 * state[unknown];
   }
 }
 
@@ -96,12 +95,12 @@ exahype2::dg::ader::unittests::StubSolver::multiplyMaterialParameterMatrix(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int unknown = 0; unknown < KernelTestSetup::NumberOfUnknowns; unknown++) {
-    values[unknown] *= 1.0 + 0.25 * state[0] + 0.125 * direction;
+    values[unknown] *= 1.0 + 0.25 * state[0] + 0.125 * normal;
   }
 }
 

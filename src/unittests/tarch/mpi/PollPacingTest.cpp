@@ -55,10 +55,10 @@ UNIT_TEST("The gap between two turns stops growing at one poll more than the lar
     constexpr int NumberOfPolls = 100000;
 
     WHEN("The test polls a new pacing one hundred thousand times and takes the largest gap between two turns") {
-      const auto turns      = getTurns(NumberOfPolls);
-      int        largestGap = 0;
+      const auto turns  = getTurns(NumberOfPolls);
+      int        maxGap = 0;
       for (std::size_t turn = 1; turn < turns.size(); turn++) {
-        largestGap = std::max(largestGap, turns[turn] - turns[turn - 1]);
+        maxGap = std::max(maxGap, turns[turn] - turns[turn - 1]);
       }
 
       THEN("More than 20 and fewer than 200 turns ascend and the largest gap is 1025 polls") {
@@ -67,7 +67,7 @@ UNIT_TEST("The gap between two turns stops growing at one poll more than the lar
         for (std::size_t turn = 1; turn < turns.size(); turn++) {
           VALIDATE(turns[turn] > turns[turn - 1], turn);
         }
-        VALIDATE_EQUALS(largestGap, 1025);
+        VALIDATE_EQUALS(maxGap, 1025);
       }
     }
   }

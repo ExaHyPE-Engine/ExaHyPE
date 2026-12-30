@@ -2,17 +2,14 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 #include "exahype2/TimeStepping.h"
-#include "exahype2/terms/PostprocessUpdatedPatch.h"
+#include "exahype2/terms/PostprocessUpdatedCell.h"
 #include "peano4/Constants.h"
 #include "tarch/accelerator/ParallelReduce.h"
 #include "tarch/accelerator/Range.h"
 #include "tarch/accelerator/Reducer.h"
 
 TARGET_DECLARE
-/**
- * Returns the mask whose bit f is set when face f of the cell lies on the domain boundary.
- */
-INLINE_METHOD GPU_CALLABLE_METHOD int
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
 exahype2::fv::getBoundaryFaceMask(const peano4::CellConnectivity& cellConnectivity, const int cell) {
   int mask = 0;
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
@@ -31,12 +28,13 @@ exahype2::fv::ApplyBoundaryConditions<Derived, StoragePrecision, ComputePrecisio
   const int lowerCell = cellConnectivity.getFaceCell(face, 0);
   const int slot      = lowerCell >= 0 ? lowerCell : cellConnectivity.getFaceCell(face, 1);
   const int normal    = cellConnectivity.getFaceNormal(face);
-  // The face is the upper face of the cell on its lower side.
+  // Treats the face as the upper face of a cell on its lower side, because the boundary conditions fill the half
+  // outside that cell.
   const int faceNumber = lowerCell >= 0 ? normal + DIMENSIONS : normal;
   Kernel::applyBoundaryConditions(
     halo.getChunk(face),
     cellConnectivity.getCellCentre(slot),
-    cellConnectivity.getCellWidth(slot),
+    cellConnectivity.getCellSize(slot),
     timeStamp,
     faceNumber,
     entry % Kernel::VolumesPerLayer,
@@ -95,12 +93,6 @@ exahype2::fv::ProjectPatchesOntoFaces<Derived, StoragePrecision, ComputePrecisio
   Kernel::projectOntoFacesInTeam(team, solution.getChunk(slot), faces);
 }
 
-/**
- * Advances the patch of one cell in place and reduces the wave speeds of the update and of the
- * updated volumes into the accumulator. On the host one thread sweeps the patch. On a device the
- * team updates the volumes in rounds of one volume per thread and runs the patch postprocessing
- * of Derived before it reads the wave speeds of the updated volumes.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>::operator()(
@@ -113,26 +105,21 @@ exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>::operat
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
     faces[faceNumber] = halo.getChunk(cellConnectivity.getCellFace(slot, faceNumber));
   }
-  StoragePrecision* const                     patch         = solution.getChunk(slot);
-  const tarch::la::Vector<DIMENSIONS, double> cellCentre    = cellConnectivity.getCellCentre(slot);
-  const tarch::la::Vector<DIMENSIONS, double> cellSize      = cellConnectivity.getCellWidth(slot);
-  const int                                   boundaryFaces = exahype2::fv::getBoundaryFaceMask(cellConnectivity, slot);
-  const double                                stepStart     = timeStamp;
-  const double                                stepSize      = timeStepSize;
+  StoragePrecision* const                     patch      = solution.getChunk(slot);
+  const tarch::la::Vector<DIMENSIONS, double> cellCentre = cellConnectivity.getCellCentre(slot);
+  const tarch::la::Vector<DIMENSIONS, double> cellSize   = cellConnectivity.getCellSize(slot);
+  const int    boundaryFaceMask                          = exahype2::fv::getBoundaryFaceMask(cellConnectivity, slot);
+  const double stepStart                                 = timeStamp;
+  const double stepSize                                  = timeStepSize;
 
   const double partial =
-    Kernel::updateInTeam(team, patch, faces, cellCentre, cellSize, stepStart, stepSize, boundaryFaces, parameters);
+    Kernel::updateInTeam(team, patch, faces, cellCentre, cellSize, stepStart, stepSize, boundaryFaceMask, parameters);
   COMPILE_IF_ON_HOST(accumulator = exahype2::MaxEigenvalueReduction::combine(accumulator, partial);)
   COMPILE_IF_ON_DEVICE(
     reduceWaveSpeedsWithThreadsOfTeam(team, partial, patch, cellCentre, cellSize, stepStart, stepSize, accumulator);
   )
 }
 
-/**
- * Reduces partial over team into accumulator. One thread then runs the patch postprocessing of
- * Derived on patch if Derived defines one. The team then reduces the wave speeds of the
- * postprocessed volumes into accumulator.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>::reduceWaveSpeedsWithThreadsOfTeam(
@@ -148,10 +135,10 @@ exahype2::fv::UpdatePatches<Derived, StoragePrecision, ComputePrecision>::reduce
   const typename Derived::RuntimeParameters&                         runtimeParameters = parameters;
   const tarch::accelerator::Custom<exahype2::MaxEigenvalueReduction> reducer{accumulator};
   tarch::accelerator::reduceOverTeam(team, partial, reducer);
-  if constexpr (exahype2::terms::HasPostprocessUpdatedPatch<Derived, StoragePrecision>) {
+  if constexpr (exahype2::terms::HasPostprocessUpdatedCell<Derived, StoragePrecision>) {
     tarch::accelerator::teamBarrier(team);
     tarch::accelerator::parallelFor(team, tarch::accelerator::Range(1), [=]([[maybe_unused]] const int single) {
-      Kernel::postprocessUpdatedPatch(patch, cellCentre, cellSize, stepStart, stepSize, runtimeParameters);
+      Kernel::postprocessUpdatedCell(patch, cellCentre, cellSize, stepStart, stepSize, runtimeParameters);
     });
     tarch::accelerator::teamBarrier(team);
     tarch::accelerator::parallelReduce(
@@ -188,7 +175,7 @@ exahype2::fv::MeasurePatchEigenvalues<Derived, StoragePrecision, ComputePrecisio
     Kernel::reduceMaxEigenvalue(
       solution.getChunk(slot),
       cellConnectivity.getCellCentre(slot),
-      cellConnectivity.getCellWidth(slot),
+      cellConnectivity.getCellSize(slot),
       timeStamp,
       parameters
     )
@@ -202,7 +189,7 @@ exahype2::fv::MeasurePatchErrors<Derived, StoragePrecision, ComputePrecision>::o
   Kernel::measureErrors(
     solution.getChunk(slot),
     cellConnectivity.getCellCentre(slot),
-    cellConnectivity.getCellWidth(slot),
+    cellConnectivity.getCellSize(slot),
     timeStamp,
     timeStepSize,
     errorsPerCell + static_cast<std::ptrdiff_t>(entry) * NumberOfNorms,

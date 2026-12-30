@@ -5,25 +5,19 @@
 #include "tarch/accelerator/ParallelFor.h"
 #include "tarch/accelerator/Range.h"
 
-INLINE_METHOD bool
+INLINE_METHOD constexpr bool
 exahype2::containsIntermediateFace(
   const peano4::CellConnectivity& cellConnectivity,
   const peano4::Adjacency         adjacency,
   const int                       level
 ) {
-  ASSERTION(level >= 0 and level <= cellConnectivity.getMaximumLevel(), level, cellConnectivity.getMaximumLevel());
+  ASSERTION(level >= 0 and level <= cellConnectivity.getMaxLevel(), level, cellConnectivity.getMaxLevel());
   const auto intermediateFaces = cellConnectivity.getFaces(adjacency, peano4::FaceKind::Intermediate);
   return std::any_of(intermediateFaces.begin(), intermediateFaces.end(), [&cellConnectivity, level](const int face) {
     return cellConnectivity.getFaceLevel(face) == level;
   });
 }
 
-/**
- * Runs operation on the level jumps of the given adjacency in one dispatch per run of levels from
- * the coarsest run down. A level with an intermediate face is the coarsest level of its run. The
- * level jumps of such a level read the intermediate faces that the level jumps one level coarser
- * write.
- */
 template <typename Operation>
 INLINE_METHOD void
 exahype2::interpolateCoarseFaces(
@@ -31,10 +25,11 @@ exahype2::interpolateCoarseFaces(
   const peano4::Adjacency         adjacency,
   const Operation&                operation
 ) {
-  const int maximumLevel = cellConnectivity.getMaximumLevel();
-  int       firstLevel   = 0;
-  for (int level = 1; level <= maximumLevel + 1; level++) {
-    if (level <= maximumLevel and not exahype2::containsIntermediateFace(cellConnectivity, adjacency, level)) {
+  const int maxLevel   = cellConnectivity.getMaxLevel();
+  int       firstLevel = 0;
+  // Runs from the coarsest level down, because finer level jumps read the intermediate faces that coarser ones write.
+  for (int level = 1; level <= maxLevel + 1; level++) {
+    if (level <= maxLevel and not exahype2::containsIntermediateFace(cellConnectivity, adjacency, level)) {
       continue;
     }
     ASSERTION(firstLevel < level, firstLevel, level);
@@ -49,11 +44,6 @@ exahype2::interpolateCoarseFaces(
   }
 }
 
-/**
- * Runs operation on the level jumps of the given adjacency in one dispatch per run of levels from
- * the finest run up. A level with an intermediate face is the coarsest level of its run. The level
- * jumps one level coarser read the intermediate faces that the level jumps of such a level write.
- */
 template <typename Operation>
 INLINE_METHOD void
 exahype2::restrictFineFaces(
@@ -61,7 +51,8 @@ exahype2::restrictFineFaces(
   const peano4::Adjacency         adjacency,
   const Operation&                operation
 ) {
-  int lastLevel = cellConnectivity.getMaximumLevel();
+  int lastLevel = cellConnectivity.getMaxLevel();
+  // Runs from the finest level up, because coarser level jumps read the intermediate faces that finer ones write.
   for (int level = lastLevel; level >= 0; level--) {
     if (level > 0 and not exahype2::containsIntermediateFace(cellConnectivity, adjacency, level)) {
       continue;
@@ -79,9 +70,7 @@ exahype2::restrictFineFaces(
 }
 
 /**
- * Runs operation on every level jump of cellConnectivity, one adjacency after the other. The faces
- * that the level jumps of one adjacency read differ from the faces that the level jumps of the
- * other adjacency write.
+ * Visits the level jumps one adjacency after the other, so two concurrent visits never share a face.
  */
 template <typename Operation>
 INLINE_METHOD void

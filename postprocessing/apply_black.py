@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -42,13 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
 def black_command(
     executable: str, check: bool, jobs: int, files: list[str]
 ) -> list[str]:
-    """Returns the black call that formats the files or shows its changes."""
     mode = ["--check", "--diff"] if check else ["--quiet"]
     return [executable, *mode, "--workers", str(jobs), *files]
 
 
 def black_diffs(output: str) -> dict[str, list[str]]:
-    """Returns the unified diffs that black --diff prints, by file."""
     diffs = {}
     lines = output.splitlines(keepends=True)
     path = None
@@ -66,13 +63,16 @@ def black_diffs(output: str) -> dict[str, list[str]]:
 
 
 def formatting_finding(path: str, diff: list[str], root: str) -> Finding:
-    """Returns the finding of a file that black would change."""
     style = "the style of black"
     if len(diff) < 3:
-        return Finding(path, 0, f"The formatting of the file differs from {style}")
+        return Finding(
+            path, 0, f"Detected a file whose formatting differs from {style}"
+        )
     relative = os.path.relpath(path, root)
     diff = [f"--- {relative}\n", f"+++ {relative} after black\n", *diff[2:]]
-    message = f"The formatting of this line differs from {style}\n{diff_excerpt(diff)}"
+    message = (
+        f"Detected a line whose formatting differs from {style}\n{diff_excerpt(diff)}"
+    )
     return Finding(path, first_changed_line(diff), message)
 
 
@@ -93,8 +93,7 @@ def main() -> None:
     for match in WOULD_REFORMAT.finditer(result.stderr):
         path = match.group("path")
         findings.append(formatting_finding(path, diffs.get(path, []), root))
-    # Black also exits with status one when it crashes. A check counts as a finding only with listed
-    # files.
+    # Treating every exit status one as a finding would hide a crash of black.
     if result.returncode != 0 and not (
         args.check and result.returncode == 1 and findings
     ):
@@ -105,9 +104,12 @@ def main() -> None:
         if findings:
             print(f"Run {FIX_COMMAND} to apply the formatting")
         sys.exit(status)
-    formatted = sum(old != new for old, new in zip(before, file_digests(files)))
-    total = counted(len(files), "Python file")
-    print(f"Formatted {formatted} of {total}")
+    number_of_changed_files = sum(
+        old != new for old, new in zip(before, file_digests(files))
+    )
+    print(
+        f"Formatted {number_of_changed_files} of {counted(len(files), 'Python file')}"
+    )
 
 
 if __name__ == "__main__":

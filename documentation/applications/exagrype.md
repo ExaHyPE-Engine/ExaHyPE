@@ -16,9 +16,16 @@ python3 gauge_wave.py --solver rkdg --degrees-of-freedom 4 --grid-levels 2
 | `--degrees-of-freedom` | Nodes per axis of a cell, or volumes per axis of a patch with `fv`, 9 by default |
 | `-l`, `--grid-levels` | The level of a regular grid |
 | `-lmin`, `--min-grid-levels`, `-lmax`, `--max-grid-levels` | The coarsest and the finest level |
-| `-et`, `--end-time` | The terminal time, 0.5 by default |
+| `-et`, `--end-time` | The end time, 0.5 by default |
 
 Select the build of the libraries with the environment variable `PEANO_BUILD_DIR`.
+
+The gauge wave is empty, flat space in coordinates that oscillate along the x-axis. Its exact solution is
+known at every time:
+
+$$
+ds^2 = -H \, dt^2 + H \, dx^2 + dy^2 + dz^2, \qquad H = 1 - 0.1 \sin(2 \pi (x - t))
+$$
 
 ## Unknowns
 
@@ -61,7 +68,7 @@ The entries are:
   $(xx,xy,xz,yx,yy,yz,zx,zy,zz)$.
 - `grad_gamma_tilde`: Half the first derivatives of the conformal metric,
   $D_{kij} = \tfrac{1}{2} \partial_k \tilde{\gamma}_{ij}$, grouped by
-  derivative direction:
+  the axis of the derivative:
   $x:(xx,xy,xz,yy,yz,zz)$,
   $y:(xx,xy,xz,yy,yz,zz)$,
   $z:(xx,xy,xz,yy,yz,zz)$.

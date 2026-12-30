@@ -1,9 +1,10 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the Godunov scheme and the MUSCL-Hancock scheme with its slope limiters."""
 
 
 class Limiter:
-    """The slope-limiter policy types of the MUSCL-Hancock scheme."""
+    """Lists the slope limiters of the MUSCL-Hancock scheme."""
 
     superbee = "::exahype2::fv::limiter::Superbee"
     minmod = "::exahype2::fv::limiter::Minmod"
@@ -14,29 +15,38 @@ class Limiter:
 
 
 class SubcellScheme:
-    """The C++ description of one finite-volume scheme on a patch or a subgrid."""
+    """Describes one finite-volume scheme on a patch or a subgrid."""
 
     def __init__(
         self,
         reconstruction,
         time_stepping,
-        halo_width,
+        halo_size,
         fallback_reconstruction=None,
         includes=None,
     ):
         if not reconstruction:
-            raise ValueError("A subcell scheme needs a reconstruction policy type")
+            raise ValueError(
+                f"Terminated because the reconstruction of the subcell scheme is {reconstruction!r}. "
+                "Pass a reconstruction"
+            )
         if not time_stepping:
-            raise ValueError("A subcell scheme needs a time-stepping policy type")
+            raise ValueError(
+                f"Terminated because the time integration of the subcell scheme is {time_stepping!r}. "
+                "Pass a time integration"
+            )
         if (
-            isinstance(halo_width, bool)
-            or not isinstance(halo_width, int)
-            or halo_width < 1
+            isinstance(halo_size, bool)
+            or not isinstance(halo_size, int)
+            or halo_size < 1
         ):
-            raise ValueError("A subcell scheme needs a positive integer halo width")
+            raise ValueError(
+                f"Terminated because the halo size of the subcell scheme is {halo_size!r}. "
+                "Pass a positive integer"
+            )
         self._reconstruction = reconstruction
         self._time_stepping = time_stepping
-        self._halo_width = halo_width
+        self._halo_size = halo_size
         self._fallback_reconstruction = fallback_reconstruction
         self._includes = includes or ["exahype2/fv/FiniteVolumeScheme.h"]
 
@@ -49,8 +59,8 @@ class SubcellScheme:
         return self._time_stepping
 
     @property
-    def halo_width(self):
-        return self._halo_width
+    def halo_size(self):
+        return self._halo_size
 
     @property
     def fallback_reconstruction(self):
@@ -62,15 +72,15 @@ class SubcellScheme:
 
 
 class Godunov:
-    """First-order Godunov: Constant reconstruction with one halo volume."""
+    """Selects the first-order Godunov scheme: Constant reconstruction with one halo volume."""
 
-    halo_width = 1
+    halo_size = 1
 
     def subcell_scheme(self):
         return SubcellScheme(
             reconstruction="::exahype2::fv::reconstruction::Constant",
             time_stepping="::exahype2::fv::timestepping::SingleStep",
-            halo_width=self.halo_width,
+            halo_size=self.halo_size,
             includes=[
                 "exahype2/fv/FiniteVolumeScheme.h",
                 "exahype2/fv/reconstruction/Constant.h",
@@ -83,19 +93,17 @@ class Godunov:
 
 
 class MUSCLHancock:
-    """Second-order MUSCL-Hancock: Limited linear reconstruction with two halo volumes.
-
-    ``limiter`` is a policy type of :class:`Limiter`; a solver that sets the
-    ``limited_difference`` term limits with its own function, and the policy stays unused.
+    """Selects the second-order MUSCL-Hancock scheme: Limited linear reconstruction with two halo
+    volumes.
     """
 
-    halo_width = 2
+    halo_size = 2
 
     def __init__(self, limiter=Limiter.minmod):
         if not isinstance(limiter, str) or not limiter.startswith("::"):
             raise ValueError(
-                "The MUSCL-Hancock scheme expects a limiter of exahype2.fv.Limiter. A C++ "
-                "limiter body belongs into the limited_difference PDE term"
+                f"Terminated because the limiter of the MUSCL-Hancock scheme is {limiter!r}. "
+                "Choose a predefined limiter or pass your own limiter as the limited difference term"
             )
         self.limiter = limiter
 
@@ -105,7 +113,7 @@ class MUSCLHancock:
             + self.limiter
             + ">",
             time_stepping="::exahype2::fv::timestepping::SingleStep",
-            halo_width=self.halo_width,
+            halo_size=self.halo_size,
             fallback_reconstruction=(
                 "::exahype2::fv::reconstruction::LimitedLinear<::exahype2::fv::limiter::Zero>"
             ),
@@ -118,4 +126,4 @@ class MUSCLHancock:
         )
 
     def __repr__(self):
-        return "MUSCLHancock(limiter={})".format(self.limiter)
+        return f"MUSCLHancock(limiter={self.limiter})"

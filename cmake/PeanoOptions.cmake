@@ -6,7 +6,7 @@ include_guard(GLOBAL)
 option(PEANO_WITH_FPE "Build with floating-point exception traps" OFF)
 option(PEANO_WITH_HDF5 "Build with HDF5 support" ON)
 option(PEANO_WITH_NETCDF "Build with NetCDF support" ON)
-option(PEANO_WITH_ZLIB "Build with ZLIB compression support" ON)
+option(PEANO_WITH_ZLIB "Build with zlib compression support" ON)
 
 if(PEANO_WITH_FPE
    AND NOT MSVC
@@ -15,7 +15,7 @@ if(PEANO_WITH_FPE
   set(PEANO_WITH_FPE OFF CACHE BOOL "Build with floating-point exception traps" FORCE)
 endif()
 
-set(PEANO_WITH_SANITIZER "none" CACHE STRING "Runtime sanitizer: none, address, undefined, address+undefined or thread")
+set(PEANO_WITH_SANITIZER "none" CACHE STRING "Runtime sanitiser: none, address, undefined, address+undefined or thread")
 set_property(CACHE PEANO_WITH_SANITIZER PROPERTY STRINGS none address undefined address+undefined thread)
 
 set(SUPPORTED_ACCELERATOR_ARCHITECTURES
@@ -58,12 +58,11 @@ function(peano_create_options_target)
   install(TARGETS PeanoOptions EXPORT ${PROJECT_NAME}Targets)
 
   target_compile_definitions(PeanoOptions INTERFACE
-    # Source-level spelling of the compiler's restrict qualifier. Hiding the
-    # qualifier behind this macro lets clang-format align declarations.
+    # Defines the macro for the restrict qualifier of the compiler, because clang-format aligns declarations with a macro and leaves the qualifier itself unaligned.
     $<$<COMPILE_LANGUAGE:C,CXX,CUDA,HIP>:NOALIAS=__restrict__>
   )
   if(WIN32)
-    # The C runtime of Windows defines M_PI and the other constants of math.h only with this macro.
+    # Defines this macro because the C runtime of Windows provides M_PI and the other constants of math.h only with it.
     target_compile_definitions(PeanoOptions INTERFACE _USE_MATH_DEFINES)
   endif()
 
@@ -93,7 +92,10 @@ macro(peano_resolve_gpu_backend)
     elseif(PEANO_WITH_GPU_VENDOR STREQUAL "intel")
       set(_peano_gpu_backend "sycl")
     else()
-      message(FATAL_ERROR "PEANO_WITH_GPU_BACKEND=native requires PEANO_WITH_GPU_ARCH to be set (sm_*, gfx* or spir64)")
+      message(FATAL_ERROR
+        "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
+        "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
+      )
     endif()
   elseif(PEANO_WITH_GPU_BACKEND STREQUAL "kokkos")
     set(_peano_gpu_backend "kokkos")
@@ -102,10 +104,13 @@ macro(peano_resolve_gpu_backend)
   elseif(PEANO_WITH_GPU_BACKEND STREQUAL "ompt")
     set(_peano_gpu_backend "ompt")
   else()
-    message(FATAL_ERROR "Invalid PEANO_WITH_GPU_BACKEND='${PEANO_WITH_GPU_BACKEND}'. Expected none, native, kokkos, acpp or ompt")
+    message(FATAL_ERROR
+      "Cannot select the GPU backend PEANO_WITH_GPU_BACKEND='${PEANO_WITH_GPU_BACKEND}'. "
+      "Set PEANO_WITH_GPU_BACKEND to none, native, kokkos, acpp or ompt"
+    )
   endif()
 
   if(_peano_gpu_backend STREQUAL "no" AND PEANO_WITH_GPU_ARCH AND NOT PEANO_WITH_GPU_ARCH STREQUAL "none")
-    message(WARNING "PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' is set but PEANO_WITH_GPU_BACKEND is 'none'; the GPU architecture is ignored")
+    message(WARNING "Ignoring PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' because PEANO_WITH_GPU_BACKEND is 'none'")
   endif()
 endmacro()

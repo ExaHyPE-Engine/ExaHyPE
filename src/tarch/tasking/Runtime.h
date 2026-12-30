@@ -10,9 +10,6 @@ namespace tarch::tasking {
   std::string printUnmaskedThreads();
 } // namespace tarch::tasking
 
-/**
- * Stores the thread count of the process. init() fixes it for every caller.
- */
 class tarch::tasking::Runtime final {
 public:
   Runtime(const Runtime& other)            = delete;
@@ -24,7 +21,6 @@ public:
   static tarch::tasking::Runtime& getInstance();
 
   bool init();
-  void shutdown();
   bool isInitialised() const;
   int getNumberOfThreads() const;
   int getCoreNumber() const;

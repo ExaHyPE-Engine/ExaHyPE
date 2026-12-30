@@ -10,11 +10,12 @@ namespace {
   constexpr double NumericalZero{1e-10};
 
   /**
-   * A rank without a fault adds this value to the minimum reduction of the fault bits.
+   * Marks a rank with a physical eigenvalue by the largest bits, so the minimum reduction of the fault bits returns
+   * the bits of a rank with a fault.
    */
   constexpr std::uint64_t NoFaultBits = std::numeric_limits<std::uint64_t>::max();
 
-  constexpr int SignificantDigitsOfMessages{6};
+  constexpr int NumberOfSignificantDigits{6};
 
   constexpr const char* Remedy{" Check the PDE terms, the initial condition and the boundary conditions"};
 
@@ -24,7 +25,7 @@ namespace {
 
   [[nodiscard]] std::string formatValue(const double value) {
     std::ostringstream text;
-    text << std::setprecision(SignificantDigitsOfMessages) << value;
+    text << std::setprecision(NumberOfSignificantDigits) << value;
     return text.str();
   }
 
@@ -59,10 +60,10 @@ exahype2::TimeStepping::TimeStepping(const Rule rule, const double factor, const
 
 void
 exahype2::TimeStepping::setLimits(const exahype2::Limits& limits) {
-  ASSERTION(limits.terminalTime >= 0.0, limits.terminalTime);
-  ASSERTION(limits.minAdmissiblePatchSize >= 0.0, limits.minAdmissiblePatchSize);
-  ASSERTION(limits.maxAdmissiblePatchSize > 0.0, limits.maxAdmissiblePatchSize);
-  ASSERTION(limits.maxAdmissibleMeshWidth > 0.0, limits.maxAdmissibleMeshWidth);
+  ASSERTION(limits.endTime >= 0.0, limits.endTime);
+  ASSERTION(limits.minAdmissibleCellSize >= 0.0, limits.minAdmissibleCellSize);
+  ASSERTION(limits.maxAdmissibleCellSize > 0.0, limits.maxAdmissibleCellSize);
+  ASSERTION(limits.maxAdmissibleMeshSize > 0.0, limits.maxAdmissibleMeshSize);
   _limits = limits;
 }
 
@@ -84,33 +85,25 @@ exahype2::TimeStepping::raiseMaxEigenvalue(const double eigenvalue) {
 
 void
 exahype2::TimeStepping::raiseMaxScaledEigenvalue(const double eigenvalue) {
-  raiseMaximum(_maxScaledEigenvalueOfThisStep, eigenvalue, _timeStamp, "maximum eigenvalue per cell width");
+  raiseMaximum(_maxScaledEigenvalueOfThisStep, eigenvalue, _timeStamp, "maximum eigenvalue per cell size");
   _maxEigenvaluesRaised = true;
 }
 
-/**
- * Stores the mesh width extrema of the cells of this rank. readValuesFromGlobalReduction() reads
- * their extrema over all ranks.
- */
 void
-exahype2::TimeStepping::setLocalMeshWidths(const double localMinimum, const double localMaximum) {
-  ASSERTION(localMinimum > 0.0, localMinimum);
-  ASSERTION(localMaximum >= 0.0, localMaximum);
-  _localMinMeshWidth  = localMinimum;
-  _localMaxMeshWidth  = localMaximum;
-  _localMeshWidthsSet = true;
+exahype2::TimeStepping::setLocalMeshSizes(const double localMinMeshSize, const double localMaxMeshSize) {
+  ASSERTION(localMinMeshSize > 0.0, localMinMeshSize);
+  ASSERTION(localMaxMeshSize >= 0.0, localMaxMeshSize);
+  _localMinMeshSize  = localMinMeshSize;
+  _localMaxMeshSize  = localMaxMeshSize;
+  _localMeshSizesSet = true;
 }
 
-/**
- * Adds the mesh widths and the eigenvalue maxima of this rank to record. A negative or non-finite
- * maximum also adds its bit pattern to a minimum. Every rank then reads the same fault.
- */
 void
 exahype2::TimeStepping::addLocalValuesToGlobalReduction(tarch::mpi::ReductionRecord& record) {
   const bool eigenvalueIsPhysical = exahype2::MaxEigenvalueReduction::isPhysicalValue(_maxEigenvalueOfThisStep);
   const bool scaledEigenvalueIsPhysical =
     exahype2::MaxEigenvalueReduction::isPhysicalValue(_maxScaledEigenvalueOfThisStep);
-  const std::array<std::uint64_t, 2> flags{_maxEigenvaluesRaised ? 1U : 0U, _localMeshWidthsSet ? 1U : 0U};
+  const std::array<std::uint64_t, 2> flags{_maxEigenvaluesRaised ? 1U : 0U, _localMeshSizesSet ? 1U : 0U};
   const std::array<std::uint64_t, 4> faults{
     eigenvalueIsPhysical ? 1U : 0U,
     eigenvalueIsPhysical ? NoFaultBits : std::bit_cast<std::uint64_t>(_maxEigenvalueOfThisStep),
@@ -118,30 +111,25 @@ exahype2::TimeStepping::addLocalValuesToGlobalReduction(tarch::mpi::ReductionRec
     scaledEigenvalueIsPhysical ? NoFaultBits : std::bit_cast<std::uint64_t>(_maxScaledEigenvalueOfThisStep)
   };
   _firstFlagSlot           = record.addMaxima(flags);
-  _minMeshWidthSlot        = record.addMinimumOfDouble(_localMinMeshWidth);
-  _maxMeshWidthSlot        = record.addMaximumOfDouble(_localMaxMeshWidth);
+  _minMeshSizeSlot         = record.addMinimumOfDouble(_localMinMeshSize);
+  _maxMeshSizeSlot         = record.addMaximumOfDouble(_localMaxMeshSize);
   _maxEigenvalueSlot       = record.addMaximumOfDouble(_maxEigenvalueOfThisStep);
   _maxScaledEigenvalueSlot = record.addMaximumOfDouble(_maxScaledEigenvalueOfThisStep);
   _firstFaultSlot          = record.addMinima(faults);
 }
 
-/**
- * Reads the mesh widths and the eigenvalue maxima of all ranks from record after its allreduce.
- * Each set of values changes only if some rank set it since its previous
- * addLocalValuesToGlobalReduction(). A fault of one rank overwrites the maximum on every rank.
- */
 void
 exahype2::TimeStepping::readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record) {
   _hasNewMaxEigenvalues = record.getMaximum(_firstFlagSlot) != 0U;
-  _hasNewMeshWidths     = record.getMaximum(_firstFlagSlot + 1) != 0U;
+  _hasNewMeshSizes      = record.getMaximum(_firstFlagSlot + 1) != 0U;
   _maxEigenvaluesRaised = false;
-  _localMeshWidthsSet   = false;
+  _localMeshSizesSet    = false;
 
-  if (_hasNewMeshWidths) {
-    _minMeshWidth = record.getMinimumOfDouble(_minMeshWidthSlot);
-    _maxMeshWidth = record.getMaximumOfDouble(_maxMeshWidthSlot);
-    ASSERTION(std::isfinite(_minMeshWidth) and _minMeshWidth > 0.0, _minMeshWidth, _maxMeshWidth);
-    ASSERTION(_maxMeshWidth >= _minMeshWidth, _minMeshWidth, _maxMeshWidth);
+  if (_hasNewMeshSizes) {
+    _minMeshSize = record.getMinimumOfDouble(_minMeshSizeSlot);
+    _maxMeshSize = record.getMaximumOfDouble(_maxMeshSizeSlot);
+    ASSERTION(std::isfinite(_minMeshSize) and _minMeshSize > 0.0, _minMeshSize, _maxMeshSize);
+    ASSERTION(_maxMeshSize >= _minMeshSize, _minMeshSize, _maxMeshSize);
   }
   if (not _hasNewMaxEigenvalues) {
     return;
@@ -158,7 +146,7 @@ exahype2::TimeStepping::readValuesFromGlobalReduction(const tarch::mpi::Reductio
   reportNonPositiveEigenvalue(_maxEigenvalueOfThisStep, _timeStamp, "maximum eigenvalue");
   _maxEigenvalue = _maxEigenvalueOfThisStep;
   if (_stability == Stability::ScaledEigenvalue) {
-    reportNonPositiveEigenvalue(_maxScaledEigenvalueOfThisStep, _timeStamp, "maximum eigenvalue per cell width");
+    reportNonPositiveEigenvalue(_maxScaledEigenvalueOfThisStep, _timeStamp, "maximum eigenvalue per cell size");
   }
 }
 
@@ -176,10 +164,6 @@ exahype2::TimeStepping::advanceTimeStamp(const double timeStepSize) {
   _timeStepSizeOfLastStep = timeStepSize;
 }
 
-/**
- * Stores timeStepSizeFromCFL as the size of the next step. The terminal time clips this size. A
- * size that is not finite or not above NumericalZero enters the next step unclipped.
- */
 void
 exahype2::TimeStepping::setAdmissibleTimeStepSize(const double timeStepSizeFromCFL) {
   ASSERTION(_rule == Rule::Adaptive);
@@ -193,13 +177,13 @@ exahype2::TimeStepping::setAdmissibleTimeStepSize(const double timeStepSizeFromC
     );
     return;
   }
-  const double timeStepSizeToTerminalTime = _limits.terminalTime - _timeStamp;
-  ASSERTION(std::isfinite(timeStepSizeToTerminalTime), timeStepSizeToTerminalTime, _timeStamp);
-  // A step size within rounding of the remaining time grows to the remaining time. This step ends
-  // the run at the terminal time.
-  const double terminalTimeTolerance = NumericalZero * std::max(1.0, std::abs(_limits.terminalTime));
-  if (timeStepSizeToTerminalTime - timeStepSizeFromCFL <= terminalTimeTolerance) {
-    _admissibleTimeStepSizeOfNextStep = timeStepSizeToTerminalTime;
+  const double timeStepSizeToEndTime = _limits.endTime - _timeStamp;
+  ASSERTION(std::isfinite(timeStepSizeToEndTime), timeStepSizeToEndTime, _timeStamp);
+  // Grows a step size within rounding of the remaining time to the remaining time, so the run stops exactly at the end
+  // time.
+  const double endTimeTolerance = NumericalZero * std::max(1.0, std::abs(_limits.endTime));
+  if (timeStepSizeToEndTime - timeStepSizeFromCFL <= endTimeTolerance) {
+    _admissibleTimeStepSizeOfNextStep = timeStepSizeToEndTime;
   }
 }
 

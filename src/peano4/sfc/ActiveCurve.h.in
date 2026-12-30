@@ -7,8 +7,7 @@
 
 namespace peano4::sfc {
   /**
-   * The space-filling curve that the grid traverses. CMake selects it through
-   * PEANO_WITH_SPACE_FILLING_CURVE.
+   * Fixes the space-filling curve when you configure the build, so each curve needs its own build directory.
    */
   using ActiveCurve = peano4::sfc::SpaceFillingCurve<peano4::sfc::@PEANO_WITH_SPACE_FILLING_CURVE@Grammar>;
 } // namespace peano4::sfc

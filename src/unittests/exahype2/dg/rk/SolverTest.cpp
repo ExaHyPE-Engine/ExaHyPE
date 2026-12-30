@@ -30,27 +30,27 @@
 
 namespace {
   TARGET_DECLARE
-  constexpr int    SubdivisionFactor = peano4::SubdivisionFactor;
-  constexpr int    Depth             = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
-  constexpr int    CellsPerAxis      = peano4::power(SubdivisionFactor, Depth);
-  constexpr int    RegularCells      = peano4::power(CellsPerAxis, DIMENSIONS);
-  constexpr double CoarseWidth       = 1.0 / CellsPerAxis;
-  constexpr int    Order             = 1;
-  constexpr int    RungeKuttaOrder   = 2;
-  constexpr int    NodesPerAxis      = Order + 1;
-  constexpr int    NodesInCell       = exahype2::dg::getNodesPerCell(NodesPerAxis);
-  constexpr double TimeStepFactor    = 0.5;
-  constexpr double FixedTimeStepSize = TimeStepFactor / (RungeKuttaOrder * RungeKuttaOrder);
+  constexpr int    SubdivisionFactor    = peano4::SubdivisionFactor;
+  constexpr int    Depth                = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
+  constexpr int    CellsPerAxis         = peano4::power(SubdivisionFactor, Depth);
+  constexpr int    NumberOfRegularCells = peano4::power(CellsPerAxis, DIMENSIONS);
+  constexpr double CoarseCellSize       = 1.0 / CellsPerAxis;
+  constexpr int    Order                = 1;
+  constexpr int    RungeKuttaOrder      = 2;
+  constexpr int    NodesPerAxis         = Order + 1;
+  constexpr int    NodesPerCell         = exahype2::dg::getNodesPerCell(NodesPerAxis);
+  constexpr double TimeStepFactor       = 0.5;
+  constexpr double FixedTimeStepSize    = TimeStepFactor / (RungeKuttaOrder * RungeKuttaOrder);
   TARGET_DECLARE_END
 
-  const double QuadratureNodes[NodesPerAxis]   = {0.5 - 0.5 / std::sqrt(3.0), 0.5 + 0.5 / std::sqrt(3.0)};
-  const double QuadratureWeights[NodesPerAxis] = {0.5, 0.5};
+  const double     NodePositions[NodesPerAxis] = {0.5 - 0.5 / std::sqrt(3.0), 0.5 + 0.5 / std::sqrt(3.0)};
+  constexpr double NodeWeights[NodesPerAxis]   = {0.5, 0.5};
 
   double getBasisValue(const double x, const int node) {
     double result = 1.0;
     for (int other = 0; other < NodesPerAxis; other++) {
       if (other != node) {
-        result *= (x - QuadratureNodes[other]) / (QuadratureNodes[node] - QuadratureNodes[other]);
+        result *= (x - NodePositions[other]) / (NodePositions[node] - NodePositions[other]);
       }
     }
     return result;
@@ -58,12 +58,9 @@ namespace {
 
   double getBasisDerivative(const int node) {
     const int other = 1 - node;
-    return 1.0 / (QuadratureNodes[node] - QuadratureNodes[other]);
+    return 1.0 / (NodePositions[node] - NodePositions[other]);
   }
 
-  /**
-   * Returns a new device table with the values converted to Precision.
-   */
   template <typename Precision>
   Precision* getTableOf(const std::vector<double>& values) {
     std::vector<Precision> converted(values.size());
@@ -81,9 +78,9 @@ namespace {
     table = nullptr;
   }
 
-  std::vector<double> getTensorProduct(const std::vector<double>& entries, const int dimensions) {
+  std::vector<double> getTensorProduct(const std::vector<double>& entries, const int numberOfAxes) {
     std::vector<double> result{1.0};
-    for (int dimension = 0; dimension < dimensions; dimension++) {
+    for (int axis = 0; axis < numberOfAxes; axis++) {
       std::vector<double> next;
       for (const double left : result) {
         for (const double right : entries) {
@@ -95,14 +92,11 @@ namespace {
     return result;
   }
 
-  /**
-   * The Gauss-Legendre quadrature tables of order one in the layout of the generated tables.
-   */
   template <typename Precision>
   class Quadrature final {
   public:
     static void initialise() {
-      const std::vector<double> weights(QuadratureWeights, QuadratureWeights + NodesPerAxis);
+      const std::vector<double> weights(NodeWeights, NodeWeights + NodesPerAxis);
       std::vector<double>       inverseWeights;
       inverseWeights.reserve(weights.size());
       for (const double weight : weights) {
@@ -112,34 +106,31 @@ namespace {
       for (const double weight : getTensorProduct(weights, DIMENSIONS)) {
         inverseCellWeights.push_back(1.0 / weight);
       }
-      QuadraturePoints1D             = getTableOf<Precision>({QuadratureNodes, QuadratureNodes + NodesPerAxis});
-      QuadratureWeights1D            = getTableOf<Precision>(weights);
-      InverseQuadratureWeights1D     = getTableOf<Precision>(inverseWeights);
+      QuadraturePoints               = getTableOf<Precision>({NodePositions, NodePositions + NodesPerAxis});
+      QuadratureWeights              = getTableOf<Precision>(weights);
+      InverseQuadratureWeights       = getTableOf<Precision>(inverseWeights);
       QuadratureWeightsOnFace        = getTableOf<Precision>(getTensorProduct(weights, DIMENSIONS - 1));
       QuadratureWeightsInCell        = getTableOf<Precision>(getTensorProduct(weights, DIMENSIONS));
       InverseQuadratureWeightsInCell = getTableOf<Precision>(inverseCellWeights);
     }
 
     static void deallocate() {
-      dropTable(QuadraturePoints1D);
-      dropTable(QuadratureWeights1D);
-      dropTable(InverseQuadratureWeights1D);
+      dropTable(QuadraturePoints);
+      dropTable(QuadratureWeights);
+      dropTable(InverseQuadratureWeights);
       dropTable(QuadratureWeightsOnFace);
       dropTable(QuadratureWeightsInCell);
       dropTable(InverseQuadratureWeightsInCell);
     }
 
-    inline static Precision* QuadraturePoints1D             = nullptr;
-    inline static Precision* QuadratureWeights1D            = nullptr;
-    inline static Precision* InverseQuadratureWeights1D     = nullptr;
+    inline static Precision* QuadraturePoints               = nullptr;
+    inline static Precision* QuadratureWeights              = nullptr;
+    inline static Precision* InverseQuadratureWeights       = nullptr;
     inline static Precision* QuadratureWeightsOnFace        = nullptr;
     inline static Precision* QuadratureWeightsInCell        = nullptr;
     inline static Precision* InverseQuadratureWeightsInCell = nullptr;
   };
 
-  /**
-   * The Gauss-Legendre operators of order one in the layout of the generated tables.
-   */
   template <typename Precision>
   class DGMatrices final {
   public:
@@ -154,39 +145,36 @@ namespace {
           derivative[static_cast<std::size_t>(row) * NodesPerAxis + column] = getBasisDerivative(column);
         }
       }
-      const auto prolongation = exahype2::dg::transposePerChild<NodesPerAxis>(
-        exahype2::dg::getInterpolationMatrix1D<NodesPerAxis>(QuadratureNodes)
+      const auto interpolation = exahype2::dg::transposePerChild<NodesPerAxis>(
+        exahype2::dg::getInterpolationMatrix<NodesPerAxis>(NodePositions)
       );
       const auto restriction = exahype2::dg::transposePerChild<NodesPerAxis>(
-        exahype2::dg::getWeightedRestrictionMatrix1D<NodesPerAxis>(QuadratureNodes, QuadratureWeights)
+        exahype2::dg::getWeightedRestrictionMatrix<NodesPerAxis>(NodePositions, NodeWeights)
       );
-      DerivativeOperator1D        = getTableOf<Precision>(derivative);
-      BasisFunctionValuesLeft1D   = getTableOf<Precision>(left);
-      BasisFunctionValuesRight1D  = getTableOf<Precision>(right);
-      ProlongationMatrix1D        = getTableOf<Precision>({prolongation.begin(), prolongation.end()});
-      WeightedRestrictionMatrix1D = getTableOf<Precision>({restriction.begin(), restriction.end()});
+      DerivativeOperator        = getTableOf<Precision>(derivative);
+      BasisFunctionValuesLeft   = getTableOf<Precision>(left);
+      BasisFunctionValuesRight  = getTableOf<Precision>(right);
+      InterpolationMatrix       = getTableOf<Precision>({interpolation.begin(), interpolation.end()});
+      WeightedRestrictionMatrix = getTableOf<Precision>({restriction.begin(), restriction.end()});
     }
 
     static void deallocate() {
-      dropTable(DerivativeOperator1D);
-      dropTable(BasisFunctionValuesLeft1D);
-      dropTable(BasisFunctionValuesRight1D);
-      dropTable(ProlongationMatrix1D);
-      dropTable(WeightedRestrictionMatrix1D);
+      dropTable(DerivativeOperator);
+      dropTable(BasisFunctionValuesLeft);
+      dropTable(BasisFunctionValuesRight);
+      dropTable(InterpolationMatrix);
+      dropTable(WeightedRestrictionMatrix);
     }
 
-    inline static Precision* DerivativeOperator1D        = nullptr;
-    inline static Precision* BasisFunctionValuesLeft1D   = nullptr;
-    inline static Precision* BasisFunctionValuesRight1D  = nullptr;
-    inline static Precision* ProlongationMatrix1D        = nullptr;
-    inline static Precision* WeightedRestrictionMatrix1D = nullptr;
+    inline static Precision* DerivativeOperator        = nullptr;
+    inline static Precision* BasisFunctionValuesLeft   = nullptr;
+    inline static Precision* BasisFunctionValuesRight  = nullptr;
+    inline static Precision* InterpolationMatrix       = nullptr;
+    inline static Precision* WeightedRestrictionMatrix = nullptr;
   };
 
   struct RuntimeParameters final {};
 
-  /**
-   * The PDE terms of every test solver without flux and wave speed.
-   */
   template <typename Solver>
   struct CommonTerms {
     using RuntimeParameters = ::RuntimeParameters;
@@ -239,10 +227,6 @@ namespace {
     }
   };
 
-  /**
-   * The layout and the linear initial condition of the fixed-rule test solvers. A step of a solver
-   * with these terms alone keeps its state.
-   */
   struct FixedRuleTerms {
     static constexpr int                   DGOrder                    = ::Order;
     static constexpr int                   RungeKuttaOrder            = ::RungeKuttaOrder;
@@ -282,9 +266,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with the linear initial condition.
-   */
   struct FixedRuleSolver final : exahype2::dg::rk::Solver<FixedRuleSolver, double, double>,
                                  CommonTerms<FixedRuleSolver>,
                                  FixedRuleTerms {
@@ -297,9 +278,6 @@ namespace {
       Solver(TimeStepFactor, "FixedRuleSolver", {{"q", 1}}) {}
   };
 
-  /**
-   * A solver with the linear initial condition whose plots write every face.
-   */
   struct FacePlottingFixedRuleSolver final : exahype2::dg::rk::Solver<FacePlottingFixedRuleSolver, double, double>,
                                              CommonTerms<FacePlottingFixedRuleSolver>,
                                              FixedRuleTerms {
@@ -321,9 +299,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with a constant state, an adaptive rule and a unit wave speed.
-   */
   struct AdaptiveSolver final : exahype2::dg::rk::Solver<AdaptiveSolver, double, double>, CommonTerms<AdaptiveSolver> {
     static constexpr int                   DGOrder                    = ::Order;
     static constexpr int                   RungeKuttaOrder            = ::RungeKuttaOrder;
@@ -342,20 +317,20 @@ namespace {
       Solver(TimeStepFactor, "AdaptiveSolver", {{"q", 1}}) {}
 
     static INLINE_METHOD GPU_CALLABLE_METHOD void initialCondition(
-      double* const                                                 values,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& position,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& width,
+      double* const                                                 Q,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
-      values[0] = 1.0;
+      Q[0] = 1.0;
     }
 
     static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
-      [[maybe_unused]] const double* const                          values,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& position,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& width,
-      [[maybe_unused]] const double                                 timeStamp,
-      [[maybe_unused]] const double                                 timeStepSize,
+      [[maybe_unused]] const double* const                          Q,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
+      [[maybe_unused]] const double                                 t,
+      [[maybe_unused]] const double                                 dt,
       [[maybe_unused]] const int                                    normal,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
@@ -363,9 +338,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with a constant initial condition and a unit source. A step adds the time step size.
-   */
   struct SourceSolver final : exahype2::dg::rk::Solver<SourceSolver, double, double>, CommonTerms<SourceSolver> {
     static constexpr int                   DGOrder                    = ::Order;
     static constexpr int                   RungeKuttaOrder            = ::RungeKuttaOrder;
@@ -412,9 +384,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * Reduces the values of solver over all ranks in the one allreduce that ends a step of a run.
-   */
   template <typename Solver>
   void finishStep(Solver& solver) {
     tarch::mpi::ReductionRecord record;
@@ -432,7 +401,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid");
+      tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());
@@ -448,10 +417,10 @@ namespace {
 
   exahype2::Limits getLimitsOfTheDomain() {
     exahype2::Limits limits;
-    limits.terminalTime           = 1.0;
-    limits.minAdmissiblePatchSize = 0.0;
-    limits.maxAdmissiblePatchSize = 1.0;
-    limits.maxAdmissibleMeshWidth = CoarseWidth;
+    limits.endTime               = 1.0;
+    limits.minAdmissibleCellSize = 0.0;
+    limits.maxAdmissibleCellSize = 1.0;
+    limits.maxAdmissibleMeshSize = CoarseCellSize;
     return limits;
   }
 
@@ -466,10 +435,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Increments the accumulator for every node of one cell whose value differs from the expected
-   * value there.
-   */
   template <typename Pool, typename Expected>
   struct CountMismatchesAgainstExpected final {
     peano4::CellConnectivity cellConnectivity{};
@@ -479,15 +444,15 @@ namespace {
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int entry, int& accumulator) const {
       const int                             cell = cellConnectivity.getCells()[entry];
-      tarch::la::Vector<DIMENSIONS, double> centre;
-      tarch::la::Vector<DIMENSIONS, double> width;
+      tarch::la::Vector<DIMENSIONS, double> cellCentre;
+      tarch::la::Vector<DIMENSIONS, double> cellSize;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        centre(axis) = cellConnectivity.getCellCentre(cell, axis);
-        width(axis)  = cellConnectivity.getCellWidth(cell, axis);
+        cellCentre(axis) = cellConnectivity.getCellCentre(cell, axis);
+        cellSize(axis)   = cellConnectivity.getCellSize(cell, axis);
       }
       const double* const values = solution.getChunk(cell);
       peano4::dForEach(NodesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& node) {
-        const auto   position = exahype2::dg::getQuadraturePoint(centre, width, node, quadraturePoints);
+        const auto   position = exahype2::dg::getQuadraturePoint(cellCentre, cellSize, node, quadraturePoints);
         const double value    = values[peano4::dLinearised(node, NodesPerAxis)];
         if (std::abs(value - expected(position)) > tarch::testing::NumericalTolerance) {
           accumulator++;
@@ -503,18 +468,18 @@ namespace {
     const peano4::CellConnectivity& cellConnectivity,
     const Expected                  expected
   ) {
-    int result = 0;
+    int numberOfMismatches = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getCells().size),
       CountMismatchesAgainstExpected<typename Solver::CellPool, Expected>{
         cellConnectivity.onDevice(),
         solver.getSolution().getView(),
-        Quadrature<double>::QuadraturePoints1D,
+        Quadrature<double>::QuadraturePoints,
         expected
       },
-      tarch::accelerator::Sum<int>{result}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return result;
+    return numberOfMismatches;
   }
 
   struct LinearProfile final {
@@ -552,16 +517,16 @@ UNIT_TEST("The initialisation writes the initial condition into every node") {
     FixedRuleSolver              solver;
     exahype2::RefinementRequests requests;
 
-    WHEN("The solver votes on the grid construction with a largest admissible size below the cell width") {
-      auto constructionLimits                   = getLimitsOfTheDomain();
-      constructionLimits.maxAdmissiblePatchSize = CoarseWidth / SubdivisionFactor;
+    WHEN("The solver votes on the grid construction with a maximum admissible size below the cell size") {
+      auto constructionLimits                  = getLimitsOfTheDomain();
+      constructionLimits.maxAdmissibleCellSize = CoarseCellSize / SubdivisionFactor;
       solver.setLimits(constructionLimits);
       requests.clear(cellConnectivity.getNumberOfSlots());
       solver.requestRefinementForGridConstruction(cellConnectivity, requests, RuntimeParameters{});
       const auto constructionRequests = requests.getRefinementRequests(cellConnectivity);
 
       THEN("Every cell requests its refinement") {
-        VALIDATE_EQUALS(static_cast<int>(constructionRequests.size()), RegularCells);
+        VALIDATE_EQUALS(static_cast<int>(constructionRequests.size()), NumberOfRegularCells);
       }
 
       AND_WHEN("The solver allocates with the domain limits and initialises every cell with an erase request") {
@@ -571,17 +536,17 @@ UNIT_TEST("The initialisation writes the initial condition into every node") {
         requests.merge(exahype2::RefinementCommand::Erase, cellConnectivity.getCells());
         solver.initialise(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        const int  cells              = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+        const int  numberOfCells      = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
         const auto refinementRequests = requests.getRefinementRequests(cellConnectivity);
-        const int  mismatches =
+        const int  numberOfMismatches =
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
-        THEN("Every node stores the profile, the grid stays regular and the refinement requests stay empty") {
-          VALIDATE_EQUALS(mismatches, 0);
-          VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesInCell);
-          VALIDATE_EQUALS(cells, RegularCells);
-          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshWidth(), CoarseWidth);
-          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth);
+        THEN("Every node stores the profile, the grid stays regular and the solver overrules every erase request") {
+          VALIDATE_EQUALS(numberOfMismatches, 0);
+          VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesPerCell);
+          VALIDATE_EQUALS(numberOfCells, NumberOfRegularCells);
+          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshSize(), CoarseCellSize);
+          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshSize(), CoarseCellSize);
           VALIDATE(refinementRequests.empty());
           VALIDATE(solver.getEstimates().getCapacity() >= cellConnectivity.getNumberOfSlots());
           VALIDATE(solver.getAllocatedBytes().getTotal() > 0);
@@ -605,7 +570,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
 
     WHEN("The solver performs three time steps") {
       const double        firstStepSize = solver.getTimeStepping().getTimeStepSize();
-      std::vector<int>    mismatchesOfStep;
+      std::vector<int>    numberOfMismatchesOfStep;
       std::vector<double> timeStampOfStep;
       std::vector<double> sizeOfStep;
       std::vector<double> sizeOfNextStep;
@@ -613,7 +578,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
         requests.clear(cellConnectivity.getNumberOfSlots());
         solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        mismatchesOfStep.push_back(
+        numberOfMismatchesOfStep.push_back(
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity))
         );
         timeStampOfStep.push_back(solver.getTimeStepping().getTimeStamp());
@@ -623,8 +588,8 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
       const auto refinementRequests = requests.getRefinementRequests(cellConnectivity);
 
       THEN("Every node keeps its value and the refinement requests stay empty") {
-        for (std::size_t step = 0; step < mismatchesOfStep.size(); step++) {
-          VALIDATE_EQUALS(mismatchesOfStep[step], 0, step);
+        for (std::size_t step = 0; step < numberOfMismatchesOfStep.size(); step++) {
+          VALIDATE_EQUALS(numberOfMismatchesOfStep[step], 0, step);
         }
         VALIDATE(refinementRequests.empty());
       }
@@ -661,8 +626,8 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
     }
-    // Only the global master writes the error file.
-    const std::size_t linesBeforeTheRecord = isGlobalMaster ? readLinesOf(fileName + ".csv").size() : 0;
+    // Reads the error file on the global master alone, because that rank writes it.
+    const std::size_t numberOfLinesBeforeTheRecord = isGlobalMaster ? readLinesOf(fileName + ".csv").size() : 0;
 
     WHEN("The solver records the last time stamp twice") {
       solver.recordLastTimeStamp(cellConnectivity, RuntimeParameters{});
@@ -674,7 +639,7 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
 
       THEN("The file grows from the header and the initial row by the one row of the last time stamp") {
         if (isGlobalMaster) {
-          VALIDATE_EQUALS(linesBeforeTheRecord, std::size_t{2});
+          VALIDATE_EQUALS(numberOfLinesBeforeTheRecord, std::size_t{2});
           VALIDATE_EQUALS(lines.size(), std::size_t{3});
           VALIDATE_NUMERICAL_EQUALS(std::stod(lines.back()), solver.getTimeStepping().getTimeStamp());
         }
@@ -696,13 +661,13 @@ UNIT_TEST("A unit source advances every node by the time step size") {
     finishStep(solver);
 
     WHEN("The solver performs three time steps") {
-      std::vector<int> mismatchesOfStep;
+      std::vector<int> numberOfMismatchesOfStep;
       for (int step = 0; step < 3; step++) {
         requests.clear(cellConnectivity.getNumberOfSlots());
         solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
         const double expectedValue = SourceSolver::InitialValue + solver.getTimeStepping().getTimeStamp();
-        mismatchesOfStep.push_back(
+        numberOfMismatchesOfStep.push_back(
           peano4::unittests::getGlobalSumOf(
             getNumberOfMismatches(solver, cellConnectivity, ConstantProfile{expectedValue})
           )
@@ -710,8 +675,8 @@ UNIT_TEST("A unit source advances every node by the time step size") {
       }
 
       THEN("Every node stores the initial value plus the time stamp and the time stamp ends at two step sizes") {
-        for (std::size_t step = 0; step < mismatchesOfStep.size(); step++) {
-          VALIDATE_EQUALS(mismatchesOfStep[step], 0, step);
+        for (std::size_t step = 0; step < numberOfMismatchesOfStep.size(); step++) {
+          VALIDATE_EQUALS(numberOfMismatchesOfStep[step], 0, step);
         }
         VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getTimeStamp(), 2 * FixedTimeStepSize);
       }
@@ -720,7 +685,7 @@ UNIT_TEST("A unit source advances every node by the time step size") {
   }
 }
 
-UNIT_TEST("The prolongation reproduces the linear profile on every child and the restriction returns it") {
+UNIT_TEST("The interpolation reproduces the linear profile on every child and the restriction returns it") {
   GIVEN("A solver without flux on a regular grid after one time step, with live solver data") {
     const auto&     cellConnectivity = buildGrid();
     FixedRuleSolver solver;
@@ -737,24 +702,27 @@ UNIT_TEST("The prolongation reproduces the linear profile on every child and the
 
     WHEN("The cell in the centre refines") {
       regridWithLiveData(solver, {peano4::unittests::getRefinementOfCentreCell(Depth)}, requests);
-      const int fineCells = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
-      const int mismatches =
+      const int numberOfFineCells =
+        peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
+      const int numberOfMismatches =
         peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
-      THEN("Every fine node takes the profile, the estimates cover every slot and the step size shrinks") {
+      THEN(
+        "Every fine node takes the profile, the stage estimates have room for every cell and the step size shrinks"
+      ) {
         VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getTimeStepSize(), coarseTimeStepSize / SubdivisionFactor);
-        VALIDATE(fineCells > 0);
-        VALIDATE_EQUALS(mismatches, 0);
+        VALIDATE(numberOfFineCells > 0);
+        VALIDATE_EQUALS(numberOfMismatches, 0);
         validateTheEstimatesCoverEverySlot(solver, cellConnectivity);
-        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshWidth(), CoarseWidth / SubdivisionFactor);
-        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth);
+        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshSize(), CoarseCellSize / SubdivisionFactor);
+        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshSize(), CoarseCellSize);
       }
 
       AND_WHEN("The solver performs a time step") {
         requests.clear(cellConnectivity.getNumberOfSlots());
         solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        const int mismatchesAfterTheTimeStep =
+        const int numberOfMismatchesAfterTheStep =
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
         THEN("The step has the fine step size and keeps every value") {
@@ -762,20 +730,20 @@ UNIT_TEST("The prolongation reproduces the linear profile on every child and the
             solver.getTimeStepping().getTimeStepSizeOfLastStep(),
             coarseTimeStepSize / SubdivisionFactor
           );
-          VALIDATE_EQUALS(mismatchesAfterTheTimeStep, 0);
+          VALIDATE_EQUALS(numberOfMismatchesAfterTheStep, 0);
         }
 
         AND_WHEN("Every fine cell erases back") {
           regridWithLiveData(solver, peano4::unittests::getErasureOfEveryCell(Depth), requests);
-          const int cells = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
-          const int mismatchesAfterTheErase =
+          const int numberOfCells = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+          const int numberOfMismatchesAfterTheErase =
             peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
           THEN("The restriction returns the coarse profile within rounding and the coarse step size") {
             VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getTimeStepSize(), coarseTimeStepSize);
-            VALIDATE_EQUALS(mismatchesAfterTheErase, 0);
-            VALIDATE_EQUALS(cells, RegularCells);
-            VALIDATE_EQUALS(cellConnectivity.getMaximumLevel(), Depth);
+            VALIDATE_EQUALS(numberOfMismatchesAfterTheErase, 0);
+            VALIDATE_EQUALS(numberOfCells, NumberOfRegularCells);
+            VALIDATE_EQUALS(cellConnectivity.getMaxLevel(), Depth);
           }
         }
       }
@@ -785,7 +753,7 @@ UNIT_TEST("The prolongation reproduces the linear profile on every child and the
 }
 
 UNIT_TEST("The first time step after a refinement takes the stability bound of the finer grid") {
-  GIVEN("A solver with the adaptive rule and the wave speed one on a regular grid after two time steps") {
+  GIVEN("A solver with an adaptive time step size and the wave speed one on a regular grid after two time steps") {
     const auto&    cellConnectivity = buildGrid();
     AdaptiveSolver solver;
     solver.setLimits(getLimitsOfTheDomain());
@@ -831,7 +799,7 @@ UNIT_TEST("A plot writes the node and the face file and allocates host copies on
     solver.initialise(cellConnectivity, requests, RuntimeParameters{});
     finishStep(solver);
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "DiscontinuousGalerkinSolverPlotTest").string() + "/";
+      (tarch::testing::getWritableTestDirectory() / "RKDGSolverTestNodesAndFaces").string() + "/";
     std::filesystem::create_directories(outputDirectory + "volume/");
     std::filesystem::create_directories(outputDirectory + "face/");
 
@@ -892,7 +860,7 @@ UNIT_TEST("A release frees every pool that the allocation reserved") {
       const std::size_t bytesAfterTheAllocation = solver.getAllocatedBytes().getTotal();
       solver.release();
 
-      THEN("The pools occupy bytes between the allocation and the release only") {
+      THEN("The pools occupy bytes only between the allocation and the release") {
         VALIDATE_EQUALS(bytesBeforeTheAllocation, std::size_t{0});
         VALIDATE(bytesAfterTheAllocation > 0);
         VALIDATE_EQUALS(solver.getAllocatedBytes().getTotal(), std::size_t{0});

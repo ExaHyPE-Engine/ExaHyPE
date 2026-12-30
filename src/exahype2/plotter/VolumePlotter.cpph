@@ -11,12 +11,6 @@
 #include "tarch/mpi/Rank.h"
 #include "tarch/plotter/CellTypes.h"
 
-/**
- * Writes one snapshot of the cells with one plot cell per finite volume and the interior
- * volume corners of the patches before the corners on the patch faces. Every rank calls this at
- * the same time. The chunk of a slot in values stores the volumes of its patch in linearised order
- * with ValuesPerVolume values each.
- */
 template <int VolumesPerAxis, int ValuesPerVolume, typename Precision>
 INLINE_METHOD void
 exahype2::plotter::VolumePlotter::plotVolumes(
@@ -29,7 +23,7 @@ exahype2::plotter::VolumePlotter::plotVolumes(
 ) {
   static_assert(VolumesPerAxis > 0 and ValuesPerVolume > 0);
   constexpr int CornersPerAxis          = VolumesPerAxis + 1;
-  constexpr int CellsPerPatch           = peano4::power(VolumesPerAxis, DIMENSIONS);
+  constexpr int VolumesPerPatch         = peano4::power(VolumesPerAxis, DIMENSIONS);
   constexpr int CornersPerPatch         = peano4::power(CornersPerAxis, DIMENSIONS);
   constexpr int InteriorCornersPerPatch = peano4::power(VolumesPerAxis - 1, DIMENSIONS);
   constexpr int FaceCornersPerPatch     = CornersPerPatch - InteriorCornersPerPatch;
@@ -39,19 +33,20 @@ exahype2::plotter::VolumePlotter::plotVolumes(
     cellConnectivity.getNumberOfSlots()
   );
   ASSERTION(values.isHostAccessible());
-  ASSERTION(values.getChunkSize() >= CellsPerPatch * ValuesPerVolume, values.getChunkSize());
+  ASSERTION(values.getChunkSize() >= VolumesPerPatch * ValuesPerVolume, values.getChunkSize());
 
   const auto             corners          = classifyCorners(CornersPerAxis);
-  const FaceCornerPoints faceCornerPoints = numberFaceCorners<VolumesPerAxis>(cellConnectivity, cells, corners);
-  const std::size_t      interiorCorners  = static_cast<std::size_t>(cells.size) * InteriorCornersPerPatch;
-  const auto             facePoints       = static_cast<std::size_t>(faceCornerPoints.firstPointOfPatch.back());
-  const auto             domainOffset     = cellConnectivity.getDomainOffset();
-  tarch::plotter::Mesh   mesh = createMesh(cells.size, CellsPerPatch, interiorCorners + facePoints, false, false);
+  const FaceCornerPoints faceCornerPoints = assignPointsToFaceCorners<VolumesPerAxis>(cellConnectivity, cells, corners);
+  const std::size_t      numberOfInteriorCorners = static_cast<std::size_t>(cells.size) * InteriorCornersPerPatch;
+  const auto             numberOfFacePoints      = static_cast<std::size_t>(faceCornerPoints.firstPointOfPatch.back());
+  const std::size_t      numberOfVolumes         = static_cast<std::size_t>(cells.size) * VolumesPerPatch;
+  const auto             domainOffset            = cellConnectivity.getDomainOffset();
+  tarch::plotter::Mesh   mesh = createMesh(numberOfVolumes, numberOfInteriorCorners + numberOfFacePoints, false, false);
   const double           rank = static_cast<double>(tarch::mpi::Rank::getInstance().getRank());
 
   tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int patch) {
     const int          cell                = cells[patch];
-    const std::size_t  firstCell           = static_cast<std::size_t>(patch) * CellsPerPatch;
+    const std::size_t  firstMeshCell       = static_cast<std::size_t>(patch) * VolumesPerPatch;
     const std::size_t  firstInteriorCorner = static_cast<std::size_t>(patch) * InteriorCornersPerPatch;
     const std::size_t  firstFaceCorner     = static_cast<std::size_t>(patch) * FaceCornersPerPatch;
     const std::int32_t firstOwnedPoint     = faceCornerPoints.firstPointOfPatch[static_cast<std::size_t>(patch)];
@@ -60,7 +55,7 @@ exahype2::plotter::VolumePlotter::plotVolumes(
       static_cast<double>(peano4::power(peano4::SubdivisionFactor, cellConnectivity.getCellLevel(cell)))
       * VolumesPerAxis;
     const auto pointOfCorner = [&](const PatchCorner& patchCorner) {
-      return patchCorner.onFace ? interiorCorners
+      return patchCorner.onFace ? numberOfInteriorCorners
           + static_cast<std::size_t>(faceCornerPoints.pointOfFaceCorner[firstFaceCorner + patchCorner.index])
                                 : firstInteriorCorner + static_cast<std::size_t>(patchCorner.index);
     };
@@ -78,50 +73,46 @@ exahype2::plotter::VolumePlotter::plotVolumes(
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         const double corner              = static_cast<double>(lattice(axis)) * VolumesPerAxis + cornerIndex(axis);
         const double fraction            = (corner - 0.5 * volumesPerDomainAxis) / volumesPerDomainAxis;
-        const double domainWidth         = cellConnectivity.getWidthOfLevel(0, axis);
-        mesh.pointsXYZ[point * 3 + axis] = domainOffset(axis) + 0.5 * domainWidth + fraction * domainWidth;
+        const double domainSize          = cellConnectivity.getCellSizeOfLevel(0, axis);
+        mesh.pointsXYZ[point * 3 + axis] = domainOffset(axis) + 0.5 * domainSize + fraction * domainSize;
       }
       for (int axis = DIMENSIONS; axis < 3; axis++) {
         mesh.pointsXYZ[point * 3 + axis] = 0.0;
       }
     });
-    connectPatch<CornersPerAxis>(
+    connectPoints<CornersPerAxis>(
       [&](const int corner) {
         return static_cast<std::int32_t>(pointOfCorner(corners[static_cast<std::size_t>(corner)]));
       },
-      firstCell,
+      firstMeshCell,
       mesh
     );
     std::fill_n(
-      mesh.cellFields[_fields.size() + RefinementLevelField].values.begin() + firstCell,
-      CellsPerPatch,
+      mesh.cellFields[_fields.size() + RefinementLevelField].values.begin() + firstMeshCell,
+      VolumesPerPatch,
       static_cast<double>(cellConnectivity.getCellLevel(cell))
     );
-    std::fill_n(mesh.cellFields[_fields.size() + SubdomainField].values.begin() + firstCell, CellsPerPatch, rank);
+    std::fill_n(mesh.cellFields[_fields.size() + SubdomainField].values.begin() + firstMeshCell, VolumesPerPatch, rank);
     std::fill_n(
-      mesh.cellFields[_fields.size() + CurveIndexField].values.begin() + firstCell,
-      CellsPerPatch,
+      mesh.cellFields[_fields.size() + CurveIndexField].values.begin() + firstMeshCell,
+      VolumesPerPatch,
       static_cast<double>(cellConnectivity.getCellCurveIndex(cell))
     );
     const Precision* const volumes = values.getChunk(cell);
-    for (int volume = 0; volume < CellsPerPatch; volume++) {
-      copyState(volumes + volume * ValuesPerVolume, ValuesPerVolume, firstCell + volume, mesh.cellFields);
+    for (int volume = 0; volume < VolumesPerPatch; volume++) {
+      copyState(volumes + volume * ValuesPerVolume, ValuesPerVolume, firstMeshCell + volume, mesh.cellFields);
     }
   });
   write(mesh, timeStamp, format, outputDirectory);
 }
 
-/**
- * Writes a snapshot of the nodal values. Each chunk in values stores ValuesPerNode values per node.
- * The array nodePositions stores the NodesPerAxis node coordinates within the unit interval.
- */
 template <int NodesPerAxis, int ValuesPerNode, typename Precision>
 INLINE_METHOD void
 exahype2::plotter::VolumePlotter::plotNodes(
   const peano4::CellConnectivity&                         cellConnectivity,
   const tarch::Span<const int>                            cells,
   const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
-  const double* const                                     nodePositions,
+  const double* const                                     quadraturePoints,
   const double                                            timeStamp,
   const tarch::plotter::Format                            format,
   const std::string&                                      outputDirectory
@@ -130,7 +121,7 @@ exahype2::plotter::VolumePlotter::plotNodes(
     cellConnectivity,
     cells,
     values,
-    nodePositions,
+    quadraturePoints,
     nullptr,
     nullptr,
     0,
@@ -140,18 +131,13 @@ exahype2::plotter::VolumePlotter::plotNodes(
   );
 }
 
-/**
- * Writes nodal values at their node positions or repeats a single node at the patch corners.
- * A patch with status at least subcellStatus reads each node from its containing subcell.
- * The function writes the status field only if statuses is non-null.
- */
 template <int NodesPerAxis, int ValuesPerNode, int SubcellsPerAxis, typename Precision>
 INLINE_METHOD void
 exahype2::plotter::VolumePlotter::plotNodes(
   const peano4::CellConnectivity&                                                     cellConnectivity,
   const tarch::Span<const int>                                                        cells,
   const tarch::accelerator::ChunkedMemoryPool<Precision>&                             values,
-  const double* const                                                                 nodePositions,
+  const double* const                                                                 quadraturePoints,
   const tarch::accelerator::ChunkedMemoryPool<std::type_identity_t<Precision>>* const subcellValues,
   const tarch::accelerator::ChunkedMemoryPool<int>* const                             statuses,
   const int                                                                           subcellStatus,
@@ -160,9 +146,9 @@ exahype2::plotter::VolumePlotter::plotNodes(
   const std::string&                                                                  outputDirectory
 ) {
   static_assert(NodesPerAxis > 0 and ValuesPerNode > 0 and SubcellsPerAxis > 0);
-  constexpr int PointsPerAxis  = std::max(NodesPerAxis, 2);
-  constexpr int PointsPerPatch = peano4::power(PointsPerAxis, DIMENSIONS);
-  constexpr int CellsPerPatch  = peano4::power(PointsPerAxis - 1, DIMENSIONS);
+  constexpr int PointsPerAxis    = std::max(NodesPerAxis, 2);
+  constexpr int PointsPerCell    = peano4::power(PointsPerAxis, DIMENSIONS);
+  constexpr int MeshCellsPerCell = peano4::power(PointsPerAxis - 1, DIMENSIONS);
   ASSERTION(
     cells.size >= 0 and cells.size <= cellConnectivity.getNumberOfSlots(),
     cells.size,
@@ -170,7 +156,7 @@ exahype2::plotter::VolumePlotter::plotNodes(
   );
   ASSERTION(values.isHostAccessible());
   ASSERTION(values.getChunkSize() >= peano4::power(NodesPerAxis, DIMENSIONS) * ValuesPerNode, values.getChunkSize());
-  ASSERTION(nodePositions != nullptr);
+  ASSERTION(quadraturePoints != nullptr);
   ASSERTION(statuses == nullptr or (statuses->isHostAccessible() and subcellValues != nullptr));
   ASSERTION(statuses == nullptr or subcellValues->isHostAccessible());
   ASSERTION(
@@ -178,28 +164,30 @@ exahype2::plotter::VolumePlotter::plotNodes(
     subcellValues->getChunkSize()
   );
 
-  const auto           subcellOfNode = containingSubcells<NodesPerAxis, SubcellsPerAxis>(nodePositions);
-  const bool           hasStatus     = statuses != nullptr;
-  const std::size_t    points        = static_cast<std::size_t>(cells.size) * PointsPerPatch;
-  tarch::plotter::Mesh mesh          = createMesh(cells.size, CellsPerPatch, points, true, hasStatus);
-  const std::size_t    statusField   = mesh.cellFields.size() - 1;
-  const double         rank          = static_cast<double>(tarch::mpi::Rank::getInstance().getRank());
-  tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int patch) {
-    const int              cell          = cells[patch];
-    const std::size_t      firstCell     = static_cast<std::size_t>(patch) * CellsPerPatch;
-    const std::size_t      firstPoint    = static_cast<std::size_t>(patch) * PointsPerPatch;
+  const auto           subcellOfNode     = containingSubcells<NodesPerAxis, SubcellsPerAxis>(quadraturePoints);
+  const bool           hasStatus         = statuses != nullptr;
+  const std::size_t    numberOfMeshCells = static_cast<std::size_t>(cells.size) * MeshCellsPerCell;
+  const std::size_t    numberOfPoints    = static_cast<std::size_t>(cells.size) * PointsPerCell;
+  tarch::plotter::Mesh mesh              = createMesh(numberOfMeshCells, numberOfPoints, true, hasStatus);
+  const std::size_t    statusField       = mesh.cellFields.size() - 1;
+  const double         rank              = static_cast<double>(tarch::mpi::Rank::getInstance().getRank());
+  tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int entry) {
+    const int              cell          = cells[entry];
+    const std::size_t      firstMeshCell = static_cast<std::size_t>(entry) * MeshCellsPerCell;
+    const std::size_t      firstPoint    = static_cast<std::size_t>(entry) * PointsPerCell;
     const int              status        = hasStatus ? statuses->getChunk(cell)[0] : 0;
     const bool             plotsSubcells = hasStatus and status >= subcellStatus;
     const Precision* const states        = plotsSubcells ? subcellValues->getChunk(cell) : values.getChunk(cell);
-    const auto             centre        = cellConnectivity.getCellCentre(cell);
-    const auto             width         = cellConnectivity.getCellWidth(cell);
+    const auto             cellCentre    = cellConnectivity.getCellCentre(cell);
+    const auto             cellSize      = cellConnectivity.getCellSize(cell);
     peano4::dForEach(PointsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& pointIndex) {
       const int point = peano4::dLinearised(pointIndex, PointsPerAxis);
       const int node  = NodesPerAxis == 1 ? 0 : point;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         const double position =
-          NodesPerAxis == 1 ? static_cast<double>(pointIndex(axis)) : nodePositions[pointIndex(axis)];
-        mesh.pointsXYZ[(firstPoint + point) * 3 + axis] = centre(axis) - 0.5 * width(axis) + position * width(axis);
+          NodesPerAxis == 1 ? static_cast<double>(pointIndex(axis)) : quadraturePoints[pointIndex(axis)];
+        mesh.pointsXYZ[(firstPoint + point) * 3 + axis] =
+          cellCentre(axis) - 0.5 * cellSize(axis) + position * cellSize(axis);
       }
       for (int axis = DIMENSIONS; axis < 3; axis++) {
         mesh.pointsXYZ[(firstPoint + point) * 3 + axis] = 0.0;
@@ -207,46 +195,45 @@ exahype2::plotter::VolumePlotter::plotNodes(
       const int stateOfNode = plotsSubcells ? subcellOfNode[static_cast<std::size_t>(node)] : node;
       copyState(states + stateOfNode * ValuesPerNode, ValuesPerNode, firstPoint + point, mesh.pointFields);
     });
-    connectPatch<PointsPerAxis>(
-      [&](const int node) { return static_cast<std::int32_t>(firstPoint + node); },
-      firstCell,
+    connectPoints<PointsPerAxis>(
+      [&](const int point) { return static_cast<std::int32_t>(firstPoint + point); },
+      firstMeshCell,
       mesh
     );
     std::fill_n(
-      mesh.cellFields[RefinementLevelField].values.begin() + firstCell,
-      CellsPerPatch,
+      mesh.cellFields[RefinementLevelField].values.begin() + firstMeshCell,
+      MeshCellsPerCell,
       static_cast<double>(cellConnectivity.getCellLevel(cell))
     );
-    std::fill_n(mesh.cellFields[SubdomainField].values.begin() + firstCell, CellsPerPatch, rank);
+    std::fill_n(mesh.cellFields[SubdomainField].values.begin() + firstMeshCell, MeshCellsPerCell, rank);
     std::fill_n(
-      mesh.cellFields[CurveIndexField].values.begin() + firstCell,
-      CellsPerPatch,
+      mesh.cellFields[CurveIndexField].values.begin() + firstMeshCell,
+      MeshCellsPerCell,
       static_cast<double>(cellConnectivity.getCellCurveIndex(cell))
     );
     if (hasStatus) {
-      std::fill_n(mesh.cellFields[statusField].values.begin() + firstCell, CellsPerPatch, static_cast<double>(status));
+      std::fill_n(
+        mesh.cellFields[statusField].values.begin() + firstMeshCell,
+        MeshCellsPerCell,
+        static_cast<double>(status)
+      );
     }
   });
   write(mesh, timeStamp, format, outputDirectory);
 }
 
-/**
- * Returns for every node of a patch the linearised index of the subcell that contains the node.
- * SubcellsPerAxis subcells per axis tile the patch. A node on the boundary between two subcells
- * belongs to the upper one.
- */
 template <int NodesPerAxis, int SubcellsPerAxis>
-INLINE_METHOD std::array<int, peano4::power(NodesPerAxis, DIMENSIONS)>
-exahype2::plotter::VolumePlotter::containingSubcells(const double* const nodePositions) {
+INLINE_METHOD constexpr std::array<int, peano4::power(NodesPerAxis, DIMENSIONS)>
+exahype2::plotter::VolumePlotter::containingSubcells(const double* const quadraturePoints) {
   static_assert(NodesPerAxis > 0 and SubcellsPerAxis > 0);
-  constexpr int NodesPerPatch = peano4::power(NodesPerAxis, DIMENSIONS);
-  ASSERTION(nodePositions != nullptr);
-  std::array<int, NodesPerPatch> result{};
+  constexpr int NodesPerCell = peano4::power(NodesPerAxis, DIMENSIONS);
+  ASSERTION(quadraturePoints != nullptr);
+  std::array<int, NodesPerCell> result{};
   peano4::dForEach(NodesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& nodeIndex) {
     const int                          node = peano4::dLinearised(nodeIndex, NodesPerAxis);
     tarch::la::Vector<DIMENSIONS, int> subcell;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      const double position = nodePositions[nodeIndex(axis)];
+      const double position = quadraturePoints[nodeIndex(axis)];
       ASSERTION(position >= 0.0 and position <= 1.0, node, axis, position);
       subcell(axis) = std::clamp(static_cast<int>(position * SubcellsPerAxis), 0, SubcellsPerAxis - 1);
     }
@@ -255,14 +242,9 @@ exahype2::plotter::VolumePlotter::containingSubcells(const double* const nodePos
   return result;
 }
 
-/**
- * Numbers the distinct volume corners on the faces of the patches in the order of their first
- * appearance in cells. Corners with the same integer lattice coordinates on the finest level are one
- * point.
- */
 template <int VolumesPerAxis>
 INLINE_METHOD exahype2::plotter::VolumePlotter::FaceCornerPoints
-exahype2::plotter::VolumePlotter::numberFaceCorners(
+exahype2::plotter::VolumePlotter::assignPointsToFaceCorners(
   const peano4::CellConnectivity& cellConnectivity,
   const tarch::Span<const int>    cells,
   const std::vector<PatchCorner>& corners
@@ -284,6 +266,8 @@ exahype2::plotter::VolumePlotter::numberFaceCorners(
     }
   }
 
+  // Identifies a corner by its integer position on the finest level, because cells of different sizes would round its
+  // coordinates differently.
   const auto getLatticeKey = [&](const std::int32_t faceCorner) {
     const int  patch       = faceCorner / FaceCornersPerPatch;
     const int  cell        = cells[patch];
@@ -293,7 +277,7 @@ exahype2::plotter::VolumePlotter::numberFaceCorners(
     );
     const auto   lattice = cellConnectivity.getCellLattice(cell);
     std::int64_t spacing = 1;
-    for (int level = cellConnectivity.getCellLevel(cell); level < cellConnectivity.getMaximumLevel(); level++) {
+    for (int level = cellConnectivity.getCellLevel(cell); level < cellConnectivity.getMaxLevel(); level++) {
       spacing *= peano4::SubdivisionFactor;
     }
     std::array<std::int64_t, DIMENSIONS> key{};
@@ -322,10 +306,9 @@ exahype2::plotter::VolumePlotter::numberFaceCorners(
     }
   );
 
-  // A slot stores the smallest face corner of one lattice key.
   tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int patch) {
-    for (int faceIndex = 0; faceIndex < FaceCornersPerPatch; faceIndex++) {
-      const std::int32_t faceCorner = patch * FaceCornersPerPatch + faceIndex;
+    for (int entry = 0; entry < FaceCornersPerPatch; entry++) {
+      const std::int32_t faceCorner = patch * FaceCornersPerPatch + entry;
       const auto         key        = getLatticeKey(faceCorner);
       std::size_t        slot       = hashLatticeKey(key) & slotMask;
       while (true) {
@@ -335,6 +318,8 @@ exahype2::plotter::VolumePlotter::numberFaceCorners(
           break;
         }
         if (getLatticeKey(currentOwner) == key) {
+          // Keeps the smallest corner at a position as its owner, because the numbers of the points would otherwise
+          // depend on the order of the threads.
           while (faceCorner < currentOwner
                  and not owner.compare_exchange_weak(currentOwner, faceCorner, std::memory_order_relaxed)) {
           }
@@ -349,22 +334,22 @@ exahype2::plotter::VolumePlotter::numberFaceCorners(
   FaceCornerPoints result;
   result.firstPointOfPatch.assign(static_cast<std::size_t>(cells.size) + 1, 0);
   tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int patch) {
-    std::int32_t ownedPoints = 0;
-    for (int faceIndex = 0; faceIndex < FaceCornersPerPatch; faceIndex++) {
-      const std::int32_t faceCorner = patch * FaceCornersPerPatch + faceIndex;
+    std::int32_t numberOfOwnedPoints = 0;
+    for (int entry = 0; entry < FaceCornersPerPatch; entry++) {
+      const std::int32_t faceCorner = patch * FaceCornersPerPatch + entry;
       if (ownerOfSlot[slotOfFaceCorner[static_cast<std::size_t>(faceCorner)]] == faceCorner) {
-        ownedPoints++;
+        numberOfOwnedPoints++;
       }
     }
-    result.firstPointOfPatch[static_cast<std::size_t>(patch) + 1] = ownedPoints;
+    result.firstPointOfPatch[static_cast<std::size_t>(patch) + 1] = numberOfOwnedPoints;
   });
   std::partial_sum(result.firstPointOfPatch.begin(), result.firstPointOfPatch.end(), result.firstPointOfPatch.begin());
 
   result.pointOfFaceCorner.resize(numberOfFaceCorners);
   tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int patch) {
     std::int32_t point = result.firstPointOfPatch[static_cast<std::size_t>(patch)];
-    for (int faceIndex = 0; faceIndex < FaceCornersPerPatch; faceIndex++) {
-      const std::int32_t faceCorner = patch * FaceCornersPerPatch + faceIndex;
+    for (int entry = 0; entry < FaceCornersPerPatch; entry++) {
+      const std::int32_t faceCorner = patch * FaceCornersPerPatch + entry;
       if (ownerOfSlot[slotOfFaceCorner[static_cast<std::size_t>(faceCorner)]] == faceCorner) {
         result.pointOfFaceCorner[static_cast<std::size_t>(faceCorner)] = point;
         point++;
@@ -373,8 +358,8 @@ exahype2::plotter::VolumePlotter::numberFaceCorners(
     ASSERTION(point == result.firstPointOfPatch[static_cast<std::size_t>(patch) + 1], patch, point);
   });
   tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int patch) {
-    for (int faceIndex = 0; faceIndex < FaceCornersPerPatch; faceIndex++) {
-      const std::int32_t faceCorner = patch * FaceCornersPerPatch + faceIndex;
+    for (int entry = 0; entry < FaceCornersPerPatch; entry++) {
+      const std::int32_t faceCorner = patch * FaceCornersPerPatch + entry;
       const std::int32_t owner      = ownerOfSlot[slotOfFaceCorner[static_cast<std::size_t>(faceCorner)]];
       if (owner != faceCorner) {
         ASSERTION(owner < faceCorner, owner, faceCorner);
@@ -386,43 +371,38 @@ exahype2::plotter::VolumePlotter::numberFaceCorners(
   return result;
 }
 
-/**
- * Writes the corners, the end offsets and the types of the cells of mesh between neighbouring
- * points of a patch with PointsPerAxis points per axis from firstCell on. The functor pointOfCorner
- * maps a point of the patch in linearised order onto its point in mesh.
- */
 template <int PointsPerAxis, typename PointOfCorner>
 INLINE_METHOD void
-exahype2::plotter::VolumePlotter::connectPatch(
+exahype2::plotter::VolumePlotter::connectPoints(
   const PointOfCorner&  pointOfCorner,
-  const std::size_t     firstCell,
+  const std::size_t     firstMeshCell,
   tarch::plotter::Mesh& mesh
 ) {
   static_assert(PointsPerAxis > 1);
-  constexpr int  CellsPerAxis   = PointsPerAxis - 1;
-  constexpr int  CornersPerCell = peano4::VerticesPerCell;
+  constexpr int  MeshCellsPerAxis   = PointsPerAxis - 1;
+  constexpr int  CornersPerMeshCell = peano4::VerticesPerCell;
   constexpr auto CellType =
     DIMENSIONS == 2 ? tarch::plotter::CellType::Quadrangle : tarch::plotter::CellType::Hexahedron;
-  ASSERTION(firstCell + peano4::power(CellsPerAxis, DIMENSIONS) <= mesh.types.size(), firstCell, mesh.types.size());
-  peano4::dForEach(CellsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& cellIndex) {
-    const int cell = peano4::dLinearised(cellIndex, CellsPerAxis);
-    for (int corner = 0; corner < CornersPerCell; corner++) {
+  ASSERTION(
+    firstMeshCell + peano4::power(MeshCellsPerAxis, DIMENSIONS) <= mesh.types.size(),
+    firstMeshCell,
+    mesh.types.size()
+  );
+  peano4::dForEach(MeshCellsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& meshCellIndex) {
+    const std::size_t meshCell = firstMeshCell + peano4::dLinearised(meshCellIndex, MeshCellsPerAxis);
+    for (int corner = 0; corner < CornersPerMeshCell; corner++) {
       tarch::la::Vector<DIMENSIONS, int> pointIndex;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        pointIndex(axis) = cellIndex(axis) + exahype2::plotter::CellCorners[corner][axis];
+        pointIndex(axis) = meshCellIndex(axis) + exahype2::plotter::CellCorners[corner][axis];
       }
-      const int point                                                 = peano4::dLinearised(pointIndex, PointsPerAxis);
-      mesh.connectivity[(firstCell + cell) * CornersPerCell + corner] = pointOfCorner(point);
+      const int point                                           = peano4::dLinearised(pointIndex, PointsPerAxis);
+      mesh.connectivity[meshCell * CornersPerMeshCell + corner] = pointOfCorner(point);
     }
-    mesh.offsets[firstCell + cell] = static_cast<std::int32_t>((firstCell + cell + 1) * CornersPerCell);
-    mesh.types[firstCell + cell]   = static_cast<std::uint8_t>(CellType);
+    mesh.offsets[meshCell] = static_cast<std::int32_t>((meshCell + 1) * CornersPerMeshCell);
+    mesh.types[meshCell]   = static_cast<std::uint8_t>(CellType);
   });
 }
 
-/**
- * Copies the data fields of one state with valuesPerState values into entity of fields. The vector
- * fields lists the data fields first and in their order.
- */
 template <typename Precision>
 INLINE_METHOD void
 exahype2::plotter::VolumePlotter::copyState(
@@ -435,11 +415,12 @@ exahype2::plotter::VolumePlotter::copyState(
   ASSERTION(fields.size() >= _fields.size(), fields.size(), _fields.size());
   int firstComponent = 0;
   for (std::size_t field = 0; field < _fields.size(); field++) {
-    const int components = _fields[field].components;
-    for (int component = 0; component < components; component++) {
-      fields[field].values[entity * components + component] = static_cast<double>(state[firstComponent + component]);
+    const int numberOfComponents = _fields[field].numberOfComponents;
+    for (int component = 0; component < numberOfComponents; component++) {
+      fields[field].values[entity * numberOfComponents + component] =
+        static_cast<double>(state[firstComponent + component]);
     }
-    firstComponent += components;
+    firstComponent += numberOfComponents;
   }
   ASSERTION(firstComponent <= valuesPerState, firstComponent, valuesPerState);
 }

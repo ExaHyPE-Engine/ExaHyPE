@@ -11,12 +11,9 @@
 #include "unittests/peano4/TestGrids.h"
 
 namespace {
-  const tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
-  const tarch::la::Vector<DIMENSIONS, double> DomainWidth(1.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainSize(1.0);
 
-  /**
-   * Stores the spawn level that the tree derives for one target level and one rank count.
-   */
   struct DerivedSpawnLevel final {
     int targetLevel{0};
     int numberOfRanks{0};
@@ -24,23 +21,20 @@ namespace {
   };
 
   std::int64_t getNumberOfOwnershipUnitsOnLevel(const int level) {
-    std::int64_t ownershipUnits = peano4::ChildrenPerCell;
+    std::int64_t numberOfOwnershipUnits = peano4::ChildrenPerCell;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      ownershipUnits *= peano4::topology::getCellsPerAxis(level);
+      numberOfOwnershipUnits *= peano4::topology::getCellsPerAxis(level);
     }
-    return ownershipUnits;
+    return numberOfOwnershipUnits;
   }
 
-  /**
-   * Returns the spawn level of every pair of a target level and a rank count.
-   */
   std::vector<DerivedSpawnLevel> getDerivedSpawnLevels(
     const std::vector<int>& targetLevels,
-    const std::vector<int>& rankCounts
+    const std::vector<int>& numbersOfRanks
   ) {
     std::vector<DerivedSpawnLevel> spawnLevels;
     for (const int targetLevel : targetLevels) {
-      for (const int numberOfRanks : rankCounts) {
+      for (const int numberOfRanks : numbersOfRanks) {
         spawnLevels.push_back(
           {targetLevel, numberOfRanks, peano4::topology::Tree::deriveSpawnLevel(targetLevel, numberOfRanks)}
         );
@@ -55,11 +49,11 @@ namespace {
   }
 
   int getNumberOfReceivedSlots(const peano4::Regrid& regrid) {
-    int received = 0;
+    int numberOfReceivedSlots = 0;
     for (const auto& rankTransfer : regrid.rankTransfers) {
-      received += static_cast<int>(rankTransfer.receivedSlots.size());
+      numberOfReceivedSlots += static_cast<int>(rankTransfer.receivedSlots.size());
     }
-    return received;
+    return numberOfReceivedSlots;
   }
 
   void validateTheStatisticsOfTheLevelOneGrid(
@@ -69,8 +63,8 @@ namespace {
     const bool ownsCells = not cellConnectivity.getCells().isEmpty();
     VALIDATE_EQUALS(statistics.numberOfFaces, cellConnectivity.getNumberOfFaces());
     VALIDATE_EQUALS(statistics.numberOfHangingFaces, 0);
-    VALIDATE_EQUALS(statistics.maximumLevel, ownsCells ? 1 : 0);
-    VALIDATE_EQUALS(statistics.minimumLevel, ownsCells ? 1 : std::numeric_limits<int>::max());
+    VALIDATE_EQUALS(statistics.maxLevel, ownsCells ? 1 : 0);
+    VALIDATE_EQUALS(statistics.minLevel, ownsCells ? 1 : std::numeric_limits<int>::max());
     VALIDATE_EQUALS(statistics.numberOfStationaryRegrids, 0);
     VALIDATE(statistics.cellConnectivityBytes.host > 0);
     VALIDATE(statistics.treeBytes > 0);
@@ -78,26 +72,26 @@ namespace {
 } // namespace
 
 UNIT_TEST("The spawn level deepens until its ownership units cover the ranks or the grid runs out of depth") {
-  GIVEN("The target levels one to eight and rank counts one below, at and one above the ownership units of a level") {
-    const int unitsOnRootLevel  = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(0));
-    const int unitsOnLevelOne   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(1));
-    const int unitsOnLevelTwo   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(2));
-    const int unitsOnLevelThree = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(3));
+  GIVEN("The target levels one to eight and one rank less, as many and one more than a level has ownership units") {
+    const int numberOfUnitsOnRootLevel  = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(0));
+    const int numberOfUnitsOnLevelOne   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(1));
+    const int numberOfUnitsOnLevelTwo   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(2));
+    const int numberOfUnitsOnLevelThree = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(3));
 
     const std::vector<int> targetLevels{1, 2, 3, 4, 5, 6, 7, 8};
-    const std::vector<int> rankCounts{
+    const std::vector<int> numbersOfRanks{
       1,
       2,
-      unitsOnRootLevel - 1,
-      unitsOnLevelOne,
-      unitsOnLevelOne + 1,
-      unitsOnLevelTwo,
-      unitsOnLevelTwo + 1,
-      unitsOnLevelThree
+      numberOfUnitsOnRootLevel - 1,
+      numberOfUnitsOnLevelOne,
+      numberOfUnitsOnLevelOne + 1,
+      numberOfUnitsOnLevelTwo,
+      numberOfUnitsOnLevelTwo + 1,
+      numberOfUnitsOnLevelThree
     };
 
-    WHEN("The tree derives the spawn level of every target level for every rank count") {
-      const auto spawnLevels = getDerivedSpawnLevels(targetLevels, rankCounts);
+    WHEN("The tree derives the spawn level of every target level for every number of ranks") {
+      const auto spawnLevels = getDerivedSpawnLevels(targetLevels, numbersOfRanks);
 
       THEN("Every spawn level offers an ownership unit per rank or lies right above the target level") {
         for (const auto& derived : spawnLevels) {
@@ -110,13 +104,13 @@ UNIT_TEST("The spawn level deepens until its ownership units cover the ranks or 
   }
 }
 
-UNIT_TEST("The spawn level stays strictly above the cells") {
-  GIVEN("The target levels zero to ten and the rank counts 1, 4, 100 and 10000") {
+UNIT_TEST("The spawn level stays strictly above the cells or on the root") {
+  GIVEN("The target levels zero to ten and 1, 4, 100 and 10000 ranks") {
     const std::vector<int> targetLevels{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-    const std::vector<int> rankCounts{1, 4, 100, 10000};
+    const std::vector<int> numbersOfRanks{1, 4, 100, 10000};
 
-    WHEN("The tree derives the spawn level of every target level for every rank count") {
-      const auto spawnLevels = getDerivedSpawnLevels(targetLevels, rankCounts);
+    WHEN("The tree derives the spawn level of every target level for every number of ranks") {
+      const auto spawnLevels = getDerivedSpawnLevels(targetLevels, numbersOfRanks);
 
       THEN("Every spawn level lies between the root and the level above the target level") {
         for (const auto& derived : spawnLevels) {
@@ -133,22 +127,22 @@ UNIT_TEST("The spawn level stays strictly above the cells") {
   }
 }
 
-UNIT_TEST("A grid without a complete block level below the root uses the root as its spawn level") {
-  GIVEN("The rank counts 1, 2 and 1000") {
-    const std::vector<int> rankCounts{1, 2, 1000};
+UNIT_TEST("A grid with the target level zero or one uses the root as its spawn level") {
+  GIVEN("1, 2 and 1000 ranks") {
+    const std::vector<int> numbersOfRanks{1, 2, 1000};
 
-    WHEN("The tree derives the spawn levels of the target levels zero and one for every rank count") {
+    WHEN("The tree derives the spawn levels of the target levels zero and one for every number of ranks") {
       std::vector<int> spawnLevelsOfTargetLevelZero;
       std::vector<int> spawnLevelsOfTargetLevelOne;
-      for (const int numberOfRanks : rankCounts) {
+      for (const int numberOfRanks : numbersOfRanks) {
         spawnLevelsOfTargetLevelZero.push_back(peano4::topology::Tree::deriveSpawnLevel(0, numberOfRanks));
         spawnLevelsOfTargetLevelOne.push_back(peano4::topology::Tree::deriveSpawnLevel(1, numberOfRanks));
       }
 
-      THEN("Both target levels spawn on the root for every rank count") {
-        for (std::size_t rankCount = 0; rankCount < rankCounts.size(); rankCount++) {
-          VALIDATE_EQUALS(spawnLevelsOfTargetLevelZero[rankCount], 0);
-          VALIDATE_EQUALS(spawnLevelsOfTargetLevelOne[rankCount], 0);
+      THEN("Both target levels spawn on the root for every number of ranks") {
+        for (std::size_t entry = 0; entry < numbersOfRanks.size(); entry++) {
+          VALIDATE_EQUALS(spawnLevelsOfTargetLevelZero[entry], 0, numbersOfRanks[entry]);
+          VALIDATE_EQUALS(spawnLevelsOfTargetLevelOne[entry], 0, numbersOfRanks[entry]);
         }
       }
     }
@@ -156,41 +150,37 @@ UNIT_TEST("A grid without a complete block level below the root uses the root as
 }
 
 UNIT_TEST("The spawn level grows monotonically with the number of ranks") {
-  GIVEN("The target level nine and rank counts on the ownership units of a level and one rank above them") {
+  GIVEN("The target level nine and as many ranks as a level has ownership units and one more") {
     constexpr int DeepEnough = 9;
 
-    const int unitsOnLevelOne   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(1));
-    const int unitsOnLevelTwo   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(2));
-    const int unitsOnLevelThree = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(3));
+    const int numberOfUnitsOnLevelOne   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(1));
+    const int numberOfUnitsOnLevelTwo   = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(2));
+    const int numberOfUnitsOnLevelThree = static_cast<int>(getNumberOfOwnershipUnitsOnLevel(3));
 
-    const std::vector<int> rankCounts{
+    const std::vector<int> numbersOfRanks{
       2,
-      unitsOnLevelOne,
-      unitsOnLevelOne + 1,
-      unitsOnLevelTwo,
-      unitsOnLevelTwo + 1,
-      unitsOnLevelThree,
-      unitsOnLevelThree + 1
+      numberOfUnitsOnLevelOne,
+      numberOfUnitsOnLevelOne + 1,
+      numberOfUnitsOnLevelTwo,
+      numberOfUnitsOnLevelTwo + 1,
+      numberOfUnitsOnLevelThree,
+      numberOfUnitsOnLevelThree + 1
     };
 
-    WHEN("The tree derives the spawn level of one rank, of every rank count and of one rank above level two") {
+    WHEN("The tree derives the spawn level of one rank, of every number of ranks and of one rank above level two") {
       const int        spawnLevelOfOneRank = peano4::topology::Tree::deriveSpawnLevel(DeepEnough, 1);
-      std::vector<int> spawnLevelOfRankCount;
-      for (const int numberOfRanks : rankCounts) {
-        spawnLevelOfRankCount.push_back(peano4::topology::Tree::deriveSpawnLevel(DeepEnough, numberOfRanks));
+      std::vector<int> spawnLevels;
+      for (const int numberOfRanks : numbersOfRanks) {
+        spawnLevels.push_back(peano4::topology::Tree::deriveSpawnLevel(DeepEnough, numberOfRanks));
       }
-      const int beyondOneLevel = peano4::topology::Tree::deriveSpawnLevel(DeepEnough, unitsOnLevelTwo + 1);
+      const int beyondOneLevel = peano4::topology::Tree::deriveSpawnLevel(DeepEnough, numberOfUnitsOnLevelTwo + 1);
 
-      THEN("One rank spawns on the root and the spawn level rises with the rank count past level two") {
+      THEN("One rank spawns on the root and the spawn level rises with the number of ranks past level two") {
         VALIDATE_EQUALS(spawnLevelOfOneRank, 0);
         int previousSpawnLevel = spawnLevelOfOneRank;
-        for (std::size_t rankCount = 0; rankCount < rankCounts.size(); rankCount++) {
-          VALIDATE(
-            spawnLevelOfRankCount[rankCount] >= previousSpawnLevel,
-            spawnLevelOfRankCount[rankCount],
-            rankCounts[rankCount]
-          );
-          previousSpawnLevel = spawnLevelOfRankCount[rankCount];
+        for (std::size_t entry = 0; entry < numbersOfRanks.size(); entry++) {
+          VALIDATE(spawnLevels[entry] >= previousSpawnLevel, spawnLevels[entry], numbersOfRanks[entry]);
+          previousSpawnLevel = spawnLevels[entry];
         }
         VALIDATE(beyondOneLevel > 2);
       }
@@ -198,13 +188,13 @@ UNIT_TEST("The spawn level grows monotonically with the number of ranks") {
   }
 }
 
-UNIT_TEST("A grid deeper than the lattice key range still gets a spawn level below its target level") {
-  GIVEN("The target levels 20, 30 and 60 and the rank counts 1, 2 and 1000000") {
+UNIT_TEST("A grid deeper than the lattice key range still gets a spawn level above its target level") {
+  GIVEN("The target levels 20, 30 and 60 and 1, 2 and 1000000 ranks") {
     const std::vector<int> targetLevels{20, 30, 60};
-    const std::vector<int> rankCounts{1, 2, 1000000};
+    const std::vector<int> numbersOfRanks{1, 2, 1000000};
 
-    WHEN("The tree derives the spawn level of every target level for every rank count") {
-      const auto spawnLevels = getDerivedSpawnLevels(targetLevels, rankCounts);
+    WHEN("The tree derives the spawn level of every target level for every number of ranks") {
+      const auto spawnLevels = getDerivedSpawnLevels(targetLevels, numbersOfRanks);
 
       THEN("Every spawn level lies between the root and the level above the target level") {
         for (const auto& derived : spawnLevels) {
@@ -227,7 +217,7 @@ UNIT_TEST("The statistics and the cell connectivity read as empty before the fir
 
     WHEN("The spacetree shuts down and initialises the unit domain without a regrid") {
       spacetree.shutdown();
-      spacetree.init(DomainOffset, DomainWidth);
+      spacetree.init(DomainOffset, DomainSize);
 
       THEN(
         "The statistics count zero and the cell connectivity returns zero slots, cells, faces, jumps and neighbours"
@@ -256,14 +246,14 @@ UNIT_TEST("On the one-cell grid a rank without cells reports the largest integer
 
     WHEN("The spacetree builds the regular grid of this depth and the ranks sum their cells") {
       peano4::unittests::buildRegularGrid(Depth);
-      const auto& statistics = peano4::Spacetree::getInstance().getStatistics();
-      const bool  ownsCells  = not peano4::Spacetree::getInstance().getCellConnectivity().getCells().isEmpty();
-      const int   cells      = peano4::unittests::getGlobalSumOf(statistics.numberOfCells);
+      const auto& statistics    = peano4::Spacetree::getInstance().getStatistics();
+      const bool  ownsCells     = not peano4::Spacetree::getInstance().getCellConnectivity().getCells().isEmpty();
+      const int   numberOfCells = peano4::unittests::getGlobalSumOf(statistics.numberOfCells);
 
       THEN("One rank owns the cell of level zero and every other rank reports the largest integer as minimum") {
-        VALIDATE_EQUALS(cells, 1);
-        VALIDATE_EQUALS(statistics.minimumLevel, ownsCells ? 0 : std::numeric_limits<int>::max());
-        VALIDATE_EQUALS(statistics.maximumLevel, 0);
+        VALIDATE_EQUALS(numberOfCells, 1);
+        VALIDATE_EQUALS(statistics.minLevel, ownsCells ? 0 : std::numeric_limits<int>::max());
+        VALIDATE_EQUALS(statistics.maxLevel, 0);
       }
     }
   }
@@ -273,7 +263,7 @@ UNIT_TEST("A request set that the plan rejects keeps the plan and a repeated set
   GIVEN("A spacetree without a grid, the erase of the root and the refinement of a cell on level one") {
     auto& spacetree = peano4::Spacetree::getInstance();
     spacetree.shutdown();
-    spacetree.init(DomainOffset, DomainWidth);
+    spacetree.init(DomainOffset, DomainSize);
 
     peano4::RefinementRequest eraseRoot;
     eraseRoot.setRefinementControl(peano4::RefinementRequest::RefinementControl::Erase);
@@ -295,18 +285,18 @@ UNIT_TEST("A request set that the plan rejects keeps the plan and a repeated set
     WHEN("The spacetree builds the regular grid of level one and the ranks sum their cells") {
       spacetree.scheduleRegularGridConstruction(1);
       peano4::Regrid regrid;
-      const bool     built                     = spacetree.regrid({}, regrid);
-      const auto&    cellConnectivity          = spacetree.getCellConnectivity();
-      const auto&    statistics                = spacetree.getStatistics();
-      const int      cells                     = peano4::unittests::getGlobalSumOf(statistics.numberOfCells);
-      const int      cellsOfCellConnectivities = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
-      const int      refinedCells              = peano4::unittests::getGlobalSumOf(statistics.numberOfRefinedCells);
+      const bool     built                        = spacetree.regrid({}, regrid);
+      const auto&    cellConnectivity             = spacetree.getCellConnectivity();
+      const auto&    statistics                   = spacetree.getStatistics();
+      const int      numberOfCells                = peano4::unittests::getGlobalSumOf(statistics.numberOfCells);
+      const int numberOfCellsOfCellConnectivities = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+      const int numberOfRefinedCells              = peano4::unittests::getGlobalSumOf(statistics.numberOfRefinedCells);
 
       THEN("The regrid builds the children of the root and the statistics describe the grid of level one") {
         VALIDATE(built);
-        VALIDATE_EQUALS(cells, peano4::ChildrenPerCell);
-        VALIDATE_EQUALS(cellsOfCellConnectivities, peano4::ChildrenPerCell);
-        VALIDATE_EQUALS(refinedCells, 1);
+        VALIDATE_EQUALS(numberOfCells, peano4::ChildrenPerCell);
+        VALIDATE_EQUALS(numberOfCellsOfCellConnectivities, peano4::ChildrenPerCell);
+        VALIDATE_EQUALS(numberOfRefinedCells, 1);
         validateTheStatisticsOfTheLevelOneGrid(statistics, cellConnectivity);
       }
 
@@ -328,16 +318,16 @@ UNIT_TEST("A request set that the plan rejects keeps the plan and a repeated set
         }
 
         AND_WHEN("The spacetree regrids with the erase of the root and then with the empty set") {
-          const bool regriddedWithErase                = spacetree.regrid({eraseRoot}, regrid);
-          const int  stationaryRegridsAfterTheErase    = statistics.numberOfStationaryRegrids;
-          const bool regriddedWithEmptySet             = spacetree.regrid({}, regrid);
-          const int  stationaryRegridsAfterTheEmptySet = statistics.numberOfStationaryRegrids;
+          const bool regriddedWithErase                        = spacetree.regrid({eraseRoot}, regrid);
+          const int  numberOfStationaryRegridsAfterTheErase    = statistics.numberOfStationaryRegrids;
+          const bool regriddedWithEmptySet                     = spacetree.regrid({}, regrid);
+          const int  numberOfStationaryRegridsAfterTheEmptySet = statistics.numberOfStationaryRegrids;
 
           THEN("Both regrids keep the grid and each counts as one more stationary regrid") {
             VALIDATE(not regriddedWithErase);
-            VALIDATE_EQUALS(stationaryRegridsAfterTheErase, 1);
+            VALIDATE_EQUALS(numberOfStationaryRegridsAfterTheErase, 1);
             VALIDATE(not regriddedWithEmptySet);
-            VALIDATE_EQUALS(stationaryRegridsAfterTheEmptySet, 2);
+            VALIDATE_EQUALS(numberOfStationaryRegridsAfterTheEmptySet, 2);
           }
         }
       }
@@ -345,67 +335,70 @@ UNIT_TEST("A request set that the plan rejects keeps the plan and a repeated set
   }
 }
 
-UNIT_TEST("With live data a regrid fills every new cell by one prolongation, one restriction or one receive") {
+UNIT_TEST("With live data a regrid fills every new cell by one interpolation, one restriction or one receive") {
   GIVEN("The regular grid of depth one with live data and its number of cells over the ranks") {
     constexpr int Depth = 1;
     peano4::unittests::buildRegularGrid(Depth);
-    auto&       spacetree        = peano4::Spacetree::getInstance();
-    const auto& cellConnectivity = spacetree.getCellConnectivity();
-    const auto& statistics       = spacetree.getStatistics();
-    const int   cellsBefore      = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+    auto&       spacetree           = peano4::Spacetree::getInstance();
+    const auto& cellConnectivity    = spacetree.getCellConnectivity();
+    const auto& statistics          = spacetree.getStatistics();
+    const int   numberOfCellsBefore = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
     spacetree.markPersistentDataLive();
 
     WHEN("The cell in the centre refines") {
       peano4::Regrid regrid;
       const bool     refined = spacetree.regrid({peano4::unittests::getRefinementOfCentreCell(Depth)}, regrid);
 
-      const int fineCells =
+      const int numberOfFineCells =
         peano4::unittests::getGlobalSumOf(getNumberOfLocalCellsOfLevel(cellConnectivity, Depth + 1));
-      const int prolongedOrReceivedCells = peano4::unittests::getGlobalSumOf(
-        static_cast<int>(regrid.prolongations.size()) + getNumberOfReceivedSlots(regrid)
+      const int numberOfInterpolatedOrReceivedCells = peano4::unittests::getGlobalSumOf(
+        static_cast<int>(regrid.interpolations.size()) + getNumberOfReceivedSlots(regrid)
       );
-      const int coarseCellsAfterRefinement =
+      const int numberOfCoarseCellsAfterRefinement =
         peano4::unittests::getGlobalSumOf(getNumberOfLocalCellsOfLevel(cellConnectivity, Depth));
-      const int freedSlots           = peano4::unittests::getGlobalSumOf(static_cast<int>(regrid.freedSlots.size()));
-      const int cellsAfterRefinement = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+      const int numberOfFreedSlots = peano4::unittests::getGlobalSumOf(static_cast<int>(regrid.freedSlots.size()));
+      const int numberOfCellsAfterRefinement = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
 
-      const auto restrictionsOfTheRefinement = regrid.restrictions.size();
-      const int  maximumLevelAfterRefinement = statistics.maximumLevel;
-      const bool ownsFineCells               = getNumberOfLocalCellsOfLevel(cellConnectivity, Depth + 1) > 0;
+      const auto numberOfRestrictionsOfTheRefinement = regrid.restrictions.size();
+      const int  maxLevelAfterRefinement             = statistics.maxLevel;
+      const bool ownsFineCells                       = getNumberOfLocalCellsOfLevel(cellConnectivity, Depth + 1) > 0;
       spacetree.finishRegrid();
 
-      THEN("The regrid prolongs or receives every fine cell and frees the slots of the refined coarse cells") {
-        VALIDATE_EQUALS(cellsBefore, peano4::ChildrenPerCell);
+      THEN("The regrid interpolates or receives every fine cell and frees the slots of the refined coarse cells") {
+        VALIDATE_EQUALS(numberOfCellsBefore, peano4::ChildrenPerCell);
         VALIDATE(refined);
-        VALIDATE(fineCells > 0);
-        VALIDATE_EQUALS(prolongedOrReceivedCells, fineCells);
-        VALIDATE_EQUALS(freedSlots, cellsBefore - coarseCellsAfterRefinement);
-        VALIDATE_EQUALS(cellsAfterRefinement, coarseCellsAfterRefinement + fineCells);
-        VALIDATE_EQUALS(restrictionsOfTheRefinement, std::size_t{0});
-        VALIDATE_EQUALS(maximumLevelAfterRefinement == Depth + 1, ownsFineCells, maximumLevelAfterRefinement);
+        VALIDATE(numberOfFineCells > 0);
+        VALIDATE_EQUALS(numberOfInterpolatedOrReceivedCells, numberOfFineCells);
+        VALIDATE_EQUALS(numberOfFreedSlots, numberOfCellsBefore - numberOfCoarseCellsAfterRefinement);
+        VALIDATE_EQUALS(numberOfCellsAfterRefinement, numberOfCoarseCellsAfterRefinement + numberOfFineCells);
+        VALIDATE_EQUALS(numberOfRestrictionsOfTheRefinement, std::size_t{0});
+        VALIDATE_EQUALS(maxLevelAfterRefinement == Depth + 1, ownsFineCells, maxLevelAfterRefinement);
       }
 
       AND_WHEN("Every cell erases back") {
         const bool erased = spacetree.regrid(peano4::unittests::getErasureOfEveryCell(Depth), regrid);
 
-        const int coarseCellsAfterErase =
+        const int numberOfCoarseCellsAfterErase =
           peano4::unittests::getGlobalSumOf(getNumberOfLocalCellsOfLevel(cellConnectivity, Depth));
-        const int restrictedOrReceivedCells = peano4::unittests::getGlobalSumOf(
+        const int numberOfRestrictedOrReceivedCells = peano4::unittests::getGlobalSumOf(
           static_cast<int>(regrid.restrictions.size()) + getNumberOfReceivedSlots(regrid)
         );
-        const int cellsAfterErase = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
-        const int fineCellsAfterErase =
+        const int numberOfCellsAfterErase = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+        const int numberOfFineCellsAfterErase =
           peano4::unittests::getGlobalSumOf(getNumberOfLocalCellsOfLevel(cellConnectivity, Depth + 1));
 
-        const auto prolongationsOfTheErase = regrid.prolongations.size();
+        const auto numberOfInterpolationsOfTheErase = regrid.interpolations.size();
         spacetree.finishRegrid();
 
-        THEN("The regrid restricts or receives every new coarse cell and the erase prolongs zero cells") {
+        THEN("The regrid restricts or receives every new coarse cell and the erase interpolates zero cells") {
           VALIDATE(erased);
-          VALIDATE(coarseCellsAfterErase > coarseCellsAfterRefinement);
-          VALIDATE_EQUALS(restrictedOrReceivedCells, coarseCellsAfterErase - coarseCellsAfterRefinement);
-          VALIDATE_EQUALS(cellsAfterErase, coarseCellsAfterErase + fineCellsAfterErase);
-          VALIDATE_EQUALS(prolongationsOfTheErase, std::size_t{0});
+          VALIDATE(numberOfCoarseCellsAfterErase > numberOfCoarseCellsAfterRefinement);
+          VALIDATE_EQUALS(
+            numberOfRestrictedOrReceivedCells,
+            numberOfCoarseCellsAfterErase - numberOfCoarseCellsAfterRefinement
+          );
+          VALIDATE_EQUALS(numberOfCellsAfterErase, numberOfCoarseCellsAfterErase + numberOfFineCellsAfterErase);
+          VALIDATE_EQUALS(numberOfInterpolationsOfTheErase, std::size_t{0});
         }
       }
     }
@@ -439,7 +432,7 @@ UNIT_TEST("After a refinement and the erase back the tree bytes count the standi
   }
 }
 
-UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the cell connectivity bytes") {
+UNIT_TEST("Finishing a regrid adds the growth of the free list after an erase to the cell connectivity bytes") {
   GIVEN("The regular grid of depth one with live data, refined around its centre cell") {
     constexpr int Depth = 1;
     peano4::unittests::buildRegularGrid(Depth);
@@ -452,7 +445,7 @@ UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the
     spacetree.finishRegrid();
 
     WHEN(
-      "The spacetree erases every cell and the ranks sum the growth of the cell connectivity bytes in finishRegrid()"
+      "The spacetree erases every cell and the ranks sum the growth of the cell connectivity bytes as the regrid ends"
     ) {
       const bool        eraseChangesTheGrid = spacetree.regrid(peano4::unittests::getErasureOfEveryCell(Depth), regrid);
       const std::size_t bytesBeforeFinish   = statistics.cellConnectivityBytes.host;
@@ -461,7 +454,7 @@ UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the
       const int         grownBytes       = static_cast<int>(bytesAfterFinish - bytesBeforeFinish);
       const int         globalGrowth     = peano4::unittests::getGlobalSumOf(grownBytes);
 
-      THEN("Calls of finishRegrid() never shrink the cell connectivity bytes and their summed growth is positive") {
+      THEN("Finishing the regrid never shrinks the cell connectivity bytes and the summed growth is positive") {
         VALIDATE(refinementChangesTheGrid);
         VALIDATE(eraseChangesTheGrid);
         VALIDATE(bytesAfterFinish >= bytesBeforeFinish, bytesAfterFinish, bytesBeforeFinish);
@@ -471,7 +464,7 @@ UNIT_TEST("finishRegrid() adds the growth of the free list after an erase to the
   }
 }
 
-UNIT_TEST("The tree bytes count the plan that requestsChangePlan() evaluates and keeps for the next regrid") {
+UNIT_TEST("The tree bytes count the plan that the evaluation of a request set keeps for the next regrid") {
   GIVEN("The regular grid of depth one and its tree bytes") {
     constexpr int Depth = 1;
     peano4::unittests::buildRegularGrid(Depth);

@@ -1,7 +1,7 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-INLINE_METHOD peano4::grid::GridVertex::State
+INLINE_METHOD constexpr peano4::grid::GridVertex::State
 peano4::grid::GridVertex::getState() const noexcept {
   return static_cast<State>(state);
 }
@@ -12,7 +12,7 @@ peano4::grid::GridVertex::setState(const State value) noexcept {
 }
 
 #if PEANO_DEBUG
-INLINE_METHOD const tarch::la::Vector<DIMENSIONS, double>&
+INLINE_METHOD constexpr const tarch::la::Vector<DIMENSIONS, double>&
 peano4::grid::GridVertex::getX() const noexcept {
   return x;
 }
@@ -22,7 +22,7 @@ peano4::grid::GridVertex::setX(const tarch::la::Vector<DIMENSIONS, double>& valu
   x = value;
 }
 
-INLINE_METHOD double
+INLINE_METHOD constexpr double
 peano4::grid::GridVertex::getX(const int axis) const noexcept {
   return x[axis];
 }
