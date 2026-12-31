@@ -22,14 +22,13 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::getNeighbourAlongNormal(
   if (neighbourIndexAlongNormal >= 0 and neighbourIndexAlongNormal < VolumesPerAxis) {
     return &patch[centreOffset + offset * strideAlongNormal];
   }
-  tarch::la::Vector<DIMENSIONS, int> haloVolume = volumeIndex;
   if (neighbourIndexAlongNormal < 0) {
-    haloVolume(normal)  = neighbourIndexAlongNormal + HaloSize;
-    const int haloIndex = exahype2::fv::getFaceVolumeIndex(haloVolume, VolumesPerAxis, HaloSize, normal);
+    const int layer     = neighbourIndexAlongNormal + HaloSize;
+    const int haloIndex = exahype2::fv::getFaceVolumeIndex(volumeIndex, layer, VolumesPerAxis, HaloSize, normal);
     return &faces[normal][static_cast<std::ptrdiff_t>(haloIndex * NumberOfData)];
   }
-  haloVolume(normal)  = neighbourIndexAlongNormal - VolumesPerAxis + HaloSize;
-  const int haloIndex = exahype2::fv::getFaceVolumeIndex(haloVolume, VolumesPerAxis, HaloSize, normal);
+  const int layer     = neighbourIndexAlongNormal - VolumesPerAxis + HaloSize;
+  const int haloIndex = exahype2::fv::getFaceVolumeIndex(volumeIndex, layer, VolumesPerAxis, HaloSize, normal);
   return &faces[normal + DIMENSIONS][static_cast<std::ptrdiff_t>(haloIndex * NumberOfData)];
 }
 

@@ -193,9 +193,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       if (volumeIndex(normal) + HaloSize < VolumesPerAxis) {
         rightStateInStorage = &patch[centreOffset + HaloSize * strideAlongNormal];
       } else {
-        tarch::la::Vector<DIMENSIONS, int> haloVolume = volumeIndex;
-        haloVolume(normal)                            = volumeIndex(normal) + 2 * HaloSize - VolumesPerAxis;
-        const int haloIndex = exahype2::fv::getFaceVolumeIndex(haloVolume, VolumesPerAxis, HaloSize, normal);
+        const int layer     = volumeIndex(normal) + 2 * HaloSize - VolumesPerAxis;
+        const int haloIndex = exahype2::fv::getFaceVolumeIndex(volumeIndex, layer, VolumesPerAxis, HaloSize, normal);
         rightStateInStorage = &faces[normal + DIMENSIONS][static_cast<std::ptrdiff_t>(haloIndex) * NumberOfData];
       }
 
@@ -258,7 +257,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       leftStateInStorage = &patch[centreOffset - HaloSize * strideAlongNormal];
       leftVolume         = volume - HaloSize * strideInVolumes;
     } else {
-      const int haloIndex = exahype2::fv::getFaceVolumeIndex(volumeIndex, VolumesPerAxis, HaloSize, normal);
+      const int layer     = volumeIndex(normal);
+      const int haloIndex = exahype2::fv::getFaceVolumeIndex(volumeIndex, layer, VolumesPerAxis, HaloSize, normal);
       leftStateInStorage  = &faces[normal][static_cast<std::ptrdiff_t>(haloIndex) * NumberOfData];
     }
 
@@ -268,9 +268,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       rightStateInStorage = &patch[centreOffset + HaloSize * strideAlongNormal];
       rightVolume         = volume + HaloSize * strideInVolumes;
     } else {
-      tarch::la::Vector<DIMENSIONS, int> haloVolume = volumeIndex;
-      haloVolume(normal)                            = volumeIndex(normal) + 2 * HaloSize - VolumesPerAxis;
-      const int haloIndex = exahype2::fv::getFaceVolumeIndex(haloVolume, VolumesPerAxis, HaloSize, normal);
+      const int layer     = volumeIndex(normal) + 2 * HaloSize - VolumesPerAxis;
+      const int haloIndex = exahype2::fv::getFaceVolumeIndex(volumeIndex, layer, VolumesPerAxis, HaloSize, normal);
       rightStateInStorage = &faces[normal + DIMENSIONS][static_cast<std::ptrdiff_t>(haloIndex) * NumberOfData];
     }
 

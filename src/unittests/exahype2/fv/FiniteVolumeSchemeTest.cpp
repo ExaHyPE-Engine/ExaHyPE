@@ -801,7 +801,8 @@ namespace {
           volumeIndex(normal) =
             side == 0 ? haloVolume(normal) - HaloSize : VolumesPerAxis - HaloSize + haloVolume(normal);
           const int faceNumber = side == 0 ? normal : normal + DIMENSIONS;
-          const int faceVolume = exahype2::fv::getFaceVolumeIndex(haloVolume, VolumesPerAxis, HaloSize, normal);
+          const int layer      = haloVolume(normal);
+          const int faceVolume = exahype2::fv::getFaceVolumeIndex(haloVolume, layer, VolumesPerAxis, HaloSize, normal);
           functor(volumeIndex, faceNumber, faceVolume);
         }
       });
@@ -1623,7 +1624,13 @@ UNIT_TEST("The vector form of the face volume index equals the tangential form a
           const int first  = haloVolume(normal == 0 ? 1 : 0);
           const int second = DIMENSIONS == 3 ? haloVolume(normal == 2 ? 1 : 2) : 0;
           vectorFormIndices[normal].push_back(
-            exahype2::fv::getFaceVolumeIndex(haloVolume, Setup::VolumesPerAxis, Setup::HaloSize, normal)
+            exahype2::fv::getFaceVolumeIndex(
+              haloVolume,
+              haloVolume(normal),
+              Setup::VolumesPerAxis,
+              Setup::HaloSize,
+              normal
+            )
           );
           tangentialFormIndices[normal].push_back(
             exahype2::fv::getFaceVolumeIndex<Setup::VolumesPerAxis, Setup::HaloSize>(
@@ -1812,11 +1819,11 @@ UNIT_TEST("With two halo layers the outer layer k mirrors the inner layer k of t
     for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
       const int normal = faceNumber % DIMENSIONS;
       for (int tangentialVolume = 0; tangentialVolume < Kernel::VolumesPerLayer; tangentialVolume++) {
-        auto haloVolume = peano4::dDelinearisedExclusive(tangentialVolume, Kernel::VolumesPerAxis, normal);
+        const auto faceVolume = peano4::dDelinearisedExclusive(tangentialVolume, Kernel::VolumesPerAxis, normal);
         for (int layer = 0; layer < Kernel::HaloSize; layer++) {
-          haloVolume(normal) = faceNumber < DIMENSIONS ? Kernel::HaloSize + layer : Kernel::HaloSize - 1 - layer;
+          const int insideLayer = faceNumber < DIMENSIONS ? Kernel::HaloSize + layer : Kernel::HaloSize - 1 - layer;
           const int inside =
-            exahype2::fv::getFaceVolumeIndex(haloVolume, Kernel::VolumesPerAxis, Kernel::HaloSize, normal);
+            exahype2::fv::getFaceVolumeIndex(faceVolume, insideLayer, Kernel::VolumesPerAxis, Kernel::HaloSize, normal);
           for (int entry = 0; entry < Kernel::NumberOfData; entry++) {
             faces[faceNumber][inside * Kernel::NumberOfData + entry] =
               static_cast<double>(100 * tangentialVolume + 10 * layer + entry);
@@ -1834,11 +1841,17 @@ UNIT_TEST("With two halo layers the outer layer k mirrors the inner layer k of t
         for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
           const int normal = faceNumber % DIMENSIONS;
           for (int tangentialVolume = 0; tangentialVolume < Kernel::VolumesPerLayer; tangentialVolume++) {
-            auto haloVolume = peano4::dDelinearisedExclusive(tangentialVolume, Kernel::VolumesPerAxis, normal);
+            const auto faceVolume = peano4::dDelinearisedExclusive(tangentialVolume, Kernel::VolumesPerAxis, normal);
             for (int layer = 0; layer < Kernel::HaloSize; layer++) {
-              haloVolume(normal) = faceNumber < DIMENSIONS ? Kernel::HaloSize - 1 - layer : Kernel::HaloSize + layer;
-              const int outside =
-                exahype2::fv::getFaceVolumeIndex(haloVolume, Kernel::VolumesPerAxis, Kernel::HaloSize, normal);
+              const int outsideLayer =
+                faceNumber < DIMENSIONS ? Kernel::HaloSize - 1 - layer : Kernel::HaloSize + layer;
+              const int outside = exahype2::fv::getFaceVolumeIndex(
+                faceVolume,
+                outsideLayer,
+                Kernel::VolumesPerAxis,
+                Kernel::HaloSize,
+                normal
+              );
               for (int entry = 0; entry < Kernel::NumberOfData; entry++) {
                 VALIDATE_NUMERICAL_EQUALS(
                   faces[faceNumber][outside * Kernel::NumberOfData + entry],
@@ -1929,14 +1942,15 @@ UNIT_TEST("The projection copies the boundary layers next to every face into the
           tarch::la::Vector<DIMENSIONS, int> range(Kernel::VolumesPerAxis);
           range(normal) = 2 * Kernel::HaloSize;
           peano4::dForEach(range, [&](const tarch::la::Vector<DIMENSIONS, int>& haloVolume) {
+            const int layer = haloVolume(normal);
             const int faceVolume =
-              exahype2::fv::getFaceVolumeIndex(haloVolume, Kernel::VolumesPerAxis, Kernel::HaloSize, normal);
-            const bool upperHalf      = haloVolume(normal) >= Kernel::HaloSize;
+              exahype2::fv::getFaceVolumeIndex(haloVolume, layer, Kernel::VolumesPerAxis, Kernel::HaloSize, normal);
+            const bool upperHalf      = layer >= Kernel::HaloSize;
             auto       boundaryVolume = haloVolume;
-            boundaryVolume(normal)    = upperHalf ? haloVolume(normal) - Kernel::HaloSize
-                                                  : haloVolume(normal) + Kernel::VolumesPerAxis - Kernel::HaloSize;
-            const int boundaryIndex   = peano4::dLinearised(boundaryVolume, Kernel::VolumesPerAxis);
-            const int faceNumber      = upperHalf ? normal : normal + DIMENSIONS;
+            boundaryVolume(normal) =
+              upperHalf ? layer - Kernel::HaloSize : layer + Kernel::VolumesPerAxis - Kernel::HaloSize;
+            const int boundaryIndex = peano4::dLinearised(boundaryVolume, Kernel::VolumesPerAxis);
+            const int faceNumber    = upperHalf ? normal : normal + DIMENSIONS;
             for (int unknown = 0; unknown < Kernel::NumberOfData; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(
                 faceStorage[static_cast<std::size_t>(faceNumber)][faceVolume * Kernel::NumberOfData + unknown],

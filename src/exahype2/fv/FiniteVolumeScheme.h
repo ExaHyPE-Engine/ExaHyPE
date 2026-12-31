@@ -67,6 +67,7 @@ namespace exahype2::fv {
 
   INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getFaceVolumeIndex(
     const tarch::la::Vector<DIMENSIONS, int>& volume,
+    int                                       layer,
     int                                       volumesPerAxis,
     int                                       haloSize,
     int                                       normal
@@ -144,6 +145,7 @@ public:
   static constexpr int  ValuesPerHalfFace          = HaloSize * VolumesPerLayer * NumberOfData;
   static constexpr int  ValuesPerFace              = 2 * ValuesPerHalfFace;
   static constexpr bool ReportEigenvalues = Derived::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive;
+  static_assert(ValuesPerPatch > 0 and VolumesPerLayer > 0, "Expected at least one volume per patch and per layer");
 
   using RuntimeParameters = typename Derived::RuntimeParameters;
 

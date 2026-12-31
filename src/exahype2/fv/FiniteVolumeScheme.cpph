@@ -100,17 +100,18 @@ exahype2::fv::getFaceVolumeIndex(
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
 exahype2::fv::getFaceVolumeIndex(
   const tarch::la::Vector<DIMENSIONS, int>& volume,
+  const int                                 layer,
   const int                                 volumesPerAxis,
   [[maybe_unused]] const int                haloSize,
   const int                                 normal
 ) {
-  ASSERTION(normal >= 0 and normal < DIMENSIONS, volume, volumesPerAxis, haloSize, normal);
-  ASSERTION(volume(normal) >= 0 and volume(normal) < 2 * haloSize, volume, volumesPerAxis, haloSize, normal);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, volume, layer, volumesPerAxis, haloSize, normal);
+  ASSERTION(layer >= 0 and layer < 2 * haloSize, volume, layer, volumesPerAxis, haloSize, normal);
   int volumesPerLayer = 1;
   for (int axis = 0; axis < DIMENSIONS - 1; axis++) {
     volumesPerLayer *= volumesPerAxis;
   }
-  return volume(normal) * volumesPerLayer + peano4::dLinearisedExclusive(volume, volumesPerAxis, normal);
+  return layer * volumesPerLayer + peano4::dLinearisedExclusive(volume, volumesPerAxis, normal);
 }
 
 template <typename SolverType, int VolumesPerAxis, typename ComputePrecision>
@@ -215,13 +216,11 @@ exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>::applyBoundaryCondit
     auto       position   = exahype2::fv::getVolumeCentre(cellCentre, cellSize, VolumesPerAxis, faceVolume);
     position(normal)      = std::fma(faceNumber < DIMENSIONS ? -0.5 : 0.5, cellSize(normal), cellCentre(normal));
 
-    tarch::la::Vector<DIMENSIONS, int> insideVolume  = faceVolume;
-    tarch::la::Vector<DIMENSIONS, int> outsideVolume = faceVolume;
     for (int layer = 0; layer < HaloSize; layer++) {
-      insideVolume(normal)  = (faceNumber < DIMENSIONS) ? (HaloSize + layer) : (HaloSize - 1 - layer);
-      outsideVolume(normal) = (faceNumber < DIMENSIONS) ? (HaloSize - 1 - layer) : (layer + HaloSize);
-      const int inside      = exahype2::fv::getFaceVolumeIndex(insideVolume, VolumesPerAxis, HaloSize, normal);
-      const int outside     = exahype2::fv::getFaceVolumeIndex(outsideVolume, VolumesPerAxis, HaloSize, normal);
+      const int insideLayer  = (faceNumber < DIMENSIONS) ? (HaloSize + layer) : (HaloSize - 1 - layer);
+      const int outsideLayer = (faceNumber < DIMENSIONS) ? (HaloSize - 1 - layer) : (layer + HaloSize);
+      const int inside       = insideLayer * VolumesPerLayer + tangentialVolume;
+      const int outside      = outsideLayer * VolumesPerLayer + tangentialVolume;
       Derived::boundaryConditions(
         face + static_cast<std::ptrdiff_t>(inside) * NumberOfData,
         face + static_cast<std::ptrdiff_t>(outside) * NumberOfData,
