@@ -6,7 +6,7 @@
 #include <Kokkos_Core.hpp>
 
 namespace {
-  constexpr int ElementCount = 1024;
+  constexpr int NumberOfElements = 1024;
 
   struct AddEntry final {
     const int* values{nullptr};
@@ -17,24 +17,24 @@ namespace {
 
 UNIT_TEST("A Kokkos reduction sums every element of a device array") {
   GIVEN("A device array of 1024 ones") {
-    const std::vector<int> host(ElementCount, 1);
+    const std::vector<int> host(NumberOfElements, 1);
 
-    // allocateMemory() places device memory in Kokkos::DefaultExecutionSpace::memory_space. A device
-    // kernel reads the raw pointer.
-    int* const deviceInput = tarch::allocateMemory<int>(ElementCount, tarch::MemoryLocation::Device);
-    tarch::copyTo(deviceInput, host.data(), ElementCount, tarch::MemoryLocation::Device);
+    // Allocates with the device location, so the memory lies in the space of the default execution space and a kernel
+    // can read the raw pointer.
+    int* const deviceInput = tarch::allocateMemory<int>(NumberOfElements, tarch::MemoryLocation::Device);
+    tarch::copyTo(deviceInput, host.data(), NumberOfElements, tarch::MemoryLocation::Device);
 
     WHEN("A parallel reduction over the default execution space sums the array") {
       int deviceSum = 0;
       Kokkos::parallel_reduce(
         "tarch/accelerator/kokkos/ReductionTest",
-        Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace>(0, ElementCount),
+        Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace>(0, NumberOfElements),
         AddEntry{deviceInput},
         deviceSum
       );
       Kokkos::fence();
 
-      THEN("The sum is 1024") { VALIDATE_EQUALS(deviceSum, ElementCount); }
+      THEN("The sum is 1024") { VALIDATE_EQUALS(deviceSum, NumberOfElements); }
     }
     tarch::freeMemory(deviceInput, tarch::MemoryLocation::Device);
   }

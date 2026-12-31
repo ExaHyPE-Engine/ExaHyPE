@@ -19,7 +19,7 @@ namespace {
     request.setRefinementControl(refinementControl);
     request.level = level;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      request.latticeIndex(axis) = firstAxisPosition + axis;
+      request.lattice(axis) = firstAxisPosition + axis;
     }
     return request;
   }
@@ -35,7 +35,7 @@ UNIT_TEST("Two requests are equal when their control, their level and their latt
     finer.level += 1;
     std::vector<peano4::RefinementRequest> movedAlongAxis(DIMENSIONS, reference);
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      movedAlongAxis[axis].latticeIndex(axis) += 1;
+      movedAlongAxis[axis].lattice(axis) += 1;
     }
 
     THEN("The request equals its copy and the two are incomparable") {
@@ -76,13 +76,13 @@ UNIT_TEST("A refine sorts before an erase, a coarse level before a finer one and
   }
 
   GIVEN("Two refine requests on level four, the lower one lower along the first axis and higher along the last axis") {
-    auto lowerRequest             = getRequest(peano4::RefinementRequest::RefinementControl::Refine, 4, 0);
-    auto higherRequest            = lowerRequest;
-    lowerRequest.latticeIndex(0)  = 1;
-    higherRequest.latticeIndex(0) = 2;
+    auto lowerRequest        = getRequest(peano4::RefinementRequest::RefinementControl::Refine, 4, 0);
+    auto higherRequest       = lowerRequest;
+    lowerRequest.lattice(0)  = 1;
+    higherRequest.lattice(0) = 2;
     if (DIMENSIONS > 1) {
-      lowerRequest.latticeIndex(DIMENSIONS - 1)  = 9;
-      higherRequest.latticeIndex(DIMENSIONS - 1) = 0;
+      lowerRequest.lattice(DIMENSIONS - 1)  = 9;
+      higherRequest.lattice(DIMENSIONS - 1) = 0;
     }
 
     THEN("The request lower along the first axis sorts first") {

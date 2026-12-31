@@ -17,7 +17,7 @@
 namespace {
   constexpr int Depth = 2;
 
-  const tarch::la::Vector<DIMENSIONS, int> Origin(0);
+  constexpr tarch::la::Vector<DIMENSIONS, int> Origin(0);
 
   using Control = peano4::RefinementRequest::RefinementControl;
 
@@ -45,27 +45,20 @@ namespace {
   }
 
   /**
-   * Returns the number of parents whose children all lie on one rank, summed over the ranks. A
-   * parent with children on two ranks never erases.
+   * Counts only parents with all children on one rank, because the others never erase.
    */
   int getNumberOfWhollyOwnedParents() {
-    int wholeParents = 0;
+    int localNumberOfWhollyOwnedParents = 0;
     peano4::dForEach(peano4::SubdivisionFactor, [&](const tarch::la::Vector<DIMENSIONS, int>& parentLattice) {
       if (ownsEveryChildOf(parentLattice)) {
-        wholeParents++;
+        localNumberOfWhollyOwnedParents++;
       }
     });
-    return peano4::unittests::getGlobalSumOf(wholeParents);
+    return peano4::unittests::getGlobalSumOf(localNumberOfWhollyOwnedParents);
   }
 
-  /**
-   * Returns whether one rank owns every child of the parent of the origin cell.
-   */
   bool isOriginParentWhollyOwned() { return peano4::unittests::getGlobalSumOf(ownsEveryChildOf(Origin) ? 1 : 0) == 1; }
 
-  /**
-   * Votes of one solver, one per slot of the cell connectivity.
-   */
   struct Votes final {
     std::vector<exahype2::RefinementCommand> commands;
 
@@ -78,9 +71,6 @@ namespace {
       }
     }
 
-    /**
-     * Casts the vote on the cell at the lattice origin. One rank owns this cell.
-     */
     void voteOnTheOriginCell(const exahype2::RefinementCommand command) {
       const int cell = getCellAt(Origin);
       if (cell >= 0) {
@@ -90,13 +80,13 @@ namespace {
   };
 
   int getNumberOfRequestsWith(const std::vector<peano4::RefinementRequest>& requests, const Control control) {
-    int count = 0;
+    int numberOfRequests = 0;
     for (const auto& request : requests) {
       if (request.getRefinementControl() == control) {
-        count++;
+        numberOfRequests++;
       }
     }
-    return count;
+    return numberOfRequests;
   }
 
   bool containsRequestAt(
@@ -105,7 +95,7 @@ namespace {
     const tarch::la::Vector<DIMENSIONS, int>&     lattice
   ) {
     return std::ranges::any_of(requests, [&](const peano4::RefinementRequest& request) {
-      return request.level == level and request.latticeIndex == lattice;
+      return request.level == level and request.lattice == lattice;
     });
   }
 } // namespace
@@ -145,7 +135,7 @@ UNIT_TEST("A refine vote becomes a refine request of its cell on every rank") {
           static_cast<int>(Control::Refine)
         );
         VALIDATE_EQUALS(refinementRequests[0].level, Depth);
-        VALIDATE_EQUALS(refinementRequests[0].latticeIndex, Origin);
+        VALIDATE_EQUALS(refinementRequests[0].lattice, Origin);
       }
     }
   }
@@ -153,9 +143,9 @@ UNIT_TEST("A refine vote becomes a refine request of its cell on every rank") {
 
 UNIT_TEST("A parent erases once all its children vote for it on one rank and a keep of one child blocks the erase") {
   GIVEN("A regular grid over every rank, the wholly owned parents and an erase vote on every cell") {
-    const auto& cellConnectivity  = buildGrid();
-    const int   wholeParents      = getNumberOfWhollyOwnedParents();
-    const bool  originParentWhole = isOriginParentWhollyOwned();
+    const auto& cellConnectivity             = buildGrid();
+    const int   numberOfWhollyOwnedParents   = getNumberOfWhollyOwnedParents();
+    const bool  isTheOriginParentWhollyOwned = isOriginParentWhollyOwned();
     Votes       votes(cellConnectivity);
     votes.voteOnEveryCell(cellConnectivity, exahype2::RefinementCommand::Erase);
 
@@ -166,13 +156,13 @@ UNIT_TEST("A parent erases once all its children vote for it on one rank and a k
       const auto refinementRequests = requests.getRefinementRequests(cellConnectivity);
 
       THEN("Every wholly owned parent one level up receives one erase request, at least one on a single rank") {
-        VALIDATE(wholeParents >= 1 or tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1);
-        VALIDATE_EQUALS(static_cast<int>(refinementRequests.size()), wholeParents);
-        VALIDATE_EQUALS(getNumberOfRequestsWith(refinementRequests, Control::Erase), wholeParents);
+        VALIDATE(numberOfWhollyOwnedParents >= 1 or tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1);
+        VALIDATE_EQUALS(static_cast<int>(refinementRequests.size()), numberOfWhollyOwnedParents);
+        VALIDATE_EQUALS(getNumberOfRequestsWith(refinementRequests, Control::Erase), numberOfWhollyOwnedParents);
         for (const auto& request : refinementRequests) {
           VALIDATE_EQUALS(request.level, Depth - 1);
         }
-        VALIDATE_EQUALS(containsRequestAt(refinementRequests, Depth - 1, Origin), originParentWhole);
+        VALIDATE_EQUALS(containsRequestAt(refinementRequests, Depth - 1, Origin), isTheOriginParentWhollyOwned);
       }
     }
 
@@ -184,7 +174,10 @@ UNIT_TEST("A parent erases once all its children vote for it on one rank and a k
       const auto requestsWithOneKeep = requests.getRefinementRequests(cellConnectivity);
 
       THEN("The parent of the origin cell loses its erase request and every other wholly owned parent keeps it") {
-        VALIDATE_EQUALS(static_cast<int>(requestsWithOneKeep.size()), wholeParents - (originParentWhole ? 1 : 0));
+        VALIDATE_EQUALS(
+          static_cast<int>(requestsWithOneKeep.size()),
+          numberOfWhollyOwnedParents - (isTheOriginParentWhollyOwned ? 1 : 0)
+        );
         VALIDATE(not containsRequestAt(requestsWithOneKeep, Depth - 1, Origin));
       }
     }
@@ -193,9 +186,9 @@ UNIT_TEST("A parent erases once all its children vote for it on one rank and a k
 
 UNIT_TEST("A keep of a second solver blocks every erase and a refine requests its cell and blocks the parent's erase") {
   GIVEN("A regular grid over every rank, the wholly owned parents and the erase votes of one solver") {
-    const auto& cellConnectivity  = buildGrid();
-    const int   wholeParents      = getNumberOfWhollyOwnedParents();
-    const bool  originParentWhole = isOriginParentWhollyOwned();
+    const auto& cellConnectivity             = buildGrid();
+    const int   numberOfWhollyOwnedParents   = getNumberOfWhollyOwnedParents();
+    const bool  isTheOriginParentWhollyOwned = isOriginParentWhollyOwned();
     Votes       eraseVotes(cellConnectivity);
     eraseVotes.voteOnEveryCell(cellConnectivity, exahype2::RefinementCommand::Erase);
 
@@ -240,7 +233,7 @@ UNIT_TEST("A keep of a second solver blocks every erase and a refine requests it
       const auto refinementRequests = keepAgainstErase.getRefinementRequests(cellConnectivity);
 
       THEN("Every wholly owned parent keeps its erase request") {
-        VALIDATE_EQUALS(getNumberOfRequestsWith(refinementRequests, Control::Erase), wholeParents);
+        VALIDATE_EQUALS(getNumberOfRequestsWith(refinementRequests, Control::Erase), numberOfWhollyOwnedParents);
       }
     }
 
@@ -258,7 +251,7 @@ UNIT_TEST("A keep of a second solver blocks every erase and a refine requests it
         VALIDATE_EQUALS(getNumberOfRequestsWith(refinementRequests, Control::Refine), 1);
         VALIDATE_EQUALS(
           getNumberOfRequestsWith(refinementRequests, Control::Erase),
-          wholeParents - (originParentWhole ? 1 : 0)
+          numberOfWhollyOwnedParents - (isTheOriginParentWhollyOwned ? 1 : 0)
         );
         VALIDATE(containsRequestAt(refinementRequests, Depth, Origin));
         VALIDATE(not containsRequestAt(refinementRequests, Depth - 1, Origin));

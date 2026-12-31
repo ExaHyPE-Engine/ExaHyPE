@@ -4,10 +4,10 @@
 We welcome every kind of contribution. Find the ways to help in the [Table of Contents](#table-of-contents). Read the matching section before you contribute. You save the maintainers and yourself time. The community looks forward to your contributions.
 
 > Do you like ExaHyPE but have little time to contribute? Support the project in other ways:
-> - Star the project
-> - Share it on social media
-> - Refer to ExaHyPE in the readme of your project
-> - Mention the project at local meetups and tell your friends and colleagues
+> - Star the project.
+> - Share it on social media.
+> - Refer to ExaHyPE in the readme of your project.
+> - Mention the project at local meetups and tell your friends and colleagues.
 
 <!-- omit in toc -->
 ## Table of Contents
@@ -20,14 +20,11 @@ We welcome every kind of contribution. Find the ways to help in the [Table of Co
   - [Improving the Documentation](#improving-the-documentation)
 - [Styleguides](#styleguides)
 
-
 ## Code of Conduct
 
 Everyone who takes part in ExaHyPE follows the
 [Contributor Covenant Code of Conduct](./CODE_OF_CONDUCT.md).
-By taking part, you agree to uphold this code. Report unacceptable behaviour
-to tobias.weinzierl (at) durham.ac.uk.
-
+By taking part, you agree to uphold this code.
 
 ## Asking a Question
 
@@ -42,7 +39,6 @@ Do you still have a question? Then follow these steps:
 - Provide the versions of the project and the platform that seem relevant.
 
 We answer your question as soon as possible.
-
 
 ## Contributing
 
@@ -71,7 +67,7 @@ Give us every detail that we need to reproduce the bug. Investigate carefully, c
 <!-- omit in toc -->
 #### Submitting a Good Bug Report
 
-> Never report security issues, vulnerabilities or bugs with sensitive information in public. Send them by email to tobias.weinzierl (at) durham.ac.uk.
+> Never report security issues, vulnerabilities or bugs with sensitive information in public.
 
 Report bugs and errors as GitHub issues:
 
@@ -84,7 +80,6 @@ After you file the report:
 
 - A team member tries to reproduce the bug with your steps. If the steps are unclear, the team asks you for them.
 - If the team reproduces the bug, the issue stays open until someone fixes it.
-
 
 ### Suggesting Enhancements
 

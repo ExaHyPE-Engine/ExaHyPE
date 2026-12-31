@@ -3,16 +3,10 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Returns the distance from magnitude to the next larger double.
-   */
   double getUnitInTheLastPlaceOf(const double magnitude) {
     return std::nextafter(magnitude, std::numeric_limits<double>::infinity()) - magnitude;
   }
 
-  /**
-   * Counts how often the runs of one unit test pass through its setup and through each block that changes its counter.
-   */
   struct RunsThroughTheBlocks final {
     int setup{0};
     int firstWhen{0};
@@ -21,7 +15,7 @@ namespace {
   };
 } // namespace
 
-UNIT_TEST("A true condition yields std::nullopt and a false one an empty description") {
+UNIT_TEST("A true condition passes and a false one fails with an empty description") {
   GIVEN("A true and a false condition") {
     constexpr bool TrueCondition  = true;
     constexpr bool FalseCondition = false;
@@ -30,7 +24,7 @@ UNIT_TEST("A true condition yields std::nullopt and a false one an empty descrip
       const std::optional<std::string> success = tarch::testing::checkCondition(TrueCondition);
       const std::optional<std::string> failure = tarch::testing::checkCondition(FalseCondition);
 
-      THEN("The true condition yields std::nullopt and the false condition an empty description") {
+      THEN("The true condition passes and the false condition fails with an empty description") {
         VALIDATE(not success.has_value());
         VALIDATE(failure.has_value());
         VALIDATE(failure->empty(), *failure);

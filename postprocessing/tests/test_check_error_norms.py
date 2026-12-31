@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import math
 import pathlib
 import tempfile
@@ -37,14 +36,14 @@ class ReadErrorNormsTest(unittest.TestCase):
         self.assertEqual(header, HEADER)
         self.assertEqual(rows, [["1.0", "2.0", "3.0", "4.0"]])
 
-    def test_a_database_without_measurements_yields_no_rows(self):
+    def test_a_database_without_measurements_yields_zero_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             path = write_database(directory, ["t, l1-error, l2-error, linf-error\n"])
             header, rows = read_error_norms(path)
         self.assertEqual(header, HEADER)
         self.assertEqual(rows, [])
 
-    def test_an_empty_database_yields_neither_header_nor_rows(self):
+    def test_an_empty_database_yields_an_empty_header_and_zero_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             path = write_database(directory, [])
             header, rows = read_error_norms(path)
@@ -54,8 +53,8 @@ class ReadErrorNormsTest(unittest.TestCase):
 
 class WorstMeasurementTest(unittest.TestCase):
     def test_the_worst_row_is_the_largest_one_and_not_the_last(self):
-        time, worst = worst_measurement(HEADER, ROWS, "linf-error")
-        self.assertAlmostEqual(time, 0.6)
+        time_stamp, worst = worst_measurement(HEADER, ROWS, "linf-error")
+        self.assertAlmostEqual(time_stamp, 0.6)
         self.assertAlmostEqual(worst, 1.3e-15)
 
     def test_each_norm_is_selected_on_its_own(self):
@@ -68,8 +67,8 @@ class WorstMeasurementTest(unittest.TestCase):
 
     def test_a_diverged_snapshot_is_the_worst_one(self):
         rows = ROWS + [["1.2", "0.0", "0.0", "nan"]]
-        time, worst = worst_measurement(HEADER, rows, "linf-error")
-        self.assertAlmostEqual(time, 1.2)
+        time_stamp, worst = worst_measurement(HEADER, rows, "linf-error")
+        self.assertAlmostEqual(time_stamp, 1.2)
         self.assertTrue(math.isnan(worst))
 
     def test_a_short_row_is_rejected(self):

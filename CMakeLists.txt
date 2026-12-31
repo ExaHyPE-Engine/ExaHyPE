@@ -53,7 +53,7 @@ escape_for_cpp_string_literal("${GIT_COMMIT_MESSAGE}" GIT_COMMIT_MESSAGE_ESCAPED
 
 message(STATUS "Revision: ${GIT_BRANCH} -m \"${GIT_COMMIT_MESSAGE}\" (${GIT_COMMIT_HASH}) ${GIT_COMMIT_TIMESTAMP}")
 
-# CMAKE_NOT_USING_CONFIG_FLAGS stops CMake from caching flags for its predefined build types.
+# Stops CMake from caching flags for its predefined build types, because Peano defines its own.
 set(CMAKE_NOT_USING_CONFIG_FLAGS TRUE)
 project(Peano
   DESCRIPTION "Peano is an open source framework for solvers on dynamically adaptive Cartesian meshes"

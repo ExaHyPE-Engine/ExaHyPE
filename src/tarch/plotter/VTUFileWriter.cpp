@@ -18,10 +18,10 @@ namespace {
   struct AppendedArray final {
     std::string   type{};
     std::string   name{};
-    int           writtenComponents{1};
+    int           numberOfWrittenComponents{1};
     const double* values{nullptr};
-    int           sourceComponents{1};
-    std::size_t   tuples{0};
+    int           numberOfComponents{1};
+    std::size_t   numberOfTuples{0};
 
     const std::byte* data{nullptr};
     std::size_t      bytes{0};
@@ -42,40 +42,36 @@ namespace {
   }
 
 #ifdef PEANO_WITH_ZLIB
-  constexpr std::size_t BlockBytes = std::size_t{1} << 16;
+  constexpr std::size_t BytesPerBlock = std::size_t{1} << 16;
 
-  /**
-   * Compresses the bytes at data in blocks of BlockBytes bytes in parallel into the zlib format of
-   * VTK.
-   */
   void compressInBlocks(const std::byte* const data, AppendedArray& array) {
     ASSERTION(array.bytes == 0 or data != nullptr, array.name, array.bytes);
-    const std::size_t numberOfBlocks = (array.bytes + BlockBytes - 1) / BlockBytes;
+    const std::size_t numberOfBlocks = (array.bytes + BytesPerBlock - 1) / BytesPerBlock;
     ASSERTION(numberOfBlocks <= static_cast<std::size_t>(std::numeric_limits<int>::max()), numberOfBlocks);
     array.compressedBlocks.resize(numberOfBlocks);
     tarch::accelerator::parallelForOnHost(
       tarch::accelerator::Range(static_cast<int>(numberOfBlocks)),
       [&](const int block) {
-        const std::size_t firstByte       = static_cast<std::size_t>(block) * BlockBytes;
-        const std::size_t blockBytes      = std::min(BlockBytes, array.bytes - firstByte);
+        const std::size_t firstByte       = static_cast<std::size_t>(block) * BytesPerBlock;
+        const std::size_t sourceBytes     = std::min(BytesPerBlock, array.bytes - firstByte);
         auto&             compressedBlock = array.compressedBlocks[static_cast<std::size_t>(block)];
-        uLongf            compressedBytes = compressBound(static_cast<uLong>(blockBytes));
+        uLongf            compressedBytes = compressBound(static_cast<uLong>(sourceBytes));
         compressedBlock.resize(compressedBytes);
         const int status = compress2(
           reinterpret_cast<Bytef*>(compressedBlock.data()),
           &compressedBytes,
           reinterpret_cast<const Bytef*>(data + firstByte),
-          static_cast<uLong>(blockBytes),
+          static_cast<uLong>(sourceBytes),
           Z_DEFAULT_COMPRESSION
         );
         if (status != Z_OK) {
-          tarch::terminateWithError("Zlib cannot compress the plot data '" + array.name + "'");
+          tarch::terminateWithError("Terminated because the plot data '" + array.name + "' cannot be compressed");
         }
         compressedBlock.resize(compressedBytes);
         compressedBlock.shrink_to_fit();
       }
     );
-    array.header = {numberOfBlocks, BlockBytes, array.bytes % BlockBytes};
+    array.header = {numberOfBlocks, BytesPerBlock, array.bytes % BytesPerBlock};
     for (const auto& block : array.compressedBlocks) {
       array.header.push_back(block.size());
     }
@@ -92,28 +88,28 @@ void
 tarch::plotter::VTUFileWriter::write(
   const tarch::plotter::Mesh& mesh,
   const std::string&          outputDirectory,
-  const std::string&          filename,
-  const double                time
+  const std::string&          fileName,
+  const double                timeStamp
 ) {
   validateMesh(mesh);
   createOutputDirectory(outputDirectory);
 
   const std::filesystem::path directory(outputDirectory);
-  const std::string           snapshotName = getSnapshotName(filename, time);
+  const std::string           snapshotName = getSnapshotName(fileName, timeStamp);
   const int                   rank         = tarch::mpi::Rank::getInstance().getRank();
   writeVTU(mesh, directory / (snapshotName + "-rank-" + std::to_string(rank) + ".vtu"));
 
   if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-    const Snapshot snapshot{time, snapshotName + ".pvtu"};
-    // getSnapshotName() returns one name for time stamps that agree to six decimals. The series
-    // lists that file once.
+    const Snapshot snapshot{timeStamp, snapshotName + ".pvtu"};
+    // Replaces a snapshot of the same name, because time stamps that agree to six decimals share one snapshot name and
+    // the series lists that file once.
     if (not _snapshots.empty() and _snapshots.back().file == snapshot.file) {
       _snapshots.back() = snapshot;
     } else {
       _snapshots.push_back(snapshot);
     }
     writePVTU(mesh, directory / (snapshotName + ".pvtu"), snapshotName);
-    writePVD(directory / (filename + ".pvd"));
+    writePVD(directory / (fileName + ".pvd"));
   }
 }
 
@@ -121,23 +117,30 @@ void
 tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const std::filesystem::path& filePath) {
   std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
-  const bool        writeDouble = getDoublePrecisionOutput();
-  const std::string realType    = writeDouble ? "Float64" : "Float32";
-  const std::size_t realBytes   = writeDouble ? sizeof(double) : sizeof(float);
+  const bool        writeDouble  = getDoublePrecisionOutput();
+  const std::string realType     = writeDouble ? "Float64" : "Float32";
+  const std::size_t bytesPerReal = writeDouble ? sizeof(double) : sizeof(float);
 
   std::vector<AppendedArray> arrays;
   std::size_t                scratchBytes = 0;
   const auto                 addRealArray =
-    [&](const std::string& name, const int components, const tarch::plotter::MeshArray<double>& values) {
-      ASSERTION(values.size() % static_cast<std::size_t>(components) == 0, name, values.size(), components);
-      const int         written = classifyField(components).writtenComponents;
-      const std::size_t tuples  = values.size() / static_cast<std::size_t>(components);
-      const std::size_t bytes   = tuples * static_cast<std::size_t>(written) * realBytes;
-      arrays.push_back({realType, name, written, values.data(), components, tuples, nullptr, bytes});
-      if (not writeDouble or components != written) {
+    [&](const std::string& name, const int numberOfComponents, const tarch::plotter::MeshArray<double>& values) {
+      ASSERTION(
+        values.size() % static_cast<std::size_t>(numberOfComponents) == 0,
+        name,
+        values.size(),
+        numberOfComponents
+      );
+      const int         numberOfWrittenComponents = classifyField(numberOfComponents).numberOfWrittenComponents;
+      const std::size_t numberOfTuples            = values.size() / static_cast<std::size_t>(numberOfComponents);
+      const std::size_t bytes = numberOfTuples * static_cast<std::size_t>(numberOfWrittenComponents) * bytesPerReal;
+      arrays.push_back(
+        {realType, name, numberOfWrittenComponents, values.data(), numberOfComponents, numberOfTuples, nullptr, bytes}
+      );
+      if (not writeDouble or numberOfComponents != numberOfWrittenComponents) {
         scratchBytes = std::max(scratchBytes, bytes);
       }
     };
@@ -154,10 +157,10 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
     );
   };
   for (const auto& field : mesh.pointFields) {
-    addRealArray(field.name, field.components, field.values);
+    addRealArray(field.name, field.numberOfComponents, field.values);
   }
   for (const auto& field : mesh.cellFields) {
-    addRealArray(field.name, field.components, field.values);
+    addRealArray(field.name, field.numberOfComponents, field.values);
   }
   addRealArray("Points", 3, mesh.pointsXYZ);
   addArray("Int32", "connectivity", mesh.connectivity);
@@ -169,26 +172,26 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
     if (array.values == nullptr) {
       return array.data;
     }
-    if (writeDouble and array.sourceComponents == array.writtenComponents) {
+    if (writeDouble and array.numberOfComponents == array.numberOfWrittenComponents) {
       return reinterpret_cast<const std::byte*>(array.values);
     }
     ASSERTION(array.bytes <= scratch.size(), array.name, array.bytes, scratch.size());
     if (writeDouble) {
       copyTuples(
         array.values,
-        array.sourceComponents,
-        array.sourceComponents,
-        array.writtenComponents,
-        array.tuples,
+        array.numberOfComponents,
+        array.numberOfComponents,
+        array.numberOfWrittenComponents,
+        array.numberOfTuples,
         reinterpret_cast<double*>(scratch.data())
       );
     } else {
       copyTuples(
         array.values,
-        array.sourceComponents,
-        array.sourceComponents,
-        array.writtenComponents,
-        array.tuples,
+        array.numberOfComponents,
+        array.numberOfComponents,
+        array.numberOfWrittenComponents,
+        array.numberOfTuples,
         reinterpret_cast<float*>(scratch.data())
       );
     }
@@ -211,8 +214,8 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
   std::uint64_t appendedOffset = 0;
   const auto    writeDataArray = [&](const AppendedArray& array) {
     out << "        <DataArray type=\"" << array.type << "\" Name=\"" << array.name << "\"";
-    if (array.writtenComponents > 1) {
-      out << " NumberOfComponents=\"" << array.writtenComponents << "\"";
+    if (array.numberOfWrittenComponents > 1) {
+      out << " NumberOfComponents=\"" << array.numberOfWrittenComponents << "\"";
     }
     out << " format=\"appended\" offset=\"" << appendedOffset << "\"/>\n";
     appendedOffset += getAppendedBytes(array);
@@ -266,7 +269,7 @@ tarch::plotter::VTUFileWriter::writeVTU(const tarch::plotter::Mesh& mesh, const 
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }
 
@@ -278,17 +281,17 @@ tarch::plotter::VTUFileWriter::writePVTU(
 ) {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
   const std::string realTypeName = getDoublePrecisionOutput() ? "Float64" : "Float32";
 
   const auto writeDataArrays = [&](const std::vector<tarch::plotter::Mesh::Field>& fields) {
     for (const auto& field : fields) {
-      const int written = classifyField(field.components).writtenComponents;
+      const int numberOfWrittenComponents = classifyField(field.numberOfComponents).numberOfWrittenComponents;
       out << "      <PDataArray type=\"" << realTypeName << "\" Name=\"" << field.name << "\"";
-      if (written > 1) {
-        out << " NumberOfComponents=\"" << written << "\"";
+      if (numberOfWrittenComponents > 1) {
+        out << " NumberOfComponents=\"" << numberOfWrittenComponents << "\"";
       }
       out << "/>\n";
     }
@@ -310,7 +313,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
 
   const int numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
   for (int rank = 0; rank < numberOfRanks; ++rank) {
-    // A reader resolves the Source path relative to the .pvtu file.
+    // Writes the path relative to the .pvtu file, because a reader resolves the Source path from there.
     out << "    <Piece Source=\"" << snapshotName << "-rank-" << rank << ".vtu\"/>\n";
   }
 
@@ -318,7 +321,7 @@ tarch::plotter::VTUFileWriter::writePVTU(
   out << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }
 
@@ -326,7 +329,7 @@ void
 tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) const {
   std::ofstream out(filePath);
   if (not out) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be opened");
   }
 
   out << "<?xml version=\"1.0\"?>\n"
@@ -334,7 +337,7 @@ tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) c
       << "  <Collection>\n";
 
   for (const auto& snapshot : _snapshots) {
-    out << R"(    <DataSet timestep=")" << tarch::plotter::getExactTimeStamp(snapshot.time)
+    out << R"(    <DataSet timestep=")" << tarch::plotter::getExactTimeStamp(snapshot.timeStamp)
         << R"(" group="" part="0" file=")" << snapshot.file << "\"/>\n";
   }
 
@@ -342,6 +345,6 @@ tarch::plotter::VTUFileWriter::writePVD(const std::filesystem::path& filePath) c
       << "</VTKFile>\n";
   out.close();
   if (not out) {
-    tarch::terminateWithError("The plotter cannot write the file '" + filePath.string() + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath.string() + "' cannot be written");
   }
 }

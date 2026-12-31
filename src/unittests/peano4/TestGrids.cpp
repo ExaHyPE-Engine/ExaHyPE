@@ -20,63 +20,48 @@ peano4::unittests::buildRegularGrid(
   const int                                    depth,
   const std::bitset<DIMENSIONS>&               periodicBoundaries,
   const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-  const tarch::la::Vector<DIMENSIONS, double>& domainWidth
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize
 ) {
   auto& spacetree = peano4::Spacetree::getInstance();
   spacetree.shutdown();
-  spacetree.init(domainOffset, domainWidth, periodicBoundaries);
+  spacetree.init(domainOffset, domainSize, periodicBoundaries);
   spacetree.scheduleRegularGridConstruction(depth);
   peano4::Regrid regrid;
   if (not spacetree.regrid({}, regrid)) {
-    tarch::terminateWithError("The construction of the regular test grid must change the grid");
+    tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
   }
 }
 
-/**
- * Applies the requests to the current grid without live data. The cell connectivity gets new slot
- * numbers.
- */
 void
 peano4::unittests::refineGrid(const std::vector<peano4::RefinementRequest>& requests) {
   peano4::Regrid regrid;
   if (not peano4::Spacetree::getInstance().regrid(requests, regrid)) {
-    tarch::terminateWithError("The refinement of the test grid must change the grid");
+    tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
   }
 }
 
-/**
- * Returns the request that refines the centre cell of the base grid of depth. The refined block
- * spans getNumberOfCellsPerAxisRefinedAroundTheCentre() cells per axis.
- */
 peano4::RefinementRequest
 peano4::unittests::getRefinementOfCentreCell(const int depth) {
   peano4::RefinementRequest request;
   request.setRefinementControl(peano4::RefinementRequest::RefinementControl::Refine);
-  request.level        = depth;
-  request.latticeIndex = tarch::la::Vector<DIMENSIONS, int>(peano4::topology::getCellsPerAxis(depth) / 2);
+  request.level   = depth;
+  request.lattice = tarch::la::Vector<DIMENSIONS, int>(peano4::topology::getCellsPerAxis(depth) / 2);
   return request;
 }
 
-/**
- * Returns the request that refines exactly the cells of the base grid of depth inside the first
- * child of the root. Every face between this child and its neighbours becomes a level jump.
- */
 peano4::RefinementRequest
 peano4::unittests::getRefinementOfFirstChildOfRoot(const int depth) {
-  const int cellsPerAxisOfChild          = peano4::topology::getCellsPerAxis(depth) / peano4::SubdivisionFactor;
-  const int refinedCellsBesideTheRequest = (getNumberOfCellsPerAxisRefinedAroundTheCentre() - 1) / 2;
-  ASSERTION(cellsPerAxisOfChild > refinedCellsBesideTheRequest, depth, cellsPerAxisOfChild);
-  ASSERTION(cellsPerAxisOfChild <= 2 * refinedCellsBesideTheRequest + 1, depth, cellsPerAxisOfChild);
+  const int cellsPerAxisOfChild = peano4::topology::getCellsPerAxis(depth) / peano4::SubdivisionFactor;
+  const int refinedCellsPerSide = (getRefinedCellsPerAxisAroundTheCentre() - 1) / 2;
+  ASSERTION(cellsPerAxisOfChild > refinedCellsPerSide, depth, cellsPerAxisOfChild);
+  ASSERTION(cellsPerAxisOfChild <= 2 * refinedCellsPerSide + 1, depth, cellsPerAxisOfChild);
   peano4::RefinementRequest request;
   request.setRefinementControl(peano4::RefinementRequest::RefinementControl::Refine);
-  request.level        = depth;
-  request.latticeIndex = tarch::la::Vector<DIMENSIONS, int>(cellsPerAxisOfChild - 1 - refinedCellsBesideTheRequest);
+  request.level   = depth;
+  request.lattice = tarch::la::Vector<DIMENSIONS, int>(cellsPerAxisOfChild - 1 - refinedCellsPerSide);
   return request;
 }
 
-/**
- * Returns one erase request per cell of the base grid of the depth. Every refined block coarsens.
- */
 std::vector<peano4::RefinementRequest>
 peano4::unittests::getErasureOfEveryCell(const int depth) {
   const int                              cellsPerAxis = peano4::topology::getCellsPerAxis(depth);
@@ -84,20 +69,17 @@ peano4::unittests::getErasureOfEveryCell(const int depth) {
   for (int cell = 0; cell < peano4::power(cellsPerAxis, DIMENSIONS); cell++) {
     peano4::RefinementRequest request;
     request.setRefinementControl(peano4::RefinementRequest::RefinementControl::Erase);
-    request.level        = depth;
-    request.latticeIndex = peano4::dDelinearised(cell, cellsPerAxis);
+    request.level   = depth;
+    request.lattice = peano4::dDelinearised(cell, cellsPerAxis);
     requests.push_back(request);
   }
   return requests;
 }
 
-/**
- * Returns the refined cells per axis: The refined cell, one neighbour on either side and the ring
- * the flagged corner vertices add.
- */
 int
-peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre() {
-  return 5;
+peano4::unittests::getRefinedCellsPerAxisAroundTheCentre() {
+  // Adds one cell on either side of the neighbourhood, because a cell refines as soon as one of its corners is flagged.
+  return peano4::CellsPerAxisOfNeighbourhood + 2;
 }
 
 int
@@ -114,9 +96,6 @@ peano4::unittests::getGlobalSumOf(const int localValue) {
   return globalValue;
 }
 
-/**
- * Returns the maximum of every entry over all ranks. Every rank passes a vector of the same size.
- */
 std::vector<double>
 peano4::unittests::getGlobalMaximaOf(const std::vector<double>& localValues) {
   ASSERTION(localValues.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()), localValues.size());

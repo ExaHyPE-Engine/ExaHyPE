@@ -11,8 +11,8 @@ namespace {
   using Rule      = exahype2::TimeStepping::Rule;
   using Stability = exahype2::TimeStepping::Stability;
 
-  // The test runner traps every ordered comparison against a NaN. The faulty wave speeds are a
-  // negative and an infinite value.
+  // Takes a negative and an infinite value as faulty wave speeds, because the test runner traps every ordered
+  // comparison against a NaN.
   constexpr double NegativeWaveSpeed = -1.25;
   constexpr double InfiniteWaveSpeed = std::numeric_limits<double>::infinity();
 
@@ -22,9 +22,9 @@ namespace {
     return exahype2::TimeStepping{Rule::Adaptive, 1.0, stability};
   }
 
-  void placeBeforeTheTerminalTime(exahype2::TimeStepping& timeStepping, const double terminalTime) {
+  void placeBeforeTheEndTime(exahype2::TimeStepping& timeStepping, const double endTime) {
     exahype2::Limits limits;
-    limits.terminalTime = terminalTime;
+    limits.endTime = endTime;
     timeStepping.setLimits(limits);
     timeStepping.advanceTimeStamp(1.0);
   }
@@ -89,7 +89,7 @@ UNIT_TEST("A faulty wave speed survives the reduction in either operand position
         );
       }
 
-      THEN("isPhysicalValue() rejects every fault and every combination returns the bits of its fault") {
+      THEN("Every fault is unphysical and every combination returns the bits of its fault") {
         for (std::size_t index = 0; index < FaultyWaveSpeeds.size(); index++) {
           const double fault = FaultyWaveSpeeds[index];
           VALIDATE(not exahype2::MaxEigenvalueReduction::isPhysicalValue(fault), fault);
@@ -103,7 +103,7 @@ UNIT_TEST("A faulty wave speed survives the reduction in either operand position
   }
 }
 
-UNIT_TEST("A new time stepping stands at the time zero without mesh widths and without terminal time") {
+UNIT_TEST("A new time stepping stands at the time zero with unset mesh sizes and the largest end time") {
   GIVEN("A new adaptive time stepping with the factor one") {
     const exahype2::TimeStepping timeStepping = makeAdaptive(Stability::PhysicalEigenvalue);
 
@@ -114,31 +114,31 @@ UNIT_TEST("A new time stepping stands at the time zero without mesh widths and w
       VALIDATE_NUMERICAL_EQUALS(timeStepping.getFactor(), 1.0);
     }
 
-    THEN("The mesh widths are infinite and zero and the terminal time is the largest double") {
-      VALIDATE(std::isinf(timeStepping.getMinMeshWidth()));
-      VALIDATE_NUMERICAL_EQUALS(timeStepping.getMaxMeshWidth(), 0.0);
-      VALIDATE_EQUALS(timeStepping.getLimits().terminalTime, std::numeric_limits<double>::max());
+    THEN("The mesh sizes are infinite and zero and the end time is the largest double-precision number") {
+      VALIDATE(std::isinf(timeStepping.getMinMeshSize()));
+      VALIDATE_NUMERICAL_EQUALS(timeStepping.getMaxMeshSize(), 0.0);
+      VALIDATE_EQUALS(timeStepping.getLimits().endTime, std::numeric_limits<double>::max());
     }
   }
 }
 
 UNIT_TEST("The limits of a time stepping read back their values") {
-  GIVEN("An adaptive time stepping and limits of a terminal time, two patch sizes and a mesh width") {
+  GIVEN("An adaptive time stepping and limits of an end time, two cell sizes and a mesh size") {
     exahype2::TimeStepping timeStepping = makeAdaptive(Stability::PhysicalEigenvalue);
     exahype2::Limits       limits;
-    limits.terminalTime           = 2.0;
-    limits.minAdmissiblePatchSize = 0.125;
-    limits.maxAdmissiblePatchSize = 0.5;
-    limits.maxAdmissibleMeshWidth = 0.25;
+    limits.endTime               = 2.0;
+    limits.minAdmissibleCellSize = 0.125;
+    limits.maxAdmissibleCellSize = 0.5;
+    limits.maxAdmissibleMeshSize = 0.25;
 
     WHEN("The time stepping takes the limits") {
       timeStepping.setLimits(limits);
 
       THEN("Every limit reads back with its value") {
-        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().terminalTime, 2.0);
-        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().minAdmissiblePatchSize, 0.125);
-        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().maxAdmissiblePatchSize, 0.5);
-        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().maxAdmissibleMeshWidth, 0.25);
+        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().endTime, 2.0);
+        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().minAdmissibleCellSize, 0.125);
+        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().maxAdmissibleCellSize, 0.5);
+        VALIDATE_NUMERICAL_EQUALS(timeStepping.getLimits().maxAdmissibleMeshSize, 0.25);
       }
     }
   }
@@ -160,19 +160,19 @@ UNIT_TEST("Advancing the time stamp adds the step size and records it as the siz
   }
 }
 
-UNIT_TEST("The mesh widths reduce to the smallest minimum and the largest maximum over every rank") {
+UNIT_TEST("The mesh sizes reduce to the smallest minimum and the largest maximum over every rank") {
   GIVEN("An adaptive time stepping, the rank and the number of ranks") {
     const auto             rank          = static_cast<double>(tarch::mpi::Rank::getInstance().getRank());
     const auto             numberOfRanks = static_cast<double>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
     exahype2::TimeStepping timeStepping  = makeAdaptive(Stability::PhysicalEigenvalue);
 
-    WHEN("Every rank sets the mesh widths one plus its rank and ten plus its rank and the ranks reduce them") {
-      timeStepping.setLocalMeshWidths(1.0 + rank, 10.0 + rank);
+    WHEN("Every rank sets the mesh sizes one plus its rank and ten plus its rank and the ranks reduce them") {
+      timeStepping.setLocalMeshSizes(1.0 + rank, 10.0 + rank);
       reduceOverTheRanks(timeStepping);
 
-      THEN("The minimum mesh width is one and the maximum mesh width is nine plus the number of ranks") {
-        VALIDATE_NUMERICAL_EQUALS(timeStepping.getMinMeshWidth(), 1.0);
-        VALIDATE_NUMERICAL_EQUALS(timeStepping.getMaxMeshWidth(), 9.0 + numberOfRanks);
+      THEN("The minimum mesh size is one and the maximum mesh size is nine plus the number of ranks") {
+        VALIDATE_NUMERICAL_EQUALS(timeStepping.getMinMeshSize(), 1.0);
+        VALIDATE_NUMERICAL_EQUALS(timeStepping.getMaxMeshSize(), 9.0 + numberOfRanks);
       }
     }
   }
@@ -185,28 +185,28 @@ UNIT_TEST("The reduction reports a value as new only if a rank set it since the 
     WHEN("The ranks reduce before any rank sets a value") {
       reduceOverTheRanks(timeStepping);
 
-      THEN("The reduction keeps the mesh widths and the eigenvalue maxima") {
-        VALIDATE(not timeStepping.hasNewMeshWidths());
+      THEN("The reduction keeps the mesh sizes and the eigenvalue maxima") {
+        VALIDATE(not timeStepping.hasNewMeshSizes());
         VALIDATE(not timeStepping.hasNewMaxEigenvalues());
       }
 
-      AND_WHEN("Every rank sets the mesh widths one and two and the ranks reduce them") {
-        timeStepping.setLocalMeshWidths(1.0, 2.0);
+      AND_WHEN("Every rank sets the mesh sizes one and two and the ranks reduce them") {
+        timeStepping.setLocalMeshSizes(1.0, 2.0);
         reduceOverTheRanks(timeStepping);
 
-        THEN("The reduction reports new mesh widths only") {
-          VALIDATE(timeStepping.hasNewMeshWidths());
+        THEN("The reduction reports only new mesh sizes") {
+          VALIDATE(timeStepping.hasNewMeshSizes());
           VALIDATE(not timeStepping.hasNewMaxEigenvalues());
         }
 
-        AND_WHEN("Every rank raises the maximum eigenvalue to three and the ranks reduce it") {
+        AND_WHEN("Every rank increases the maximum eigenvalue to three and the ranks reduce it") {
           timeStepping.raiseMaxEigenvalue(3.0);
           reduceOverTheRanks(timeStepping);
 
-          THEN("The reduction reports new eigenvalue maxima only and keeps the mesh widths") {
-            VALIDATE(not timeStepping.hasNewMeshWidths());
+          THEN("The reduction reports only new eigenvalue maxima and keeps the mesh sizes") {
+            VALIDATE(not timeStepping.hasNewMeshSizes());
             VALIDATE(timeStepping.hasNewMaxEigenvalues());
-            VALIDATE_NUMERICAL_EQUALS(timeStepping.getMinMeshWidth(), 1.0);
+            VALIDATE_NUMERICAL_EQUALS(timeStepping.getMinMeshSize(), 1.0);
             VALIDATE_NUMERICAL_EQUALS(timeStepping.getMaxEigenvalue(), 3.0);
           }
         }
@@ -215,7 +215,7 @@ UNIT_TEST("The reduction reports a value as new only if a rank set it since the 
   }
 }
 
-UNIT_TEST("The eigenvalue maxima of a step keep the largest raised value, even a tiny positive one") {
+UNIT_TEST("The eigenvalue maxima of a step keep the largest value, even a tiny positive one") {
   GIVEN("An adaptive time stepping and the small eigenvalue 1e-15") {
     exahype2::TimeStepping timeStepping    = makeAdaptive(Stability::PhysicalEigenvalue);
     constexpr double       SmallEigenvalue = 1e-15;
@@ -232,7 +232,7 @@ UNIT_TEST("The eigenvalue maxima of a step keep the largest raised value, even a
         VALIDATE_EQUALS(timeStepping.hasPositiveStabilityEigenvalue(), true);
       }
 
-      AND_WHEN("The eigenvalues 0.5, 2, 1 and 0 and the scaled eigenvalues 3 and 4 raise the maxima") {
+      AND_WHEN("The eigenvalues 0.5, 2, 1 and 0 and the scaled eigenvalues 3 and 4 update the maxima") {
         timeStepping.raiseMaxEigenvalue(0.5);
         timeStepping.raiseMaxEigenvalue(2.0);
         timeStepping.raiseMaxEigenvalue(1.0);
@@ -251,9 +251,9 @@ UNIT_TEST("The eigenvalue maxima of a step keep the largest raised value, even a
 }
 
 UNIT_TEST("Starting a time step commits the proposed step size and clears the eigenvalue maxima of the step") {
-  GIVEN("An adaptive time stepping at the time one before the terminal time ten, with the maxima two and three") {
+  GIVEN("An adaptive time stepping at the time one before the end time ten, with the maxima two and three") {
     exahype2::TimeStepping timeStepping = makeAdaptive(Stability::PhysicalEigenvalue);
-    placeBeforeTheTerminalTime(timeStepping, 10.0);
+    placeBeforeTheEndTime(timeStepping, 10.0);
     timeStepping.raiseMaxEigenvalue(2.0);
     timeStepping.raiseMaxScaledEigenvalue(3.0);
 
@@ -285,7 +285,7 @@ UNIT_TEST("The rank reduction takes the eigenvalue maxima of all ranks") {
     const auto             numberOfRanks = static_cast<double>(tarch::mpi::Rank::getInstance().getNumberOfRanks());
     exahype2::TimeStepping timeStepping  = makeAdaptive(Stability::ScaledEigenvalue);
 
-    WHEN("Every rank raises the maxima to one and ten plus its rank and the ranks reduce them") {
+    WHEN("Every rank increases the maxima to one and ten plus its rank and the ranks reduce them") {
       timeStepping.raiseMaxEigenvalue(1.0 + rank);
       timeStepping.raiseMaxScaledEigenvalue(10.0 + rank);
       reduceOverTheRanks(timeStepping);
@@ -339,24 +339,24 @@ UNIT_TEST("The stability eigenvalue is the physical or the scaled maximum, as th
   }
 }
 
-UNIT_TEST("The proposed step size is the CFL step size or the distance to the terminal time when that is smaller") {
-  GIVEN("An adaptive time stepping at the time one before the terminal time 1.25") {
+UNIT_TEST("The proposed step size is the CFL step size or the distance to the end time when that is smaller") {
+  GIVEN("An adaptive time stepping at the time one before the end time 1.25") {
     exahype2::TimeStepping nearTheEnd = makeAdaptive(Stability::PhysicalEigenvalue);
-    placeBeforeTheTerminalTime(nearTheEnd, 1.25);
+    placeBeforeTheEndTime(nearTheEnd, 1.25);
 
     WHEN("The time stepping admits the CFL step size one half and starts the step") {
       nearTheEnd.setAdmissibleTimeStepSize(0.5);
       const double timeStepSize = nearTheEnd.startTimeStep();
 
-      THEN("The step size is the distance one quarter to the terminal time") {
+      THEN("The step size is the distance one quarter to the end time") {
         VALIDATE_NUMERICAL_EQUALS(timeStepSize, 0.25);
       }
     }
   }
 
-  GIVEN("An adaptive time stepping at the time one before the terminal time three") {
+  GIVEN("An adaptive time stepping at the time one before the end time three") {
     exahype2::TimeStepping farFromTheEnd = makeAdaptive(Stability::PhysicalEigenvalue);
-    placeBeforeTheTerminalTime(farFromTheEnd, 3.0);
+    placeBeforeTheEndTime(farFromTheEnd, 3.0);
 
     WHEN("The time stepping admits the CFL step size one half and starts the step") {
       farFromTheEnd.setAdmissibleTimeStepSize(0.5);
@@ -368,9 +368,9 @@ UNIT_TEST("The proposed step size is the CFL step size or the distance to the te
 }
 
 UNIT_TEST("A CFL step size within rounding of the remaining time grows to the remaining time") {
-  GIVEN("An adaptive time stepping at the time one before the terminal time two") {
+  GIVEN("An adaptive time stepping at the time one before the end time two") {
     exahype2::TimeStepping withinRoundingOfTheEnd = makeAdaptive(Stability::PhysicalEigenvalue);
-    placeBeforeTheTerminalTime(withinRoundingOfTheEnd, 2.0);
+    placeBeforeTheEndTime(withinRoundingOfTheEnd, 2.0);
 
     WHEN("The time stepping admits the CFL step size one minus 1e-12 and starts the step") {
       withinRoundingOfTheEnd.setAdmissibleTimeStepSize(1.0 - 1.0e-12);

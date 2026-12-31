@@ -10,23 +10,25 @@
 #include "tarch/accelerator/MemoryLocation.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace peano4
+ *
+ * Contains the grid with the spacetree of a rank, its cell connectivity, the halo and migration
+ * exchange and the regrid.
+ */
 namespace peano4 {
   struct Regrid;
   class Spacetree;
 } // namespace peano4
 
 /**
- * The adaptive Cartesian grid of the whole domain and the cell connectivity of the cells this rank
- * owns. Every rank applies the refinement requests of all ranks to one refinement plan, balances the
- * ranks along the space-filling curve and rebuilds the tree and the cell connectivity from the plan.
- * A regrid with live data returns the slot moves that a caller applies to its pools before
- * finishRegrid().
+ * Builds the grid, adapts it to the refinement requests of the solvers and distributes it over the ranks.
  */
 class peano4::Spacetree final {
 public:
   struct Statistics final {
-    int minimumLevel{std::numeric_limits<int>::max()};
-    int maximumLevel{0};
+    int minLevel{std::numeric_limits<int>::max()};
+    int maxLevel{0};
     int numberOfCells{0};
     int numberOfRefinedCells{0};
     int numberOfFaces{0};
@@ -37,7 +39,7 @@ public:
     tarch::AllocatedBytes cellConnectivityBytes{};
     std::size_t           treeBytes{0};
 
-    tarch::la::Vector<DIMENSIONS, double> minimumCellWidth{
+    tarch::la::Vector<DIMENSIONS, double> minCellSize{
       tarch::la::Vector<DIMENSIONS, double>(std::numeric_limits<double>::max())
     };
   };
@@ -51,8 +53,8 @@ public:
   static peano4::Spacetree& getInstance();
 
   void init(
-    const tarch::la::Vector<DIMENSIONS, double>& offset,
-    const tarch::la::Vector<DIMENSIONS, double>& width,
+    const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize,
     const std::bitset<DIMENSIONS>&               periodicBoundaries = std::bitset<DIMENSIONS>()
   );
 
@@ -87,10 +89,10 @@ private:
   struct CellConnectivityArrays final {
     int numberOfSlots{0};
     int numberOfFaces{0};
-    int minimumLevel{0};
-    int maximumLevel{0};
+    int minLevel{0};
+    int maxLevel{0};
 
-    std::vector<double> widthOfLevel{};
+    std::vector<double> cellSizeOfLevel{};
 
     std::vector<int> cells{};
     std::vector<int> cellRanges{};
@@ -135,7 +137,7 @@ private:
     tarch::accelerator::Buffer<int>               cellsOfFace{tarch::MemoryLocation::Device};
     tarch::accelerator::Buffer<peano4::FaceKind>  faceKind{tarch::MemoryLocation::Device};
     tarch::accelerator::Buffer<peano4::LevelJump> levelJumps{tarch::MemoryLocation::Device};
-    tarch::accelerator::Buffer<double>            widthOfLevel{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<double>            cellSizeOfLevel{tarch::MemoryLocation::Device};
   };
 
   Spacetree() = default;
@@ -145,7 +147,7 @@ private:
   int _targetLevel{-1};
 
   tarch::la::Vector<DIMENSIONS, double> _domainOffset{};
-  tarch::la::Vector<DIMENSIONS, double> _domainWidth{};
+  tarch::la::Vector<DIMENSIONS, double> _domainSize{};
   std::bitset<DIMENSIONS>               _periodicBoundaries{};
 
   std::unique_ptr<peano4::topology::Tree>              _tree{};
@@ -190,7 +192,7 @@ private:
   int registerLevelJump(int refinedTreeCell, int faceNumber, int coarseFace);
   void addExchangedFace(int rank, int face, int side);
   void orderLists(const std::vector<CellRecord>& records);
-  void numberCellsAlongCurve(const std::vector<CellRecord>& records);
+  void enumerateCellsAlongCurve(const std::vector<CellRecord>& records);
   void assembleCellConnectivities();
   [[nodiscard]] tarch::AllocatedBytes getCellConnectivityBytes() const noexcept;
   [[nodiscard]] std::size_t getTreeBytes() const noexcept;

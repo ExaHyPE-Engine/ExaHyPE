@@ -7,18 +7,13 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Maps a tensor-product reference node from [0, 1]^DIMENSIONS into a cell. Every component of
- * index is smaller than the number of quadrature points. Two nodes that mirror at the cell centre
- * get exactly negated offsets from it if their quadrature points mirror exactly at one half.
- */
 template <typename QuadraturePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
 exahype2::dg::getQuadraturePoint(
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   const tarch::la::Vector<DIMENSIONS, int>&    index,
-  const QuadraturePrecision* NOALIAS           quadraturePoints
+  const QuadraturePrecision* NOALIAS const     quadraturePoints
 ) {
   tarch::la::Vector<DIMENSIONS, double> position;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -30,28 +25,24 @@ exahype2::dg::getQuadraturePoint(
   return position;
 }
 
-/**
- * Returns the Lagrange polynomial that is one at node basisFunction and zero at every other node of
- * the reference interval [0, 1], evaluated at offsetFromCentre from the centre of that interval.
- * The factors of two mirror nodes multiply first. The mirror basis function at the negated offset
- * then returns the same bits if the nodes mirror exactly at one half.
- */
-template <int NodesPerAxis, typename NodePrecision>
+template <int NodesPerAxis, typename QuadraturePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr double
-exahype2::dg::getLagrangeBasisFunction1D(
-  const NodePrecision* const nodes,
-  const int                  basisFunction,
-  const double               offsetFromCentre
+exahype2::dg::getLagrangeBasisFunction(
+  const QuadraturePrecision* const quadraturePoints,
+  const int                        basisFunction,
+  const double                     offsetFromCentre
 ) {
   static_assert(NodesPerAxis > 0);
   ASSERTION(basisFunction >= 0 and basisFunction < NodesPerAxis, basisFunction);
 
-  const double ownOffset = static_cast<double>(nodes[basisFunction]) - 0.5;
+  const double ownOffset = static_cast<double>(quadraturePoints[basisFunction]) - 0.5;
   const auto   getFactor = [&](const int node) {
-    const double nodeOffset = static_cast<double>(nodes[node]) - 0.5;
+    const double nodeOffset = static_cast<double>(quadraturePoints[node]) - 0.5;
     return node == basisFunction ? 1.0 : (offsetFromCentre - nodeOffset) / (ownOffset - nodeOffset);
   };
 
+  // Multiplies the factors of two mirrored nodes first, so the mirrored basis function returns the same bits at the
+  // negated offset.
   double value = 1.0;
   for (int pair = 0; pair < NodesPerAxis / 2; pair++) {
     value *= getFactor(pair) * getFactor(NodesPerAxis - 1 - pair);
@@ -62,11 +53,7 @@ exahype2::dg::getLagrangeBasisFunction1D(
   return value;
 }
 
-/**
- * Calls functor(value, x, h, weight, index) for every node of the cell in linearised order. The
- * weight is the cell volume times the quadrature weights of the node.
- */
-template <int NodesPerAxis, int Values, typename Precision, typename QuadraturePrecision, typename Functor>
+template <int NodesPerAxis, int ValuesPerNode, typename Precision, typename QuadraturePrecision, typename Functor>
 INLINE_METHOD constexpr void
 exahype2::dg::forEachNode(
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
@@ -76,7 +63,7 @@ exahype2::dg::forEachNode(
   Precision* const                             values,
   Functor&&                                    functor
 ) {
-  static_assert(NodesPerAxis > 0 and Values > 0);
+  static_assert(NodesPerAxis > 0 and ValuesPerNode > 0);
   ASSERTION(quadraturePoints != nullptr);
   ASSERTION(quadratureWeights != nullptr);
   ASSERTION(values != nullptr);
@@ -94,7 +81,7 @@ exahype2::dg::forEachNode(
     }
     const int index = peano4::dLinearised(node, NodesPerAxis);
     functor(
-      values + index * Values,
+      values + index * ValuesPerNode,
       exahype2::dg::getQuadraturePoint(cellCentre, cellSize, node, quadraturePoints),
       cellSize,
       weight,
@@ -103,25 +90,21 @@ exahype2::dg::forEachNode(
   });
 }
 
-/**
- * Returns the component unknown of the nodal polynomial of the cell at position. Every node
- * stores unknownsPerNode values. quadratureNodes are the order+1 node coordinates on [0, 1].
- */
 template <typename StoragePrecision>
-INLINE_METHOD GPU_CALLABLE_METHOD StoragePrecision
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr StoragePrecision
 exahype2::dg::evaluatePolynomial(
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   const int                                    order,
-  const double* NOALIAS const                  quadratureNodes,
-  const int                                    unknownsPerNode,
+  const double* NOALIAS const                  quadraturePoints,
+  const int                                    valuesPerNode,
   const StoragePrecision* NOALIAS const        values,
   const tarch::la::Vector<DIMENSIONS, double>& position,
   const int                                    unknown
 ) {
   ASSERTION(order >= 0, order);
-  ASSERTION(unknown >= 0 and unknown < unknownsPerNode, unknown, unknownsPerNode);
-  ASSERTION(quadratureNodes != nullptr);
+  ASSERTION(unknown >= 0 and unknown < valuesPerNode, unknown, valuesPerNode);
+  ASSERTION(quadraturePoints != nullptr);
   ASSERTION(values != nullptr);
 
   const tarch::la::Vector<DIMENSIONS, double> cellOffset = cellCentre - 0.5 * cellSize;
@@ -131,11 +114,11 @@ exahype2::dg::evaluatePolynomial(
     double denominator = 1.0;
     double numerator   = 1.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      for (int quadratureNode = 0; quadratureNode < order + 1; quadratureNode++) {
-        if (quadratureNode != node(axis)) {
-          const double referenceNodeDistance = quadratureNodes[node(axis)] - quadratureNodes[quadratureNode];
+      for (int otherNode = 0; otherNode < order + 1; otherNode++) {
+        if (otherNode != node(axis)) {
+          const double referenceNodeDistance = quadraturePoints[node(axis)] - quadraturePoints[otherNode];
           const double distanceToQuadraturePoint =
-            position(axis) - (quadratureNodes[quadratureNode] * cellSize(axis) + cellOffset(axis));
+            position(axis) - (quadraturePoints[otherNode] * cellSize(axis) + cellOffset(axis));
           denominator *= referenceNodeDistance * cellSize(axis);
           numerator *= distanceToQuadraturePoint;
         }
@@ -143,55 +126,48 @@ exahype2::dg::evaluatePolynomial(
     }
     ASSERTION(denominator != 0.0, denominator);
     const int linearisedNode = peano4::dLinearised(node, order + 1);
-    interpolatedValue += numerator / denominator * values[linearisedNode * unknownsPerNode + unknown];
+    interpolatedValue += numerator / denominator * values[linearisedNode * valuesPerNode + unknown];
   });
   return interpolatedValue;
 }
 
-/**
- * Writes the midpoint of the value range of every entry over the nodes of the arrays into
- * reference and the larger of its magnitude and largestWeight times the width of the range into
- * bound. Writes true into varies for every entry whose range is wider than zero. Every order of the
- * arrays and of the nodes returns the same bits. Negated nodes return the negated midpoints and the
- * same bounds.
- */
-template <int Values, typename T>
+template <int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::computeReferencesAndBoundsOfTransferTerms(
-  double (&reference)[Values],
-  double (&bound)[Values],
-  bool (&varies)[Values],
+  double (&reference)[ValuesPerNode],
+  double (&bound)[ValuesPerNode],
+  bool (&varies)[ValuesPerNode],
   const T* const NOALIAS arrays[],
   const int              numberOfArrays,
   const int              nodesPerArray,
-  const double           largestWeight
+  const double           maxWeight
 ) {
-  static_assert(Values > 0);
+  static_assert(ValuesPerNode > 0);
   ASSERTION(numberOfArrays > 0, numberOfArrays);
   ASSERTION(nodesPerArray > 0, nodesPerArray);
-  ASSERTION(std::isfinite(largestWeight) and largestWeight >= 0.0, largestWeight);
-  double smallest[Values];
-  double largest[Values];
-  for (int value = 0; value < Values; value++) {
-    smallest[value] = static_cast<double>(arrays[0][value]);
-    largest[value]  = smallest[value];
+  ASSERTION(std::isfinite(maxWeight) and maxWeight >= 0.0, maxWeight);
+  double minValues[ValuesPerNode];
+  double maxValues[ValuesPerNode];
+  for (int value = 0; value < ValuesPerNode; value++) {
+    minValues[value] = static_cast<double>(arrays[0][value]);
+    maxValues[value] = minValues[value];
   }
   for (int array = 0; array < numberOfArrays; array++) {
     ASSERTION(arrays[array] != nullptr, array);
     for (int node = 0; node < nodesPerArray; node++) {
-      for (int value = 0; value < Values; value++) {
-        const auto candidate = static_cast<double>(arrays[array][node * Values + value]);
+      for (int value = 0; value < ValuesPerNode; value++) {
+        const auto candidate = static_cast<double>(arrays[array][node * ValuesPerNode + value]);
         ASSERTION(std::isfinite(candidate), array, node, value, candidate);
-        smallest[value] = candidate < smallest[value] ? candidate : smallest[value];
-        largest[value]  = candidate > largest[value] ? candidate : largest[value];
+        minValues[value] = candidate < minValues[value] ? candidate : minValues[value];
+        maxValues[value] = candidate > maxValues[value] ? candidate : maxValues[value];
       }
     }
   }
-  for (int value = 0; value < Values; value++) {
+  for (int value = 0; value < ValuesPerNode; value++) {
     exahype2::dg::computeReferenceAndBound(
-      smallest[value],
-      largest[value],
-      largestWeight,
+      minValues[value],
+      maxValues[value],
+      maxWeight,
       reference[value],
       bound[value],
       varies[value]
@@ -199,51 +175,38 @@ exahype2::dg::computeReferencesAndBoundsOfTransferTerms(
   }
 }
 
-/**
- * Writes the midpoint of the range from smallest to largest into reference and the larger of its
- * magnitude and largestWeight times the width of the range into bound. Writes into varies whether
- * the range is wider than zero.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::computeReferenceAndBound(
-  const double smallest,
-  const double largest,
-  const double largestWeight,
+  const double minValue,
+  const double maxValue,
+  const double maxWeight,
   double&      reference,
   double&      bound,
   bool&        varies
 ) {
-  reference = 0.5 * (smallest + largest);
-  bound     = std::max(std::abs(reference), largestWeight * (largest - smallest));
-  varies    = largest != smallest;
-  ASSERTION(std::isfinite(bound), smallest, largest, largestWeight);
+  reference = 0.5 * (minValue + maxValue);
+  bound     = std::max(std::abs(reference), maxWeight * (maxValue - minValue));
+  varies    = maxValue != minValue;
+  ASSERTION(std::isfinite(bound), minValue, maxValue, maxWeight);
 }
 
-/**
- * Returns the power Factors of the largest magnitude of the numberOfEntries entries of matrix. Every
- * product of Factors entries stays below the result up to the rounding of the product.
- */
-template <int Factors>
+template <int NumberOfFactors>
 INLINE_METHOD GPU_CALLABLE_METHOD double
-exahype2::dg::getLargestProductOfEntries(const double* NOALIAS const matrix, const int numberOfEntries) {
-  static_assert(Factors >= 0);
+exahype2::dg::getMaxProductOfEntries(const double* NOALIAS const matrix, const int numberOfEntries) {
+  static_assert(NumberOfFactors >= 0);
   ASSERTION(matrix != nullptr);
   ASSERTION(numberOfEntries > 0, numberOfEntries);
-  double largestMagnitude = 0.0;
+  double maxMagnitude = 0.0;
   for (int entry = 0; entry < numberOfEntries; entry++) {
-    largestMagnitude = std::max(largestMagnitude, std::abs(matrix[entry]));
+    maxMagnitude = std::max(maxMagnitude, std::abs(matrix[entry]));
   }
   double product = 1.0;
-  for (int factor = 0; factor < Factors; factor++) {
-    product *= largestMagnitude;
+  for (int factor = 0; factor < NumberOfFactors; factor++) {
+    product *= maxMagnitude;
   }
   return product;
 }
 
-/**
- * Applies a 1D operator along one axis of a tensor slice. The scaling factors multiply every
- * source value in argument order, once per source value.
- */
 template <
   int  NumberOfEntries,
   int  NumberOfTargetNodes,
@@ -269,7 +232,7 @@ exahype2::dg::applyOperatorAlongAxis(
   constexpr int  BlockStride = Scaled ? NumberOfEntries : ValueStride;
 
   [[maybe_unused]] ComputePrecision scaledValues[Scaled ? NumberOfSourceNodes * NumberOfEntries : 1];
-  const ComputePrecision* NOALIAS   block = values;
+  const ComputePrecision*           block = values;
   if constexpr (Scaled) {
     for (int sourceNode = 0; sourceNode < NumberOfSourceNodes; sourceNode++) {
       const ComputePrecision* NOALIAS const sourceValues = values + sourceNode * ValueStride;
@@ -313,14 +276,14 @@ exahype2::dg::applyOperatorAlongAxis(
 }
 
 template <int NodesPerAxis, typename ComputePrecision>
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>
 exahype2::dg::getDerivativeWeightsOfNodePairs(const ComputePrecision* NOALIAS const derivativeOperator) {
   using Weights = exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>;
 
   Weights weights{};
   for (int targetNode = 0; targetNode < NodesPerAxis; targetNode++) {
     const ComputePrecision* NOALIAS const operatorRow = derivativeOperator + targetNode * NodesPerAxis;
-    for (int pair = 0; pair < Weights::Pairs; pair++) {
+    for (int pair = 0; pair < Weights::NumberOfPairs; pair++) {
       const ComputePrecision lowerWeight          = operatorRow[pair];
       const ComputePrecision upperWeight          = operatorRow[NodesPerAxis - 1 - pair];
       weights.sumWeights[targetNode][pair]        = static_cast<ComputePrecision>(0.5) * (lowerWeight + upperWeight);
@@ -330,17 +293,21 @@ exahype2::dg::getDerivativeWeightsOfNodePairs(const ComputePrecision* NOALIAS co
   return weights;
 }
 
-template <int InputDOFs, int OutputDOFs, typename Value>
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>
+template <int InputDOFsPerAxis, int OutputDOFsPerAxis, typename Value>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::dg::ProjectionWeightsOfDOFPairs<
+  InputDOFsPerAxis,
+  OutputDOFsPerAxis,
+  Value
+>
 exahype2::dg::getProjectionWeightsOfDOFPairs(const Value* NOALIAS const matrix) {
-  using Weights = exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>;
+  using Weights = exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFsPerAxis, OutputDOFsPerAxis, Value>;
   ASSERTION(matrix != nullptr);
 #if PEANO_ASSERTIONS
-  for (int inputDOF = 0; inputDOF < InputDOFs; inputDOF++) {
-    for (int outputDOF = 0; outputDOF < OutputDOFs; outputDOF++) {
+  for (int inputDOF = 0; inputDOF < InputDOFsPerAxis; inputDOF++) {
+    for (int outputDOF = 0; outputDOF < OutputDOFsPerAxis; outputDOF++) {
       ASSERTION(
-        matrix[inputDOF * OutputDOFs + outputDOF]
-          == matrix[(InputDOFs - 1 - inputDOF) * OutputDOFs + OutputDOFs - 1 - outputDOF],
+        matrix[inputDOF * OutputDOFsPerAxis + outputDOF]
+          == matrix[(InputDOFsPerAxis - 1 - inputDOF) * OutputDOFsPerAxis + OutputDOFsPerAxis - 1 - outputDOF],
         inputDOF,
         outputDOF
       );
@@ -349,10 +316,10 @@ exahype2::dg::getProjectionWeightsOfDOFPairs(const Value* NOALIAS const matrix) 
 #endif
 
   Weights weights{};
-  for (int pair = 0; pair < Weights::Pairs; pair++) {
-    for (int lowerDOF = 0; lowerDOF < Weights::LowerDOFs; lowerDOF++) {
-      const Value lowerWeight                   = matrix[pair * OutputDOFs + lowerDOF];
-      const Value upperWeight                   = matrix[(InputDOFs - 1 - pair) * OutputDOFs + lowerDOF];
+  for (int pair = 0; pair < Weights::NumberOfPairs; pair++) {
+    for (int lowerDOF = 0; lowerDOF < Weights::NumberOfLowerDOFs; lowerDOF++) {
+      const Value lowerWeight                   = matrix[pair * OutputDOFsPerAxis + lowerDOF];
+      const Value upperWeight                   = matrix[(InputDOFsPerAxis - 1 - pair) * OutputDOFsPerAxis + lowerDOF];
       weights.sumWeights[pair][lowerDOF]        = Value{0.5} * (lowerWeight + upperWeight);
       weights.differenceWeights[pair][lowerDOF] = Value{0.5} * (lowerWeight - upperWeight);
     }
@@ -360,18 +327,9 @@ exahype2::dg::getProjectionWeightsOfDOFPairs(const Value* NOALIAS const matrix) 
   return weights;
 }
 
-/**
- * Applies the derivative operator of derivativeWeights along one line of nodes and multiplies every
- * difference by the scaling factors in argument order. The nodes of the line start valueStride
- * values apart in values and resultStride values apart in result. NumberOfEntries is a multiple of
- * the vector width. A constant line returns exact zeros. A reflection of the line negates and
- * reflects the result bitwise when the operator is its own negated mirror image. result may equal
- * values with an equal stride. Every entry reads its values at all nodes of the line before it
- * writes its first result.
- */
 template <
   int  NumberOfEntries,
-  int  NumberOfNodes,
+  int  NodesPerAxis,
   bool OverwriteResult,
   typename ResultPrecision,
   typename ComputePrecision,
@@ -379,19 +337,19 @@ template <
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::differentiateAlongAxis(
-  ResultPrecision* const                                                             result,
-  const int                                                                          resultStride,
-  const ComputePrecision* const                                                      values,
-  const int                                                                          valueStride,
-  const exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>& derivativeWeights,
+  ResultPrecision* const                                                            result,
+  const int                                                                         resultStride,
+  const ComputePrecision* const                                                     values,
+  const int                                                                         valueStride,
+  const exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>& derivativeWeights,
   const Scalings... scalings
 ) {
   using AccumulatePrecision = std::common_type_t<ResultPrecision, ComputePrecision>;
-  using Weights             = exahype2::dg::DerivativeWeightsOfNodePairs<NumberOfNodes, ComputePrecision>;
+  using Weights             = exahype2::dg::DerivativeWeightsOfNodePairs<NodesPerAxis, ComputePrecision>;
 
   static_assert(
     NumberOfEntries % PEANO_WITH_SIMDLEN == 0,
-    "A derivative along an axis runs over a number of entries that fills whole vectors"
+    "Expected the entries of a derivative along an axis to fill whole vectors"
   );
   ASSERTION(resultStride >= NumberOfEntries and valueStride >= NumberOfEntries, resultStride, valueStride);
   ASSERTION(
@@ -400,27 +358,26 @@ exahype2::dg::differentiateAlongAxis(
     valueStride
   );
 
-  // The vector loop keeps every node of the line in registers. A compiler vectorises the innermost
-  // loop only. The unroll hints unroll the loops over the nodes up to the node count of the highest
-  // ADER-DG order. A reflection of the axis maps the centre node onto itself. An even node count has two
-  // centre nodes that swap under the reflection. Their mean swaps its sign with the values. The
-  // difference of the centre node of an odd node count is zero.
-  constexpr int CentreNode = NumberOfNodes / 2;
+  // Unrolls the node loops up to the node count of the highest ADER-DG order, because a compiler vectorises only the
+  // innermost loop.
+  constexpr int CentreNode = NodesPerAxis / 2;
   SIMD()
   for (int entry = 0; entry < NumberOfEntries; entry++) {
+    // Takes the centre node, or the mean of the two centre nodes, as the reference, because a reflection of the axis
+    // maps it onto itself.
     ComputePrecision reference = values[CentreNode * valueStride + entry];
-    if constexpr (NumberOfNodes % 2 == 0) {
+    if constexpr (NodesPerAxis % 2 == 0) {
       reference = static_cast<ComputePrecision>(0.5) * (values[(CentreNode - 1) * valueStride + entry] + reference);
     }
 
-    ComputePrecision pairSums[Weights::PairSlots];
-    ComputePrecision pairDifferences[Weights::PairSlots];
+    ComputePrecision pairSums[Weights::NumberOfPairSlots];
+    ComputePrecision pairDifferences[Weights::NumberOfPairSlots];
     UNROLL(16)
-    for (int pair = 0; pair < Weights::Pairs; pair++) {
-      // productRoundedOnce() rounds every scaled difference on its own. A device compiler then cannot
-      // fuse the last scaling of one node of the pair into the sum.
+    for (int pair = 0; pair < Weights::NumberOfPairs; pair++) {
+      // Rounds every scaled difference on its own, so a device compiler cannot fuse the last scaling of one node of
+      // the pair into the sum.
       ComputePrecision lower = values[pair * valueStride + entry] - reference;
-      ComputePrecision upper = values[(NumberOfNodes - 1 - pair) * valueStride + entry] - reference;
+      ComputePrecision upper = values[(NodesPerAxis - 1 - pair) * valueStride + entry] - reference;
       ((lower = tarch::la::productRoundedOnce(lower, static_cast<ComputePrecision>(scalings)),
         upper = tarch::la::productRoundedOnce(upper, static_cast<ComputePrecision>(scalings))),
        ...);
@@ -429,13 +386,13 @@ exahype2::dg::differentiateAlongAxis(
     }
 
     UNROLL(16)
-    for (int targetNode = 0; targetNode < NumberOfNodes; targetNode++) {
+    for (int targetNode = 0; targetNode < NodesPerAxis; targetNode++) {
       AccumulatePrecision accumulator = static_cast<AccumulatePrecision>(0);
       if constexpr (not OverwriteResult) {
         accumulator = static_cast<AccumulatePrecision>(result[targetNode * resultStride + entry]);
       }
       UNROLL(16)
-      for (int pair = 0; pair < Weights::Pairs; pair++) {
+      for (int pair = 0; pair < Weights::NumberOfPairs; pair++) {
         accumulator = accumulator
           + static_cast<AccumulatePrecision>(pairSums[pair] * derivativeWeights.sumWeights[targetNode][pair]);
         accumulator = accumulator
@@ -448,11 +405,7 @@ exahype2::dg::differentiateAlongAxis(
   }
 }
 
-/**
- * Writes the derivatives of cellState along every axis into gradients, one block per axis in the
- * node order of the cell.
- */
-template <int NodesPerAxis, int Values, typename StoragePrecision, typename ComputePrecision>
+template <int NodesPerAxis, int ValuesPerNode, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::computeNodalGradients(
   ComputePrecision* NOALIAS const              gradients,
@@ -460,15 +413,15 @@ exahype2::dg::computeNodalGradients(
   const ComputePrecision* NOALIAS const        derivativeOperator,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize
 ) {
-  constexpr int NodesPerFace   = exahype2::dg::getNodesPerFace(NodesPerAxis);
-  constexpr int NodesPerCell   = exahype2::dg::getNodesPerCell(NodesPerAxis);
-  constexpr int EntriesPerAxis = NodesPerCell * Values;
-  constexpr int LineStride     = exahype2::dg::getPaddedCountOf(Values);
+  constexpr int NodesPerFace  = exahype2::dg::getNodesPerFace(NodesPerAxis);
+  constexpr int NodesPerCell  = exahype2::dg::getNodesPerCell(NodesPerAxis);
+  constexpr int ValuesPerCell = NodesPerCell * ValuesPerNode;
+  constexpr int LineStride    = exahype2::dg::getPaddedNumberOf(ValuesPerNode);
 
-  // The lines store LineStride lanes per node. The derivative then runs over whole vectors.
+  // Pads every node of a line to whole vectors, so the derivative runs over whole vectors.
   ComputePrecision stateLine[NodesPerAxis * LineStride];
   for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
-    for (int lane = Values; lane < LineStride; lane++) {
+    for (int lane = ValuesPerNode; lane < LineStride; lane++) {
       stateLine[normalIndex * LineStride + lane] = static_cast<ComputePrecision>(0);
     }
   }
@@ -482,9 +435,9 @@ exahype2::dg::computeNodalGradients(
       const int firstCellNode = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, line);
       for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
         const int cellNode = firstCellNode + normalIndex * nodeStride;
-        for (int value = 0; value < Values; value++) {
+        for (int value = 0; value < ValuesPerNode; value++) {
           stateLine[normalIndex * LineStride + value] =
-            static_cast<ComputePrecision>(cellState[cellNode * Values + value]);
+            static_cast<ComputePrecision>(cellState[cellNode * ValuesPerNode + value]);
         }
       }
 
@@ -500,21 +453,15 @@ exahype2::dg::computeNodalGradients(
 
       for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
         const int cellNode = firstCellNode + normalIndex * nodeStride;
-        for (int value = 0; value < Values; value++) {
-          gradients[axis * EntriesPerAxis + cellNode * Values + value] = gradientLine[normalIndex * LineStride + value];
+        for (int value = 0; value < ValuesPerNode; value++) {
+          gradients[axis * ValuesPerCell + cellNode * ValuesPerNode + value] =
+            gradientLine[normalIndex * LineStride + value];
         }
       }
     }
   }
 }
 
-/**
- * Extrapolates the line of nodes of field along direction through faceNode to faceNode of the lower
- * and the upper face. The lowest tangential axis runs fastest in a face. The coefficients of each
- * face sum to one. A constant line of nodes then returns its value bitwise at both faces. A
- * reflection of the normal axis swaps the two faces bitwise when rightFaceCoefficients is the
- * mirror image of leftFaceCoefficients.
- */
 template <
   int NodesPerAxis,
   int NumberOfEntries,
@@ -530,23 +477,22 @@ exahype2::dg::extrapolateLineToFacePair(
   const FieldPrecision* NOALIAS const       field,
   const CoefficientPrecision* NOALIAS const leftFaceCoefficients,
   const CoefficientPrecision* NOALIAS const rightFaceCoefficients,
-  const int                                 direction,
+  const int                                 normal,
   const int                                 faceNode
 ) {
   static_assert(NodeStride >= NumberOfEntries);
 
   using AccumulatePrecision = std::common_type_t<FieldPrecision, FacePrecision, CoefficientPrecision>;
 
-  ASSERTION(direction >= 0 and direction < DIMENSIONS, direction);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
   ASSERTION(faceNode >= 0 and faceNode < exahype2::dg::getNodesPerFace(NodesPerAxis), faceNode);
 
-  const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, direction);
-  const int firstNode  = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, direction, faceNode);
+  const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, normal);
+  const int firstNode  = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, normal, faceNode);
 
-  // A reflection of the normal axis maps the centre node onto itself. An even node count has two
-  // centre nodes that swap under the reflection. Their mean swaps its sign with the values.
-  constexpr int CentreIndex = NodesPerAxis / 2;
-  const int     centreNode  = firstNode + CentreIndex * nodeStride;
+  // Takes the centre node, or the mean of the two centre nodes, as the reference, because a reflection of the normal
+  // axis maps it onto itself.
+  const int centreNode = firstNode + NodesPerAxis / 2 * nodeStride;
 
   AccumulatePrecision reference[NumberOfEntries];
   if constexpr (NodesPerAxis % 2 == 1) {
@@ -572,8 +518,6 @@ exahype2::dg::extrapolateLineToFacePair(
     upperSums[entry] = static_cast<AccumulatePrecision>(0);
   }
 
-  // The differences of two mirrored nodes enter as their sum and their difference. The difference
-  // of the centre node of an odd node count is zero.
   constexpr auto Half = static_cast<AccumulatePrecision>(0.5);
   for (int pair = 0; pair < NodesPerAxis / 2; pair++) {
     const int                 mirroredPair  = NodesPerAxis - 1 - pair;
@@ -605,10 +549,6 @@ exahype2::dg::extrapolateLineToFacePair(
   }
 }
 
-/**
- * Extrapolates every line of nodes of field along direction to the lower and the upper face with
- * extrapolateLineToFacePair().
- */
 template <
   int NodesPerAxis,
   int NumberOfEntries,
@@ -624,7 +564,7 @@ exahype2::dg::extrapolateNodalFieldToFacePair(
   const FieldPrecision* NOALIAS const       field,
   const CoefficientPrecision* NOALIAS const leftFaceCoefficients,
   const CoefficientPrecision* NOALIAS const rightFaceCoefficients,
-  const int                                 direction
+  const int                                 normal
 ) {
   for (int faceNode = 0; faceNode < exahype2::dg::getNodesPerFace(NodesPerAxis); faceNode++) {
     exahype2::dg::extrapolateLineToFacePair<
@@ -634,29 +574,22 @@ exahype2::dg::extrapolateNodalFieldToFacePair(
       FieldPrecision,
       FacePrecision,
       CoefficientPrecision
-    >(lowerFace, upperFace, field, leftFaceCoefficients, rightFaceCoefficients, direction, faceNode);
+    >(lowerFace, upperFace, field, leftFaceCoefficients, rightFaceCoefficients, normal, faceNode);
   }
 }
 
-/**
- * Extrapolates field to faces with extrapolateLineToFacePair(). Item i of the DIMENSIONS times
- * NodesPerFace items extrapolates the line through face node i % NodesPerFace along direction
- * i / NodesPerFace onto faces[direction] and faces[direction + DIMENSIONS]. The call runs the items
- * firstItem, firstItem + itemStride and so on. The field of direction d starts d * DirectionStride
- * values after field.
- */
 template <
   int NodesPerAxis,
   int NumberOfEntries,
   int NodeStride,
-  int DirectionStride,
+  int NormalStride,
   typename FieldPrecision,
   typename FacePrecision,
   typename CoefficientPrecision
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::extrapolateNodalFieldToFaces(
-  FacePrecision* const NOALIAS              faces[peano4::FacesPerCell],
+  FacePrecision* const NOALIAS              faceHalves[peano4::FacesPerCell],
   const FieldPrecision* NOALIAS const       field,
   const CoefficientPrecision* NOALIAS const leftFaceCoefficients,
   const CoefficientPrecision* NOALIAS const rightFaceCoefficients,
@@ -666,7 +599,7 @@ exahype2::dg::extrapolateNodalFieldToFaces(
   constexpr int NodesPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis);
   ASSERTION(firstItem >= 0 and itemStride > 0, firstItem, itemStride);
   for (int item = firstItem; item < DIMENSIONS * NodesPerFace; item += itemStride) {
-    const int direction = item / NodesPerFace;
+    const int normal = item / NodesPerFace;
     exahype2::dg::extrapolateLineToFacePair<
       NodesPerAxis,
       NumberOfEntries,
@@ -674,31 +607,20 @@ exahype2::dg::extrapolateNodalFieldToFaces(
       FieldPrecision,
       FacePrecision,
       CoefficientPrecision
-    >(faces[direction],
-      faces[direction + DIMENSIONS],
-      field + direction * DirectionStride,
+    >(faceHalves[normal],
+      faceHalves[normal + DIMENSIONS],
+      field + normal * NormalStride,
       leftFaceCoefficients,
       rightFaceCoefficients,
-      direction,
-      item - direction * NodesPerFace);
+      normal,
+      item - normal * NodesPerFace);
   }
 }
 
-/**
- * Projects the items firstItem, firstItem + itemStride and so on of source along Axis and calls
- * combine(targetValue, projected) for every degree of freedom of these items in the projection.
- * Item makes a line or one value of a line an item. targetValue is the index of the first value of
- * the item at that degree of freedom, and projected contains the values of the item. Every axis of
- * source in the bit mask ProjectedAxes has OutputDOFs degrees of freedom and every other axis
- * InputDOFs. The entry of inputDOF and outputDOF is matrix[inputDOF * OutputDOFs + outputDOF].
- * A reflection of Axis reflects the projection bitwise when matrix is its own mirror image.
- * Butterfly forms the sums and the differences of an item once for all its output degrees of
- * freedom and multiplies them with weights, the pair weights of matrix from getProjectionWeightsOfDOFPairs().
- */
 template <
   int                          Dimensions,
-  int                          InputDOFs,
-  int                          OutputDOFs,
+  int                          InputDOFsPerAxis,
+  int                          OutputDOFsPerAxis,
   int                          ValuesPerDOF,
   exahype2::dg::ProjectionRule Rule,
   exahype2::dg::ProjectionItem Item,
@@ -709,68 +631,67 @@ template <
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::projectLinesAlongAxis(
-  const Value* NOALIAS const                                                                      source,
-  const Value* NOALIAS const                                                                      matrix,
-  [[maybe_unused]] const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>& weights,
-  const Combine&                                                                                  combine,
-  const int                                                                                       firstItem,
-  const int                                                                                       itemStride
+  const Value* NOALIAS const                                                                                    source,
+  const Value* NOALIAS const                                                                                    matrix,
+  [[maybe_unused]] const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFsPerAxis, OutputDOFsPerAxis, Value>& weights,
+  const Combine&                                                                                                combine,
+  const int firstItem,
+  const int itemStride
 ) {
-  constexpr int Pairs         = InputDOFs / 2;
+  constexpr int NumberOfPairs = InputDOFsPerAxis / 2;
   constexpr int ValuesPerItem = Item == exahype2::dg::ProjectionItem::Line ? ValuesPerDOF : 1;
   constexpr int ItemsPerLine  = ValuesPerDOF / ValuesPerItem;
-  static_assert(Axis >= 0 and Axis < Dimensions, "A projection runs along an axis of the field");
-  static_assert(((ProjectedAxes >> Axis) & 1) == 0, "A projection runs along every axis at most once");
+  static_assert(Axis >= 0 and Axis < Dimensions, "Expected a projection along an axis of the field");
+  static_assert(((ProjectedAxes >> Axis) & 1) == 0, "Expected at most one projection along every axis");
   ASSERTION(source != nullptr and matrix != nullptr);
   ASSERTION(firstItem >= 0 and itemStride > 0, firstItem, itemStride);
 
   int sourceStrides[Dimensions];
   int targetStrides[Dimensions];
-  int lines = 1;
+  int numberOfLines = 1;
   for (int axis = 0, sourceStride = ValuesPerDOF, targetStride = ValuesPerDOF; axis < Dimensions; axis++) {
-    const bool sourceIsProjected = ((ProjectedAxes >> axis) & 1) != 0;
-    const int  sourceExtent      = sourceIsProjected ? OutputDOFs : InputDOFs;
-    const int  targetExtent      = sourceIsProjected or axis == Axis ? OutputDOFs : InputDOFs;
-    sourceStrides[axis]          = sourceStride;
-    targetStrides[axis]          = targetStride;
-    sourceStride *= sourceExtent;
-    targetStride *= targetExtent;
-    lines *= axis == Axis ? 1 : sourceExtent;
+    const bool sourceIsProjected  = ((ProjectedAxes >> axis) & 1) != 0;
+    const int  numberOfSourceDOFs = sourceIsProjected ? OutputDOFsPerAxis : InputDOFsPerAxis;
+    const int  numberOfTargetDOFs = sourceIsProjected or axis == Axis ? OutputDOFsPerAxis : InputDOFsPerAxis;
+    sourceStrides[axis]           = sourceStride;
+    targetStrides[axis]           = targetStride;
+    sourceStride *= numberOfSourceDOFs;
+    targetStride *= numberOfTargetDOFs;
+    numberOfLines *= axis == Axis ? 1 : numberOfSourceDOFs;
   }
-  // Writes the offsets of the first value of item in source and in the projection.
   const auto getOffsetsOfItem = [&sourceStrides, &targetStrides](const int item, int& sourceOffset, int& targetOffset) {
     int rest     = item / ItemsPerLine;
     sourceOffset = item % ItemsPerLine * ValuesPerItem;
     targetOffset = sourceOffset;
     for (int other = 0; other < Dimensions; other++) {
       if (other != Axis) {
-        const int extent = ((ProjectedAxes >> other) & 1) != 0 ? OutputDOFs : InputDOFs;
-        sourceOffset += (rest % extent) * sourceStrides[other];
-        targetOffset += (rest % extent) * targetStrides[other];
-        rest /= extent;
+        const int numberOfDOFs = ((ProjectedAxes >> other) & 1) != 0 ? OutputDOFsPerAxis : InputDOFsPerAxis;
+        sourceOffset += (rest % numberOfDOFs) * sourceStrides[other];
+        targetOffset += (rest % numberOfDOFs) * targetStrides[other];
+        rest /= numberOfDOFs;
       }
     }
   };
   const int lineStride = sourceStrides[Axis];
-  if (firstItem >= lines * ItemsPerLine) {
+  if (firstItem >= numberOfLines * ItemsPerLine) {
     return;
   }
 
   if constexpr (Rule == exahype2::dg::ProjectionRule::PairedProducts) {
-    for (int item = firstItem; item < lines * ItemsPerLine; item += itemStride) {
+    for (int item = firstItem; item < numberOfLines * ItemsPerLine; item += itemStride) {
       int sourceOffset = 0;
       int targetOffset = 0;
       getOffsetsOfItem(item, sourceOffset, targetOffset);
       const Value* NOALIAS const lineValues = source + sourceOffset;
-      for (int outputDOF = 0; outputDOF < OutputDOFs; outputDOF++) {
+      for (int outputDOF = 0; outputDOF < OutputDOFsPerAxis; outputDOF++) {
         Value projected[ValuesPerItem];
         for (int entry = 0; entry < ValuesPerItem; entry++) {
           projected[entry] = Value{0};
         }
-        for (int pair = 0; pair < Pairs; pair++) {
-          const int   mirroredPair = InputDOFs - 1 - pair;
-          const Value lowerWeight  = matrix[pair * OutputDOFs + outputDOF];
-          const Value upperWeight  = matrix[mirroredPair * OutputDOFs + outputDOF];
+        for (int pair = 0; pair < NumberOfPairs; pair++) {
+          const int   mirroredPair = InputDOFsPerAxis - 1 - pair;
+          const Value lowerWeight  = matrix[pair * OutputDOFsPerAxis + outputDOF];
+          const Value upperWeight  = matrix[mirroredPair * OutputDOFsPerAxis + outputDOF];
           for (int entry = 0; entry < ValuesPerItem; entry++) {
             const Value lowerTerm = tarch::la::productRoundedOnce(lowerWeight, lineValues[pair * lineStride + entry]);
             const Value upperTerm =
@@ -778,54 +699,57 @@ exahype2::dg::projectLinesAlongAxis(
             projected[entry] += lowerTerm + upperTerm;
           }
         }
-        if constexpr (InputDOFs % 2 == 1) {
-          const Value centreWeight = matrix[Pairs * OutputDOFs + outputDOF];
+        if constexpr (InputDOFsPerAxis % 2 == 1) {
+          const Value centreWeight = matrix[NumberOfPairs * OutputDOFsPerAxis + outputDOF];
           for (int entry = 0; entry < ValuesPerItem; entry++) {
-            projected[entry] = std::fma(centreWeight, lineValues[Pairs * lineStride + entry], projected[entry]);
+            projected[entry] = std::fma(centreWeight, lineValues[NumberOfPairs * lineStride + entry], projected[entry]);
           }
         }
         combine(targetOffset + outputDOF * targetStrides[Axis], projected);
       }
     }
   } else {
-    constexpr int LowerDOFs = (OutputDOFs + 1) / 2;
-    for (int item = firstItem; item < lines * ItemsPerLine; item += itemStride) {
+    constexpr int NumberOfLowerDOFs = (OutputDOFsPerAxis + 1) / 2;
+    for (int item = firstItem; item < numberOfLines * ItemsPerLine; item += itemStride) {
       int sourceOffset = 0;
       int targetOffset = 0;
       getOffsetsOfItem(item, sourceOffset, targetOffset);
       const Value* NOALIAS const lineValues = source + sourceOffset;
 
-      Value sums[Pairs > 0 ? Pairs : 1][ValuesPerItem];
-      Value differences[Pairs > 0 ? Pairs : 1][ValuesPerItem];
-      for (int pair = 0; pair < Pairs; pair++) {
+      Value sums[NumberOfPairs > 0 ? NumberOfPairs : 1][ValuesPerItem];
+      Value differences[NumberOfPairs > 0 ? NumberOfPairs : 1][ValuesPerItem];
+      for (int pair = 0; pair < NumberOfPairs; pair++) {
         for (int entry = 0; entry < ValuesPerItem; entry++) {
           const Value lowerValue   = lineValues[pair * lineStride + entry];
-          const Value upperValue   = lineValues[(InputDOFs - 1 - pair) * lineStride + entry];
+          const Value upperValue   = lineValues[(InputDOFsPerAxis - 1 - pair) * lineStride + entry];
           sums[pair][entry]        = lowerValue + upperValue;
           differences[pair][entry] = lowerValue - upperValue;
         }
       }
-      for (int lowerDOF = 0; lowerDOF < LowerDOFs; lowerDOF++) {
+      for (int lowerDOF = 0; lowerDOF < NumberOfLowerDOFs; lowerDOF++) {
         Value lowerProjection[ValuesPerItem];
         Value upperProjection[ValuesPerItem];
         for (int entry = 0; entry < ValuesPerItem; entry++) {
           Value evenPart{0};
           Value oddPart{0};
-          for (int pair = 0; pair < Pairs; pair++) {
+          for (int pair = 0; pair < NumberOfPairs; pair++) {
             evenPart = std::fma(weights.sumWeights[pair][lowerDOF], sums[pair][entry], evenPart);
             oddPart  = std::fma(weights.differenceWeights[pair][lowerDOF], differences[pair][entry], oddPart);
           }
-          if constexpr (InputDOFs % 2 == 1) {
-            evenPart =
-              std::fma(matrix[Pairs * OutputDOFs + lowerDOF], lineValues[Pairs * lineStride + entry], evenPart);
+          if constexpr (InputDOFsPerAxis % 2 == 1) {
+            evenPart = std::fma(
+              matrix[NumberOfPairs * OutputDOFsPerAxis + lowerDOF],
+              lineValues[NumberOfPairs * lineStride + entry],
+              evenPart
+            );
           }
           lowerProjection[entry] = evenPart + oddPart;
           upperProjection[entry] = evenPart - oddPart;
-          if (OutputDOFs % 2 == 1 and lowerDOF == LowerDOFs - 1) {
+          if (OutputDOFsPerAxis % 2 == 1 and lowerDOF == NumberOfLowerDOFs - 1) {
             lowerProjection[entry] = evenPart;
           }
         }
-        const int upperDOF = OutputDOFs - 1 - lowerDOF;
+        const int upperDOF = OutputDOFsPerAxis - 1 - lowerDOF;
         combine(targetOffset + lowerDOF * targetStrides[Axis], lowerProjection);
         if (upperDOF != lowerDOF) {
           combine(targetOffset + upperDOF * targetStrides[Axis], upperProjection);
@@ -835,39 +759,30 @@ exahype2::dg::projectLinesAlongAxis(
   }
 }
 
-/**
- * Returns the number of values that projectTensorProductStage() writes into its scratch.
- */
-template <int Dimensions, int InputDOFs, int OutputDOFs, int ValuesPerDOF>
+template <int Dimensions, int InputDOFsPerAxis, int OutputDOFsPerAxis, int ValuesPerDOF>
 INLINE_METHOD constexpr int
-exahype2::dg::getScratchValuesOfTensorProduct() {
-  const int firstStageValues = Dimensions * peano4::power(InputDOFs, Dimensions - 1) * OutputDOFs * ValuesPerDOF;
-  const int lastStageValues  = Dimensions == 3 ? peano4::power(OutputDOFs, 3) * ValuesPerDOF : 0;
-  const int remainingValues  = Dimensions == 3 ? 3 * InputDOFs * OutputDOFs * OutputDOFs * ValuesPerDOF : 0;
-  return Dimensions == 1 ? 0
-                         : (firstStageValues > lastStageValues ? firstStageValues : lastStageValues) + remainingValues;
+exahype2::dg::getNumberOfScratchValuesOfTensorProduct() {
+  constexpr int NumberOfFirstStageValues =
+    Dimensions * peano4::power(InputDOFsPerAxis, Dimensions - 1) * OutputDOFsPerAxis * ValuesPerDOF;
+  constexpr int NumberOfLastStageValues = Dimensions == 3 ? peano4::power(OutputDOFsPerAxis, 3) * ValuesPerDOF : 0;
+  constexpr int NumberOfRemainingValues =
+    Dimensions == 3 ? 3 * InputDOFsPerAxis * OutputDOFsPerAxis * OutputDOFsPerAxis * ValuesPerDOF : 0;
+  return Dimensions == 1
+    ? 0
+    : (NumberOfFirstStageValues > NumberOfLastStageValues ? NumberOfFirstStageValues : NumberOfLastStageValues)
+      + NumberOfRemainingValues;
 }
 
-/**
- * Returns the number of stages of projectTensorProductStage().
- */
 template <int Dimensions>
 INLINE_METHOD constexpr int
-exahype2::dg::getStagesOfTensorProduct() {
+exahype2::dg::getNumberOfStagesOfTensorProduct() {
   return 2 * Dimensions - 1;
 }
 
-/**
- * Writes the items firstItem, firstItem + itemStride and so on of every projection of one stage
- * of projectTensorProduct(). Item makes a line or one value of a line an item. weights contains the
- * pair weights of matrix from getProjectionWeightsOfDOFPairs(). The projections of one stage write
- * disjoint values. A stage reads the values that the stages before it write. The last stage writes
- * into output.
- */
 template <
   int                          Dimensions,
-  int                          InputDOFs,
-  int                          OutputDOFs,
+  int                          InputDOFsPerAxis,
+  int                          OutputDOFsPerAxis,
   int                          ValuesPerDOF,
   exahype2::dg::ProjectionRule Rule,
   exahype2::dg::ProjectionItem Item,
@@ -875,33 +790,27 @@ template <
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::projectTensorProductStage(
-  const int                                                                      stage,
-  const Value* NOALIAS const                                                     input,
-  Value* NOALIAS const                                                           output,
-  const Value* NOALIAS const                                                     matrix,
-  const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>& weights,
-  Value* NOALIAS const                                                           scratch,
-  const int                                                                      firstItem,
-  const int                                                                      itemStride
+  const int                                                                                    stage,
+  const Value* NOALIAS const                                                                   input,
+  Value* NOALIAS const                                                                         output,
+  const Value* NOALIAS const                                                                   matrix,
+  const exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFsPerAxis, OutputDOFsPerAxis, Value>& weights,
+  Value* NOALIAS const                                                                         scratch,
+  const int                                                                                    firstItem,
+  const int                                                                                    itemStride
 ) {
-  static_assert(Dimensions >= 1 and Dimensions <= 3, "The projection of nodal values supports 1D, 2D and 3D only");
-  constexpr int In            = InputDOFs;
-  constexpr int Out           = OutputDOFs;
-  constexpr int Values        = ValuesPerDOF;
+  static_assert(Dimensions >= 1 and Dimensions <= 3, "Expected nodal values in 1D, 2D or 3D");
   constexpr int ValuesPerItem = Item == exahype2::dg::ProjectionItem::Line ? ValuesPerDOF : 1;
   constexpr int ItemsPerLine  = ValuesPerDOF / ValuesPerItem;
-  ASSERTION(stage >= 0 and stage < exahype2::dg::getStagesOfTensorProduct<Dimensions>(), stage);
+  ASSERTION(stage >= 0 and stage < exahype2::dg::getNumberOfStagesOfTensorProduct<Dimensions>(), stage);
   ASSERTION(firstItem >= 0 and firstItem < itemStride, firstItem, itemStride);
   ASSERTION(input != nullptr and output != nullptr and matrix != nullptr);
   ASSERTION(Dimensions == 1 or scratch != nullptr);
 
-  // Returns the first item of the projection whose lines start at lineOffset in the sequence of the
-  // caller.
   const auto getFirstItemOfProjection = [firstItem, itemStride](const int lineOffset) {
     const int shift = (firstItem - lineOffset * ItemsPerLine) % itemStride;
     return shift < 0 ? shift + itemStride : shift;
   };
-  // Returns a combination that overwrites target with the projected values.
   const auto assignTo = [](Value* const target) {
     return [target](const int targetValue, const Value* const projected) {
       for (int entry = 0; entry < ValuesPerItem; entry++) {
@@ -909,7 +818,6 @@ exahype2::dg::projectTensorProductStage(
       }
     };
   };
-  // Returns a combination that overwrites target with the mean of its values and the projected ones.
   const auto averageInto = [](Value* const target) {
     return [target](const int targetValue, const Value* const projected) {
       for (int entry = 0; entry < ValuesPerItem; entry++) {
@@ -919,7 +827,7 @@ exahype2::dg::projectTensorProductStage(
   };
 
   if constexpr (Dimensions == 1) {
-    exahype2::dg::projectLinesAlongAxis<1, In, Out, Values, Rule, Item, 0, 0>(
+    exahype2::dg::projectLinesAlongAxis<1, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 0, 0>(
       input,
       matrix,
       weights,
@@ -929,9 +837,9 @@ exahype2::dg::projectTensorProductStage(
     );
   } else if constexpr (Dimensions == 2) {
     Value* const afterX = scratch;
-    Value* const afterY = scratch + In * Out * Values;
+    Value* const afterY = scratch + InputDOFsPerAxis * OutputDOFsPerAxis * ValuesPerDOF;
     if (stage == 0) {
-      exahype2::dg::projectLinesAlongAxis<2, In, Out, Values, Rule, Item, 0, 0>(
+      exahype2::dg::projectLinesAlongAxis<2, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 0, 0>(
         input,
         matrix,
         weights,
@@ -939,16 +847,16 @@ exahype2::dg::projectTensorProductStage(
         getFirstItemOfProjection(0),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<2, In, Out, Values, Rule, Item, 0, 1>(
+      exahype2::dg::projectLinesAlongAxis<2, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 0, 1>(
         input,
         matrix,
         weights,
         assignTo(afterY),
-        getFirstItemOfProjection(In),
+        getFirstItemOfProjection(InputDOFsPerAxis),
         itemStride
       );
     } else if (stage == 1) {
-      exahype2::dg::projectLinesAlongAxis<2, In, Out, Values, Rule, Item, 1, 1>(
+      exahype2::dg::projectLinesAlongAxis<2, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 1, 1>(
         afterX,
         matrix,
         weights,
@@ -957,7 +865,7 @@ exahype2::dg::projectTensorProductStage(
         itemStride
       );
     } else {
-      exahype2::dg::projectLinesAlongAxis<2, In, Out, Values, Rule, Item, 2, 0>(
+      exahype2::dg::projectLinesAlongAxis<2, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 2, 0>(
         afterY,
         matrix,
         weights,
@@ -967,22 +875,24 @@ exahype2::dg::projectTensorProductStage(
       );
     }
   } else {
-    constexpr int FirstLines               = In * In;
-    constexpr int RemainingLines           = In * Out;
-    constexpr int LastLines                = Out * Out;
-    constexpr int ValuesPerFirstProjection = In * In * Out * Values;
-    constexpr int FirstStageValues         = 3 * ValuesPerFirstProjection;
-    constexpr int LastStageValues          = Out * Out * Out * Values;
-    // yLast overwrites the projections of stage 0. Only the stages 1 and 2 read these projections.
+    constexpr int NumberOfFirstLines       = InputDOFsPerAxis * InputDOFsPerAxis;
+    constexpr int NumberOfRemainingLines   = InputDOFsPerAxis * OutputDOFsPerAxis;
+    constexpr int NumberOfLastLines        = OutputDOFsPerAxis * OutputDOFsPerAxis;
+    constexpr int ValuesPerFirstProjection = NumberOfFirstLines * OutputDOFsPerAxis * ValuesPerDOF;
+    constexpr int ValuesPerNextProjection  = NumberOfRemainingLines * OutputDOFsPerAxis * ValuesPerDOF;
+    constexpr int NumberOfFirstStageValues = 3 * ValuesPerFirstProjection;
+    constexpr int NumberOfLastStageValues  = NumberOfLastLines * OutputDOFsPerAxis * ValuesPerDOF;
+    // Reuses the memory of the projections of stage 0 in stage 3, because the stages 1 and 2 have read them by then.
     Value* const afterX     = scratch;
     Value* const afterY     = afterX + ValuesPerFirstProjection;
     Value* const afterZ     = afterY + ValuesPerFirstProjection;
     Value* const yLast      = scratch;
-    Value* const remainingX = scratch + (FirstStageValues > LastStageValues ? FirstStageValues : LastStageValues);
-    Value* const remainingY = remainingX + In * Out * Out * Values;
-    Value* const remainingZ = remainingY + In * Out * Out * Values;
+    Value* const remainingX = scratch
+      + (NumberOfFirstStageValues > NumberOfLastStageValues ? NumberOfFirstStageValues : NumberOfLastStageValues);
+    Value* const remainingY = remainingX + ValuesPerNextProjection;
+    Value* const remainingZ = remainingY + ValuesPerNextProjection;
     if (stage == 0) {
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 0, 0>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 0, 0>(
         input,
         matrix,
         weights,
@@ -990,24 +900,24 @@ exahype2::dg::projectTensorProductStage(
         getFirstItemOfProjection(0),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 0, 1>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 0, 1>(
         input,
         matrix,
         weights,
         assignTo(afterY),
-        getFirstItemOfProjection(FirstLines),
+        getFirstItemOfProjection(NumberOfFirstLines),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 0, 2>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 0, 2>(
         input,
         matrix,
         weights,
         assignTo(afterZ),
-        getFirstItemOfProjection(2 * FirstLines),
+        getFirstItemOfProjection(2 * NumberOfFirstLines),
         itemStride
       );
     } else if (stage == 1) {
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 2, 2>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 2, 2>(
         afterY,
         matrix,
         weights,
@@ -1015,24 +925,24 @@ exahype2::dg::projectTensorProductStage(
         getFirstItemOfProjection(0),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 1, 2>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 1, 2>(
         afterX,
         matrix,
         weights,
         assignTo(remainingY),
-        getFirstItemOfProjection(RemainingLines),
+        getFirstItemOfProjection(NumberOfRemainingLines),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 1, 1>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 1, 1>(
         afterX,
         matrix,
         weights,
         assignTo(remainingZ),
-        getFirstItemOfProjection(2 * RemainingLines),
+        getFirstItemOfProjection(2 * NumberOfRemainingLines),
         itemStride
       );
     } else if (stage == 2) {
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 4, 1>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 4, 1>(
         afterZ,
         matrix,
         weights,
@@ -1040,24 +950,24 @@ exahype2::dg::projectTensorProductStage(
         getFirstItemOfProjection(0),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 4, 0>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 4, 0>(
         afterZ,
         matrix,
         weights,
         averageInto(remainingY),
-        getFirstItemOfProjection(RemainingLines),
+        getFirstItemOfProjection(NumberOfRemainingLines),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 2, 0>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 2, 0>(
         afterY,
         matrix,
         weights,
         averageInto(remainingZ),
-        getFirstItemOfProjection(2 * RemainingLines),
+        getFirstItemOfProjection(2 * NumberOfRemainingLines),
         itemStride
       );
     } else if (stage == 3) {
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 6, 0>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 6, 0>(
         remainingX,
         matrix,
         weights,
@@ -1065,16 +975,16 @@ exahype2::dg::projectTensorProductStage(
         getFirstItemOfProjection(0),
         itemStride
       );
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 5, 1>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 5, 1>(
         remainingY,
         matrix,
         weights,
         assignTo(yLast),
-        getFirstItemOfProjection(LastLines),
+        getFirstItemOfProjection(NumberOfLastLines),
         itemStride
       );
     } else {
-      exahype2::dg::projectLinesAlongAxis<3, In, Out, Values, Rule, Item, 3, 2>(
+      exahype2::dg::projectLinesAlongAxis<3, InputDOFsPerAxis, OutputDOFsPerAxis, ValuesPerDOF, Rule, Item, 3, 2>(
         remainingZ,
         matrix,
         weights,
@@ -1091,55 +1001,41 @@ exahype2::dg::projectTensorProductStage(
   }
 }
 
-/**
- * Applies matrix along every axis of a tensor-product field with ValuesPerDOF values per degree
- * of freedom. The entry of inputDOF and outputDOF is matrix[inputDOF * OutputDOFs + outputDOF]. In 2D the result
- * is the mean of both orders of the axes. In 3D every axis acts last once on the mean of both
- * orders of the two other axes. tarch::la::meanInOrderOfValue() averages the three results. A swap
- * of two axes of input then swaps the result bitwise. A reflection of an axis reflects it bitwise
- * when matrix is its own mirror image. One thread runs every stage of projectTensorProductStage().
- */
 template <
   int                          Dimensions,
-  int                          InputDOFs,
-  int                          OutputDOFs,
+  int                          InputDOFsPerAxis,
+  int                          OutputDOFsPerAxis,
   int                          ValuesPerDOF,
   exahype2::dg::ProjectionRule Rule,
   typename Value
 >
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::projectTensorProduct(const Value* const input, Value* const output, const Value* const matrix) {
-  using Weights = exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs, Value>;
-  constexpr int ScratchValues =
-    exahype2::dg::getScratchValuesOfTensorProduct<Dimensions, InputDOFs, OutputDOFs, ValuesPerDOF>();
+  using Weights = exahype2::dg::ProjectionWeightsOfDOFPairs<InputDOFsPerAxis, OutputDOFsPerAxis, Value>;
+  constexpr int NumberOfScratchValues = exahype2::dg::getNumberOfScratchValuesOfTensorProduct<
+    Dimensions,
+    InputDOFsPerAxis,
+    OutputDOFsPerAxis,
+    ValuesPerDOF
+  >();
   ASSERTION(input != nullptr and output != nullptr and matrix != nullptr);
-  Value          scratch[ScratchValues > 0 ? ScratchValues : 1];
+  Value          scratch[NumberOfScratchValues > 0 ? NumberOfScratchValues : 1];
   const Weights  weights    = Rule == exahype2::dg::ProjectionRule::Butterfly
-    ? exahype2::dg::getProjectionWeightsOfDOFPairs<InputDOFs, OutputDOFs>(matrix)
+    ? exahype2::dg::getProjectionWeightsOfDOFPairs<InputDOFsPerAxis, OutputDOFsPerAxis>(matrix)
     : Weights{};
   constexpr auto WholeLines = exahype2::dg::ProjectionItem::Line;
-  for (int stage = 0; stage < exahype2::dg::getStagesOfTensorProduct<Dimensions>(); stage++) {
-    exahype2::dg::projectTensorProductStage<Dimensions, InputDOFs, OutputDOFs, ValuesPerDOF, Rule, WholeLines>(
-      stage,
-      input,
-      output,
-      matrix,
-      weights,
-      scratch,
-      0,
-      1
-    );
+  for (int stage = 0; stage < exahype2::dg::getNumberOfStagesOfTensorProduct<Dimensions>(); stage++) {
+    exahype2::dg::projectTensorProductStage<
+      Dimensions,
+      InputDOFsPerAxis,
+      OutputDOFsPerAxis,
+      ValuesPerDOF,
+      Rule,
+      WholeLines
+    >(stage, input, output, matrix, weights, scratch, 0, 1);
   }
 }
 
-/**
- * Overwrites the flux of every axis with its derivative along that axis. flux stores one block
- * per axis with PaddedNumberOfUnknowns values per node. Item i of the DIMENSIONS times NodesPerFace
- * items differentiates line i % NodesPerFace of axis i / NodesPerFace. The call runs the items
- * firstItem, firstItem + itemStride and so on. A host thread runs its items axis by axis with the
- * node stride of every axis fixed at compile time. On a device, consecutive threads take consecutive
- * items across the axes. The threads of a warp then follow one code path.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::differentiateFluxInPlace(
@@ -1188,21 +1084,18 @@ exahype2::dg::differentiateFluxInPlace(
 }
 TARGET_DECLARE_END
 
-/**
- * Returns the interpolation matrices. Entry [child][fine][coarse] is basis function coarse at
- * node fine of the child interval. The nodes lie on the unit interval, symmetric about one half.
- */
 template <int NodesPerAxis>
-INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis>
-exahype2::dg::getInterpolationMatrix1D(const double* const nodes) {
-  constexpr int                             SubdivisionFactor = peano4::SubdivisionFactor;
-  exahype2::dg::AMRMatrices1D<NodesPerAxis> result{};
+INLINE_METHOD constexpr exahype2::dg::AMRMatrices<NodesPerAxis>
+exahype2::dg::getInterpolationMatrix(const double* const quadraturePoints) {
+  constexpr int                           SubdivisionFactor = peano4::SubdivisionFactor;
+  exahype2::dg::AMRMatrices<NodesPerAxis> result{};
   for (int child = 0; child < SubdivisionFactor; child++) {
     for (int fine = 0; fine < NodesPerAxis; fine++) {
-      const double fineNode = nodes[fine] / SubdivisionFactor + static_cast<double>(child) / SubdivisionFactor;
+      const double finePoint =
+        quadraturePoints[fine] / SubdivisionFactor + static_cast<double>(child) / SubdivisionFactor;
       for (int coarse = 0; coarse < NodesPerAxis; coarse++) {
         result[(child * NodesPerAxis + fine) * NodesPerAxis + coarse] =
-          exahype2::dg::getLagrangeBasisFunction1D<NodesPerAxis>(nodes, coarse, fineNode - 0.5);
+          exahype2::dg::getLagrangeBasisFunction<NodesPerAxis>(quadraturePoints, coarse, finePoint - 0.5);
       }
     }
   }
@@ -1210,17 +1103,12 @@ exahype2::dg::getInterpolationMatrix1D(const double* const nodes) {
   return result;
 }
 
-/**
- * Returns the transposed interpolation matrices divided by the subdivision factor. Scaled with
- * the quadrature weights, they project the children onto the coarse basis with a lumped mass
- * matrix.
- */
 template <int NodesPerAxis>
-INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis>
-exahype2::dg::getRestrictionMatrix1D(const double* const nodes) {
-  constexpr int                             SubdivisionFactor = peano4::SubdivisionFactor;
-  const auto                                interpolation = exahype2::dg::getInterpolationMatrix1D<NodesPerAxis>(nodes);
-  exahype2::dg::AMRMatrices1D<NodesPerAxis> result{};
+INLINE_METHOD constexpr exahype2::dg::AMRMatrices<NodesPerAxis>
+exahype2::dg::getRestrictionMatrix(const double* const quadraturePoints) {
+  constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
+  const auto    interpolation     = exahype2::dg::getInterpolationMatrix<NodesPerAxis>(quadraturePoints);
+  exahype2::dg::AMRMatrices<NodesPerAxis> result{};
   for (int child = 0; child < SubdivisionFactor; child++) {
     for (int coarse = 0; coarse < NodesPerAxis; coarse++) {
       for (int fine = 0; fine < NodesPerAxis; fine++) {
@@ -1233,20 +1121,19 @@ exahype2::dg::getRestrictionMatrix1D(const double* const nodes) {
   return result;
 }
 
-/**
- * Returns the restriction matrices scaled by the weight of the fine node over the weight of the
- * coarse node. A product with the nodal values of all children is the mass-lumped projection
- * onto the coarse nodes.
- */
 template <int NodesPerAxis>
-INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis>
-exahype2::dg::getWeightedRestrictionMatrix1D(const double* const nodes, const double* const weights) {
+INLINE_METHOD constexpr exahype2::dg::AMRMatrices<NodesPerAxis>
+exahype2::dg::getWeightedRestrictionMatrix(
+  const double* const quadraturePoints,
+  const double* const quadratureWeights
+) {
   constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
-  auto          result            = exahype2::dg::getRestrictionMatrix1D<NodesPerAxis>(nodes);
+  auto          result            = exahype2::dg::getRestrictionMatrix<NodesPerAxis>(quadraturePoints);
   for (int child = 0; child < SubdivisionFactor; child++) {
     for (int coarse = 0; coarse < NodesPerAxis; coarse++) {
       for (int fine = 0; fine < NodesPerAxis; fine++) {
-        result[(child * NodesPerAxis + coarse) * NodesPerAxis + fine] *= weights[fine] / weights[coarse];
+        result[(child * NodesPerAxis + coarse) * NodesPerAxis + fine] *=
+          quadratureWeights[fine] / quadratureWeights[coarse];
       }
     }
   }
@@ -1254,14 +1141,9 @@ exahype2::dg::getWeightedRestrictionMatrix1D(const double* const nodes, const do
   return result;
 }
 
-/**
- * Overwrites every entry and its mirror image with their average. Mirrored data then transfers to
- * bitwise mirrored results. The exact matrices are mirror symmetric and the average changes
- * rounding errors only.
- */
 template <int NodesPerAxis>
 INLINE_METHOD constexpr void
-exahype2::dg::averageMirrorPairs(exahype2::dg::AMRMatrices1D<NodesPerAxis>& matrices) {
+exahype2::dg::averageMirrorPairs(exahype2::dg::AMRMatrices<NodesPerAxis>& matrices) {
   constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
   for (int child = 0; child < SubdivisionFactor; child++) {
     for (int row = 0; row < NodesPerAxis; row++) {
@@ -1269,6 +1151,8 @@ exahype2::dg::averageMirrorPairs(exahype2::dg::AMRMatrices1D<NodesPerAxis>& matr
         const int index       = (child * NodesPerAxis + row) * NodesPerAxis + column;
         const int mirrorIndex = ((SubdivisionFactor - 1 - child) * NodesPerAxis + NodesPerAxis - 1 - row) * NodesPerAxis
           + NodesPerAxis - 1 - column;
+        // Averages every entry with its mirror image, because their rounding errors differ and would break the symmetry
+        // of mirrored cells.
         if (index < mirrorIndex) {
           const double average  = 0.5 * (matrices[index] + matrices[mirrorIndex]);
           matrices[index]       = average;
@@ -1280,10 +1164,10 @@ exahype2::dg::averageMirrorPairs(exahype2::dg::AMRMatrices1D<NodesPerAxis>& matr
 }
 
 template <int NodesPerAxis>
-INLINE_METHOD constexpr exahype2::dg::AMRMatrices1D<NodesPerAxis>
-exahype2::dg::transposePerChild(const exahype2::dg::AMRMatrices1D<NodesPerAxis>& matrices) {
-  constexpr int                             SubdivisionFactor = peano4::SubdivisionFactor;
-  exahype2::dg::AMRMatrices1D<NodesPerAxis> result{};
+INLINE_METHOD constexpr exahype2::dg::AMRMatrices<NodesPerAxis>
+exahype2::dg::transposePerChild(const exahype2::dg::AMRMatrices<NodesPerAxis>& matrices) {
+  constexpr int                           SubdivisionFactor = peano4::SubdivisionFactor;
+  exahype2::dg::AMRMatrices<NodesPerAxis> result{};
   for (int child = 0; child < SubdivisionFactor; child++) {
     for (int row = 0; row < NodesPerAxis; row++) {
       for (int column = 0; column < NodesPerAxis; column++) {
@@ -1296,75 +1180,67 @@ exahype2::dg::transposePerChild(const exahype2::dg::AMRMatrices1D<NodesPerAxis>&
 }
 
 TARGET_DECLARE
-/**
- * Interpolates the coarse face into the fine face at subface. prolongationMatrix1D stores one
- * block [coarse][fine] per child interval and the first tangential axis runs fastest in subface
- * and in both faces. A constant coarse face returns its value bitwise.
- */
-template <int NodesPerAxis, int Values, typename T>
+template <int NodesPerAxis, int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::interpolateFace(
   const T* NOALIAS const      coarseFace,
   T* NOALIAS const            fineFace,
-  const double* NOALIAS const prolongationMatrix1D,
+  const double* NOALIAS const interpolationMatrix,
   const int                   subface
 ) {
-  static_assert(NodesPerAxis > 0 and Values > 0);
+  static_assert(NodesPerAxis > 0 and ValuesPerNode > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
   ASSERTION(coarseFace != nullptr);
   ASSERTION(fineFace != nullptr);
-  ASSERTION(prolongationMatrix1D != nullptr);
+  ASSERTION(interpolationMatrix != nullptr);
   ASSERTION(subface >= 0 and subface < peano4::SubfacesPerFace, subface);
 
   const double* const firstMatrix =
-    prolongationMatrix1D + static_cast<std::ptrdiff_t>(subface % SubdivisionFactor) * EntriesPerInterval;
+    interpolationMatrix + static_cast<std::ptrdiff_t>(subface % SubdivisionFactor) * EntriesPerInterval;
 #if DIMENSIONS == 3
   const double* const secondMatrix =
-    prolongationMatrix1D + static_cast<std::ptrdiff_t>(subface / SubdivisionFactor) * EntriesPerInterval;
+    interpolationMatrix + static_cast<std::ptrdiff_t>(subface / SubdivisionFactor) * EntriesPerInterval;
 #endif
   constexpr int  NodesPerFace   = peano4::power(NodesPerAxis, DIMENSIONS - 1);
   const T* const coarseFaces[1] = {coarseFace};
-  double         reference[Values];
-  double         bound[Values];
-  bool           varies[Values];
-  exahype2::dg::computeReferencesAndBoundsOfTransferTerms<Values>(
+  double         reference[ValuesPerNode];
+  double         bound[ValuesPerNode];
+  bool           varies[ValuesPerNode];
+  exahype2::dg::computeReferencesAndBoundsOfTransferTerms<ValuesPerNode>(
     reference,
     bound,
     varies,
     coarseFaces,
     1,
     NodesPerFace,
-    exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
-      prolongationMatrix1D,
-      SubdivisionFactor * EntriesPerInterval
-    )
+    exahype2::dg::getMaxProductOfEntries<DIMENSIONS - 1>(interpolationMatrix, SubdivisionFactor * EntriesPerInterval)
   );
-  tarch::la::FixedPointSum<NodesPerFace + 1> emptySums[Values];
-  for (int value = 0; value < Values; value++) {
+  tarch::la::FixedPointSum<NodesPerFace + 1> emptySums[ValuesPerNode];
+  for (int value = 0; value < ValuesPerNode; value++) {
     emptySums[value].clear(bound[value]);
   }
 #if DIMENSIONS == 2
   for (int fineNode = 0; fineNode < NodesPerAxis; fineNode++) {
-    for (int value = 0; value < Values; value++) {
+    for (int value = 0; value < ValuesPerNode; value++) {
       auto sum = emptySums[value];
       sum.add(reference[value]);
       if (varies[value]) {
         for (int coarseNode = 0; coarseNode < NodesPerAxis; coarseNode++) {
           sum.add(
             firstMatrix[coarseNode * NodesPerAxis + fineNode]
-            * (static_cast<double>(coarseFace[coarseNode * Values + value]) - reference[value])
+            * (static_cast<double>(coarseFace[coarseNode * ValuesPerNode + value]) - reference[value])
           );
         }
       }
-      fineFace[fineNode * Values + value] = static_cast<T>(sum.round());
+      fineFace[fineNode * ValuesPerNode + value] = static_cast<T>(sum.round());
     }
   }
 #else
   for (int fineOuter = 0; fineOuter < NodesPerAxis; fineOuter++) {
     for (int fineInner = 0; fineInner < NodesPerAxis; fineInner++) {
-      const int fineIndex = (fineOuter * NodesPerAxis + fineInner) * Values;
-      for (int value = 0; value < Values; value++) {
+      const int fineIndex = (fineOuter * NodesPerAxis + fineInner) * ValuesPerNode;
+      for (int value = 0; value < ValuesPerNode; value++) {
         auto sum = emptySums[value];
         sum.add(reference[value]);
         if (varies[value]) {
@@ -1372,7 +1248,7 @@ exahype2::dg::interpolateFace(
             for (int coarseInner = 0; coarseInner < NodesPerAxis; coarseInner++) {
               const double weight = firstMatrix[coarseInner * NodesPerAxis + fineInner]
                 * secondMatrix[coarseOuter * NodesPerAxis + fineOuter];
-              const int coarseIndex = (coarseOuter * NodesPerAxis + coarseInner) * Values;
+              const int coarseIndex = (coarseOuter * NodesPerAxis + coarseInner) * ValuesPerNode;
               sum.add(weight * (static_cast<double>(coarseFace[coarseIndex + value]) - reference[value]));
             }
           }
@@ -1384,129 +1260,108 @@ exahype2::dg::interpolateFace(
 #endif
 }
 
-/**
- * Writes the reference and the bound of computeReferencesAndBoundsOfTransferTerms() for value into
- * referencesAndBounds. The Values references come first, then the Values bounds, then 1 for every
- * value whose range is wider than zero and 0 for every other value. The scan visits the nodes in
- * the order of computeReferencesAndBoundsOfTransferTerms() and writes its bits.
- */
-template <int Values, typename T>
+template <int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::storeReferenceAndBoundOfTransferTerm(
   const T* const NOALIAS arrays[],
   const int              numberOfArrays,
   const int              nodesPerArray,
-  const double           largestWeight,
+  const double           maxWeight,
   const int              value,
   double* NOALIAS const  referencesAndBounds
 ) {
-  static_assert(Values > 0);
+  static_assert(ValuesPerNode > 0);
   ASSERTION(numberOfArrays > 0, numberOfArrays);
   ASSERTION(nodesPerArray > 0, nodesPerArray);
-  ASSERTION(value >= 0 and value < Values, value);
-  ASSERTION(std::isfinite(largestWeight) and largestWeight >= 0.0, largestWeight);
+  ASSERTION(value >= 0 and value < ValuesPerNode, value);
+  ASSERTION(std::isfinite(maxWeight) and maxWeight >= 0.0, maxWeight);
   ASSERTION(referencesAndBounds != nullptr);
-  double smallest = static_cast<double>(arrays[0][value]);
-  double largest  = smallest;
+  double minValue = static_cast<double>(arrays[0][value]);
+  double maxValue = minValue;
   for (int array = 0; array < numberOfArrays; array++) {
     ASSERTION(arrays[array] != nullptr, array);
     for (int node = 0; node < nodesPerArray; node++) {
-      const auto candidate = static_cast<double>(arrays[array][node * Values + value]);
+      const auto candidate = static_cast<double>(arrays[array][node * ValuesPerNode + value]);
       ASSERTION(std::isfinite(candidate), array, node, value, candidate);
-      smallest = candidate < smallest ? candidate : smallest;
-      largest  = candidate > largest ? candidate : largest;
+      minValue = candidate < minValue ? candidate : minValue;
+      maxValue = candidate > maxValue ? candidate : maxValue;
     }
   }
   bool varies = false;
   exahype2::dg::computeReferenceAndBound(
-    smallest,
-    largest,
-    largestWeight,
+    minValue,
+    maxValue,
+    maxWeight,
     referencesAndBounds[value],
-    referencesAndBounds[Values + value],
+    referencesAndBounds[ValuesPerNode + value],
     varies
   );
-  referencesAndBounds[2 * Values + value] = varies ? 1.0 : 0.0;
+  referencesAndBounds[2 * ValuesPerNode + value] = varies ? 1.0 : 0.0;
 }
 
-/**
- * Writes the reference and the bound of interpolateNode() with prolongationMatrix1D for value of
- * coarseCell into referencesAndBounds.
- */
-template <int NodesPerAxis, int Values, typename T>
+template <int NodesPerAxis, int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::computeReferenceAndBoundOfParent(
   const T* NOALIAS const      coarseCell,
-  const double* NOALIAS const prolongationMatrix1D,
+  const double* NOALIAS const interpolationMatrix,
   const int                   value,
   double* NOALIAS const       referencesAndBounds
 ) {
-  static_assert(NodesPerAxis > 0 and Values > 0);
+  static_assert(NodesPerAxis > 0 and ValuesPerNode > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
   ASSERTION(coarseCell != nullptr);
-  ASSERTION(prolongationMatrix1D != nullptr);
+  ASSERTION(interpolationMatrix != nullptr);
   const T* const coarseCells[1] = {coarseCell};
-  exahype2::dg::storeReferenceAndBoundOfTransferTerm<Values>(
+  exahype2::dg::storeReferenceAndBoundOfTransferTerm<ValuesPerNode>(
     coarseCells,
     1,
     peano4::power(NodesPerAxis, DIMENSIONS),
-    exahype2::dg::getLargestProductOfEntries<DIMENSIONS>(prolongationMatrix1D, SubdivisionFactor * EntriesPerInterval),
+    exahype2::dg::getMaxProductOfEntries<DIMENSIONS>(interpolationMatrix, SubdivisionFactor * EntriesPerInterval),
     value,
     referencesAndBounds
   );
 }
 
-/**
- * Writes the reference and the bound of restrictNode() with restrictionMatrix1D for value of
- * fineCells into referencesAndBounds.
- */
-template <int NodesPerAxis, int Values, typename T>
+template <int NodesPerAxis, int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::computeReferenceAndBoundOfChildren(
   const T* const NOALIAS      fineCells[peano4::ChildrenPerCell],
-  const double* NOALIAS const restrictionMatrix1D,
+  const double* NOALIAS const restrictionMatrix,
   const int                   value,
   double* NOALIAS const       referencesAndBounds
 ) {
-  static_assert(NodesPerAxis > 0 and Values > 0);
+  static_assert(NodesPerAxis > 0 and ValuesPerNode > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
-  ASSERTION(restrictionMatrix1D != nullptr);
-  exahype2::dg::storeReferenceAndBoundOfTransferTerm<Values>(
+  ASSERTION(restrictionMatrix != nullptr);
+  exahype2::dg::storeReferenceAndBoundOfTransferTerm<ValuesPerNode>(
     fineCells,
     peano4::ChildrenPerCell,
     peano4::power(NodesPerAxis, DIMENSIONS),
-    exahype2::dg::getLargestProductOfEntries<DIMENSIONS>(restrictionMatrix1D, SubdivisionFactor * EntriesPerInterval),
+    exahype2::dg::getMaxProductOfEntries<DIMENSIONS>(restrictionMatrix, SubdivisionFactor * EntriesPerInterval),
     value,
     referencesAndBounds
   );
 }
 
-/**
- * Interpolates the coarse cell into the node fineNode of the child at childPosition with the
- * [coarse][fine] blocks of prolongationMatrix1D. referencesAndBounds stores the entries of
- * computeReferenceAndBoundOfParent() for every value of the coarse cell. A constant cell returns
- * its value bitwise. A reflection or an axis swap of the coarse cell reflects or swaps the children
- * bitwise when the matrices are mirror symmetric.
- */
-template <int NodesPerAxis, int Values, typename T>
+template <int NodesPerAxis, int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::interpolateNode(
   const T* NOALIAS const      coarseCell,
   T* NOALIAS const            fineCell,
-  const double* NOALIAS const prolongationMatrix1D,
+  const double* NOALIAS const interpolationMatrix,
   const double* NOALIAS const referencesAndBounds,
   const int                   childPosition,
   const int                   fineNode
 ) {
-  static_assert(NodesPerAxis > 0 and Values > 0);
+  static_assert(NodesPerAxis > 0 and ValuesPerNode > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
   constexpr int NodesPerCell       = peano4::power(NodesPerAxis, DIMENSIONS);
   ASSERTION(coarseCell != nullptr);
   ASSERTION(fineCell != nullptr);
-  ASSERTION(prolongationMatrix1D != nullptr);
+  ASSERTION(interpolationMatrix != nullptr);
   ASSERTION(referencesAndBounds != nullptr);
   ASSERTION(childPosition >= 0 and childPosition < peano4::ChildrenPerCell, childPosition);
   ASSERTION(fineNode >= 0 and fineNode < NodesPerCell, fineNode);
@@ -1514,16 +1369,16 @@ exahype2::dg::interpolateNode(
   const double* matrixPerAxis[DIMENSIONS];
   const auto    child = peano4::dDelinearised(childPosition, SubdivisionFactor);
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    matrixPerAxis[axis] = prolongationMatrix1D + static_cast<std::ptrdiff_t>(child(axis)) * EntriesPerInterval;
+    matrixPerAxis[axis] = interpolationMatrix + static_cast<std::ptrdiff_t>(child(axis)) * EntriesPerInterval;
   }
-  double                                     reference[Values];
-  bool                                       varies[Values];
+  double                                     reference[ValuesPerNode];
+  bool                                       varies[ValuesPerNode];
   const auto                                 finePosition = peano4::dDelinearised(fineNode, NodesPerAxis);
-  tarch::la::FixedPointSum<NodesPerCell + 1> sums[Values];
-  for (int value = 0; value < Values; value++) {
+  tarch::la::FixedPointSum<NodesPerCell + 1> sums[ValuesPerNode];
+  for (int value = 0; value < ValuesPerNode; value++) {
     reference[value] = referencesAndBounds[value];
-    varies[value]    = referencesAndBounds[2 * Values + value] != 0.0;
-    sums[value].clear(referencesAndBounds[Values + value]);
+    varies[value]    = referencesAndBounds[2 * ValuesPerNode + value] != 0.0;
+    sums[value].clear(referencesAndBounds[ValuesPerNode + value]);
     sums[value].add(reference[value]);
   }
   for (int coarseNode = 0; coarseNode < NodesPerCell; coarseNode++) {
@@ -1536,83 +1391,75 @@ exahype2::dg::interpolateNode(
 #else
     const double weight = tarch::la::productInOrderOfMagnitude(entryOfAxis(0), entryOfAxis(1), entryOfAxis(2));
 #endif
-    const T* const coarseValues = coarseCell + coarseNode * Values;
-    for (int value = 0; value < Values; value++) {
+    const T* const coarseValues = coarseCell + coarseNode * ValuesPerNode;
+    for (int value = 0; value < ValuesPerNode; value++) {
       if (varies[value]) {
         sums[value].add(weight * (static_cast<double>(coarseValues[value]) - reference[value]));
       }
     }
   }
-  for (int value = 0; value < Values; value++) {
-    fineCell[fineNode * Values + value] = static_cast<T>(sums[value].round());
+  for (int value = 0; value < ValuesPerNode; value++) {
+    fineCell[fineNode * ValuesPerNode + value] = static_cast<T>(sums[value].round());
   }
 }
 
-/**
- * Restricts the fine faces, in subface order, into the coarse face. restrictionMatrix1D stores
- * one block [fine][coarse] per child interval. Fine faces of one constant value return that value
- * bitwise.
- */
-template <int NodesPerAxis, int Values, typename T>
+template <int NodesPerAxis, int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::restrictFace(
   const T* const NOALIAS      fineFaces[peano4::SubfacesPerFace],
   T* NOALIAS const            coarseFace,
-  const double* NOALIAS const restrictionMatrix1D
+  const double* NOALIAS const restrictionMatrix
 ) {
-  static_assert(NodesPerAxis > 0 and Values > 0);
+  static_assert(NodesPerAxis > 0 and ValuesPerNode > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
   ASSERTION(coarseFace != nullptr);
-  ASSERTION(restrictionMatrix1D != nullptr);
+  ASSERTION(restrictionMatrix != nullptr);
   for (int subface = 0; subface < peano4::SubfacesPerFace; subface++) {
     ASSERTION(fineFaces[subface] != nullptr, subface);
   }
 
   constexpr int NodesPerFace = peano4::power(NodesPerAxis, DIMENSIONS - 1);
-  double        reference[Values];
-  double        bound[Values];
-  bool          varies[Values];
-  exahype2::dg::computeReferencesAndBoundsOfTransferTerms<Values>(
+  double        reference[ValuesPerNode];
+  double        bound[ValuesPerNode];
+  bool          varies[ValuesPerNode];
+  exahype2::dg::computeReferencesAndBoundsOfTransferTerms<ValuesPerNode>(
     reference,
     bound,
     varies,
     fineFaces,
     peano4::SubfacesPerFace,
     NodesPerFace,
-    exahype2::dg::getLargestProductOfEntries<DIMENSIONS - 1>(
-      restrictionMatrix1D,
-      SubdivisionFactor * EntriesPerInterval
-    )
+    exahype2::dg::getMaxProductOfEntries<DIMENSIONS - 1>(restrictionMatrix, SubdivisionFactor * EntriesPerInterval)
   );
-  tarch::la::FixedPointSum<peano4::SubfacesPerFace * NodesPerFace + 1> emptySums[Values];
-  for (int value = 0; value < Values; value++) {
+  tarch::la::FixedPointSum<peano4::SubfacesPerFace * NodesPerFace + 1> emptySums[ValuesPerNode];
+  for (int value = 0; value < ValuesPerNode; value++) {
     emptySums[value].clear(bound[value]);
   }
 #if DIMENSIONS == 2
   for (int coarseNode = 0; coarseNode < NodesPerAxis; coarseNode++) {
-    for (int value = 0; value < Values; value++) {
+    for (int value = 0; value < ValuesPerNode; value++) {
       auto sum = emptySums[value];
       sum.add(reference[value]);
       if (varies[value]) {
         for (int subface = 0; subface < SubdivisionFactor; subface++) {
-          const double* const matrix = restrictionMatrix1D + static_cast<std::ptrdiff_t>(subface) * EntriesPerInterval;
+          const double* const matrix = restrictionMatrix + static_cast<std::ptrdiff_t>(subface) * EntriesPerInterval;
           for (int fineNode = 0; fineNode < NodesPerAxis; fineNode++) {
             sum.add(
               matrix[fineNode * NodesPerAxis + coarseNode]
-              * (static_cast<double>(fineFaces[subface][fineNode * Values + value]) - reference[value])
+              * (static_cast<double>(fineFaces[subface][fineNode * ValuesPerNode + value]) - reference[value])
             );
           }
         }
       }
-      coarseFace[coarseNode * Values + value] = static_cast<T>(sum.round());
+      coarseFace[coarseNode * ValuesPerNode + value] = static_cast<T>(sum.round());
     }
   }
 #else
   for (int coarseOuter = 0; coarseOuter < NodesPerAxis; coarseOuter++) {
     for (int coarseInner = 0; coarseInner < NodesPerAxis; coarseInner++) {
-      const int coarseIndex = (coarseOuter * NodesPerAxis + coarseInner) * Values;
-      for (int value = 0; value < Values; value++) {
+      const int coarseIndex = (coarseOuter * NodesPerAxis + coarseInner) * ValuesPerNode;
+      for (int value = 0; value < ValuesPerNode; value++) {
         auto sum = emptySums[value];
         sum.add(reference[value]);
         if (varies[value]) {
@@ -1620,14 +1467,14 @@ exahype2::dg::restrictFace(
             for (int subfaceInner = 0; subfaceInner < SubdivisionFactor; subfaceInner++) {
               const T* const      fineFace = fineFaces[subfaceOuter * SubdivisionFactor + subfaceInner];
               const double* const innerMatrix =
-                restrictionMatrix1D + static_cast<std::ptrdiff_t>(subfaceInner) * EntriesPerInterval;
+                restrictionMatrix + static_cast<std::ptrdiff_t>(subfaceInner) * EntriesPerInterval;
               const double* const outerMatrix =
-                restrictionMatrix1D + static_cast<std::ptrdiff_t>(subfaceOuter) * EntriesPerInterval;
+                restrictionMatrix + static_cast<std::ptrdiff_t>(subfaceOuter) * EntriesPerInterval;
               for (int fineOuter = 0; fineOuter < NodesPerAxis; fineOuter++) {
                 for (int fineInner = 0; fineInner < NodesPerAxis; fineInner++) {
                   const double weight = innerMatrix[fineInner * NodesPerAxis + coarseInner]
                     * outerMatrix[fineOuter * NodesPerAxis + coarseOuter];
-                  const int fineIndex = (fineOuter * NodesPerAxis + fineInner) * Values;
+                  const int fineIndex = (fineOuter * NodesPerAxis + fineInner) * ValuesPerNode;
                   sum.add(weight * (static_cast<double>(fineFace[fineIndex + value]) - reference[value]));
                 }
               }
@@ -1641,41 +1488,35 @@ exahype2::dg::restrictFace(
 #endif
 }
 
-/**
- * Restricts the children, in linearised order, into the node coarseNode of the coarse cell.
- * restrictionMatrix1D stores one block [fine][coarse] per child interval. referencesAndBounds
- * stores the entries of computeReferenceAndBoundOfChildren() for every value of the children.
- * Children of one constant value return that value bitwise.
- */
-template <int NodesPerAxis, int Values, typename T>
+template <int NodesPerAxis, int ValuesPerNode, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::restrictNode(
   const T* const NOALIAS      fineCells[peano4::ChildrenPerCell],
   T* NOALIAS const            coarseCell,
-  const double* NOALIAS const restrictionMatrix1D,
+  const double* NOALIAS const restrictionMatrix,
   const double* NOALIAS const referencesAndBounds,
   const int                   coarseNode
 ) {
-  static_assert(NodesPerAxis > 0 and Values > 0);
+  static_assert(NodesPerAxis > 0 and ValuesPerNode > 0);
   constexpr int SubdivisionFactor  = peano4::SubdivisionFactor;
   constexpr int EntriesPerInterval = NodesPerAxis * NodesPerAxis;
   constexpr int NodesPerCell       = peano4::power(NodesPerAxis, DIMENSIONS);
   ASSERTION(coarseCell != nullptr);
-  ASSERTION(restrictionMatrix1D != nullptr);
+  ASSERTION(restrictionMatrix != nullptr);
   ASSERTION(referencesAndBounds != nullptr);
   ASSERTION(coarseNode >= 0 and coarseNode < NodesPerCell, coarseNode);
   for (int child = 0; child < peano4::ChildrenPerCell; child++) {
     ASSERTION(fineCells[child] != nullptr, child);
   }
 
-  double     reference[Values];
-  bool       varies[Values];
+  double     reference[ValuesPerNode];
+  bool       varies[ValuesPerNode];
   const auto coarsePosition = peano4::dDelinearised(coarseNode, NodesPerAxis);
-  tarch::la::FixedPointSum<peano4::ChildrenPerCell * NodesPerCell + 1> sums[Values];
-  for (int value = 0; value < Values; value++) {
+  tarch::la::FixedPointSum<peano4::ChildrenPerCell * NodesPerCell + 1> sums[ValuesPerNode];
+  for (int value = 0; value < ValuesPerNode; value++) {
     reference[value] = referencesAndBounds[value];
-    varies[value]    = referencesAndBounds[2 * Values + value] != 0.0;
-    sums[value].clear(referencesAndBounds[Values + value]);
+    varies[value]    = referencesAndBounds[2 * ValuesPerNode + value] != 0.0;
+    sums[value].clear(referencesAndBounds[ValuesPerNode + value]);
     sums[value].add(reference[value]);
   }
   for (int child = 0; child < peano4::ChildrenPerCell; child++) {
@@ -1683,7 +1524,7 @@ exahype2::dg::restrictNode(
     for (int fineNode = 0; fineNode < NodesPerCell; fineNode++) {
       const auto finePosition = peano4::dDelinearised(fineNode, NodesPerAxis);
       const auto entryOfAxis  = [&](const int axis) {
-        return restrictionMatrix1D
+        return restrictionMatrix
           [childPosition(axis) * EntriesPerInterval + finePosition(axis) * NodesPerAxis + coarsePosition(axis)];
       };
 #if DIMENSIONS == 2
@@ -1691,16 +1532,16 @@ exahype2::dg::restrictNode(
 #else
       const double weight = tarch::la::productInOrderOfMagnitude(entryOfAxis(0), entryOfAxis(1), entryOfAxis(2));
 #endif
-      const T* const fineValues = fineCells[child] + fineNode * Values;
-      for (int value = 0; value < Values; value++) {
+      const T* const fineValues = fineCells[child] + fineNode * ValuesPerNode;
+      for (int value = 0; value < ValuesPerNode; value++) {
         if (varies[value]) {
           sums[value].add(weight * (static_cast<double>(fineValues[value]) - reference[value]));
         }
       }
     }
   }
-  for (int value = 0; value < Values; value++) {
-    coarseCell[coarseNode * Values + value] = static_cast<T>(sums[value].round());
+  for (int value = 0; value < ValuesPerNode; value++) {
+    coarseCell[coarseNode * ValuesPerNode + value] = static_cast<T>(sums[value].round());
   }
 }
 TARGET_DECLARE_END

@@ -3,11 +3,11 @@
 #include "Error.h"
 
 void
-tarch::instrumentation::Log::errorWithScopeName(std::string_view scopeName, std::string_view message) {
+tarch::instrumentation::Log::errorWithScopeName(const std::string_view scopeName, const std::string_view message) {
   const auto context = createContext();
   writeMessage(
     "Error",
-    context.timestampNanoseconds,
+    context.timeStampInNanoseconds,
     context.rank,
     context.threadId,
     scopeName,

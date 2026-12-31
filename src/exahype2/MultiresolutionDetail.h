@@ -10,13 +10,9 @@
 
 TARGET_DECLARE
 namespace exahype2 {
-  /**
-   * Hysteresis ratio between the refine and the erase threshold of the detail criterion. The
-   * detail of an affine fit shrinks by this factor from one level to the next.
-   */
   constexpr double DefaultCoarsenSafetyFactor{peano4::power(peano4::SubdivisionFactor, 2)};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand getRefinementCommandFromDetail(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::RefinementCommand getRefinementCommandFromDetail(
     double detail,
     double eps                 = 1.0e-2,
     double coarsenSafetyFactor = exahype2::DefaultCoarsenSafetyFactor
@@ -25,26 +21,26 @@ namespace exahype2 {
 TARGET_DECLARE_END
 
 namespace exahype2 {
-  template <std::size_t NumberOfVolumesPerAxis>
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr std::array<double, NumberOfVolumesPerAxis>
+  template <std::size_t VolumesPerAxis>
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr std::array<double, VolumesPerAxis>
   getVolumeCentresInUnitInterval();
 
-  template <std::size_t NumberOfNodesPerAxis, typename Value, typename Indicator>
+  template <std::size_t NodesPerAxis, typename Value, typename Indicator>
   INLINE_METHOD GPU_CALLABLE_METHOD double computeMultiresolutionDetail(
-    const Value* NOALIAS                            Q,
-    const std::array<double, NumberOfNodesPerAxis>& nodesInUnitInterval,
-    int                                             numberOfUnknownsPlusAuxiliaryVariables,
-    const Indicator&                                indicator,
-    double                                          floor = 1.0e-12
+    const Value* NOALIAS                    Q,
+    const std::array<double, NodesPerAxis>& nodesInUnitInterval,
+    int                                     numberOfData,
+    const Indicator&                        indicator,
+    double                                  floor = 1.0e-12
   );
 
-  template <std::size_t NumberOfNodesPerAxis, typename Value, typename... Indicators>
+  template <std::size_t NodesPerAxis, typename Value, typename... Indicators>
   INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand refineOnDetail(
-    const Value*                                    Q,
-    const std::array<double, NumberOfNodesPerAxis>& nodesInUnitInterval,
-    int                                             numberOfUnknownsPlusAuxiliaryVariables,
-    double                                          eps,
-    double                                          coarsenSafetyFactor,
+    const Value*                            Q,
+    const std::array<double, NodesPerAxis>& nodesInUnitInterval,
+    int                                     numberOfData,
+    double                                  eps,
+    double                                  coarsenSafetyFactor,
     const Indicators&... indicators
   );
 } // namespace exahype2

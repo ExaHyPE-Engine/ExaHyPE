@@ -24,8 +24,8 @@ applications::exahype2::exaskred::limiting::collectCellStatistics(const T* const
     result.maxBathymetry   = std::max(result.maxBathymetry, bathymetry);
     result.minFreeSurface  = std::min(result.minFreeSurface, freeSurface);
     result.maxFreeSurface  = std::max(result.maxFreeSurface, freeSurface);
-    for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-      result.maxMomentum = std::max(result.maxMomentum, std::abs(values[Shortcuts::hu + dimension]));
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      result.maxMomentum = std::max(result.maxMomentum, std::abs(values[Shortcuts::hu + axis]));
     }
   }
   return result;
@@ -36,42 +36,41 @@ INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::limiting::isWetCell(
   const T* const Q,
   const int      numberOfStates,
-  const double   minimumWaterHeight
+  const double   minWaterHeight
 ) {
   const auto statistics = applications::exahype2::exaskred::limiting::collectCellStatistics<
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
   >(Q, numberOfStates);
-  return statistics.finite and statistics.minHeight > static_cast<T>(minimumWaterHeight);
+  return statistics.finite and statistics.minHeight > static_cast<T>(minWaterHeight);
 }
 
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::limiting::hasBoundedDepthVariation(
+applications::exahype2::exaskred::limiting::hasBoundedHeightVariation(
   const T* const Q,
   const int      numberOfStates,
-  const double   minimumWaterHeight,
-  const double   maximumRelativeDepthVariation
+  const double   minWaterHeight,
+  const double   maxRelativeHeightVariation
 ) {
   const auto statistics = applications::exahype2::exaskred::limiting::collectCellStatistics<
     Shortcuts,
     NumberOfUnknowns,
     NumberOfAuxiliaryVariables
   >(Q, numberOfStates);
-  return statistics.finite and statistics.minHeight > static_cast<T>(minimumWaterHeight) and statistics.maxHeight > T{}
-  and statistics.maxHeight - statistics.minHeight
-    <= static_cast<T>(maximumRelativeDepthVariation) * statistics.maxHeight;
+  return statistics.finite and statistics.minHeight > static_cast<T>(minWaterHeight) and statistics.maxHeight > T{}
+  and statistics.maxHeight - statistics.minHeight <= static_cast<T>(maxRelativeHeightVariation) * statistics.maxHeight;
 }
 
 template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
-applications::exahype2::exaskred::limiting::isAdmissibleState(const T* const Q, const double minimumWaterHeight) {
+applications::exahype2::exaskred::limiting::isAdmissibleState(const T* const Q, const double minWaterHeight) {
   constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   for (int entry = 0; entry < NumberOfData; entry++) {
     if (not std::isfinite(Q[entry])) {
       return false;
     }
   }
-  return Q[Shortcuts::h] >= static_cast<T>(minimumWaterHeight);
+  return Q[Shortcuts::h] >= static_cast<T>(minWaterHeight);
 }

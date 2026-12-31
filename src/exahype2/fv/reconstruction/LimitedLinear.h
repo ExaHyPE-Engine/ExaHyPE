@@ -15,12 +15,6 @@ namespace exahype2::fv::reconstruction {
 } // namespace exahype2::fv::reconstruction
 
 TARGET_DECLARE
-/**
- * MUSCL-Hancock reconstruction with the slope limiter Limiter. The half-step predictor reads
- * neighbours along one axis only. A face stores the halo volumes along its normal only. Both volumes
- * at a face pass the centre of the lower volume plus half a volume width along the normal to the
- * solver as the face centre.
- */
 template <exahype2::fv::limiter::SlopeLimiter Limiter>
 struct exahype2::fv::reconstruction::LimitedLinear final {
   static constexpr int HaloSize = 2;
@@ -42,7 +36,7 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -64,8 +58,8 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
       const StoragePrecision* NOALIAS const         faces[peano4::FacesPerCell],
       const tarch::la::Vector<DIMENSIONS, int>&     volumeIndex,
       int                                           centreOffset,
-      const tarch::la::Vector<DIMENSIONS, double>&  patchCentre,
-      const tarch::la::Vector<DIMENSIONS, double>&  patchSize,
+      const tarch::la::Vector<DIMENSIONS, double>&  cellCentre,
+      const tarch::la::Vector<DIMENSIONS, double>&  cellSize,
       const tarch::la::Vector<DIMENSIONS, double>&  volumeCentre,
       const tarch::la::Vector<DIMENSIONS, double>&  volumeSize,
       double                                        timeStamp,
@@ -76,7 +70,7 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -91,7 +85,7 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
   using SweepTerms = exahype2::fv::TermRing<
     StateTerms<
       SolverType,
-      NumberOfVolumesPerAxis,
+      VolumesPerAxis,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables,
       EvaluateFlux,
@@ -101,12 +95,12 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
       StoragePrecision,
       ComputePrecision
     >,
-    peano4::power(NumberOfVolumesPerAxis, DIMENSIONS - 1)
+    peano4::power(VolumesPerAxis, DIMENSIONS - 1)
   >;
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -122,7 +116,7 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -136,18 +130,18 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
     typename Terms
   >
   INLINE_METHOD GPU_CALLABLE_METHOD static void accumulateFluxDivergence(
-    const StoragePrecision* NOALIAS               inputPatch,
-    const StoragePrecision* NOALIAS const         faceInputPatches[peano4::FacesPerCell],
+    const StoragePrecision* NOALIAS               patch,
+    const StoragePrecision* NOALIAS const         faces[peano4::FacesPerCell],
     const tarch::la::Vector<DIMENSIONS, int>&     volumeIndex,
     int                                           centreOffset,
     const StoragePrecision* NOALIAS               centreState,
-    const tarch::la::Vector<DIMENSIONS, double>&  patchCentre,
-    const tarch::la::Vector<DIMENSIONS, double>&  patchSize,
+    const tarch::la::Vector<DIMENSIONS, double>&  cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>&  cellSize,
     const tarch::la::Vector<DIMENSIONS, double>&  volumeCentre,
     const tarch::la::Vector<DIMENSIONS, double>&  volumeSize,
     double                                        timeStamp,
     double                                        timeStepSize,
-    int                                           boundaryFaces,
+    int                                           boundaryFaceMask,
     StoragePrecision* NOALIAS                     outputState,
     double&                                       maxEigenvalueAfterTimeStep,
     Terms&                                        terms,
@@ -155,10 +149,10 @@ struct exahype2::fv::reconstruction::LimitedLinear final {
   );
 
 private:
-  template <int NumberOfVolumesPerAxis, int NumberOfData, typename StoragePrecision>
-  INLINE_METHOD GPU_CALLABLE_METHOD static const StoragePrecision* getNeighbourAlongNormal(
-    const StoragePrecision* NOALIAS           inputPatch,
-    const StoragePrecision* NOALIAS const     faceInputPatches[peano4::FacesPerCell],
+  template <int VolumesPerAxis, int NumberOfData, typename StoragePrecision>
+  INLINE_METHOD GPU_CALLABLE_METHOD static constexpr const StoragePrecision* getNeighbourAlongNormal(
+    const StoragePrecision* NOALIAS           patch,
+    const StoragePrecision* NOALIAS const     faces[peano4::FacesPerCell],
     const tarch::la::Vector<DIMENSIONS, int>& volumeIndex,
     int                                       centreOffset,
     int                                       strideAlongNormal,
@@ -205,7 +199,7 @@ private:
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfData,
     bool EvaluateFlux,
@@ -214,16 +208,16 @@ private:
     typename ComputePrecision
   >
   INLINE_METHOD GPU_CALLABLE_METHOD static void evaluateFaceTerms(
-    const ComputePrecision* NOALIAS                                                                       lowerState,
-    const ComputePrecision* NOALIAS                                                                       upperState,
-    const tarch::la::Vector<DIMENSIONS, double>&                                                          faceCentre,
-    const tarch::la::Vector<DIMENSIONS, double>&                                                          volumeSize,
-    double                                                                                                timeStamp,
-    double                                                                                                timeStepSize,
-    int                                                                                                   normal,
-    const tarch::la::Vector<DIMENSIONS, int>&                                                             volumeIndex,
-    int                                                                                                   side,
-    int                                                                                                   boundaryFaces,
+    const ComputePrecision* NOALIAS              lowerState,
+    const ComputePrecision* NOALIAS              upperState,
+    const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& volumeSize,
+    double                                       timeStamp,
+    double                                       timeStepSize,
+    int                                          normal,
+    const tarch::la::Vector<DIMENSIONS, int>&    volumeIndex,
+    int                                          side,
+    int                                          boundaryFaceMask,
     FaceTerms<NumberOfUnknowns, EvaluateNonconservativeProduct, EvaluateCustomRiemann, ComputePrecision>& face,
     const typename SolverType::RuntimeParameters&                                                         parameters
   );

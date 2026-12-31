@@ -16,33 +16,22 @@ peano4::communication::CommunicationManager::getInstance() {
   return _singleton;
 }
 
-/**
- * Reduces the tag upper bound over all ranks, duplicates the global communicator and starts the
- * progress engine with the transfer poller. Every rank calls this function at the same time.
- */
 void
 peano4::communication::CommunicationManager::init() {
-  int* tagUpperBound  = nullptr;
+  int* rawMaxTag      = nullptr;
   int  attributeFound = 0;
   tarch::mpi::getAttribute(
     tarch::mpi::Rank::getInstance().getCommunicator(),
     MPI_TAG_UB,
-    static_cast<void*>(&tagUpperBound),
+    static_cast<void*>(&rawMaxTag),
     &attributeFound
   );
-  if (attributeFound == 0 or tagUpperBound == nullptr) {
-    tarch::terminateWithError("The MPI library cannot report its largest message tag");
+  if (attributeFound == 0 or rawMaxTag == nullptr) {
+    tarch::terminateWithError("Terminated because the largest message tag of the MPI library cannot be read");
   }
 
-  const int localTagUpperBound = *tagUpperBound;
-  tarch::mpi::allreduce(
-    &localTagUpperBound,
-    &_tagUpperBound,
-    1,
-    MPI_INT,
-    MPI_MIN,
-    tarch::mpi::Rank::getInstance().getCommunicator()
-  );
+  const int localMaxTag = *rawMaxTag;
+  tarch::mpi::allreduce(&localMaxTag, &_maxTag, 1, MPI_INT, MPI_MIN, tarch::mpi::Rank::getInstance().getCommunicator());
   _nextTag = 0;
 
   tarch::mpi::duplicateCommunicator(tarch::mpi::Rank::getInstance().getCommunicator(), &_exchangeCommunicator);
@@ -52,17 +41,13 @@ peano4::communication::CommunicationManager::init() {
   progressManager.start();
 }
 
-/**
- * Completes every posted transfer, stops the progress engine and frees the exchange communicator.
- * The two barriers keep a rank from freeing the communicator or leaving the shutdown while a
- * neighbour still uses it.
- */
 void
 peano4::communication::CommunicationManager::shutdown() {
   auto& progressManager = tarch::mpi::AbstractCommunicationManager::getInstance();
   progressManager.finishPendingWork();
   progressManager.stop();
 
+  // Waits before and after the release, because another rank may still use the communicator.
   tarch::mpi::barrier(tarch::mpi::Rank::getInstance().getCommunicator());
 
   if (_exchangeCommunicator != MPI_COMM_NULL) {
@@ -78,25 +63,19 @@ peano4::communication::CommunicationManager::getCommunicator() const {
   return _exchangeCommunicator;
 }
 
-/**
- * Returns the next unused tag of the exchange communicator. Every rank reserves its tags in the
- * same order. Both partners of an exchange get the same tag without communication.
- */
 int
 peano4::communication::CommunicationManager::reserveTag() {
   ASSERTION(_exchangeCommunicator != MPI_COMM_NULL);
-  if (_nextTag > _tagUpperBound) {
+  if (_nextTag > _maxTag) {
     tarch::terminateWithError(
-      "The MPI library provides message tags up to " + std::to_string(_tagUpperBound) + " only"
+      "Terminated because the next message tag " + std::to_string(_nextTag) + " exceeds the largest message tag "
+      + std::to_string(_maxTag) + " of the MPI library"
     );
   }
+  // Counts the tags without communication, so every rank has to reserve its tags in the same order.
   return _nextTag++;
 }
 
-/**
- * Pushes one posted transfer onto the lock-free stack of new transfers. Several threads may push at
- * the same time. The poller takes the whole stack in one exchange.
- */
 void
 peano4::communication::CommunicationManager::registerInFlightTransfer(std::function<bool()> pollTransfer) {
   ASSERTION(static_cast<bool>(pollTransfer));
@@ -107,10 +86,6 @@ peano4::communication::CommunicationManager::registerInFlightTransfer(std::funct
   }
 }
 
-/**
- * Polls every in-flight transfer once and removes the completed ones. Returns whether every transfer
- * has completed.
- */
 bool
 peano4::communication::CommunicationManager::pollInFlightTransfers() {
   auto* newTransfers = _newInFlightTransfers.exchange(nullptr, std::memory_order_acquire);

@@ -53,10 +53,6 @@ section#exahype > h1 {
   position: relative;
 }
 
-.landing-banner {
-  position: relative;
-}
-
 .landing-banner::after {
   background: rgba(8, 14, 26, 0.6) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' d='M8 5v14l11-7z'/%3E%3C/svg%3E") center / 55% no-repeat;
   border: 2px solid rgba(255, 255, 255, 0.85);

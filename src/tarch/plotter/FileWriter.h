@@ -7,15 +7,17 @@
 
 #include <mpi.h>
 
+/**
+ * @namespace tarch::plotter
+ *
+ * Contains the meshes and the file writers of the VTU, VTKHDF, HDF5 and NetCDF formats.
+ */
 namespace tarch::plotter {
   class FileWriter;
 
-  [[nodiscard]] std::string getExactTimeStamp(double time);
+  [[nodiscard]] std::string getExactTimeStamp(double timeStamp);
 } // namespace tarch::plotter
 
-/**
- * Writes the snapshots of one plot series in one format.
- */
 class tarch::plotter::FileWriter {
 public:
   static constexpr std::size_t EntriesPerRange{4096};
@@ -30,8 +32,8 @@ public:
   virtual void write(
     const tarch::plotter::Mesh& mesh,
     const std::string&          outputDirectory,
-    const std::string&          filename,
-    double                      time
+    const std::string&          fileName,
+    double                      timeStamp
   ) = 0;
 
   [[nodiscard]] virtual tarch::plotter::Format getFormat() const = 0;
@@ -45,15 +47,15 @@ protected:
   struct FieldLayout final {
     FieldKind kind{FieldKind::Scalar};
 
-    int writtenComponents{1};
+    int numberOfWrittenComponents{1};
   };
 
   static void validateMesh(const tarch::plotter::Mesh& mesh);
   static void createOutputDirectory(const std::string& outputDirectory);
 
-  [[nodiscard]] static std::string getSnapshotName(const std::string& filename, double time);
+  [[nodiscard]] static std::string getSnapshotName(const std::string& fileName, double timeStamp);
   [[nodiscard]] static MPI_Info createMPIFileHints();
-  [[nodiscard]] static FieldLayout classifyField(int sourceComponents);
+  [[nodiscard]] static FieldLayout classifyField(int numberOfComponents);
 
   static void forEachRangeInParallel(
     std::size_t                                                              numberOfEntries,
@@ -63,7 +65,7 @@ protected:
   static void copyTuples(
     const double* source,
     int           sourceStride,
-    int           copiedComponents,
+    int           numberOfCopiedComponents,
     int           targetStride,
     std::size_t   numberOfTuples,
     double*       target
@@ -72,7 +74,7 @@ protected:
   static void copyTuples(
     const double* source,
     int           sourceStride,
-    int           copiedComponents,
+    int           numberOfCopiedComponents,
     int           targetStride,
     std::size_t   numberOfTuples,
     float*        target

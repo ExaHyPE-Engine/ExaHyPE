@@ -16,12 +16,8 @@ static_assert(std::is_nothrow_move_assignable_v<peano4::RefinementRequest>);
 
 static_assert(offsetof(peano4::RefinementRequest, refinementControl) == 0);
 static_assert(offsetof(peano4::RefinementRequest, level) > offsetof(peano4::RefinementRequest, refinementControl));
-static_assert(offsetof(peano4::RefinementRequest, latticeIndex) > offsetof(peano4::RefinementRequest, level));
+static_assert(offsetof(peano4::RefinementRequest, lattice) > offsetof(peano4::RefinementRequest, level));
 
-/**
- * Orders requests by refinement control, then level, then lattice position. The key covers every
- * field. Sorting therefore yields the same sequence for every insertion order.
- */
 bool
 peano4::RefinementRequest::operator<(const RefinementRequest& other) const noexcept {
   if (refinementControl != other.refinementControl) {
@@ -31,8 +27,8 @@ peano4::RefinementRequest::operator<(const RefinementRequest& other) const noexc
     return level < other.level;
   }
   for (int axis = 0; axis < DIMENSIONS; ++axis) {
-    if (latticeIndex[axis] != other.latticeIndex[axis]) {
-      return latticeIndex[axis] < other.latticeIndex[axis];
+    if (lattice[axis] != other.lattice[axis]) {
+      return lattice[axis] < other.lattice[axis];
     }
   }
   return false;
@@ -40,7 +36,7 @@ peano4::RefinementRequest::operator<(const RefinementRequest& other) const noexc
 
 bool
 peano4::RefinementRequest::operator==(const RefinementRequest& other) const noexcept {
-  return refinementControl == other.refinementControl and level == other.level and latticeIndex == other.latticeIndex;
+  return refinementControl == other.refinementControl and level == other.level and lattice == other.lattice;
 }
 
 std::ostream&
@@ -54,12 +50,12 @@ peano4::RefinementRequest::toString() const {
   out << "RefinementRequest{";
   out << "RefinementControl=" << (getRefinementControl() == RefinementControl::Refine ? "Refine" : "Erase");
   out << ", Level=" << level;
-  out << ", LatticeIndex=[";
+  out << ", Lattice=[";
   for (int axis = 0; axis < DIMENSIONS; ++axis) {
     if (axis > 0) {
       out << ',';
     }
-    out << latticeIndex[axis];
+    out << lattice[axis];
   }
   out << "]}";
   return out.str();

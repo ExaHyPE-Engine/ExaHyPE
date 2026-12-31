@@ -6,8 +6,6 @@ include_guard(GLOBAL)
 set(PEANO_WITH_CPU_ARCH "native" CACHE STRING "Instruction set architecture (e.g. native, skylake, zen3, armv8-a)")
 set(PEANO_WITH_CPU_TUNE "" CACHE STRING "Tuning architecture (e.g. native, skylake, znver3); empty tunes for PEANO_WITH_CPU_ARCH")
 
-# Sets out_var to whether the compiler predefines macro under flags. check_cxx_source_compiles()
-# caches the result.
 function(_peano_check_macro_defined macro flags out_var)
   set(code
     "#ifndef ${macro}
@@ -65,8 +63,7 @@ function(peano_detect_cpu_architecture)
   _peano_check_macro_defined("__ARM_NEON"        "${_DETECTED_FLAGS}" HAS_NEON)
   _peano_check_macro_defined("__ARM_FEATURE_SVE" "${_DETECTED_FLAGS}" HAS_SVE)
 
-  # GCC, Clang and icpx emit 256-bit vectors on AVX-512 CPUs by default. The padded loops need all
-  # eight double lanes of PEANO_WITH_SIMDLEN.
+  # Selects 512-bit vectors, because the compilers emit 256-bit vectors by default and the padded loops need all eight double lanes.
   if(HAS_AVX512F AND (IS_GCC OR IS_CLANG OR IS_INTEL))
     check_cxx_compiler_flag("-mprefer-vector-width=512" HAS_PREFER_VECTOR_WIDTH_512)
     if(HAS_PREFER_VECTOR_WIDTH_512)
@@ -74,31 +71,27 @@ function(peano_detect_cpu_architecture)
     endif()
   endif()
 
-  set(_simdlen 2)    # double lanes for 128-bit SIMD
+  set(_simdlen 2)
   set(_alignment 16)
   if(HAS_AVX512F)
-    # 512-bit vectors -> 8 doubles
     set(_simdlen 8)
     set(_alignment 64)
   elseif(HAS_AVX2)
-    # 256-bit vectors -> 4 doubles
     set(_simdlen 4)
     set(_alignment 32)
   elseif(HAS_SVE)
     set(_simdlen 2)
     set(_alignment 64)
   elseif(HAS_NEON)
-    # AArch64 NEON: 128-bit -> 2 doubles
     set(_simdlen 2)
     set(_alignment 16)
   elseif(HAS_SSE2)
-    # 128-bit -> 2 doubles
     set(_simdlen 2)
     set(_alignment 16)
   endif()
 
   set(PEANO_WITH_SIMDLEN   ${_simdlen}   CACHE INTERNAL "Number of double-precision elements per SIMD vector (e.g., 4 for AVX2)")
-  set(PEANO_WITH_ALIGNMENT ${_alignment} CACHE INTERNAL "Memory alignment in bytes required for vectorized loads/stores (e.g., 32 for AVX2)")
+  set(PEANO_WITH_ALIGNMENT ${_alignment} CACHE INTERNAL "Memory alignment in bytes required for vectorised loads/stores (e.g., 32 for AVX2)")
   set(CPU_ARCH_FLAGS ${_DETECTED_FLAGS}  CACHE INTERNAL "Detected CPU architecture compiler flags")
 
   message(STATUS "Detected CPU architecture flags: ${CPU_ARCH_FLAGS}")
@@ -108,9 +101,7 @@ function(peano_detect_cpu_architecture)
     PEANO_WITH_SIMDLEN=${PEANO_WITH_SIMDLEN}
     PEANO_WITH_ALIGNMENT=${PEANO_WITH_ALIGNMENT}
   )
-  # CPU_ARCH_FLAGS (e.g. -march=native -mtune=native, or -tp=native for NVHPC) are host-compiler
-  # flags, and they are only validated against the C++ compiler (check_cxx_compiler_flag above).
-  # Apply them to C, C++ and HIP directly, and forward them to nvcc via -Xcompiler.
+  # Passes the architecture flags of a CUDA source to its host compiler, because nvcc rejects them.
   set(_peano_cuda_arch_flags "")
   foreach(_peano_flag ${CPU_ARCH_FLAGS})
     list(APPEND _peano_cuda_arch_flags "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=${_peano_flag}>")

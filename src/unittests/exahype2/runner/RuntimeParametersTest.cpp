@@ -3,9 +3,9 @@
 #include "exahype2/runner/RuntimeParameters.h"
 
 #include "peano4/CellConnectivity.h"
-#include "tarch/EnvironmentVariables.h"
 #include "tarch/Termination.h"
 #include "tarch/la/Vector.h"
+#include "tarch/mpi/Rank.h"
 #include "tarch/plotter/Format.h"
 #include "tarch/reader/JSONReader.h"
 #include "tarch/testing/UnitTest.h"
@@ -33,27 +33,20 @@ namespace {
     return table;
   }
 
-  /**
-   * Writes content to a new file whose name contains a per-run identifier. Two processes never overwrite
-   * each other's file. The caller deletes the file.
-   */
   std::string writeConfiguration(const std::string& content) {
-    static const std::string testRunIdentifier =
-      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-"
-      + std::to_string(std::random_device{}());
-    static std::atomic<int>     counter = 0;
-    const std::filesystem::path path    = tarch::testing::getWritableTestDirectory()
-      / std::filesystem::path("parameter-table-" + testRunIdentifier + "-" + std::to_string(counter++) + ".json");
+    const std::string           rank = std::to_string(tarch::mpi::Rank::getInstance().getRank());
+    const std::filesystem::path path =
+      tarch::testing::getWritableTestDirectory() / ("RuntimeParametersTestConfiguration-rank-" + rank + ".json");
     std::ofstream output(path);
     if (not output.is_open()) {
-      tarch::terminateWithError("The test cannot create the temporary file '" + path.string() + "'");
+      tarch::terminateWithError("Terminated because the temporary file '" + path.string() + "' cannot be created");
     }
     output << content;
     return path.string();
   }
 
   struct Arguments final {
-    explicit Arguments(std::initializer_list<std::string> arguments) :
+    explicit Arguments(const std::initializer_list<std::string> arguments) :
       _arguments(arguments) {
       for (auto& argument : _arguments) {
         argv.push_back(argument.data());
@@ -69,12 +62,9 @@ namespace {
     std::vector<std::string> _arguments;
   };
 
-  /**
-   * Deletes the configuration file and configures the runtime parameters with an empty configuration file path. Later
-   * configurations skip the deleted file.
-   */
   void deleteConfigurationFile(const std::string& configuration) {
     std::filesystem::remove(configuration);
+    // Clears the path, because the next configuration would otherwise terminate at the deleted file.
     Arguments withoutConfigurationFile{"ExaHyPE", "--configFile", ""};
     RuntimeParameters::getInstance().configure(withoutConfigurationFile.argc, withoutConfigurationFile.argv.data());
   }
@@ -128,7 +118,7 @@ UNIT_TEST("The output path always ends in a separator") {
   }
 }
 
-UNIT_TEST("The admissible patch sizes divide the longest domain edge by the subdivision factor once per level") {
+UNIT_TEST("The admissible cell sizes divide the longest domain edge by the subdivision factor once per level") {
   GIVEN("The runtime parameters and a domain whose edges are the square of the subdivision factor") {
     auto&                                       parameters        = RuntimeParameters::getInstance();
     constexpr double                            SubdivisionFactor = peano4::SubdivisionFactor;
@@ -137,31 +127,31 @@ UNIT_TEST("The admissible patch sizes divide the longest domain edge by the subd
     WHEN("The command line sets the coarsest grid level one and the finest grid level two") {
       Arguments levels{"ExaHyPE", "-lmin", "1", "-lmax", "2"};
       parameters.configure(levels.argc, levels.argv.data());
-      const double maxPatchSize = parameters.getMaxAdmissiblePatchSize(domainSize);
-      const double minPatchSize = parameters.getMinAdmissiblePatchSize(domainSize);
+      const double maxCellSize = parameters.getMaxAdmissibleCellSize(domainSize);
+      const double minCellSize = parameters.getMinAdmissibleCellSize(domainSize);
       Arguments    defaultLevels{"ExaHyPE", "-l", "3"};
       parameters.configure(defaultLevels.argc, defaultLevels.argv.data());
 
-      THEN("The largest patch is 1.1 times the subdivision factor and the smallest patch is 1.1") {
-        VALIDATE_NUMERICAL_EQUALS(maxPatchSize, 1.1 * SubdivisionFactor);
-        VALIDATE_NUMERICAL_EQUALS(minPatchSize, 1.1);
+      THEN("The maximum cell size is 1.1 times the subdivision factor and the minimum cell size is 1.1") {
+        VALIDATE_NUMERICAL_EQUALS(maxCellSize, 1.1 * SubdivisionFactor);
+        VALIDATE_NUMERICAL_EQUALS(minCellSize, 1.1);
       }
     }
   }
 }
 
-UNIT_TEST("A terminal time reads Unbounded for the largest double and its number otherwise") {
-  GIVEN("The largest double and the terminal time two") {
+UNIT_TEST("An end time reads Unbounded for the largest double-precision number and its number otherwise") {
+  GIVEN("The largest double-precision number and the end time two") {
     constexpr double LargestDouble = std::numeric_limits<double>::max();
-    constexpr double TerminalTime  = 2.0;
+    constexpr double EndTime       = 2.0;
 
-    WHEN("The function formatTerminalTime() formats both values") {
-      const std::string unboundedTerminalTime = RuntimeParameters::formatTerminalTime(LargestDouble);
-      const std::string formattedTerminalTime = RuntimeParameters::formatTerminalTime(TerminalTime);
+    WHEN("The runtime parameters format both values as end times") {
+      const std::string unboundedEndTime = RuntimeParameters::formatEndTime(LargestDouble);
+      const std::string formattedEndTime = RuntimeParameters::formatEndTime(EndTime);
 
-      THEN("The largest double reads Unbounded and two reads 2") {
-        VALIDATE_EQUALS(unboundedTerminalTime, std::string("Unbounded"));
-        VALIDATE_EQUALS(formattedTerminalTime, std::string("2"));
+      THEN("The largest double-precision number reads Unbounded and two reads 2") {
+        VALIDATE_EQUALS(unboundedEndTime, std::string("Unbounded"));
+        VALIDATE_EQUALS(formattedEndTime, std::string("2"));
       }
     }
   }
@@ -206,82 +196,64 @@ UNIT_TEST("Both spellings of the load balancing switch disable the load balancin
   }
 }
 
-UNIT_TEST("A maximum terminal time from the command line or the environment lowers a larger minimum one") {
-  GIVEN("The runtime parameters with the generated minimum and maximum terminal time ten") {
+UNIT_TEST("A maximum end time from the command line lowers a larger minimum one") {
+  GIVEN("The runtime parameters with the generated minimum and maximum end time ten") {
     auto& parameters = RuntimeParameters::getInstance();
     parameters.setGeneratedDefaults(10.0, 10.0, -1, -1, "");
 
-    WHEN("The command line bounds the maximum terminal time by one") {
+    WHEN("The command line bounds the maximum end time by one") {
       Arguments arguments{"ExaHyPE", "-tmax", "1.0"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      const double minTerminalTime = parameters.getMinTerminalTime();
-      const double maxTerminalTime = parameters.getMaxTerminalTime();
+      const double minEndTime = parameters.getMinEndTime();
+      const double maxEndTime = parameters.getMaxEndTime();
 
-      THEN("Both terminal times are one") {
-        VALIDATE_NUMERICAL_EQUALS(minTerminalTime, 1.0);
-        VALIDATE_NUMERICAL_EQUALS(maxTerminalTime, 1.0);
-      }
-    }
-
-    WHEN("The environment bounds the maximum terminal time by one half") {
-      tarch::setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
-      Arguments arguments{"ExaHyPE"};
-      parameters.configure(arguments.argc, arguments.argv.data());
-      tarch::removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
-      const double minTerminalTime = parameters.getMinTerminalTime();
-      const double maxTerminalTime = parameters.getMaxTerminalTime();
-
-      THEN("Both terminal times are one half") {
-        VALIDATE_NUMERICAL_EQUALS(minTerminalTime, 0.5);
-        VALIDATE_NUMERICAL_EQUALS(maxTerminalTime, 0.5);
+      THEN("Both end times are one") {
+        VALIDATE_NUMERICAL_EQUALS(minEndTime, 1.0);
+        VALIDATE_NUMERICAL_EQUALS(maxEndTime, 1.0);
       }
     }
   }
 
-  GIVEN("The runtime parameters with the generated minimum and maximum terminal time one tenth") {
+  GIVEN("The runtime parameters with the generated minimum and maximum end time one tenth") {
     auto& parameters = RuntimeParameters::getInstance();
     parameters.setGeneratedDefaults(0.1, 0.1, -1, -1, "");
 
-    WHEN("The environment bounds the maximum terminal time by one half") {
-      tarch::setEnvironmentVariable("PEANO_MAX_TERMINAL_TIME", "0.5");
-      Arguments arguments{"ExaHyPE"};
+    WHEN("The command line bounds the maximum end time by one half") {
+      Arguments arguments{"ExaHyPE", "-tmax", "0.5"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      tarch::removeEnvironmentVariable("PEANO_MAX_TERMINAL_TIME");
-      const double minTerminalTime = parameters.getMinTerminalTime();
-      const double maxTerminalTime = parameters.getMaxTerminalTime();
+      const double minEndTime = parameters.getMinEndTime();
+      const double maxEndTime = parameters.getMaxEndTime();
 
-      THEN("Both terminal times stay one tenth") {
-        VALIDATE_NUMERICAL_EQUALS(minTerminalTime, 0.1);
-        VALIDATE_NUMERICAL_EQUALS(maxTerminalTime, 0.1);
+      THEN("The minimum end time stays one tenth and the maximum one is one half") {
+        VALIDATE_NUMERICAL_EQUALS(minEndTime, 0.1);
+        VALIDATE_NUMERICAL_EQUALS(maxEndTime, 0.5);
       }
     }
   }
 }
 
-UNIT_TEST("A step budget leaves the solvers without a terminal time") {
-  GIVEN("The runtime parameters with the generated minimum and maximum terminal time ten") {
+UNIT_TEST("A step budget makes the end time of the solvers unbounded") {
+  GIVEN("The runtime parameters with the generated minimum and maximum end time ten") {
     auto& parameters = RuntimeParameters::getInstance();
     parameters.setGeneratedDefaults(10.0, 10.0, -1, -1, "");
 
     WHEN("The command line sets the step budget zero") {
       Arguments arguments{"ExaHyPE", "-nt", "0"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      const double solverTerminalTime = parameters.getSolverTerminalTime();
+      const double solverEndTime = parameters.getSolverEndTime();
 
-      THEN("The solver terminal time is the minimum terminal time ten") {
-        VALIDATE_NUMERICAL_EQUALS(solverTerminalTime, 10.0);
-      }
+      THEN("The solver end time is the minimum end time ten") { VALIDATE_NUMERICAL_EQUALS(solverEndTime, 10.0); }
     }
 
     WHEN("The command line sets a budget of five time steps") {
       Arguments budget{"ExaHyPE", "-nt", "5"};
       parameters.configure(budget.argc, budget.argv.data());
-      const double solverTerminalTime = parameters.getSolverTerminalTime();
+      const double solverEndTime = parameters.getSolverEndTime();
       Arguments    withoutBudget{"ExaHyPE", "-nt", "0"};
       parameters.configure(withoutBudget.argc, withoutBudget.argv.data());
 
-      THEN("The solver terminal time is the largest double") {
-        VALIDATE_EQUALS(solverTerminalTime, std::numeric_limits<double>::max());
+      THEN("The solver end time is the largest double-precision number") {
+        VALIDATE_EQUALS(solverEndTime, std::numeric_limits<double>::max());
       }
     }
   }
@@ -329,7 +301,7 @@ UNIT_TEST("The table reads the command line and keeps the other arguments") {
       "1,2"
     };
 
-    WHEN("The table over the storage loads the command line without a configuration file") {
+    WHEN("The table over the storage loads only the command line") {
       getTableOf(storage).load(nullptr, arguments.argc, arguments.argv.data());
 
       THEN("Every entry stores its value from the command line, the verbose flag its default and only -lmax remains") {
@@ -362,7 +334,7 @@ UNIT_TEST("The table reads the configuration file before the command line") {
     WHEN("The table over the storage loads the configuration file and the command line") {
       getTableOf(storage).load(&reader, arguments.argc, arguments.argv.data());
 
-      THEN("The file sets its entries, the command line overrides the count and argv keeps the name only") {
+      THEN("The file sets its entries, the command line overrides the count and keeps only the program name") {
         VALIDATE_NUMERICAL_EQUALS(storage.speed, 4.0);
         VALIDATE_EQUALS(storage.verbose, true);
         VALIDATE_NUMERICAL_EQUALS(storage.offset(0), 3.0);
@@ -407,13 +379,13 @@ UNIT_TEST("A configuration file sets the engine parameters and its MPI timeout s
       const bool trackingBeforeTheFile = parameters.isMPIRequestTrackingEnabled();
       Arguments  arguments{"ExaHyPE", "--configFile", configuration};
       parameters.configure(arguments.argc, arguments.argv.data());
-      const double timeoutWarning  = parameters.getMPITimeoutWarning();
-      const bool   tracking        = parameters.isMPIRequestTrackingEnabled();
-      const bool   verbose         = parameters.isVerbose();
-      const int    snapshots       = parameters.getNumberOfSnapshots();
-      const int    maxGridLevels   = parameters.getMaxGridLevels();
-      const double minTerminalTime = parameters.getMinTerminalTime();
-      const bool   hasReader       = parameters.getConfigReader() != nullptr;
+      const double timeoutWarning    = parameters.getMPITimeoutWarning();
+      const bool   tracking          = parameters.isMPIRequestTrackingEnabled();
+      const bool   verbose           = parameters.isVerbose();
+      const int    numberOfSnapshots = parameters.getNumberOfSnapshots();
+      const int    maxGridLevels     = parameters.getMaxGridLevels();
+      const double minEndTime        = parameters.getMinEndTime();
+      const bool   hasReader         = parameters.getConfigReader() != nullptr;
       deleteConfigurationFile(configuration);
 
       THEN("The parameters store the values of the file and the timeout switches the request tracking on") {
@@ -421,9 +393,9 @@ UNIT_TEST("A configuration file sets the engine parameters and its MPI timeout s
         VALIDATE_NUMERICAL_EQUALS(timeoutWarning, 0.5);
         VALIDATE_EQUALS(tracking, true);
         VALIDATE_EQUALS(verbose, true);
-        VALIDATE_EQUALS(snapshots, 3);
+        VALIDATE_EQUALS(numberOfSnapshots, 3);
         VALIDATE_EQUALS(maxGridLevels, 4);
-        VALIDATE_NUMERICAL_EQUALS(minTerminalTime, 2.0);
+        VALIDATE_NUMERICAL_EQUALS(minEndTime, 2.0);
         VALIDATE(hasReader);
       }
     }
@@ -438,20 +410,20 @@ UNIT_TEST("The snapshots of each kind on the command line and in the configurati
     WHEN("The command line sets six snapshots, two volume, minus one face and four particle snapshots") {
       Arguments arguments{"ExaHyPE", "-ns", "6", "-nsv", "2", "--numberOfFaceSnapshots", "-1", "-nsp", "4"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      const int  snapshots         = parameters.getNumberOfSnapshots();
-      const int  volumeSnapshots   = parameters.getNumberOfVolumeSnapshots();
-      const int  faceSnapshots     = parameters.getNumberOfFaceSnapshots();
-      const int  particleSnapshots = parameters.getNumberOfParticleSnapshots();
-      const bool requestsVolumes   = parameters.areVolumeSnapshotsRequested();
-      const bool requestsFaces     = parameters.areFaceSnapshotsRequested();
-      const bool requestsParticles = parameters.areParticleSnapshotsRequested();
+      const int  numberOfSnapshots         = parameters.getNumberOfSnapshots();
+      const int  numberOfVolumeSnapshots   = parameters.getNumberOfVolumeSnapshots();
+      const int  numberOfFaceSnapshots     = parameters.getNumberOfFaceSnapshots();
+      const int  numberOfParticleSnapshots = parameters.getNumberOfParticleSnapshots();
+      const bool requestsVolumes           = parameters.areVolumeSnapshotsRequested();
+      const bool requestsFaces             = parameters.areFaceSnapshotsRequested();
+      const bool requestsParticles         = parameters.areParticleSnapshotsRequested();
       parameters.configure(restore.argc, restore.argv.data());
 
       THEN("The parameters store all four values, request zero face snapshots and leave the command line") {
-        VALIDATE_EQUALS(snapshots, 6);
-        VALIDATE_EQUALS(volumeSnapshots, 2);
-        VALIDATE_EQUALS(faceSnapshots, -1);
-        VALIDATE_EQUALS(particleSnapshots, 4);
+        VALIDATE_EQUALS(numberOfSnapshots, 6);
+        VALIDATE_EQUALS(numberOfVolumeSnapshots, 2);
+        VALIDATE_EQUALS(numberOfFaceSnapshots, -1);
+        VALIDATE_EQUALS(numberOfParticleSnapshots, 4);
         VALIDATE(requestsVolumes);
         VALIDATE(not requestsFaces);
         VALIDATE(requestsParticles);
@@ -465,23 +437,23 @@ UNIT_TEST("The snapshots of each kind on the command line and in the configurati
       );
       Arguments fileAlone{"ExaHyPE", "--configFile", configuration};
       parameters.configure(fileAlone.argc, fileAlone.argv.data());
-      const int volumeSnapshotsOfTheFile   = parameters.getNumberOfVolumeSnapshots();
-      const int faceSnapshotsOfTheFile     = parameters.getNumberOfFaceSnapshots();
-      const int particleSnapshotsOfTheFile = parameters.getNumberOfParticleSnapshots();
+      const int numberOfVolumeSnapshotsOfTheFile   = parameters.getNumberOfVolumeSnapshots();
+      const int numberOfFaceSnapshotsOfTheFile     = parameters.getNumberOfFaceSnapshots();
+      const int numberOfParticleSnapshotsOfTheFile = parameters.getNumberOfParticleSnapshots();
       Arguments both{"ExaHyPE", "--configFile", configuration, "-nsf", "5"};
       parameters.configure(both.argc, both.argv.data());
-      const int  volumeSnapshots = parameters.getNumberOfVolumeSnapshots();
-      const int  faceSnapshots   = parameters.getNumberOfFaceSnapshots();
-      const bool requestsFaces   = parameters.areFaceSnapshotsRequested();
+      const int  numberOfVolumeSnapshots = parameters.getNumberOfVolumeSnapshots();
+      const int  numberOfFaceSnapshots   = parameters.getNumberOfFaceSnapshots();
+      const bool requestsFaces           = parameters.areFaceSnapshotsRequested();
       deleteConfigurationFile(configuration);
       parameters.configure(restore.argc, restore.argv.data());
 
       THEN("The file sets every number and the command line overrides the face snapshots") {
-        VALIDATE_EQUALS(volumeSnapshotsOfTheFile, 3);
-        VALIDATE_EQUALS(faceSnapshotsOfTheFile, 4);
-        VALIDATE_EQUALS(particleSnapshotsOfTheFile, 6);
-        VALIDATE_EQUALS(volumeSnapshots, 3);
-        VALIDATE_EQUALS(faceSnapshots, 5);
+        VALIDATE_EQUALS(numberOfVolumeSnapshotsOfTheFile, 3);
+        VALIDATE_EQUALS(numberOfFaceSnapshotsOfTheFile, 4);
+        VALIDATE_EQUALS(numberOfParticleSnapshotsOfTheFile, 6);
+        VALIDATE_EQUALS(numberOfVolumeSnapshots, 3);
+        VALIDATE_EQUALS(numberOfFaceSnapshots, 5);
         VALIDATE(requestsFaces);
       }
     }
@@ -491,18 +463,18 @@ UNIT_TEST("The snapshots of each kind on the command line and in the configurati
       parameters.configure(earlier.argc, earlier.argv.data());
       Arguments arguments{"ExaHyPE", "-ns", "6"};
       parameters.configure(arguments.argc, arguments.argv.data());
-      const int  volumeSnapshots   = parameters.getNumberOfVolumeSnapshots();
-      const int  faceSnapshots     = parameters.getNumberOfFaceSnapshots();
-      const int  particleSnapshots = parameters.getNumberOfParticleSnapshots();
-      const bool requestsVolumes   = parameters.areVolumeSnapshotsRequested();
-      const bool requestsFaces     = parameters.areFaceSnapshotsRequested();
-      const bool requestsParticles = parameters.areParticleSnapshotsRequested();
+      const int  numberOfVolumeSnapshots   = parameters.getNumberOfVolumeSnapshots();
+      const int  numberOfFaceSnapshots     = parameters.getNumberOfFaceSnapshots();
+      const int  numberOfParticleSnapshots = parameters.getNumberOfParticleSnapshots();
+      const bool requestsVolumes           = parameters.areVolumeSnapshotsRequested();
+      const bool requestsFaces             = parameters.areFaceSnapshotsRequested();
+      const bool requestsParticles         = parameters.areParticleSnapshotsRequested();
       parameters.configure(restore.argc, restore.argv.data());
 
       THEN("Every kind takes six snapshots and none counts as requested") {
-        VALIDATE_EQUALS(volumeSnapshots, 6);
-        VALIDATE_EQUALS(faceSnapshots, 6);
-        VALIDATE_EQUALS(particleSnapshots, 6);
+        VALIDATE_EQUALS(numberOfVolumeSnapshots, 6);
+        VALIDATE_EQUALS(numberOfFaceSnapshots, 6);
+        VALIDATE_EQUALS(numberOfParticleSnapshots, 6);
         VALIDATE(not requestsVolumes);
         VALIDATE(not requestsFaces);
         VALIDATE(not requestsParticles);

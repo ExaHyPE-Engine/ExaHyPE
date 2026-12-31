@@ -20,28 +20,27 @@
 
 namespace {
   /**
-   * Smallest depth at which the first cell of level one covers at least three cells per axis.
+   * Picks the smallest depth, so the first cell of level one covers at least three cells per axis.
    */
   constexpr int Depth = peano4::SubdivisionFactor >= 3 ? 2 : 3;
 
   /**
-   * Builds the regular grid with the first cell of level one refined and level jumps around it.
-   * The curve starts in that cell. On more than one rank the first rank then owns refined cells
-   * only beside coarse cells of another rank.
+   * Refines the grid where the curve starts, so on several ranks the first one owns only refined cells beside coarse
+   * cells of another rank.
    */
   const peano4::CellConnectivity& buildCellConnectivityWithLevelJumps() {
     peano4::unittests::buildRegularGrid(Depth);
-    // A request refines the cells up to the ring radius around its cell. The requested cells
-    // therefore stay one ring radius inside the far side of the first cell of level one.
-    const int ringRadius            = (peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre() - 1) / 2;
+    // Keeps the requested cells one ring radius inside the far side of the first cell of level one, because a request
+    // refines the cells up to the ring radius around its cell.
+    const int ringRadius            = (peano4::unittests::getRefinedCellsPerAxisAroundTheCentre() - 1) / 2;
     const int requestedCellsPerAxis = peano4::power(peano4::SubdivisionFactor, Depth - 1) - ringRadius;
     ASSERTION(requestedCellsPerAxis >= 1, requestedCellsPerAxis);
     std::vector<peano4::RefinementRequest> requests;
-    peano4::dForEach(requestedCellsPerAxis, [&requests](const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) {
+    peano4::dForEach(requestedCellsPerAxis, [&requests](const tarch::la::Vector<DIMENSIONS, int>& lattice) {
       peano4::RefinementRequest request;
       request.setRefinementControl(peano4::RefinementRequest::RefinementControl::Refine);
-      request.level        = Depth;
-      request.latticeIndex = latticeIndex;
+      request.level   = Depth;
+      request.lattice = lattice;
       requests.push_back(request);
     });
     peano4::unittests::refineGrid(requests);
@@ -52,15 +51,14 @@ namespace {
     int result = 0;
     for (const auto adjacency : {peano4::Adjacency::Local, peano4::Adjacency::Remote}) {
       for (const auto& levelJump : cellConnectivity.getLevelJumps(adjacency)) {
-        result += levelJump.level < cellConnectivity.getMinimumLevel() ? 1 : 0;
+        result += levelJump.level < cellConnectivity.getMinLevel() ? 1 : 0;
       }
     }
     return result;
   }
 
   /**
-   * Returns every level jump of cellConnectivity. The remote level jumps follow the local ones in
-   * memory.
+   * Extends the range of the local level jumps, because the remote ones follow them in memory.
    */
   tarch::Span<const peano4::LevelJump> getEveryLevelJump(const peano4::CellConnectivity& cellConnectivity) {
     const auto local  = cellConnectivity.getLevelJumps(peano4::Adjacency::Local);
@@ -69,16 +67,11 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Counts the visits of every level jump. missedEarlierVisits counts per visit the launched level
-   * jumps that are still unvisited and write a face the visited level jump reads. That face is its
-   * coarse face with readsCoarseFace and one of its fine faces otherwise.
-   */
   struct RecordVisit final {
     tarch::Span<const peano4::LevelJump> levelJumps{};
     const int*                           launched{nullptr};
-    int*                                 visits{nullptr};
-    int*                                 missedEarlierVisits{nullptr};
+    int*                                 numberOfVisitsOfLevelJump{nullptr};
+    int*                                 numberOfMissedVisitsOfLevelJump{nullptr};
     bool                                 readsCoarseFace{true};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const {
@@ -92,11 +85,11 @@ namespace {
             or (readsCoarseFace ? otherLevelJump.fineFaces[subface] == levelJump.coarseFace
                                 : levelJump.fineFaces[subface] == otherLevelJump.coarseFace);
         }
-        if (launched[other] != 0 and writesReadFace and visits[other] == 0) {
-          missedEarlierVisits[visited]++;
+        if (launched[other] != 0 and writesReadFace and numberOfVisitsOfLevelJump[other] == 0) {
+          numberOfMissedVisitsOfLevelJump[visited]++;
         }
       }
-      visits[visited]++;
+      numberOfVisitsOfLevelJump[visited]++;
     }
   };
   TARGET_DECLARE_END
@@ -116,23 +109,23 @@ namespace {
   }
 } // namespace
 
-UNIT_TEST("containsIntermediateFace() returns false on every level of a grid whose level jumps span one level") {
+UNIT_TEST("The check for intermediate faces answers no on every level of a grid whose level jumps span one level") {
   GIVEN("A grid refined in the first cell of level one") {
     const auto& cellConnectivity = buildCellConnectivityWithLevelJumps();
 
-    WHEN("containsIntermediateFace() checks every level of the local and of the remote faces") {
+    WHEN("The check for intermediate faces runs on every level of the local and of the remote faces") {
       std::vector<bool> intermediateFacesOfEveryLevel;
       std::vector<bool> containsIntermediateFace;
       for (const auto adjacency : {peano4::Adjacency::Local, peano4::Adjacency::Remote}) {
         intermediateFacesOfEveryLevel.push_back(
           not cellConnectivity.getFaces(adjacency, peano4::FaceKind::Intermediate).isEmpty()
         );
-        for (int level = 0; level <= cellConnectivity.getMaximumLevel(); level++) {
+        for (int level = 0; level <= cellConnectivity.getMaxLevel(); level++) {
           containsIntermediateFace.push_back(exahype2::containsIntermediateFace(cellConnectivity, adjacency, level));
         }
       }
 
-      THEN("The grid lists zero intermediate faces and containsIntermediateFace() returns false on every level") {
+      THEN("The grid lists zero intermediate faces and the check answers no on every level") {
         for (std::size_t entry = 0; entry < intermediateFacesOfEveryLevel.size(); entry++) {
           VALIDATE(not intermediateFacesOfEveryLevel[entry], entry);
         }
@@ -154,38 +147,44 @@ UNIT_TEST("The interpolations visit every level jump once after the writes of it
     for (std::size_t jump = 0; jump < remote.size(); jump++) {
       local[jump] = 1 - remote[jump];
     }
-    const tarch::accelerator::Buffer<int> localOnDevice  = getDeviceCopyOf(local);
-    const tarch::accelerator::Buffer<int> remoteOnDevice = getDeviceCopyOf(remote);
-    tarch::accelerator::Buffer<int>       visits         = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
-    tarch::accelerator::Buffer<int>       missedVisits   = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
+    const tarch::accelerator::Buffer<int> localOnDevice        = getDeviceCopyOf(local);
+    const tarch::accelerator::Buffer<int> remoteOnDevice       = getDeviceCopyOf(remote);
+    tarch::accelerator::Buffer<int>       numberOfVisits       = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
+    tarch::accelerator::Buffer<int>       numberOfMissedVisits = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
 
     WHEN("The interpolation runs over the local level jumps and then over the remote level jumps") {
       exahype2::interpolateCoarseFaces(
         cellConnectivity,
         peano4::Adjacency::Local,
-        RecordVisit{levelJumps, localOnDevice.getData(), visits.getData(), missedVisits.getData(), true}
+        RecordVisit{levelJumps, localOnDevice.getData(), numberOfVisits.getData(), numberOfMissedVisits.getData(), true}
       );
-      const std::vector<int> visitsBeforeExchange = visits.getValues();
+      const std::vector<int> numberOfVisitsBeforeExchange = numberOfVisits.getValues();
       exahype2::interpolateCoarseFaces(
         cellConnectivity,
         peano4::Adjacency::Remote,
-        RecordVisit{levelJumps, remoteOnDevice.getData(), visits.getData(), missedVisits.getData(), true}
+        RecordVisit{
+          levelJumps,
+          remoteOnDevice.getData(),
+          numberOfVisits.getData(),
+          numberOfMissedVisits.getData(),
+          true
+        }
       );
-      const std::vector<int> visitsAfterExchange = visits.getValues();
-      const std::vector<int> missed              = missedVisits.getValues();
+      const std::vector<int> numberOfVisitsAfterExchange = numberOfVisits.getValues();
+      const std::vector<int> numberOfMissedVisitsOnHost  = numberOfMissedVisits.getValues();
 
-      const int levelJumpsCoarserThanEveryCell =
+      const int numberOfLevelJumpsCoarserThanEveryCell =
         peano4::unittests::getGlobalSumOf(getNumberOfLevelJumpsCoarserThanEveryCell(cellConnectivity));
 
       THEN("Every level jump gets one visit after the writes of its coarse face, the local level jumps first") {
         VALIDATE(not remote.empty() or tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1);
         if (tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1) {
-          VALIDATE(levelJumpsCoarserThanEveryCell > 0);
+          VALIDATE(numberOfLevelJumpsCoarserThanEveryCell > 0);
         }
         for (std::size_t jump = 0; jump < remote.size(); jump++) {
-          VALIDATE_EQUALS(visitsBeforeExchange[jump], local[jump], jump);
-          VALIDATE_EQUALS(visitsAfterExchange[jump], 1, jump);
-          VALIDATE_EQUALS(missed[jump], 0, jump);
+          VALIDATE_EQUALS(numberOfVisitsBeforeExchange[jump], local[jump], jump);
+          VALIDATE_EQUALS(numberOfVisitsAfterExchange[jump], 1, jump);
+          VALIDATE_EQUALS(numberOfMissedVisitsOnHost[jump], 0, jump);
         }
       }
     }
@@ -194,26 +193,32 @@ UNIT_TEST("The interpolations visit every level jump once after the writes of it
 
 UNIT_TEST("The restriction visits every level jump once after the writes of its fine faces") {
   GIVEN("A grid refined in the first cell of level one, a mark on every level jump and visit counters") {
-    const auto& cellConnectivity = buildCellConnectivityWithLevelJumps();
-    const auto  levelJumps       = getEveryLevelJump(cellConnectivity.onDevice());
-    const auto  count            = static_cast<std::size_t>(levelJumps.size);
+    const auto& cellConnectivity   = buildCellConnectivityWithLevelJumps();
+    const auto  levelJumps         = getEveryLevelJump(cellConnectivity.onDevice());
+    const auto  numberOfLevelJumps = static_cast<std::size_t>(levelJumps.size);
 
-    const tarch::accelerator::Buffer<int> everyLevelJump = getDeviceCopyOf(std::vector<int>(count, 1));
-    tarch::accelerator::Buffer<int>       visits         = getDeviceCopyOf(std::vector<int>(count, 0));
-    tarch::accelerator::Buffer<int>       missedVisits   = getDeviceCopyOf(std::vector<int>(count, 0));
+    const tarch::accelerator::Buffer<int> everyLevelJump = getDeviceCopyOf(std::vector<int>(numberOfLevelJumps, 1));
+    tarch::accelerator::Buffer<int>       numberOfVisits = getDeviceCopyOf(std::vector<int>(numberOfLevelJumps, 0));
+    tarch::accelerator::Buffer<int> numberOfMissedVisits = getDeviceCopyOf(std::vector<int>(numberOfLevelJumps, 0));
 
     WHEN("The restriction runs over every level jump") {
       exahype2::restrictFineFaces(
         cellConnectivity,
-        RecordVisit{levelJumps, everyLevelJump.getData(), visits.getData(), missedVisits.getData(), false}
+        RecordVisit{
+          levelJumps,
+          everyLevelJump.getData(),
+          numberOfVisits.getData(),
+          numberOfMissedVisits.getData(),
+          false
+        }
       );
-      const std::vector<int> visitCounts = visits.getValues();
-      const std::vector<int> missed      = missedVisits.getValues();
+      const std::vector<int> numberOfVisitsOnHost       = numberOfVisits.getValues();
+      const std::vector<int> numberOfMissedVisitsOnHost = numberOfMissedVisits.getValues();
 
       THEN("Every level jump gets one visit after the level jumps that write its fine faces") {
-        for (std::size_t jump = 0; jump < count; jump++) {
-          VALIDATE_EQUALS(visitCounts[jump], 1, jump);
-          VALIDATE_EQUALS(missed[jump], 0, jump);
+        for (std::size_t jump = 0; jump < numberOfLevelJumps; jump++) {
+          VALIDATE_EQUALS(numberOfVisitsOnHost[jump], 1, jump);
+          VALIDATE_EQUALS(numberOfMissedVisitsOnHost[jump], 0, jump);
         }
       }
     }
@@ -230,31 +235,43 @@ UNIT_TEST("The remote and the local restriction visit every level jump once afte
     for (std::size_t jump = 0; jump < remote.size(); jump++) {
       local[jump] = 1 - remote[jump];
     }
-    const tarch::accelerator::Buffer<int> localOnDevice  = getDeviceCopyOf(local);
-    const tarch::accelerator::Buffer<int> remoteOnDevice = getDeviceCopyOf(remote);
-    tarch::accelerator::Buffer<int>       visits         = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
-    tarch::accelerator::Buffer<int>       missedVisits   = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
+    const tarch::accelerator::Buffer<int> localOnDevice        = getDeviceCopyOf(local);
+    const tarch::accelerator::Buffer<int> remoteOnDevice       = getDeviceCopyOf(remote);
+    tarch::accelerator::Buffer<int>       numberOfVisits       = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
+    tarch::accelerator::Buffer<int>       numberOfMissedVisits = getDeviceCopyOf(std::vector<int>(remote.size(), 0));
 
     WHEN("The restriction runs over the remote level jumps and then over the local level jumps") {
       exahype2::restrictFineFaces(
         cellConnectivity,
         peano4::Adjacency::Remote,
-        RecordVisit{levelJumps, remoteOnDevice.getData(), visits.getData(), missedVisits.getData(), false}
+        RecordVisit{
+          levelJumps,
+          remoteOnDevice.getData(),
+          numberOfVisits.getData(),
+          numberOfMissedVisits.getData(),
+          false
+        }
       );
-      const std::vector<int> visitsBeforeTheMessages = visits.getValues();
+      const std::vector<int> numberOfVisitsBeforeTheMessages = numberOfVisits.getValues();
       exahype2::restrictFineFaces(
         cellConnectivity,
         peano4::Adjacency::Local,
-        RecordVisit{levelJumps, localOnDevice.getData(), visits.getData(), missedVisits.getData(), false}
+        RecordVisit{
+          levelJumps,
+          localOnDevice.getData(),
+          numberOfVisits.getData(),
+          numberOfMissedVisits.getData(),
+          false
+        }
       );
-      const std::vector<int> visitsAfterTheMessages = visits.getValues();
-      const std::vector<int> missed                 = missedVisits.getValues();
+      const std::vector<int> numberOfVisitsAfterTheMessages = numberOfVisits.getValues();
+      const std::vector<int> numberOfMissedVisitsOnHost     = numberOfMissedVisits.getValues();
 
       THEN("The remote level jumps get their visit first and every level jump gets one after its fine faces") {
         for (std::size_t jump = 0; jump < remote.size(); jump++) {
-          VALIDATE_EQUALS(visitsBeforeTheMessages[jump], remote[jump], jump);
-          VALIDATE_EQUALS(visitsAfterTheMessages[jump], 1, jump);
-          VALIDATE_EQUALS(missed[jump], 0, jump);
+          VALIDATE_EQUALS(numberOfVisitsBeforeTheMessages[jump], remote[jump], jump);
+          VALIDATE_EQUALS(numberOfVisitsAfterTheMessages[jump], 1, jump);
+          VALIDATE_EQUALS(numberOfMissedVisitsOnHost[jump], 0, jump);
         }
       }
     }

@@ -26,7 +26,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::boundaryConditions(
   double* const NOALIAS                        Qoutside,
   const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const double                                 time,
+  const double                                 timeStamp,
   const int                                    normal,
   const RuntimeParameters&                     parameters
 ) {
@@ -40,7 +40,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::maxEigenvalue(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const double                                 time,
+  const double                                 timeStamp,
   const double                                 timeStepSize,
   const int                                    normal,
   const RuntimeParameters&                     parameters
@@ -53,7 +53,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::flux(
   const double* const NOALIAS                  Q,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const double                                 time,
+  const double                                 timeStamp,
   const double                                 timeStepSize,
   const int                                    normal,
   double* const NOALIAS                        F,

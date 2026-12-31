@@ -13,13 +13,10 @@
 namespace {
   using Setup = exahype2::fv::unittests::HaloProfileSetup;
 
-  /**
-   * A solver stand-in with the patch layout that the transfer reads.
-   */
   struct PatchLayout final {
     struct RuntimeParameters final {};
 
-    static constexpr int PatchSize                  = Setup::DOFsPerAxis;
+    static constexpr int VolumesPerAxis             = Setup::VolumesPerAxis;
     static constexpr int NumberOfUnknowns           = Setup::NumberOfData;
     static constexpr int NumberOfAuxiliaryVariables = 0;
   };
@@ -28,7 +25,7 @@ namespace {
   using Transfer = exahype2::fv::PatchTransfer<PatchLayout, double, double>;
 
   void fillPatch(double* const values, const int slot) {
-    for (int volume = 0; volume < Setup::VolumesPerCell; volume++) {
+    for (int volume = 0; volume < Setup::VolumesPerPatch; volume++) {
       for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
         values[volume * Setup::NumberOfData + unknown] = 100.0 * slot + 10.0 * volume + unknown;
       }
@@ -38,18 +35,18 @@ namespace {
 
 UNIT_TEST("A cell that survives the regrid keeps every value of its old slot") {
   GIVEN("A pool with one filled patch") {
-    CellPool pool(Setup::ValuesPerCell, tarch::MemoryLocation::Heap);
+    CellPool pool(Setup::ValuesPerPatch, tarch::MemoryLocation::Heap);
     pool.reserve(1);
     fillPatch(pool.getChunk(0), 0);
 
     WHEN("The transfer copies the patch of the slot") {
-      double target[Setup::ValuesPerCell];
+      double target[Setup::ValuesPerPatch];
       for (int volume = 0; volume < Transfer::WorkItemsPerChunk; volume++) {
         Transfer{std::as_const(pool).getView()}.copy(0, target, volume);
       }
 
       THEN("The copy contains every value of the slot") {
-        for (int value = 0; value < Setup::ValuesPerCell; value++) {
+        for (int value = 0; value < Setup::ValuesPerPatch; value++) {
           VALIDATE_EQUALS(target[value], pool.getChunk(0)[value], value);
         }
       }
@@ -59,12 +56,12 @@ UNIT_TEST("A cell that survives the regrid keeps every value of its old slot") {
 
 UNIT_TEST("Every volume of a new child takes the value of the parent volume that covers it") {
   GIVEN("A pool with one filled parent patch") {
-    CellPool pool(Setup::ValuesPerCell, tarch::MemoryLocation::Heap);
+    CellPool pool(Setup::ValuesPerPatch, tarch::MemoryLocation::Heap);
     pool.reserve(1);
     fillPatch(pool.getChunk(0), 0);
 
     WHEN("The transfer interpolates every child from the parent") {
-      std::vector<std::vector<double>> children(Setup::ChildrenPerCell, std::vector<double>(Setup::ValuesPerCell));
+      std::vector<std::vector<double>> children(Setup::ChildrenPerCell, std::vector<double>(Setup::ValuesPerPatch));
       for (int child = 0; child < Setup::ChildrenPerCell; child++) {
         for (int volume = 0; volume < Transfer::WorkItemsPerChunk; volume++) {
           Transfer{std::as_const(pool).getView()}
@@ -75,14 +72,14 @@ UNIT_TEST("Every volume of a new child takes the value of the parent volume that
       THEN("Every fine volume of every child equals the parent volume that covers it") {
         for (int child = 0; child < Setup::ChildrenPerCell; child++) {
           const auto childPosition = peano4::dDelinearised(child, Setup::SubdivisionFactor);
-          peano4::dForEach(Setup::DOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
+          peano4::dForEach(Setup::VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
             tarch::la::Vector<DIMENSIONS, int> coarseVolume;
             for (int axis = 0; axis < DIMENSIONS; axis++) {
               coarseVolume(axis) =
-                (fineVolume(axis) + Setup::DOFsPerAxis * childPosition(axis)) / Setup::SubdivisionFactor;
+                (fineVolume(axis) + Setup::VolumesPerAxis * childPosition(axis)) / Setup::SubdivisionFactor;
             }
-            const int fineIndex   = peano4::dLinearised(fineVolume, Setup::DOFsPerAxis) * Setup::NumberOfData;
-            const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::DOFsPerAxis) * Setup::NumberOfData;
+            const int fineIndex   = peano4::dLinearised(fineVolume, Setup::VolumesPerAxis) * Setup::NumberOfData;
+            const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::VolumesPerAxis) * Setup::NumberOfData;
             for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
               VALIDATE_EQUALS(
                 children[child][fineIndex + unknown],
@@ -100,7 +97,7 @@ UNIT_TEST("Every volume of a new child takes the value of the parent volume that
 
 UNIT_TEST("Every volume of a coarsened parent takes the mean of the child volumes it covers") {
   GIVEN("A pool with one filled patch per child and the slots of the children") {
-    CellPool pool(Setup::ValuesPerCell, tarch::MemoryLocation::Heap);
+    CellPool pool(Setup::ValuesPerPatch, tarch::MemoryLocation::Heap);
     pool.reserve(Setup::ChildrenPerCell);
     int childSlots[Setup::ChildrenPerCell];
     for (int child = 0; child < Setup::ChildrenPerCell; child++) {
@@ -109,15 +106,15 @@ UNIT_TEST("Every volume of a coarsened parent takes the mean of the child volume
     }
 
     WHEN("The transfer restricts the children onto the parent") {
-      double target[Setup::ValuesPerCell];
+      double target[Setup::ValuesPerPatch];
       for (int volume = 0; volume < Transfer::WorkItemsPerChunk; volume++) {
         Transfer{std::as_const(pool).getView()}.restrictFromChildren(childSlots, target, volume, nullptr);
       }
 
       THEN("Every coarse volume equals the mean of the fine volumes it covers") {
         constexpr int VolumesPerCoarseVolume = peano4::power(Setup::SubdivisionFactor, DIMENSIONS);
-        peano4::dForEach(Setup::DOFsPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& coarseVolume) {
-          const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::DOFsPerAxis) * Setup::NumberOfData;
+        peano4::dForEach(Setup::VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& coarseVolume) {
+          const int coarseIndex = peano4::dLinearised(coarseVolume, Setup::VolumesPerAxis) * Setup::NumberOfData;
           for (int unknown = 0; unknown < Setup::NumberOfData; unknown++) {
             double sum = 0.0;
             peano4::dForEach(Setup::SubdivisionFactor, [&](const tarch::la::Vector<DIMENSIONS, int>& fineOffset) {
@@ -125,11 +122,11 @@ UNIT_TEST("Every volume of a coarsened parent takes the mean of the child volume
               tarch::la::Vector<DIMENSIONS, int> fineVolume;
               for (int axis = 0; axis < DIMENSIONS; axis++) {
                 const int globalFineVolume = Setup::SubdivisionFactor * coarseVolume(axis) + fineOffset(axis);
-                childPosition(axis)        = globalFineVolume / Setup::DOFsPerAxis;
-                fineVolume(axis)           = globalFineVolume % Setup::DOFsPerAxis;
+                childPosition(axis)        = globalFineVolume / Setup::VolumesPerAxis;
+                fineVolume(axis)           = globalFineVolume % Setup::VolumesPerAxis;
               }
               const double* const child = pool.getChunk(peano4::dLinearised(childPosition, Setup::SubdivisionFactor));
-              sum += child[peano4::dLinearised(fineVolume, Setup::DOFsPerAxis) * Setup::NumberOfData + unknown];
+              sum += child[peano4::dLinearised(fineVolume, Setup::VolumesPerAxis) * Setup::NumberOfData + unknown];
             });
             VALIDATE_NUMERICAL_EQUALS(
               target[coarseIndex + unknown],

@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Limiting.h"
 #include "applications/exaskred/ShallowWater.h"
@@ -43,7 +44,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
     Q[Shortcuts::h] = std::fabs(Q[Shortcuts::b]);
   }
 
-  const auto waveCelerity = std::sqrt(g * (WaveAmplitude + Depth));
+  const auto waveCelerity = std::sqrt(Gravity * (WaveAmplitude + Depth));
   Q[Shortcuts::hu]        = -((waveCelerity * waveProfile) / (Depth + waveProfile)) * Q[Shortcuts::h];
 }
 
@@ -92,7 +93,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
     t,
     dt,
     normal,
-    hThreshold,
+    MinWaterHeight,
     F
   );
 }
@@ -114,8 +115,8 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     t,
     dt,
     normal,
-    g,
-    hThreshold
+    Gravity,
+    MinWaterHeight
   );
 }
 
@@ -139,8 +140,8 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    g,
-    hThreshold,
+    Gravity,
+    MinWaterHeight,
     BTimesDeltaQ
   );
 }
@@ -168,8 +169,8 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     t,
     dt,
     normal,
-    g,
-    hThreshold,
+    Gravity,
+    MinWaterHeight,
     FL,
     FR
   );
@@ -193,7 +194,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   return applications::exahype2::exaskred::limiting::isWetCell<Shortcuts, NumberOfUnknowns, NumberOfAuxiliaryVariables>(
     Q,
     numberOfStates,
-    hThreshold
+    MinWaterHeight
   );
 }
 
@@ -214,26 +215,26 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
 ) {
   const auto maxEigenvalue = [](
                                const double* const NOALIAS                  Q,
-                               const tarch::la::Vector<DIMENSIONS, double>& facePosition,
-                               const tarch::la::Vector<DIMENSIONS, double>& faceSize,
-                               const double                                 time,
+                               const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
+                               const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+                               const double                                 timeStamp,
                                const double                                 timeStepSize,
                                const int                                    normal
                              ) {
     return applications::exahype2::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
       Q,
-      facePosition,
-      faceSize,
-      time,
+      faceCentre,
+      cellSize,
+      timeStamp,
       timeStepSize,
       normal,
-      g,
-      hThreshold
+      Gravity,
+      MinWaterHeight
     );
   };
   const auto interfaceGravity =
     []([[maybe_unused]] const double* const NOALIAS QLeft, [[maybe_unused]] const double* const NOALIAS QRight) {
-      return g;
+      return Gravity;
     };
   return applications::exahype2::exaskred::riemann::wellBalancedRusanov<
     Shortcuts,

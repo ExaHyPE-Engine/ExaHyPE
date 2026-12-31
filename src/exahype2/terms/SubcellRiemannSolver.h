@@ -5,10 +5,6 @@
 #include "tarch/la/Vector.h"
 
 namespace exahype2::terms {
-  /**
-   * solveSubcellRiemannProblem() takes the arguments of solveRiemannProblem() for one point of a
-   * subcell face of a limited DG cell.
-   */
   template <typename SolverType, typename Precision>
   concept HasSubcellRiemannSolver = requires(
     const Precision* const                        QL,

@@ -5,5 +5,5 @@
   "numberOfSnapshots": 0,
   "outputPath": "solutions",
   "timeStepLogInterval": 10.0,
-  "bathymetryFile": "bathymetry/GulfOfMexicoBathymetry.nc"
+  "bathymetryFile": "bathymetry/gulf-of-mexico-bathymetry.nc"
 }

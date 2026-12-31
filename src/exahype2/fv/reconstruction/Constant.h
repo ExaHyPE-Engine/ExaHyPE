@@ -8,14 +8,16 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace exahype2::fv::reconstruction
+ *
+ * Contains the constant and the limited linear reconstruction of the volumes of a patch.
+ */
 namespace exahype2::fv::reconstruction {
   struct Constant;
 } // namespace exahype2::fv::reconstruction
 
 TARGET_DECLARE
-/**
- * Piecewise-constant reconstruction. The scheme is the first-order Godunov scheme.
- */
 struct exahype2::fv::reconstruction::Constant final {
   static constexpr int HaloSize = 1;
 
@@ -36,8 +38,8 @@ struct exahype2::fv::reconstruction::Constant final {
       const StoragePrecision* NOALIAS const         faces[peano4::FacesPerCell],
       const tarch::la::Vector<DIMENSIONS, int>&     volumeIndex,
       int                                           centreOffset,
-      const tarch::la::Vector<DIMENSIONS, double>&  patchCentre,
-      const tarch::la::Vector<DIMENSIONS, double>&  patchSize,
+      const tarch::la::Vector<DIMENSIONS, double>&  cellCentre,
+      const tarch::la::Vector<DIMENSIONS, double>&  cellSize,
       const tarch::la::Vector<DIMENSIONS, double>&  volumeCentre,
       const tarch::la::Vector<DIMENSIONS, double>&  volumeSize,
       double                                        timeStamp,
@@ -48,7 +50,7 @@ struct exahype2::fv::reconstruction::Constant final {
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -72,13 +74,13 @@ struct exahype2::fv::reconstruction::Constant final {
         StoragePrecision,
         ComputePrecision
       >,
-      peano4::power(NumberOfVolumesPerAxis, DIMENSIONS - 1)
+      peano4::power(VolumesPerAxis, DIMENSIONS - 1)
     >
   >;
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -98,7 +100,7 @@ struct exahype2::fv::reconstruction::Constant final {
 
   template <
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -112,18 +114,18 @@ struct exahype2::fv::reconstruction::Constant final {
     typename Terms
   >
   INLINE_METHOD GPU_CALLABLE_METHOD static void accumulateFluxDivergence(
-    const StoragePrecision* NOALIAS               inputPatch,
-    const StoragePrecision* NOALIAS const         faceInputPatches[peano4::FacesPerCell],
+    const StoragePrecision* NOALIAS               patch,
+    const StoragePrecision* NOALIAS const         faces[peano4::FacesPerCell],
     const tarch::la::Vector<DIMENSIONS, int>&     volumeIndex,
     int                                           centreOffset,
     const StoragePrecision* NOALIAS               centreState,
-    const tarch::la::Vector<DIMENSIONS, double>&  patchCentre,
-    const tarch::la::Vector<DIMENSIONS, double>&  patchSize,
+    const tarch::la::Vector<DIMENSIONS, double>&  cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>&  cellSize,
     const tarch::la::Vector<DIMENSIONS, double>&  volumeCentre,
     const tarch::la::Vector<DIMENSIONS, double>&  volumeSize,
     double                                        timeStamp,
     double                                        timeStepSize,
-    int                                           boundaryFaces,
+    int                                           boundaryFaceMask,
     StoragePrecision* NOALIAS                     outputState,
     double&                                       maxEigenvalueAfterTimeStep,
     const Terms&                                  terms,

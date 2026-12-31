@@ -6,8 +6,8 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  constexpr std::size_t                          ElementCount = 4;
-  constexpr std::size_t                          ByteCount    = ElementCount * sizeof(int);
+  constexpr std::size_t                          NumberOfElements = 4;
+  constexpr std::size_t                          Bytes            = NumberOfElements * sizeof(int);
   constexpr std::array<tarch::MemoryLocation, 3> MemoryLocations{
     tarch::MemoryLocation::Heap,
     tarch::MemoryLocation::Device,
@@ -17,8 +17,8 @@ namespace {
 
 UNIT_TEST("Raw data of every memory location returns the bytes copied into it") {
   GIVEN("The current device and the integers 2, 4, 6 and 8") {
-    const int                           device = tarch::accelerator::getCurrentDevice();
-    const std::array<int, ElementCount> source{2, 4, 6, 8};
+    static constexpr std::array<int, NumberOfElements> Source{2, 4, 6, 8};
+    const int                                          device = tarch::accelerator::getCurrentDevice();
 
     WHEN("Every memory location copies the integers into raw data and back and frees it and a null pointer") {
       std::array<bool, MemoryLocations.size()> allocationWorked{};
@@ -27,18 +27,18 @@ UNIT_TEST("Raw data of every memory location returns the bytes copied into it") 
       std::array<std::size_t, MemoryLocations.size()> trackedSizes{};
 #endif
       for (std::size_t entry = 0; entry < MemoryLocations.size(); entry++) {
-        const tarch::MemoryLocation   location = MemoryLocations[entry];
-        std::array<int, ElementCount> target{0, 0, 0, 0};
+        const tarch::MemoryLocation       location = MemoryLocations[entry];
+        std::array<int, NumberOfElements> target{0, 0, 0, 0};
 
-        void* const rawData = tarch::accelerator::allocateRawData(ByteCount, location, device);
+        void* const rawData = tarch::accelerator::allocateRawData(Bytes, location, device);
 
-        tarch::accelerator::copyTo(rawData, source.data(), ByteCount, location, device);
-        tarch::accelerator::copyFrom(rawData, target.data(), ByteCount, location, device);
+        tarch::accelerator::copyTo(rawData, Source.data(), Bytes, location, device);
+        tarch::accelerator::copyFrom(rawData, target.data(), Bytes, location, device);
 
 #if PEANO_DEBUG
         trackedSizes[entry] = tarch::accelerator::MemoryBlocks::getInstance().getSizeOfMemoryBlock(rawData);
 #endif
-        copiedCorrectly[entry]  = target == source;
+        copiedCorrectly[entry]  = target == Source;
         allocationWorked[entry] = rawData != nullptr;
 
         tarch::accelerator::freeRawData(rawData, location, device);
@@ -50,7 +50,7 @@ UNIT_TEST("Raw data of every memory location returns the bytes copied into it") 
           VALIDATE(allocationWorked[entry], tarch::toString(MemoryLocations[entry]));
           VALIDATE(copiedCorrectly[entry], tarch::toString(MemoryLocations[entry]));
 #if PEANO_DEBUG
-          VALIDATE(trackedSizes[entry] == ByteCount, tarch::toString(MemoryLocations[entry]), trackedSizes[entry]);
+          VALIDATE(trackedSizes[entry] == Bytes, tarch::toString(MemoryLocations[entry]), trackedSizes[entry]);
 #endif
         }
       }
@@ -60,7 +60,7 @@ UNIT_TEST("Raw data of every memory location returns the bytes copied into it") 
 
 UNIT_TEST("Typed memory of every memory location returns the elements copied into it") {
   GIVEN("The integers 11, 13, 17 and 19") {
-    const std::array<int, ElementCount> source{11, 13, 17, 19};
+    static constexpr std::array<int, NumberOfElements> Source{11, 13, 17, 19};
 
     WHEN("Every memory location copies the integers into typed memory and back and frees it and a null pointer") {
       std::array<bool, MemoryLocations.size()> allocationWorked{};
@@ -69,19 +69,19 @@ UNIT_TEST("Typed memory of every memory location returns the elements copied int
       std::array<std::size_t, MemoryLocations.size()> trackedSizes{};
 #endif
       for (std::size_t entry = 0; entry < MemoryLocations.size(); entry++) {
-        const tarch::MemoryLocation   location = MemoryLocations[entry];
-        std::array<int, ElementCount> target{0, 0, 0, 0};
+        const tarch::MemoryLocation       location = MemoryLocations[entry];
+        std::array<int, NumberOfElements> target{0, 0, 0, 0};
 
-        int* const data = tarch::allocateMemory<int>(ElementCount, location);
+        int* const data = tarch::allocateMemory<int>(NumberOfElements, location);
 
-        tarch::copyTo(data, source.data(), ElementCount, location);
-        tarch::copyFrom(data, target.data(), ElementCount, location);
+        tarch::copyTo(data, Source.data(), NumberOfElements, location);
+        tarch::copyFrom(data, target.data(), NumberOfElements, location);
 
 #if PEANO_DEBUG
         trackedSizes[entry] = tarch::accelerator::MemoryBlocks::getInstance().getSizeOfMemoryBlock(data);
 #endif
         allocationWorked[entry] = data != nullptr;
-        copiedCorrectly[entry]  = target == source;
+        copiedCorrectly[entry]  = target == Source;
 
         tarch::freeMemory(data, location);
         tarch::freeMemory(nullptr, location);
@@ -92,7 +92,7 @@ UNIT_TEST("Typed memory of every memory location returns the elements copied int
           VALIDATE(allocationWorked[entry], tarch::toString(MemoryLocations[entry]));
           VALIDATE(copiedCorrectly[entry], tarch::toString(MemoryLocations[entry]));
 #if PEANO_DEBUG
-          VALIDATE(trackedSizes[entry] == ByteCount, tarch::toString(MemoryLocations[entry]), trackedSizes[entry]);
+          VALIDATE(trackedSizes[entry] == Bytes, tarch::toString(MemoryLocations[entry]), trackedSizes[entry]);
 #endif
         }
       }
@@ -112,13 +112,13 @@ UNIT_TEST("The allocator of every memory location returns memory") {
 
         switch (location) {
         case tarch::MemoryLocation::Heap:
-          data = tarch::accelerator::allocateHeapMemory(ByteCount);
+          data = tarch::accelerator::allocateHeapMemory(Bytes);
           break;
         case tarch::MemoryLocation::Device:
-          data = tarch::accelerator::allocateDeviceMemory(ByteCount, device);
+          data = tarch::accelerator::allocateDeviceMemory(Bytes, device);
           break;
         case tarch::MemoryLocation::Pinned:
-          data = tarch::accelerator::allocatePinnedMemory(ByteCount, device);
+          data = tarch::accelerator::allocatePinnedMemory(Bytes, device);
           break;
         }
 
@@ -150,37 +150,37 @@ UNIT_TEST("The allocator of every memory location returns memory") {
 
 UNIT_TEST("The copy functions of every memory location copy the bytes into the memory and back") {
   GIVEN("The current device and the integers 5, 10, 15 and 20") {
-    const int                           device = tarch::accelerator::getCurrentDevice();
-    const std::array<int, ElementCount> source{5, 10, 15, 20};
+    static constexpr std::array<int, NumberOfElements> Source{5, 10, 15, 20};
+    const int                                          device = tarch::accelerator::getCurrentDevice();
 
     WHEN("Memory of every memory location receives the integers and returns them through its own copy functions") {
       std::array<bool, MemoryLocations.size()> allocationWorked{};
       std::array<bool, MemoryLocations.size()> copiedCorrectly{};
       for (std::size_t entry = 0; entry < MemoryLocations.size(); entry++) {
-        const tarch::MemoryLocation   location = MemoryLocations[entry];
-        std::array<int, ElementCount> target{0, 0, 0, 0};
-        void*                         data = nullptr;
+        const tarch::MemoryLocation       location = MemoryLocations[entry];
+        std::array<int, NumberOfElements> target{0, 0, 0, 0};
+        void*                             data = nullptr;
 
         switch (location) {
         case tarch::MemoryLocation::Heap:
-          data = tarch::accelerator::allocateHeapMemory(ByteCount);
-          tarch::accelerator::copyToHeapMemory(data, source.data(), ByteCount);
-          tarch::accelerator::copyFromHeapMemory(data, target.data(), ByteCount);
+          data = tarch::accelerator::allocateHeapMemory(Bytes);
+          tarch::accelerator::copyToHeapMemory(data, Source.data(), Bytes);
+          tarch::accelerator::copyFromHeapMemory(data, target.data(), Bytes);
           break;
         case tarch::MemoryLocation::Device:
-          data = tarch::accelerator::allocateDeviceMemory(ByteCount, device);
-          tarch::accelerator::copyToDeviceMemory(data, source.data(), ByteCount, device);
-          tarch::accelerator::copyFromDeviceMemory(data, target.data(), ByteCount, device);
+          data = tarch::accelerator::allocateDeviceMemory(Bytes, device);
+          tarch::accelerator::copyToDeviceMemory(data, Source.data(), Bytes, device);
+          tarch::accelerator::copyFromDeviceMemory(data, target.data(), Bytes, device);
           break;
         case tarch::MemoryLocation::Pinned:
-          data = tarch::accelerator::allocatePinnedMemory(ByteCount, device);
-          tarch::accelerator::copyToPinnedMemory(data, source.data(), ByteCount, device);
-          tarch::accelerator::copyFromPinnedMemory(data, target.data(), ByteCount, device);
+          data = tarch::accelerator::allocatePinnedMemory(Bytes, device);
+          tarch::accelerator::copyToPinnedMemory(data, Source.data(), Bytes, device);
+          tarch::accelerator::copyFromPinnedMemory(data, target.data(), Bytes, device);
           break;
         }
 
         allocationWorked[entry] = data != nullptr;
-        copiedCorrectly[entry]  = target == source;
+        copiedCorrectly[entry]  = target == Source;
 
         if (data != nullptr) {
           switch (location) {
@@ -231,7 +231,7 @@ UNIT_TEST("The device that one host thread selects is the current device of ever
 
 UNIT_TEST("Only the device location can be GPU memory and it is GPU memory if its bytes count as device bytes") {
   GIVEN("The heap, the pinned and the device memory location") {
-    WHEN("Every location reports whether it is GPU memory and AllocatedBytes counts one byte of the device location") {
+    WHEN("Every location reports whether it is GPU memory and the test counts one byte of the device location") {
       const bool heapIsGPUMemory     = tarch::isGPUMemory(tarch::MemoryLocation::Heap);
       const bool pinnedIsGPUMemory   = tarch::isGPUMemory(tarch::MemoryLocation::Pinned);
       const bool deviceIsGPUMemory   = tarch::isGPUMemory(tarch::MemoryLocation::Device);
@@ -242,7 +242,7 @@ UNIT_TEST("Only the device location can be GPU memory and it is GPU memory if it
         VALIDATE(not pinnedIsGPUMemory);
       }
 
-      THEN("The device location is GPU memory if AllocatedBytes counts its bytes as device bytes") {
+      THEN("The device location is GPU memory if its bytes count as device bytes") {
         VALIDATE_EQUALS(deviceIsGPUMemory, deviceByteIsCounted);
       }
     }

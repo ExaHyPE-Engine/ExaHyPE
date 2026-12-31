@@ -35,26 +35,26 @@
 
 namespace {
   TARGET_DECLARE
-  constexpr int    SubdivisionFactor  = peano4::SubdivisionFactor;
-  constexpr int    Depth              = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
-  constexpr int    CellsPerAxis       = peano4::power(SubdivisionFactor, Depth);
-  constexpr int    RegularCells       = peano4::power(CellsPerAxis, DIMENSIONS);
-  constexpr double CoarseWidth        = 1.0 / CellsPerAxis;
-  constexpr int    Order              = 1;
-  constexpr int    NodesPerAxis       = Order + 1;
-  constexpr int    NodesInCell        = exahype2::dg::getNodesPerCell(NodesPerAxis);
-  constexpr auto   EntriesPerOperator = static_cast<std::size_t>(NodesPerAxis) * NodesPerAxis;
-  constexpr double TimeStepFactor     = 0.5;
+  constexpr int    SubdivisionFactor    = peano4::SubdivisionFactor;
+  constexpr int    Depth                = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
+  constexpr int    CellsPerAxis         = peano4::power(SubdivisionFactor, Depth);
+  constexpr int    NumberOfRegularCells = peano4::power(CellsPerAxis, DIMENSIONS);
+  constexpr double CoarseCellSize       = 1.0 / CellsPerAxis;
+  constexpr int    Order                = 1;
+  constexpr int    NodesPerAxis         = Order + 1;
+  constexpr int    NodesPerCell         = exahype2::dg::getNodesPerCell(NodesPerAxis);
+  constexpr auto   EntriesPerOperator   = static_cast<std::size_t>(NodesPerAxis) * NodesPerAxis;
+  constexpr double TimeStepFactor       = 0.5;
   TARGET_DECLARE_END
 
-  const double QuadratureNodes[NodesPerAxis]   = {0.5 - 0.5 / std::sqrt(3.0), 0.5 + 0.5 / std::sqrt(3.0)};
-  const double QuadratureWeights[NodesPerAxis] = {0.5, 0.5};
+  const double     NodePositions[NodesPerAxis] = {0.5 - 0.5 / std::sqrt(3.0), 0.5 + 0.5 / std::sqrt(3.0)};
+  constexpr double NodeWeights[NodesPerAxis]   = {0.5, 0.5};
 
   double getBasisValue(const double x, const int node) {
     double result = 1.0;
     for (int other = 0; other < NodesPerAxis; other++) {
       if (other != node) {
-        result *= (x - QuadratureNodes[other]) / (QuadratureNodes[node] - QuadratureNodes[other]);
+        result *= (x - NodePositions[other]) / (NodePositions[node] - NodePositions[other]);
       }
     }
     return result;
@@ -64,10 +64,10 @@ namespace {
     double result = 0.0;
     for (int omitted = 0; omitted < NodesPerAxis; omitted++) {
       if (omitted != node) {
-        double term = 1.0 / (QuadratureNodes[node] - QuadratureNodes[omitted]);
+        double term = 1.0 / (NodePositions[node] - NodePositions[omitted]);
         for (int other = 0; other < NodesPerAxis; other++) {
           if (other != node and other != omitted) {
-            term *= (x - QuadratureNodes[other]) / (QuadratureNodes[node] - QuadratureNodes[other]);
+            term *= (x - NodePositions[other]) / (NodePositions[node] - NodePositions[other]);
           }
         }
         result += term;
@@ -76,9 +76,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Returns a new device table with the values converted to Precision.
-   */
   template <typename Precision>
   Precision* getTableOf(const std::vector<double>& values) {
     std::vector<Precision> converted(values.size());
@@ -96,9 +93,9 @@ namespace {
     table = nullptr;
   }
 
-  std::vector<double> getTensorProduct(const std::vector<double>& entries, const int dimensions) {
+  std::vector<double> getTensorProduct(const std::vector<double>& entries, const int numberOfAxes) {
     std::vector<double> result{1.0};
-    for (int dimension = 0; dimension < dimensions; dimension++) {
+    for (int axis = 0; axis < numberOfAxes; axis++) {
       std::vector<double> next;
       for (const double left : result) {
         for (const double right : entries) {
@@ -111,15 +108,15 @@ namespace {
   }
 
   /**
-   * The Gauss-Legendre quadrature tables of order one in the layout of the generated tables. Two
-   * solvers whose allocations overlap in time need two Instance values.
+   * Keeps one set of tables per instance, because two solvers allocated at the same time would overwrite each other's
+   * tables.
    */
   template <typename Precision, int Instance>
   class QuadratureTables final {
   public:
     static void initialise() {
-      ASSERTION(QuadraturePoints1D == nullptr, Instance);
-      const std::vector<double> weights(QuadratureWeights, QuadratureWeights + NodesPerAxis);
+      ASSERTION(QuadraturePoints == nullptr, Instance);
+      const std::vector<double> weights(NodeWeights, NodeWeights + NodesPerAxis);
       std::vector<double>       inverseWeights;
       inverseWeights.reserve(weights.size());
       for (const double weight : weights) {
@@ -129,40 +126,40 @@ namespace {
       for (const double weight : getTensorProduct(weights, DIMENSIONS)) {
         inverseCellWeights.push_back(1.0 / weight);
       }
-      QuadraturePoints1D             = getTableOf<Precision>({QuadratureNodes, QuadratureNodes + NodesPerAxis});
-      QuadratureWeights1D            = getTableOf<Precision>(weights);
-      InverseQuadratureWeights1D     = getTableOf<Precision>(inverseWeights);
+      QuadraturePoints               = getTableOf<Precision>({NodePositions, NodePositions + NodesPerAxis});
+      QuadratureWeights              = getTableOf<Precision>(weights);
+      InverseQuadratureWeights       = getTableOf<Precision>(inverseWeights);
       QuadratureWeightsOnFace        = getTableOf<Precision>(getTensorProduct(weights, DIMENSIONS - 1));
       QuadratureWeightsInCell        = getTableOf<Precision>(getTensorProduct(weights, DIMENSIONS));
       InverseQuadratureWeightsInCell = getTableOf<Precision>(inverseCellWeights);
     }
 
     static void deallocate() {
-      dropTable(QuadraturePoints1D);
-      dropTable(QuadratureWeights1D);
-      dropTable(InverseQuadratureWeights1D);
+      dropTable(QuadraturePoints);
+      dropTable(QuadratureWeights);
+      dropTable(InverseQuadratureWeights);
       dropTable(QuadratureWeightsOnFace);
       dropTable(QuadratureWeightsInCell);
       dropTable(InverseQuadratureWeightsInCell);
     }
 
-    inline static Precision* QuadraturePoints1D             = nullptr;
-    inline static Precision* QuadratureWeights1D            = nullptr;
-    inline static Precision* InverseQuadratureWeights1D     = nullptr;
+    inline static Precision* QuadraturePoints               = nullptr;
+    inline static Precision* QuadratureWeights              = nullptr;
+    inline static Precision* InverseQuadratureWeights       = nullptr;
     inline static Precision* QuadratureWeightsOnFace        = nullptr;
     inline static Precision* QuadratureWeightsInCell        = nullptr;
     inline static Precision* InverseQuadratureWeightsInCell = nullptr;
   };
 
   /**
-   * The Gauss-Legendre operators of order one in the layout of the generated tables, one set per
-   * Instance.
+   * Keeps one set of tables per instance, because two solvers allocated at the same time would overwrite each other's
+   * tables.
    */
   template <typename Precision, int Instance>
   class DGMatrixTables final {
   public:
     static void initialise() {
-      ASSERTION(StiffnessOperator1D == nullptr, Instance);
+      ASSERTION(StiffnessOperator == nullptr, Instance);
       std::vector<double> stiffness(EntriesPerOperator);
       std::vector<double> stiffnessTransposed(EntriesPerOperator);
       std::vector<double> derivative(EntriesPerOperator);
@@ -173,16 +170,15 @@ namespace {
         left[static_cast<std::size_t>(row)]  = getBasisValue(0.0, row);
         right[static_cast<std::size_t>(row)] = getBasisValue(1.0, row);
         for (int column = 0; column < NodesPerAxis; column++) {
-          const auto   entry           = static_cast<std::size_t>(row) * NodesPerAxis + column;
-          const auto   transposedEntry = static_cast<std::size_t>(column) * NodesPerAxis + row;
-          const double value           = QuadratureWeights[column] * getBasisDerivative(QuadratureNodes[column], row);
-          stiffness[entry]             = value;
+          const auto   entry                   = static_cast<std::size_t>(row) * NodesPerAxis + column;
+          const auto   transposedEntry         = static_cast<std::size_t>(column) * NodesPerAxis + row;
+          const double value                   = NodeWeights[column] * getBasisDerivative(NodePositions[column], row);
+          stiffness[entry]                     = value;
           stiffnessTransposed[transposedEntry] = value;
-          derivative[entry]                    = getBasisDerivative(QuadratureNodes[row], column);
+          derivative[entry]                    = getBasisDerivative(NodePositions[row], column);
           picard[entry]                        = getBasisValue(1.0, row) * getBasisValue(1.0, column) - value;
         }
       }
-      // The Picard operator of two nodes inverts in closed form.
       const double              determinant = picard[0] * picard[3] - picard[1] * picard[2];
       const std::vector<double> inversePicard{
         picard[3] / determinant,
@@ -190,41 +186,41 @@ namespace {
         -picard[2] / determinant,
         picard[0] / determinant
       };
-      const auto prolongation = exahype2::dg::transposePerChild<NodesPerAxis>(
-        exahype2::dg::getInterpolationMatrix1D<NodesPerAxis>(QuadratureNodes)
+      const auto interpolation = exahype2::dg::transposePerChild<NodesPerAxis>(
+        exahype2::dg::getInterpolationMatrix<NodesPerAxis>(NodePositions)
       );
       const auto restriction = exahype2::dg::transposePerChild<NodesPerAxis>(
-        exahype2::dg::getWeightedRestrictionMatrix1D<NodesPerAxis>(QuadratureNodes, QuadratureWeights)
+        exahype2::dg::getWeightedRestrictionMatrix<NodesPerAxis>(NodePositions, NodeWeights)
       );
-      StiffnessOperator1D           = getTableOf<Precision>(stiffness);
-      StiffnessOperatorTransposed1D = getTableOf<Precision>(stiffnessTransposed);
-      DerivativeOperator1D          = getTableOf<Precision>(derivative);
-      InversePicardOperator1D       = getTableOf<Precision>(inversePicard);
-      BasisFunctionValuesLeft1D     = getTableOf<Precision>(left);
-      BasisFunctionValuesRight1D    = getTableOf<Precision>(right);
-      ProlongationMatrix1D          = getTableOf<Precision>({prolongation.begin(), prolongation.end()});
-      WeightedRestrictionMatrix1D   = getTableOf<Precision>({restriction.begin(), restriction.end()});
+      StiffnessOperator           = getTableOf<Precision>(stiffness);
+      StiffnessOperatorTransposed = getTableOf<Precision>(stiffnessTransposed);
+      DerivativeOperator          = getTableOf<Precision>(derivative);
+      InversePicardOperator       = getTableOf<Precision>(inversePicard);
+      BasisFunctionValuesLeft     = getTableOf<Precision>(left);
+      BasisFunctionValuesRight    = getTableOf<Precision>(right);
+      InterpolationMatrix         = getTableOf<Precision>({interpolation.begin(), interpolation.end()});
+      WeightedRestrictionMatrix   = getTableOf<Precision>({restriction.begin(), restriction.end()});
     }
 
     static void deallocate() {
-      dropTable(StiffnessOperator1D);
-      dropTable(StiffnessOperatorTransposed1D);
-      dropTable(DerivativeOperator1D);
-      dropTable(InversePicardOperator1D);
-      dropTable(BasisFunctionValuesLeft1D);
-      dropTable(BasisFunctionValuesRight1D);
-      dropTable(ProlongationMatrix1D);
-      dropTable(WeightedRestrictionMatrix1D);
+      dropTable(StiffnessOperator);
+      dropTable(StiffnessOperatorTransposed);
+      dropTable(DerivativeOperator);
+      dropTable(InversePicardOperator);
+      dropTable(BasisFunctionValuesLeft);
+      dropTable(BasisFunctionValuesRight);
+      dropTable(InterpolationMatrix);
+      dropTable(WeightedRestrictionMatrix);
     }
 
-    inline static Precision* StiffnessOperator1D           = nullptr;
-    inline static Precision* StiffnessOperatorTransposed1D = nullptr;
-    inline static Precision* DerivativeOperator1D          = nullptr;
-    inline static Precision* InversePicardOperator1D       = nullptr;
-    inline static Precision* BasisFunctionValuesLeft1D     = nullptr;
-    inline static Precision* BasisFunctionValuesRight1D    = nullptr;
-    inline static Precision* ProlongationMatrix1D          = nullptr;
-    inline static Precision* WeightedRestrictionMatrix1D   = nullptr;
+    inline static Precision* StiffnessOperator           = nullptr;
+    inline static Precision* StiffnessOperatorTransposed = nullptr;
+    inline static Precision* DerivativeOperator          = nullptr;
+    inline static Precision* InversePicardOperator       = nullptr;
+    inline static Precision* BasisFunctionValuesLeft     = nullptr;
+    inline static Precision* BasisFunctionValuesRight    = nullptr;
+    inline static Precision* InterpolationMatrix         = nullptr;
+    inline static Precision* WeightedRestrictionMatrix   = nullptr;
   };
 
   template <typename Precision>
@@ -238,9 +234,6 @@ namespace {
   template <int Side>
   struct HalfSolver;
 
-  /**
-   * The PDE terms of a linear profile without flux and wave speed. A time step keeps the profile.
-   */
   struct LinearTerms {
     struct RuntimeParameters final {};
 
@@ -311,9 +304,6 @@ namespace {
 
   using RuntimeParameters = LinearTerms::RuntimeParameters;
 
-  /**
-   * A solver with the linear profile of LinearTerms and a fixed time step rule.
-   */
   struct FixedRuleADERDGSolver final : exahype2::dg::ader::Solver<FixedRuleADERDGSolver, double, double, void>,
                                        LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -333,10 +323,6 @@ namespace {
       Solver(TimeStepFactor, "FixedRuleADERDGSolver", {{"q", 1}}) {}
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms and a fixed time step rule. Its plots write every
-   * face.
-   */
   struct FacePlottingFixedRuleADERDGSolver final
     : exahype2::dg::ader::Solver<FacePlottingFixedRuleADERDGSolver, double, double, void>,
       LinearTerms {
@@ -366,10 +352,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms and a fixed time step rule. Its initialisation
-   * projects the solution onto the plane of normal 0 at planePosition.
-   */
   struct FaceTracingFixedRuleADERDGSolver final
     : exahype2::dg::ader::Solver<FaceTracingFixedRuleADERDGSolver, double, double, void>,
       LinearTerms {
@@ -422,39 +404,36 @@ namespace {
     LinearFixedRuleADERDGSolver() :
       Solver(TimeStepFactor, "LinearFixedRuleADERDGSolver", {{"q", 1}}) {}
 
-    /**
-     * Overwrites every face flux with value.
-     */
     void presetFaceFluxes(const double value) {
-      const auto values = static_cast<std::size_t>(_faceFluxes.getCapacity())
+      const auto numberOfValues = static_cast<std::size_t>(_faceFluxes.getCapacity())
         * static_cast<std::size_t>(_faceFluxes.getPaddedChunkSize());
-      tarch::accelerator::unittests::setChunksOf(_faceFluxes, std::vector<double>(values, value));
+      tarch::accelerator::unittests::setChunksOf(_faceFluxes, std::vector<double>(numberOfValues, value));
     }
   };
 
   // Mixes rounded and exact face positions, because a source can get lost on the former and enter twice on the latter.
   constexpr double getOffsetOfPointSourceDomain(const int axis) { return axis == 0 ? -2.025 : axis - 2.0; }
 
-  constexpr double getWidthOfPointSourceDomain(const int axis) { return axis == 0 ? 12.15 : CellsPerAxis; }
+  constexpr double getSizeOfPointSourceDomain(const int axis) { return axis == 0 ? 12.15 : CellsPerAxis; }
 
   tarch::la::Vector<DIMENSIONS, double> getPointSourceLocation(const int pointSource) {
-    const int        refinedCellsPerAxis = peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre();
-    const double     firstRefined        = CellsPerAxis / 2 - refinedCellsPerAxis / 2;
-    constexpr double FineWidth           = 1.0 / SubdivisionFactor;
-    const double     coarseCells[][3]    = {
-      {0.5, 0.5, 0.5},                                                                // Centre of a coarse cell
-      {1.0, 0.5, 0.5},                                                                // Coarse face
-      {1.0, 1.0, 1.0},                                                                // Coarse corner
-      {0.0, 0.5, 0.5},                                                                // Lower domain boundary
-      {CellsPerAxis, CellsPerAxis, CellsPerAxis},                                     // Upper domain corner
-      {firstRefined, firstRefined + 0.5 * FineWidth, firstRefined + 0.5 * FineWidth}, // Fine face of a level jump
-      {firstRefined, firstRefined + FineWidth, firstRefined + FineWidth},             // Fine corner of a level jump
-      {firstRefined, firstRefined, firstRefined},                                     // Corner of the refined block
+    const int        refinedCellsPerAxis         = peano4::unittests::getRefinedCellsPerAxisAroundTheCentre();
+    const double     firstRefined                = CellsPerAxis / 2 - refinedCellsPerAxis / 2;
+    constexpr double FineSize                    = 1.0 / SubdivisionFactor;
+    const double     locationsInCoarseCells[][3] = {
+      {0.5, 0.5, 0.5},                                                              // Centre of a coarse cell
+      {1.0, 0.5, 0.5},                                                              // Coarse face
+      {1.0, 1.0, 1.0},                                                              // Coarse corner
+      {0.0, 0.5, 0.5},                                                              // Lower domain boundary
+      {CellsPerAxis, CellsPerAxis, CellsPerAxis},                                   // Upper domain corner
+      {firstRefined, firstRefined + 0.5 * FineSize, firstRefined + 0.5 * FineSize}, // Fine face of a level jump
+      {firstRefined, firstRefined + FineSize, firstRefined + FineSize},             // Fine corner of a level jump
+      {firstRefined, firstRefined, firstRefined},                                   // Corner of the refined block
     };
     tarch::la::Vector<DIMENSIONS, double> location;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      const double coarseWidth = getWidthOfPointSourceDomain(axis) / CellsPerAxis;
-      location(axis)           = getOffsetOfPointSourceDomain(axis) + coarseCells[pointSource][axis] * coarseWidth;
+      const double coarseCellSize = getSizeOfPointSourceDomain(axis) / CellsPerAxis;
+      location(axis) = getOffsetOfPointSourceDomain(axis) + locationsInCoarseCells[pointSource][axis] * coarseCellSize;
     }
     return location;
   }
@@ -552,10 +531,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with the linear profile of LinearTerms, an adaptive time step rule and a unit wave
-   * speed.
-   */
   struct AdaptiveADERDGSolver final : exahype2::dg::ader::Solver<AdaptiveADERDGSolver, double, double, void>,
                                       LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -575,11 +550,11 @@ namespace {
       Solver(TimeStepFactor, "AdaptiveADERDGSolver", {{"q", 1}}) {}
 
     static INLINE_METHOD GPU_CALLABLE_METHOD double maxEigenvalue(
-      [[maybe_unused]] const double* const                          values,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& position,
-      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& width,
-      [[maybe_unused]] const double                                 timeStamp,
-      [[maybe_unused]] const double                                 timeStepSize,
+      [[maybe_unused]] const double* const                          Q,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+      [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
+      [[maybe_unused]] const double                                 t,
+      [[maybe_unused]] const double                                 dt,
       [[maybe_unused]] const int                                    normal,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
@@ -587,10 +562,6 @@ namespace {
     }
   };
 
-  /**
-   * A solver with a fixed time step rule whose initial condition lies Increment below the linear
-   * profile of LinearTerms. Its postprocessing adds Increment to every node of a cell.
-   */
   struct PostprocessingSolver final : exahype2::dg::ader::Solver<PostprocessingSolver, double, double, void>,
                                       LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -620,7 +591,7 @@ namespace {
       Q[0] = getProfile(x) - Increment;
     }
 
-    static INLINE_METHOD GPU_CALLABLE_METHOD void postprocessUpdatedPatch(
+    static INLINE_METHOD GPU_CALLABLE_METHOD void postprocessUpdatedCell(
       double* const                                                 Q,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -628,21 +599,14 @@ namespace {
       [[maybe_unused]] const double                                 dt,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
-      for (int node = 0; node < NodesInCell; node++) {
+      for (int node = 0; node < NodesPerCell; node++) {
         Q[node] += Increment;
       }
     }
   };
 
-  /**
-   * The plane between the cells the two coupled solvers own.
-   */
-  constexpr double Interface = CoarseWidth;
+  constexpr double Interface = CoarseCellSize;
 
-  /**
-   * A solver that owns the cells left of the interface for Side 0 and the cells right of it for
-   * Side 1.
-   */
   template <int Side>
   struct HalfSolver final : exahype2::dg::ader::Solver<HalfSolver<Side>, double, double, void>, LinearTerms {
     static constexpr int  DGOrder                    = ::Order;
@@ -669,9 +633,6 @@ namespace {
       return Side == 0 ? x(0) < Interface : x(0) > Interface;
     }
 
-    /**
-     * Overwrites every state and flux value of a face with the number of the face.
-     */
     void writeFaceNumbersIntoFaces() {
       for (auto* const pool : {&this->_faceStates, &this->_faceFluxes}) {
         const auto          paddedChunkSize = static_cast<std::size_t>(pool->getPaddedChunkSize());
@@ -685,14 +646,14 @@ namespace {
   };
 
   /**
-   * Calls release() of the solver when the guard leaves its scope, also after a failed check. The
-   * next allocate() then finds the static tables empty.
+   * Frees the tables of a solver at the end of a scope, also after a failed check.
    */
   template <typename AllocatedSolver>
   class ReleaseOnReturn final {
   public:
     explicit ReleaseOnReturn(AllocatedSolver& solver) :
       _solver(solver) {}
+
     ReleaseOnReturn(const ReleaseOnReturn& other)            = delete;
     ReleaseOnReturn(ReleaseOnReturn&& other)                 = delete;
     ReleaseOnReturn& operator=(const ReleaseOnReturn& other) = delete;
@@ -708,9 +669,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * Returns the identity map of the nodes of one axis.
-   */
   std::vector<double> getIdentityOperator() {
     std::vector<double> identity(EntriesPerOperator, 0.0);
     for (int node = 0; node < NodesPerAxis; node++) {
@@ -719,10 +677,6 @@ namespace {
     return identity;
   }
 
-  /**
-   * Reduces the values of every solver over all ranks in the one allreduce that ends a step of a
-   * run.
-   */
   template <typename... Solvers>
   void finishStep(Solvers&... solvers) {
     tarch::mpi::ReductionRecord record;
@@ -740,7 +694,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid");
+      tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());
@@ -754,19 +708,16 @@ namespace {
       + cellConnectivity.getCells(peano4::Adjacency::Remote, level).size;
   }
 
-  exahype2::Limits getLimitsOfTheDomain(const double domainWidth = 1.0) {
+  exahype2::Limits getLimitsOfTheDomain(const double domainSize = 1.0) {
     exahype2::Limits limits;
-    limits.terminalTime           = 1.0;
-    limits.minAdmissiblePatchSize = 0.0;
-    limits.maxAdmissiblePatchSize = domainWidth;
-    limits.maxAdmissibleMeshWidth = domainWidth / CellsPerAxis;
+    limits.endTime               = 1.0;
+    limits.minAdmissibleCellSize = 0.0;
+    limits.maxAdmissibleCellSize = domainSize;
+    limits.maxAdmissibleMeshSize = domainSize / CellsPerAxis;
     return limits;
   }
 
   TARGET_DECLARE
-  /**
-   * Increments the accumulator for every node of one cell whose value differs from the profile there.
-   */
   template <typename Pool>
   struct CountMismatchesAgainstTheProfile final {
     peano4::CellConnectivity cellConnectivity{};
@@ -775,15 +726,15 @@ namespace {
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int entry, int& accumulator) const {
       const int                             cell = cellConnectivity.getCells()[entry];
-      tarch::la::Vector<DIMENSIONS, double> centre;
-      tarch::la::Vector<DIMENSIONS, double> width;
+      tarch::la::Vector<DIMENSIONS, double> cellCentre;
+      tarch::la::Vector<DIMENSIONS, double> cellSize;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        centre(axis) = cellConnectivity.getCellCentre(cell, axis);
-        width(axis)  = cellConnectivity.getCellWidth(cell, axis);
+        cellCentre(axis) = cellConnectivity.getCellCentre(cell, axis);
+        cellSize(axis)   = cellConnectivity.getCellSize(cell, axis);
       }
       const double* const values = solution.getChunk(cell);
       peano4::dForEach(NodesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& node) {
-        const auto   position = exahype2::dg::getQuadraturePoint(centre, width, node, quadraturePoints);
+        const auto   position = exahype2::dg::getQuadraturePoint(cellCentre, cellSize, node, quadraturePoints);
         const double value    = values[peano4::dLinearised(node, NodesPerAxis)];
         if (std::abs(value - LinearTerms::getProfile(position)) > tarch::testing::NumericalTolerance) {
           accumulator++;
@@ -795,17 +746,17 @@ namespace {
 
   template <typename Solver>
   int getNumberOfMismatchesAgainstTheProfile(const Solver& solver, const peano4::CellConnectivity& cellConnectivity) {
-    int mismatches = 0;
+    int numberOfMismatches = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getCells().size),
       CountMismatchesAgainstTheProfile<typename Solver::CellPool>{
         cellConnectivity.onDevice(),
         solver.getSolution().getView(),
-        Quadrature<double>::QuadraturePoints1D
+        Quadrature<double>::QuadraturePoints
       },
-      tarch::accelerator::Sum<int>{mismatches}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return mismatches;
+    return numberOfMismatches;
   }
 
   TARGET_DECLARE
@@ -817,7 +768,7 @@ namespace {
     typename Pool::ConstView solution{};
     const double*            quadratureWeightsInCell{nullptr};
     int                      unknown{0};
-    int                      valuesPerNode{1};
+    int                      numberOfData{1};
     double                   upperLimit{0.0};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int entry, std::int64_t& accumulator) const {
@@ -825,11 +776,11 @@ namespace {
       if (cellConnectivity.getCellCentre(cell, 0) < upperLimit) {
         const double* const values   = solution.getChunk(cell);
         double              integral = 0.0;
-        for (int node = 0; node < NodesInCell; node++) {
-          integral += quadratureWeightsInCell[node] * values[node * valuesPerNode + unknown];
+        for (int node = 0; node < NodesPerCell; node++) {
+          integral += quadratureWeightsInCell[node] * values[node * numberOfData + unknown];
         }
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          integral *= cellConnectivity.getCellWidth(cell, axis);
+          integral *= cellConnectivity.getCellSize(cell, axis);
         }
         // Rounds the integral of the cell to an integer, because integers add up to the same sum in every order of the
         // threads and ranks.
@@ -872,19 +823,16 @@ namespace {
   }
 
   const peano4::CellConnectivity& buildGridOnPointSourceDomain(const std::bitset<DIMENSIONS>& periodicBoundaries) {
-    tarch::la::Vector<DIMENSIONS, double> offset;
-    tarch::la::Vector<DIMENSIONS, double> width;
+    tarch::la::Vector<DIMENSIONS, double> domainOffset;
+    tarch::la::Vector<DIMENSIONS, double> domainSize;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      offset(axis) = getOffsetOfPointSourceDomain(axis);
-      width(axis)  = getWidthOfPointSourceDomain(axis);
+      domainOffset(axis) = getOffsetOfPointSourceDomain(axis);
+      domainSize(axis)   = getSizeOfPointSourceDomain(axis);
     }
-    peano4::unittests::buildRegularGrid(Depth, periodicBoundaries, offset, width);
+    peano4::unittests::buildRegularGrid(Depth, periodicBoundaries, domainOffset, domainSize);
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * Returns whether the face is an interior face with normal 0 on the interface plane.
-   */
   GPU_CALLABLE_METHOD bool isInterfaceFace(const peano4::CellConnectivity& cellConnectivity, const int face) {
     return cellConnectivity.getFaceNormal(face) == 0
       and std::abs(cellConnectivity.getFaceCentre(face, 0) - Interface) <= tarch::testing::NumericalTolerance
@@ -892,9 +840,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Increments the accumulator for an interface face with a cell on its lower side.
-   */
   struct CountCouplingFace final {
     peano4::CellConnectivity cellConnectivity{};
 
@@ -905,10 +850,6 @@ namespace {
     }
   };
 
-  /**
-   * Increments the accumulator for every side of one interface face whose copied half differs from
-   * the half of the partner or whose node mean differs from the profile at the face centre.
-   */
   struct CountTraceMismatchesOfFace final {
     static constexpr int NodesPerFace = exahype2::dg::getNodesPerFace(NodesPerAxis);
 
@@ -920,9 +861,9 @@ namespace {
       if (not isInterfaceFace(cellConnectivity, face)) {
         return;
       }
-      tarch::la::Vector<DIMENSIONS, double> centre;
+      tarch::la::Vector<DIMENSIONS, double> faceCentre;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        centre(axis) = cellConnectivity.getFaceCentre(face, axis);
+        faceCentre(axis) = cellConnectivity.getFaceCentre(face, axis);
       }
       for (int side = 0; side < 2; side++) {
         if (cellConnectivity.getFaceCell(face, side) >= 0) {
@@ -938,7 +879,7 @@ namespace {
             equal = equal and copied[node] == partner[node];
             mean += copied[node] / NodesPerFace;
           }
-          if (not equal or std::abs(mean - LinearTerms::getProfile(centre)) > tarch::testing::NumericalTolerance) {
+          if (not equal or std::abs(mean - LinearTerms::getProfile(faceCentre)) > tarch::testing::NumericalTolerance) {
             accumulator++;
           }
         }
@@ -946,10 +887,7 @@ namespace {
     }
   };
 
-  /**
-   * Returns the number of nodes of both halves of the face whose face state differs from the profile.
-   */
-  GPU_CALLABLE_METHOD int getProfileMismatchesOfFace(
+  GPU_CALLABLE_METHOD int countProfileMismatchesOfFace(
     const peano4::CellConnectivity& cellConnectivity,
     const double* const             halves,
     const double* const             quadraturePoints,
@@ -959,30 +897,27 @@ namespace {
     ASSERTION(halves != nullptr);
     ASSERTION(quadraturePoints != nullptr);
     ASSERTION(face >= 0 and face < cellConnectivity.getNumberOfFaces(), face, cellConnectivity.getNumberOfFaces());
-    const int normal     = cellConnectivity.getFaceNormal(face);
-    int       mismatches = 0;
+    const int normal             = cellConnectivity.getFaceNormal(face);
+    int       numberOfMismatches = 0;
     for (int node = 0; node < NodesPerFace; node++) {
       const auto                            nodeIndex = peano4::dDelinearisedExclusive(node, NodesPerAxis, normal);
       tarch::la::Vector<DIMENSIONS, double> position;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         position(axis) = cellConnectivity.getFaceCentre(face, axis);
         if (axis != normal) {
-          position(axis) += (quadraturePoints[nodeIndex(axis)] - 0.5) * cellConnectivity.getFaceWidth(face, axis);
+          position(axis) += (quadraturePoints[nodeIndex(axis)] - 0.5) * cellConnectivity.getFaceSize(face, axis);
         }
       }
       for (int half = 0; half < 2; half++) {
         const double value = halves[half * NodesPerFace + node];
         if (std::abs(value - LinearTerms::getProfile(position)) > tarch::testing::NumericalTolerance) {
-          mismatches++;
+          numberOfMismatches++;
         }
       }
     }
-    return mismatches;
+    return numberOfMismatches;
   }
 
-  /**
-   * Returns whether the face is a coarse face of a level jump with normal 0 on the plane at position.
-   */
   GPU_CALLABLE_METHOD bool isCoarseFaceOnPlane(
     const peano4::CellConnectivity& cellConnectivity,
     const int                       face,
@@ -992,10 +927,6 @@ namespace {
       and std::abs(cellConnectivity.getFaceCentre(face, 0) - position) <= tarch::testing::NumericalTolerance;
   }
 
-  /**
-   * Adds the profile mismatches of an interior face to the accumulator. With interfaceOnly, only
-   * interface faces count.
-   */
   template <typename Pool>
   struct CountTraceMismatchesAgainstTheProfile final {
     peano4::CellConnectivity cellConnectivity{};
@@ -1008,14 +939,12 @@ namespace {
         cellConnectivity.getFaceKind(face) == peano4::FaceKind::Interior
         and (not interfaceOnly or isInterfaceFace(cellConnectivity, face))
       ) {
-        accumulator += getProfileMismatchesOfFace(cellConnectivity, faceStates.getChunk(face), quadraturePoints, face);
+        accumulator +=
+          countProfileMismatchesOfFace(cellConnectivity, faceStates.getChunk(face), quadraturePoints, face);
       }
     }
   };
 
-  /**
-   * Adds the profile mismatches of a coarse face on the plane at position to the accumulator.
-   */
   template <typename Pool>
   struct CountCoarseFaceMismatchesOnPlane final {
     peano4::CellConnectivity cellConnectivity{};
@@ -1025,7 +954,8 @@ namespace {
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int face, int& accumulator) const {
       if (isCoarseFaceOnPlane(cellConnectivity, face, position)) {
-        accumulator += getProfileMismatchesOfFace(cellConnectivity, faceStates.getChunk(face), quadraturePoints, face);
+        accumulator +=
+          countProfileMismatchesOfFace(cellConnectivity, faceStates.getChunk(face), quadraturePoints, face);
       }
     }
   };
@@ -1041,9 +971,6 @@ namespace {
     }
   };
 
-  /**
-   * Counts every interior face or with interfaceOnly the interface faces alone.
-   */
   struct CountInteriorFace final {
     peano4::CellConnectivity cellConnectivity{};
     bool                     interfaceOnly{false};
@@ -1059,20 +986,17 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Returns the number of coupling faces and the number of their mismatching halves.
-   */
-  std::pair<int, int> getCouplingFaceMismatches(
+  std::pair<int, int> countCouplingFacesAndMismatches(
     const HalfSolver<0>&            left,
     const HalfSolver<1>&            right,
     const peano4::CellConnectivity& cellConnectivity
   ) {
-    int couplingFaces = 0;
-    int mismatches    = 0;
+    int numberOfCouplingFaces = 0;
+    int numberOfMismatches    = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
       CountCouplingFace{cellConnectivity.onDevice()},
-      tarch::accelerator::Sum<int>{couplingFaces}
+      tarch::accelerator::Sum<int>{numberOfCouplingFaces}
     );
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
@@ -1081,39 +1005,36 @@ namespace {
         left.getFaceStates().getView(),
         right.getFaceStates().getView()
       },
-      tarch::accelerator::Sum<int>{mismatches}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return {couplingFaces, mismatches};
+    return {numberOfCouplingFaces, numberOfMismatches};
   }
 
-  /**
-   * Returns the number of local level jumps and the number of values that differ from the number of
-   * their face in the halves that the interpolation and the restriction of these level jumps write.
-   */
   template <typename Solver>
-  std::pair<int, int> getLevelJumpMismatchesAgainstTheFaceNumbers(
+  std::pair<int, int> countLevelJumpsAndMismatchesAgainstTheFaceNumbers(
     const Solver&                   solver,
     const peano4::CellConnectivity& cellConnectivity
   ) {
-    constexpr int NodesPerFace       = exahype2::dg::getNodesPerFace(NodesPerAxis);
-    constexpr int StateValuesPerHalf = NodesPerFace * (Solver::NumberOfUnknowns + Solver::NumberOfAuxiliaryVariables);
-    constexpr int FluxValuesPerHalf  = NodesPerFace * Solver::NumberOfUnknowns;
-    const std::vector<double> states = tarch::accelerator::unittests::getChunksOf(solver.getFaceStates());
-    const std::vector<double> fluxes = tarch::accelerator::unittests::getChunksOf(solver.getFaceFluxes());
-    int                       mismatches            = 0;
-    const auto                countMismatchesOfHalf = [&mismatches](
+    constexpr int             NodesPerFace           = exahype2::dg::getNodesPerFace(NodesPerAxis);
+    constexpr int             StateValuesPerHalfFace = NodesPerFace * Solver::NumberOfData;
+    constexpr int             FluxValuesPerHalfFace  = NodesPerFace * Solver::NumberOfUnknowns;
+    const std::vector<double> states             = tarch::accelerator::unittests::getChunksOf(solver.getFaceStates());
+    const std::vector<double> fluxes             = tarch::accelerator::unittests::getChunksOf(solver.getFaceFluxes());
+    int                       numberOfMismatches = 0;
+    const auto                countMismatchesOfHalf = [&numberOfMismatches](
                                                         const std::vector<double>& values,
                                                         const int                  paddedChunkSize,
-                                                        const int                  valuesPerHalf,
+                                                        const int                  valuesPerHalfFace,
                                                         const int                  face,
                                                         const int                  half
                                                       ) {
-      const auto firstValue = static_cast<std::size_t>(face) * static_cast<std::size_t>(paddedChunkSize)
-        + static_cast<std::size_t>(half) * static_cast<std::size_t>(valuesPerHalf);
-      ASSERTION(firstValue + static_cast<std::size_t>(valuesPerHalf) <= values.size(), firstValue, values.size());
-      for (std::size_t value = firstValue; value < firstValue + static_cast<std::size_t>(valuesPerHalf); value++) {
-        if (values[value] != static_cast<double>(face)) {
-          mismatches++;
+      const auto firstEntry = static_cast<std::size_t>(face) * static_cast<std::size_t>(paddedChunkSize)
+        + static_cast<std::size_t>(half) * static_cast<std::size_t>(valuesPerHalfFace);
+      const auto endEntry = firstEntry + static_cast<std::size_t>(valuesPerHalfFace);
+      ASSERTION(endEntry <= values.size(), endEntry, values.size());
+      for (std::size_t entry = firstEntry; entry < endEntry; entry++) {
+        if (values[entry] != static_cast<double>(face)) {
+          numberOfMismatches++;
         }
       }
     };
@@ -1122,97 +1043,89 @@ namespace {
     const auto levelJumps           = cellConnectivity.getLevelJumps(peano4::Adjacency::Local);
     for (const peano4::LevelJump& levelJump : levelJumps) {
       for (const int fineFace : levelJump.fineFaces) {
-        countMismatchesOfHalf(states, statePaddedChunkSize, StateValuesPerHalf, fineFace, levelJump.coarseSide);
-        countMismatchesOfHalf(fluxes, fluxPaddedChunkSize, FluxValuesPerHalf, fineFace, levelJump.coarseSide);
+        countMismatchesOfHalf(states, statePaddedChunkSize, StateValuesPerHalfFace, fineFace, levelJump.coarseSide);
+        countMismatchesOfHalf(fluxes, fluxPaddedChunkSize, FluxValuesPerHalfFace, fineFace, levelJump.coarseSide);
       }
       countMismatchesOfHalf(
         fluxes,
         fluxPaddedChunkSize,
-        FluxValuesPerHalf,
+        FluxValuesPerHalfFace,
         levelJump.coarseFace,
         1 - levelJump.coarseSide
       );
     }
-    return {levelJumps.size, mismatches};
+    return {levelJumps.size, numberOfMismatches};
   }
 
-  /**
-   * Returns the number of counted faces and the number of their face nodes that differ from the
-   * profile.
-   */
   template <typename Solver>
-  std::pair<int, int> getTraceMismatchesAgainstTheProfile(
+  std::pair<int, int> countInteriorFacesAndMismatchesAgainstTheProfile(
     const Solver&                   solver,
     const peano4::CellConnectivity& cellConnectivity,
     const bool                      interfaceOnly
   ) {
-    int faces      = 0;
-    int mismatches = 0;
+    int numberOfFaces      = 0;
+    int numberOfMismatches = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
       CountInteriorFace{cellConnectivity.onDevice(), interfaceOnly},
-      tarch::accelerator::Sum<int>{faces}
+      tarch::accelerator::Sum<int>{numberOfFaces}
     );
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
       CountTraceMismatchesAgainstTheProfile<typename Solver::StatePool>{
         cellConnectivity.onDevice(),
         solver.getFaceStates().getView(),
-        Quadrature<double>::QuadraturePoints1D,
+        Quadrature<double>::QuadraturePoints,
         interfaceOnly
       },
-      tarch::accelerator::Sum<int>{mismatches}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return {faces, mismatches};
+    return {numberOfFaces, numberOfMismatches};
   }
 
-  /**
-   * Returns the number of coarse faces on the plane at position and the number of their face nodes
-   * that differ from the profile.
-   */
   template <typename Solver>
-  std::pair<int, int> getCoarseFaceMismatchesOnPlane(
+  std::pair<int, int> countCoarseFacesAndMismatchesOnPlane(
     const Solver&                   solver,
     const peano4::CellConnectivity& cellConnectivity,
     const double                    position
   ) {
-    int faces      = 0;
-    int mismatches = 0;
+    int numberOfFaces      = 0;
+    int numberOfMismatches = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
       CountCoarseFacesOnPlane{cellConnectivity.onDevice(), position},
-      tarch::accelerator::Sum<int>{faces}
+      tarch::accelerator::Sum<int>{numberOfFaces}
     );
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getNumberOfFaces()),
       CountCoarseFaceMismatchesOnPlane<typename Solver::StatePool>{
         cellConnectivity.onDevice(),
         solver.getFaceStates().getView(),
-        Quadrature<double>::QuadraturePoints1D,
+        Quadrature<double>::QuadraturePoints,
         position
       },
-      tarch::accelerator::Sum<int>{mismatches}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return {faces, mismatches};
+    return {numberOfFaces, numberOfMismatches};
   }
 } // namespace
 
 UNIT_TEST("The initialisation writes the initial condition into every node") {
-  GIVEN("A fixed-rule solver on a regular grid and limits whose largest admissible patch is one level below a cell") {
+  GIVEN("A fixed-rule solver on a regular grid and limits whose maximum cell size is one level below its cells") {
     const auto& cellConnectivity = buildGrid();
 
     FixedRuleADERDGSolver solver;
-    auto                  constructionLimits  = getLimitsOfTheDomain();
-    constructionLimits.maxAdmissiblePatchSize = CoarseWidth / SubdivisionFactor;
+    auto                  constructionLimits = getLimitsOfTheDomain();
+    constructionLimits.maxAdmissibleCellSize = CoarseCellSize / SubdivisionFactor;
     exahype2::RefinementRequests requests;
     requests.clear(cellConnectivity.getNumberOfSlots());
 
     WHEN("The solver votes on the grid construction under these limits") {
       solver.setLimits(constructionLimits);
       solver.requestRefinementForGridConstruction(cellConnectivity, requests, RuntimeParameters{});
-      const int refinementRequests = static_cast<int>(requests.getRefinementRequests(cellConnectivity).size());
+      const int numberOfRequests = static_cast<int>(requests.getRefinementRequests(cellConnectivity).size());
 
-      THEN("Every cell requests a refinement") { VALIDATE_EQUALS(refinementRequests, RegularCells); }
+      THEN("Every cell requests a refinement") { VALIDATE_EQUALS(numberOfRequests, NumberOfRegularCells); }
 
       AND_WHEN("The solver sets the domain limits, allocates its pools and initialises the cells with erase requests") {
         solver.setLimits(getLimitsOfTheDomain());
@@ -1222,17 +1135,17 @@ UNIT_TEST("The initialisation writes the initial condition into every node") {
         requests.merge(exahype2::RefinementCommand::Erase, cellConnectivity.getCells());
         solver.initialise(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        const int  cells            = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+        const int  numberOfCells    = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
         const bool noRequestRemains = requests.getRefinementRequests(cellConnectivity).empty();
-        const int  mismatches =
+        const int  numberOfMismatches =
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
-        THEN("Every node stores the profile, the grid stays regular and the refinement requests stay empty") {
-          VALIDATE_EQUALS(mismatches, 0);
-          VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesInCell);
-          VALIDATE_EQUALS(cells, RegularCells);
-          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshWidth(), CoarseWidth);
-          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth);
+        THEN("Every node stores the profile, the grid stays regular and the solver overrules every erase request") {
+          VALIDATE_EQUALS(numberOfMismatches, 0);
+          VALIDATE_EQUALS(solver.getNumberOfDOFs(), NodesPerCell);
+          VALIDATE_EQUALS(numberOfCells, NumberOfRegularCells);
+          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshSize(), CoarseCellSize);
+          VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshSize(), CoarseCellSize);
           VALIDATE(noRequestRemains);
           VALIDATE(solver.getAllocatedBytes().getTotal() > 0);
         }
@@ -1256,7 +1169,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
 
     WHEN("The solver performs three time steps") {
       const double        firstStepSize = solver.getTimeStepping().getTimeStepSize();
-      std::vector<int>    mismatchesOfStep;
+      std::vector<int>    numberOfMismatchesOfStep;
       std::vector<double> timeStampOfStep;
       std::vector<double> sizeOfStep;
       std::vector<double> sizeOfNextStep;
@@ -1264,7 +1177,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
         requests.clear(cellConnectivity.getNumberOfSlots());
         solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        mismatchesOfStep.push_back(
+        numberOfMismatchesOfStep.push_back(
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity))
         );
         timeStampOfStep.push_back(solver.getTimeStepping().getTimeStamp());
@@ -1274,8 +1187,8 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
       const bool noRequestArises = requests.getRefinementRequests(cellConnectivity).empty();
 
       THEN("Every node keeps its value and the refinement requests stay empty") {
-        for (std::size_t step = 0; step < mismatchesOfStep.size(); step++) {
-          VALIDATE_EQUALS(mismatchesOfStep[step], 0, step);
+        for (std::size_t step = 0; step < numberOfMismatchesOfStep.size(); step++) {
+          VALIDATE_EQUALS(numberOfMismatchesOfStep[step], 0, step);
         }
         VALIDATE(noRequestArises);
       }
@@ -1304,18 +1217,18 @@ UNIT_TEST("The corrector runs the postprocessing once for every cell of a time s
     requests.clear(cellConnectivity.getNumberOfSlots());
     solver.initialise(cellConnectivity, requests, RuntimeParameters{});
     finishStep(solver);
-    const int nodes                   = cellConnectivity.getCells().size * NodesInCell;
-    const int mismatchesBeforeTheStep = getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity);
+    const int numberOfNodes                   = cellConnectivity.getCells().size * NodesPerCell;
+    const int numberOfMismatchesBeforeTheStep = getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity);
 
     WHEN("The solver performs one time step") {
       requests.clear(cellConnectivity.getNumberOfSlots());
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
-      const int mismatchesAfterTheStep = getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity);
+      const int numberOfMismatchesAfterTheStep = getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity);
 
       THEN("Every node misses the profile before the step and matches it after the step") {
-        VALIDATE_EQUALS(mismatchesBeforeTheStep, nodes);
-        VALIDATE_EQUALS(mismatchesAfterTheStep, 0);
+        VALIDATE_EQUALS(numberOfMismatchesBeforeTheStep, numberOfNodes);
+        VALIDATE_EQUALS(numberOfMismatchesAfterTheStep, 0);
       }
     }
   }
@@ -1340,23 +1253,24 @@ UNIT_TEST("A refinement and the erase back keep the solution") {
 
     WHEN("The cell in the centre refines") {
       regridWithLiveData({peano4::unittests::getRefinementOfCentreCell(Depth)}, requests, solver);
-      const int fineCells = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
-      const int mismatches =
+      const int numberOfFineCells =
+        peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
+      const int numberOfMismatches =
         peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
-      THEN("The prolongation reproduces the profile on every child and the step shrinks by the subdivision factor") {
+      THEN("The interpolation reproduces the profile on every child and the step shrinks by the subdivision factor") {
         VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getTimeStepSize(), coarseTimeStepSize / SubdivisionFactor);
-        VALIDATE(fineCells > 0);
-        VALIDATE_EQUALS(mismatches, 0);
-        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshWidth(), CoarseWidth / SubdivisionFactor);
-        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth);
+        VALIDATE(numberOfFineCells > 0);
+        VALIDATE_EQUALS(numberOfMismatches, 0);
+        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshSize(), CoarseCellSize / SubdivisionFactor);
+        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshSize(), CoarseCellSize);
       }
 
       AND_WHEN("The solver performs a time step") {
         requests.clear(cellConnectivity.getNumberOfSlots());
         solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        const int mismatchesAfterTheTimeStep =
+        const int numberOfMismatchesAfterTheStep =
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
         THEN("The step has the fine step size and keeps every value") {
@@ -1364,20 +1278,20 @@ UNIT_TEST("A refinement and the erase back keep the solution") {
             solver.getTimeStepping().getTimeStepSizeOfLastStep(),
             coarseTimeStepSize / SubdivisionFactor
           );
-          VALIDATE_EQUALS(mismatchesAfterTheTimeStep, 0);
+          VALIDATE_EQUALS(numberOfMismatchesAfterTheStep, 0);
         }
 
         AND_WHEN("Every fine cell erases back") {
           regridWithLiveData(peano4::unittests::getErasureOfEveryCell(Depth), requests, solver);
-          const int cells = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
-          const int mismatchesAfterTheErase =
+          const int numberOfCells = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+          const int numberOfMismatchesAfterTheErase =
             peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity));
 
           THEN("The restriction returns the coarse profile within rounding and the coarse step size") {
             VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getTimeStepSize(), coarseTimeStepSize);
-            VALIDATE_EQUALS(mismatchesAfterTheErase, 0);
-            VALIDATE_EQUALS(cells, RegularCells);
-            VALIDATE_EQUALS(cellConnectivity.getMaximumLevel(), Depth);
+            VALIDATE_EQUALS(numberOfMismatchesAfterTheErase, 0);
+            VALIDATE_EQUALS(numberOfCells, NumberOfRegularCells);
+            VALIDATE_EQUALS(cellConnectivity.getMaxLevel(), Depth);
           }
         }
       }
@@ -1399,20 +1313,21 @@ UNIT_TEST("A linear time step reads every face flux across a level jump after th
     finishStep(solver);
     peano4::Spacetree::getInstance().markPersistentDataLive();
     regridWithLiveData({peano4::unittests::getRefinementOfCentreCell(Depth)}, requests, solver);
-    const int fineCells = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
-    // The transfers of a level jump assert finite values in an Asserts build and trap a value that is
-    // not a number in a build with floating-point exception traps.
+    const int numberOfFineCells =
+      peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
+    // Presets the face fluxes to a quiet NaN, because the transfers of a level jump assert finite values in an Asserts
+    // build and trap a value that is not a number in a build with floating-point exception traps.
     solver.presetFaceFluxes(std::numeric_limits<double>::quiet_NaN());
 
     WHEN("The solver performs one time step") {
       requests.clear(cellConnectivity.getNumberOfSlots());
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
-      const int mismatches = getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity);
+      const int numberOfMismatches = getNumberOfMismatchesAgainstTheProfile(solver, cellConnectivity);
 
       THEN("The grid has fine cells and every node keeps the profile") {
-        VALIDATE(fineCells > 0);
-        VALIDATE_EQUALS(mismatches, 0);
+        VALIDATE(numberOfFineCells > 0);
+        VALIDATE_EQUALS(numberOfMismatches, 0);
       }
     }
   }
@@ -1424,7 +1339,7 @@ UNIT_TEST("A point source on a face, a corner, the domain boundary or a level ju
     const auto& cellConnectivity = buildGridOnPointSourceDomain(Solver::PeriodicBoundaries);
 
     Solver solver;
-    solver.setLimits(getLimitsOfTheDomain(getWidthOfPointSourceDomain(0)));
+    solver.setLimits(getLimitsOfTheDomain(getSizeOfPointSourceDomain(0)));
     solver.allocate(cellConnectivity, RuntimeParameters{});
     const ReleaseOnReturn        release(solver);
     exahype2::RefinementRequests requests;
@@ -1433,7 +1348,8 @@ UNIT_TEST("A point source on a face, a corner, the domain boundary or a level ju
     finishStep(solver);
     peano4::Spacetree::getInstance().markPersistentDataLive();
     regridWithLiveData({peano4::unittests::getRefinementOfCentreCell(Depth)}, requests, solver);
-    const int fineCells = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
+    const int numberOfFineCells =
+      peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
 
     WHEN("The solver performs two time steps") {
       for (int step = 0; step < 2; step++) {
@@ -1448,7 +1364,7 @@ UNIT_TEST("A point source on a face, a corner, the domain boundary or a level ju
       }
 
       THEN("The integral of every unknown equals the elapsed time") {
-        VALIDATE(fineCells > 0);
+        VALIDATE(numberOfFineCells > 0);
         VALIDATE(elapsedTime > 0.0);
         for (int pointSource = 0; pointSource < Solver::NumberOfPointSources; pointSource++) {
           VALIDATE_NUMERICAL_EQUALS(integrals[pointSource], elapsedTime, pointSource);
@@ -1466,7 +1382,7 @@ UNIT_TEST("The cells at both ends of a periodic axis each inject half of a point
     const auto&   cellConnectivity      = buildGridOnPointSourceDomain(Solver::PeriodicBoundaries);
 
     Solver solver;
-    solver.setLimits(getLimitsOfTheDomain(getWidthOfPointSourceDomain(0)));
+    solver.setLimits(getLimitsOfTheDomain(getSizeOfPointSourceDomain(0)));
     solver.allocate(cellConnectivity, RuntimeParameters{});
     const ReleaseOnReturn        release(solver);
     exahype2::RefinementRequests requests;
@@ -1481,7 +1397,7 @@ UNIT_TEST("The cells at both ends of a periodic axis each inject half of a point
         finishStep(solver);
       }
       const double elapsedTime = solver.getTimeStepping().getTimeStamp();
-      const double firstFace   = getOffsetOfPointSourceDomain(0) + getWidthOfPointSourceDomain(0) / CellsPerAxis;
+      const double firstFace   = getOffsetOfPointSourceDomain(0) + getSizeOfPointSourceDomain(0) / CellsPerAxis;
       double       integrals[Solver::NumberOfPointSources];
       for (int pointSource = 0; pointSource < Solver::NumberOfPointSources; pointSource++) {
         integrals[pointSource] = getIntegralOfUnknown(solver, cellConnectivity, pointSource);
@@ -1558,41 +1474,42 @@ UNIT_TEST("Two coupled solvers split the cells, exchange their traces and advanc
     finishStep(left, right);
 
     WHEN("Both solvers perform three time steps and the left solver drives them") {
-      const int           leftCells = peano4::unittests::getGlobalSumOf(left.getNumberOfCells(cellConnectivity));
-      std::vector<int>    leftMismatchesOfStep;
-      std::vector<int>    rightMismatchesOfStep;
+      const int        numberOfLeftCells = peano4::unittests::getGlobalSumOf(left.getNumberOfCells(cellConnectivity));
+      std::vector<int> numberOfLeftMismatchesOfStep;
+      std::vector<int> numberOfRightMismatchesOfStep;
       std::vector<double> leftTimeStampOfStep;
       std::vector<double> rightTimeStampOfStep;
-      std::vector<int>    couplingMismatchesOfStep;
-      std::vector<int>    couplingFacesOfStep;
+      std::vector<int>    numberOfCouplingMismatchesOfStep;
+      std::vector<int>    numberOfCouplingFacesOfStep;
       for (int step = 0; step < 3; step++) {
         requests.clear(cellConnectivity.getNumberOfSlots());
         left.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         right.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(left, right);
-        leftMismatchesOfStep.push_back(
+        numberOfLeftMismatchesOfStep.push_back(
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(left, cellConnectivity))
         );
-        rightMismatchesOfStep.push_back(
+        numberOfRightMismatchesOfStep.push_back(
           peano4::unittests::getGlobalSumOf(getNumberOfMismatchesAgainstTheProfile(right, cellConnectivity))
         );
         leftTimeStampOfStep.push_back(left.getTimeStepping().getTimeStamp());
         rightTimeStampOfStep.push_back(right.getTimeStepping().getTimeStamp());
-        const auto [couplingFaces, mismatches] = getCouplingFaceMismatches(left, right, cellConnectivity);
-        couplingMismatchesOfStep.push_back(peano4::unittests::getGlobalSumOf(mismatches));
-        couplingFacesOfStep.push_back(peano4::unittests::getGlobalSumOf(couplingFaces));
+        const auto [numberOfCouplingFaces, numberOfMismatches] =
+          countCouplingFacesAndMismatches(left, right, cellConnectivity);
+        numberOfCouplingMismatchesOfStep.push_back(peano4::unittests::getGlobalSumOf(numberOfMismatches));
+        numberOfCouplingFacesOfStep.push_back(peano4::unittests::getGlobalSumOf(numberOfCouplingFaces));
       }
       const bool noRequestArises = requests.getRefinementRequests(cellConnectivity).empty();
 
       THEN("Both keep the profile at equal time stamps and the pools store the partner's half of every coupling face") {
-        VALIDATE_EQUALS(leftCells, RegularCells / CellsPerAxis);
-        for (std::size_t step = 0; step < leftMismatchesOfStep.size(); step++) {
-          VALIDATE_EQUALS(leftMismatchesOfStep[step], 0, step);
-          VALIDATE_EQUALS(rightMismatchesOfStep[step], 0, step);
+        VALIDATE_EQUALS(numberOfLeftCells, NumberOfRegularCells / CellsPerAxis);
+        for (std::size_t step = 0; step < numberOfLeftMismatchesOfStep.size(); step++) {
+          VALIDATE_EQUALS(numberOfLeftMismatchesOfStep[step], 0, step);
+          VALIDATE_EQUALS(numberOfRightMismatchesOfStep[step], 0, step);
           VALIDATE_NUMERICAL_EQUALS(leftTimeStampOfStep[step], static_cast<double>(step) * TimeStepFactor, step);
           VALIDATE_NUMERICAL_EQUALS(rightTimeStampOfStep[step], static_cast<double>(step) * TimeStepFactor, step);
-          VALIDATE_EQUALS(couplingMismatchesOfStep[step], 0, step);
-          VALIDATE_EQUALS(couplingFacesOfStep[step], peano4::power(CellsPerAxis, DIMENSIONS - 1), step);
+          VALIDATE_EQUALS(numberOfCouplingMismatchesOfStep[step], 0, step);
+          VALIDATE_EQUALS(numberOfCouplingFacesOfStep[step], peano4::power(CellsPerAxis, DIMENSIONS - 1), step);
         }
         VALIDATE(noRequestArises);
         VALIDATE_EQUALS(
@@ -1624,7 +1541,8 @@ UNIT_TEST("A coupled solver interpolates and restricts only the level jumps whos
     finishStep(left, right);
     peano4::Spacetree::getInstance().markPersistentDataLive();
     regridWithLiveData({peano4::unittests::getRefinementOfCentreCell(Depth)}, requests, left, right);
-    const int fineCells = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
+    const int numberOfFineCells =
+      peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
     left.writeFaceNumbersIntoFaces();
     right.writeFaceNumbersIntoFaces();
 
@@ -1633,18 +1551,19 @@ UNIT_TEST("A coupled solver interpolates and restricts only the level jumps whos
       left.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       right.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(left, right);
-      const int leftMismatches            = getNumberOfMismatchesAgainstTheProfile(left, cellConnectivity);
-      const int rightMismatches           = getNumberOfMismatchesAgainstTheProfile(right, cellConnectivity);
-      const auto [levelJumps, mismatches] = getLevelJumpMismatchesAgainstTheFaceNumbers(left, cellConnectivity);
-      const int globalLevelJumps          = peano4::unittests::getGlobalSumOf(levelJumps);
-      const int globalMismatches          = peano4::unittests::getGlobalSumOf(mismatches);
+      const int numberOfLeftMismatches  = getNumberOfMismatchesAgainstTheProfile(left, cellConnectivity);
+      const int numberOfRightMismatches = getNumberOfMismatchesAgainstTheProfile(right, cellConnectivity);
+      const auto [localNumberOfLevelJumps, localNumberOfMismatches] =
+        countLevelJumpsAndMismatchesAgainstTheFaceNumbers(left, cellConnectivity);
+      const int globalNumberOfLevelJumps = peano4::unittests::getGlobalSumOf(localNumberOfLevelJumps);
+      const int globalNumberOfMismatches = peano4::unittests::getGlobalSumOf(localNumberOfMismatches);
 
       THEN("Both keep the profile and the face pools of the left solver keep the face numbers at every level jump") {
-        VALIDATE(fineCells > 0);
-        VALIDATE_EQUALS(leftMismatches, 0);
-        VALIDATE_EQUALS(rightMismatches, 0);
-        VALIDATE(globalLevelJumps > 0);
-        VALIDATE_EQUALS(globalMismatches, 0);
+        VALIDATE(numberOfFineCells > 0);
+        VALIDATE_EQUALS(numberOfLeftMismatches, 0);
+        VALIDATE_EQUALS(numberOfRightMismatches, 0);
+        VALIDATE(globalNumberOfLevelJumps > 0);
+        VALIDATE_EQUALS(globalNumberOfMismatches, 0);
       }
     }
   }
@@ -1664,7 +1583,7 @@ UNIT_TEST("A plot of every face writes the traces of the solution into both halv
     solver.initialise(cellConnectivity, requests, RuntimeParameters{});
     finishStep(solver);
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "ADERDGSolverPlotTest").string() + "/";
+      (tarch::testing::getWritableTestDirectory() / "ADERDGSolverTestNodesAndFaces").string() + "/";
     std::filesystem::create_directories(outputDirectory + "volume/");
     std::filesystem::create_directories(outputDirectory + "face/");
 
@@ -1675,14 +1594,14 @@ UNIT_TEST("A plot of every face writes the traces of the solution into both halv
       if (rank.isGlobalMaster()) {
         std::filesystem::remove_all(outputDirectory);
       }
-      const auto [interiorFacesOfThisRank, mismatchesOfThisRank] =
-        getTraceMismatchesAgainstTheProfile(solver, cellConnectivity, false);
-      const int interiorFaces = peano4::unittests::getGlobalSumOf(interiorFacesOfThisRank);
-      const int mismatches    = peano4::unittests::getGlobalSumOf(mismatchesOfThisRank);
+      const auto [localNumberOfFaces, localNumberOfMismatches] =
+        countInteriorFacesAndMismatchesAgainstTheProfile(solver, cellConnectivity, false);
+      const int globalNumberOfFaces      = peano4::unittests::getGlobalSumOf(localNumberOfFaces);
+      const int globalNumberOfMismatches = peano4::unittests::getGlobalSumOf(localNumberOfMismatches);
 
       THEN("Both halves of every interior face store the profile, also across rank boundaries") {
-        VALIDATE_EQUALS(mismatches, 0);
-        VALIDATE(interiorFaces > 0);
+        VALIDATE_EQUALS(globalNumberOfMismatches, 0);
+        VALIDATE(globalNumberOfFaces > 0);
       }
     }
   }
@@ -1702,14 +1621,14 @@ UNIT_TEST("The projection onto a plane writes the traces of the solution into it
     WHEN("The initialisation of the solver projects its solution onto the interface plane") {
       solver.initialise(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
-      const auto [interfaceFacesOfThisRank, mismatchesOfThisRank] =
-        getTraceMismatchesAgainstTheProfile(solver, cellConnectivity, true);
-      const int interfaceFaces = peano4::unittests::getGlobalSumOf(interfaceFacesOfThisRank);
-      const int mismatches     = peano4::unittests::getGlobalSumOf(mismatchesOfThisRank);
+      const auto [localNumberOfFaces, localNumberOfMismatches] =
+        countInteriorFacesAndMismatchesAgainstTheProfile(solver, cellConnectivity, true);
+      const int globalNumberOfFaces      = peano4::unittests::getGlobalSumOf(localNumberOfFaces);
+      const int globalNumberOfMismatches = peano4::unittests::getGlobalSumOf(localNumberOfMismatches);
 
       THEN("Both halves of every face on the plane store the profile") {
-        VALIDATE_EQUALS(mismatches, 0);
-        VALIDATE(interfaceFaces > 0);
+        VALIDATE_EQUALS(globalNumberOfMismatches, 0);
+        VALIDATE(globalNumberOfFaces > 0);
       }
     }
   }
@@ -1719,9 +1638,9 @@ UNIT_TEST("The projection onto a plane writes both halves of the coarse faces of
   GIVEN("A fixed-rule solver that traces the faces of the lower boundary plane of the refined centre block") {
     const auto& cellConnectivity = buildGrid();
     peano4::unittests::refineGrid({peano4::unittests::getRefinementOfCentreCell(Depth)});
-    const int    refinedCellsPerAxis = peano4::unittests::getNumberOfCellsPerAxisRefinedAroundTheCentre();
+    const int    refinedCellsPerAxis = peano4::unittests::getRefinedCellsPerAxisAroundTheCentre();
     const int    firstRefinedCell    = CellsPerAxis / 2 - refinedCellsPerAxis / 2;
-    const double blockBoundary       = firstRefinedCell * CoarseWidth;
+    const double blockBoundary       = firstRefinedCell * CoarseCellSize;
 
     FaceTracingFixedRuleADERDGSolver solver(blockBoundary);
     solver.setLimits(getLimitsOfTheDomain());
@@ -1733,14 +1652,14 @@ UNIT_TEST("The projection onto a plane writes both halves of the coarse faces of
     WHEN("The initialisation of the solver projects its solution onto the plane") {
       solver.initialise(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
-      const auto [coarseFacesOfThisRank, mismatchesOfThisRank] =
-        getCoarseFaceMismatchesOnPlane(solver, cellConnectivity, blockBoundary);
-      const int coarseFaces = peano4::unittests::getGlobalSumOf(coarseFacesOfThisRank);
-      const int mismatches  = peano4::unittests::getGlobalSumOf(mismatchesOfThisRank);
+      const auto [localNumberOfFaces, localNumberOfMismatches] =
+        countCoarseFacesAndMismatchesOnPlane(solver, cellConnectivity, blockBoundary);
+      const int globalNumberOfFaces      = peano4::unittests::getGlobalSumOf(localNumberOfFaces);
+      const int globalNumberOfMismatches = peano4::unittests::getGlobalSumOf(localNumberOfMismatches);
 
       THEN("Both halves of every coarse face on the plane store the profile") {
-        VALIDATE_EQUALS(mismatches, 0);
-        VALIDATE(coarseFaces > 0);
+        VALIDATE_EQUALS(globalNumberOfMismatches, 0);
+        VALIDATE(globalNumberOfFaces > 0);
       }
     }
   }
@@ -1759,7 +1678,7 @@ UNIT_TEST("A release frees every pool that the allocation reserved") {
       const std::size_t bytesAfterTheAllocation = solver.getAllocatedBytes().getTotal();
       solver.release();
 
-      THEN("The pools occupy bytes between the allocation and the release only") {
+      THEN("The pools occupy bytes only between the allocation and the release") {
         VALIDATE_EQUALS(bytesBeforeTheAllocation, std::size_t{0});
         VALIDATE(bytesAfterTheAllocation > 0);
         VALIDATE_EQUALS(solver.getAllocatedBytes().getTotal(), std::size_t{0});

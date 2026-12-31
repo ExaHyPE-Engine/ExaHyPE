@@ -42,7 +42,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::selectPointSourc
     upper[axis] = getLatticePosition(cellCentre(axis) + 0.5 * cellSize(axis), domainOffset(axis), domainSize(axis));
   }
 
-  int count = 0;
+  int numberOfSelectedSources = 0;
   for (int pointSource = 0; pointSource < NumberOfPointSources; pointSource++) {
     const double* const location = pointSourceLocations + static_cast<std::ptrdiff_t>(pointSource) * DIMENSIONS;
     double              fraction = 1.0;
@@ -63,26 +63,20 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::selectPointSourc
         + (above > lower[axis] and above < upper[axis] ? 0.5 : 0.0);
     }
     if (fraction > 0.0) {
-      pointSourceIndices[count]   = pointSource;
-      pointSourceFractions[count] = fraction;
-      count++;
+      pointSourceIndices[numberOfSelectedSources]   = pointSource;
+      pointSourceFractions[numberOfSelectedSources] = fraction;
+      numberOfSelectedSources++;
     }
   }
-  return count;
+  return numberOfSelectedSources;
 }
 
-/**
- * Extrapolates the time averages of the state and, with WritesFaceFluxes, of the flux over the time
- * step to the faces of the cell on the threads of workers. scratch has the extent of Scratch and
- * stores the time-averaged state and spatial terms for the volume integral. A thread without a cell
- * only takes part in the barriers of the team.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
-  ComputePrecision* const NOALIAS              faceStates[peano4::FacesPerCell],
-  ComputePrecision* const NOALIAS              faceFluxes[peano4::FacesPerCell],
+  ComputePrecision* const NOALIAS              stateHalves[peano4::FacesPerCell],
+  ComputePrecision* const NOALIAS              fluxHalves[peano4::FacesPerCell],
   const StoragePrecision* NOALIAS const        cellState,
   ComputePrecision* NOALIAS const              scratch,
   [[maybe_unused]] const int* NOALIAS const    pointSourceIndices,
@@ -102,7 +96,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
 
   ASSERTION(timeStepSize >= 0.0, timeStepSize);
   ASSERTION(numberOfPointSources >= 0, numberOfPointSources);
-  ASSERTION(workers.thread >= 0 and workers.thread < workers.threads, workers.thread, workers.threads);
+  ASSERTION(workers.thread >= 0 and workers.thread < workers.threadsPerCell, workers.thread, workers.threadsPerCell);
 
   ComputePrecision* NOALIAS const state             = scratch + Scratch::StateOffset;
   ComputePrecision* NOALIAS const timeAveragedState = scratch + Scratch::TimeAveragedStateOffset;
@@ -137,20 +131,17 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
     seedTimeAveragedState(timeAveragedState, state, workers);
   }
 
-  // The coefficient of the ith Taylor term enters the time average with dt^i / (i + 1)!.
   auto timeAverageFactor = static_cast<ComputePrecision>(1.0);
 
-  // The flux of Derived writes every unknown of a node. The padding lanes of the flux stay zero
-  // through every pass.
+  // Clears the flux once, because the flux of the solver writes every unknown of a node and the padding lanes stay
+  // zero through every pass.
   if constexpr (EvaluateFlux) {
     if (workers.hasCell) {
       clearFluxes(flux, workers);
     }
   }
 
-  // The terms of Derived are linear in the state and the last pass evaluates the time-averaged flux
-  // from the time-averaged state. A barrier precedes every stage that reads the nodes of other
-  // threads.
+  // Evaluates the last pass on the time-averaged state, because the terms of the solver are linear in the state.
   for (int derivative = 0; derivative < NodesPerAxis; derivative++) {
     const bool                    isLastPass = derivative == NodesPerAxis - 1;
     const ComputePrecision* const values     = isLastPass ? timeAveragedState : state;
@@ -176,14 +167,14 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
             ComputePrecision,
             ComputePrecision,
             ComputePrecision
-          >(faceFluxes,
+          >(fluxHalves,
             flux,
             tables.leftFaceCoefficients,
             tables.rightFaceCoefficients,
             workers.thread,
-            workers.threads);
+            workers.threadsPerCell);
         }
-        // The derivative overwrites the flux that the extrapolation reads.
+        // Waits for the extrapolation, because the derivative overwrites the flux that it reads.
         exahype2::dg::ader::teamBarrier(workers);
       }
       if (workers.hasCell) {
@@ -192,7 +183,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
           tables.derivativeOperator,
           inverseCellSize,
           workers.thread,
-          workers.threads
+          workers.threadsPerCell
         );
       }
     }
@@ -259,19 +250,15 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::predict(
         addPointSourcesToTimeAveragedFlux(flux, pointSourceValues, tables.quadratureWeights, workers);
       }
     }
-    extrapolateToFaces(faceStates, faceFluxes, timeAveragedState, tables, workers);
+    extrapolateToFaces(stateHalves, fluxHalves, timeAveragedState, tables, workers);
   }
 }
 
-/**
- * Extrapolates the time-averaged state to the faces of the cell. With WritesFaceFluxes and without
- * a flux, the face fluxes become zero.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::extrapolateToFaces(
-  ComputePrecision* const NOALIAS        faceStates[peano4::FacesPerCell],
-  ComputePrecision* const NOALIAS        faceFluxes[peano4::FacesPerCell],
+  ComputePrecision* const NOALIAS        stateHalves[peano4::FacesPerCell],
+  ComputePrecision* const NOALIAS        fluxHalves[peano4::FacesPerCell],
   const ComputePrecision* NOALIAS const  timeAveragedState,
   const Tables&                          tables,
   const exahype2::dg::ader::TeamWorkers& workers
@@ -284,23 +271,21 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::extrapolateToFac
     ComputePrecision,
     ComputePrecision,
     ComputePrecision
-  >(faceStates,
+  >(stateHalves,
     timeAveragedState,
     tables.leftFaceCoefficients,
     tables.rightFaceCoefficients,
     workers.thread,
-    workers.threads);
+    workers.threadsPerCell);
   if constexpr (WritesFaceFluxes and not EvaluateFlux) {
-    constexpr int FluxValuesPerFace = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
-    for (int entry = workers.thread; entry < peano4::FacesPerCell * FluxValuesPerFace; entry += workers.threads) {
-      faceFluxes[entry / FluxValuesPerFace][entry % FluxValuesPerFace] = static_cast<ComputePrecision>(0);
+    constexpr int FluxValuesPerHalfFace = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
+    constexpr int NumberOfFluxValues    = peano4::FacesPerCell * FluxValuesPerHalfFace;
+    for (int entry = workers.thread; entry < NumberOfFluxValues; entry += workers.threadsPerCell) {
+      fluxHalves[entry / FluxValuesPerHalfFace][entry % FluxValuesPerHalfFace] = static_cast<ComputePrecision>(0);
     }
   }
 }
 
-/**
- * Copies the cell state into the zeroth Taylor coefficient and zeroes the padding lanes.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -309,7 +294,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::initialiseState(
   const StoragePrecision* NOALIAS const  cellState,
   const exahype2::dg::ader::TeamWorkers& workers
 ) {
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     ComputePrecision* NOALIAS const localState = state + cellNode * CellLayout::PaddedNumberOfData;
     for (int value = CellLayout::NumberOfData; value < CellLayout::PaddedNumberOfData; value++) {
       localState[value] = static_cast<ComputePrecision>(0);
@@ -346,10 +331,10 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
 
   ASSERTION(numberOfPointSources >= 0, numberOfPointSources);
 
-  for (int timeSample = 0; timeSample < NodesPerAxis; timeSample++) {
-    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
+    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
       for (int unknown = 0; unknown < ForceStride; unknown++) {
-        pointSourceValues[(timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride + unknown] =
+        pointSourceValues[(timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride + unknown] =
           static_cast<ComputePrecision>(0);
       }
     }
@@ -367,13 +352,13 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
     forceVector[unknown] = static_cast<ComputePrecision>(0);
   }
 
-  for (int timeSample = 0; timeSample < NodesPerAxis; timeSample++) {
-    const auto timePosition = static_cast<ComputePrecision>(
-      static_cast<TimePrecision>(timeStepSize) * static_cast<TimePrecision>(quadraturePoints[timeSample])
+  for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
+    const auto nodeTimeStamp = static_cast<ComputePrecision>(
+      static_cast<TimePrecision>(timeStepSize) * static_cast<TimePrecision>(quadraturePoints[timeNode])
       + static_cast<TimePrecision>(timeStamp)
     );
 
-    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
       const auto                    index     = peano4::dDelinearised(cellNode, NodesPerAxis);
       const ComputePrecision* const nodeState = state + cellNode * CellLayout::PaddedNumberOfData;
 
@@ -391,7 +376,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
         Derived::pointSource(
           nodeState,
           nodePosition,
-          static_cast<double>(timePosition),
+          static_cast<double>(nodeTimeStamp),
           timeStepSize,
           forceVector,
           pointSource,
@@ -408,7 +393,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
             offsetFromCentre = std::copysign(0.5, -offsetFromCentre);
           }
           basisValues[axis] =
-            exahype2::dg::getLagrangeBasisFunction1D<NodesPerAxis>(quadraturePoints, index(axis), offsetFromCentre);
+            exahype2::dg::getLagrangeBasisFunction<NodesPerAxis>(quadraturePoints, index(axis), offsetFromCentre);
         }
 #if DIMENSIONS == 2
         const double spread = basisValues[0] * basisValues[1];
@@ -423,7 +408,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
 
         SIMD(aligned(forceVector : PEANO_WITH_ALIGNMENT))
         for (int unknown = 0; unknown < ForceStride; unknown++) {
-          pointSourceValues[(timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride + unknown] +=
+          pointSourceValues[(timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride + unknown] +=
             update * forceVector[unknown];
         }
       }
@@ -432,8 +417,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
 }
 
 /**
- * Copies the zeroth Taylor coefficient into the time average. The zeroth coefficient enters the
- * time average with a factor of one.
+ * Copies the zeroth Taylor coefficient into the time average, because it enters the average with a factor of one.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -442,7 +426,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::seedTimeAveraged
   const ComputePrecision* NOALIAS const  state,
   const exahype2::dg::ader::TeamWorkers& workers
 ) {
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     for (int value = 0; value < CellLayout::PaddedNumberOfData; value++) {
       const int entry          = cellNode * CellLayout::PaddedNumberOfData + value;
       timeAveragedState[entry] = state[entry];
@@ -456,23 +440,18 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::clearFluxes(
   ComputePrecision* NOALIAS const        flux,
   const exahype2::dg::ader::TeamWorkers& workers
 ) {
-  constexpr int AxisStride = CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns;
+  constexpr int FluxValuesPerAxis = CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns;
 
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
       for (int unknown = 0; unknown < CellLayout::PaddedNumberOfUnknowns; unknown++) {
-        flux[axis * AxisStride + cellNode * CellLayout::PaddedNumberOfUnknowns + unknown] =
+        flux[axis * FluxValuesPerAxis + cellNode * CellLayout::PaddedNumberOfUnknowns + unknown] =
           static_cast<ComputePrecision>(0);
       }
     }
   }
 }
 
-/**
- * Writes the flux of Derived at every node into flux, one block per axis. Derived::flux() writes
- * every unknown of a node. The padding lanes keep their values. The coefficients stay at the cell
- * centre and the start of the time step.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluateFlux(
@@ -485,10 +464,10 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluateFlux(
   const typename Derived::RuntimeParameters&   parameters,
   const exahype2::dg::ader::TeamWorkers&       workers
 ) {
-  constexpr int FluxStride = CellLayout::PaddedNumberOfUnknowns;
-  constexpr int AxisStride = CellLayout::NodesPerCell * FluxStride;
+  constexpr int FluxStride        = CellLayout::PaddedNumberOfUnknowns;
+  constexpr int FluxValuesPerAxis = CellLayout::NodesPerCell * FluxStride;
 
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     UNROLL(DIMENSIONS)
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       Derived::flux(
@@ -498,17 +477,13 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluateFlux(
         timeStamp,
         timeStepSize,
         axis,
-        flux + cellNode * FluxStride + axis * AxisStride,
+        flux + cellNode * FluxStride + axis * FluxValuesPerAxis,
         parameters
       );
     }
   }
 }
 
-/**
- * Adds the nonconservative product of Derived to the flux of every axis. Every thread differentiates
- * whole lines of nodes into the gradient buffer of its own line.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservativeProduct(
@@ -523,10 +498,10 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
   const typename Derived::RuntimeParameters&             parameters,
   const exahype2::dg::ader::TeamWorkers&                 workers
 ) {
-  constexpr int NodesPerAxis = CellLayout::NodesPerAxis;
-  constexpr int StateStride  = CellLayout::PaddedNumberOfData;
-  constexpr int FluxStride   = CellLayout::PaddedNumberOfUnknowns;
-  constexpr int AxisStride   = CellLayout::NodesPerCell * FluxStride;
+  constexpr int NodesPerAxis      = CellLayout::NodesPerAxis;
+  constexpr int StateStride       = CellLayout::PaddedNumberOfData;
+  constexpr int FluxStride        = CellLayout::PaddedNumberOfUnknowns;
+  constexpr int FluxValuesPerAxis = CellLayout::NodesPerCell * FluxStride;
 
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     ASSERTION(cellSize(axis) > 0.0, cellSize, axis);
@@ -536,9 +511,9 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
   const auto       derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator);
   ComputePrecision productValues[FluxStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
 
-  const auto addProductOfLine = [&](const int firstNode, const int nodeStrideAlongAxis, const int axis) {
+  const auto addProductOfLine = [&](const int firstNode, const int nodeStride, const int axis) {
     for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
-      const int cellNode = firstNode + lineNode * nodeStrideAlongAxis;
+      const int cellNode = firstNode + lineNode * nodeStride;
       for (int unknown = 0; unknown < FluxStride; unknown++) {
         productValues[unknown] = static_cast<ComputePrecision>(0);
       }
@@ -555,12 +530,12 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
       );
       SIMD(aligned(productValues : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < FluxStride; unknown++) {
-        flux[cellNode * FluxStride + unknown + axis * AxisStride] += productValues[unknown];
+        flux[cellNode * FluxStride + unknown + axis * FluxValuesPerAxis] += productValues[unknown];
       }
     }
   };
 
-  for (int item = workers.thread; item < DIMENSIONS * CellLayout::NodesPerFace; item += workers.threads) {
+  for (int item = workers.thread; item < DIMENSIONS * CellLayout::NodesPerFace; item += workers.threadsPerCell) {
     const int axis       = item / CellLayout::NodesPerFace;
     const int firstNode  = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, item % CellLayout::NodesPerFace);
     const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis);
@@ -576,9 +551,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addNonconservati
   }
 }
 
-/**
- * Multiplies the flux of every node and axis by the material parameter matrix of Derived.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::applyMaterialParameterMatrix(
@@ -591,9 +563,9 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::applyMaterialPar
   const typename Derived::RuntimeParameters&   parameters,
   const exahype2::dg::ader::TeamWorkers&       workers
 ) {
-  constexpr int AxisStride = CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns;
+  constexpr int FluxValuesPerAxis = CellLayout::NodesPerCell * CellLayout::PaddedNumberOfUnknowns;
 
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     UNROLL(DIMENSIONS)
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       Derived::multiplyMaterialParameterMatrix(
@@ -603,17 +575,13 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::applyMaterialPar
         timeStamp,
         timeStepSize,
         axis,
-        flux + cellNode * CellLayout::PaddedNumberOfUnknowns + axis * AxisStride,
+        flux + cellNode * CellLayout::PaddedNumberOfUnknowns + axis * FluxValuesPerAxis,
         parameters
       );
     }
   }
 }
 
-/**
- * Overwrites the unknowns of every node with the source of Derived, the first part of the next
- * Taylor coefficient.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::overwriteStateWithLinearSource(
@@ -627,7 +595,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::overwriteStateWi
 ) {
   ComputePrecision sourceValues[CellLayout::PaddedNumberOfUnknowns] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
 
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     for (int unknown = 0; unknown < CellLayout::PaddedNumberOfUnknowns; unknown++) {
       sourceValues[unknown] = static_cast<ComputePrecision>(0);
     }
@@ -646,11 +614,6 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::overwriteStateWi
   }
 }
 
-/**
- * Adds the negative flux divergence to the source in state, or overwrites state with it without a
- * source term. The result is the next Taylor coefficient. The auxiliary variables and the padding
- * of state keep their values.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeDerivative(
@@ -658,21 +621,21 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addFluxesToTimeD
   const ComputePrecision* NOALIAS const  flux,
   const exahype2::dg::ader::TeamWorkers& workers
 ) {
-  constexpr int FluxStride = CellLayout::PaddedNumberOfUnknowns;
-  constexpr int AxisStride = CellLayout::NodesPerCell * FluxStride;
+  constexpr int FluxStride        = CellLayout::PaddedNumberOfUnknowns;
+  constexpr int FluxValuesPerAxis = CellLayout::NodesPerCell * FluxStride;
 
-  // The select takes the computed derivative. A select between two loaded values becomes a gather
-  // of the selected addresses.
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  // Selects the computed derivative per lane, because a select between two loaded values becomes a gather of the
+  // selected addresses.
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     SIMD()
     for (int lane = 0; lane < FluxStride; lane++) {
       const int              fluxEntry  = cellNode * FluxStride + lane;
       const int              entry      = cellNode * CellLayout::PaddedNumberOfData + lane;
-      const ComputePrecision derivative = DIMENSIONS == 2 ? -(flux[fluxEntry] + flux[fluxEntry + AxisStride])
+      const ComputePrecision derivative = DIMENSIONS == 2 ? -(flux[fluxEntry] + flux[fluxEntry + FluxValuesPerAxis])
                                                           : -tarch::la::sumInOrderOfValue(
                                                               flux[fluxEntry],
-                                                              flux[fluxEntry + AxisStride],
-                                                              flux[fluxEntry + 2 * AxisStride]
+                                                              flux[fluxEntry + FluxValuesPerAxis],
+                                                              flux[fluxEntry + 2 * FluxValuesPerAxis]
                                                             );
       const ComputePrecision update     = EvaluateSource ? state[entry] + derivative : derivative;
       state[entry]                      = lane < CellLayout::NumberOfUnknowns ? update : state[entry];
@@ -727,24 +690,20 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourceDe
   }
 
   for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
-    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
-      const int sample = (timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride;
+    for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
+      const int sourceOffset = (timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride;
       SIMD()
       for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
         const int entry = cellNode * CellLayout::PaddedNumberOfData + unknown;
         state[entry]    = static_cast<ComputePrecision>(
           static_cast<TimePrecision>(state[entry])
-          + basisDerivativesAtStart[timeNode] * static_cast<TimePrecision>(pointSourceValues[sample + unknown])
+          + basisDerivativesAtStart[timeNode] * static_cast<TimePrecision>(pointSourceValues[sourceOffset + unknown])
         );
       }
     }
   }
 }
 
-/**
- * Adds timeAverageFactor times the unknowns of the current Taylor coefficient to the time-averaged
- * state. The auxiliary variables keep their seed values.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::accumulateTimeAveragedState(
@@ -753,7 +712,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::accumulateTimeAv
   const ComputePrecision                 timeAverageFactor,
   const exahype2::dg::ader::TeamWorkers& workers
 ) {
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     SIMD()
     for (int unknown = 0; unknown < CellLayout::NumberOfUnknowns; unknown++) {
       const int entry = cellNode * CellLayout::PaddedNumberOfData + unknown;
@@ -774,30 +733,30 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::addPointSourcesT
   const ComputePrecision* NOALIAS const  quadratureWeights,
   const exahype2::dg::ader::TeamWorkers& workers
 ) {
-  constexpr int ForceStride = CellLayout::PaddedNumberOfUnknowns;
-  constexpr int AxisStride  = CellLayout::NodesPerCell * ForceStride;
+  constexpr int ForceStride       = CellLayout::PaddedNumberOfUnknowns;
+  constexpr int FluxValuesPerAxis = CellLayout::NodesPerCell * ForceStride;
 
   ComputePrecision timeAverage[ForceStride] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
 
-  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threads) {
+  for (int cellNode = workers.thread; cellNode < CellLayout::NodesPerCell; cellNode += workers.threadsPerCell) {
     for (int unknown = 0; unknown < ForceStride; unknown++) {
       timeAverage[unknown] = static_cast<ComputePrecision>(0);
     }
-    for (int timeSample = 0; timeSample < CellLayout::NodesPerAxis; timeSample++) {
-      const ComputePrecision weight = quadratureWeights[timeSample] / static_cast<ComputePrecision>(DIMENSIONS);
-      const int              sample = (timeSample * CellLayout::NodesPerCell + cellNode) * ForceStride;
+    for (int timeNode = 0; timeNode < CellLayout::NodesPerAxis; timeNode++) {
+      const ComputePrecision weight       = quadratureWeights[timeNode] / static_cast<ComputePrecision>(DIMENSIONS);
+      const int              sourceOffset = (timeNode * CellLayout::NodesPerCell + cellNode) * ForceStride;
       SIMD(aligned(timeAverage : PEANO_WITH_ALIGNMENT))
       for (int unknown = 0; unknown < ForceStride; unknown++) {
-        timeAverage[unknown] += weight * pointSourceValues[sample + unknown];
+        timeAverage[unknown] += weight * pointSourceValues[sourceOffset + unknown];
       }
     }
     SIMD(aligned(timeAverage : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < ForceStride; unknown++) {
       const int entry = cellNode * ForceStride + unknown;
       timeAveragedFlux[entry] -= timeAverage[unknown];
-      timeAveragedFlux[entry + AxisStride] -= timeAverage[unknown];
+      timeAveragedFlux[entry + FluxValuesPerAxis] -= timeAverage[unknown];
       if constexpr (DIMENSIONS == 3) {
-        timeAveragedFlux[entry + 2 * AxisStride] -= timeAverage[unknown];
+        timeAveragedFlux[entry + 2 * FluxValuesPerAxis] -= timeAverage[unknown];
       }
     }
   }

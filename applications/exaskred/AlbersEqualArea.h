@@ -11,7 +11,7 @@ namespace applications::exahype2::exaskred::projection {
 
 TARGET_DECLARE
 /**
- * Maps geographic coordinates on an ellipsoid to the metric coordinates of the mesh and back with
+ * Maps geographic coordinates on an ellipsoid to the metric coordinates of the grid and back with
  * the Albers equal-area conic projection.
  */
 struct applications::exahype2::exaskred::projection::AlbersEqualArea final {
@@ -35,10 +35,10 @@ struct applications::exahype2::exaskred::projection::AlbersEqualArea final {
   ) const;
 
 private:
-  static constexpr double DegreesToRadians   = std::numbers::pi_v<double> / 180.0;
-  static constexpr double RadiansToDegrees   = 180.0 / std::numbers::pi_v<double>;
-  static constexpr double LatitudeTolerance  = 1e-12;
-  static constexpr int    LatitudeIterations = 10;
+  static constexpr double DegreesToRadians              = std::numbers::pi_v<double> / 180.0;
+  static constexpr double RadiansToDegrees              = 180.0 / std::numbers::pi_v<double>;
+  static constexpr double LatitudeTolerance             = 1e-12;
+  static constexpr int    MaxNumberOfLatitudeIterations = 10;
 
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getParallelRadius(
     double latitude,

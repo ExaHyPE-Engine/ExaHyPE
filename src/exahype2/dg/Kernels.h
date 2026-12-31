@@ -14,31 +14,29 @@
 
 /**
  * @file
- * The kernels of the discontinuous Galerkin solver families for the generated solver class
- * Derived. A face stores one state half and one flux half per side, the lower side first. The cell
- * on each side writes its own half.
+ * Defines the kernels that the ADER-DG and the Runge-Kutta DG solvers both use.
  */
 TARGET_DECLARE
 namespace exahype2::dg {
   struct MaxEigenvalueStatistics;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getOwnHalf(int faceNumber);
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getOwnHalf(int faceNumber);
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getCorrectionHalf(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getCorrectionHalf(
     const peano4::CellConnectivity& cellConnectivity,
     int                             face,
     int                             faceNumber
   );
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getBoundaryFaceNumber(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getBoundaryFaceNumber(
     const peano4::CellConnectivity& cellConnectivity,
     int                             face
   );
 
   template <typename Derived, typename StoragePrecision, typename QuadraturePrecision>
   INLINE_METHOD void initialiseNodes(
-    const tarch::la::Vector<DIMENSIONS, double>& centre,
-    const tarch::la::Vector<DIMENSIONS, double>& width,
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     const QuadraturePrecision*                   quadraturePoints,
     const QuadraturePrecision*                   quadratureWeights,
     StoragePrecision*                            nodes,
@@ -47,7 +45,7 @@ namespace exahype2::dg {
 
   template <typename Derived, typename CellPrecision, typename FacePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD void extrapolateStateToFaces(
-    FacePrecision* const NOALIAS faceStates[peano4::FacesPerCell],
+    FacePrecision* const NOALIAS stateHalves[peano4::FacesPerCell],
     const CellPrecision* NOALIAS cellState,
     const FacePrecision* NOALIAS leftFaceCoefficients,
     const FacePrecision* NOALIAS rightFaceCoefficients
@@ -57,7 +55,7 @@ namespace exahype2::dg {
   INLINE_METHOD GPU_CALLABLE_METHOD void evaluateNodalFluxes(
     ComputePrecision* NOALIAS                    nodalFluxes,
     const ComputePrecision* NOALIAS              cellState,
-    const ComputePrecision* NOALIAS              quadratureNodes,
+    const ComputePrecision* NOALIAS              quadraturePoints,
     const ComputePrecision* NOALIAS              derivativeOperator,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -68,7 +66,7 @@ namespace exahype2::dg {
 
   template <typename Derived, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD void extrapolateFluxToFaces(
-    ComputePrecision* const NOALIAS faceFluxes[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS fluxHalves[peano4::FacesPerCell],
     const ComputePrecision* NOALIAS nodalFluxes,
     const ComputePrecision* NOALIAS leftFaceCoefficients,
     const ComputePrecision* NOALIAS rightFaceCoefficients
@@ -89,7 +87,7 @@ namespace exahype2::dg {
   template <typename Derived, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD void applyBoundaryConditions(
     ComputePrecision* NOALIAS                    faceState,
-    const ComputePrecision* NOALIAS              quadratureNodes,
+    const ComputePrecision* NOALIAS              quadraturePoints,
     const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
@@ -99,16 +97,16 @@ namespace exahype2::dg {
 
   template <typename Derived, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD void evaluateFluxOnFace(
-    ComputePrecision* NOALIAS                    faceFlux,
+    ComputePrecision* NOALIAS                    fluxHalf,
     const ComputePrecision* NOALIAS              leftState,
     const ComputePrecision* NOALIAS              rightState,
     int                                          side,
-    const ComputePrecision* NOALIAS              quadratureNodes,
+    const ComputePrecision* NOALIAS              quadraturePoints,
     const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     const typename Derived::RuntimeParameters&   parameters
   );
 
@@ -123,7 +121,7 @@ namespace exahype2::dg {
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     const typename Derived::RuntimeParameters&   parameters
   );
 
@@ -138,7 +136,7 @@ namespace exahype2::dg {
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     const typename Derived::RuntimeParameters&   parameters
   );
 
@@ -167,7 +165,7 @@ namespace exahype2::dg {
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     const typename Derived::RuntimeParameters&   parameters
   );
 
@@ -183,7 +181,7 @@ namespace exahype2::dg {
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     const typename Derived::RuntimeParameters&   parameters
   );
 
@@ -198,7 +196,7 @@ namespace exahype2::dg {
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     bool                                         isBoundary,
     int                                          faceNumber,
     const typename Derived::RuntimeParameters&   parameters
@@ -214,7 +212,7 @@ namespace exahype2::dg {
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     int                                          boundaryFaceNumber,
     const typename Derived::RuntimeParameters&   parameters
   );
@@ -241,22 +239,22 @@ namespace exahype2::dg {
   INLINE_METHOD GPU_CALLABLE_METHOD void addFaceIntegral(
     StoragePrecision* NOALIAS       nodeUpdate,
     int                             cellNode,
-    const ComputePrecision* NOALIAS faceFlux,
+    const ComputePrecision* NOALIAS fluxHalf,
     const ComputePrecision* NOALIAS faceQuadratureWeights,
     const ComputePrecision* NOALIAS inverseCellQuadratureWeights,
     const ComputePrecision* NOALIAS leftFaceCoefficients,
     const ComputePrecision* NOALIAS rightFaceCoefficients,
-    int                             direction,
+    int                             normal,
     int                             orientation,
     double                          inverseCellSizeAlongNormal,
     double                          timeStepSize
   );
 
-  template <typename Derived, int NumberOfValuesPerNode, typename StoragePrecision, typename ComputePrecision>
+  template <typename Derived, int ValuesPerNode, typename StoragePrecision, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD void addFaceIntegralsOfNode(
     StoragePrecision* NOALIAS       cellValues,
     int                             node,
-    const ComputePrecision* const   faceFluxes[peano4::FacesPerCell],
+    const ComputePrecision* const   fluxHalves[peano4::FacesPerCell],
     const ComputePrecision* NOALIAS faceQuadratureWeights,
     const ComputePrecision* NOALIAS inverseCellQuadratureWeights,
     const ComputePrecision* NOALIAS leftFaceCoefficients,
@@ -265,10 +263,10 @@ namespace exahype2::dg {
     double                          timeStepSize
   );
 
-  template <typename Derived, int NumberOfValuesPerNode, typename StoragePrecision, typename ComputePrecision>
+  template <typename Derived, int ValuesPerNode, typename StoragePrecision, typename ComputePrecision>
   INLINE_METHOD GPU_CALLABLE_METHOD void addFaceIntegrals(
     StoragePrecision* NOALIAS                    cellValues,
-    const ComputePrecision* const                faceFluxes[peano4::FacesPerCell],
+    const ComputePrecision* const                fluxHalves[peano4::FacesPerCell],
     const ComputePrecision* NOALIAS              faceQuadratureWeights,
     const ComputePrecision* NOALIAS              inverseCellQuadratureWeights,
     const ComputePrecision* NOALIAS              leftFaceCoefficients,
@@ -281,7 +279,7 @@ namespace exahype2::dg {
   INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics getMaxEigenvaluesOfNode(
     int                                          cellNode,
     const Precision* NOALIAS                     cellState,
-    const Precision* NOALIAS                     quadratureNodes,
+    const Precision* NOALIAS                     quadraturePoints,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
@@ -292,7 +290,7 @@ namespace exahype2::dg {
   template <typename Derived, typename Precision>
   INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics reduceMaxEigenvalues(
     const Precision* NOALIAS                     cellState,
-    const Precision* NOALIAS                     quadratureNodes,
+    const Precision* NOALIAS                     quadraturePoints,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
@@ -304,8 +302,8 @@ namespace exahype2::dg {
   [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics finishCell(
     StoragePrecision*                            updated,
     const StoragePrecision*                      quadraturePoints,
-    const tarch::la::Vector<DIMENSIONS, double>& centre,
-    const tarch::la::Vector<DIMENSIONS, double>& width,
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters
@@ -324,18 +322,14 @@ namespace exahype2::dg {
   struct CopyPartnerFaceHalves;
 } // namespace exahype2::dg
 
-/**
- * The largest wave speed and the largest sum over the axes of the wave speed divided by the cell
- * extent. combine() keeps a wave speed that is negative or not finite.
- */
 struct exahype2::dg::MaxEigenvalueStatistics final {
   using ValueType = exahype2::dg::MaxEigenvalueStatistics;
 
   double maxPhysicalEigenvalue{0.0};
   double maxScaledEigenvalue{0.0};
 
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD ValueType identity();
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD ValueType combine(ValueType left, ValueType right);
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD constexpr ValueType identity();
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD constexpr ValueType combine(ValueType left, ValueType right);
 
   template <int Dimensions, typename EigenvalueEvaluator>
   INLINE_METHOD GPU_CALLABLE_METHOD void accumulate(
@@ -344,9 +338,6 @@ struct exahype2::dg::MaxEigenvalueStatistics final {
   );
 };
 
-/**
- * Writes the solution of every listed cell into the own state half of each of its faces.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::ProjectSolutionOntoFaces final {
   static constexpr int NodesPerAxis = Derived::DGOrder + 1;
@@ -365,10 +356,6 @@ struct exahype2::dg::ProjectSolutionOntoFaces final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Writes the solution of every listed cell that touches the plane at position into the own state
- * halves of its two faces along normal.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::ProjectSolutionOntoPlane final {
   static constexpr int NodesPerAxis = Derived::DGOrder + 1;
@@ -389,10 +376,6 @@ struct exahype2::dg::ProjectSolutionOntoPlane final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Interpolates the coarse-side state half of the coarse face into the same half of every fine
- * face of a level jump.
- */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::InterpolateFaceStateHalves final {
   static constexpr int NodesPerAxis = Derived::DGOrder + 1;
@@ -401,15 +384,11 @@ struct exahype2::dg::InterpolateFaceStateHalves final {
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
   typename StatePool::View faceStates{};
-  const double*            prolongationMatrix{nullptr};
+  const double*            interpolationMatrix{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Interpolates the coarse-side state and flux halves of the coarse face into the same halves of
- * every fine face of a level jump.
- */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::InterpolateFaceHalves final {
   static constexpr int NodesPerAxis     = Derived::DGOrder + 1;
@@ -421,15 +400,11 @@ struct exahype2::dg::InterpolateFaceHalves final {
 
   typename StatePool::View faceStates{};
   typename FluxPool::View  faceFluxes{};
-  const double*            prolongationMatrix{nullptr};
+  const double*            interpolationMatrix{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Writes the boundary state of the inner half of every listed boundary face at timeStamp into
- * its outer half. Every other listed face stays as it is.
- */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::ApplyBoundaryConditions final {
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
@@ -444,10 +419,6 @@ struct exahype2::dg::ApplyBoundaryConditions final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Solves the Riemann problem of every listed face. On a boundary face, the boundary conditions
- * first overwrite the outer state half.
- */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::SolveRiemannProblems final {
   using StatePool = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
@@ -466,11 +437,6 @@ struct exahype2::dg::SolveRiemannProblems final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Restricts the fluxes of the fine faces of a level jump into the fine-side flux half of the
- * coarse face. A hanging fine face contributes its coarse-side half, every other fine face the
- * restricted flux in its fine-side half.
- */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::RestrictFluxHalves final {
   static constexpr int NodesPerAxis     = Derived::DGOrder + 1;
@@ -485,10 +451,6 @@ struct exahype2::dg::RestrictFluxHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Restricts the fine-side state halves of the fine faces of a level jump into the fine-side half
- * of the coarse face.
- */
 template <typename Derived, typename ComputePrecision>
 struct exahype2::dg::RestrictStateHalves final {
   static constexpr int NodesPerAxis = Derived::DGOrder + 1;
@@ -502,9 +464,6 @@ struct exahype2::dg::RestrictStateHalves final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Calls operation for a level jump whose coarse face lies on the plane at position along normal.
- */
 template <typename Operation>
 struct exahype2::dg::ForLevelJumpOnPlane final {
   peano4::CellConnectivity cellConnectivity{};
@@ -515,9 +474,6 @@ struct exahype2::dg::ForLevelJumpOnPlane final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const peano4::LevelJump& levelJump) const;
 };
 
-/**
- * Calls operation for a level jump whose coarse face ownsCoarseSideOfFace marks.
- */
 template <typename Operation>
 struct exahype2::dg::ForOwnedLevelJump final {
   tarch::Span<const char> ownsCoarseSideOfFace{};
@@ -543,9 +499,6 @@ struct exahype2::dg::MeasureNodeEigenvalues final {
   ) const;
 };
 
-/**
- * Writes the error norms of every listed cell into errorsPerCell, indexed by its position in cells.
- */
 template <typename Derived, typename StoragePrecision>
 struct exahype2::dg::MeasureNodeErrors final {
   static constexpr int NodesPerAxis               = Derived::DGOrder + 1;
@@ -569,23 +522,18 @@ struct exahype2::dg::MeasureNodeErrors final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Fills cells of the new grid from source, the pool of the old grid, during a regrid.
- * prepareInterpolation() and prepareRestriction() write the references and the bounds of a cell
- * with one work item per value. Every work item of a fill writes one node of a cell.
- */
 template <typename Derived, typename StoragePrecision>
 struct exahype2::dg::CellTransfer final {
   static constexpr int NodesPerAxis             = Derived::DGOrder + 1;
   static constexpr int NumberOfData             = Derived::NumberOfUnknowns + Derived::NumberOfAuxiliaryVariables;
   static constexpr int WorkItemsPerChunk        = exahype2::dg::getNodesPerCell(NodesPerAxis);
-  static constexpr int PreparedValuesPerChunk   = exahype2::dg::ReferencesAndBoundsEntries<NumberOfData>;
+  static constexpr int PreparedValuesPerChunk   = exahype2::dg::ReferenceAndBoundValuesPerCell<NumberOfData>;
   static constexpr int PreparationItemsPerChunk = NumberOfData;
 
   using CellPool = tarch::accelerator::ChunkedMemoryPool<StoragePrecision>;
 
   typename CellPool::ConstView source{};
-  const double*                prolongationMatrix{nullptr};
+  const double*                interpolationMatrix{nullptr};
   const double*                restrictionMatrix{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void prepareInterpolation(int parentSlot, double* prepared, int itemOfChunk) const;
@@ -614,11 +562,6 @@ struct exahype2::dg::CellTransfer final {
   ) const;
 };
 
-/**
- * Copies the partner's state and flux halves of every coupling face into the same halves of this
- * solver, projected onto its face nodes. couplingFaces stores two entries per face: The face and
- * the side of this solver's cell.
- */
 template <typename Derived, typename PartnerDerived, typename PartnerPrecision, typename ComputePrecision>
 struct exahype2::dg::CopyPartnerFaceHalves final {
   static constexpr int PartnerNodesPerAxis = PartnerDerived::DGOrder + 1;
@@ -632,10 +575,10 @@ struct exahype2::dg::CopyPartnerFaceHalves final {
   using FluxPool         = tarch::accelerator::ChunkedMemoryPool<ComputePrecision>;
 
   const int*                           couplingFaces{nullptr};
-  typename PartnerStatePool::ConstView partnerStates{};
-  typename PartnerFluxPool::ConstView  partnerFluxes{};
-  typename StatePool::View             states{};
-  typename FluxPool::View              fluxes{};
+  typename PartnerStatePool::ConstView partnerFaceStates{};
+  typename PartnerFluxPool::ConstView  partnerFaceFluxes{};
+  typename StatePool::View             faceStates{};
+  typename FluxPool::View              faceFluxes{};
   const ComputePrecision*              matrix{nullptr};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;

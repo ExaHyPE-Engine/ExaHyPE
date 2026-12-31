@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -28,33 +27,33 @@ VULTURE_DIAGNOSTIC = re.compile(
 def confidence(value: str) -> int:
     number = int(value)
     if not 0 <= number <= 100:
-        raise argparse.ArgumentTypeError("The confidence is a percentage")
+        raise argparse.ArgumentTypeError(
+            f"Terminated because the value is {number}. Pass a percentage from 0 to 100"
+        )
     return number
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Reports unused functions, classes, variables, imports and unreachable code in "
-        "every Python file of the repository with vulture"
+        description="Reports unused functions, classes, variables, imports and unreachable code in every Python file of the repository with vulture"
     )
     add_common_arguments(parser)
     parser.add_argument(
         "--min-confidence",
         type=confidence,
         default=DEFAULT_CONFIDENCE,
-        help=f"Smallest confidence in percent a reported finding has (default: {DEFAULT_CONFIDENCE})",
+        help=f"Minimum confidence in percent a reported finding has (default: {DEFAULT_CONFIDENCE})",
     )
     return parser
 
 
 def vulture_command(
-    executable: str, minimum_confidence: int, files: list[str]
+    executable: str, min_confidence: int, files: list[str]
 ) -> list[str]:
-    return [executable, "--min-confidence", str(minimum_confidence), *files]
+    return [executable, "--min-confidence", str(min_confidence), *files]
 
 
 def vulture_findings(output: str) -> list[Finding]:
-    """Returns the unused code vulture reports, one finding per line of its output."""
     return [
         Finding(
             os.path.abspath(match.group("path")),

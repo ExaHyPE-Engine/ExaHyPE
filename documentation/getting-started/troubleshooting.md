@@ -119,7 +119,7 @@ cmake --build . --target ExaHyPEAsserts2D --parallel 8
 **A rank starts fewer threads than `OMP_NUM_THREADS`.**
 
 Open MPI binds every rank to a few cores by default, and you then get only one thread per core. Switch
-the binding off and check the thread count in the line `OpenMP` at the start of the output:
+the binding off and check the number of threads in the line `OpenMP` at the start of the output:
 
 ```bash
 OMP_NUM_THREADS=4 mpirun --bind-to none -np 2 ./ExaHyPE

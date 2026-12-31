@@ -10,9 +10,7 @@ from equations import Euler
 
 
 class EulerGaussianBell(Scenario):
-    """
-    Scenario reproduced from Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 44)
-    """
+    """Reproduces the Gaussian bell of Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 44)."""
 
     _offset = -0.5
     _domain_size = 1.0
@@ -25,38 +23,26 @@ class EulerGaussianBell(Scenario):
 
     def initial_conditions(self):
         return """
-  Q[Shortcuts::rho] = 0.02*(1+std::exp(-0.5*tarch::la::norm2(x)*tarch::la::norm2(x)/0.01));
-
-  Q[Shortcuts::v+0] = Q[Shortcuts::rho];
-  Q[Shortcuts::v+1] = Q[Shortcuts::rho];
-
-  constexpr auto gamma = 1.4;
-  constexpr auto p = 1;
-
-  //Should lead to a constant p over the domain given the initial conditions
-  Q[Shortcuts::E] = p/(gamma-1) + 0.5*(Q[Shortcuts::v+0]*Q[Shortcuts::v+0]+Q[Shortcuts::v+1]*Q[Shortcuts::v+1]) / Q[Shortcuts::rho];
-"""
+  const double t = 0;
+  auto* const solution = Q;
+""" + self.analytical_solution()
 
     def analytical_solution(self):
         return """
-  /*
-    The initial condition is transported without deformation in a periodic
-    domain [-.5, +.5], i.e. the value at a given point is the value at the
-    position x - v*t but accounting for periodicity.
-    Therefore we find the point x - v*t, and then shift this by instances
-    of 1.0 until we find the point within the domain.
-  */
-  tarch::la::Vector<DIMENSIONS,double> pos = { (x[0] - t) + (int)(t + .5 - x[0]),
-                                               (x[1] - t) + (int)(t + .5 - x[1]) };
+  // Moves the upstream position back into the periodic domain, because the bell travels through it without deformation.
+  const tarch::la::Vector<DIMENSIONS, double> position = {
+    (x[0] - t) + static_cast<int>(t + .5 - x[0]),
+    (x[1] - t) + static_cast<int>(t + .5 - x[1])
+  };
 
-  solution[Shortcuts::rho] = 0.02*(1+std::exp(-0.5*tarch::la::norm2(pos)*tarch::la::norm2(pos)/0.01));
+  solution[Shortcuts::rho] = 0.02*(1+std::exp(-0.5*tarch::la::norm2(position)*tarch::la::norm2(position)/0.01));
 
   solution[Shortcuts::v+0] = solution[Shortcuts::rho];
   solution[Shortcuts::v+1] = solution[Shortcuts::rho];
 
-  constexpr auto gamma = 1.4;
-  constexpr auto p = 1;
+  constexpr auto Gamma    = 1.4;
+  constexpr auto Pressure = 1;
 
-  //Should lead to a constant p over the domain given the initial conditions
-  solution[Shortcuts::E] = p/(gamma-1) + 0.5*(solution[Shortcuts::v+0]*solution[Shortcuts::v+0]+solution[Shortcuts::v+1]*solution[Shortcuts::v+1]) / solution[Shortcuts::rho];
+  // Sets the energy that gives the same pressure everywhere in the domain.
+  solution[Shortcuts::E] = Pressure/(Gamma-1) + 0.5*(solution[Shortcuts::v+0]*solution[Shortcuts::v+0]+solution[Shortcuts::v+1]*solution[Shortcuts::v+1]) / solution[Shortcuts::rho];
 """

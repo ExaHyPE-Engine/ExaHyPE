@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 from __future__ import annotations
 
 import argparse
@@ -24,7 +23,7 @@ from postprocessing.source_tree import resolve_root
 from postprocessing.source_tree import run_commands
 from postprocessing.source_tree import source_files
 
-MINIMUM_MAJOR_VERSION = 22
+MIN_MAJOR_VERSION = 22
 FORMAT_VIOLATION = "[-Wclang-format-violations]"
 FIX_COMMAND = "python3 -m postprocessing.apply_clang_format"
 
@@ -45,7 +44,6 @@ def build_parser() -> argparse.ArgumentParser:
 def format_command(
     executable: str, style_file: str, check: bool, path: str
 ) -> list[str]:
-    """Returns the clang-format call that formats a file or checks its formatting."""
     mode = ["--dry-run", "--Werror"] if check else ["-i"]
     return [executable, f"--style=file:{style_file}", *mode, path]
 
@@ -53,7 +51,6 @@ def format_command(
 def formatting_finding(
     executable: str, style_file: str, root: str, path: str
 ) -> Finding:
-    """Returns the finding of a file that clang-format would change."""
     with open(path, "rb") as source:
         original = source.read().decode("utf-8", errors="replace")
     result = subprocess.run(
@@ -64,7 +61,9 @@ def formatting_finding(
     formatted = result.stdout.decode("utf-8", errors="replace")
     style = f"the style in {os.path.basename(style_file)}"
     if result.returncode != 0 or formatted == original:
-        return Finding(path, 0, f"The formatting of the file differs from {style}")
+        return Finding(
+            path, 0, f"Detected a file whose formatting differs from {style}"
+        )
     relative = os.path.relpath(path, root)
     diff = list(
         difflib.unified_diff(
@@ -75,7 +74,9 @@ def formatting_finding(
             n=1,
         )
     )
-    message = f"The formatting of this line differs from {style}\n{diff_excerpt(diff)}"
+    message = (
+        f"Detected a line whose formatting differs from {style}\n{diff_excerpt(diff)}"
+    )
     return Finding(path, first_changed_line(diff), message)
 
 
@@ -83,7 +84,7 @@ def main() -> None:
     args = build_parser().parse_args()
     try:
         root = resolve_root(args.root)
-        executable = require_tool("clang-format", MINIMUM_MAJOR_VERSION)
+        executable = require_tool("clang-format", MIN_MAJOR_VERSION)
     except (FileNotFoundError, ToolError) as error:
         print(error)
         sys.exit(2)
@@ -112,9 +113,12 @@ def main() -> None:
         if findings:
             print(f"Run {FIX_COMMAND} to apply the formatting")
         sys.exit(2 if errors else status)
-    formatted = sum(old != new for old, new in zip(before, file_digests(files)))
-    total = counted(len(files), "C and C++ file")
-    print(f"Formatted {formatted} of {total}")
+    number_of_changed_files = sum(
+        old != new for old, new in zip(before, file_digests(files))
+    )
+    print(
+        f"Formatted {number_of_changed_files} of {counted(len(files), 'C and C++ file')}"
+    )
     sys.exit(2 if errors else 0)
 
 

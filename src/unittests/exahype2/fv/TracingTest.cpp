@@ -21,15 +21,15 @@
 namespace {
   TARGET_DECLARE
   constexpr int Depth                = 1;
-  constexpr int PatchSize            = 3;
+  constexpr int VolumesPerAxis       = 3;
   constexpr int NumberOfData         = DIMENSIONS;
-  constexpr int VolumesPerPatch      = peano4::power(PatchSize, DIMENSIONS);
+  constexpr int VolumesPerPatch      = peano4::power(VolumesPerAxis, DIMENSIONS);
   constexpr int ValuesPerPatch       = VolumesPerPatch * NumberOfData;
   constexpr int NumberOfParticleData = exahype2::particles::ParticleMassAttribute + 1;
   TARGET_DECLARE_END
 
-  const tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
-  const tarch::la::Vector<DIMENSIONS, double> DomainWidth(1.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainSize(1.0);
 
   using CellPool = tarch::accelerator::ChunkedMemoryPool<double>;
   using Set      = exahype2::particles::ParticleSet<NumberOfParticleData>;
@@ -43,14 +43,14 @@ namespace {
   }
 
   std::vector<double> getLinearPatch(
-    const tarch::la::Vector<DIMENSIONS, double>& centre,
-    const tarch::la::Vector<DIMENSIONS, double>& width
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize
   ) {
     std::vector<double> Q(ValuesPerPatch, 0.0);
-    peano4::dForEach(PatchSize, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
-      const auto volumeCentre = exahype2::fv::getVolumeCentre(centre, width, PatchSize, volume);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+      const auto volumeCentre = exahype2::fv::getVolumeCentre(cellCentre, cellSize, VolumesPerAxis, volume);
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
-        Q[static_cast<std::size_t>(peano4::dLinearised(volume, PatchSize)) * NumberOfData + unknown] =
+        Q[static_cast<std::size_t>(peano4::dLinearised(volume, VolumesPerAxis)) * NumberOfData + unknown] =
           getLinearField(unknown, volumeCentre);
       }
     });
@@ -79,9 +79,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * A regular grid with a constant velocity along the first axis.
-   */
   struct Grid final {
     const peano4::CellConnectivity& cellConnectivity;
     CellPool                        solution{ValuesPerPatch};
@@ -96,9 +93,6 @@ namespace {
     }
   };
 
-  /**
-   * Returns the forces of a tracer that takes the fluid velocity and moves with it.
-   */
   exahype2::particles::Forces getFluidTracer() {
     exahype2::particles::Forces forces;
     forces.interpolationScheme = exahype2::particles::InterpolationScheme::PiecewiseLinear;
@@ -116,9 +110,6 @@ namespace {
     return values;
   }
 
-  /**
-   * Inserts into the set one particle whose coordinates are 0.1 and whose attributes are 42.
-   */
   template <typename SampleSet>
   void insertParticleWithAttributes42(const Grid& grid, SampleSet& particles) {
     std::vector<double> values(SampleSet::ValuesPerParticle, 42.0);
@@ -126,37 +117,30 @@ namespace {
     particles.insert(grid.cellConnectivity, values);
   }
 
-  /**
-   * Samples the first unknown of the fluid into the first attribute of every particle of the set without moving it.
-   */
   template <typename SampleSet>
   void sampleIntoTheFirstAttribute(const Grid& grid, SampleSet& particles) {
-    constexpr int               Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
+    constexpr int               NumberOfAttributes = SampleSet::ValuesPerParticle - DIMENSIONS;
     exahype2::particles::Forces forces;
     forces.interpolationScheme = exahype2::particles::InterpolationScheme::PiecewiseLinear;
-    exahype2::fv::traceParticles<PatchSize, NumberOfData, Attributes, 0>(
+    exahype2::fv::traceParticles<VolumesPerAxis, NumberOfData, NumberOfAttributes, 0>(
       grid.cellConnectivity,
       grid.solution,
       0.25,
       particles,
       forces,
       DomainOffset,
-      DomainWidth,
+      DomainSize,
       0
     );
     particles.download();
   }
 
-  /**
-   * Checks that every particle of the set stores the velocity two in its first attribute and keeps its other attributes
-   * and its position.
-   */
   template <typename SampleSet>
   void validateSampledParticles(const SampleSet& particles) {
-    constexpr int Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
+    constexpr int NumberOfAttributes = SampleSet::ValuesPerParticle - DIMENSIONS;
     for (int index = 0; index < particles.getSize(); index++) {
       VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[0], 2.0);
-      for (int attribute = 1; attribute < Attributes; attribute++) {
+      for (int attribute = 1; attribute < NumberOfAttributes; attribute++) {
         VALIDATE_EQUALS(particles.getData(index)[attribute], 42.0);
       }
       for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -167,10 +151,10 @@ namespace {
 } // namespace
 
 UNIT_TEST("The piecewise-constant interpolation reads the volume containing the position or the last one beyond it") {
-  GIVEN("A patch of width 0.3 around 0.5 with the linear field, a position in its middle volume and one beyond it") {
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(0.3);
-    const auto                                  patch = getLinearPatch(centre, width);
+  GIVEN("A patch of size 0.3 around 0.5 with the linear field, a position in its middle volume and one beyond it") {
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(0.3);
+    const auto                                             patch = getLinearPatch(CellCentre, CellSize);
 
     tarch::la::Vector<DIMENSIONS, double> position(0.5);
     position(0) = 0.5 - 0.15 + 0.15;
@@ -181,18 +165,18 @@ UNIT_TEST("The piecewise-constant interpolation reads the volume containing the 
       std::vector<double> valueAtThePosition;
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         valueAtThePosition.push_back(
-          exahype2::fv::interpolatePiecewiseConstant<PatchSize, NumberOfData>(
-            centre,
-            width,
+          exahype2::fv::interpolatePiecewiseConstant<VolumesPerAxis, NumberOfData>(
+            CellCentre,
+            CellSize,
             patch.data(),
             position,
             unknown
           )
         );
       }
-      const double valueBeyondThePatch = exahype2::fv::interpolatePiecewiseConstant<PatchSize, NumberOfData>(
-        centre,
-        width,
+      const double valueBeyondThePatch = exahype2::fv::interpolatePiecewiseConstant<VolumesPerAxis, NumberOfData>(
+        CellCentre,
+        CellSize,
         patch.data(),
         beyondThePatch,
         0
@@ -203,14 +187,14 @@ UNIT_TEST("The piecewise-constant interpolation reads the volume containing the 
         volume(0) = 1;
         tarch::la::Vector<DIMENSIONS, double> volumeCentre;
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          volumeCentre(axis) = centre(axis) - 0.5 * width(axis) + (volume(axis) + 0.5) * 0.1;
+          volumeCentre(axis) = CellCentre(axis) - 0.5 * CellSize(axis) + (volume(axis) + 0.5) * 0.1;
         }
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           VALIDATE_NUMERICAL_EQUALS(valueAtThePosition[unknown], getLinearField(unknown, volumeCentre), unknown);
         }
 
         tarch::la::Vector<DIMENSIONS, double> lastVolumeCentre = volumeCentre;
-        lastVolumeCentre(0)                                    = centre(0) - 0.5 * width(0) + 2.5 * 0.1;
+        lastVolumeCentre(0)                                    = CellCentre(0) - 0.5 * CellSize(0) + 2.5 * 0.1;
         VALIDATE_NUMERICAL_EQUALS(valueBeyondThePatch, getLinearField(0, lastVolumeCentre));
       }
     }
@@ -218,10 +202,10 @@ UNIT_TEST("The piecewise-constant interpolation reads the volume containing the 
 }
 
 UNIT_TEST("The piecewise-linear interpolation reproduces a linear field and keeps the last value beyond the centres") {
-  GIVEN("A patch of width 0.3 around 0.5 with the linear field and positions near the middle and the last centre") {
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(0.3);
-    const auto                                  patch = getLinearPatch(centre, width);
+  GIVEN("A patch of size 0.3 around 0.5 with the linear field and positions near the middle and the last centre") {
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(0.3);
+    const auto                                             patch = getLinearPatch(CellCentre, CellSize);
 
     tarch::la::Vector<DIMENSIONS, double> position(0.5);
     position(0) = 0.53;
@@ -232,35 +216,39 @@ UNIT_TEST("The piecewise-linear interpolation reproduces a linear field and keep
     tarch::la::Vector<DIMENSIONS, double> lastCentre(0.5);
     lastCentre(0) = 0.5 + 0.15 - 0.05;
 
-    WHEN("The tracer reads every unknown above the middle centre and the first one below it and past the last centre") {
+    WHEN(
+      "The interpolation reads every unknown above the middle centre, the first one below it and past the last centre"
+    ) {
       std::vector<double> valueAtThePosition;
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         valueAtThePosition.push_back(
-          exahype2::fv::interpolatePiecewiseLinear<PatchSize, NumberOfData>(
-            centre,
-            width,
+          exahype2::fv::interpolatePiecewiseLinear<VolumesPerAxis, NumberOfData>(
+            CellCentre,
+            CellSize,
             patch.data(),
             position,
             unknown
           )
         );
       }
-      const double valueBelowTheCentre = exahype2::fv::interpolatePiecewiseLinear<PatchSize, NumberOfData>(
-        centre,
-        width,
+      const double valueBelowTheCentre = exahype2::fv::interpolatePiecewiseLinear<VolumesPerAxis, NumberOfData>(
+        CellCentre,
+        CellSize,
         patch.data(),
         belowTheCentre,
         0
       );
-      const double valueBeyondTheLastCentre = exahype2::fv::interpolatePiecewiseLinear<PatchSize, NumberOfData>(
-        centre,
-        width,
+      const double valueBeyondTheLastCentre = exahype2::fv::interpolatePiecewiseLinear<VolumesPerAxis, NumberOfData>(
+        CellCentre,
+        CellSize,
         patch.data(),
         beyondTheLastCentre,
         0
       );
 
-      THEN("Both sides of the middle centre match the field and past the last centre the value is the field there") {
+      THEN(
+        "Both sides of the middle centre match the field and past the last centre the value is that of the last centre"
+      ) {
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
           VALIDATE_NUMERICAL_EQUALS(valueAtThePosition[unknown], getLinearField(unknown, position), unknown);
         }
@@ -275,39 +263,38 @@ UNIT_TEST(
   "The piecewise-linear interpolation of a mirrored or swapped patch at the mirrored or swapped position keeps the bits"
 ) {
   GIVEN("A patch of distinct values, its mirror along the first axis and its copy with the first two axes swapped") {
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.0);
-    const tarch::la::Vector<DIMENSIONS, double> width(0.3);
-    std::vector<double>                         original(ValuesPerPatch, 0.0);
-    std::vector<double>                         mirrored(ValuesPerPatch, 0.0);
-    std::vector<double>                         swapped(ValuesPerPatch, 0.0);
-    peano4::dForEach(PatchSize, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.0);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(0.3);
+    std::vector<double>                                    original(ValuesPerPatch, 0.0);
+    std::vector<double>                                    mirrored(ValuesPerPatch, 0.0);
+    std::vector<double>                                    swapped(ValuesPerPatch, 0.0);
+    peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& volume) {
       tarch::la::Vector<DIMENSIONS, int> mirroredVolume = volume;
-      mirroredVolume(0)                                 = PatchSize - 1 - volume(0);
+      mirroredVolume(0)                                 = VolumesPerAxis - 1 - volume(0);
       tarch::la::Vector<DIMENSIONS, int> swappedVolume  = volume;
       swappedVolume(0)                                  = volume(1);
       swappedVolume(1)                                  = volume(0);
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
-        const double value = std::sin(1.0 + 0.7 * peano4::dLinearised(volume, PatchSize) + 0.3 * unknown);
-        original[static_cast<std::size_t>(peano4::dLinearised(volume, PatchSize)) * NumberOfData + unknown] = value;
-        mirrored[static_cast<std::size_t>(peano4::dLinearised(mirroredVolume, PatchSize)) * NumberOfData + unknown] =
+        const double value = std::sin(1.0 + 0.7 * peano4::dLinearised(volume, VolumesPerAxis) + 0.3 * unknown);
+        original[static_cast<std::size_t>(peano4::dLinearised(volume, VolumesPerAxis)) * NumberOfData + unknown] =
           value;
-        swapped[static_cast<std::size_t>(peano4::dLinearised(swappedVolume, PatchSize)) * NumberOfData + unknown] =
+        mirrored
+          [static_cast<std::size_t>(peano4::dLinearised(mirroredVolume, VolumesPerAxis)) * NumberOfData + unknown] =
+            value;
+        swapped[static_cast<std::size_t>(peano4::dLinearised(swappedVolume, VolumesPerAxis)) * NumberOfData + unknown] =
           value;
       }
     });
-    const auto interpolate = [&centre, &width](
-                               const std::vector<double>&                   patch,
-                               const tarch::la::Vector<DIMENSIONS, double>& position,
-                               const int                                    unknown
-                             ) {
-      return exahype2::fv::interpolatePiecewiseLinear<PatchSize, NumberOfData>(
-        centre,
-        width,
-        patch.data(),
-        position,
-        unknown
-      );
-    };
+    const auto interpolate =
+      [](const std::vector<double>& patch, const tarch::la::Vector<DIMENSIONS, double>& position, const int unknown) {
+        return exahype2::fv::interpolatePiecewiseLinear<VolumesPerAxis, NumberOfData>(
+          CellCentre,
+          CellSize,
+          patch.data(),
+          position,
+          unknown
+        );
+      };
 
     WHEN("The interpolation runs at 49 positions in the patch and at their mirrors and swaps in the other patches") {
       static constexpr double Samples[] = {-0.13, -0.071, -0.02, 0.0, 0.033, 0.09, 0.149};
@@ -342,18 +329,20 @@ UNIT_TEST(
   }
 }
 
-UNIT_TEST("Every scheme interpolates a patch of one volume into the particle and keeps the particle position") {
-  GIVEN("A patch of one volume of width one around 0.5 that stores the float values 3 and -2") {
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
-    const float                                 values[2]{3.0F, -2.0F};
+UNIT_TEST(
+  "The sampling schemes write a patch of one volume into the particle and every scheme keeps the particle position"
+) {
+  GIVEN("A patch of one volume of size one around 0.5 that stores the float values 3 and -2") {
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(1.0);
+    static constexpr float                                 Values[2]{3.0F, -2.0F};
 
-    WHEN("Every scheme writes the second and the first value into particles that store 42 and 43 at five positions") {
+    WHEN("Every scheme runs for the second and the first value on particles that store 42 and 43 at five positions") {
       std::vector<double> firstData;
       std::vector<double> secondData;
       std::vector<double> expectedFirstData;
       std::vector<double> expectedSecondData;
-      int                 movedCoordinates = 0;
+      int                 numberOfMovedCoordinates = 0;
       for (const auto scheme :
            {exahype2::particles::InterpolationScheme::None,
             exahype2::particles::InterpolationScheme::PiecewiseConstant,
@@ -365,24 +354,26 @@ UNIT_TEST("Every scheme interpolates a patch of one volume into the particle and
           particle.setX(position);
           particle.setData(0, 42.0);
           particle.setData(1, 43.0);
-          exahype2::fv::interpolateFields<1, 2, float, 1, 0>(scheme, centre, width, values, position, particle);
+          exahype2::fv::interpolateFields<1, 2, float, 1, 0>(scheme, CellCentre, CellSize, Values, position, particle);
           const bool samples = scheme != exahype2::particles::InterpolationScheme::None;
           firstData.push_back(particle.getData(0));
           secondData.push_back(particle.getData(1));
           expectedFirstData.push_back(samples ? -2.0 : 42.0);
           expectedSecondData.push_back(samples ? 3.0 : 43.0);
           for (int axis = 0; axis < DIMENSIONS; axis++) {
-            movedCoordinates += particle.getX(axis) == coordinate ? 0 : 1;
+            numberOfMovedCoordinates += particle.getX(axis) == coordinate ? 0 : 1;
           }
         }
       }
 
-      THEN("The sampling schemes write both values, None keeps 42 and 43 and every particle keeps its position") {
+      THEN(
+        "The sampling schemes write both values, the other scheme keeps 42 and 43 and every particle keeps its position"
+      ) {
         for (std::size_t sample = 0; sample < firstData.size(); sample++) {
           VALIDATE_EQUALS(firstData[sample], expectedFirstData[sample], sample);
           VALIDATE_EQUALS(secondData[sample], expectedSecondData[sample], sample);
         }
-        VALIDATE_EQUALS(movedCoordinates, 0);
+        VALIDATE_EQUALS(numberOfMovedCoordinates, 0);
       }
     }
   }
@@ -390,34 +381,34 @@ UNIT_TEST("Every scheme interpolates a patch of one volume into the particle and
 
 UNIT_TEST("Both interpolations use the spacing of each axis of a rectangular patch") {
   GIVEN("A rectangular patch around 0.5 with the linear field, a position in its last volume and the volume centre") {
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    tarch::la::Vector<DIMENSIONS, double>       width;
-    tarch::la::Vector<DIMENSIONS, double>       position;
-    tarch::la::Vector<DIMENSIONS, double>       volumeCentre;
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
+    tarch::la::Vector<DIMENSIONS, double>                  cellSize;
+    tarch::la::Vector<DIMENSIONS, double>                  position;
+    tarch::la::Vector<DIMENSIONS, double>                  volumeCentre;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      width(axis)        = 0.3 * (axis + 1);
-      position(axis)     = centre(axis) + 0.2 * width(axis);
-      volumeCentre(axis) = centre(axis) + width(axis) / 3.0;
+      cellSize(axis)     = 0.3 * (axis + 1);
+      position(axis)     = CellCentre(axis) + 0.2 * cellSize(axis);
+      volumeCentre(axis) = CellCentre(axis) + cellSize(axis) / 3.0;
     }
-    const auto patch = getLinearPatch(centre, width);
+    const auto patch = getLinearPatch(CellCentre, cellSize);
 
     WHEN("Both interpolations read every unknown at the position") {
       std::vector<double> piecewiseConstantValue;
       std::vector<double> piecewiseLinearValue;
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         piecewiseConstantValue.push_back(
-          exahype2::fv::interpolatePiecewiseConstant<PatchSize, NumberOfData>(
-            centre,
-            width,
+          exahype2::fv::interpolatePiecewiseConstant<VolumesPerAxis, NumberOfData>(
+            CellCentre,
+            cellSize,
             patch.data(),
             position,
             unknown
           )
         );
         piecewiseLinearValue.push_back(
-          exahype2::fv::interpolatePiecewiseLinear<PatchSize, NumberOfData>(
-            centre,
-            width,
+          exahype2::fv::interpolatePiecewiseLinear<VolumesPerAxis, NumberOfData>(
+            CellCentre,
+            cellSize,
             patch.data(),
             position,
             unknown
@@ -436,18 +427,18 @@ UNIT_TEST("Both interpolations use the spacing of each axis of a rectangular pat
 }
 
 UNIT_TEST("Clamping keeps a position between the volume centres and moves one beyond them onto the last centre") {
-  GIVEN("A patch of width 0.3 around 0.5, a position inside it and one beyond it along the first axis") {
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(0.3);
-    const tarch::la::Vector<DIMENSIONS, double> inside(0.4);
-    tarch::la::Vector<DIMENSIONS, double>       outside(0.5);
+  GIVEN("A patch of size 0.3 around 0.5, a position inside it and one beyond it along the first axis") {
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(0.3);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> Inside(0.4);
+    tarch::la::Vector<DIMENSIONS, double>                  outside(0.5);
     outside(0) = 0.9;
 
-    WHEN("The tracer clamps both positions into the patch") {
-      const auto clampedInside  = exahype2::fv::clampIntoPatch<PatchSize>(centre, width, inside);
-      const auto clampedOutside = exahype2::fv::clampIntoPatch<PatchSize>(centre, width, outside);
+    WHEN("The tracing clamps both positions into the patch") {
+      const auto clampedInside  = exahype2::fv::clampIntoPatch<VolumesPerAxis>(CellCentre, CellSize, Inside);
+      const auto clampedOutside = exahype2::fv::clampIntoPatch<VolumesPerAxis>(CellCentre, CellSize, outside);
 
-      THEN("The inside position stays and the other one moves onto the last centre along the first axis only") {
+      THEN("The inside position stays and the other one moves onto the last centre only along the first axis") {
         VALIDATE_NUMERICAL_EQUALS(clampedInside(0), 0.4);
         VALIDATE_NUMERICAL_EQUALS(clampedOutside(0), 0.5 + 0.15 - 0.05);
         VALIDATE_NUMERICAL_EQUALS(clampedOutside(DIMENSIONS - 1), 0.5);
@@ -468,20 +459,20 @@ UNIT_TEST("One explicit Euler step moves a tracer by the velocity times the step
     particles.insert(grid.cellConnectivity, getTracerAt(0.1));
     wrapped.insert(grid.cellConnectivity, getTracerAt(0.9));
     reflected.insert(grid.cellConnectivity, getTracerAt(0.9));
-    const int insertedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
+    const int numberOfInsertedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
 
     WHEN("One step traces the tracers, one of those at 0.9 through the periodic first axis") {
       exahype2::fv::traceParticles<
-        PatchSize,
+        VolumesPerAxis,
         NumberOfData,
         NumberOfParticleData,
         exahype2::particles::ParticleVelocityAttribute,
         exahype2::particles::ParticleVelocityAttribute + DIMENSIONS - 1
-      >(grid.cellConnectivity, grid.solution, TimeStepSize, particles, getFluidTracer(), DomainOffset, DomainWidth, 0);
-      const int tracedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
+      >(grid.cellConnectivity, grid.solution, TimeStepSize, particles, getFluidTracer(), DomainOffset, DomainSize, 0);
+      const int numberOfTracedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
       particles.download();
       exahype2::fv::traceParticles<
-        PatchSize,
+        VolumesPerAxis,
         NumberOfData,
         NumberOfParticleData,
         exahype2::particles::ParticleVelocityAttribute,
@@ -492,25 +483,25 @@ UNIT_TEST("One explicit Euler step moves a tracer by the velocity times the step
         wrapped,
         getFluidTracer(),
         DomainOffset,
-        DomainWidth,
+        DomainSize,
         FirstAxisPeriodic);
-      const int wrappedParticles = peano4::unittests::getGlobalSumOf(wrapped.getSize());
+      const int numberOfWrappedParticles = peano4::unittests::getGlobalSumOf(wrapped.getSize());
       wrapped.download();
       exahype2::fv::traceParticles<
-        PatchSize,
+        VolumesPerAxis,
         NumberOfData,
         NumberOfParticleData,
         exahype2::particles::ParticleVelocityAttribute,
         exahype2::particles::ParticleVelocityAttribute + DIMENSIONS - 1
-      >(grid.cellConnectivity, grid.solution, TimeStepSize, reflected, getFluidTracer(), DomainOffset, DomainWidth, 0);
-      const int reflectedParticles = peano4::unittests::getGlobalSumOf(reflected.getSize());
+      >(grid.cellConnectivity, grid.solution, TimeStepSize, reflected, getFluidTracer(), DomainOffset, DomainSize, 0);
+      const int numberOfReflectedParticles = peano4::unittests::getGlobalSumOf(reflected.getSize());
       reflected.download();
 
       THEN("Every tracer stays in its set, moves with the fluid, wraps or reflects and samples the fluid velocity") {
-        VALIDATE_EQUALS(insertedParticles, 1);
-        VALIDATE_EQUALS(tracedParticles, 1);
-        VALIDATE_EQUALS(wrappedParticles, 1);
-        VALIDATE_EQUALS(reflectedParticles, 1);
+        VALIDATE_EQUALS(numberOfInsertedParticles, 1);
+        VALIDATE_EQUALS(numberOfTracedParticles, 1);
+        VALIDATE_EQUALS(numberOfWrappedParticles, 1);
+        VALIDATE_EQUALS(numberOfReflectedParticles, 1);
         for (int index = 0; index < particles.getSize(); index++) {
           VALIDATE_NUMERICAL_EQUALS(particles.getPosition(index)(0), 0.1 + Velocity * TimeStepSize);
           VALIDATE_NUMERICAL_EQUALS(particles.getPosition(index)(DIMENSIONS - 1), 0.5);
@@ -532,7 +523,7 @@ UNIT_TEST("One explicit Euler step moves a tracer by the velocity times the step
   }
 }
 
-UNIT_TEST("Static sampling writes only the named attributes, also in a set without motion attributes") {
+UNIT_TEST("Static sampling writes only the named attributes, also in a set of one attribute") {
   GIVEN("A grid of fluid velocity two and a particle with attributes 42 in a set of one attribute and in a full set") {
     const Grid                          grid(2.0);
     exahype2::particles::ParticleSet<1> small;
@@ -543,13 +534,13 @@ UNIT_TEST("Static sampling writes only the named attributes, also in a set witho
     WHEN("The static sampling interpolates the fluid into the first attribute of both sets") {
       sampleIntoTheFirstAttribute(grid, small);
       sampleIntoTheFirstAttribute(grid, full);
-      const int smallParticles = peano4::unittests::getGlobalSumOf(small.getSize());
-      const int fullParticles  = peano4::unittests::getGlobalSumOf(full.getSize());
+      const int numberOfSmallParticles = peano4::unittests::getGlobalSumOf(small.getSize());
+      const int numberOfFullParticles  = peano4::unittests::getGlobalSumOf(full.getSize());
 
       THEN("Both sets contain one particle with velocity two in its first attribute and every other value unchanged") {
-        VALIDATE_EQUALS(smallParticles, 1);
+        VALIDATE_EQUALS(numberOfSmallParticles, 1);
         validateSampledParticles(small);
-        VALIDATE_EQUALS(fullParticles, 1);
+        VALIDATE_EQUALS(numberOfFullParticles, 1);
         validateSampledParticles(full);
       }
     }

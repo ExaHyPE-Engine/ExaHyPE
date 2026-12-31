@@ -33,15 +33,6 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD Scalar norm2Squared(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar normMax(const tarch::la::Vector<Size, Scalar>& vector);
-  template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar normMax(const tarch::la::Vector<2, Scalar>& vector);
-  template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar normMax(const tarch::la::Vector<3, Scalar>& vector);
-  template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar normMax(const tarch::la::Vector<4, Scalar>& vector);
-
-  template <int Size, typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar> abs(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar> abs(const tarch::la::Vector<2, Scalar>& vector);
@@ -51,22 +42,22 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> abs(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar sum(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar sum(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar sum(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar sum(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar sum(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar sum(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar sum(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar sum(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar volume(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar volume(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar volume(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar volume(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar volume(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar volume(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar volume(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar volume(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD bool allEntriesAreTheSame(const tarch::la::Vector<Size, Scalar>& vector);
@@ -78,34 +69,34 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD bool allEntriesAreTheSame(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar average(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar average(const tarch::la::Vector<Size, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMax(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMax(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMax(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMax(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMax(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMax(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMax(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMax(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMin(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMin(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMin(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMin(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMin(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMin(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int indexMin(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int indexMin(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar max(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar max(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar max(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar max(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar max(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar max(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar max(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar max(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD Scalar maxAbs(const tarch::la::Vector<Size, Scalar>& vector);
@@ -117,39 +108,57 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD Scalar maxAbs(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar min(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar min(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar min(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar min(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar min(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar min(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD Scalar min(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar min(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar> invertEntries(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar> invertEntries(
     const tarch::la::Vector<Size, Scalar>& vector
   );
+
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar> invertEntries(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<2, Scalar> invertEntries(
     const tarch::la::Vector<2, Scalar>& vector
   );
+
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar> invertEntries(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar> invertEntries(
     const tarch::la::Vector<3, Scalar>& vector
   );
+
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> invertEntries(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<4, Scalar> invertEntries(
     const tarch::la::Vector<4, Scalar>& vector
   );
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool contains(const tarch::la::Vector<Size, Scalar>& vector, const Scalar& value);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool contains(
+    const tarch::la::Vector<Size, Scalar>& vector,
+    const Scalar&                          value
+  );
+
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool contains(const tarch::la::Vector<2, Scalar>& vector, const Scalar& value);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool contains(
+    const tarch::la::Vector<2, Scalar>& vector,
+    const Scalar&                       value
+  );
+
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool contains(const tarch::la::Vector<3, Scalar>& vector, const Scalar& value);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool contains(
+    const tarch::la::Vector<3, Scalar>& vector,
+    const Scalar&                       value
+  );
+
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool contains(const tarch::la::Vector<4, Scalar>& vector, const Scalar& value);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool contains(
+    const tarch::la::Vector<4, Scalar>& vector,
+    const Scalar&                       value
+  );
 
   template <int Size, typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD int count(const tarch::la::Vector<Size, Scalar>& vector, const Scalar& value);
@@ -164,6 +173,7 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar> floor(
     const tarch::la::Vector<Size, Scalar>& vector
   );
+
   template <typename Scalar>
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar> floor(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
@@ -172,22 +182,22 @@ namespace tarch::la {
   INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar> floor(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryNaN(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryNaN(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryNaN(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryNaN(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryNaN(const tarch::la::Vector<4, Scalar>& vector);
 
   template <int Size, typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryFinite(const tarch::la::Vector<Size, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryFinite(const tarch::la::Vector<Size, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryFinite(const tarch::la::Vector<2, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryFinite(const tarch::la::Vector<2, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryFinite(const tarch::la::Vector<3, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryFinite(const tarch::la::Vector<3, Scalar>& vector);
   template <typename Scalar>
-  INLINE_METHOD GPU_CALLABLE_METHOD int isEntryFinite(const tarch::la::Vector<4, Scalar>& vector);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isEntryFinite(const tarch::la::Vector<4, Scalar>& vector);
 } // namespace tarch::la
 
 template <int Size, typename Scalar>

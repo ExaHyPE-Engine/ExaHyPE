@@ -17,24 +17,17 @@ namespace {
 
   std::string getPath(const std::string& name) { return (tarch::testing::getWritableTestDirectory() / name).string(); }
 
-  /**
-   * The status of a NetCDF call that read a file back, with a description of the call.
-   */
   struct NetCDFCall final {
     int         status{NC_NOERR};
     std::string description{};
   };
 
-  /**
-   * The 3D mesh of one hexahedron per rank as the global master read it back after the collective
-   * write, with the status of every call that read it.
-   */
   struct HexahedronMesh final {
     bool                    exists{false};
     std::vector<NetCDFCall> calls{};
     int                     topologyDimension{0};
-    std::size_t             nodeCount{0};
-    std::size_t             volumeCount{0};
+    std::size_t             numberOfNodes{0};
+    std::size_t             numberOfVolumes{0};
     std::vector<int>        nodeIndices{};
     std::vector<int>        volumeIndices{};
     std::array<int, 8>      connectivity{-2, -2, -2, -2, -2, -2, -2, -2};
@@ -45,26 +38,17 @@ namespace {
     float                   density{0.0F};
   };
 
-  /**
-   * The 2D mesh as the global master read it back after the collective write, with the status of
-   * every call that read it. The nodes and the Material of the first two faces keep their defaults
-   * where a reader skips them.
-   */
   struct FaceMesh final {
     bool                    exists{false};
     std::vector<NetCDFCall> calls{};
-    std::size_t             nodeCount{0};
-    std::size_t             faceCount{0};
+    std::size_t             numberOfNodes{0};
+    std::size_t             numberOfFaces{0};
     std::vector<int>        nodeIndices{};
     std::vector<int>        faceIndices{};
     std::array<int, 8>      faceNodes{-2, -2, -2, -2, -2, -2, -2, -2};
     std::array<float, 2>    material{};
   };
 
-  /**
-   * Returns the integers of the variable name of the open file fileId and records the status of
-   * every call in calls.
-   */
   std::vector<int> readIntegerVariable(
     const int                fileId,
     const std::string&       name,
@@ -89,9 +73,6 @@ namespace {
     return true;
   }
 
-  /**
-   * Reads the hexahedron mesh of the file and records the status of every call.
-   */
   HexahedronMesh readHexahedronMesh(const std::string& filePath) {
     HexahedronMesh mesh{.exists = std::filesystem::exists(filePath)};
     const auto     record = [&mesh](const int status, const std::string& where) {
@@ -120,12 +101,12 @@ namespace {
       "mesh3d topology_dimension"
     );
 
-    mesh.nodeCount     = readDimensionLength("nMesh3d_node");
-    mesh.volumeCount   = readDimensionLength("nMesh3d_volume");
-    mesh.nodeIndices   = readIntegerVariable(fileId, "nMesh3d_node", mesh.nodeCount, mesh.calls);
-    mesh.volumeIndices = readIntegerVariable(fileId, "nMesh3d_volume", mesh.volumeCount, mesh.calls);
+    mesh.numberOfNodes   = readDimensionLength("nMesh3d_node");
+    mesh.numberOfVolumes = readDimensionLength("nMesh3d_volume");
+    mesh.nodeIndices     = readIntegerVariable(fileId, "nMesh3d_node", mesh.numberOfNodes, mesh.calls);
+    mesh.volumeIndices   = readIntegerVariable(fileId, "nMesh3d_volume", mesh.numberOfVolumes, mesh.calls);
 
-    // The first volume of the file belongs to rank 0 for every rank count.
+    // Reads the first volume, because it belongs to rank 0 for every number of ranks.
     const int         volumeNodesVariableId = readVariableId("volume_nodes");
     const std::size_t connectivityStart[2]  = {0, 0};
     const std::size_t connectivityCount[2]  = {1, 8};
@@ -168,10 +149,6 @@ namespace {
     return mesh;
   }
 
-  /**
-   * Reads the node and face counts and indices, the nodes of the first two faces and their Material,
-   * and records the status of every call.
-   */
   FaceMesh readFaceMesh(const std::string& filePath) {
     FaceMesh   mesh{.exists = std::filesystem::exists(filePath)};
     const auto record = [&mesh](const int status, const std::string& where) {
@@ -185,10 +162,10 @@ namespace {
     int faceDimensionId = -1;
     record(nc_inq_dimid(fileId, "nMesh2d_node", &nodeDimensionId), "inq nMesh2d_node");
     record(nc_inq_dimid(fileId, "nMesh2d_face", &faceDimensionId), "inq nMesh2d_face");
-    record(nc_inq_dimlen(fileId, nodeDimensionId, &mesh.nodeCount), "len nMesh2d_node");
-    record(nc_inq_dimlen(fileId, faceDimensionId, &mesh.faceCount), "len nMesh2d_face");
-    mesh.nodeIndices = readIntegerVariable(fileId, "nMesh2d_node", mesh.nodeCount, mesh.calls);
-    mesh.faceIndices = readIntegerVariable(fileId, "nMesh2d_face", mesh.faceCount, mesh.calls);
+    record(nc_inq_dimlen(fileId, nodeDimensionId, &mesh.numberOfNodes), "len nMesh2d_node");
+    record(nc_inq_dimlen(fileId, faceDimensionId, &mesh.numberOfFaces), "len nMesh2d_face");
+    mesh.nodeIndices = readIntegerVariable(fileId, "nMesh2d_node", mesh.numberOfNodes, mesh.calls);
+    mesh.faceIndices = readIntegerVariable(fileId, "nMesh2d_face", mesh.numberOfFaces, mesh.calls);
 
     int faceNodesVariableId = -1;
     record(nc_inq_varid(fileId, "face_nodes", &faceNodesVariableId), "inq face_nodes");
@@ -209,10 +186,7 @@ namespace {
     return mesh;
   }
 
-  /**
-   * Reads the node and face counts and records the status of every call.
-   */
-  FaceMesh readNodeAndFaceCounts(const std::string& filePath) {
+  FaceMesh readNumbersOfNodesAndFaces(const std::string& filePath) {
     FaceMesh   mesh{.exists = std::filesystem::exists(filePath)};
     const auto record = [&mesh](const int status, const std::string& where) {
       mesh.calls.push_back(NetCDFCall{.status = status, .description = where});
@@ -224,8 +198,8 @@ namespace {
     int faceDimensionId = -1;
     record(nc_inq_dimid(fileId, "nMesh2d_node", &nodeDimensionId), "inq nMesh2d_node");
     record(nc_inq_dimid(fileId, "nMesh2d_face", &faceDimensionId), "inq nMesh2d_face");
-    record(nc_inq_dimlen(fileId, nodeDimensionId, &mesh.nodeCount), "len nMesh2d_node");
-    record(nc_inq_dimlen(fileId, faceDimensionId, &mesh.faceCount), "len nMesh2d_face");
+    record(nc_inq_dimlen(fileId, nodeDimensionId, &mesh.numberOfNodes), "len nMesh2d_node");
+    record(nc_inq_dimlen(fileId, faceDimensionId, &mesh.numberOfFaces), "len nMesh2d_face");
     record(nc_close(fileId), "nc_close(" + filePath + ")");
     return mesh;
   }
@@ -237,22 +211,23 @@ namespace {
   }
 
   void validateHexahedronMesh(const HexahedronMesh& mesh) {
-    const int ranks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
+    const int numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
 
     VALIDATE(mesh.exists);
     validateCalls(mesh.calls);
     VALIDATE_EQUALS(mesh.topologyDimension, 3);
     VALIDATE(
-      mesh.nodeCount == static_cast<std::size_t>(8 * ranks) and mesh.volumeCount == static_cast<std::size_t>(ranks),
-      mesh.nodeCount,
-      mesh.volumeCount,
-      ranks
+      mesh.numberOfNodes == static_cast<std::size_t>(8 * numberOfRanks)
+        and mesh.numberOfVolumes == static_cast<std::size_t>(numberOfRanks),
+      mesh.numberOfNodes,
+      mesh.numberOfVolumes,
+      numberOfRanks
     );
     VALIDATE(isIndexSequence(mesh.nodeIndices) and isIndexSequence(mesh.volumeIndices));
     for (int node = 0; node < 8; node++) {
       VALIDATE_EQUALS(mesh.connectivity[node], node, node);
     }
-    VALIDATE(mesh.nodeOrdering.find("VTK_HEXAHEDRON") != std::string::npos, mesh.nodeOrdering);
+    VALIDATE(mesh.nodeOrdering.find("VTK hexahedron") != std::string::npos, mesh.nodeOrdering);
     VALIDATE_EQUALS(mesh.shapeTag, 2);
     const float expectedZ[8] = {0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F};
     for (int node = 0; node < 8; node++) {
@@ -262,14 +237,15 @@ namespace {
     VALIDATE_EQUALS(mesh.density, 2.5F);
   }
 
-  void validateTwoQuadranglesPerRank(const FaceMesh& mesh, const int ranks) {
+  void validateTwoQuadranglesPerRank(const FaceMesh& mesh, const int numberOfRanks) {
     VALIDATE(mesh.exists);
     validateCalls(mesh.calls);
     VALIDATE(
-      mesh.nodeCount == static_cast<std::size_t>(8 * ranks) and mesh.faceCount == static_cast<std::size_t>(2 * ranks),
-      mesh.nodeCount,
-      mesh.faceCount,
-      ranks
+      mesh.numberOfNodes == static_cast<std::size_t>(8 * numberOfRanks)
+        and mesh.numberOfFaces == static_cast<std::size_t>(2 * numberOfRanks),
+      mesh.numberOfNodes,
+      mesh.numberOfFaces,
+      numberOfRanks
     );
     VALIDATE(isIndexSequence(mesh.nodeIndices) and isIndexSequence(mesh.faceIndices));
     for (int node = 0; node < 8; node++) {
@@ -278,21 +254,18 @@ namespace {
     VALIDATE(mesh.material[0] == 3.0F and mesh.material[1] == 7.0F, mesh.material[0], mesh.material[1]);
   }
 
-  /**
-   * Writes mesh as the snapshot at the time 0 and returns the path of its file.
-   */
-  std::string writeMesh(const tarch::plotter::Mesh& mesh, const std::string& filename) {
+  std::string writeMesh(const tarch::plotter::Mesh& mesh, const std::string& fileName) {
     tarch::plotter::NetCDFFileWriter writer;
-    writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.0);
+    writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), fileName, 0.0);
     barrier();
-    return getPath(filename + "-0_000000.nc");
+    return getPath(fileName + "-0_000000.nc");
   }
 
-  void removeSeries(const std::string& filename) {
+  void removeSeries(const std::string& fileName) {
     barrier();
     if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-      std::filesystem::remove(getPath(filename + "-0_000000.nc"));
-      std::filesystem::remove(getPath(filename + ".nc.series"));
+      std::filesystem::remove(getPath(fileName + "-0_000000.nc"));
+      std::filesystem::remove(getPath(fileName + ".nc.series"));
     }
     barrier();
   }
@@ -300,16 +273,16 @@ namespace {
 
 UNIT_TEST("The collective write of a unit square with point and cell data creates the file") {
   GIVEN("A unit square with the point field Pressure and the two-component cell field Velocity on every rank") {
-    const std::string    filename = "NetCDFTestQuadrangle";
+    const std::string    fileName = "NetCDFFileWriterTestQuadrangle";
     tarch::plotter::Mesh mesh;
     tarch::plotter::unittests::appendUnitSquares(mesh, 0.0, 1);
     mesh.pointFields.push_back({"Pressure", 1, {10.0, 11.0, 12.0, 13.0}});
     mesh.cellFields.push_back({"Velocity", 2, {1.5, -1.5}});
 
     WHEN("The writer writes the mesh as the snapshot at the time 0 and the global master looks for the file") {
-      const std::string path   = writeMesh(mesh, filename);
+      const std::string path   = writeMesh(mesh, fileName);
       const bool        exists = std::filesystem::exists(path);
-      removeSeries(filename);
+      removeSeries(fileName);
 
       THEN("The file exists on the global master") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
@@ -322,16 +295,16 @@ UNIT_TEST("The collective write of a unit square with point and cell data create
 
 UNIT_TEST("One unit cube per rank writes a 3D mesh with the node order, the coordinates and the density of the cubes") {
   GIVEN("A unit cube with the cell field Density 2.5 on every rank") {
-    const std::string    filename = "NetCDFTestHexahedron";
+    const std::string    fileName = "NetCDFFileWriterTestHexahedron";
     tarch::plotter::Mesh mesh;
     tarch::plotter::unittests::appendUnitCube(mesh, 0.0);
     mesh.cellFields.push_back({"Density", 1, {2.5}});
 
     WHEN("The writer writes the mesh as the snapshot at the time 0 and the global master reads the file back") {
-      const std::string    path = writeMesh(mesh, filename);
+      const std::string    path = writeMesh(mesh, fileName);
       const HexahedronMesh hexahedronMesh =
         tarch::mpi::Rank::getInstance().isGlobalMaster() ? readHexahedronMesh(path) : HexahedronMesh{};
-      removeSeries(filename);
+      removeSeries(fileName);
 
       THEN("The file contains eight indexed nodes and one indexed volume per rank, the node order, z and Density") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
@@ -344,16 +317,16 @@ UNIT_TEST("One unit cube per rank writes a 3D mesh with the node order, the coor
 
 UNIT_TEST("Two unit squares per rank write one 2D mesh with the nodes, the faces and the cell data of every rank") {
   GIVEN("Two unit squares with the point field Pressure and the cell field Material 3 and 7 on every rank") {
-    const std::string    filename = "NetCDFTestTwoQuadrangles";
+    const std::string    fileName = "NetCDFFileWriterTestTwoQuadrangles";
     tarch::plotter::Mesh mesh;
     tarch::plotter::unittests::appendUnitSquares(mesh, 0.0, 2);
     mesh.pointFields.push_back({"Pressure", 1, {10.0, 11.0, 12.0, 13.0, 20.0, 21.0, 22.0, 23.0}});
     mesh.cellFields.push_back({"Material", 1, {3.0, 7.0}});
 
     WHEN("The writer writes the mesh as the snapshot at the time 0 and the global master reads the file back") {
-      const std::string path     = writeMesh(mesh, filename);
+      const std::string path     = writeMesh(mesh, fileName);
       const FaceMesh    faceMesh = tarch::mpi::Rank::getInstance().isGlobalMaster() ? readFaceMesh(path) : FaceMesh{};
-      removeSeries(filename);
+      removeSeries(fileName);
 
       THEN("The file contains eight indexed nodes and two indexed faces per rank with the nodes and Material") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
@@ -366,7 +339,7 @@ UNIT_TEST("Two unit squares per rank write one 2D mesh with the nodes, the faces
 
 UNIT_TEST("The collective write completes when only the global master writes cells") {
   GIVEN("A unit square with the cell field Material on the global master and the empty field Material elsewhere") {
-    const std::string    filename = "NetCDFTestHeterogeneous";
+    const std::string    fileName = "NetCDFFileWriterTestCellsOnOneRank";
     tarch::plotter::Mesh mesh;
     if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
       tarch::plotter::unittests::appendUnitSquares(mesh, 0.0, 1);
@@ -376,9 +349,9 @@ UNIT_TEST("The collective write completes when only the global master writes cel
     }
 
     WHEN("The writer writes the mesh as the snapshot at the time 0 and the global master looks for the file") {
-      const std::string path   = writeMesh(mesh, filename);
+      const std::string path   = writeMesh(mesh, fileName);
       const bool        exists = std::filesystem::exists(path);
-      removeSeries(filename);
+      removeSeries(fileName);
 
       THEN("The file exists on the global master") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
@@ -389,9 +362,9 @@ UNIT_TEST("The collective write completes when only the global master writes cel
   }
 }
 
-UNIT_TEST("The collective write completes when the ranks write different non-zero cell counts") {
+UNIT_TEST("The collective write completes when the ranks write different non-zero numbers of cells") {
   GIVEN("Three unit squares with the cell field Material on the global master and two on every other rank") {
-    const std::string    filename      = "NetCDFTestUneven";
+    const std::string    fileName      = "NetCDFFileWriterTestUnevenCells";
     const int            numberOfCells = tarch::mpi::Rank::getInstance().isGlobalMaster() ? 3 : 2;
     tarch::plotter::Mesh mesh;
     tarch::plotter::unittests::appendUnitSquares(
@@ -401,35 +374,35 @@ UNIT_TEST("The collective write completes when the ranks write different non-zer
     );
     mesh.cellFields.push_back({"Material", 1, tarch::plotter::MeshArray<double>(numberOfCells, 1.0)});
 
-    WHEN("The writer writes the mesh as the snapshot at the time 0 and the global master reads the counts back") {
-      const std::string path = writeMesh(mesh, filename);
-      const FaceMesh    counts =
-        tarch::mpi::Rank::getInstance().isGlobalMaster() ? readNodeAndFaceCounts(path) : FaceMesh{};
-      removeSeries(filename);
-      const int         otherRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks() - 1;
-      const std::size_t faces      = 3 + 2 * static_cast<std::size_t>(otherRanks);
+    WHEN("The writer writes the mesh as the snapshot at the time 0 and the global master reads the numbers back") {
+      const std::string path = writeMesh(mesh, fileName);
+      const FaceMesh    faceMesh =
+        tarch::mpi::Rank::getInstance().isGlobalMaster() ? readNumbersOfNodesAndFaces(path) : FaceMesh{};
+      removeSeries(fileName);
+      const int         numberOfOtherRanks    = tarch::mpi::Rank::getInstance().getNumberOfRanks() - 1;
+      const std::size_t expectedNumberOfFaces = 3 + 2 * static_cast<std::size_t>(numberOfOtherRanks);
 
       THEN("The file contains the faces of every rank with four nodes each") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-          VALIDATE(counts.exists);
-          validateCalls(counts.calls);
-          VALIDATE_EQUALS(counts.faceCount, faces);
-          VALIDATE_EQUALS(counts.nodeCount, 4 * faces);
+          VALIDATE(faceMesh.exists);
+          validateCalls(faceMesh.calls);
+          VALIDATE_EQUALS(faceMesh.numberOfFaces, expectedNumberOfFaces);
+          VALIDATE_EQUALS(faceMesh.numberOfNodes, 4 * expectedNumberOfFaces);
         }
       }
     }
   }
 }
 
-UNIT_TEST("A mesh without points, cells and fields writes a valid file") {
+UNIT_TEST("An empty mesh writes a valid file") {
   GIVEN("An empty mesh on every rank") {
-    const std::string          filename = "NetCDFTestEmpty";
+    const std::string          fileName = "NetCDFFileWriterTestEmpty";
     const tarch::plotter::Mesh mesh;
 
     WHEN("The writer writes the mesh as the snapshot at the time 0 and the global master looks for the file") {
-      const std::string path   = writeMesh(mesh, filename);
+      const std::string path   = writeMesh(mesh, fileName);
       const bool        exists = std::filesystem::exists(path);
-      removeSeries(filename);
+      removeSeries(fileName);
 
       THEN("The file exists on the global master") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
@@ -442,32 +415,33 @@ UNIT_TEST("A mesh without points, cells and fields writes a valid file") {
 
 UNIT_TEST("The .nc.series file lists every snapshot file that one writer writes once") {
   GIVEN("A mesh of one unit square on every rank") {
-    const std::string    filename = "NetCDFTestSeries";
+    const std::string    fileName = "NetCDFFileWriterTestSeries";
     tarch::plotter::Mesh mesh;
     tarch::plotter::unittests::appendUnitSquares(mesh, 0.0, 1);
 
     WHEN("One writer writes the mesh at the times 0, 0.5 and 0.5 and the global master reads the series back") {
       tarch::plotter::NetCDFFileWriter writer;
-      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.0);
-      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.5);
-      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), filename, 0.5);
+      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), fileName, 0.0);
+      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), fileName, 0.5);
+      writer.write(mesh, tarch::testing::getWritableTestDirectory().string(), fileName, 0.5);
       barrier();
       std::string content;
       if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-        const std::ifstream stream(getPath(filename + ".nc.series"));
+        const std::ifstream stream(getPath(fileName + ".nc.series"));
         std::stringstream   buffer;
         buffer << stream.rdbuf();
         content = buffer.str();
-        std::filesystem::remove(getPath(filename + "-0_000000.nc"));
-        std::filesystem::remove(getPath(filename + "-0_500000.nc"));
-        std::filesystem::remove(getPath(filename + ".nc.series"));
+        std::filesystem::remove(getPath(fileName + "-0_000000.nc"));
+        std::filesystem::remove(getPath(fileName + "-0_500000.nc"));
+        std::filesystem::remove(getPath(fileName + ".nc.series"));
       }
       barrier();
 
       THEN("The series of the global master lists both snapshots once with their times") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-          const std::string lastEntry = R"({ "name" : "NetCDFTestSeries-0_500000.nc", "time" : 0.5 })";
-          VALIDATE(content.find(R"({ "name" : "NetCDFTestSeries-0_000000.nc", "time" : 0 },)") != std::string::npos);
+          const std::string firstEntry = R"({ "name" : ")" + fileName + R"(-0_000000.nc", "time" : 0 },)";
+          const std::string lastEntry  = R"({ "name" : ")" + fileName + R"(-0_500000.nc", "time" : 0.5 })";
+          VALIDATE(content.find(firstEntry) != std::string::npos);
           VALIDATE(content.find(lastEntry) != std::string::npos);
           VALIDATE(content.find(lastEntry) == content.rfind(lastEntry));
         }

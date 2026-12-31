@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Limiting.h"
 #include "applications/exaskred/ShallowWater.h"
@@ -39,14 +40,13 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
     return insideFile ? displacementSampler.sampleBilinear("displacement", {fileX, fileY}) : 0.0;
   };
 
-  // Pointwise samples of the fine displacement raster alias into the polynomial basis. A nine-point
-  // low-pass over the source radius minus the cell footprint gives every resolution the same
-  // integrated source.
-  const double filterCellH0               = std::max(h(0), sourceFilterMinimumCellH);
-  const double filterCellH1               = std::max(h(1), sourceFilterMinimumCellH);
-  const double cellFootprintRadiusSquared = filterCellH0 * filterCellH0 + filterCellH1 * filterCellH1;
+  // Filters the displacement with a nine-point low-pass, because pointwise samples of the fine raster alias into the
+  // polynomial basis.
+  const double filterCellSize0            = std::max(h(0), SourceFilterMinCellSize);
+  const double filterCellSize1            = std::max(h(1), SourceFilterMinCellSize);
+  const double cellFootprintRadiusSquared = filterCellSize0 * filterCellSize0 + filterCellSize1 * filterCellSize1;
   const double sourceRadius =
-    std::sqrt(std::max(sourceLowPassEffectiveRadius * sourceLowPassEffectiveRadius - cellFootprintRadiusSquared, 0.0));
+    std::sqrt(std::max(SourceLowPassEffectiveRadius * SourceLowPassEffectiveRadius - cellFootprintRadiusSquared, 0.0));
   const double displacement =
     (4.0 * sampleDisplacement(x(0), x(1)) + 2.0 * sampleDisplacement(x(0) - sourceRadius, x(1))
      + 2.0 * sampleDisplacement(x(0) + sourceRadius, x(1)) + 2.0 * sampleDisplacement(x(0), x(1) - sourceRadius)
@@ -110,7 +110,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
     t,
     dt,
     normal,
-    hThreshold,
+    MinWaterHeight,
     F
   );
 }
@@ -132,8 +132,8 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     t,
     dt,
     normal,
-    g,
-    hThreshold
+    Gravity,
+    MinWaterHeight
   );
 }
 
@@ -157,8 +157,8 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    g,
-    hThreshold,
+    Gravity,
+    MinWaterHeight,
     BTimesDeltaQ
   );
 }
@@ -186,19 +186,13 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     t,
     dt,
     normal,
-    g,
-    hThreshold,
+    Gravity,
+    MinWaterHeight,
     FL,
     FR
   );
 }
 
-/**
- * Returns false for a cell at the physical boundary, in dry or coastal water, or with a free
- * surface that varies more than the scale-aware thresholds allow. Inside the displacement region a
- * bound on the absolute surface amplitude applies as well. The earthquake source thus starts on the
- * subcell scheme.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const double* const NOALIAS                  Q,
@@ -226,19 +220,19 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
     NumberOfAuxiliaryVariables
   >(Q, numberOfStates);
   if (
-    not statistics.finite or statistics.minHeight <= hThreshold
-    or statistics.maxBathymetry > -limiterBathymetryThreshold
+    not statistics.finite or statistics.minHeight <= MinWaterHeight
+    or statistics.maxBathymetry > -LimiterBathymetryThreshold
   ) {
     return false;
   }
-  const double freeSurfaceSpan = statistics.maxFreeSurface - statistics.minFreeSurface;
-  const double localDepthScale = std::max(statistics.maxHeight, hThreshold);
-  const double referencePatchH = std::min(DomainSize[0], DomainSize[1]) / 81.0;
-  const double patchSizeScale  = std::max(h(0), h(1)) / referencePatchH;
-  if (freeSurfaceSpan > limiterRelativeFreeSurfaceVariation * localDepthScale * patchSizeScale) {
+  constexpr double ReferenceCellSize = std::min(DomainSize[0], DomainSize[1]) / 81.0;
+  const double     freeSurfaceSpan   = statistics.maxFreeSurface - statistics.minFreeSurface;
+  const double     localHeightScale  = std::max(statistics.maxHeight, MinWaterHeight);
+  const double     cellSizeScale     = std::max(h(0), h(1)) / ReferenceCellSize;
+  if (freeSurfaceSpan > LimiterRelativeFreeSurfaceVariation * localHeightScale * cellSizeScale) {
     return false;
   }
-  if (statistics.minFreeSurface < -limiterRelativeNegativeFreeSurfaceVariation * localDepthScale) {
+  if (statistics.minFreeSurface < -LimiterRelativeNegativeFreeSurfaceVariation * localHeightScale) {
     return false;
   }
   const auto& displacementSize     = parameters.displacementSize;
@@ -248,10 +242,11 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
     and x(0) - 0.5 * h(0) <= displacementPosition(0) + displacementOffset(0) + displacementSize(0)
     and x(1) + 0.5 * h(1) >= displacementPosition(1) + displacementOffset(1)
     and x(1) - 0.5 * h(1) <= displacementPosition(1) + displacementOffset(1) + displacementSize(1);
+  // Limits the amplitude inside the displacement area, so the earthquake source starts on the subcell scheme.
   if (
     overlapsDisplacement
     and std::max(std::abs(statistics.minFreeSurface), std::abs(statistics.maxFreeSurface))
-      > limiterRelativeSourceFreeSurfaceAmplitude * localDepthScale
+      > LimiterRelativeSourceFreeSurfaceAmplitude * localHeightScale
   ) {
     return false;
   }
@@ -266,7 +261,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
 ) {
   static_assert(
     NumberOfObservables <= NumberOfUnknowns,
-    "ExaSkred supports a number_of_dmp_observables up to the number of unknowns only"
+    "Expected at most as many observables for the discrete maximum principle as unknowns of the solver"
   );
   for (int observable = 0; observable < NumberOfObservables; observable++) {
     observables[observable] = Q[observable];
@@ -290,26 +285,26 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
 ) {
   const auto maxEigenvalue = [](
                                const double* const NOALIAS                  Q,
-                               const tarch::la::Vector<DIMENSIONS, double>& facePosition,
-                               const tarch::la::Vector<DIMENSIONS, double>& faceSize,
-                               const double                                 time,
+                               const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
+                               const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+                               const double                                 timeStamp,
                                const double                                 timeStepSize,
                                const int                                    normal
                              ) {
     return applications::exahype2::exaskred::shallowwater::maxEigenvalue<Shortcuts>(
       Q,
-      facePosition,
-      faceSize,
-      time,
+      faceCentre,
+      cellSize,
+      timeStamp,
       timeStepSize,
       normal,
-      g,
-      hThreshold
+      Gravity,
+      MinWaterHeight
     );
   };
   const auto interfaceGravity =
     []([[maybe_unused]] const double* const NOALIAS QLeft, [[maybe_unused]] const double* const NOALIAS QRight) {
-      return g;
+      return Gravity;
     };
   return applications::exahype2::exaskred::riemann::wellBalancedRusanov<
     Shortcuts,

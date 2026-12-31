@@ -17,11 +17,7 @@
 
 /**
  * @file
- * Declares the finite-volume scheme on the patch of one cell and the pieces that the
- * reconstruction schemes build on. A patch stores PatchSize^DIMENSIONS volumes with one value per
- * unknown and auxiliary variable, the first axis fastest. A face stores 2 * HaloSize layers of
- * PatchSize^(DIMENSIONS-1) volumes along its normal and the cell on each side writes the layers
- * on its side.
+ * Declares the finite-volume scheme on the patch of one cell and the pieces that the reconstruction schemes build on.
  */
 namespace exahype2::fv {
   template <typename Derived, typename ComputePrecision>
@@ -35,10 +31,6 @@ namespace exahype2::fv {
   template <typename ComputePrecision>
   struct WaveSpeedsOfTeam;
 
-  /**
-   * A reconstruction scheme forms the states that meet at a volume face and adds their flux
-   * divergence to the update. The constant HaloSize is the number of layers its stencil reads.
-   */
   template <typename ReconstructionPolicy>
   concept ReconstructionScheme = std::is_empty_v<ReconstructionPolicy> and requires {
     { ReconstructionPolicy::HaloSize } -> std::convertible_to<int>;
@@ -51,7 +43,7 @@ namespace exahype2::fv {
 
   TARGET_DECLARE
   template <int Dimensions>
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Dimensions, double> getVolumeSize(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Dimensions, double> getVolumeSize(
     const tarch::la::Vector<Dimensions, double>& cellSize,
     int                                          volumesPerAxis
   );
@@ -65,15 +57,16 @@ namespace exahype2::fv {
   );
 
   template <int VolumesPerAxis, int HaloSize>
-  INLINE_METHOD GPU_CALLABLE_METHOD int getFaceVolumeIndex(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getFaceVolumeIndex(
     int normal,
     int layer,
     int firstTangential,
     int secondTangential
   );
 
-  INLINE_METHOD GPU_CALLABLE_METHOD int getFaceVolumeIndex(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getFaceVolumeIndex(
     const tarch::la::Vector<DIMENSIONS, int>& volume,
+    int                                       layer,
     int                                       volumesPerAxis,
     int                                       haloSize,
     int                                       normal
@@ -90,7 +83,7 @@ namespace exahype2::fv {
     int                                           normal,
     const tarch::la::Vector<DIMENSIONS, int>&     volume,
     int                                           side,
-    int                                           boundaryFaces,
+    int                                           boundaryFaceMask,
     ComputePrecision*                             FL,
     ComputePrecision*                             FR,
     const typename SolverType::RuntimeParameters& parameters
@@ -101,77 +94,57 @@ namespace exahype2::fv {
   TARGET_DECLARE_END
 } // namespace exahype2::fv
 
-/**
- * A sweep over a patch updates the volumes in linearised order and reads the terms of the states
- * at most Lookahead states before and behind the current volume. The ring stores one Entry for
- * each of these 2 * Lookahead + 1 states on the host only. The function at(state) masks the state
- * with the power of two RingSize above the window and returns its entry.
- */
 template <typename Entry, int LookaheadOfRing>
 class exahype2::fv::TermRing final {
 public:
   static constexpr int Lookahead = LookaheadOfRing;
   static constexpr int RingSize  = std::bit_ceil(static_cast<unsigned>(2 * Lookahead + 1));
-  static_assert(Lookahead > 0, "The finite-volume update must read at least one volume ahead of its sweep");
-  static_assert(RingSize > 2 * Lookahead, "The ring buffer of the finite-volume update must cover its window");
+  static_assert(Lookahead > 0, "Expected the finite-volume update to read at least one volume ahead of its sweep");
+  static_assert(RingSize > 2 * Lookahead, "Expected the ring buffer of the finite-volume update to cover its window");
 
-  [[nodiscard]] INLINE_METHOD Entry& at(int state);
-  [[nodiscard]] INLINE_METHOD const Entry& at(int state) const;
+  [[nodiscard]] INLINE_METHOD constexpr Entry& at(int state);
+  [[nodiscard]] INLINE_METHOD constexpr const Entry& at(int state) const;
 
 private:
   Entry _entries[RingSize]{};
 };
 
-/**
- * Takes the place of a ring for a reconstruction that evaluates every term at the volume.
- */
 struct exahype2::fv::NoTermRing final {
   static constexpr int Lookahead = 0;
 };
 
-/**
- * Points into the team scratch of a device update. Entry normal * volumes + volume is the largest
- * wave speed along normal of volume of the patch. The team writes every entry before the first
- * volume of the patch updates.
- */
 template <typename ComputePrecision>
 struct exahype2::fv::WaveSpeedsOfTeam final {
   static constexpr int Lookahead = 0;
 
   ComputePrecision* waveSpeeds{nullptr};
-  int               volumes{0};
+  int               numberOfVolumes{0};
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD ComputePrecision& at(int volume, int normal) const;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr ComputePrecision& at(int volume, int normal) const;
 };
 
 namespace exahype2::fv {
   TARGET_DECLARE
-  // SweepStackBytes bounds the ring and scratch of a sweep that stay on the stack of the host
-  // thread.
   constexpr std::size_t SweepStackBytes = std::size_t{512} * 1024;
   TARGET_DECLARE_END
 } // namespace exahype2::fv
 
 TARGET_DECLARE
-/**
- * FiniteVolumeScheme runs the scheme of the generated solver class Derived on the patch of one cell.
- * The types Derived::Reconstruction and Derived::TimeIntegration form the scheme. The constant
- * Derived::TimeSteppingRule selects whether update() returns wave speeds.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::fv::FiniteVolumeScheme final {
 public:
-  static constexpr int  PatchSize                  = Derived::PatchSize;
+  static constexpr int  VolumesPerAxis             = Derived::VolumesPerAxis;
   static constexpr int  NumberOfUnknowns           = Derived::NumberOfUnknowns;
   static constexpr int  NumberOfAuxiliaryVariables = Derived::NumberOfAuxiliaryVariables;
   static constexpr int  NumberOfData               = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   static constexpr int  HaloSize                   = Derived::Reconstruction::HaloSize;
-  static constexpr int  VolumesPerPatch            = peano4::power(PatchSize, DIMENSIONS);
-  static constexpr int  VolumesPerLayer            = peano4::power(PatchSize, DIMENSIONS - 1);
+  static constexpr int  VolumesPerPatch            = peano4::power(VolumesPerAxis, DIMENSIONS);
+  static constexpr int  VolumesPerLayer            = peano4::power(VolumesPerAxis, DIMENSIONS - 1);
   static constexpr int  ValuesPerPatch             = VolumesPerPatch * NumberOfData;
   static constexpr int  ValuesPerHalfFace          = HaloSize * VolumesPerLayer * NumberOfData;
   static constexpr int  ValuesPerFace              = 2 * ValuesPerHalfFace;
   static constexpr bool ReportEigenvalues = Derived::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive;
+  static_assert(ValuesPerPatch > 0 and VolumesPerLayer > 0, "Expected at least one volume per patch and per layer");
 
   using RuntimeParameters = typename Derived::RuntimeParameters;
 
@@ -257,14 +230,14 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     const RuntimeParameters&                     parameters
   );
 
-  [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+  [[nodiscard]] static INLINE_METHOD int getThreadsPerTeam();
 
   template <typename StoragePrecision>
-  [[nodiscard]] static INLINE_METHOD int getTeamScratchBytes();
+  [[nodiscard]] static INLINE_METHOD constexpr int getTeamScratchBytes();
 
   template <typename StoragePrecision>
   [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double updateInTeam(
@@ -275,7 +248,7 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     const RuntimeParameters&                     parameters
   );
 
@@ -288,7 +261,7 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     StoragePrecision* NOALIAS                    updatedState,
     const RuntimeParameters&                     parameters
   );
@@ -302,14 +275,14 @@ public:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     Terms&                                       terms,
     StoragePrecision* NOALIAS                    updatedState,
     const RuntimeParameters&                     parameters
   );
 
   template <typename StoragePrecision>
-  static INLINE_METHOD GPU_CALLABLE_METHOD void postprocessUpdatedPatch(
+  static INLINE_METHOD GPU_CALLABLE_METHOD void postprocessUpdatedCell(
     StoragePrecision* NOALIAS                    updated,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -359,7 +332,7 @@ private:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     const RuntimeParameters&                     parameters
   );
 
@@ -372,7 +345,7 @@ private:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     const RuntimeParameters&                     parameters
   );
 
@@ -392,7 +365,7 @@ private:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     const RuntimeParameters&                     parameters
   );
 
@@ -400,7 +373,7 @@ private:
   struct SweepStorage final {
     using Terms = typename Derived::Reconstruction::template SweepTerms<
       Derived,
-      PatchSize,
+      VolumesPerAxis,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables,
       exahype2::terms::HasFlux<Derived, ComputePrecision>,
@@ -414,15 +387,11 @@ private:
     >;
   };
 
-  // A team copies its patch into the team scratch when the patch fits into it. The team writes the
-  // wave speeds of all volumes behind the copy if the reconstruction reads them and the scratch
-  // fits both. Every volume then reads the wave speeds of its neighbours inside the patch from one
-  // evaluation. A compiler may round a wave speed that it inlines at two places differently.
   template <typename StoragePrecision>
   struct TeamStorage final {
     using WaveSpeedTerms = typename Derived::Reconstruction::template TeamTerms<
       Derived,
-      PatchSize,
+      VolumesPerAxis,
       NumberOfUnknowns,
       NumberOfAuxiliaryVariables,
       exahype2::terms::HasFlux<Derived, ComputePrecision>,
@@ -445,7 +414,7 @@ private:
     static constexpr int ScratchBytes = ReadsWaveSpeeds ? WaveSpeedsEnd : (StagesPatch ? PatchBytes : 0);
   };
 
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int getPatchVolumeOfHalfFaceVolume(
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getPatchVolumeOfHalfFaceVolume(
     int faceNumber,
     int halfFaceVolume
   );
@@ -476,7 +445,7 @@ private:
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     const RuntimeParameters&                     parameters
   );
 

@@ -4,19 +4,6 @@
 
 #include "tarch/testing/UnitTest.h"
 
-static_assert(not exahype2::dg::limiting::runsSubcellScheme(exahype2::dg::limiting::LimiterStatus::Halo));
-static_assert(exahype2::dg::limiting::runsSubcellScheme(exahype2::dg::limiting::LimiterStatus::Limited));
-static_assert(
-  exahype2::dg::limiting::mergeLimiterStatus(
-    exahype2::dg::limiting::LimiterStatus::Halo,
-    exahype2::dg::limiting::LimiterStatus::Troubled
-  )
-  == exahype2::dg::limiting::LimiterStatus::Troubled
-);
-static_assert(
-  exahype2::dg::limiting::spreadLimiterStatus(exahype2::dg::limiting::LimiterStatus::Troubled)
-  == exahype2::dg::limiting::LimiterStatus::Limited
-);
 static_assert(exahype2::dg::limiting::NumberOfSpreadRings == 2);
 static_assert(exahype2::dg::limiting::NumberOfStatusEntries == 4);
 
@@ -40,6 +27,7 @@ UNIT_TEST("A merge of two limiter statuses returns the more limited one in eithe
         VALIDATE_EQUALS(static_cast<int>(mergeOfHaloAndLimited), static_cast<int>(Limited));
         VALIDATE_EQUALS(static_cast<int>(mergeOfLimitedAndLimited), static_cast<int>(Limited));
         VALIDATE_EQUALS(static_cast<int>(mergeOfRegularAndHalo), static_cast<int>(Halo));
+        VALIDATE_EQUALS(static_cast<int>(mergeOfHaloAndTroubled), static_cast<int>(Troubled));
         VALIDATE_EQUALS(static_cast<int>(mergeOfHaloAndTroubled), static_cast<int>(mergeOfTroubledAndHalo));
       }
     }
@@ -53,7 +41,7 @@ UNIT_TEST("Only a limited or a troubled cell runs the subcell scheme") {
     constexpr auto Limited  = exahype2::dg::limiting::LimiterStatus::Limited;
     constexpr auto Troubled = exahype2::dg::limiting::LimiterStatus::Troubled;
 
-    THEN("The limited and the troubled status run the subcell scheme, the regular and the halo status do not") {
+    THEN("The limited and the troubled status run the subcell scheme, but the regular and the halo status do not") {
       VALIDATE(not exahype2::dg::limiting::runsSubcellScheme(Regular));
       VALIDATE(not exahype2::dg::limiting::runsSubcellScheme(Halo));
       VALIDATE(exahype2::dg::limiting::runsSubcellScheme(Limited));

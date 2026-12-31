@@ -12,17 +12,17 @@
 
 int
 main(int argc, char** argv) {
-  const tarch::la::Vector<DIMENSIONS, double> domainOffset(0.0);
-  const tarch::la::Vector<DIMENSIONS, double> domainSize(1.0);
+  static constexpr tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
+  static constexpr tarch::la::Vector<DIMENSIONS, double> DomainSize(1.0);
 
   tarch::init(&argc, &argv, {0.0, 0.0, false, false});
   tarch::instrumentation::Log::setInfoOutputEnabled(false);
   tarch::instrumentation::Log::setWarningOutputEnabled(false);
 
-  // Every thread has its own floating-point environment and arms its own trap. The MPI
-  // finalisation in tarch::shutdown() can raise a floating-point exception.
+  // Keeps the trap of this thread in an optional, so it ends before the MPI finalisation at shutdown can trigger
+  // a floating-point exception.
   std::optional<tarch::FloatingPointExceptions::ScopedTrap> testProcessTrap(std::in_place, __FILE__, __LINE__);
-  peano4::init(domainOffset, domainSize);
+  peano4::init(DomainOffset, DomainSize);
 
   int returnCode = EXIT_SUCCESS;
 
@@ -33,7 +33,7 @@ main(int argc, char** argv) {
     if (tarch::tasking::Runtime::getInstance().getThreadNumber() == 0) {
       returnCode = tarch::testing::runTests(argc, argv);
       if (tarch::hasNonCriticalAssertionBeenViolated()) {
-        LOG_ERROR("A non-critical assertion fails in the unit tests");
+        LOG_ERROR("Cannot count the unit tests as passed because a non-critical assertion failed");
         returnCode = EXIT_FAILURE;
       }
     }

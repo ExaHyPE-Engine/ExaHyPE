@@ -24,7 +24,7 @@ namespace {
   constexpr int CellsPerFace  = peano4::power(NodesPerAxis - 1, DIMENSIONS - 1);
   constexpr int CellsPerAxis  = peano4::SubdivisionFactor;
 
-  constexpr double QuadratureNodes[NodesPerAxis] = {0.0, 0.5, 1.0};
+  constexpr double QuadraturePoints[NodesPerAxis] = {0.0, 0.5, 1.0};
 
   std::string getFileContent(const std::filesystem::path& path) {
     const std::ifstream stream(path);
@@ -59,50 +59,53 @@ UNIT_TEST("The faces of a plane plot once each with their nodes, both halves of 
       }
     }
 
-    const double plane        = 1.0 / CellsPerAxis;
-    int          plottedFaces = 0;
-    const auto   onPlane      = [&](
-                                  const tarch::la::Vector<DIMENSIONS, double>&                  faceCentre,
-                                  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellWidth,
-                                  const int                                                     normal
-                                ) {
-      const bool selected = normal == 0 and std::abs(faceCentre(0) - plane) < 1.0e-12;
+    constexpr double Plane                = 1.0 / CellsPerAxis;
+    int              numberOfPlottedFaces = 0;
+    const auto       onPlane              = [&](
+                                              const tarch::la::Vector<DIMENSIONS, double>&                  faceCentre,
+                                              [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+                                              const int                                                     normal
+                                            ) {
+      const bool selected = normal == 0 and std::abs(faceCentre(0) - Plane) < 1.0e-12;
       if (selected) {
-        plottedFaces++;
+        numberOfPlottedFaces++;
       }
       return selected;
     };
 
-    const std::string outputDirectory = (tarch::testing::getWritableTestDirectory() / "FacePlotterTest").string() + "/";
+    const std::string outputDirectory =
+      (tarch::testing::getWritableTestDirectory() / "FacePlotterTestPlane").string() + "/";
     std::filesystem::create_directories(outputDirectory + "face/");
-    exahype2::plotter::FacePlotter plotter("FacePlotterTest", {{"q", 1}, {"r", 1}});
+    exahype2::plotter::FacePlotter plotter("FacePlotterTestPlane", {{"q", 1}, {"r", 1}});
     const std::filesystem::path    vtuPath = std::filesystem::path(outputDirectory) / "face"
-      / ("FacePlotterTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
+      / ("FacePlotterTestPlane-0_250000-rank-" + std::to_string(rank) + ".vtu");
 
     WHEN("The plotter writes the faces of the plane at the time one quarter and every rank reads its file back") {
       plotter.plotNodes<NodesPerAxis, ValuesPerNode, double>(
         cellConnectivity,
         values,
-        QuadratureNodes,
+        QuadraturePoints,
         0.25,
         tarch::plotter::Format::VTU,
         outputDirectory,
         onPlane
       );
-      const int         globalPlottedFaces = peano4::unittests::getGlobalSumOf(plottedFaces);
-      const bool        fileExists         = std::filesystem::exists(vtuPath);
-      const std::string content            = getFileContent(vtuPath);
+      const int         globalNumberOfPlottedFaces = peano4::unittests::getGlobalSumOf(numberOfPlottedFaces);
+      const bool        fileExists                 = std::filesystem::exists(vtuPath);
+      const std::string content                    = getFileContent(vtuPath);
       deleteOutputDirectory(outputDirectory);
 
       THEN("The ranks plot each face of the plane once and the file contains its cells, its points and every field") {
-        VALIDATE_EQUALS(globalPlottedFaces, peano4::power(CellsPerAxis, DIMENSIONS - 1));
+        VALIDATE_EQUALS(globalNumberOfPlottedFaces, peano4::power(CellsPerAxis, DIMENSIONS - 1));
         VALIDATE(fileExists, vtuPath.string());
         VALIDATE(
-          content.find("NumberOfCells=\"" + std::to_string(plottedFaces * CellsPerFace) + "\"") != std::string::npos,
+          content.find("NumberOfCells=\"" + std::to_string(numberOfPlottedFaces * CellsPerFace) + "\"")
+            != std::string::npos,
           vtuPath.string()
         );
         VALIDATE(
-          content.find("NumberOfPoints=\"" + std::to_string(plottedFaces * NodesPerFace) + "\"") != std::string::npos,
+          content.find("NumberOfPoints=\"" + std::to_string(numberOfPlottedFaces * NodesPerFace) + "\"")
+            != std::string::npos,
           vtuPath.string()
         );
         VALIDATE(content.find("Name=\"qL\"") != std::string::npos);
@@ -131,29 +134,29 @@ UNIT_TEST("A face with one node per axis plots as one cell with the node at ever
       }
     }
 
-    constexpr std::array<double, 1> Nodes{0.5};
-    int                             plottedFaces = 0;
+    constexpr std::array<double, 1> SingleQuadraturePoint{0.5};
+    int                             numberOfPlottedFaces = 0;
     const auto normalZero = [&](
                               [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
-                              [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellWidth,
+                              [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
                               const int                                                     normal
                             ) {
-      plottedFaces += normal == 0 ? 1 : 0;
+      numberOfPlottedFaces += normal == 0 ? 1 : 0;
       return normal == 0;
     };
 
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "FacePlotterSingleNodeTest").string() + "/";
+      (tarch::testing::getWritableTestDirectory() / "FacePlotterTestSingleNode").string() + "/";
     std::filesystem::create_directories(outputDirectory + "face/");
-    exahype2::plotter::FacePlotter plotter("FacePlotterSingleNodeTest", {{"q", 1}, {"r", 1}});
+    exahype2::plotter::FacePlotter plotter("FacePlotterTestSingleNode", {{"q", 1}, {"r", 1}});
     const std::filesystem::path    vtuPath = std::filesystem::path(outputDirectory) / "face"
-      / ("FacePlotterSingleNodeTest-0_250000-rank-" + std::to_string(rank) + ".vtu");
+      / ("FacePlotterTestSingleNode-0_250000-rank-" + std::to_string(rank) + ".vtu");
 
     WHEN("The plotter writes the faces of the normal zero at the time one quarter and every rank reads its file") {
       plotter.plotNodes<1, ValuesPerNode, double>(
         cellConnectivity,
         values,
-        Nodes.data(),
+        SingleQuadraturePoint.data(),
         0.25,
         tarch::plotter::Format::VTU,
         outputDirectory,
@@ -166,12 +169,13 @@ UNIT_TEST("A face with one node per axis plots as one cell with the node at ever
       THEN("The file contains a cell per face and a point per face corner") {
         VALIDATE(fileExists, vtuPath.string());
         VALIDATE(
-          content.find("NumberOfCells=\"" + std::to_string(plottedFaces) + "\"") != std::string::npos,
+          content.find("NumberOfCells=\"" + std::to_string(numberOfPlottedFaces) + "\"") != std::string::npos,
           vtuPath.string()
         );
         VALIDATE(
-          content.find("NumberOfPoints=\"" + std::to_string(plottedFaces * peano4::power(2, DIMENSIONS - 1)) + "\"")
-            != std::string::npos,
+          content.find(
+            "NumberOfPoints=\"" + std::to_string(numberOfPlottedFaces * peano4::power(2, DIMENSIONS - 1)) + "\""
+          ) != std::string::npos,
           vtuPath.string()
         );
       }
@@ -196,8 +200,8 @@ UNIT_TEST("A face of volumes plots a cell per volume with the two layers that to
     }
 
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "FacePlotterVolumeTest").string() + "/";
-    exahype2::plotter::FacePlotter plotter("FacePlotterVolumeTest", {{"q", 1}});
+      (tarch::testing::getWritableTestDirectory() / "FacePlotterTestVolumes").string() + "/";
+    exahype2::plotter::FacePlotter plotter("FacePlotterTestVolumes", {{"q", 1}});
 
     WHEN("The plotter writes the volumes of every face and the global master reads the file back") {
       plotter.plotFaces<VolumesPerAxis, HaloSize, 1, double>(
@@ -208,14 +212,14 @@ UNIT_TEST("A face of volumes plots a cell per volume with the two layers that to
         outputDirectory,
         [](
           [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
-          [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellWidth,
+          [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
           [[maybe_unused]] const int                                    normal
         ) { return true; }
       );
       std::vector<double> lower;
       std::vector<double> upper;
       if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-        const std::string fileName = outputDirectory + "face/FacePlotterVolumeTest.vtkhdf";
+        const std::string fileName = outputDirectory + "face/FacePlotterTestVolumes.vtkhdf";
         lower                      = tarch::plotter::unittests::readVTKHDFField(fileName, "CellData/qL");
         upper                      = tarch::plotter::unittests::readVTKHDFField(fileName, "CellData/qR");
       }
@@ -223,8 +227,8 @@ UNIT_TEST("A face of volumes plots a cell per volume with the two layers that to
 
       THEN("The lower side stores the second layer and the upper side the third one") {
         if (tarch::mpi::Rank::getInstance().isGlobalMaster()) {
-          constexpr int Faces = DIMENSIONS * (CellsPerAxis + 1) * peano4::power(CellsPerAxis, DIMENSIONS - 1);
-          VALIDATE_EQUALS(lower.size(), static_cast<std::size_t>(Faces * VolumesPerLayer));
+          constexpr int NumberOfFaces = DIMENSIONS * (CellsPerAxis + 1) * peano4::power(CellsPerAxis, DIMENSIONS - 1);
+          VALIDATE_EQUALS(lower.size(), static_cast<std::size_t>(NumberOfFaces * VolumesPerLayer));
           VALIDATE_EQUALS(upper.size(), lower.size());
           for (std::size_t cell = 0; cell < lower.size(); cell++) {
             const int volume = static_cast<int>(cell) % VolumesPerLayer;
@@ -245,52 +249,53 @@ UNIT_TEST("Exactly one rank writes every interior, boundary and hanging face of 
     peano4::unittests::refineGrid({peano4::unittests::getRefinementOfCentreCell(AdaptiveDepth)});
     const auto& cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
 
-    int storedFaces = 0;
+    int numberOfStoredFaces = 0;
     for (const auto adjacency : {peano4::Adjacency::Local, peano4::Adjacency::Remote}) {
       for (const auto kind : {peano4::FaceKind::Interior, peano4::FaceKind::Boundary, peano4::FaceKind::Hanging}) {
-        storedFaces += cellConnectivity.getFaces(adjacency, kind).size;
+        numberOfStoredFaces += cellConnectivity.getFaces(adjacency, kind).size;
       }
     }
-    const int exchangedFaces = cellConnectivity.getFaces(peano4::Adjacency::Remote, peano4::FaceKind::Interior).size;
-    const int globalExchangedFaces = peano4::unittests::getGlobalSumOf(exchangedFaces);
-    const int globalStoredFaces    = peano4::unittests::getGlobalSumOf(storedFaces);
+    const int numberOfExchangedFaces =
+      cellConnectivity.getFaces(peano4::Adjacency::Remote, peano4::FaceKind::Interior).size;
+    const int globalNumberOfExchangedFaces = peano4::unittests::getGlobalSumOf(numberOfExchangedFaces);
+    const int globalNumberOfStoredFaces    = peano4::unittests::getGlobalSumOf(numberOfStoredFaces);
 
     tarch::accelerator::ChunkedMemoryPool<double> values(ValuesPerFace, tarch::MemoryLocation::Heap);
     values.reserve(cellConnectivity.getNumberOfFaces());
     for (int face = 0; face < values.getCapacity(); face++) {
       std::fill_n(values.getChunk(face), ValuesPerFace, 0.0);
     }
-    int        plottedFaces = 0;
-    const auto countFace    = [&plottedFaces](
-                                [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
-                                [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellWidth,
-                                [[maybe_unused]] const int                                    normal
-                              ) {
-      plottedFaces++;
+    int        numberOfPlottedFaces = 0;
+    const auto countFace            = [&numberOfPlottedFaces](
+                                        [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
+                                        [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+                                        [[maybe_unused]] const int                                    normal
+                                      ) {
+      numberOfPlottedFaces++;
       return true;
     };
 
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "FacePlotterTestAdaptive").string() + "/";
+      (tarch::testing::getWritableTestDirectory() / "FacePlotterTestLevelJumps").string() + "/";
     std::filesystem::create_directories(outputDirectory + "face/");
-    exahype2::plotter::FacePlotter plotter("FacePlotterTestAdaptive", {{"q", 1}, {"r", 1}});
+    exahype2::plotter::FacePlotter plotter("FacePlotterTestLevelJumps", {{"q", 1}, {"r", 1}});
 
     WHEN("The plotter writes every face at the time one half") {
       plotter.plotNodes<NodesPerAxis, ValuesPerNode, double>(
         cellConnectivity,
         values,
-        QuadratureNodes,
+        QuadraturePoints,
         0.5,
         tarch::plotter::Format::VTU,
         outputDirectory,
         countFace
       );
-      const int globalPlottedFaces = peano4::unittests::getGlobalSumOf(plottedFaces);
+      const int globalNumberOfPlottedFaces = peano4::unittests::getGlobalSumOf(numberOfPlottedFaces);
       deleteOutputDirectory(outputDirectory);
 
       THEN("The ranks write every face they own once and a face on a rank boundary on one of its two ranks") {
-        VALIDATE_EQUALS(globalExchangedFaces % 2, 0);
-        VALIDATE_EQUALS(globalPlottedFaces, globalStoredFaces - globalExchangedFaces / 2);
+        VALIDATE_EQUALS(globalNumberOfExchangedFaces % 2, 0);
+        VALIDATE_EQUALS(globalNumberOfPlottedFaces, globalNumberOfStoredFaces - globalNumberOfExchangedFaces / 2);
       }
     }
   }

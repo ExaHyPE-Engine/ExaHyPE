@@ -4,24 +4,18 @@
 namespace tarch::accelerator {
   INLINE_METHOD int getThreadOfTeam([[maybe_unused]] const tarch::accelerator::CPUTeam& team) { return 0; }
 
-  INLINE_METHOD int getNumberOfThreadsPerTeam([[maybe_unused]] const tarch::accelerator::CPUTeam& team) { return 1; }
+  INLINE_METHOD int getThreadsPerTeam([[maybe_unused]] const tarch::accelerator::CPUTeam& team) { return 1; }
 
-  INLINE_METHOD unsigned char* getTeamScratch(const tarch::accelerator::CPUTeam& team) { return team.scratch; }
+  INLINE_METHOD constexpr unsigned char* getTeamScratch(const tarch::accelerator::CPUTeam& team) {
+    return team.scratch;
+  }
 
-  /**
-   * Returns the threads per team of a launch that asks for requested threads. One host thread
-   * runs a whole team.
-   */
-  INLINE_METHOD int getTeamThreads(const int requested) {
+  INLINE_METHOD int getThreadsPerTeam(const int requested) {
     ASSERTION(requested == tarch::accelerator::TeamRange::BackendDefault or requested > 0, requested);
     return 1;
   }
 
-  /**
-   * Returns the team scratch bytes of a launch that asks for requested bytes. Every host thread
-   * provides TeamScratchBytes.
-   */
-  INLINE_METHOD int getTeamScratchBytes(const int requested) {
+  INLINE_METHOD constexpr int getTeamScratchBytes(const int requested) {
     ASSERTION(
       requested == tarch::accelerator::TeamRange::BackendDefault
         or (requested >= 0 and requested <= tarch::accelerator::TeamScratchBytes),
@@ -46,6 +40,7 @@ namespace tarch::accelerator {
       functor(i);
     }
   }
+
   template <typename Functor>
   INLINE_METHOD void parallelFor(
     [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
@@ -60,6 +55,7 @@ namespace tarch::accelerator {
       }
     }
   }
+
   template <typename Functor>
   INLINE_METHOD void parallelFor(
     [[maybe_unused]] const tarch::accelerator::CPUTeam& team,
@@ -78,7 +74,7 @@ namespace tarch::accelerator {
     }
   }
 
-  // A team runs its range serially on the host. The barrier returns at once.
+  // Returns at once, because a team runs its range serially on the host.
   INLINE_METHOD void teamBarrier([[maybe_unused]] const tarch::accelerator::CPUTeam& team) {}
 
   INLINE_METHOD bool isTrueInEveryThreadOfTeam(
@@ -131,8 +127,6 @@ namespace tarch::accelerator {
     });
   }
 
-  // The host threads run across the teams only. The CPUTeam overloads above run the range of a
-  // team serially.
   template <typename Functor>
   INLINE_METHOD void parallelFor(const tarch::accelerator::TeamRange& range, const Functor functor) {
     ASSERTION(range.n >= 0, range.n);

@@ -3,11 +3,11 @@
 
 
 class Equation:
-    """A term hook returns ``True`` for a function the project defines, a C++ body or ``None``."""
+    """Defines the PDE terms of one equation."""
 
     dimensions = 2
-    num_unknowns = 0
-    num_auxiliary_variables = 0
+    unknowns = 0
+    auxiliary_variables = 0
     is_linear = False
     use_diffusive_flux = False
 

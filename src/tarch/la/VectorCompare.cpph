@@ -2,16 +2,16 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 TARGET_DECLARE
-template <int N>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::VectorCompare<N>::VectorCompare(double accuracy) :
-  _accuracy(accuracy) {}
+template <int Size>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::VectorCompare<Size>::VectorCompare(const double tolerance) :
+  _tolerance(tolerance) {}
 
-template <int N>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
-tarch::la::VectorCompare<N>::operator()(
-  const tarch::la::Vector<N, double>& left,
-  const tarch::la::Vector<N, double>& right
+template <int Size>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
+tarch::la::VectorCompare<Size>::operator()(
+  const tarch::la::Vector<Size, double>& lhs,
+  const tarch::la::Vector<Size, double>& rhs
 ) const {
-  return tarch::la::firstGreater(right, left, _accuracy);
+  return tarch::la::firstGreater(rhs, lhs, _tolerance);
 }
 TARGET_DECLARE_END

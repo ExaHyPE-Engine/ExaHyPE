@@ -15,13 +15,13 @@ extern "C" [[noreturn]] __device__ void __assertfail(
 );
 
 namespace tarch::accelerator {
-  inline __host__ __device__ void abort(const char* message) {
+  inline __host__ __device__ void abort(const char* const message) {
     COMPILE_IF_ON_DEVICE(
-      const char empty[] = ""; __assertfail(
+      static constexpr char Empty[] = ""; __assertfail(
         static_cast<const void*>(message),
-        static_cast<const void*>(empty),
+        static_cast<const void*>(Empty),
         0,
-        static_cast<const void*>(empty),
+        static_cast<const void*>(Empty),
         sizeof(char)
       );
     )

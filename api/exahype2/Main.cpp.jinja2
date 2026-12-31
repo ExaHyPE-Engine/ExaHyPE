@@ -1,13 +1,5 @@
-// This file is part of the Peano project. For conditions of distribution and
+// This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
-{%- set project_namespace = FULL_QUALIFIED_NAMESPACE %}
-{%- set generated_default_arguments = [
-  DEFAULT_MIN_TERMINAL_TIME,
-  DEFAULT_MAX_TERMINAL_TIME,
-  DEFAULT_GRID_LEVELS,
-  DEFAULT_MAX_GRID_LEVELS,
-  '"' ~ PROJECT_NAME ~ '"'
-] %}
 #include "{{ MAIN_NAME }}.h"
 
 #include "RuntimeParameters.h"
@@ -21,8 +13,8 @@ namespace {
   ::exahype2::runner::SolverRepositoryCallbacks createRepositoryCallbacks() {
     ::exahype2::runner::SolverRepositoryCallbacks result;
 
-    result.getCopyrightBanner = []() { return std::string("ExaHyPE 2 (C) www.exahype.org"); };
-
+    result.getCopyrightBanner = []() { return std::string("ExaHyPE (C) www.exahype.org"); };
+{% set project_namespace = FULL_QUALIFIED_NAMESPACE %}
     result.printApplicationHelp      = ::{{ project_namespace }}::RuntimeParameters::printUsage;
     result.loadApplicationParameters = ::{{ project_namespace }}::loadRuntimeParameters;
 
@@ -61,7 +53,13 @@ namespace {
 } // namespace
 
 int main(int argc, char** argv) {
-  ::exahype2::runner::RuntimeParameters::getInstance().setGeneratedDefaults({{ generated_default_arguments | join(", ") }});
+  ::exahype2::runner::RuntimeParameters::getInstance().setGeneratedDefaults(
+    {{ DEFAULT_MIN_END_TIME }},
+    {{ DEFAULT_MAX_END_TIME }},
+    {{ DEFAULT_MIN_GRID_LEVELS }},
+    {{ DEFAULT_MAX_GRID_LEVELS }},
+    "{{ PROJECT_NAME }}"
+  );
 
   return ::exahype2::runner::Runner::launch(
     tarch::la::Vector<DIMENSIONS, double>{ {{ DOMAIN_OFFSET }} },

@@ -7,21 +7,23 @@
 #include "tarch/accelerator/CompileTarget.h"
 #include "tarch/la/Vector.h"
 
+/**
+ * @namespace exahype2::fv::timestepping
+ *
+ * Contains the time integration of one finite volume.
+ */
 namespace exahype2::fv::timestepping {
   struct SingleStep;
 } // namespace exahype2::fv::timestepping
 
 TARGET_DECLARE
-/**
- * One-stage explicit time-stepping scheme.
- */
 struct exahype2::fv::timestepping::SingleStep final {
   static constexpr int NumberOfStages = 1;
 
   template <
     typename Reconstruction,
     typename SolverType,
-    int  NumberOfVolumesPerAxis,
+    int  VolumesPerAxis,
     int  NumberOfUnknowns,
     int  NumberOfAuxiliaryVariables,
     bool EvaluateFlux,
@@ -36,13 +38,13 @@ struct exahype2::fv::timestepping::SingleStep final {
   >
   INLINE_METHOD GPU_CALLABLE_METHOD static double applyToVolume(
     int                                           volume,
-    const StoragePrecision* NOALIAS               inputPatch,
-    const StoragePrecision* NOALIAS const         faceInputPatches[peano4::FacesPerCell],
-    const tarch::la::Vector<DIMENSIONS, double>&  patchCentre,
-    const tarch::la::Vector<DIMENSIONS, double>&  patchSize,
+    const StoragePrecision* NOALIAS               patch,
+    const StoragePrecision* NOALIAS const         faces[peano4::FacesPerCell],
+    const tarch::la::Vector<DIMENSIONS, double>&  cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>&  cellSize,
     double                                        timeStamp,
     double                                        timeStepSize,
-    int                                           boundaryFaces,
+    int                                           boundaryFaceMask,
     Terms&                                        terms,
     StoragePrecision* NOALIAS                     updatedState,
     const typename SolverType::RuntimeParameters& parameters

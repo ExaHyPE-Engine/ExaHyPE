@@ -1,0 +1,83 @@
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
+# use, please see the copyright notice at www.peano-framework.org
+from pde import flux
+from pde import max_eigenvalue
+
+import exahype2
+
+
+def parse_arguments():
+    parser = exahype2.ArgumentParser()
+    parser.add_argument("-et", "--end-time", type=float, default=0.5)
+    parser.add_argument("-dofs", "--degrees-of-freedom", type=int, default=16)
+    parser.add_argument("-l", "--grid-levels", type=int, default=6)
+    args = parser.parse_args()
+    return args
+
+
+args = parse_arguments()
+
+initial_conditions = """
+#if DIMENSIONS == 2
+  static constexpr tarch::la::Vector<DIMENSIONS, double> CircleCentre = {0.0, -0.2};
+#else
+  static constexpr tarch::la::Vector<DIMENSIONS, double> CircleCentre = {-0.32, -0.2, 0.1};
+#endif
+
+  // Ties the width of the Gaussian to the largest cell, because the coarsest grid could not resolve a narrower one.
+  const double peakDeviation = parameters.maxAdmissibleCellSize;
+  const double distance = tarch::la::norm2(x - CircleCentre);
+  const double exponent = -(distance * distance) / 2.0 / peakDeviation / peakDeviation;
+
+  Q[Shortcuts::rho] = 0.1;
+  Q[Shortcuts::rhoU + 0] = 0.0;
+  Q[Shortcuts::rhoU + 1] = 0.0;
+#if DIMENSIONS == 3
+  Q[Shortcuts::rhoU + 2] = 0.0;
+#endif
+  Q[Shortcuts::rhoE] = 1.0 + std::exp(exponent);
+"""
+
+boundary_conditions = """
+  Qoutside[Shortcuts::rho]      = Qinside[Shortcuts::rho];
+  Qoutside[Shortcuts::rhoU + 0] = -Qinside[Shortcuts::rhoU + 0];
+  Qoutside[Shortcuts::rhoU + 1] = -Qinside[Shortcuts::rhoU + 1];
+#if DIMENSIONS == 3
+  Qoutside[Shortcuts::rhoU + 2] = -Qinside[Shortcuts::rhoU + 2];
+#endif
+  Qoutside[Shortcuts::rhoE]     = Qinside[Shortcuts::rhoE];
+"""
+
+project = exahype2.Project(
+    namespace=["examples", "exahype2", "fv"],
+    project_name="GaussianExplosion",
+    dimensions=2,
+    size=[1.0, 1.0, 1.0],
+    offset=[-0.5, -0.5, -0.5],
+    periodic_bc=[False, False, False],
+    min_end_time=args.end_time,
+    max_end_time=args.end_time,
+    min_grid_levels=args.grid_levels,
+    max_grid_levels=args.grid_levels,
+)
+
+fv_solver = exahype2.fv.Solver(
+    name="FVSolver",
+    volumes_per_axis=args.degrees_of_freedom,
+    unknowns={"rho": 1, "rhoU": project.dimensions, "rhoE": 1},
+    auxiliary_variables=0,
+    time_stepping=exahype2.TimeStepping.Adaptive(0.5),
+    scheme=exahype2.fv.Godunov(),
+)
+
+fv_solver.set_pde_terms(
+    initial_condition=initial_conditions,
+    boundary_conditions=boundary_conditions,
+    max_eigenvalue=max_eigenvalue,
+    flux=flux,
+)
+
+project.add_solver(fv_solver)
+
+project.output.makefile.add_compile_definition("GAMMA=1.4")
+project.generate_and_build()

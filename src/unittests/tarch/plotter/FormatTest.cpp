@@ -53,7 +53,7 @@ UNIT_TEST("The default format and VTU are available and VTKHDF is the default wh
   }
 }
 
-UNIT_TEST("For every available format, createFileWriter() returns a writer of this format") {
+UNIT_TEST("Every available format receives a file writer of this format") {
   GIVEN("The four formats VTU, HDF5, NetCDF and VTKHDF") {
     static constexpr std::array Formats{
       tarch::plotter::Format::VTU,
@@ -62,7 +62,7 @@ UNIT_TEST("For every available format, createFileWriter() returns a writer of th
       tarch::plotter::Format::VTKHDF
     };
 
-    WHEN("createFileWriter() creates a file writer for every available format") {
+    WHEN("The test creates a file writer for every available format") {
       std::vector<tarch::plotter::Format>                      availableFormats;
       std::vector<std::unique_ptr<tarch::plotter::FileWriter>> fileWriters;
       for (const auto format : Formats) {

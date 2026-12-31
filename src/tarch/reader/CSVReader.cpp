@@ -2,34 +2,30 @@
 // use, please see the copyright notice at www.peano-framework.org
 #include "CSVReader.h"
 
-/**
- * Reads every line of the CSV file at filepath after the first skipFirstNLines lines.
- */
-tarch::reader::CSVReader::CSVReader(const std::string& filepath, const int skipFirstNLines) {
-  std::ifstream csvFile(filepath);
+#include "tarch/Termination.h"
+
+tarch::reader::CSVReader::CSVReader(const std::string& filePath, const int numberOfSkippedLines) {
+  std::ifstream csvFile(filePath);
   if (not csvFile.is_open()) {
-    throw std::runtime_error("The CSV reader cannot open the file '" + filepath + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath + "' cannot be opened");
   }
 
   std::string line;
   int         lineNumber = 0;
   while (std::getline(csvFile, line)) {
     lineNumber++;
-    if (lineNumber > skipFirstNLines) {
+    if (lineNumber > numberOfSkippedLines) {
       _rows.push_back(line);
     }
   }
 }
 
-/**
- * Returns the row with the index rowIndex, counted from zero.
- */
 const std::string&
 tarch::reader::CSVReader::getRow(const int rowIndex) const {
   if (rowIndex < 0 or rowIndex >= getNumberOfRows()) {
-    throw std::runtime_error(
-      "The CSV reader reads " + std::to_string(getNumberOfRows()) + " rows only (got row " + std::to_string(rowIndex)
-      + ")"
+    tarch::terminateWithError(
+      "Terminated because the row " + std::to_string(rowIndex) + " lies outside the "
+      + std::to_string(getNumberOfRows()) + " rows of the CSV file. Choose one of these rows"
     );
   }
   return _rows[static_cast<std::size_t>(rowIndex)];

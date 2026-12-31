@@ -15,20 +15,17 @@ namespace exahype2::fv::unittests {
 } // namespace exahype2::fv::unittests
 
 TARGET_DECLARE
-/**
- * The patch and halo extents of the transfer tests.
- */
 struct exahype2::fv::unittests::HaloProfileSetup final {
-  static constexpr int DOFsPerAxis       = 3;
-  static constexpr int HaloSize          = 2;
-  static constexpr int NumberOfData      = 2;
-  static constexpr int SubdivisionFactor = peano4::SubdivisionFactor;
-  static constexpr int ChildrenPerCell   = peano4::ChildrenPerCell;
-  static constexpr int VolumesPerCell    = peano4::power(DOFsPerAxis, DIMENSIONS);
-  static constexpr int VolumesPerLayer   = peano4::power(DOFsPerAxis, DIMENSIONS - 1);
-  static constexpr int VolumesPerFace    = 2 * HaloSize * VolumesPerLayer;
-  static constexpr int ValuesPerCell     = VolumesPerCell * NumberOfData;
-  static constexpr int ValuesPerFace     = VolumesPerFace * NumberOfData;
-  static constexpr int SecondExtent      = DIMENSIONS == 3 ? DOFsPerAxis : 1;
+  static constexpr int VolumesPerAxis         = 3;
+  static constexpr int HaloSize               = 2;
+  static constexpr int NumberOfData           = 2;
+  static constexpr int SubdivisionFactor      = peano4::SubdivisionFactor;
+  static constexpr int ChildrenPerCell        = peano4::ChildrenPerCell;
+  static constexpr int VolumesPerPatch        = peano4::power(VolumesPerAxis, DIMENSIONS);
+  static constexpr int VolumesPerLayer        = peano4::power(VolumesPerAxis, DIMENSIONS - 1);
+  static constexpr int VolumesPerFace         = 2 * HaloSize * VolumesPerLayer;
+  static constexpr int ValuesPerPatch         = VolumesPerPatch * NumberOfData;
+  static constexpr int ValuesPerFace          = VolumesPerFace * NumberOfData;
+  static constexpr int VolumesAlongSecondAxis = DIMENSIONS == 3 ? VolumesPerAxis : 1;
 };
 TARGET_DECLARE_END

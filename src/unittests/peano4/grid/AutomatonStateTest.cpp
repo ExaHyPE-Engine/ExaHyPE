@@ -25,27 +25,27 @@ UNIT_TEST("A default automaton state starts in the root state of the curve and d
   }
 }
 
-UNIT_TEST("A refinement gives every child state the next level, its position, its width and its curve state") {
-  GIVEN("A coarse state on level three with the width one and the axis number as its coordinate along every axis") {
+UNIT_TEST("A refinement gives every child state the next level, its offset, its size and its curve state") {
+  GIVEN("A coarse state on level three with the size one and the axis number as its offset along every axis") {
     constexpr int SubdivisionFactor = peano4::sfc::ActiveCurve::SubdivisionFactor;
     constexpr int ChildrenPerCell   = peano4::sfc::ActiveCurve::ChildrenPerCell;
 
     peano4::grid::AutomatonState coarseState;
     coarseState.level = 3;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      coarseState.x(axis) = 1.0 * axis;
-      coarseState.h(axis) = 1.0;
+      coarseState.cellOffset(axis) = 1.0 * axis;
+      coarseState.cellSize(axis)   = 1.0;
     }
 
     WHEN("The coarse state refines") {
       peano4::grid::AutomatonState fineStates[ChildrenPerCell];
       peano4::grid::AutomatonState::refineState(coarseState, fineStates);
 
-      THEN("Every child lies one level down and its width is the coarse width over the subdivision factor") {
+      THEN("Every child lies one level down and its size is the coarse size over the subdivision factor") {
         for (int child = 0; child < ChildrenPerCell; child++) {
           VALIDATE_EQUALS(fineStates[child].level, coarseState.level + 1);
           for (int axis = 0; axis < DIMENSIONS; axis++) {
-            VALIDATE_NUMERICAL_EQUALS(fineStates[child].h(axis), coarseState.h(axis) / SubdivisionFactor);
+            VALIDATE_NUMERICAL_EQUALS(fineStates[child].cellSize(axis), coarseState.cellSize(axis) / SubdivisionFactor);
           }
         }
       }
@@ -54,10 +54,10 @@ UNIT_TEST("A refinement gives every child state the next level, its position, it
         for (int child = 0; child < ChildrenPerCell; child++) {
           int remainingIndex = child;
           for (int axis = 0; axis < DIMENSIONS; axis++) {
-            const double expectedPosition =
-              coarseState.x(axis) + (remainingIndex % SubdivisionFactor) * coarseState.h(axis) / SubdivisionFactor;
+            const double expectedOffset = coarseState.cellOffset(axis)
+              + (remainingIndex % SubdivisionFactor) * coarseState.cellSize(axis) / SubdivisionFactor;
             remainingIndex /= SubdivisionFactor;
-            VALIDATE_NUMERICAL_EQUALS(fineStates[child].x(axis), expectedPosition);
+            VALIDATE_NUMERICAL_EQUALS(fineStates[child].cellOffset(axis), expectedOffset);
           }
         }
       }
@@ -83,8 +83,8 @@ UNIT_TEST("An automaton state sent around a ring of ranks as raw bytes arrives u
     peano4::grid::AutomatonState sentState;
     sentState.level = 4 + localRank;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      sentState.x(axis) = 0.1 * (axis + 1) + 0.001 * localRank;
-      sentState.h(axis) = 0.01 * (axis + 2) + 0.0001 * localRank;
+      sentState.cellOffset(axis) = 0.1 * (axis + 1) + 0.001 * localRank;
+      sentState.cellSize(axis)   = 0.01 * (axis + 2) + 0.0001 * localRank;
     }
     sentState.curveState = static_cast<std::uint8_t>(localRank % peano4::sfc::ActiveCurve::NumberOfStates);
 
@@ -111,8 +111,8 @@ UNIT_TEST("An automaton state sent around a ring of ranks as raw bytes arrives u
         VALIDATE_EQUALS(result, MPI_SUCCESS);
         VALIDATE_EQUALS(receivedState.level, 4 + predecessor);
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          VALIDATE_NUMERICAL_EQUALS(receivedState.x(axis), 0.1 * (axis + 1) + 0.001 * predecessor);
-          VALIDATE_NUMERICAL_EQUALS(receivedState.h(axis), 0.01 * (axis + 2) + 0.0001 * predecessor);
+          VALIDATE_NUMERICAL_EQUALS(receivedState.cellOffset(axis), 0.1 * (axis + 1) + 0.001 * predecessor);
+          VALIDATE_NUMERICAL_EQUALS(receivedState.cellSize(axis), 0.01 * (axis + 2) + 0.0001 * predecessor);
         }
         const auto expectedCurveState =
           static_cast<std::uint8_t>(predecessor % peano4::sfc::ActiveCurve::NumberOfStates);

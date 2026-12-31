@@ -7,48 +7,44 @@
 
 namespace applications::exahype2::exaskred::shallowwater {
   template <typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD T regularisedVelocity(
-    const T      waterHeight,
-    const T      momentum,
-    const double minimumWaterHeight
-  );
+  INLINE_METHOD GPU_CALLABLE_METHOD T regularisedVelocity(T waterHeight, T momentum, double minWaterHeight);
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const T* const NOALIAS                       Q,
+    const T* NOALIAS                             Q,
     const tarch::la::Vector<DIMENSIONS, double>& x,
     const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const double                                 minimumWaterHeight,
-    T* const NOALIAS                             F
+    double                                       t,
+    double                                       dt,
+    int                                          normal,
+    double                                       minWaterHeight,
+    T* NOALIAS                                   F
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD T maxEigenvalue(
-    const T* const NOALIAS                       Q,
+    const T* NOALIAS                             Q,
     const tarch::la::Vector<DIMENSIONS, double>& x,
     const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const double                                 gravity,
-    const double                                 minimumWaterHeight
+    double                                       t,
+    double                                       dt,
+    int                                          normal,
+    double                                       gravity,
+    double                                       minWaterHeight
   );
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const T* const NOALIAS                       Q,
-    const T* const NOALIAS                       deltaQ,
+    const T* NOALIAS                             Q,
+    const T* NOALIAS                             deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>& x,
     const tarch::la::Vector<DIMENSIONS, double>& h,
-    const double                                 t,
-    const double                                 dt,
-    const int                                    normal,
-    const double                                 gravity,
-    const double                                 minimumWaterHeight,
-    T* const NOALIAS                             BTimesDeltaQ
+    double                                       t,
+    double                                       dt,
+    int                                          normal,
+    double                                       gravity,
+    double                                       minWaterHeight,
+    T* NOALIAS                                   BTimesDeltaQ
   );
 } // namespace applications::exahype2::exaskred::shallowwater
 

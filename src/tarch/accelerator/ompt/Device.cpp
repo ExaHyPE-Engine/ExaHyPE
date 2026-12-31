@@ -5,6 +5,7 @@
 #if defined(PEANO_WITH_GPU_BACKEND_OMPT)
 
 #include "tarch/Assertions.h"
+#include "tarch/Termination.h"
 #include "tarch/accelerator/accelerator.h"
 
 #include <omp.h>
@@ -16,6 +17,11 @@ namespace {
 bool
 tarch::accelerator::Device::init() {
   numberOfDevices = omp_get_num_devices();
+  if (numberOfDevices == 0) {
+    tarch::terminateWithError(
+      "Terminated because the OpenMP runtime finds 0 GPU devices for this executable. Install a working GPU driver, build for the architecture of the GPU, or set LIBOMPTARGET_DEBUG=1 to see the reason"
+    );
+  }
   return isInitialised();
 }
 
@@ -36,38 +42,30 @@ tarch::accelerator::Device::getNumberOfDevices() const {
   return numberOfDevices;
 }
 
-/**
- * Returns the threads the current device runs at once. These are the teams of a launch without a
- * team count times their threads. The OpenMP runtime picks that team count from the device.
- */
 int
 tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
-  const int device  = tarch::accelerator::getCurrentDevice();
-  int       teams   = 0;
-  int       threads = 0;
-#pragma omp target teams map(from : teams, threads) device(device)
+  const int device         = tarch::accelerator::getCurrentDevice();
+  int       numberOfTeams  = 0;
+  int       threadsPerTeam = 0;
+#pragma omp target teams map(from : numberOfTeams, threadsPerTeam) device(device)
 #pragma omp parallel
   {
     if (omp_get_team_num() == 0 and omp_get_thread_num() == 0) {
-      teams   = omp_get_num_teams();
-      threads = omp_get_num_threads();
+      numberOfTeams  = omp_get_num_teams();
+      threadsPerTeam = omp_get_num_threads();
     }
   }
-  return std::max(1, teams * threads);
+  return std::max(1, numberOfTeams * threadsPerTeam);
 }
 
 /**
- * Returns std::nullopt. The MPI query is vendor-specific and OpenMP does not report the vendor of
- * the device.
+ * Returns an empty answer, because OpenMP does not report the vendor of the device.
  */
 std::optional<bool>
 tarch::accelerator::Device::isMPIGPUAware() const {
   return std::nullopt;
 }
 
-/**
- * Returns an empty string. OpenMP does not report the physical address of a device.
- */
 std::string
 tarch::accelerator::Device::getIdOfCurrentDevice() const {
   return {};

@@ -4,7 +4,7 @@
 
 #include "tarch/testing/UnitTest.h"
 
-UNIT_TEST("The index operator and the range loop visit exactly the size elements behind data") {
+UNIT_TEST("The index operator and the range loop visit exactly the elements that a span covers") {
   GIVEN("A span of size three that starts at the second of the values 7, 3, 5, 11 and 2") {
     const std::vector<int>       values{7, 3, 5, 11, 2};
     const tarch::Span<const int> span{values.data() + 1, 3};
@@ -38,20 +38,20 @@ UNIT_TEST("The index operator and the range loop visit exactly the size elements
 }
 
 UNIT_TEST("The empty span reports zero elements") {
-  GIVEN("A span without data") {
+  GIVEN("A default span") {
     const tarch::Span<const int> empty{};
 
     WHEN("The range loop counts the elements of the span") {
-      int visits = 0;
+      int numberOfVisits = 0;
       for ([[maybe_unused]] const int value : empty) {
-        visits++;
+        numberOfVisits++;
       }
 
       THEN("The span is empty, its size is zero, it ends where it begins and the loop makes zero visits") {
         VALIDATE(empty.isEmpty());
         VALIDATE_EQUALS(empty.size, 0);
         VALIDATE_EQUALS(empty.begin(), empty.end());
-        VALIDATE_EQUALS(visits, 0);
+        VALIDATE_EQUALS(numberOfVisits, 0);
       }
     }
   }

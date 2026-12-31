@@ -6,26 +6,22 @@
 #include "tarch/la/Vector.h"
 
 namespace applications::exahype2::exaskred::landslide {
-  /**
-   * Material and coupling constants of the landslide layer, built from the generated constants of a
-   * scenario.
-   */
-  struct Physics {
-    double gravity;
-    double dryHeightThreshold;
-    double coulombFriction;
-    double inverseTurbulentFrictionLength;
-    double slideDensity;
-    double waterDensity;
-    double waterLevel;
-    double waterFrictionDragCoefficient;
-    double waterPressureDragCoefficient;
+  struct Physics final {
+    double gravity{0.0};
+    double minLayerHeight{0.0};
+    double coulombFriction{0.0};
+    double inverseTurbulentFrictionLength{0.0};
+    double slideDensity{0.0};
+    double waterDensity{0.0};
+    double waterLevel{0.0};
+    double waterFrictionDragCoefficient{0.0};
+    double waterPressureDragCoefficient{0.0};
   };
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void sanitiseDryState(
-    const T* const NOALIAS                                      QIn,
-    T* const NOALIAS                                            QOut,
+    const T* NOALIAS                                            QIn,
+    T* NOALIAS                                                  QOut,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
@@ -35,161 +31,161 @@ namespace applications::exahype2::exaskred::landslide {
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isSubmergedByBathymetry(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveGravity(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getInterfaceEffectiveGravity(
-    const T* const NOALIAS                                      QL,
-    const T* const NOALIAS                                      QR,
+    const T* NOALIAS                                            QL,
+    const T* NOALIAS                                            QR,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const bool                                                  submerged
+    bool                                                        submerged
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
-    T* const NOALIAS                                            F
+    double                                                      gravity,
+    T* NOALIAS                                                  F
   );
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    T* const NOALIAS                                            F
+    T* NOALIAS                                                  F
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getFluxEigenvalue(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity
+    double                                                      gravity
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getFluxEigenvalue(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveMaxEigenvalue(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
-    const bool                                                  submerged,
-    const double                                                sourceEigenvalueScaling
+    double                                                      gravity,
+    bool                                                        submerged,
+    double                                                      sourceEigenvalueScaling
   );
 
   template <class Shortcuts, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveMaxEigenvalue(
-    const T* const NOALIAS                                      Q,
+    const T* NOALIAS                                            Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                sourceEigenvalueScaling
+    double                                                      sourceEigenvalueScaling
   );
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const T* const NOALIAS                                      Q,
-    const T* const NOALIAS                                      deltaQ,
+    const T* NOALIAS                                            Q,
+    const T* NOALIAS                                            deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
-    T* const NOALIAS                                            BTimesDeltaQ
+    double                                                      gravity,
+    T* NOALIAS                                                  BTimesDeltaQ
   );
 
   template <class Shortcuts, int NumberOfUnknowns, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const T* const NOALIAS                                      Q,
-    const T* const NOALIAS                                      deltaQ,
+    const T* NOALIAS                                            Q,
+    const T* NOALIAS                                            deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    T* const NOALIAS                                            BTimesDeltaQ
+    T* NOALIAS                                                  BTimesDeltaQ
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const T* const NOALIAS                                      Q,
-    const T* const NOALIAS                                      deltaQ,
+    const T* NOALIAS                                            Q,
+    const T* NOALIAS                                            deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
+    double                                                      t,
+    double                                                      dt,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
-    const bool                                                  submerged,
-    T* const NOALIAS                                            S
+    double                                                      gravity,
+    bool                                                        submerged,
+    T* NOALIAS                                                  S
   );
 
   template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
   INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const T* const NOALIAS                                      Q,
-    const T* const NOALIAS                                      deltaQ,
+    const T* NOALIAS                                            Q,
+    const T* NOALIAS                                            deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
+    double                                                      t,
+    double                                                      dt,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    T* const NOALIAS                                            S
+    T* NOALIAS                                                  S
   );
 } // namespace applications::exahype2::exaskred::landslide
 

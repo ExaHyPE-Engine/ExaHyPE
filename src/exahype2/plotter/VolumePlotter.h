@@ -17,12 +17,17 @@ namespace tarch::accelerator {
   class ChunkedMemoryPool;
 } // namespace tarch::accelerator
 
+/**
+ * @namespace exahype2::plotter
+ *
+ * Contains the plotters that write the solution, the face traces and the particles of a solver.
+ */
 namespace exahype2::plotter {
   struct DataField;
   class VolumePlotter;
 
   /**
-   * Lists the corner positions of a quadrangle and a hexahedron in the corner order of VTK.
+   * Follows the corner order of VTK, because the plot files store the corners of a cell in this order.
    */
   constexpr std::array<std::array<int, 3>, 8> CellCorners{
     {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}}
@@ -31,17 +36,15 @@ namespace exahype2::plotter {
 
 struct exahype2::plotter::DataField final {
   std::string name{};
-  int         components{1};
+  int         numberOfComponents{1};
 };
 
 /**
- * Writes the patches of the grid cells of a rank into the snapshots of one plot series. The function
- * plotVolumes() writes one plot cell per finite volume and every volume corner once. The function
- * plotNodes() writes nodal values at the plot points of every patch.
+ * Writes the solution in the volumes or at the nodes of the cells into the snapshots of a plot series.
  */
 class exahype2::plotter::VolumePlotter final {
 public:
-  VolumePlotter(std::string filename, std::vector<exahype2::plotter::DataField> fields);
+  VolumePlotter(std::string fileName, std::vector<exahype2::plotter::DataField> fields);
   VolumePlotter(const VolumePlotter& other)            = delete;
   VolumePlotter(VolumePlotter&& other)                 = delete;
   VolumePlotter& operator=(const VolumePlotter& other) = delete;
@@ -63,7 +66,7 @@ public:
     const peano4::CellConnectivity&                         cellConnectivity,
     tarch::Span<const int>                                  cells,
     const tarch::accelerator::ChunkedMemoryPool<Precision>& values,
-    const double*                                           nodePositions,
+    const double*                                           quadraturePoints,
     double                                                  timeStamp,
     tarch::plotter::Format                                  format,
     const std::string&                                      outputDirectory
@@ -74,7 +77,7 @@ public:
     const peano4::CellConnectivity&                                               cellConnectivity,
     tarch::Span<const int>                                                        cells,
     const tarch::accelerator::ChunkedMemoryPool<Precision>&                       values,
-    const double*                                                                 nodePositions,
+    const double*                                                                 quadraturePoints,
     const tarch::accelerator::ChunkedMemoryPool<std::type_identity_t<Precision>>* subcellValues,
     const tarch::accelerator::ChunkedMemoryPool<int>*                             statuses,
     int                                                                           subcellStatus,
@@ -85,9 +88,8 @@ public:
 
 private:
   template <int NodesPerAxis, int SubcellsPerAxis>
-  [[nodiscard]] static INLINE_METHOD std::array<int, peano4::power(NodesPerAxis, DIMENSIONS)> containingSubcells(
-    const double* nodePositions
-  );
+  [[nodiscard]] static INLINE_METHOD constexpr std::array<int, peano4::power(NodesPerAxis, DIMENSIONS)>
+  containingSubcells(const double* quadraturePoints);
 
   static constexpr const char* OutputSubdirectory = "volume/";
 
@@ -108,7 +110,7 @@ private:
   [[nodiscard]] static std::vector<PatchCorner> classifyCorners(int cornersPerAxis);
 
   template <int VolumesPerAxis>
-  [[nodiscard]] static INLINE_METHOD FaceCornerPoints numberFaceCorners(
+  [[nodiscard]] static INLINE_METHOD FaceCornerPoints assignPointsToFaceCorners(
     const peano4::CellConnectivity& cellConnectivity,
     tarch::Span<const int>          cells,
     const std::vector<PatchCorner>& corners
@@ -117,8 +119,7 @@ private:
   [[nodiscard]] static std::uint64_t hashLatticeKey(const std::array<std::int64_t, DIMENSIONS>& key);
 
   [[nodiscard]] tarch::plotter::Mesh createMesh(
-    int         numberOfPatches,
-    int         cellsPerPatch,
+    std::size_t numberOfMeshCells,
     std::size_t numberOfPoints,
     bool        writesPointData,
     bool        writesStatus
@@ -132,9 +133,9 @@ private:
   );
 
   template <int PointsPerAxis, typename PointOfCorner>
-  static INLINE_METHOD void connectPatch(
+  static INLINE_METHOD void connectPoints(
     const PointOfCorner&  pointOfCorner,
-    std::size_t           firstCell,
+    std::size_t           firstMeshCell,
     tarch::plotter::Mesh& mesh
   );
 
@@ -146,7 +147,7 @@ private:
     std::vector<tarch::plotter::Mesh::Field>& fields
   ) const;
 
-  std::string                                 _filename;
+  std::string                                 _fileName;
   std::vector<exahype2::plotter::DataField>   _fields;
   std::unique_ptr<tarch::plotter::FileWriter> _fileWriter{};
 };

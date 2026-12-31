@@ -11,15 +11,12 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  constexpr double CellExtent     = 2.0;
+  constexpr double CellSize       = 2.0;
   constexpr double TimeStamp      = 0.25;
   constexpr double TimeStepSize   = 0.5;
   constexpr double WaveSpeed      = 3.0;
   constexpr double UntouchedValue = -7.0;
 
-  /**
-   * A solver whose wave speed is nonzero only at the end of the time step of the tests.
-   */
   struct WaveSpeedSolver final {
     struct RuntimeParameters final {};
 
@@ -33,7 +30,7 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       const double                                                  timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      [[maybe_unused]] const int                                    direction,
+      [[maybe_unused]] const int                                    normal,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       return timeStamp == TimeStamp + TimeStepSize ? WaveSpeed : 0.0;
@@ -43,13 +40,13 @@ namespace {
   using CellLayout                 = exahype2::dg::PaddedLayout<WaveSpeedSolver>;
   using CorrectorOfWaveSpeedSolver = exahype2::dg::ader::Corrector<WaveSpeedSolver, double, double>;
 
-  constexpr int NodesPerAxis        = CellLayout::NodesPerAxis;
-  constexpr int FluxElementsPerFace = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
-  constexpr int CellStateSize       = CellLayout::NodesPerCell * CellLayout::NumberOfData;
+  constexpr int NodesPerAxis          = CellLayout::NodesPerAxis;
+  constexpr int FluxValuesPerHalfFace = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
+  constexpr int StateValuesPerCell    = CellLayout::NodesPerCell * CellLayout::NumberOfData;
 
   /**
-   * The nodes lie at the two ends of the reference interval. A face integral changes only the nodes
-   * on that face.
+   * Places the nodes at the two ends of the reference interval, so a face integral reaches the nodes on that face
+   * alone.
    */
   struct Tables final {
     double faceQuadratureWeights[CellLayout::NodesPerFace]{};
@@ -70,33 +67,33 @@ namespace {
     return tables;
   }
 
-  int getCellNodeOnFace(const int direction, const int faceNode, const int normalIndex) {
+  int getCellNodeOnFace(const int normal, const int faceNode, const int lineNode) {
     int lowerAxesStride = 1;
-    for (int axis = 0; axis < direction; axis++) {
+    for (int axis = 0; axis < normal; axis++) {
       lowerAxesStride *= NodesPerAxis;
     }
     const int lowerAxesIndex  = faceNode % lowerAxesStride;
     const int higherAxesIndex = faceNode / lowerAxesStride;
-    return (higherAxesIndex * NodesPerAxis + normalIndex) * lowerAxesStride + lowerAxesIndex;
+    return (higherAxesIndex * NodesPerAxis + lineNode) * lowerAxesStride + lowerAxesIndex;
   }
 
   int getStateIndexOf(const int cellNode) { return cellNode * CellLayout::NumberOfData; }
 
   double getCellStateEntry(const int cellNode) { return 1.0 + 0.25 * cellNode; }
 
-  double getLowerFluxEntry(const int direction, const int faceNode) { return 2.0 + direction + 0.5 * faceNode; }
+  double getLowerFluxEntry(const int normal, const int faceNode) { return 2.0 + normal + 0.5 * faceNode; }
 
-  double getUpperFluxEntry(const int direction, const int faceNode) { return 8.0 + direction + 0.5 * faceNode; }
+  double getUpperFluxEntry(const int normal, const int faceNode) { return 8.0 + normal + 0.5 * faceNode; }
 
   tarch::la::Vector<DIMENSIONS, double> getCellCentre() {
-    return tarch::la::Vector<DIMENSIONS, double>(0.5 * CellExtent);
+    return tarch::la::Vector<DIMENSIONS, double>(0.5 * CellSize);
   }
 
-  tarch::la::Vector<DIMENSIONS, double> getCellSize() { return tarch::la::Vector<DIMENSIONS, double>(CellExtent); }
+  tarch::la::Vector<DIMENSIONS, double> getCellSize() { return tarch::la::Vector<DIMENSIONS, double>(CellSize); }
 
   struct Cell final {
-    double        faceFluxes[peano4::FacesPerCell][FluxElementsPerFace]{};
-    double        cellState[CellStateSize]{};
+    double        faceFluxes[peano4::FacesPerCell][FluxValuesPerHalfFace]{};
+    double        cellState[StateValuesPerCell]{};
     const double* fluxHalves[peano4::FacesPerCell]{};
   };
 
@@ -104,48 +101,40 @@ namespace {
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cell.cellState[getStateIndexOf(cellNode)] = getCellStateEntry(cellNode);
     }
-    for (int face = 0; face < peano4::FacesPerCell; face++) {
-      for (int entry = 0; entry < FluxElementsPerFace; entry++) {
-        cell.faceFluxes[face][entry] = UntouchedValue;
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      for (int entry = 0; entry < FluxValuesPerHalfFace; entry++) {
+        cell.faceFluxes[faceNumber][entry] = UntouchedValue;
       }
-      cell.fluxHalves[face] = cell.faceFluxes[face];
+      cell.fluxHalves[faceNumber] = cell.faceFluxes[faceNumber];
     }
-    for (int direction = 0; direction < DIMENSIONS; direction++) {
+    for (int normal = 0; normal < DIMENSIONS; normal++) {
       for (int faceNode = 0; faceNode < CellLayout::NodesPerFace; faceNode++) {
-        cell.faceFluxes[direction][faceNode]              = getLowerFluxEntry(direction, faceNode);
-        cell.faceFluxes[direction + DIMENSIONS][faceNode] = getUpperFluxEntry(direction, faceNode);
+        cell.faceFluxes[normal][faceNode]              = getLowerFluxEntry(normal, faceNode);
+        cell.faceFluxes[normal + DIMENSIONS][faceNode] = getUpperFluxEntry(normal, faceNode);
       }
     }
   }
 
-  /**
-   * Writes the expected cell state after the correction. Every face subtracts its flux difference
-   * times the time step size over the cell extent from the nodes on that face.
-   */
-  void setExpectedCellState(double (&expected)[CellStateSize]) {
-    constexpr double Contribution = TimeStepSize / CellExtent;
+  void setExpectedCellState(double (&expected)[StateValuesPerCell]) {
+    constexpr double Contribution = TimeStepSize / CellSize;
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       expected[getStateIndexOf(cellNode)] = getCellStateEntry(cellNode);
     }
-    for (int direction = 0; direction < DIMENSIONS; direction++) {
+    for (int normal = 0; normal < DIMENSIONS; normal++) {
       for (int faceNode = 0; faceNode < CellLayout::NodesPerFace; faceNode++) {
-        expected[getStateIndexOf(getCellNodeOnFace(direction, faceNode, 0))] -=
-          Contribution * getLowerFluxEntry(direction, faceNode);
-        expected[getStateIndexOf(getCellNodeOnFace(direction, faceNode, NodesPerAxis - 1))] -=
-          Contribution * getUpperFluxEntry(direction, faceNode);
+        expected[getStateIndexOf(getCellNodeOnFace(normal, faceNode, 0))] -=
+          Contribution * getLowerFluxEntry(normal, faceNode);
+        expected[getStateIndexOf(getCellNodeOnFace(normal, faceNode, NodesPerAxis - 1))] -=
+          Contribution * getUpperFluxEntry(normal, faceNode);
       }
     }
   }
 
-  /**
-   * Corrects every node of cell as a corrector team does: The face integrals of the node and, with
-   * ReportEigenvalues, the wave speeds of the node at the end of the time step.
-   */
   template <bool ReportEigenvalues>
   exahype2::dg::MaxEigenvalueStatistics correct(Cell& cell, const Tables& tables) {
     double inverseCellSize[DIMENSIONS];
-    for (int direction = 0; direction < DIMENSIONS; direction++) {
-      inverseCellSize[direction] = 1.0 / CellExtent;
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      inverseCellSize[axis] = 1.0 / CellSize;
     }
     exahype2::dg::MaxEigenvalueStatistics statistics;
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
@@ -191,8 +180,8 @@ UNIT_TEST("The face integrals change the nodes on each face by the flux differen
     WHEN("The corrector runs without reporting the wave speeds") {
       const auto statistics = correct<false>(cell, tables);
 
-      THEN("Every face subtracts its flux times the time step over the cell extent from the nodes on that face") {
-        double expected[CellStateSize] = {};
+      THEN("Every face subtracts its flux times the time step over the cell size from the nodes on that face") {
+        double expected[StateValuesPerCell] = {};
         setExpectedCellState(expected);
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
           VALIDATE_NUMERICAL_EQUALS(
@@ -212,13 +201,13 @@ UNIT_TEST("The face integrals change the nodes on each face by the flux differen
 }
 
 UNIT_TEST("Faces whose flux differences are zero leave every node of the cell untouched bitwise") {
-  GIVEN("Tables with nodes at both ends of the reference interval, zero fluxes and a cell state of rounded values") {
+  GIVEN("Tables with nodes at both ends of the reference interval, zero fluxes and a cell state of inexact values") {
     const Tables tables = getTables();
     Cell         cell;
     fill(cell);
-    for (int face = 0; face < peano4::FacesPerCell; face++) {
-      for (int entry = 0; entry < FluxElementsPerFace; entry++) {
-        cell.faceFluxes[face][entry] = 0.0;
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      for (int entry = 0; entry < FluxValuesPerHalfFace; entry++) {
+        cell.faceFluxes[faceNumber][entry] = 0.0;
       }
     }
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
@@ -251,37 +240,39 @@ UNIT_TEST("The correction evaluates the wave speeds of the updated state at the 
     WHEN("The corrector runs and reports the wave speeds") {
       const auto statistics = correct<true>(cell, tables);
 
-      THEN("The maxima equal the wave speed and the wave speed over the cell extent summed over the axes") {
+      THEN("The maxima equal the wave speed and the wave speed over the cell size summed over the axes") {
         VALIDATE_NUMERICAL_EQUALS(statistics.maxPhysicalEigenvalue, WaveSpeed);
-        VALIDATE_NUMERICAL_EQUALS(statistics.maxScaledEigenvalue, DIMENSIONS * WaveSpeed / CellExtent);
+        VALIDATE_NUMERICAL_EQUALS(statistics.maxScaledEigenvalue, DIMENSIONS * WaveSpeed / CellSize);
       }
     }
   }
 }
 
 UNIT_TEST(
-  "A corrector launch runs at least one team, at most one team per cell and at most one team per getTeamThreads() nodes"
+  "A corrector launch runs at least one team, at most one team per cell and at most one per team-sized group of nodes"
 ) {
   GIVEN("The threads of a corrector team") {
-    const int threads = CorrectorOfWaveSpeedSolver::getTeamThreads();
+    const int threadsPerTeam = CorrectorOfWaveSpeedSolver::getThreadsPerTeam();
 
     WHEN("The corrector counts its teams for 1, 7 and 4096 cells") {
-      const int cellCounts[3] = {1, 7, 4096};
-      int       teams[3]      = {};
-      for (int count = 0; count < 3; count++) {
-        teams[count] = CorrectorOfWaveSpeedSolver::getNumberOfTeams(cellCounts[count]);
+      static constexpr int NumbersOfCells[3] = {1, 7, 4096};
+      int                  numbersOfTeams[3] = {};
+      for (int entry = 0; entry < 3; entry++) {
+        numbersOfTeams[entry] = CorrectorOfWaveSpeedSolver::getNumberOfTeams(NumbersOfCells[entry]);
       }
 
-      THEN("A team runs one thread or more and every count lies within the three bounds") {
-        VALIDATE(threads >= 1, threads);
-        for (int count = 0; count < 3; count++) {
-          const int cells = cellCounts[count];
-          VALIDATE(teams[count] >= 1 and teams[count] <= cells, teams[count], cells);
+      THEN("A team runs one thread or more and every number of teams lies within the three bounds") {
+        VALIDATE(threadsPerTeam >= 1, threadsPerTeam);
+        for (int entry = 0; entry < 3; entry++) {
+          const int numberOfCells = NumbersOfCells[entry];
+          const int numberOfNodes = numberOfCells * CellLayout::NodesPerCell;
+          const int numberOfTeams = numbersOfTeams[entry];
+          VALIDATE(numberOfTeams >= 1 and numberOfTeams <= numberOfCells, numberOfTeams, numberOfCells);
           VALIDATE(
-            teams[count] == 1 or teams[count] <= (cells * CellLayout::NodesPerCell + threads - 1) / threads,
-            teams[count],
-            cells,
-            threads
+            numberOfTeams == 1 or numberOfTeams <= (numberOfNodes + threadsPerTeam - 1) / threadsPerTeam,
+            numberOfTeams,
+            numberOfCells,
+            threadsPerTeam
           );
         }
       }

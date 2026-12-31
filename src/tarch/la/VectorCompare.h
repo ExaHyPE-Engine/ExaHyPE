@@ -9,22 +9,22 @@
 
 TARGET_DECLARE
 namespace tarch::la {
-  template <int N>
-  struct VectorCompare;
+  template <int Size>
+  class VectorCompare;
 } // namespace tarch::la
 
-template <int N>
-struct tarch::la::VectorCompare {
+template <int Size>
+class tarch::la::VectorCompare final {
 public:
-  INLINE_METHOD GPU_CALLABLE_METHOD VectorCompare(double accuracy = tarch::la::NUMERICAL_ZERO_DIFFERENCE);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr VectorCompare(double tolerance = tarch::la::NUMERICAL_ZERO_DIFFERENCE);
 
-  INLINE_METHOD GPU_CALLABLE_METHOD bool operator()(
-    const tarch::la::Vector<N, double>& left,
-    const tarch::la::Vector<N, double>& right
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool operator()(
+    const tarch::la::Vector<Size, double>& lhs,
+    const tarch::la::Vector<Size, double>& rhs
   ) const;
 
 private:
-  const double _accuracy;
+  const double _tolerance;
 };
 TARGET_DECLARE_END
 

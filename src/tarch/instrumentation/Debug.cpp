@@ -4,14 +4,14 @@
 
 void
 tarch::instrumentation::Log::debugWithScopeName(
-  [[maybe_unused]] std::string_view scopeName,
-  [[maybe_unused]] std::string_view message
+  [[maybe_unused]] const std::string_view scopeName,
+  [[maybe_unused]] const std::string_view message
 ) {
 #if PEANO_DEBUG
   const auto context = createContext();
   writeMessage(
     "Debug",
-    context.timestampNanoseconds,
+    context.timeStampInNanoseconds,
     context.rank,
     context.threadId,
     scopeName,

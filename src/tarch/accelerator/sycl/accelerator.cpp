@@ -10,37 +10,42 @@
 #include <sycl/sycl.hpp>
 
 void*
-tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
+tarch::accelerator::allocateDeviceMemory(const std::size_t sizeInBytes, const int device) {
   ASSERTION(device >= 0, device);
   sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
-  void*        data  = sycl::malloc_device(sizeInBytes, queue);
+  void* const  data  = sycl::malloc_device(sizeInBytes, queue);
   ASSERTION(data);
   return data;
 }
 
 void*
-tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
+tarch::accelerator::allocatePinnedMemory(const std::size_t sizeInBytes, const int device) {
   ASSERTION(device >= 0, device);
   sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
-  void*        data  = sycl::malloc_host(sizeInBytes, queue);
+  void* const  data  = sycl::malloc_host(sizeInBytes, queue);
   ASSERTION(data);
   return data;
 }
 
 void
-tarch::accelerator::freeDeviceMemory(void* data, int device) {
+tarch::accelerator::freeDeviceMemory(void* const data, const int device) {
   ASSERTION(device >= 0, device);
   sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   sycl::free(data, queue);
 }
 
 void
-tarch::accelerator::freePinnedMemory(void* data, int device) {
+tarch::accelerator::freePinnedMemory(void* const data, const int device) {
   tarch::accelerator::freeDeviceMemory(data, device);
 }
 
 void
-tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::size_t sizeInBytes, int device) {
+tarch::accelerator::copyToDeviceMemory(
+  void* const       target,
+  const void* const source,
+  const std::size_t sizeInBytes,
+  const int         device
+) {
   ASSERTION(device >= 0, device);
   sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   queue.memcpy(target, source, sizeInBytes).wait();
@@ -48,16 +53,21 @@ tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::si
 
 void
 tarch::accelerator::copyToPinnedMemory(
-  void*                target,
-  const void*          source,
-  std::size_t          sizeInBytes,
-  [[maybe_unused]] int device
+  void* const                target,
+  const void* const          source,
+  const std::size_t          sizeInBytes,
+  [[maybe_unused]] const int device
 ) {
   std::memcpy(target, source, sizeInBytes);
 }
 
 void
-tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::size_t sizeInBytes, int device) {
+tarch::accelerator::copyFromDeviceMemory(
+  const void* const source,
+  void* const       target,
+  const std::size_t sizeInBytes,
+  const int         device
+) {
   ASSERTION(device >= 0, device);
   sycl::queue& queue = *static_cast<sycl::queue*>(tarch::accelerator::getSYCLQueue(device));
   queue.memcpy(target, source, sizeInBytes).wait();
@@ -65,10 +75,10 @@ tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::
 
 void
 tarch::accelerator::copyFromPinnedMemory(
-  const void*          source,
-  void*                target,
-  std::size_t          sizeInBytes,
-  [[maybe_unused]] int device
+  const void* const          source,
+  void* const                target,
+  const std::size_t          sizeInBytes,
+  [[maybe_unused]] const int device
 ) {
   std::memcpy(target, source, sizeInBytes);
 }

@@ -7,9 +7,10 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=CPU%20Result&label=CPU" alt="CPU"></a>
-  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=GPU%20Result&label=GPU" alt="GPU"></a>
-  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=Sanitizers%20Result&label=Sanitizers" alt="Sanitizers"></a>
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=CPU%20Linux%20Result&label=CPU%20Linux" alt="CPU Linux"></a>
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=CPU%20Linux%20ARM%20Result&label=CPU%20Linux%20ARM" alt="CPU Linux ARM"></a>
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=CPU%20Windows%20Result&label=CPU%20Windows" alt="CPU Windows"></a>
+  <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=GPU%20Linux%20Result&label=GPU%20Linux" alt="GPU Linux"></a>
   <a href="https://github.com/ExaHyPE-Engine/ExaHyPE/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/check-runs/ExaHyPE-Engine/ExaHyPE/main?nameFilter=Static%20Checks%20Result&label=Static%20Checks" alt="Static Checks"></a>
   <br>
   <a href="https://doi.org/10.5281/zenodo.14536563"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.14536563.svg" alt="DOI"></a>
@@ -59,7 +60,7 @@ New to ExaHyPE? Start here:
 - [First Simulation](https://exahype.readthedocs.io/en/latest/getting-started/first-simulation.html): Generate, build and run your first example.
 - [Running the Tutorials](https://exahype.readthedocs.io/en/latest/tutorials/setup.html): Learn the solvers and features step by step in Jupyter notebooks.
 - [Examples](examples): Browse further scenarios for each solver.
-- [User Guide](https://exahype.readthedocs.io/en/latest/user-guide/project.html): Read about solvers, meshes and features in depth.
+- [User Guide](https://exahype.readthedocs.io/en/latest/user-guide/project.html): Read about solvers, grids and features in depth.
 - [Python API](https://exahype.readthedocs.io/en/latest/reference/python-api.html) and [C++ API](https://exahype.readthedocs.io/en/latest/reference/cpp-api.html): Look up the API.
 
 ## Showcases and Results
@@ -77,7 +78,7 @@ New to ExaHyPE? Start here:
       <br>
       <b>Seismic Waves</b>
       <br>
-      Seismic waves from a point source in layered ground (LOH.1 benchmark), scaled across four HPC systems.
+      Seismic waves from a point source in layered ground (LOH.1 benchmark), scaled across four HPC systems
       <br>
       <a href="https://exahype.readthedocs.io/en/latest/showcases/loh1.html">Watch the video</a>
     </td>
@@ -88,7 +89,7 @@ New to ExaHyPE? Start here:
       <br>
       <b>Landslide and Tsunami</b>
       <br>
-      The 1934 Tafjord landslide and the tsunami it triggered, in one coupled simulation.
+      The 1934 Tafjord landslide and the tsunami it triggered, in one coupled simulation
       <br>
       <a href="https://exahype.readthedocs.io/en/latest/showcases/tafjord.html">Watch the video</a>
     </td>

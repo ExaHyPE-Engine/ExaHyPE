@@ -8,17 +8,17 @@ namespace tarch::instrumentation {
 
 class tarch::instrumentation::FileSink final {
 public:
-  FileSink(const FileSink&)            = delete;
-  FileSink(FileSink&&)                 = delete;
-  FileSink& operator=(const FileSink&) = delete;
-  FileSink& operator=(FileSink&&)      = delete;
+  FileSink(const FileSink& other)            = delete;
+  FileSink(FileSink&& other)                 = delete;
+  FileSink& operator=(const FileSink& other) = delete;
+  FileSink& operator=(FileSink&& other)      = delete;
   ~FileSink();
 
   static FileSink& getInstance();
 
-  void setOutputFile(const std::string& outputLogFileName);
-  void write(const std::string_view message, const std::string_view outputLogFileName);
-  void write(const std::string_view message);
+  void setOutputFile(const std::string& outputFileName);
+  void write(std::string_view message, std::string_view outputFileName);
+  void write(std::string_view message);
   void close();
 
 private:
@@ -33,5 +33,5 @@ private:
   FileSink() = default;
 
   void reopenOutputStream();
-  void writeAndFlushPeriodically(const std::string_view message);
+  void writeAndFlushPeriodically(std::string_view message);
 };
