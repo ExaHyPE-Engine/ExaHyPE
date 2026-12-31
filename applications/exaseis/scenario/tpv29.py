@@ -6,9 +6,7 @@ from .dynamic_rupture_scenario import DynamicRuptureScenario
 
 
 class TPV29(DynamicRuptureScenario):
-    """Sets up the SCEC benchmark TPV29: A rough vertical strike-slip fault in a linear elastic medium
-    (https://strike.scec.org/cvws/tpv29_30docs.html).
-    """
+    """Sets up the SCEC benchmark TPV29: A rough vertical strike-slip fault in a linear elastic medium (https://strike.scec.org/cvws/tpv29_30docs.html)."""
 
     # Puts the fault at x = 20 km on the cell boundary 13 cells into a level-3 grid of the Peano curve.
     domain_offset = [-3.4, 0.0, -3.4]

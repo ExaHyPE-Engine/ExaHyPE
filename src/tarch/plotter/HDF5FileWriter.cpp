@@ -13,7 +13,7 @@
 #include <hdf5.h>
 
 namespace {
-  int toXdmfType(const std::uint8_t vtkType) {
+  int toXDMFType(const std::uint8_t vtkType) {
     switch (static_cast<tarch::plotter::CellType>(vtkType)) {
     case tarch::plotter::CellType::Vertex:
       return 1;
@@ -70,7 +70,7 @@ tarch::plotter::HDF5FileWriter::write(
   forEachRangeInParallel(localNumberOfCells, [&](const std::size_t firstCell, const std::size_t endCell) {
     unsigned long long numberOfEntries = 0;
     for (std::size_t cell = firstCell; cell < endCell; cell++) {
-      numberOfEntries += xdmfTypeNeedsNumberOfNodes(toXdmfType(mesh.types[cell])) ? 2 : 1;
+      numberOfEntries += xdmfTypeNeedsNumberOfNodes(toXDMFType(mesh.types[cell])) ? 2 : 1;
     }
     const std::int32_t firstNode = firstCell == 0 ? 0 : mesh.offsets[firstCell - 1];
     numberOfEntries += static_cast<unsigned long long>(mesh.offsets[endCell - 1] - firstNode);
@@ -274,7 +274,7 @@ tarch::plotter::HDF5FileWriter::write(
     forEachRangeInParallel(localNumberOfCells, [&](const std::size_t firstCell, const std::size_t endCell) {
       std::size_t entry = firstTopologyEntryOfRange[firstCell / EntriesPerRange];
       for (std::size_t cell = firstCell; cell < endCell; cell++) {
-        const int          xdmfType  = toXdmfType(mesh.types[cell]);
+        const int          xdmfType  = toXDMFType(mesh.types[cell]);
         const std::int32_t firstNode = cell == 0 ? 0 : mesh.offsets[cell - 1];
         topology[entry]              = xdmfType;
         entry++;

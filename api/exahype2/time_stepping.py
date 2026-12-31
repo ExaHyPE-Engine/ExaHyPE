@@ -19,9 +19,7 @@ def _positive_finite(value, name):
 
 
 class Fixed:
-    """Fixes the time step size for the maximum admissible mesh size and shrinks it with the
-    minimum mesh size.
-    """
+    """Fixes the time step size for the maximum admissible mesh size and shrinks it with the minimum mesh size."""
 
     rule = "Fixed"
     adaptive = False

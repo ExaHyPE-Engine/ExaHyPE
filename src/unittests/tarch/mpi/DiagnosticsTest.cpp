@@ -6,8 +6,7 @@
 
 namespace {
   /**
-   * Switches the pending-request table on for one test and restores the previous configuration in
-   * its destructor.
+   * Switches the pending-request table on for one test and restores the previous configuration in its destructor.
    */
   class ScopedTracking final {
   public:

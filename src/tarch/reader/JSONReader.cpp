@@ -159,7 +159,7 @@ namespace {
       }
     }
 
-    static void appendUtf8(std::string& target, const unsigned int codePoint) {
+    static void appendUTF8(std::string& target, const unsigned int codePoint) {
       if (codePoint <= 0x7F) {
         target.push_back(static_cast<char>(codePoint));
       } else if (codePoint <= 0x7FF) {
@@ -251,7 +251,7 @@ namespace {
             } else if (codePoint >= 0xDC00 and codePoint <= 0xDFFF) {
               error("Expected a high surrogate before a low surrogate");
             }
-            appendUtf8(result, codePoint);
+            appendUTF8(result, codePoint);
             break;
           }
           default:

@@ -4,9 +4,7 @@ from .point_source_scenario import PointSourceScenario
 
 
 class HHS1(PointSourceScenario):
-    """Sets up the Sismowine benchmark HHS1: A point source in a homogeneous medium with a planar free
-    surface (https://sismowine.org/model/WP1_HHS1.pdf).
-    """
+    """Sets up the Sismowine benchmark HHS1: A point source in a homogeneous medium with a planar free surface (https://sismowine.org/model/WP1_HHS1.pdf)."""
 
     domain_offset = [-2.025, 0.0, -2.025]
     domain_size = [12.15, 12.15, 12.15]

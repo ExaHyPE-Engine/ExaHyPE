@@ -32,8 +32,7 @@ project = exahype2.Project(
     max_grid_levels=args.max_grid_levels,
 )
 
-# Places the pulse on the diagonal of the domain, because the reflections at the walls would
-# otherwise break the symmetry between the axes.
+# Places the pulse on the diagonal of the domain, because the reflections at the walls would otherwise break the symmetry between the axes.
 initial_conditions = """
   static constexpr tarch::la::Vector<DIMENSIONS, double> SourceCentre(-0.7);
   const double distanceSquared = tarch::la::norm2Squared(x - SourceCentre);
@@ -62,8 +61,7 @@ flux = """
   F[Shortcuts::u + normal] = (1.0 / RHO) * Q[Shortcuts::p];
 """
 
-# Adds one to each indicator, because the relative detail would otherwise become huge near the zero
-# background.
+# Adds one to each indicator, because the relative detail would otherwise become huge near the zero background.
 refinement_criterion = """
   return ::exahype2::refineOnDetail(
     Q,

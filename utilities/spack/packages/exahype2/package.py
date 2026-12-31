@@ -39,8 +39,7 @@ class Exahype2(CMakePackage, CudaPackage):
     conflicts(
         "cuda_arch=none",
         when="+cuda",
-        msg="Terminated because the CUDA architecture of the spec is none. "
-        "Add cuda_arch=XX to the spec",
+        msg="Terminated because the CUDA architecture of the spec is none. Add cuda_arch=XX to the spec",
     )
 
     variant(

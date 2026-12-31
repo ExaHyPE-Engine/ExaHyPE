@@ -10,9 +10,7 @@ from equations import Elastic
 
 
 class ElasticRickerPulse(Scenario):
-    """Reproduces the Ricker pulse of Käser, Herrmann & de la Puente,
-    https://doi.org/10.1111/j.1365-246X.2008.03781.x (section 2.2, p. 992).
-    """
+    """Reproduces the Ricker pulse of Käser, Herrmann & de la Puente, https://doi.org/10.1111/j.1365-246X.2008.03781.x (section 2.2, p. 992)."""
 
     _offset = 0.0
     _domain_size = 30.0
@@ -52,8 +50,7 @@ class ElasticRickerPulse(Scenario):
 """
 
     def analytical_solution(self):
-        # Needs at least four grid levels with four nodes per axis, because the quadrature points
-        # of a coarser grid miss the narrow pulse.
+        # Needs at least four grid levels with four nodes per axis, because the quadrature points of a coarser grid miss the narrow pulse.
         return """
   constexpr auto PWaveSpeed = 2;
 

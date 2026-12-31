@@ -76,8 +76,7 @@ max_eigenvalue = f"""
   return std::max(std::abs(normalVelocity - soundSpeed), std::abs(normalVelocity + soundSpeed));
 """
 
-# Refines on the density and the pressure, because a single velocity component would break the
-# symmetry between the axes.
+# Refines on the density and the pressure, because a single velocity component would break the symmetry between the axes.
 refinement_criterion = """
   return ::exahype2::refineOnDetail(
     Q,

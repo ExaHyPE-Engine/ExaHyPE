@@ -176,8 +176,7 @@ UNIT_TEST(
   "The repository reduces the values of every solver and counts every grid cell unless a solver counts its own cells"
 ) {
   GIVEN(
-    "A regular grid and two solvers with time stamps, degrees of freedom and bytes, the first with its own number of "
-    "cells"
+    "A regular grid and two solvers with time stamps, degrees of freedom and bytes, the first with its own number of cells"
   ) {
     CountingSolver coarse;
     PlainSolver    fine;

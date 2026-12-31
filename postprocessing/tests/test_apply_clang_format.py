@@ -47,10 +47,7 @@ class ApplyClangFormatTest(unittest.TestCase):
     def test_a_check_lists_the_unformatted_file_and_leaves_it_alone(self):
         result = self.repository.run("apply_clang_format", "--check")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        finding = (
-            "src/main.cpp:1: Detected a line whose formatting differs from the style in "
-            ".clang-format\n"
-        )
+        finding = "src/main.cpp:1: Detected a line whose formatting differs from the style in .clang-format\n"
         summary = (
             "1 formatting finding in 1 C and C++ file\n"
             "Run python3 -m postprocessing.apply_clang_format to apply the formatting\n"

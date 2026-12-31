@@ -28,8 +28,7 @@ MISSING_MODULE = re.compile(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Checks the imports of every Python file of the repository: Order, unused and "
-        "stale imports, and whether every module of a package imports in a fresh interpreter"
+        description="Checks the imports of every Python file of the repository: Order, unused and stale imports, and whether every module of a package imports in a fresh interpreter"
     )
     add_common_arguments(parser)
     parser.add_argument(

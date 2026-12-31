@@ -6,9 +6,7 @@ from .dynamic_rupture_scenario import DynamicRuptureScenario
 
 
 class TPV34(DynamicRuptureScenario):
-    """Sets up the SCEC benchmark TPV34: Spontaneous rupture on the Imperial Fault with a 3D velocity
-    structure (https://strike.scec.org/cvws/tpv34docs.html).
-    """
+    """Sets up the SCEC benchmark TPV34: Spontaneous rupture on the Imperial Fault with a 3D velocity structure (https://strike.scec.org/cvws/tpv34docs.html)."""
 
     # Centres the domain on the fault at x = 20 km.
     domain_offset = [3.8, 0.0, 3.8]

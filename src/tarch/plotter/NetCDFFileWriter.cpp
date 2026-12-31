@@ -266,13 +266,10 @@ tarch::plotter::NetCDFFileWriter::write(
     check(nc_put_att_int(ncid, varElementNodes, "start_index", NC_INT, 1, &StartIndex));
     check(nc_put_att_int(ncid, varElementNodes, "_FillValue", NC_INT, 1, &FillValue));
 
-    // Records the corner order in an attribute, because UGRID-1.0 fixes the corner order of a 2D face and leaves that
-    // of a 3D volume open.
+    // Records the corner order in the file, because UGRID-1.0 leaves it open for 3D volumes.
     const char* const nodeOrdering = is3DTopology
-      ? "Corner order follows VTK_HEXAHEDRON (cell type 12): nodes 0-3 form one quadrilateral face "
-        "listed counter-clockwise, nodes 4-7 the opposite face in the same orientation, with node 4 "
-        "adjacent to node 0, 5 to 1, 6 to 2 and 7 to 3"
-      : "Face corner nodes are listed counter-clockwise";
+      ? "Lists the corners like a VTK hexahedron (cell type 12): Nodes 0 to 3 run counter-clockwise around one face, and nodes 4 to 7 are their neighbours on the opposite face in the same order"
+      : "Lists the corners of every face counter-clockwise";
     check(nc_put_att_text(ncid, varElementNodes, "node_ordering", std::strlen(nodeOrdering), nodeOrdering));
 
     configureVariable(varElementNodes, totalNumberOfElements, static_cast<std::size_t>(maxNodesPerElement));

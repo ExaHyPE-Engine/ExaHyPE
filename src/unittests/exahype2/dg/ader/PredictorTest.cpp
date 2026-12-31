@@ -557,8 +557,7 @@ UNIT_TEST("A flux that drives the iterate past the divergence bound reports a di
 }
 
 UNIT_TEST(
-  "The identity of the prediction statistics contains zero cells and combining two statistics adds their numbers and "
-  "keeps the smaller slot of a diverged cell"
+  "The identity of the prediction statistics contains zero cells and combining two statistics adds their numbers and keeps the smaller slot of a diverged cell"
 ) {
   using Statistics = exahype2::dg::ader::PredictionStatistics;
 
@@ -573,8 +572,7 @@ UNIT_TEST(
   }
 
   GIVEN(
-    "The statistics of one diverged cell in slot 7 and two unconverged cells and of three diverged cells in slot 5 "
-    "and four unconverged cells"
+    "The statistics of one diverged cell in slot 7 and two unconverged cells and of three diverged cells in slot 5 and four unconverged cells"
   ) {
     static constexpr Statistics First{1, 2, 7};
     static constexpr Statistics Second{3, 4, 5};

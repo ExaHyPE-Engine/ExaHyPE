@@ -999,8 +999,7 @@ UNIT_TEST("A constant state opens a stage with a zero estimate and writes itself
 
 UNIT_TEST("The face integrals add the Galerkin face integral only to the estimate of the given stage") {
   GIVEN(
-    "Estimates that rise with their entry, face fluxes that rise with face and entry and the estimates that the "
-    "Galerkin face integral gives"
+    "Estimates that rise with their entry, face fluxes that rise with face and entry and the estimates that the Galerkin face integral gives"
   ) {
     const Tables tables;
     const auto   cellSize    = getCellSize();

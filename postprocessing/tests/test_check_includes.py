@@ -75,8 +75,7 @@ class IncludeConventionTest(unittest.TestCase):
             [
                 (
                     1,
-                    "Detected an include of the standard header <vector>. Move the include to "
-                    "src/tarch/StdAfx.h, because this file alone includes standard headers",
+                    "Detected an include of the standard header <vector>. Move the include to src/tarch/StdAfx.h, because this file alone includes standard headers",
                 )
             ],
         )

@@ -417,8 +417,7 @@ exahype2::dg::ader::LinearPredictor<Derived, ComputePrecision>::evaluatePointSou
 }
 
 /**
- * Copies the zeroth Taylor coefficient into the time average, because it enters the average with a
- * factor of one.
+ * Copies the zeroth Taylor coefficient into the time average, because it enters the average with a factor of one.
  */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void

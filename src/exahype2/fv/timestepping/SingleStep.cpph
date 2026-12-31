@@ -69,7 +69,7 @@ exahype2::fv::timestepping::SingleStep::applyToVolume(
     using TimeUpdatePrecision = decltype(StoragePrecision{} + ComputePrecision{} * double{});
     [[maybe_unused]] ComputePrecision centreStateComputeBuffer[NumberOfData]
       __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-    const ComputePrecision* NOALIAS centreStateForCompute;
+    const ComputePrecision* centreStateForCompute;
     if constexpr (std::is_same_v<StoragePrecision, ComputePrecision>) {
       centreStateForCompute = centreState;
     } else {

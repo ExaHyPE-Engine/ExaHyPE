@@ -33,14 +33,12 @@ MAX_LEGEND_ENTRIES = 12
 def mesh_cell_polygons(snapshot: MeshSnapshot) -> np.ndarray:
     if snapshot.points.shape[1] != 2:
         raise ValueError(
-            f"Terminated because the snapshot is {snapshot.points.shape[1]}D. "
-            "Pass a 2D snapshot"
+            f"Terminated because the snapshot is {snapshot.points.shape[1]}D. Pass a 2D snapshot"
         )
     mesh_cells = np.asarray(snapshot.cells)
     if mesh_cells.ndim != 2 or mesh_cells.shape[1] < 4:
         raise ValueError(
-            "Terminated because the mesh contains cells with fewer than four corners or cells of "
-            "several types. Pass a mesh whose cells have four corners or more"
+            "Terminated because the mesh contains cells with fewer than four corners or cells of several types. Pass a mesh whose cells have four corners or more"
         )
     return snapshot.points[mesh_cells[:, :4]]
 
@@ -119,8 +117,7 @@ def render_curve(
     polygons = mesh_cell_polygons(snapshot)
     if len(polygons) == 0:
         raise ValueError(
-            "Terminated because the snapshot contains 0 cells. "
-            "Pass a snapshot with at least one cell"
+            "Terminated because the snapshot contains 0 cells. Pass a snapshot with at least one cell"
         )
     centres = cell_centres_along_curve(snapshot, polygons)
     labels = np.asarray(snapshot.cell_data[LABEL_FIELD]).reshape(len(polygons), -1)[
@@ -213,17 +210,14 @@ def main(argv: list[str] | None = None) -> int:
     missing = [field for field in REQUIRED_FIELDS if field not in snapshot.cell_data]
     if missing:
         raise SystemExit(
-            f"Terminated because the cell fields {', '.join(missing)} cannot be found in "
-            f"{source.describe()}. The snapshot contains the cell fields "
-            f"{', '.join(sorted(snapshot.cell_data))}"
+            f"Terminated because the cell fields {', '.join(missing)} cannot be found in {source.describe()}. The snapshot contains the cell fields {', '.join(sorted(snapshot.cell_data))}"
         )
     output_dir = Path(arguments.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f"{source.name}-{step:04d}-decomposition.png"
     summary = render_curve(snapshot, source.name, output, arguments.dpi)
     print(
-        f"{summary['output']}: {summary['number_of_subdomains']} subdomains, "
-        f"{summary['number_of_cells']} cells, {summary['number_of_mesh_cells']} mesh cells"
+        f"{summary['output']}: {summary['number_of_subdomains']} subdomains, {summary['number_of_cells']} cells, {summary['number_of_mesh_cells']} mesh cells"
     )
     return 0
 

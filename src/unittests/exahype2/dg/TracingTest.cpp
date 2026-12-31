@@ -389,8 +389,7 @@ UNIT_TEST("Static sampling writes only its named attributes, also into a set wit
 
 UNIT_TEST("A particle on a face plane takes the mean of the two traces and, for the named field, their jump") {
   GIVEN(
-    "A grid whose face states store the linear field below and the field plus ten above every face and one "
-    "particle on and one off the first cell boundary"
+    "A grid whose face states store the linear field below and the field plus ten above every face and one particle on and one off the first cell boundary"
   ) {
     constexpr double UpperShift = 10.0;
     constexpr double Plane      = 1.0 / peano4::SubdivisionFactor;

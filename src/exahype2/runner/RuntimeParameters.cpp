@@ -338,13 +338,11 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
   );
   addOption(
     "-nsf, --numberOfFaceSnapshots <n>",
-    "Number of snapshots of the plotted faces, turned off for a value of 0 or below and set by -ns if omitted "
-    "(default: auto)"
+    "Number of snapshots of the plotted faces, turned off for a value of 0 or below and set by -ns if omitted (default: auto)"
   );
   addOption(
     "-nsp, --numberOfParticleSnapshots <n>",
-    "Number of snapshots of the particles, turned off for a value of 0 or below and set by -ns if omitted "
-    "(default: auto)"
+    "Number of snapshots of the particles, turned off for a value of 0 or below and set by -ns if omitted (default: auto)"
   );
   addOption("-o, --outputPath <path>", "Output path (default: " + formatDefault(_outputPath) + ")");
   addOption("-pdp, --plotDoublePrecision", "Writes the plot files in double precision, in single precision if omitted");
@@ -361,25 +359,21 @@ exahype2::runner::RuntimeParameters::printUsage(const std::string& executableNam
   addOption("-lmax, --maxGridLevels <n>", "Finest grid level (default: " + formatDefault(_maxGridLevels) + ")");
   addOption(
     "--timeoutWarning <seconds>",
-    "Seconds such as 0.1 of waiting for MPI progress before a warning with the origin, the partner and the tag of the "
-    "request, with the warning turned off for a value of 0 (default: "
+    "Seconds such as 0.1 of waiting for MPI progress before a warning with the origin, the partner and the tag of the request, with the warning turned off for a value of 0 (default: "
       + formatDefault(_MPITimeoutWarning) + ")"
   );
   addOption(
     "--deadlockTimeout <seconds>",
-    "Seconds such as 0.1 of waiting for MPI progress before the run terminates with the origin, the partner and the "
-    "tag of the request, with the termination turned off for a value of 0 (default: "
+    "Seconds such as 0.1 of waiting for MPI progress before the run terminates with the origin, the partner and the tag of the request, with the termination turned off for a value of 0 (default: "
       + formatDefault(_MPIDeadlockTimeout) + ")"
   );
   addOption(
     "-ct, --communicationThread",
-    "Drives the outstanding MPI communication of a job with several ranks on a thread of its own, which needs an "
-    "OMP_NUM_THREADS below the number of CPUs of a rank"
+    "Drives the outstanding MPI communication of a job with several ranks on a thread of its own, which needs an OMP_NUM_THREADS below the number of CPUs of a rank"
   );
   addOption(
     "-dlb, --disableLoadBalancing",
-    "Keeps the rank partition of the grid construction across regrids unless it would spread a coarse cell's "
-    "children, one of them unrefined, over several ranks"
+    "Keeps the rank partition of the grid construction across regrids unless it would spread a coarse cell's children, one of them unrefined, over several ranks"
   );
   addOption("-v, --verbose", "Shows the full log line prefix (time stamp, core, scope)");
   addOption("-h, --help", "Shows this help message and exits");

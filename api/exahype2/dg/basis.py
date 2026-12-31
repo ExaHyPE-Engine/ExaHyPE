@@ -34,8 +34,7 @@ class LagrangeBasis:
 
 
 class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
-    """Takes the quadrature weights as the mass matrix, which is exact for Gauss-Legendre nodes and
-    lumped for Gauss-Lobatto nodes."""
+    """Takes the quadrature weights as the mass matrix, which is exact for Gauss-Legendre nodes and lumped for Gauss-Lobatto nodes."""
 
     def __init__(self, polynomial_order):
         super().__init__(polynomial_order)
@@ -84,8 +83,7 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
         return list(self.quadrature_weights)
 
     def __average_with_negated_mirror_entries(self, operator):
-        """Averages every entry with its negated mirror entry, because rounding would otherwise break
-        the antisymmetry of a derivative operator."""
+        """Averages every entry with its negated mirror entry, because rounding would otherwise break the antisymmetry of a derivative operator."""
         nodes_per_axis = self.nodes_per_axis
         quadrature_points = self.quadrature_points
         for node in range(nodes_per_axis):
@@ -187,8 +185,7 @@ class LagrangeBasisWithDiagonalMassMatrix(LagrangeBasis):
 
     @property
     def rounded_quadrature_points(self):
-        """Returns the quadrature points as doubles that mirror exactly at one half, because rounding
-        each point on its own would break the bitwise symmetry."""
+        """Returns the quadrature points as doubles that mirror exactly at one half, because rounding each point on its own would break the bitwise symmetry."""
         points = [float(point) for point in self.quadrature_points]
         last = len(points) - 1
         for node in range(len(points) // 2):
@@ -253,8 +250,7 @@ class MultiprecisionLagrangeBasis(LagrangeBasisWithDiagonalMassMatrix):
     def _transform_and_sort_points_and_weights(
         self, quadrature_points, quadrature_weights
     ):
-        """Maps the points and the weights to the unit interval, because the quadrature rules cover the
-        interval from -1 to 1."""
+        """Maps the points and the weights to the unit interval, because the quadrature rules cover the interval from -1 to 1."""
         points_and_weights = []
         for point, weight in zip(quadrature_points, quadrature_weights):
             transformed_point = (mp.mpf(point) + mp.mpf(1.0)) / mp.mpf(2.0)
@@ -295,8 +291,7 @@ class GaussLobattoBasis(MultiprecisionLagrangeBasis):
     def _compute_quadrature_points_and_weights(self, number_of_points):
         if number_of_points < 2:
             raise ValueError(
-                "Terminated because the Gauss-Lobatto quadrature needs at least 2 points per axis "
-                f"(got {number_of_points}). Set the order to 1 or higher"
+                f"Terminated because the Gauss-Lobatto quadrature needs at least 2 points per axis (got {number_of_points}). Set the order to 1 or higher"
             )
         quadrature_points, quadrature_weights = gauss_lobatto(
             number_of_points, PREC_DIGITS

@@ -499,8 +499,7 @@ UNIT_TEST("The subgrid update of a cell equals the finite-volume update of its s
 
 UNIT_TEST("The subgrid update of a solver with a subcell Riemann solver takes the fluxes of that Riemann solver") {
   GIVEN(
-    "A cell of unit size with a subgrid of two and halos of two whose outer layer on the lower face along the "
-    "first axis stores three"
+    "A cell of unit size with a subgrid of two and halos of two whose outer layer on the lower face along the first axis stores three"
   ) {
     static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
     static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(1.0);
@@ -582,8 +581,7 @@ UNIT_TEST("A subgrid of a solver with a fixed time step rule reports the wave sp
 }
 
 UNIT_TEST(
-  "A cell projects its previous solution onto its subgrid after a Galerkin step and writes the subgrid onto "
-  "its faces"
+  "A cell projects its previous solution onto its subgrid after a Galerkin step and writes the subgrid onto its faces"
 ) {
   GIVEN("A previous solution of three, a subgrid of five, zero halos and the status of a regular cell") {
     const Projections         tables;

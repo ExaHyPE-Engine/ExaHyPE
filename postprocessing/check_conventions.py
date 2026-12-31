@@ -117,8 +117,7 @@ SENTENCE_END = re.compile(r"[.!?]\s+[A-Z]")
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Checks the files, the documentation strings and the messages of the repository "
-        "against the conventions"
+        description="Checks the files, the documentation strings and the messages of the repository against the conventions"
     )
     parser.add_argument(
         "folders",
@@ -127,8 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--root",
-        help="Repository to analyse, the closest directory above the working directory that "
-        "contains .clang-format if omitted (default: auto)",
+        help="Repository to analyse, the closest directory above the working directory that contains .clang-format if omitted (default: auto)",
     )
     return parser
 
@@ -160,8 +158,7 @@ def code_only(text: str, token: re.Pattern[str], templates: bool) -> str:
         if match.lastgroup == "jinja" or match.group(0).startswith(("{{", "{%", "{#")):
             if not templates:
                 return match.group(0)[0] + code_only(match.group(0)[1:], token, False)
-            # Replaces an inserted expression by a name, because white space in its place would turn a
-            # reference into an operator.
+            # Replaces an inserted expression by a name, because white space in its place would turn a reference into an operator.
             if match.group(0).startswith("{{"):
                 return re.sub(r"[^\n]", "X", match.group(0))
             return blank(match.group(0), False)
@@ -343,8 +340,7 @@ def doxygen_findings(path: str, text: str) -> list[Finding]:
             findings.append(Finding(path, line, "Detected a Doxygen block on one line"))
         content = re.sub(r"^[ \t]*\*[ \t]?", "", block.group(1), flags=re.MULTILINE)
         content = DOXYGEN_COMMAND.sub("", content).strip()
-        # Skips a block that a template fills, because its text comes from the docstrings of the
-        # code generator.
+        # Skips a block that a template fills, because its text comes from the docstrings of the code generator.
         if content and "{%" not in content:
             findings += text_findings(
                 path,

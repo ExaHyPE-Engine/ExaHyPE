@@ -11,9 +11,7 @@ from equations import NavierStokes
 
 
 class NavierStokesABCFlow(Scenario):
-    """Sets up the Arnold-Beltrami-Childress flow, the 3D counterpart of the Taylor-Green vortex
-    (https://doi.org/10.1016/j.jcp.2016.05.009).
-    """
+    """Sets up the Arnold-Beltrami-Childress flow, the 3D counterpart of the Taylor-Green vortex (https://doi.org/10.1016/j.jcp.2016.05.009)."""
 
     _dimensions = 3
     _offset = -math.pi

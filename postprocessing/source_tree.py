@@ -100,8 +100,7 @@ def find_repository_root(start: str) -> str:
         parent = os.path.dirname(directory)
         if parent == directory:
             raise FileNotFoundError(
-                f"Terminated because the file '{STYLE_FILE}' cannot be found in the folder '{start}' "
-                "or above it. Run the tool inside the repository or pass --root"
+                f"Terminated because the file '{STYLE_FILE}' cannot be found in the folder '{start}' or above it. Run the tool inside the repository or pass --root"
             )
         directory = parent
     return directory
@@ -156,8 +155,7 @@ def require_tool(name: str, min_major_version: int = 0) -> str:
     path = shutil.which(name)
     if path is None:
         raise ToolError(
-            f"Terminated because the program '{name}' cannot be found. "
-            "Install it with 'pip install -r requirements.txt'"
+            f"Terminated because the program '{name}' cannot be found. Install it with 'pip install -r requirements.txt'"
         )
     if min_major_version > 0:
         version_output = subprocess.run(
@@ -166,8 +164,7 @@ def require_tool(name: str, min_major_version: int = 0) -> str:
         version = major_version(version_output)
         if version < min_major_version:
             raise ToolError(
-                f"Terminated because the major version of '{name}' is {version}. "
-                f"Update it to version {min_major_version} or newer"
+                f"Terminated because the major version of '{name}' is {version}. Update it to version {min_major_version} or newer"
             )
     return path
 
@@ -307,8 +304,7 @@ def ruff_check(
     [result] = run_commands([ruff_command(executable, rules, ignored, fix, files)], 1)
     if result.returncode not in (0, 1):
         raise ToolError(
-            f"Terminated because ruff stopped with the exit code {result.returncode} "
-            f"({result.stderr.strip()})"
+            f"Terminated because ruff stopped with the exit code {result.returncode} ({result.stderr.strip()})"
         )
     return ruff_findings(result.stdout)
 

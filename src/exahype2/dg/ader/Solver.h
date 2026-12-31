@@ -27,8 +27,7 @@ namespace tarch::mpi {
 /**
  * @namespace exahype2::dg::ader
  *
- * Contains the ADER-DG solver with its linear and nonlinear space-time predictors and its
- * corrector.
+ * Contains the ADER-DG solver with its linear and nonlinear space-time predictors and its corrector.
  */
 namespace exahype2::dg::ader {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision, typename Limiter>

@@ -1072,8 +1072,7 @@ peano4::topology::Tree::deriveSurroundedVertices() const {
       }
     };
 
-    // Collects only the corners of refined cells as candidates because every other vertex has an
-    // unrefined neighbour.
+    // Collects only the corners of refined cells as candidates because every other vertex has an unrefined neighbour.
     const auto&               refinedCellKeys = _planRefinedCellKeys[planLevel];
     std::vector<std::int64_t> candidateVertexKeys;
     candidateVertexKeys.reserve(refinedCellKeys.getSize() * peano4::VerticesPerCell);

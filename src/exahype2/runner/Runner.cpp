@@ -745,8 +745,7 @@ exahype2::runner::Runner::initialiseGrid() {
   if (hasPendingGridUpdates()) {
     tarch::terminateWithError(
       "Terminated because the grid still changes after " + std::to_string(MaxNumberOfInitialisationRounds)
-      + " initialisation rounds. Check that the refinement criterion never refines and erases the same cells in turn "
-        "and that it requests levels between -lmin and -lmax"
+      + " initialisation rounds. Check that the refinement criterion never refines and erases the same cells in turn and that it requests levels between -lmin and -lmax"
     );
   }
   const std::string summary = "Grid Initialised " + exahype2::runner::Format::getWallClock(elapsedSeconds) + " · "

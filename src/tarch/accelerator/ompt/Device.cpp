@@ -5,6 +5,7 @@
 #if defined(PEANO_WITH_GPU_BACKEND_OMPT)
 
 #include "tarch/Assertions.h"
+#include "tarch/Termination.h"
 #include "tarch/accelerator/accelerator.h"
 
 #include <omp.h>
@@ -16,6 +17,11 @@ namespace {
 bool
 tarch::accelerator::Device::init() {
   numberOfDevices = omp_get_num_devices();
+  if (numberOfDevices == 0) {
+    tarch::terminateWithError(
+      "Terminated because the OpenMP runtime finds 0 GPU devices for this executable. Install a working GPU driver, build for the architecture of the GPU, or set LIBOMPTARGET_DEBUG=1 to see the reason"
+    );
+  }
   return isInitialised();
 }
 

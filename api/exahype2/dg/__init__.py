@@ -23,6 +23,5 @@ def __getattr__(name):
         return value
 
     raise AttributeError(
-        f"Terminated because the attribute {name!r} of the module {__name__!r} cannot be found. "
-        f"Choose one of {', '.join(__all__)}"
+        f"Terminated because the attribute {name!r} of the module {__name__!r} cannot be found. Choose one of {', '.join(__all__)}"
     )

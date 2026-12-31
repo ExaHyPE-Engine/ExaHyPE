@@ -17,8 +17,7 @@
 
 /**
  * @file
- * Declares the finite-volume scheme on the patch of one cell and the pieces that the reconstruction
- * schemes build on.
+ * Declares the finite-volume scheme on the patch of one cell and the pieces that the reconstruction schemes build on.
  */
 namespace exahype2::fv {
   template <typename Derived, typename ComputePrecision>

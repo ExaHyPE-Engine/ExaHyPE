@@ -10,8 +10,7 @@
 
 /**
  * @file
- * Defines the nodal Lagrange basis of a discontinuous Galerkin cell on tensor-product quadrature
- * points.
+ * Defines the nodal Lagrange basis of a discontinuous Galerkin cell on tensor-product quadrature points.
  */
 TARGET_DECLARE
 namespace exahype2::dg {

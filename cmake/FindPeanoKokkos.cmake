@@ -5,10 +5,7 @@ set(KOKKOS_VERSION "5.2.2" CACHE STRING "")
 
 function(_kokkos_build_user_args out_var)
   if(NOT DEFINED PEANO_WITH_GPU_ARCH OR "${PEANO_WITH_GPU_ARCH}" STREQUAL "none")
-    message(FATAL_ERROR
-      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
-      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
-    )
+    message(FATAL_ERROR "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64")
   endif()
 
   set(_args
@@ -52,10 +49,7 @@ function(_kokkos_build_user_args out_var)
   elseif(_w STREQUAL "spir64")
     list(APPEND _args "-DKokkos_ENABLE_SYCL=ON")
   else()
-    message(FATAL_ERROR
-      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
-      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
-    )
+    message(FATAL_ERROR "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64")
   endif()
 
   set(${out_var} "${_args}" PARENT_SCOPE)
@@ -153,9 +147,7 @@ else()
   set(_peano_kokkos_requested "")
 endif()
 if(NOT _peano_kokkos_provided STREQUAL _peano_kokkos_requested)
-  message(FATAL_ERROR "Terminated because Kokkos at ${Kokkos_DIR} builds device code for the architecture '${_peano_kokkos_provided}' "
-    "and PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' needs '${_peano_kokkos_requested}'. "
-    "Set Kokkos_DIR to a Kokkos for this architecture or remove the Kokkos installation from CMAKE_PREFIX_PATH")
+  message(FATAL_ERROR "Terminated because Kokkos at ${Kokkos_DIR} builds device code for the architecture '${_peano_kokkos_provided}' and PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}' needs '${_peano_kokkos_requested}'. Set Kokkos_DIR to a Kokkos for this architecture or remove the Kokkos installation from CMAKE_PREFIX_PATH")
 endif()
 
 set(PeanoKokkos_FOUND "${Kokkos_FOUND}")

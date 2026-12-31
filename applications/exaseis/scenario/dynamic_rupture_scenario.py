@@ -43,8 +43,7 @@ class DynamicRuptureScenario(Scenario):
         )
         if missing:
             raise KeyError(
-                f"Terminated because the scenario {type(self).__name__} leaves {missing} undefined. "
-                "Set them in the dynamic rupture parameters of the scenario"
+                f"Terminated because the scenario {type(self).__name__} leaves {missing} undefined. Set them in the dynamic rupture parameters of the scenario"
             )
 
         folder = os.path.dirname(os.path.realpath(__file__))

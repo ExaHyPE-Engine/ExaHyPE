@@ -109,8 +109,7 @@ tracers = project.add_tracer(
 
 tracers.insert_by_coordinates([[0.25, 0.5, 0.5], [0.5, 0.5, 0.5], [0.75, 0.5, 0.5]])
 
-# Reads the velocity once after the initialisation and leaves the tracers in place, so the example
-# shows the interpolation alone.
+# Reads the velocity once after the initialisation and leaves the tracers in place, so the example shows the interpolation alone.
 fv_solver.trace(
     tracers,
     forces=exahype2.particles.Forces(

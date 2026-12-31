@@ -151,9 +151,7 @@ class Makefile:
             )
             if not os.path.isfile(peano_config_file):
                 raise FileNotFoundError(
-                    f"Terminated because the file '{peano_config_file}' cannot be found. "
-                    "Set the environment variable PEANO_BUILD_DIR to a build directory that "
-                    "CMake has configured"
+                    f"Terminated because the file '{peano_config_file}' cannot be found. Set the environment variable PEANO_BUILD_DIR to a build directory that CMake has configured"
                 )
 
             with open(peano_config_file, "r", encoding="utf-8") as input:
@@ -200,9 +198,7 @@ class Makefile:
 
         else:
             raise FileNotFoundError(
-                "Terminated because a CMake build directory with the file 'PeanoConfig.cmake' "
-                f"cannot be found in '{os.getcwd()}' or its parent directories. Run CMake "
-                "first or set the environment variable PEANO_BUILD_DIR"
+                f"Terminated because a CMake build directory with the file 'PeanoConfig.cmake' cannot be found in '{os.getcwd()}' or its parent directories. Run CMake first or set the environment variable PEANO_BUILD_DIR"
             )
 
     def add_h_file(self, filename, generated=False):

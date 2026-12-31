@@ -17,8 +17,7 @@ POSITION_TOLERANCE = 0.001
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="Plots the time-frequency misfits of one variable between two tracer CSV "
-        "databases"
+        description="Plots the time-frequency misfits of one variable between two tracer CSV databases"
     )
     parser.add_argument(
         "--f1",
@@ -100,12 +99,10 @@ def main(argv=None):
     time_stamps1, values1 = read_signal(args.file_name1, args)
     time_stamps2, values2 = read_signal(args.file_name2, args)
 
-    # Drops the time stamps of the second file outside those of the first, because the
-    # interpolation needs them inside.
+    # Drops the time stamps of the second file outside those of the first, because the interpolation needs them inside.
     if min(time_stamps2) < min(time_stamps1) or max(time_stamps2) > max(time_stamps1):
         warnings.warn(
-            f"Detected time stamps of the file '{args.file_name2}' outside the time interval "
-            f"of the file '{args.file_name1}'. Ignoring these time stamps",
+            f"Detected time stamps of the file '{args.file_name2}' outside the time interval of the file '{args.file_name1}'. Ignoring these time stamps",
             UserWarning,
         )
         inside = (time_stamps2 >= min(time_stamps1)) & (

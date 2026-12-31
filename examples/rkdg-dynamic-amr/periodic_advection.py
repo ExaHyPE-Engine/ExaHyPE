@@ -47,8 +47,7 @@ initial_conditions = """
   }
 """
 
-# Adds one to the indicator, because the relative detail would otherwise become huge near the zero
-# background.
+# Adds one to the indicator, because the relative detail would otherwise become huge near the zero background.
 refinement_criterion = """
   return ::exahype2::refineOnDetail(
     Q,

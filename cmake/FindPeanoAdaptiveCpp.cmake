@@ -44,10 +44,7 @@ if(ACPP_TARGETS STREQUAL "")
   elseif(PEANO_WITH_GPU_ARCH STREQUAL "spir64")
     set(ACPP_TARGETS "generic" CACHE STRING "" FORCE)
   else()
-    message(FATAL_ERROR
-      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
-      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
-    )
+    message(FATAL_ERROR "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64")
   endif()
 endif()
 

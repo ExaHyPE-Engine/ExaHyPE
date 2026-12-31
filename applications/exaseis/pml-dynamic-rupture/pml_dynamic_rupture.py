@@ -120,8 +120,7 @@ project.output.makefile.add_h_file("../DynamicRuptureParameters.h", generated=Tr
 project.output.makefile.add_h_file("../DynamicRuptureParameters.cpph", generated=True)
 
 filename = f"{args.scenario}-o{order}-{args.precision}"
-# Records the velocity, the stress and the displacement, because the other unknowns serve only the
-# absorbing layer.
+# Records the velocity, the stress and the displacement, because the other unknowns serve only the absorbing layer.
 number_of_recorded_unknowns = 12
 recorded_fields = ",".join(str(field) for field in range(number_of_recorded_unknowns))
 

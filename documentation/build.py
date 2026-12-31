@@ -78,14 +78,12 @@ def run_doxygen():
     warnings = log.read_text().count("warning:") if log.exists() else 0
     if warnings > 0:
         print(
-            f"Terminated because Doxygen reported {warnings} warnings. "
-            f"Fix the warnings in the file '{log}'",
+            f"Terminated because Doxygen reported {warnings} warnings. Fix the warnings in the file '{log}'",
             flush=True,
         )
     elif status != 0:
         print(
-            f"Terminated because Doxygen failed with the exit status {status}. "
-            "Read the Doxygen output above",
+            f"Terminated because Doxygen failed with the exit status {status}. Read the Doxygen output above",
             flush=True,
         )
     return status

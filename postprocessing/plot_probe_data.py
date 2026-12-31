@@ -119,8 +119,7 @@ def _read_header(path: Path) -> list[str]:
             return _normalise_header(next(reader))
         except StopIteration as exc:
             raise SystemExit(
-                f"Terminated because the file '{path}' is empty. "
-                "Pass a probe file with a header line"
+                f"Terminated because the file '{path}' is empty. Pass a probe file with a header line"
             ) from exc
 
 
@@ -130,8 +129,7 @@ def _validate_base_columns(
     data_columns = [column for column in header if column.startswith("data(")]
     if not data_columns:
         raise SystemExit(
-            f"Terminated because the header of the file '{path}' contains 0 data(*) columns. "
-            "Add at least one data(*) column to it"
+            f"Terminated because the header of the file '{path}' contains 0 data(*) columns. Add at least one data(*) column to it"
         )
 
     if header[: len(BASE_COLUMNS_3D)] == list(BASE_COLUMNS_3D):
@@ -141,8 +139,7 @@ def _validate_base_columns(
         return list(BASE_COLUMNS_2D), data_columns
 
     raise SystemExit(
-        f"Terminated because the file '{path}' starts with the header {tuple(header)}. "
-        f"Pass a probe file whose header begins with {BASE_COLUMNS_2D} or {BASE_COLUMNS_3D}"
+        f"Terminated because the file '{path}' starts with the header {tuple(header)}. Pass a probe file whose header begins with {BASE_COLUMNS_2D} or {BASE_COLUMNS_3D}"
     )
 
 
@@ -161,23 +158,20 @@ def _load_csv(path: Path) -> tuple[pd.DataFrame, list[str], list[str]]:
     frame.columns = [column.strip() for column in frame.columns]
     if list(frame.columns) != expected_columns:
         raise SystemExit(
-            f"Terminated because the columns of the file '{path}' are {tuple(frame.columns)}. "
-            f"Pass a file with the columns {tuple(expected_columns)}"
+            f"Terminated because the columns of the file '{path}' are {tuple(frame.columns)}. Pass a file with the columns {tuple(expected_columns)}"
         )
 
     frame = frame.dropna(how="all")
     if frame.empty:
         raise SystemExit(
-            f"Terminated because the file '{path}' contains 0 data rows. "
-            "Add at least one data row to it"
+            f"Terminated because the file '{path}' contains 0 data rows. Add at least one data row to it"
         )
 
     try:
         frame[expected_columns] = frame[expected_columns].astype(float)
     except ValueError as exc:
         raise SystemExit(
-            f"Terminated because the file '{path}' contains a value that is not a "
-            f"number ({exc})"
+            f"Terminated because the file '{path}' contains a value that is not a number ({exc})"
         ) from exc
 
     frame["number(0)"] = frame["number(0)"].astype(int)
@@ -214,8 +208,7 @@ def _select_probe(frame: pd.DataFrame, probe: tuple[int, int] | None) -> pd.Data
     ]
     if selected.empty:
         raise SystemExit(
-            f"Terminated because the probe ({probe[0]}, {probe[1]}) cannot be found in the "
-            "file. Pass the identifier pair of a probe of the file to --probe"
+            f"Terminated because the probe ({probe[0]}, {probe[1]}) cannot be found in the file. Pass the identifier pair of a probe of the file to --probe"
         )
     return selected
 
@@ -231,8 +224,7 @@ def _select_data_columns(
     ]
     if invalid_columns:
         raise SystemExit(
-            f"Terminated because the data columns {', '.join(invalid_columns)} cannot be found in the file. "
-            f"Pass some of the columns {', '.join(available_columns)} to --data-columns"
+            f"Terminated because the data columns {', '.join(invalid_columns)} cannot be found in the file. Pass some of the columns {', '.join(available_columns)} to --data-columns"
         )
 
     return requested_columns
@@ -326,8 +318,7 @@ def _configure_pgf():
             return
 
     raise SystemExit(
-        "Terminated because xelatex, lualatex and pdflatex cannot be found. "
-        "Install one of them for the PGF export"
+        "Terminated because xelatex, lualatex and pdflatex cannot be found. Install one of them for the PGF export"
     )
 
 
@@ -350,8 +341,7 @@ def _write_outputs(
         figure.savefig(pgf_path, bbox_inches="tight")
     except (LatexError, OSError, RuntimeError) as exc:
         raise SystemExit(
-            f"Terminated because the file '{pgf_path}' cannot be written ({exc}). "
-            "Check the TeX installation"
+            f"Terminated because the file '{pgf_path}' cannot be written ({exc}). Check the TeX installation"
         ) from exc
 
     print(f"Wrote PGF: {pgf_path.resolve()}")

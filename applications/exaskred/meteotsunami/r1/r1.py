@@ -6,8 +6,7 @@ import exahype2
 
 
 def manning_coefficient(depth, roughness_length=0.003):
-    """Converts the roughness length through the Chezy coefficient, because the friction of the solver
-    expects a Manning coefficient."""
+    """Converts the roughness length through the Chezy coefficient, because the friction of the solver expects a Manning coefficient."""
     if depth <= 0.0:
         raise ValueError(
             f"Terminated because the water depth is {depth} m. Pass a positive depth"

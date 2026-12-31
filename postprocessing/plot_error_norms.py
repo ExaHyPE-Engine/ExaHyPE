@@ -91,15 +91,13 @@ def _load_csv(path: Path) -> dict[str, np.ndarray]:
         ) from exc
     if tuple(header) != COLUMNS:
         raise SystemExit(
-            f"Terminated because the file '{path}' starts with the header {tuple(header)}. "
-            f"Pass a file with the header {COLUMNS}"
+            f"Terminated because the file '{path}' starts with the header {tuple(header)}. Pass a file with the header {COLUMNS}"
         )
 
     measurements = [row for row in rows if any(field.strip() for field in row)]
     if not measurements:
         raise SystemExit(
-            f"Terminated because the file '{path}' contains 0 data rows. "
-            "Add at least one data row to it"
+            f"Terminated because the file '{path}' contains 0 data rows. Add at least one data row to it"
         )
     if any(len(row) != len(COLUMNS) for row in measurements):
         raise SystemExit(
@@ -110,8 +108,7 @@ def _load_csv(path: Path) -> dict[str, np.ndarray]:
         values = np.asarray(measurements, dtype=float)
     except ValueError as exc:
         raise SystemExit(
-            f"Terminated because the file '{path}' contains a value that is not a "
-            f"number ({exc})"
+            f"Terminated because the file '{path}' contains a value that is not a number ({exc})"
         ) from exc
 
     order = np.argsort(values[:, 0], kind="stable")
@@ -140,8 +137,7 @@ def _positive_series(values: np.ndarray, label: str) -> np.ndarray:
     positive_values = values[values > 0.0]
     if positive_values.size == 0:
         raise SystemExit(
-            f"Terminated because every value of the {label} is zero or negative and the "
-            "logarithmic axis cannot show it"
+            f"Terminated because every value of the {label} is zero or negative and the logarithmic axis cannot show it"
         )
 
     floor = max(np.finfo(float).tiny, positive_values.min() * 0.5)
@@ -213,8 +209,7 @@ def _configure_pgf():
             return
 
     raise SystemExit(
-        "Terminated because xelatex, lualatex and pdflatex cannot be found. "
-        "Install one of them for the PGF export"
+        "Terminated because xelatex, lualatex and pdflatex cannot be found. Install one of them for the PGF export"
     )
 
 
@@ -237,8 +232,7 @@ def _write_outputs(
         figure.savefig(pgf_path, bbox_inches="tight")
     except (LatexError, OSError, RuntimeError) as exc:
         raise SystemExit(
-            f"Terminated because the file '{pgf_path}' cannot be written ({exc}). "
-            "Check the TeX installation"
+            f"Terminated because the file '{pgf_path}' cannot be written ({exc}). Check the TeX installation"
         ) from exc
 
     print(f"Wrote PGF: {pgf_path.resolve()}")

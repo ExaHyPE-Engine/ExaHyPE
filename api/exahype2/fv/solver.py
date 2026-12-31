@@ -68,8 +68,7 @@ class Solver(exahype2.solver.Solver):
         self.scheme = Godunov() if scheme is None else scheme
         if not isinstance(self.scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
-                f"Terminated because the scheme of the finite-volume solver is {self.scheme!r}. "
-                "Choose the Godunov or the MUSCL-Hancock scheme"
+                f"Terminated because the scheme of the finite-volume solver is {self.scheme!r}. Choose the Godunov or the MUSCL-Hancock scheme"
             )
         if (
             isinstance(volumes_per_axis, bool)
@@ -77,8 +76,7 @@ class Solver(exahype2.solver.Solver):
             or volumes_per_axis < 1
         ):
             raise ValueError(
-                "Terminated because the number of volumes per axis of the finite-volume solver is "
-                f"{volumes_per_axis!r}. Pass a positive integer"
+                f"Terminated because the number of volumes per axis of the finite-volume solver is {volumes_per_axis!r}. Pass a positive integer"
             )
         self._volumes_per_axis = volumes_per_axis
 
@@ -99,15 +97,13 @@ class Solver(exahype2.solver.Solver):
             "max_eigenvalue"
         ):
             raise ValueError(
-                f"Terminated because the solver {self._name} needs the maximum eigenvalue or a Riemann solver as a "
-                "PDE term. Pass one of these PDE terms"
+                f"Terminated because the solver {self._name} needs the maximum eigenvalue or a Riemann solver as a PDE term. Pass one of these PDE terms"
             )
         if isinstance(self.scheme, MUSCLHancock) and self.pde_terms.is_set(
             "diffusive_source"
         ):
             raise ValueError(
-                f"Terminated because the solver {self._name} combines the MUSCL-Hancock scheme with a diffusive "
-                "source. Remove the diffusive source"
+                f"Terminated because the solver {self._name} combines the MUSCL-Hancock scheme with a diffusive source. Remove the diffusive source"
             )
 
     def _solver_family_includes(self):
@@ -146,8 +142,7 @@ class Solver(exahype2.solver.Solver):
             "static constexpr int NumberOfData               = NumberOfUnknowns + NumberOfAuxiliaryVariables;",
             f"using Reconstruction  = {scheme.reconstruction};",
             f"using TimeIntegration = {scheme.time_stepping};",
-            "static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = "
-            f"::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
+            f"static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = ::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
         ]
 
     def _add_solver_family_entries(self, d):

@@ -44,8 +44,7 @@ class MeshSnapshot:
         if name in self.cell_data:
             return self.cell_data[name], "cell"
         raise KeyError(
-            f"Terminated because the field {name!r} cannot be found in the snapshot "
-            f"{self.name!r}"
+            f"Terminated because the field {name!r} cannot be found in the snapshot {self.name!r}"
         )
 
 
@@ -213,8 +212,7 @@ def _cells_from_offsets(
 def _data_item_ref(index_dir: Path, text: str | None) -> tuple[Path, str]:
     if text is None:
         raise ValueError(
-            "Terminated because a data item of the XDMF file is empty. "
-            "Give every data item a reference to an HDF5 dataset"
+            "Terminated because a data item of the XDMF file is empty. Give every data item a reference to an HDF5 dataset"
         )
     location = text.strip()
     file_name, dataset = location.split(":/", 1)
@@ -226,8 +224,7 @@ def _grid_to_payload(index_dir: Path, grid: ET.Element) -> dict:
     geometry = grid.find("Geometry")
     if topology is None or geometry is None:
         raise ValueError(
-            "Terminated because a grid of the XDMF file is incomplete. "
-            "Give every grid a Topology and a Geometry element"
+            "Terminated because a grid of the XDMF file is incomplete. Give every grid a Topology and a Geometry element"
         )
     topology_ref = _data_item_ref(index_dir, topology.find("DataItem").text)
     geometry_refs = [
@@ -344,8 +341,7 @@ def _decode_xdmf_topology(topology: np.ndarray) -> object:
             nodes_per_cell = XDMF_NODES_PER_CELL[cell_type]
         else:
             raise ValueError(
-                "Terminated because the XDMF topology contains the unsupported element "
-                f"type {cell_type}"
+                f"Terminated because the XDMF topology contains the unsupported element type {cell_type}"
             )
         cells.append(flat[index : index + nodes_per_cell])
         index += nodes_per_cell
@@ -464,8 +460,7 @@ def _netcdf_mesh_variable(dataset):
         if getattr(variable, "cf_role", None) == "mesh_topology":
             return variable
     raise ValueError(
-        "Terminated because a variable with the role 'mesh_topology' cannot be found in the "
-        "NetCDF file. Pass a NetCDF file in the UGRID format"
+        "Terminated because a variable with the role 'mesh_topology' cannot be found in the NetCDF file. Pass a NetCDF file in the UGRID format"
     )
 
 
@@ -632,8 +627,7 @@ def _load_vtu_meshio(ref: SnapshotRef, path: Path) -> MeshSnapshot:
             import warnings
 
             warnings.warn(
-                f"Detected several <Piece> elements in the VTU file '{piece.name}'. "
-                "Reading only the first element. Install the vtk package to read every element",
+                f"Detected several <Piece> elements in the VTU file '{piece.name}'. Reading only the first element. Install the vtk package to read every element",
                 stacklevel=2,
             )
         points, blocks, node_data, cell_data = _read_vtu_piece(piece)
@@ -725,8 +719,7 @@ def _scan_path(path: Path) -> tuple[str, list[SnapshotRef]]:
     if suffix in {".pvd", ".pvtu", ".vtu"}:
         return _scan_vtu(path)
     raise ValueError(
-        f"Terminated because the type of the file '{path}' is unknown. "
-        "Pass a VTKHDF, XDMF, HDF5, NetCDF or VTU file"
+        f"Terminated because the type of the file '{path}' is unknown. Pass a VTKHDF, XDMF, HDF5, NetCDF or VTU file"
     )
 
 
@@ -838,8 +831,7 @@ class SolutionSource:
             str(directory) for directory in _candidate_directories(directory)
         )
         raise FileNotFoundError(
-            f"Terminated because the plotter output of {name!r} cannot be found in {searched}. "
-            "Build and run the solver first"
+            f"Terminated because the plotter output of {name!r} cannot be found in {searched}. Build and run the solver first"
         )
 
     @classmethod
@@ -872,8 +864,7 @@ def _index_in_directory(directory: Path) -> Path:
     if len({path.name for path in candidates}) > 1:
         listing = ", ".join(str(path) for path in candidates)
         raise ValueError(
-            f"Terminated because the folder '{directory}' contains several solver outputs. "
-            f"Pass one of them: {listing}"
+            f"Terminated because the folder '{directory}' contains several solver outputs. Pass one of them: {listing}"
         )
     return candidates[0]
 

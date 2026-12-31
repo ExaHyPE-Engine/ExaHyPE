@@ -58,13 +58,11 @@ class Solver(exahype2.solver.Solver):
         super().__init__(name, unknowns, auxiliary_variables, time_stepping, precision)
         if basis not in (GaussLegendreBasis, GaussLobattoBasis):
             raise ValueError(
-                f"Terminated because the basis of the Runge-Kutta DG solver is {basis!r}. "
-                "Choose the Gauss-Legendre or the Gauss-Lobatto basis"
+                f"Terminated because the basis of the Runge-Kutta DG solver is {basis!r}. Choose the Gauss-Legendre or the Gauss-Lobatto basis"
             )
         if isinstance(dg_order, bool) or not isinstance(dg_order, int) or dg_order < 0:
             raise ValueError(
-                f"Terminated because the order of the Runge-Kutta DG solver is {dg_order!r}. "
-                "Pass a non-negative integer"
+                f"Terminated because the order of the Runge-Kutta DG solver is {dg_order!r}. Pass a non-negative integer"
             )
         if (
             isinstance(rk_order, bool)
@@ -73,8 +71,7 @@ class Solver(exahype2.solver.Solver):
             or rk_order > MAX_RUNGE_KUTTA_ORDER
         ):
             raise ValueError(
-                f"Terminated because the order of the Runge-Kutta time integration is {rk_order!r}. "
-                f"Pass an integer from {MIN_RUNGE_KUTTA_ORDER} to {MAX_RUNGE_KUTTA_ORDER}"
+                f"Terminated because the order of the Runge-Kutta time integration is {rk_order!r}. Pass an integer from {MIN_RUNGE_KUTTA_ORDER} to {MAX_RUNGE_KUTTA_ORDER}"
             )
         self._rk_order = rk_order
         self._dg_order = dg_order
@@ -97,34 +94,28 @@ class Solver(exahype2.solver.Solver):
 
     @postprocess_updated_cell.setter
     def postprocess_updated_cell(self, kernel):
-        """Sets the C++ code that runs on every cell once the stages of a time step have combined into
-        the new nodes.
-        """
+        """Sets the C++ code that runs on every cell once the stages of a time step have combined into the new nodes."""
         self._postprocess_updated_cell = kernel
 
     def _validate(self):
         super()._validate()
         if self._is_linear and self.pde_terms.is_set("diffusive_flux"):
             raise ValueError(
-                f"Terminated because the linear Runge-Kutta DG solver {self._name} has a diffusive flux. "
-                "Remove this PDE term"
+                f"Terminated because the linear Runge-Kutta DG solver {self._name} has a diffusive flux. Remove this PDE term"
             )
         if not self._is_linear and self.pde_terms.is_set("material_parameters"):
             raise ValueError(
-                f"Terminated because the nonlinear Runge-Kutta DG solver {self._name} has material parameters. "
-                "Use this PDE term with the linear Runge-Kutta DG kernels"
+                f"Terminated because the nonlinear Runge-Kutta DG solver {self._name} has material parameters. Use this PDE term with the linear Runge-Kutta DG kernels"
             )
         if self.pde_terms.is_set("flux") and self.pde_terms.is_set("diffusive_flux"):
             raise ValueError(
-                f"Terminated because the solver {self._name} has a flux and a diffusive flux. "
-                "Pass either a flux or a diffusive flux"
+                f"Terminated because the solver {self._name} has a flux and a diffusive flux. Pass either a flux or a diffusive flux"
             )
         if not self.pde_terms.is_set("riemann_solver") and not self.pde_terms.is_set(
             "max_eigenvalue"
         ):
             raise ValueError(
-                f"Terminated because the solver {self._name} needs the maximum eigenvalue or a Riemann solver as a "
-                "PDE term. Pass one of these PDE terms"
+                f"Terminated because the solver {self._name} needs the maximum eigenvalue or a Riemann solver as a PDE term. Pass one of these PDE terms"
             )
 
     def _table_class(self, table):
@@ -153,8 +144,7 @@ class Solver(exahype2.solver.Solver):
             f"static constexpr int  NumberOfUnknowns           = {self.state.number_of_unknowns};",
             f"static constexpr int  NumberOfAuxiliaryVariables = {self.state.number_of_auxiliary_variables};",
             f"static constexpr bool IsLinear                   = {'true' if self._is_linear else 'false'};",
-            "static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = "
-            f"::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
+            f"static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = ::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
         ]
 
     def _table_precisions(self):

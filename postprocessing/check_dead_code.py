@@ -35,8 +35,7 @@ def confidence(value: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Reports unused functions, classes, variables, imports and unreachable code in "
-        "every Python file of the repository with vulture"
+        description="Reports unused functions, classes, variables, imports and unreachable code in every Python file of the repository with vulture"
     )
     add_common_arguments(parser)
     parser.add_argument(

@@ -2,10 +2,7 @@
 # use, please see the copyright notice at www.peano-framework.org
 import curvilinear_elastic
 
-FAULT_PLANE = (
-    "applications::exahype2::exaseis::FaultPlane{"
-    "parameters.faultNormal, parameters.faultPosition}"
-)
+FAULT_PLANE = "applications::exahype2::exaseis::FaultPlane{parameters.faultNormal, parameters.faultPosition}"
 
 
 def add_runtime_parameters(project):
@@ -51,8 +48,7 @@ def includes():
 
 
 def init_grid_step_implementation(scenario_perturbations):
-    """Returns the curvilinear grid initialisation, in which the scenario has to set the normal and
-    the position of the fault."""
+    """Returns the curvilinear grid initialisation, in which the scenario has to set the normal and the position of the fault."""
     return curvilinear_elastic.init_grid_step_implementation(
         """
   int    faultNormal   = 0;

@@ -54,8 +54,7 @@ def _component_or_magnitude(values: np.ndarray, component: int | None) -> np.nda
     if component is not None:
         if component < 0 or component >= values.shape[1]:
             raise ValueError(
-                f"Terminated because the component is {component}. "
-                f"Choose a component from 0 to {values.shape[1] - 1}"
+                f"Terminated because the component is {component}. Choose a component from 0 to {values.shape[1] - 1}"
             )
         return values[:, component]
     return np.linalg.norm(values, axis=1)
@@ -260,8 +259,7 @@ def _planar_drop_axis(points: np.ndarray) -> int | None:
     max_span = float(np.max(spans))
     if max_span == 0.0:
         raise ValueError(
-            "Terminated because the size of the mesh is zero along every axis. "
-            "Pass a mesh with a positive size along at least one axis"
+            "Terminated because the size of the mesh is zero along every axis. Pass a mesh with a positive size along at least one axis"
         )
     if spans[min_axis] <= max(1.0e-12, 0.05 * max_span):
         return min_axis
@@ -357,8 +355,7 @@ def render_field_figure(
         )
         if not polygons:
             raise ValueError(
-                "Terminated because the slice intersects 0 cells. "
-                "Move the slice into the mesh"
+                "Terminated because the slice intersects 0 cells. Move the slice into the mesh"
             )
         linewidth = choose_mesh_linewidth(len(polygons)) if show_edges else 0.0
         collection = PolyCollection(
@@ -407,13 +404,11 @@ def _cell_centres_3d(snapshot: MeshSnapshot) -> np.ndarray:
     cells = snapshot.cells
     if not isinstance(cells, np.ndarray):
         raise ValueError(
-            "Terminated because the cells of the mesh differ in their number of corners. "
-            "Pass a uniform hexahedral mesh for a 3D slice"
+            "Terminated because the cells of the mesh differ in their number of corners. Pass a uniform hexahedral mesh for a 3D slice"
         )
     if snapshot.points.shape[1] < 3:
         raise ValueError(
-            f"Terminated because the snapshot is {snapshot.points.shape[1]}D. "
-            "Pass a 3D snapshot"
+            f"Terminated because the snapshot is {snapshot.points.shape[1]}D. Pass a 3D snapshot"
         )
     return snapshot.points[cells].mean(axis=1)
 
@@ -486,8 +481,7 @@ def render_slice_figure(
 def build_parser() -> argparse.ArgumentParser:
     default_jobs = max(1, os.cpu_count() or 1)
     parser = argparse.ArgumentParser(
-        description="Renders the plotter output of ExaHyPE (VTKHDF, HDF5/XDMF, "
-        "NetCDF/UGRID or VTU) to image files"
+        description="Renders the plotter output of ExaHyPE (VTKHDF, HDF5/XDMF, NetCDF/UGRID or VTU) to image files"
     )
     parser.add_argument(
         "input",
@@ -504,8 +498,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--field",
-        help="Field to render, the first field other than Subdomain, RefinementLevel and "
-        "CurveIndex if omitted (default: first)",
+        help="Field to render, the first field other than Subdomain, RefinementLevel and CurveIndex if omitted (default: first)",
     )
     parser.add_argument(
         "--component",
@@ -545,14 +538,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--slice-axis",
         choices=tuple(AXIS_TO_INDEX),
-        help="Axis along which a 3D mesh is sliced, the flat axis of a planar mesh or else z if "
-        "omitted (default: auto)",
+        help="Axis along which a 3D mesh is sliced, the flat axis of a planar mesh or else z if omitted (default: auto)",
     )
     parser.add_argument(
         "--slice-position",
         type=float,
-        help="Slice position along the slice axis, the centre of the mesh along this axis if "
-        "omitted (default: centre)",
+        help="Slice position along the slice axis, the centre of the mesh along this axis if omitted (default: centre)",
     )
     parser.add_argument(
         "--slice-width",
@@ -570,8 +561,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         const=default_jobs,
         default=1,
-        help="Number of worker processes for inputs with several snapshots, one per processor "
-        "for a bare -j (default: 1)",
+        help="Number of worker processes for inputs with several snapshots, one per processor for a bare -j (default: 1)",
     )
     parser.add_argument(
         "--animation",
@@ -586,8 +576,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.animation and args.format != "png":
         parser.error(
-            f"Terminated because the value of --format is '{args.format}'. "
-            "Pass --format png together with --animation"
+            f"Terminated because the value of --format is '{args.format}'. Pass --format png together with --animation"
         )
     source = SolutionSource.locate(args.input)
     field = args.field or default_field(source.variables)
@@ -595,8 +584,7 @@ def main(argv: list[str] | None = None) -> None:
     action = "Reading" if Path(args.input).exists() else "Discovered"
     print(f"{action} {args.input!r}: {source.describe()}")
     print(
-        f"  Mesh: {first.points.shape[0]} points, {first.number_of_cells} cells, "
-        f"{first.points.shape[1]}D; fields: {', '.join(source.variables)}"
+        f"  Mesh: {first.points.shape[0]} points, {first.number_of_cells} cells, {first.points.shape[1]}D; fields: {', '.join(source.variables)}"
     )
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -606,8 +594,7 @@ def main(argv: list[str] | None = None) -> None:
         frame = args.frame + number_of_snapshots if args.frame < 0 else args.frame
         if not 0 <= frame < number_of_snapshots:
             parser.error(
-                f"Terminated because the value of --frame is {args.frame}. "
-                f"Pass a frame from 0 to {number_of_snapshots - 1}"
+                f"Terminated because the value of --frame is {args.frame}. Pass a frame from 0 to {number_of_snapshots - 1}"
             )
         indices = [frame]
     else:
@@ -633,9 +620,7 @@ def main(argv: list[str] | None = None) -> None:
     workers = f", {args.jobs} workers" if args.jobs > 1 and len(indices) > 1 else ""
     slice_note = f", slice across {args.slice_axis}" if args.slice_axis else ""
     print(
-        f'Rendering field "{field_label(field, args.component)}"{slice_note} '
-        f"-> {output_dir}/  ({len(indices)} frame{'' if len(indices) == 1 else 's'}, "
-        f"{args.format}, {args.dpi} dpi{workers})"
+        f"Rendering field \"{field_label(field, args.component)}\"{slice_note} -> {output_dir}/  ({len(indices)} frame{'' if len(indices) == 1 else 's'}, {args.format}, {args.dpi} dpi{workers})"
     )
 
     if args.jobs > 1 and len(indices) > 1:
@@ -860,9 +845,7 @@ def show_solution(
         and first.number_of_cells > LARGE_MESH
     ):
         raise ValueError(
-            f"Terminated because the irregular mesh contains {first.number_of_cells:,} cells, more than "
-            f"the {LARGE_MESH:,} cells that the viewer draws. "
-            "Use a coarser mesh or fewer snapshots"
+            f"Terminated because the irregular mesh contains {first.number_of_cells:,} cells, more than the {LARGE_MESH:,} cells that the viewer draws. Use a coarser mesh or fewer snapshots"
         )
 
     cache: dict[tuple[str, int], bytes] = {}

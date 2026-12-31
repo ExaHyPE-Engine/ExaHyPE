@@ -4,9 +4,7 @@ from .dynamic_rupture_scenario import DynamicRuptureScenario
 
 
 class TPV6(DynamicRuptureScenario):
-    """Sets up the SCEC benchmark TPV6: Spontaneous rupture on a vertical strike-slip fault between two
-    materials (https://strike.scec.org/cvws/tpv6docs.html).
-    """
+    """Sets up the SCEC benchmark TPV6: Spontaneous rupture on a vertical strike-slip fault between two materials (https://strike.scec.org/cvws/tpv6docs.html)."""
 
     # Centres the domain on the fault at x = 20 km.
     domain_offset = [3.8, 0.0, 3.8]

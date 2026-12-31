@@ -30,8 +30,7 @@ def build_cells(notebook):
             if "generate_and_build(" in cells[-1]:
                 return cells
     raise ValueError(
-        f"Terminated because the notebook '{notebook}' contains 0 code cells that generate and build the "
-        "application. Generate and build the application in a code cell of the notebook"
+        f"Terminated because the notebook '{notebook}' contains 0 code cells that generate and build the application. Generate and build the application in a code cell of the notebook"
     )
 
 

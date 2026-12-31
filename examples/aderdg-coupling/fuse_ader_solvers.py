@@ -78,12 +78,10 @@ project = exahype2.Project(
 
 if project.dimensions != scenario._dimensions:
     raise ValueError(
-        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. "
-        f"Pass --dimensions {scenario._dimensions}"
+        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. Pass --dimensions {scenario._dimensions}"
     )
 
-# Places the plane on a cell boundary of every grid level, because each cell belongs to exactly one
-# of the two solvers.
+# Places the plane on a cell boundary of every grid level, because each cell belongs to exactly one of the two solvers.
 interface_plane = (
     "(DomainOffset(0) + DomainSize(0) / peano4::sfc::ActiveCurve::SubdivisionFactor)"
 )

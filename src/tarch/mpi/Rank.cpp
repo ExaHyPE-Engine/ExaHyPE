@@ -71,9 +71,9 @@ bool
 tarch::mpi::Rank::init(int* const argc, char*** const argv) {
   int mpiResult = MPI_Init_thread(argc, argv, MPI_THREAD_MULTIPLE, &_providedThreadLevelSupport);
   if (mpiResult == MPI_SUCCESS and _providedThreadLevelSupport != MPI_THREAD_MULTIPLE) {
-    std::cerr << "Terminated because the MPI library supports calls from one thread at a time. Use an MPI library that "
-                 "supports calls from several threads at once"
-              << std::endl;
+    std::cerr
+      << "Terminated because the MPI library supports calls from one thread at a time. Use an MPI library that supports calls from several threads at once"
+      << std::endl;
     MPI_Abort(MPI_COMM_WORLD, -1);
     return false;
   }

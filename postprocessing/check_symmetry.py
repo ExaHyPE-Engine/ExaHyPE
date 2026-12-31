@@ -29,9 +29,7 @@ SYMMETRIC_TENSOR_COMPONENTS = ("xx", "xy", "xz", "yy", "yz", "zz")
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Checks a solution output (any plotter format) for mirror symmetry",
-        epilog="Cell centres and node positions mirror bitwise about a domain centre at the "
-        "origin. A PDE term that subtracts a point from a position stays bitwise symmetric "
-        "only in such a domain",
+        epilog="Cell centres and node positions mirror bitwise about a domain centre at the origin. A PDE term that subtracts a point from a position stays bitwise symmetric only in such a domain",
     )
     parser.add_argument(
         "input",
@@ -47,8 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--mirrors",
         nargs="+",
         choices=MIRRORS,
-        help="Mirrors to check, every axis of the mesh plus the xy swap if omitted. An axis name "
-        "reflects that axis. A pair swaps the two axes (default: all)",
+        help="Mirrors to check, every axis of the mesh plus the xy swap if omitted. An axis name reflects that axis. A pair swaps the two axes (default: all)",
     )
     parser.add_argument(
         "--rtol",
@@ -69,15 +66,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--skip-fields",
         nargs="+",
         default=["Subdomain", "CurveIndex", "Number"],
-        help="Fields to ignore, by default the decomposition fields and the particle identifier "
-        "(default: Subdomain CurveIndex Number)",
+        help="Fields to ignore, by default the decomposition fields and the particle identifier (default: Subdomain CurveIndex Number)",
     )
     parser.add_argument(
         "--vector-fields",
         nargs="+",
         default=[],
-        help="Fields to transform as geometric vectors, every field with two or three components "
-        "if omitted (default: auto)",
+        help="Fields to transform as geometric vectors, every field with two or three components if omitted (default: auto)",
     )
     parser.add_argument(
         "--tensor-fields",
@@ -89,9 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--symmetric-tensor-fields",
         nargs="+",
         default=[],
-        help="Fields to transform as symmetric rank-2 tensors, written as FIELD for the six "
-        "components xx, xy, xz, yy, yz and zz or as FIELD:COMPONENT,COMPONENT,... for another "
-        "order, such as sigma:xx,yy,xy (default: none)",
+        help="Fields to transform as symmetric rank-2 tensors, written as FIELD for the six components xx, xy, xz, yy, yz and zz or as FIELD:COMPONENT,COMPONENT,... for another order, such as sigma:xx,yy,xy (default: none)",
     )
     parser.add_argument(
         "--scalar-fields",
@@ -103,23 +96,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--vector-parts",
         nargs="+",
         default=[],
-        help="Packed fields whose components FIRST to LAST form a geometric vector, written as "
-        "FIELD:FIRST:LAST. A field takes several parts. Every component outside the parts of a "
-        "field becomes a scalar field (default: none)",
+        help="Packed fields whose components FIRST to LAST form a geometric vector, written as FIELD:FIRST:LAST. A field takes several parts. Every component outside the parts of a field becomes a scalar field (default: none)",
     )
     parser.add_argument(
         "--vector-groups",
         nargs="+",
         default=[],
-        help="Scalar fields that form one geometric vector together, written as FIELD,FIELD or "
-        "FIELD,FIELD,FIELD (default: none)",
+        help="Scalar fields that form one geometric vector together, written as FIELD,FIELD or FIELD,FIELD,FIELD (default: none)",
     )
     parser.add_argument(
         "--antisymmetric-fields",
         nargs="+",
         default=[],
-        help="Fields that change their sign in every checked mirror, such as the velocity and the "
-        "stress of a shear source (default: none)",
+        help="Fields that change their sign in every checked mirror, such as the velocity and the stress of a shear source (default: none)",
     )
     return parser
 
@@ -227,8 +216,7 @@ def cell_geometry(snapshot: MeshSnapshot) -> tuple[np.ndarray, np.ndarray, np.nd
     cells = snapshot.cells
     if not isinstance(cells, np.ndarray):
         raise ValueError(
-            "Terminated because the cells of the mesh differ in their number of corners. "
-            "Pass a mesh with one cell type"
+            "Terminated because the cells of the mesh differ in their number of corners. Pass a mesh with one cell type"
         )
     corners = points[cells]
     centres = corners.mean(axis=1)
@@ -239,8 +227,7 @@ def cell_geometry(snapshot: MeshSnapshot) -> tuple[np.ndarray, np.ndarray, np.nd
 def sort_nodes_by_position(
     cells: np.ndarray, corners: np.ndarray, centres: np.ndarray, sizes: np.ndarray
 ) -> np.ndarray:
-    # Quantises the offsets well below the node spacing, so two nodes of a cell never share a sort
-    # key.
+    # Quantises the offsets well below the node spacing, so two nodes of a cell never share a sort key.
     key = np.zeros(cells.shape, dtype=np.int64)
     for axis in range(centres.shape[1]):
         offsets = corners[..., axis] - centres[:, None, axis]
@@ -318,16 +305,13 @@ def check_snapshot(
             :, [second_axis, first_axis]
         ]
 
-    # Pairs every mirrored cell with its nearest original cell, because the mirror arithmetic rounds
-    # the coordinates.
+    # Pairs every mirrored cell with its nearest original cell, because the mirror arithmetic rounds the coordinates.
     tree = cKDTree(np.column_stack([centres, sizes]))
     distances, partners = tree.query(
         np.column_stack([mirrored_centres, mirrored_sizes])
     )
 
-    # Keeps the tolerance far above the single-precision rounding of the coordinates and far below
-    # the cell size, because a smaller one rejects rounded pairs and a larger one accepts wrong
-    # partners.
+    # Keeps the tolerance far above the single-precision rounding of the coordinates and far below the cell size, because a smaller one rejects rounded pairs and a larger one accepts wrong partners.
     per_cell_tolerance = 1.0e-3 * sizes.min(axis=1)
     if bool((distances > per_cell_tolerance).any()) or len(np.unique(partners)) != len(
         partners

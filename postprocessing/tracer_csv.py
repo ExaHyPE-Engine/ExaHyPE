@@ -14,13 +14,11 @@ def read_rows(file_name):
             continue
     else:
         raise SystemExit(
-            f"Terminated because the file '{file_name}' cannot be found with or without the "
-            "suffix .csv"
+            f"Terminated because the file '{file_name}' cannot be found with or without the suffix .csv"
         )
     if not rows:
         raise SystemExit(
-            f"Terminated because the file '{file_name}' is empty. "
-            "Pass a tracer file with a header line"
+            f"Terminated because the file '{file_name}' is empty. Pass a tracer file with a header line"
         )
     return rows[0], [row for row in rows[1:] if row]
 
@@ -31,8 +29,7 @@ def position_columns(header, file_name, z):
         columns.append(header.index(" x(2)"))
     if z is not None and len(columns) < 3:
         raise SystemExit(
-            f"Terminated because the file '{file_name}' contains 2D data. "
-            "Pass --z only with 3D data"
+            f"Terminated because the file '{file_name}' contains 2D data. Pass --z only with 3D data"
         )
     return columns
 
@@ -43,13 +40,11 @@ def time_series(header, rows, value_column):
     second_numbers = {row[header.index(" number(1)")] for row in rows}
     if not first_numbers:
         raise SystemExit(
-            "Terminated because the selection matches 0 tracers. "
-            "Select one tracer with --x, --y and --z"
+            "Terminated because the selection matches 0 tracers. Select one tracer with --x, --y and --z"
         )
     if len(first_numbers) > 1 or len(second_numbers) > 1:
         raise SystemExit(
-            "Terminated because the selection matches several tracers. "
-            "Select one tracer with --x, --y and --z"
+            "Terminated because the selection matches several tracers. Select one tracer with --x, --y and --z"
         )
     time_column = header.index(" t")
     return zip(

@@ -66,13 +66,17 @@ tarch::la::Vector<4, Scalar>::operator[](const int index) {
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr const Scalar&
 tarch::la::Vector<4, Scalar>::operator()(const int index) const {
-  return (*this)[index];
+  ASSERTION(index >= 0, index, 4, ::toString(*this));
+  ASSERTION(index < 4, index, 4, ::toString(*this));
+  return _values[index];
 }
 
 template <typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar&
 tarch::la::Vector<4, Scalar>::operator()(const int index) {
-  return (*this)[index];
+  ASSERTION(index >= 0, index, 4, ::toString(*this));
+  ASSERTION(index < 4, index, 4, ::toString(*this));
+  return _values[index];
 }
 
 template <typename Scalar>

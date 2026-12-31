@@ -60,8 +60,7 @@ flux = """
   F[Shortcuts::rho] = (radius > 0.0 ? radialOffset(normal) / radius : 0.0) * Q[Shortcuts::rho];
 """
 
-# Adds one to the indicator, because the relative detail would otherwise become huge near the zero
-# background.
+# Adds one to the indicator, because the relative detail would otherwise become huge near the zero background.
 refinement_criterion = """
   return ::exahype2::refineOnDetail(
     Q,

@@ -122,9 +122,7 @@ fv_solver = exahype2.fv.Solver(
     volumes_per_axis=args.degrees_of_freedom,
     unknowns=3,
     auxiliary_variables=0,
-    # Keeps the time step on grid level 1 with the default number of volumes below the drag
-    # relaxation time of the lightest particle, because the drag limits the stable step of the
-    # explicit integration.
+    # Keeps the time step on grid level 1 with the default number of volumes below the drag relaxation time of the lightest particle, because the drag limits the stable step of the explicit integration.
     time_stepping=exahype2.TimeStepping.Adaptive(0.1),
     scheme=exahype2.fv.Godunov(),
 )

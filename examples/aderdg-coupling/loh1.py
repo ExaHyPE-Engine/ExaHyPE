@@ -44,12 +44,8 @@ if project.dimensions != 3:
         f"Terminated because the LOH.1 benchmark cannot run in {project.dimensions}D. Pass --dimensions 3"
     )
 
-# Places the plane in front of the last layer of cells along the second axis, because each cell
-# belongs to exactly one of the two solvers.
-solver_interface_plane = (
-    "(DomainOffset(1) + DomainSize(1) - DomainSize(1)"
-    " / std::pow(peano4::sfc::ActiveCurve::SubdivisionFactor, parameters.minGridLevels))"
-)
+# Places the plane in front of the last layer of cells along the second axis, because each cell belongs to exactly one of the two solvers.
+solver_interface_plane = "(DomainOffset(1) + DomainSize(1) - DomainSize(1) / std::pow(peano4::sfc::ActiveCurve::SubdivisionFactor, parameters.minGridLevels))"
 
 high_precision_solver = exahype2.dg.ader.Solver(
     name="hpElastic",

@@ -8,8 +8,7 @@
 /**
  * @namespace peano4::grid
  *
- * Contains the vertices and the automaton states of a tree traversal and the hash map of lattice
- * positions.
+ * Contains the vertices and the automaton states of a tree traversal and the hash map of lattice positions.
  */
 namespace peano4::grid {
   struct GridVertex;

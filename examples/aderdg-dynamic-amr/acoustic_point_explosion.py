@@ -101,8 +101,7 @@ solver.set_pde_terms(
     -(t - SourcePeakTime) * (t - SourcePeakTime) / (2.0 * SourcePulseWidth * SourcePulseWidth)
   );
 """,
-    # Places the source on the diagonal of the domain, because the reflections at the walls would
-    # otherwise break the symmetry between the axes.
+    # Places the source on the diagonal of the domain, because the reflections at the walls would otherwise break the symmetry between the axes.
     point_source_locations="""
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     location[0][axis] = -0.7;

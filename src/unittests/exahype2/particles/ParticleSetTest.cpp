@@ -151,8 +151,7 @@ UNIT_TEST("An insert keeps every candidate inside the domain on the rank whose c
 }
 
 UNIT_TEST(
-  "A coordinate on or beside a face belongs to the neighbour of the face towards the lattice centre and a coordinate "
-  "on the face through the centre to the cell below that face"
+  "A coordinate on or beside a face belongs to the neighbour of the face towards the lattice centre and a coordinate on the face through the centre to the cell below that face"
 ) {
   GIVEN("Lattices of three and of four cells of size 0.25 and shifts of half the numerical zero difference") {
     constexpr double        CellSize    = 0.25;

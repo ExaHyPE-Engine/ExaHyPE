@@ -64,8 +64,7 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         super().__init__(name, unknowns, auxiliary_variables, time_stepping, precision)
         if basis not in (GaussLegendreBasis, GaussLobattoBasis):
             raise ValueError(
-                f"Terminated because the basis of the ADER-DG solver is {basis!r}. "
-                "Choose the Gauss-Legendre or the Gauss-Lobatto basis"
+                f"Terminated because the basis of the ADER-DG solver is {basis!r}. Choose the Gauss-Legendre or the Gauss-Lobatto basis"
             )
         if isinstance(order, bool) or not isinstance(order, int) or order < 0:
             raise ValueError(
@@ -77,8 +76,7 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
             or number_of_point_sources < 0
         ):
             raise ValueError(
-                "Terminated because the number of point sources of the ADER-DG solver is "
-                f"{number_of_point_sources!r}. Pass a non-negative integer"
+                f"Terminated because the number of point sources of the ADER-DG solver is {number_of_point_sources!r}. Pass a non-negative integer"
             )
         self._order = order
         self._basis = basis(order + 1)
@@ -102,13 +100,10 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         return result
 
     def restrict_to_cells(self, predicate):
-        """Restricts the solver to the cells that a C++ condition on the cell centre and the cell size
-        selects.
-        """
+        """Restricts the solver to the cells that a C++ condition on the cell centre and the cell size selects."""
         if not isinstance(predicate, str) or not predicate.strip():
             raise ValueError(
-                f"Terminated because the condition that restricts the solver {self._name} to cells is {predicate!r}. "
-                "Pass a C++ expression on the cell centre and the cell size"
+                f"Terminated because the condition that restricts the solver {self._name} to cells is {predicate!r}. Pass a C++ expression on the cell centre and the cell size"
             )
         self._owns_cell_predicate = predicate.strip()
         return self
@@ -118,9 +113,7 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         return bool(self._owns_cell_predicate)
 
     def coupling_matrix_from(self, other):
-        """Returns the Lagrange interpolation matrix from the face nodes of another solver onto the
-        face nodes of this solver.
-        """
+        """Returns the Lagrange interpolation matrix from the face nodes of another solver onto the face nodes of this solver."""
         return [
             repr(float(other.basis.value(point, node)))
             for node in range(other.basis.nodes_per_axis)
@@ -135,21 +128,18 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
             or self.pde_terms.is_set("point_source")
         ):
             raise ValueError(
-                f"Terminated because the nonlinear ADER-DG solver {self._name} has material parameters or point "
-                "sources. Use these PDE terms with the linear ADER-DG kernels"
+                f"Terminated because the nonlinear ADER-DG solver {self._name} has material parameters or point sources. Use these PDE terms with the linear ADER-DG kernels"
             )
         if self._is_linear and (
             self.pde_terms.is_set("diffusive_flux")
             or self.pde_terms.is_set("diffusive_source")
         ):
             raise ValueError(
-                f"Terminated because the linear ADER-DG solver {self._name} has a diffusive flux or a diffusive "
-                "source. Remove these PDE terms"
+                f"Terminated because the linear ADER-DG solver {self._name} has a diffusive flux or a diffusive source. Remove these PDE terms"
             )
         if self.pde_terms.is_set("flux") and self.pde_terms.is_set("diffusive_flux"):
             raise ValueError(
-                f"Terminated because the solver {self._name} has a flux and a diffusive flux. "
-                "Pass either a flux or a diffusive flux"
+                f"Terminated because the solver {self._name} has a flux and a diffusive flux. Pass either a flux or a diffusive flux"
             )
         point_source_pde_terms = [
             self.pde_terms.is_set("point_source"),
@@ -157,20 +147,17 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         ]
         if self._number_of_point_sources > 0 and not all(point_source_pde_terms):
             raise ValueError(
-                f"Terminated because the solver {self._name} has {self._number_of_point_sources} point sources "
-                "and needs the point source and its locations as PDE terms. Pass both PDE terms"
+                f"Terminated because the solver {self._name} has {self._number_of_point_sources} point sources and needs the point source and its locations as PDE terms. Pass both PDE terms"
             )
         if self._number_of_point_sources == 0 and any(point_source_pde_terms):
             raise ValueError(
-                f"Terminated because the solver {self._name} has point source terms and 0 point sources. "
-                "Set a positive number of point sources or remove the point source terms"
+                f"Terminated because the solver {self._name} has point source terms and 0 point sources. Set a positive number of point sources or remove the point source terms"
             )
         if not self.pde_terms.is_set("riemann_solver") and not self.pde_terms.is_set(
             "max_eigenvalue"
         ):
             raise ValueError(
-                f"Terminated because the solver {self._name} needs the maximum eigenvalue or a Riemann solver as a "
-                "PDE term. Pass one of these PDE terms"
+                f"Terminated because the solver {self._name} needs the maximum eigenvalue or a Riemann solver as a PDE term. Pass one of these PDE terms"
             )
         limiter_terms = [
             "subcell_riemann_solver",
@@ -181,8 +168,7 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
         limiter_terms = [term for term in limiter_terms if self.pde_terms.is_set(term)]
         if not self.subcell_limiter_is_enabled and limiter_terms:
             raise ValueError(
-                f"Terminated because the solver {self._name} has the PDE terms {', '.join(limiter_terms)} of a "
-                "subcell limiter. Add a subcell limiter to the solver or remove these PDE terms"
+                f"Terminated because the solver {self._name} has the PDE terms {', '.join(limiter_terms)} of a subcell limiter. Add a subcell limiter to the solver or remove these PDE terms"
             )
 
     def _table_class(self, table):
@@ -211,8 +197,7 @@ class Solver(exahype2.solver.Solver, SubcellLimiting):
             f"static constexpr int  NumberOfAuxiliaryVariables = {self.state.number_of_auxiliary_variables};",
             f"static constexpr bool IsLinear                   = {'true' if self._is_linear else 'false'};",
             f"static constexpr int  NumberOfPointSources       = {self._number_of_point_sources};",
-            "static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = "
-            f"::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
+            f"static constexpr ::exahype2::TimeStepping::Rule TimeSteppingRule = ::exahype2::TimeStepping::Rule::{self.time_stepping.rule};",
         ] + self._subcell_limiter_constants()
 
     def _table_precisions(self):

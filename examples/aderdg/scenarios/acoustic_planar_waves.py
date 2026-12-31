@@ -11,9 +11,7 @@ from equations import Acoustic
 
 
 class AcousticPlanarWaves(Scenario):
-    """Reproduces the planar waves of Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x
-    (chapter 5, p. 328).
-    """
+    """Reproduces the planar waves of Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x (chapter 5, p. 328)."""
 
     _offset = -1.0
     _domain_size = 2.0

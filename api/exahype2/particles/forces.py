@@ -32,18 +32,15 @@ class Forces:
         self.force_method = int(force_method)
         if self.interpolation_scheme not in self.INTERPOLATION_SCHEMES:
             raise ValueError(
-                f"Terminated because the interpolation scheme is {self.interpolation_scheme}. "
-                f"Choose one of the interpolation schemes {self.INTERPOLATION_SCHEMES}"
+                f"Terminated because the interpolation scheme is {self.interpolation_scheme}. Choose one of the interpolation schemes {self.INTERPOLATION_SCHEMES}"
             )
         if self.integration_scheme not in self.INTEGRATION_SCHEMES:
             raise ValueError(
-                f"Terminated because the integration scheme is {self.integration_scheme}. "
-                f"Choose one of the integration schemes {self.INTEGRATION_SCHEMES}"
+                f"Terminated because the integration scheme is {self.integration_scheme}. Choose one of the integration schemes {self.INTEGRATION_SCHEMES}"
             )
         if self.force_method < 0 or self.force_method > 15:
             raise ValueError(
-                f"Terminated because the force bit mask is {self.force_method}. Pass 0 or the sum of 1 for central "
-                "gravity, 2 for buoyancy, 4 for Stokes drag and 8 for constant gravity"
+                f"Terminated because the force bit mask is {self.force_method}. Pass 0 or the sum of 1 for central gravity, 2 for buoyancy, 4 for Stokes drag and 8 for constant gravity"
             )
         self.fields_to_interpolate = self._parse_fields(fields_to_interpolate)
         self.mu = str(mu)
@@ -64,14 +61,12 @@ class Forces:
         for entry in entries:
             if isinstance(entry, bool) or int(entry) < 0:
                 raise ValueError(
-                    f"Terminated because the fields to interpolate contain {entry!r}. "
-                    "Pass indices of data entries"
+                    f"Terminated because the fields to interpolate contain {entry!r}. Pass indices of data entries"
                 )
             fields.append(int(entry))
         if len(set(fields)) != len(fields):
             raise ValueError(
-                f"Terminated because the fields to interpolate {fields} contain a data entry more than once. "
-                "List each data entry once"
+                f"Terminated because the fields to interpolate {fields} contain a data entry more than once. List each data entry once"
             )
         return fields
 

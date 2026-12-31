@@ -21,8 +21,7 @@
 /**
  * @namespace tarch::accelerator
  *
- * Contains the interface to the host and the GPU backends with memory pools, buffers and parallel
- * loops.
+ * Contains the interface to the host and the GPU backends with memory pools, buffers and parallel loops.
  */
 namespace tarch::accelerator {
 #if not defined(PEANO_WITH_GPU_BACKEND_KOKKOS) and not defined(PEANO_WITH_GPU_BACKEND_CUDA) \

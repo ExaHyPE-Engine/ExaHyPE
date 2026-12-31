@@ -73,10 +73,7 @@ def include_findings(root: str, path: str, text: str) -> list[Finding]:
             match.group("angled") in STANDARD_HEADERS
             and os.path.basename(path) != PRECOMPILED_HEADER
         ):
-            message = (
-                f"Detected an include of the standard header {spelling}. Move the include to "
-                f"{PRECOMPILED_HEADER_PATH}, because this file alone includes standard headers"
-            )
+            message = f"Detected an include of the standard header {spelling}. Move the include to {PRECOMPILED_HEADER_PATH}, because this file alone includes standard headers"
             findings.append(Finding(path, number, message))
         own_header = (
             suffix in TRANSLATION_UNIT_SUFFIXES
@@ -113,8 +110,7 @@ def include_cleaner_findings(findings: list[Finding]) -> list[Finding]:
 
 def main() -> None:
     parser = build_parser(
-        "Checks the include conventions of every C and C++ file of the repository and, with a "
-        "compilation database, reports unused and indirect includes through clang-tidy"
+        "Checks the include conventions of every C and C++ file of the repository and, with a compilation database, reports unused and indirect includes through clang-tidy"
     )
     parser.add_argument(
         "--conventions-only",
@@ -140,8 +136,7 @@ def main() -> None:
     database = os.path.join(build_directory, "compile_commands.json")
     if not args.conventions_only and not os.path.isfile(database):
         print(
-            f"Cannot find the compilation database '{database}' for the clang-tidy analysis. "
-            "Checking only the include conventions"
+            f"Cannot find the compilation database '{database}' for the clang-tidy analysis. Checking only the include conventions"
         )
     elif not args.conventions_only:
         try:

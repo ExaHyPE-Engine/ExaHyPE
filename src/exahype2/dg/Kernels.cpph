@@ -372,7 +372,7 @@ exahype2::dg::evaluateFluxOnFace(
 
     [[maybe_unused]] static constexpr ComputePrecision ZeroGradient[NumberOfData] = {};
     [[maybe_unused]] ComputePrecision                  normalGradient[NumberOfData];
-    [[maybe_unused]] const ComputePrecision* NOALIAS   nodeGradients[DIMENSIONS];
+    [[maybe_unused]] const ComputePrecision*           nodeGradients[DIMENSIONS];
     if constexpr (EvaluateDiffusiveFlux) {
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         nodeGradients[axis] = ZeroGradient;

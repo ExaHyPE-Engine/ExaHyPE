@@ -20,8 +20,7 @@ LINT_RULES = ("E4", "E7", "E9", "F", "UP031", "UP032")
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Checks every Python file of the repository with the pyflakes, "
-        "pycodestyle error and f-string rules of ruff"
+        description="Checks every Python file of the repository with the pyflakes, pycodestyle error and f-string rules of ruff"
     )
     add_common_arguments(parser)
     parser.add_argument(

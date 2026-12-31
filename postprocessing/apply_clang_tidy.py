@@ -70,8 +70,7 @@ def analyse(
 
 def main() -> None:
     parser = build_parser(
-        "Runs clang-tidy with the repository configuration on every translation unit of a CMake "
-        "build and on the headers it includes"
+        "Runs clang-tidy with the repository configuration on every translation unit of a CMake build and on the headers it includes"
     )
     parser.add_argument(
         "--fix",
@@ -117,8 +116,7 @@ def main() -> None:
         sys.exit(2)
     except subprocess.CalledProcessError as error:
         print(
-            "Terminated because clang-apply-replacements stopped with the exit code "
-            f"{error.returncode}"
+            f"Terminated because clang-apply-replacements stopped with the exit code {error.returncode}"
         )
         sys.exit(2)
     print(

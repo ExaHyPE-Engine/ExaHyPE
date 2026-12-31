@@ -34,8 +34,7 @@ def main():
     number_of_backslashes = count_backslashes()
     if number_of_backslashes:
         print(
-            f"Found {number_of_backslashes} backslashes in the CMakeLists.txt of a Windows project. Write every "
-            "path with forward slashes, because CMake reads a backslash as the start of an escape sequence"
+            f"Found {number_of_backslashes} backslashes in the CMakeLists.txt of a Windows project. Write every path with forward slashes, because CMake reads a backslash as the start of an escape sequence"
         )
         sys.exit(1)
     print("Found only forward slashes in the CMakeLists.txt of a Windows project")

@@ -6,17 +6,14 @@ from .dynamic_rupture_scenario import DynamicRuptureScenario
 
 
 class Husavik(DynamicRuptureScenario):
-    """Simulates an earthquake in the north Iceland region, around the Húsavı́k-Flatey fault
-    (section 8.5 of https://mediatum.ub.tum.de/node?id=1639212).
-    """
+    """Simulates an earthquake in the north Iceland region, around the Húsavı́k-Flatey fault (section 8.5 of https://mediatum.ub.tum.de/node?id=1639212)."""
 
     domain_offset = [-48.1, 0.0, -48.2]
     domain_size = [96.4, 96.4, 96.4]
 
     end_time = 25.0
 
-    # Reuses the tracer positions of a setup with 241 cells per axis by Leonhard Rannabauer, so they can be slightly
-    # off on other grids.
+    # Reuses the tracer positions of a setup with 241 cells per axis by Leonhard Rannabauer, so they can be slightly off on other grids.
     tracer_coordinates = [
         [9.376232362467874, 0.0001, 33.85099388956314],  # body6.75st33.85dp0.09
         [8.246753305766788, 0.0001, 11.638967936983136],  # body5.48st11.64dp0.03
@@ -260,8 +257,7 @@ class Husavik(DynamicRuptureScenario):
         super().generate_required_files()
 
         for file in [
-            # Takes the material from https://zenodo.org/records/7990543, because the original setup
-            # (https://zenodo.org/records/6386282) lacks it.
+            # Takes the material from https://zenodo.org/records/7990543, because the original setup (https://zenodo.org/records/6386282) lacks it.
             "husavik-material.nc",
             "husavik-fault.nc",
             "husavik-topography.nc",

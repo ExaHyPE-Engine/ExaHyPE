@@ -27,13 +27,11 @@ class SubcellScheme:
     ):
         if not reconstruction:
             raise ValueError(
-                f"Terminated because the reconstruction of the subcell scheme is {reconstruction!r}. "
-                "Pass a reconstruction"
+                f"Terminated because the reconstruction of the subcell scheme is {reconstruction!r}. Pass a reconstruction"
             )
         if not time_stepping:
             raise ValueError(
-                f"Terminated because the time integration of the subcell scheme is {time_stepping!r}. "
-                "Pass a time integration"
+                f"Terminated because the time integration of the subcell scheme is {time_stepping!r}. Pass a time integration"
             )
         if (
             isinstance(halo_size, bool)
@@ -41,8 +39,7 @@ class SubcellScheme:
             or halo_size < 1
         ):
             raise ValueError(
-                f"Terminated because the halo size of the subcell scheme is {halo_size!r}. "
-                "Pass a positive integer"
+                f"Terminated because the halo size of the subcell scheme is {halo_size!r}. Pass a positive integer"
             )
         self._reconstruction = reconstruction
         self._time_stepping = time_stepping
@@ -93,17 +90,14 @@ class Godunov:
 
 
 class MUSCLHancock:
-    """Selects the second-order MUSCL-Hancock scheme: Limited linear reconstruction with two halo
-    volumes.
-    """
+    """Selects the second-order MUSCL-Hancock scheme: Limited linear reconstruction with two halo volumes."""
 
     halo_size = 2
 
     def __init__(self, limiter=Limiter.minmod):
         if not isinstance(limiter, str) or not limiter.startswith("::"):
             raise ValueError(
-                f"Terminated because the limiter of the MUSCL-Hancock scheme is {limiter!r}. "
-                "Choose a predefined limiter or pass your own limiter as the limited difference term"
+                f"Terminated because the limiter of the MUSCL-Hancock scheme is {limiter!r}. Choose a predefined limiter or pass your own limiter as the limited difference term"
             )
         self.limiter = limiter
 

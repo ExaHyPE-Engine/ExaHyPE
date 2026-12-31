@@ -35,10 +35,7 @@ class ApplyBlackTest(unittest.TestCase):
     def test_a_check_lists_the_unformatted_file_and_leaves_it_alone(self):
         result = self.repository.run("apply_black", "--check")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        finding = (
-            "scripts/values.py:1: Detected a line whose formatting differs from the style of "
-            "black\n"
-        )
+        finding = "scripts/values.py:1: Detected a line whose formatting differs from the style of black\n"
         summary = (
             "1 formatting finding in 1 Python file\n"
             "Run python3 -m postprocessing.apply_black to apply the formatting\n"

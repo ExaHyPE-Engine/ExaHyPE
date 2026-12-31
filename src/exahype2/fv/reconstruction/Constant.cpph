@@ -170,7 +170,7 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
 
   [[maybe_unused]] ComputePrecision centreStateComputeBuffer[NumberOfData]
     __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-  const ComputePrecision* NOALIAS centreStateForCompute;
+  const ComputePrecision* centreStateForCompute;
   if constexpr (std::is_same_v<StoragePrecision, ComputePrecision>) {
     centreStateForCompute = centreState;
   } else {
@@ -277,8 +277,8 @@ exahype2::fv::reconstruction::Constant::accumulateFluxDivergence(
       __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
     [[maybe_unused]] ComputePrecision rightStateComputeBuffer[NumberOfData]
       __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-    const ComputePrecision* NOALIAS leftState;
-    const ComputePrecision* NOALIAS rightState;
+    const ComputePrecision* leftState;
+    const ComputePrecision* rightState;
 #if defined(PEANO_WITH_GPU_BACKEND)
     SIMD(aligned(leftStateComputeBuffer, rightStateComputeBuffer : PEANO_WITH_ALIGNMENT))
     for (int unknown = 0; unknown < NumberOfData; unknown++) {

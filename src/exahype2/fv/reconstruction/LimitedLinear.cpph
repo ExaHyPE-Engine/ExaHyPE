@@ -546,10 +546,10 @@ exahype2::fv::reconstruction::LimitedLinear<Limiter>::accumulateFluxDivergence(
     [[maybe_unused]] ComputePrecision centrePlusBuffer[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
     [[maybe_unused]] ComputePrecision rightNeighbourMinus[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
     [[maybe_unused]] ComputePrecision rightNeighbourPlus[NumberOfData] __attribute__((aligned(PEANO_WITH_ALIGNMENT)));
-    const ComputePrecision* NOALIAS   centreMinus = centreMinusBuffer;
-    const ComputePrecision* NOALIAS   centrePlus  = centrePlusBuffer;
-    const ComputePrecision* NOALIAS   leftPlus    = leftNeighbourPlus;
-    const ComputePrecision* NOALIAS   rightMinus  = rightNeighbourMinus;
+    const ComputePrecision*           centreMinus = centreMinusBuffer;
+    const ComputePrecision*           centrePlus  = centrePlusBuffer;
+    const ComputePrecision*           leftPlus    = leftNeighbourPlus;
+    const ComputePrecision*           rightMinus  = rightNeighbourMinus;
     bool                              evolveLeft  = true;
     bool                              evolveRight = true;
     if constexpr (StoresTerms) {

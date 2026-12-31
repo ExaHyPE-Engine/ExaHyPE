@@ -79,8 +79,7 @@ function(peano_apply_flags)
       list(REMOVE_ITEM _peano_options -W -Wall -Wextra -Werror)
       set(_peano_options /W4 ${_peano_options} /WX /fp:precise)
     elseif(CMAKE_${language}_COMPILER_ID MATCHES "^(NVHPC|PGI)$")
-      # Passes separate warnings, strict IEEE 754 arithmetic and no automatic inlining, because NVHPC rejects some GCC warnings,
-      # breaks the IEEE 754 rules by default and drops stores when it inlines kernels that keep data in a lower precision than they compute in.
+      # Passes separate warnings, strict IEEE 754 arithmetic and no automatic inlining, because NVHPC rejects some GCC warnings, breaks the IEEE 754 rules by default and drops stores when it inlines kernels that keep data in a lower precision than they compute in.
       set(_peano_options ${PEANO_NVHPC_WARNINGS} -Kieee -Mnoautoinline)
     elseif(CMAKE_${language}_COMPILER_ID STREQUAL "IntelLLVM")
       set(_peano_options ${PEANO_${language}_WARNINGS} -ffp-model=precise -ffp-contract=on)
@@ -126,10 +125,7 @@ function(peano_apply_flags)
     elseif(PEANO_WITH_SANITIZER STREQUAL "thread")
       set(_peano_sanitize_flag -fsanitize=thread)
     else()
-      message(FATAL_ERROR
-        "Cannot select the sanitiser PEANO_WITH_SANITIZER='${PEANO_WITH_SANITIZER}'. "
-        "Set PEANO_WITH_SANITIZER to none, address, undefined, address+undefined or thread"
-      )
+      message(FATAL_ERROR "Cannot select the sanitiser PEANO_WITH_SANITIZER='${PEANO_WITH_SANITIZER}'. Set PEANO_WITH_SANITIZER to none, address, undefined, address+undefined or thread")
     endif()
     # Keeps the source locations in the sanitiser reports of an optimised build.
     set(PEANO_SANITIZER_FLAGS ${_peano_sanitize_flag} -g -fno-omit-frame-pointer)

@@ -113,13 +113,10 @@ class Solver:
         return bool(self._tracers)
 
     def plot_faces(self, predicate):
-        """Writes both sides of every face that a C++ condition on the face centre, the cell size and the
-        normal selects.
-        """
+        """Writes both sides of every face that a C++ condition on the face centre, the cell size and the normal selects."""
         if not isinstance(predicate, str) or not predicate.strip():
             raise ValueError(
-                f"Terminated because the condition that selects the plotted faces of the solver {self._name} is "
-                f"{predicate!r}. Pass a C++ expression on the face centre, the cell size and the normal"
+                f"Terminated because the condition that selects the plotted faces of the solver {self._name} is {predicate!r}. Pass a C++ expression on the face centre, the cell size and the normal"
             )
         self._plots_face_predicate = predicate.strip()
         return self
@@ -130,13 +127,10 @@ class Solver:
         return self
 
     def measure_error(self, file="Error", every=0.0, unknowns=None):
-        """Records the L1, L2 and Linf errors against the analytical solution, by default after every
-        time step.
-        """
+        """Records the L1, L2 and Linf errors against the analytical solution, by default after every time step."""
         if self._error_measurement is not None:
             raise ValueError(
-                f"Terminated because the solver {self._name} already has an error measurement. "
-                "Record one error measurement per solver"
+                f"Terminated because the solver {self._name} already has an error measurement. Record one error measurement per solver"
             )
         if (
             isinstance(every, bool)
@@ -145,8 +139,7 @@ class Solver:
             or every < 0
         ):
             raise ValueError(
-                f"Terminated because the time interval of the error measurement of the solver {self._name} is "
-                f"{every!r}. Pass a finite non-negative number"
+                f"Terminated because the time interval of the error measurement of the solver {self._name} is {every!r}. Pass a finite non-negative number"
             )
         self._error_measurement = {
             "file": file,
@@ -160,23 +153,17 @@ class Solver:
         tracers.attach(self, forces, initialisation, time_steps)
         if len(tracers.forces.interpolated_fields) > self.state.number_of_data:
             raise ValueError(
-                f"Terminated because the tracers of the solver {self._name} interpolate "
-                f"{len(tracers.forces.interpolated_fields)} fields. "
-                f"Interpolate at most {self.state.number_of_data} fields"
+                f"Terminated because the tracers of the solver {self._name} interpolate {len(tracers.forces.interpolated_fields)} fields. Interpolate at most {self.state.number_of_data} fields"
             )
         if tracers not in self._tracers:
             self._tracers.append(tracers)
         return self
 
     def measure_particle_error(self, tracers, file="Error", every=0.0):
-        """Records the L1, L2 and Linf position errors of the tracers against their analytical
-        solution.
-        """
+        """Records the L1, L2 and Linf position errors of the tracers against their analytical solution."""
         if tracers.solver is not self:
             raise ValueError(
-                f"Terminated because the solver {self._name} measures the error of the tracer set {tracers.name} "
-                "before it traces the set. Trace the tracer set with this solver or measure the error with the "
-                "solver that traces it"
+                f"Terminated because the solver {self._name} measures the error of the tracer set {tracers.name} before it traces the set. Trace the tracer set with this solver or measure the error with the solver that traces it"
             )
         tracers.measure_error(file, every)
         return self
@@ -268,8 +255,7 @@ class Solver:
         ]
 
     def plotted_fields(self):
-        """Returns the plotted fields as name and component pairs: The named variables, or
-        every value under the solver name."""
+        """Returns the plotted fields as name and component pairs: The named variables, or every value under the solver name."""
         if self.state.has_names:
             return list(self.state.plot_description.items())
         return [(self._name + "Q", self.state.number_of_data)]
@@ -279,8 +265,7 @@ class Solver:
         """Returns the template entries of the solver."""
         if self._dictionary is None:
             raise RuntimeError(
-                f"Terminated because the template entries of the solver {self._name} are read before the project "
-                "builds the solver. Build the project first"
+                f"Terminated because the template entries of the solver {self._name} are read before the project builds the solver. Build the project first"
             )
         return self._dictionary
 
@@ -309,16 +294,13 @@ class Solver:
         return self._name + ".cpph" in self._project.output.makefile.hfiles
 
     def _user_terms_in_cpp(self):
-        """Returns whether the application defines the user terms of this solver in a translation unit
-        of its own.
-        """
+        """Returns whether the application defines the user terms of this solver in a translation unit of its own."""
         return self._name + ".cpp" in self._project.output.makefile.cppfiles
 
     def _render_tracer_update(self, tracer, d):
         """Returns the C++ call that moves one tracer set through the solution."""
         raise NotImplementedError(
-            f"Terminated because the solver family of the solver {self._name} inherits the placeholder of the "
-            "tracer update. Implement the tracer update in the solver family"
+            f"Terminated because the solver family of the solver {self._name} inherits the placeholder of the tracer update. Implement the tracer update in the solver family"
         )
 
     def _generate_solver_family_files(self, output, dictionary):
@@ -480,8 +462,7 @@ class Solver:
     def _solver_family_class(self):
         """Returns the instantiation of the solver family's C++ solver class template."""
         raise NotImplementedError(
-            f"Terminated because the solver family of the solver {self._name} inherits the placeholder of the "
-            "C++ solver class. Implement the C++ solver class template in the solver family"
+            f"Terminated because the solver family of the solver {self._name} inherits the placeholder of the C++ solver class. Implement the C++ solver class template in the solver family"
         )
 
     def _solver_family_constants(self):
@@ -496,8 +477,7 @@ class Solver:
         """Checks the configuration of the solver when the project generates its code."""
         if self.time_stepping.adaptive and not self._provides_max_eigenvalue():
             raise ValueError(
-                f"Terminated because the solver {self._name} uses adaptive time stepping and needs the maximum "
-                "eigenvalue. Pass the maximum eigenvalue as a PDE term"
+                f"Terminated because the solver {self._name} uses adaptive time stepping and needs the maximum eigenvalue. Pass the maximum eigenvalue as a PDE term"
             )
         every_axis = (1 << self._dimensions) - 1
         periodic_axes = self._project.periodic_boundaries_mask & every_axis
@@ -505,34 +485,29 @@ class Solver:
             "boundary_conditions"
         ):
             raise ValueError(
-                f"Terminated because the domain of the solver {self._name} has non-periodic axes. "
-                "Pass boundary conditions to the solver or make the domain periodic along every axis"
+                f"Terminated because the domain of the solver {self._name} has non-periodic axes. Pass boundary conditions to the solver or make the domain periodic along every axis"
             )
         if self._error_measurement is not None and not self.pde_terms.is_set(
             "analytical_solution"
         ):
             raise ValueError(
-                f"Terminated because the error measurement of the solver {self._name} needs an analytical "
-                "solution. Pass an analytical solution to the solver"
+                f"Terminated because the error measurement of the solver {self._name} needs an analytical solution. Pass an analytical solution to the solver"
             )
         if any(
             tracers.error_measurement for tracers in self._tracers
         ) and not self.pde_terms.is_set("particle_analytical_solution"):
             raise ValueError(
-                f"Terminated because the particle error measurement of the solver {self._name} needs an "
-                "analytical solution for particles. Pass an analytical solution for particles to the solver"
+                f"Terminated because the particle error measurement of the solver {self._name} needs an analytical solution for particles. Pass an analytical solution for particles to the solver"
             )
         if any(
             tracers.samples_face_traces for tracers in self._tracers
         ) and self.SOLVER_FAMILY not in ("ader", "rk"):
             raise ValueError(
-                f"Terminated because the solver {self._name} samples face traces. "
-                "Sample face traces with an ADER-DG or a Runge-Kutta DG solver"
+                f"Terminated because the solver {self._name} samples face traces. Sample face traces with an ADER-DG or a Runge-Kutta DG solver"
             )
         if len({tracers.name for tracers in self._tracers}) != len(self._tracers):
             raise ValueError(
-                f"Terminated because the solver {self._name} traces two tracer sets with the same name. "
-                "Give every tracer set its own name"
+                f"Terminated because the solver {self._name} traces two tracer sets with the same name. Give every tracer set its own name"
             )
 
     def build(self, project):

@@ -35,8 +35,7 @@ namespace tarch::mpi {
 /**
  * @namespace exahype2::dg
  *
- * Contains the discontinuous Galerkin solver families with their bases, their face kernels and
- * their particle tracing.
+ * Contains the discontinuous Galerkin solver families with their bases, their face kernels and their particle tracing.
  */
 namespace exahype2::dg {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>

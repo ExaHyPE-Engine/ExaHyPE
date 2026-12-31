@@ -647,8 +647,7 @@ UNIT_TEST("Widening extrema commutes, returns one canonical NaN and ranks negati
       const Extrema negativeByNegative = getWidenedExtrema(NegativeZeroExtrema, NegativeZeroExtrema);
 
       THEN(
-        "Zeros of either sign give negative zero as the minimum and positive zero as the maximum and equal zeros "
-        "keep their sign"
+        "Zeros of either sign give negative zero as the minimum and positive zero as the maximum and equal zeros keep their sign"
       ) {
         VALIDATE(std::signbit(positiveByNegative[0]));
         VALIDATE(std::signbit(negativeByPositive[0]));
@@ -945,8 +944,7 @@ UNIT_TEST("The detector rejects a candidate below the reference minimum") {
 
 UNIT_TEST("A candidate is admissible when its nodes and its subcells pass the admissibility term of the solver") {
   GIVEN(
-    "The reference extrema minus five and ten, a constant candidate of one, a candidate with positive nodes whose "
-    "last subcells turn negative and a candidate of ones whose first node is zero"
+    "The reference extrema minus five and ten, a constant candidate of one, a candidate with positive nodes whose last subcells turn negative and a candidate of ones whose first node is zero"
   ) {
     static constexpr Extrema  ReferenceExtrema{-5.0, 10.0};
     const Projections         tables;
@@ -984,8 +982,7 @@ UNIT_TEST("A candidate is admissible when its nodes and its subcells pass the ad
 
 UNIT_TEST("A candidate whose interpolant turns negative at a face fails the admissibility term of the solver") {
   GIVEN(
-    "The reference extrema minus five and ten and two linear candidates with positive nodes, one of them one and "
-    "the other minus one half on the lower face"
+    "The reference extrema minus five and ten and two linear candidates with positive nodes, one of them one and the other minus one half on the lower face"
   ) {
     static constexpr Extrema  ReferenceExtrema{-5.0, 10.0};
     const Projections         tables;
@@ -1175,8 +1172,7 @@ UNIT_TEST("An inadmissible candidate turns its cell troubled and writes the stat
 
 UNIT_TEST("A cell that was troubled in the previous step stays on the subcell scheme and reports the wave speed zero") {
   GIVEN(
-    "A limited cell that was troubled in the previous step and a constant candidate of two inside the reference "
-    "extrema one half and three"
+    "A limited cell that was troubled in the previous step and a constant candidate of two inside the reference extrema one half and three"
   ) {
     static constexpr double   ReferenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
     const Projections         tables;
@@ -1211,8 +1207,7 @@ UNIT_TEST("A cell that was troubled in the previous step stays on the subcell sc
 
 UNIT_TEST("An accepted candidate keeps its cell regular and reports its wave speeds") {
   GIVEN(
-    "A regular cell whose size grows along the axes and a constant candidate of two inside the reference "
-    "extrema one half and three"
+    "A regular cell whose size grows along the axes and a constant candidate of two inside the reference extrema one half and three"
   ) {
     static constexpr double               ReferenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
     const Projections                     tables;

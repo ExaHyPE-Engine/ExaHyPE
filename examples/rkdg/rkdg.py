@@ -76,8 +76,7 @@ project = exahype2.Project(
 
 if project.dimensions != scenario._dimensions:
     raise ValueError(
-        f"Terminated because the scenario {scenario_name} cannot run in {project.dimensions}D. "
-        f"Pass --dimensions {scenario._dimensions}"
+        f"Terminated because the scenario {scenario_name} cannot run in {project.dimensions}D. Pass --dimensions {scenario._dimensions}"
     )
 
 equation = scenario._equation

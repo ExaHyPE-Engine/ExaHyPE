@@ -4,9 +4,7 @@ from .dynamic_rupture_scenario import DynamicRuptureScenario
 
 
 class TPV28(DynamicRuptureScenario):
-    """Sets up the SCEC benchmark TPV28: A non-planar fault with two hills
-    (https://strike.scec.org/cvws/tpv28docs.html).
-    """
+    """Sets up the SCEC benchmark TPV28: A non-planar fault with two hills (https://strike.scec.org/cvws/tpv28docs.html)."""
 
     domain_offset = [0.56, 0.0, 0.56]
     domain_size = [38.88, 38.88, 38.88]

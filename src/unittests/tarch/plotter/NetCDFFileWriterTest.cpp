@@ -227,7 +227,7 @@ namespace {
     for (int node = 0; node < 8; node++) {
       VALIDATE_EQUALS(mesh.connectivity[node], node, node);
     }
-    VALIDATE(mesh.nodeOrdering.find("VTK_HEXAHEDRON") != std::string::npos, mesh.nodeOrdering);
+    VALIDATE(mesh.nodeOrdering.find("VTK hexahedron") != std::string::npos, mesh.nodeOrdering);
     VALIDATE_EQUALS(mesh.shapeTag, 2);
     const float expectedZ[8] = {0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F};
     for (int node = 0; node < 8; node++) {

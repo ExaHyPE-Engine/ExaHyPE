@@ -8,9 +8,7 @@ import exahype2.codegen
 
 
 class State:
-    """Stores the unknowns and the auxiliary variables of a solver and the positions of the named
-    variables.
-    """
+    """Stores the unknowns and the auxiliary variables of a solver and the positions of the named variables."""
 
     def __init__(self, name, unknowns, auxiliary_variables):
         self._name = name
@@ -23,22 +21,19 @@ class State:
     def _count(self, data):
         if isinstance(data, bool):
             raise TypeError(
-                f"Terminated because the solver {self._name} receives {data!r} as number of unknowns or auxiliary "
-                "variables. Pass an integer or a dictionary"
+                f"Terminated because the solver {self._name} receives {data!r} as number of unknowns or auxiliary variables. Pass an integer or a dictionary"
             )
         if isinstance(data, int):
             if data < 0:
                 raise ValueError(
-                    f"Terminated because the solver {self._name} receives {data} as number of unknowns or "
-                    "auxiliary variables. Pass a non-negative integer"
+                    f"Terminated because the solver {self._name} receives {data} as number of unknowns or auxiliary variables. Pass a non-negative integer"
                 )
             return data
         if isinstance(data, dict):
             for name, number_of_components in data.items():
                 if number_of_components <= 0:
                     raise ValueError(
-                        f"Terminated because the variable '{name}' of the solver {self._name} has "
-                        f"{number_of_components} components. Give every variable a positive number of components"
+                        f"Terminated because the variable '{name}' of the solver {self._name} has {number_of_components} components. Give every variable a positive number of components"
                     )
             self._names.extend(data.keys())
             self._plot_description.update(data)
@@ -46,8 +41,7 @@ class State:
                 self._positions.append(self._positions[-1] + number_of_components)
             return sum(data.values())
         raise TypeError(
-            f"Terminated because the solver {self._name} receives a value of type '{type(data).__name__}' as "
-            "number of unknowns or auxiliary variables. Pass an integer or a dictionary"
+            f"Terminated because the solver {self._name} receives a value of type '{type(data).__name__}' as number of unknowns or auxiliary variables. Pass an integer or a dictionary"
         )
 
     @property
@@ -84,14 +78,12 @@ class State:
         for item in selection:
             if isinstance(item, bool):
                 raise TypeError(
-                    f"Terminated because a selected unknown of the solver {self._name} is {item!r}. "
-                    "Pass an index or a variable name"
+                    f"Terminated because a selected unknown of the solver {self._name} is {item!r}. Pass an index or a variable name"
                 )
             if isinstance(item, str):
                 if item not in self._names:
                     raise ValueError(
-                        f"Terminated because the selected unknown '{item}' matches 0 variables of the solver "
-                        f"{self._name}. Choose the unknowns from the variables {self._names}"
+                        f"Terminated because the selected unknown '{item}' matches 0 variables of the solver {self._name}. Choose the unknowns from the variables {self._names}"
                     )
                 position = self._names.index(item)
                 indices.extend(
@@ -101,23 +93,19 @@ class State:
                 indices.append(item)
             else:
                 raise TypeError(
-                    f"Terminated because a selected unknown of the solver {self._name} is of type "
-                    f"'{type(item).__name__}'. Pass an index or a variable name"
+                    f"Terminated because a selected unknown of the solver {self._name} is of type '{type(item).__name__}'. Pass an index or a variable name"
                 )
         result = []
         for index in indices:
             if index < 0 or index >= self._number_of_unknowns:
                 raise ValueError(
-                    f"Terminated because the selected unknown {index} of the solver {self._name} is outside the "
-                    f"range of its {self._number_of_unknowns} unknowns. "
-                    f"Pass a non-negative index below {self._number_of_unknowns}"
+                    f"Terminated because the selected unknown {index} of the solver {self._name} is outside the range of its {self._number_of_unknowns} unknowns. Pass a non-negative index below {self._number_of_unknowns}"
                 )
             if index not in result:
                 result.append(index)
         if not result:
             raise ValueError(
-                f"Terminated because a selection of unknowns of the solver {self._name} contains 0 unknowns. "
-                "Select at least one unknown"
+                f"Terminated because a selection of unknowns of the solver {self._name} contains 0 unknowns. Select at least one unknown"
             )
         return result
 

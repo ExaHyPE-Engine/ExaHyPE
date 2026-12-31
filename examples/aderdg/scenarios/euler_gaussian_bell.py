@@ -10,9 +10,7 @@ from equations import Euler
 
 
 class EulerGaussianBell(Scenario):
-    """Reproduces the Gaussian bell of Ioratti, Dumbser & Loubère,
-    https://doi.org/10.1007/s10915-020-01209-w (p. 44).
-    """
+    """Reproduces the Gaussian bell of Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 44)."""
 
     _offset = -0.5
     _domain_size = 1.0

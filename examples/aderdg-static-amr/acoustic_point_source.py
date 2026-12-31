@@ -74,9 +74,7 @@ point_source = """
   }
 """
 
-# Takes the pressure from Pierce, https://doi.org/10.1007/978-3-030-11214-1 (p. 187, Eq. 4.3.8),
-# with the mass source dm_S/dt = s / c^2, and the velocity from rho du/dt = -grad p (p. 16,
-# Eq. 1.5.3b).
+# Takes the pressure from Pierce, https://doi.org/10.1007/978-3-030-11214-1 (p. 187, Eq. 4.3.8), with the mass source dm_S/dt = s / c^2, and the velocity from rho du/dt = -grad p (p. 16, Eq. 1.5.3b).
 analytical_solution = """
   constexpr double Spreading = 4.0 * std::numbers::pi * WAVE_SPEED * WAVE_SPEED;
 

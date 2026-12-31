@@ -10,9 +10,7 @@ from equations import SWE
 
 
 class SWESteadyVortex(Scenario):
-    """Reproduces the steady vortex over a varying bathymetry of Clain & Figueiredo,
-    https://doi.org/10.1016/j.compfluid.2016.11.013 (section 4.4).
-    """
+    """Reproduces the steady vortex over a varying bathymetry of Clain & Figueiredo, https://doi.org/10.1016/j.compfluid.2016.11.013 (section 4.4)."""
 
     _offset = -3.0
     _domain_size = 6.0

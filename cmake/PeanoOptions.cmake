@@ -92,10 +92,7 @@ macro(peano_resolve_gpu_backend)
     elseif(PEANO_WITH_GPU_VENDOR STREQUAL "intel")
       set(_peano_gpu_backend "sycl")
     else()
-      message(FATAL_ERROR
-        "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
-        "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
-      )
+      message(FATAL_ERROR "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64")
     endif()
   elseif(PEANO_WITH_GPU_BACKEND STREQUAL "kokkos")
     set(_peano_gpu_backend "kokkos")
@@ -104,10 +101,7 @@ macro(peano_resolve_gpu_backend)
   elseif(PEANO_WITH_GPU_BACKEND STREQUAL "ompt")
     set(_peano_gpu_backend "ompt")
   else()
-    message(FATAL_ERROR
-      "Cannot select the GPU backend PEANO_WITH_GPU_BACKEND='${PEANO_WITH_GPU_BACKEND}'. "
-      "Set PEANO_WITH_GPU_BACKEND to none, native, kokkos, acpp or ompt"
-    )
+    message(FATAL_ERROR "Cannot select the GPU backend PEANO_WITH_GPU_BACKEND='${PEANO_WITH_GPU_BACKEND}'. Set PEANO_WITH_GPU_BACKEND to none, native, kokkos, acpp or ompt")
   endif()
 
   if(_peano_gpu_backend STREQUAL "no" AND PEANO_WITH_GPU_ARCH AND NOT PEANO_WITH_GPU_ARCH STREQUAL "none")

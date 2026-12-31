@@ -7,8 +7,7 @@ class SWE(Equation):
     def __init__(self, dimensions=2):
         if dimensions != 2:
             raise ValueError(
-                "Terminated because the shallow water equations run in 2D and the "
-                f"scenario asks for {dimensions}D. Build the scenario in 2D"
+                f"Terminated because the shallow water equations run in 2D and the scenario asks for {dimensions}D. Build the scenario in 2D"
             )
         self.dimensions = 2
         self.unknowns = {"h": 1, "hv": 2, "b": 1}

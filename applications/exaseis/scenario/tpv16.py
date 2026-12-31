@@ -6,10 +6,7 @@ from .dynamic_rupture_scenario import DynamicRuptureScenario
 
 
 class TPV16(DynamicRuptureScenario):
-    """Sets up the SCEC benchmark TPV16: Spontaneous rupture on a vertical strike-slip fault in a
-    homogeneous half-space with random initial stresses
-    (https://strike.scec.org/cvws/tpv16_17docs.html).
-    """
+    """Sets up the SCEC benchmark TPV16: Spontaneous rupture on a vertical strike-slip fault in a homogeneous half-space with random initial stresses (https://strike.scec.org/cvws/tpv16_17docs.html)."""
 
     # Centres the domain on the fault at x = 20 km.
     domain_offset = [-5.92, 0.0, -5.92]
@@ -111,8 +108,7 @@ class TPV16(DynamicRuptureScenario):
         "forced_rupture_time": "return 9999999;",
         "d_c": "return Q[Shortcuts::criticalSlipDistance];",
         "mu_d": 0.373,
-        # Keeps the static friction constant, although the benchmark increases it where the initial shear stress is
-        # very high.
+        # Keeps the static friction constant, although the benchmark increases it where the initial shear stress is very high.
         "mu_s": 0.677,
         "t0_rupture": 0.5,
         "f_cy": 0,

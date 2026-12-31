@@ -18,8 +18,7 @@ def generate_radial_particles(
 ):
     with open(file_path, "w") as file:
         for i in range(number_of_rays):
-            # Keeps the rays off the axes, because a tracer on the face of two cells reads only the
-            # cell below it.
+            # Keeps the rays off the axes, because a tracer on the face of two cells reads only the cell below it.
             theta = 2 * math.pi * (i + 0.5) / number_of_rays
             for j in range(particles_per_ray):
                 r = r_min + j * (r_max - r_min) / (particles_per_ray - 1)
@@ -195,8 +194,7 @@ fv_solver.trace(
         integration_scheme=integration_schemes[args.integration],
         interpolation_scheme=interpolation_methods[args.interpolation],
         force_method=0,
-        # Overwrites the density and the velocity of each tracer with those of the fluid, because a
-        # tracer without forces would otherwise stay at rest.
+        # Overwrites the density and the velocity of each tracer with those of the fluid, because a tracer without forces would otherwise stay at rest.
         fields_to_interpolate="0,3,4",
     ),
     initialisation=False,

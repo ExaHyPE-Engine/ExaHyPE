@@ -481,9 +481,7 @@ def postprocess_updated_cell():
 
 
 class PDETerms:
-    """Stores the PDE terms that a script sets on one solver and checks them against the table of the
-    solver family.
-    """
+    """Stores the PDE terms that a script sets on one solver and checks them against the table of the solver family."""
 
     def __init__(self, table):
         self._table = dict(table)
@@ -494,8 +492,7 @@ class PDETerms:
         for name, value in pde_terms.items():
             if name not in self._table:
                 raise ValueError(
-                    f"Terminated because the PDE term '{name}' is unknown to the solver family. "
-                    f"Choose one of the PDE terms {', '.join(sorted(self._table))}"
+                    f"Terminated because the PDE term '{name}' is unknown to the solver family. Choose one of the PDE terms {', '.join(sorted(self._table))}"
                 )
             if value is None or value is False:
                 self._values.pop(name, None)
@@ -556,9 +553,7 @@ class PDETerms:
         return list(dictionary["COMPUTATION_PRECISIONS"])
 
     def render_declarations(self, dictionary, user_terms_inline, on_device):
-        """Returns the declarations of the declared terms, either those that run on the device or those
-        of the host.
-        """
+        """Returns the declarations of the declared terms, either those that run on the device or those of the host."""
         blocks = []
         for name, term in self._table.items():
             if not self.is_declared(name) or term.gpu != on_device:
@@ -575,9 +570,7 @@ class PDETerms:
         return "\n\n".join(blocks)
 
     def render_definitions(self, dictionary, on_device):
-        """Returns the definitions of the terms with an inline body, either those that run on the
-        device or those of the host.
-        """
+        """Returns the definitions of the terms with an inline body, either those that run on the device or those of the host."""
         blocks = []
         for name, term in self._table.items():
             if (

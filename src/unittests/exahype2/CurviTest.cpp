@@ -57,8 +57,7 @@ UNIT_TEST("Splits and a face perturbation move the lattice points linearly and t
     exahype2::Curvi curvi(DomainOffset, DomainSize, CellSize);
 
     WHEN(
-      "The curvilinear projection splits the first and in 3D the third axis in the middle and lifts the upper face of "
-      "the second axis"
+      "The curvilinear projection splits the first and in 3D the third axis in the middle and lifts the upper face of the second axis"
     ) {
       const exahype2::Curvi::Perturbation perturbationX =
         []([[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double> x) { return DomainSize[0] / 20; };
@@ -143,8 +142,7 @@ UNIT_TEST("The round trip returns every point for a face perturbation that varie
     exahype2::Curvi                                        curvi(DomainOffset, DomainSize, CellSize);
 
     WHEN(
-      "The curvilinear projection splits the first axis and lifts the upper face of the second axis in proportion to "
-      "the first coordinate"
+      "The curvilinear projection splits the first axis and lifts the upper face of the second axis in proportion to the first coordinate"
     ) {
       curvi.split(0, 4.0, []([[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double> x) { return 1.0; });
 
@@ -189,8 +187,7 @@ UNIT_TEST("A lower face moves where its perturbation puts it and the round trip 
           getProjectedLatticePoints(curvi, DomainOffset, CellSize, tarch::la::Vector<DIMENSIONS, int>(CellsPerAxis));
 
         THEN(
-          "The projection spaces the first axis evenly from the lift and keeps the second, and its inverse returns "
-          "every point"
+          "The projection spaces the first axis evenly from the lift and keeps the second, and its inverse returns every point"
         ) {
           // Expects equal cells above the lift, because the lower face sits at the lift.
           const double stretchedCellSize = (DomainSize[0] - Lift) / CellsPerAxis;

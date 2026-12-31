@@ -137,8 +137,7 @@ def compare_snapshots(
     if left.points.shape[1] != right.points.shape[1]:
         return f"Snapshot {index} number of dimensions differs: {left.points.shape[1]} != {right.points.shape[1]}"
     if not unordered and left.points.shape[0] != right.points.shape[0]:
-        # Skips this check in an unordered comparison, because two runs may duplicate the vertices
-        # on cell boundaries differently and still match.
+        # Skips this check in an unordered comparison, because two runs may duplicate the vertices on cell boundaries differently and still match.
         return f"Snapshot {index} number of points differs: {left.points.shape[0]} != {right.points.shape[0]}"
     if left.number_of_cells != right.number_of_cells:
         return f"Snapshot {index} number of cells differs: {left.number_of_cells} != {right.number_of_cells}"
@@ -146,19 +145,13 @@ def compare_snapshots(
     left_fields, right_fields = set(left.variables), set(right.variables)
     if field is not None:
         if field not in left_fields or field not in right_fields:
-            return (
-                f"Cannot find the field {field!r} in both inputs "
-                f"(left: {sorted(left_fields)}, right: {sorted(right_fields)})"
-            )
+            return f"Cannot find the field {field!r} in both inputs (left: {sorted(left_fields)}, right: {sorted(right_fields)})"
         selected = [field]
     else:
         skipped = set(skip_fields or [])
         left_selected, right_selected = left_fields - skipped, right_fields - skipped
         if left_selected != right_selected:
-            return (
-                f"Snapshot {index} fields differ: Only in left {sorted(left_selected - right_selected)}, "
-                f"only in right {sorted(right_selected - left_selected)}"
-            )
+            return f"Snapshot {index} fields differ: Only in left {sorted(left_selected - right_selected)}, only in right {sorted(right_selected - left_selected)}"
         selected = [name for name in left.variables if name in left_selected]
 
     for name in selected:
@@ -216,13 +209,9 @@ def _compare_unordered(
     left_signatures, left_keys = _cell_signatures(left, selected)
     right_signatures, right_keys = _cell_signatures(right, selected)
     if left_signatures.shape != right_signatures.shape:
-        return (
-            f"Snapshot {index} cells differ in shape (topology mismatch): "
-            f"{left_signatures.shape} != {right_signatures.shape}"
-        )
+        return f"Snapshot {index} cells differ in shape (topology mismatch): {left_signatures.shape} != {right_signatures.shape}"
 
-    # Pairs the cells within less than half a cell size, because two distinct cells lie at least
-    # one cell size apart and this distance exceeds any storage rounding at every mesh scale.
+    # Pairs the cells within less than half a cell size, because two distinct cells lie at least one cell size apart and this distance exceeds any storage rounding at every mesh scale.
     geometry_tolerance = 0.45 * min(left_keys[:, -1].min(), right_keys[:, -1].min())
     distances, partners = cKDTree(left_keys).query(right_keys)
     if float(distances.max()) > geometry_tolerance or len(np.unique(partners)) != len(
@@ -247,8 +236,7 @@ def _cell_signatures(
     cells = snapshot.cells
     if not isinstance(cells, np.ndarray):
         raise ValueError(
-            "Terminated because the cells of the mesh differ in their number of corners. "
-            "Compare such meshes without --unordered"
+            "Terminated because the cells of the mesh differ in their number of corners. Compare such meshes without --unordered"
         )
     number_of_cells, nodes_per_cell = cells.shape
 
@@ -266,8 +254,7 @@ def _cell_signatures(
             )
     vertex_features = np.concatenate(vertex_parts, axis=2)
 
-    # Sorts the vertices by coordinates quantised to half the cell size, so a rotated or reflected
-    # connectivity and a different rounding of two writers give the same signature.
+    # Sorts the vertices by coordinates quantised to half the cell size, so a rotated or reflected connectivity and a different rounding of two writers give the same signature.
     dimensions = np.asarray(snapshot.points, dtype=float).shape[1]
     cell_size = corners.max(axis=1) - corners.min(axis=1)
     quantum = 0.5 * np.where(cell_size > 0.0, cell_size, 1.0)[:, None, :]
@@ -288,8 +275,7 @@ def _cell_signatures(
 def _compare_time_stamps(
     left: float | None, right: float | None, index: int, rtol: float, atol: float
 ) -> str | None:
-    # Skips an empty time stamp and NaN, because they mark an XDMF grid without a time element and
-    # a format that derives the time stamp from a file name or a step index.
+    # Skips an empty time stamp and NaN, because they mark an XDMF grid without a time element and a format that derives the time stamp from a file name or a step index.
     left = float("nan") if left is None else left
     right = float("nan") if right is None else right
     if math.isnan(left) or math.isnan(right):
@@ -310,10 +296,7 @@ def _compare_array(left, right, label: str, rtol: float, atol: float) -> str | N
     if close.all():
         return None
     position = tuple(int(value) for value in np.argwhere(~close)[0])
-    return (
-        f"{label} differs at index {position}: {float(left[position])!r} != {float(right[position])!r} "
-        f"(rtol={rtol:g}, atol={atol:g})"
-    )
+    return f"{label} differs at index {position}: {float(left[position])!r} != {float(right[position])!r} (rtol={rtol:g}, atol={atol:g})"
 
 
 def _compare_cells(left_cells, right_cells, index: int) -> str | None:

@@ -22,8 +22,7 @@ namespace tarch::mpi {
 /**
  * @namespace exahype2::dg::limiting
  *
- * Contains the a posteriori subcell limiter with its troubled-cell detector and its finite-volume
- * scheme.
+ * Contains the a posteriori subcell limiter with its troubled-cell detector and its finite-volume scheme.
  */
 namespace exahype2::dg::limiting {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>

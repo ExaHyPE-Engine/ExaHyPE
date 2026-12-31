@@ -2024,8 +2024,7 @@ UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the
       const int mediumUpdateOutcomeOfTheLooseTolerance = predictWith(mediumUpdateState, 1.0e-7);
 
       THEN(
-        "The rounding distance accepts the small update on either node, zero unknowns leave the iteration unconverged "
-        "and only 1e-7 accepts the medium one"
+        "The rounding distance accepts the small update on either node, zero unknowns leave the iteration unconverged and only 1e-7 accepts the medium one"
       ) {
         VALIDATE_EQUALS(smallUpdateOutcome, 1);
         VALIDATE_EQUALS(lastNodeOutcome, 1);

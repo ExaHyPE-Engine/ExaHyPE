@@ -51,8 +51,7 @@ def parse_arguments():
 args = parse_arguments()
 dg_order = args.degrees_of_freedom - 1
 
-# Repeats the coordinate range of each file, because any other size or offset would stretch or shift
-# its data.
+# Repeats the coordinate range of each file, because any other size or offset would stretch or shift its data.
 if args.fjord_system:
     domain_offset = [73987.5, 6905517.5]
     domain_size = [37295.0, 39275.0]

@@ -10,9 +10,7 @@ from equations import NavierStokes
 
 
 class NavierStokesBubbles(Scenario):
-    """Sets up cloud formations of the compressible Navier-Stokes equations
-    (https://doi.org/10.1007/978-3-030-43229-4_27).
-    """
+    """Sets up cloud formations of the compressible Navier-Stokes equations (https://doi.org/10.1007/978-3-030-43229-4_27)."""
 
     _dimensions = 2
     _offset = -500.0
@@ -39,8 +37,7 @@ class NavierStokesBubbles(Scenario):
 
     def evaluate_perturbation(self):
         raise NotImplementedError(
-            "Terminated because the scenario calls the perturbation of the generic "
-            "bubble setup. Define the perturbation in a subclass"
+            "Terminated because the scenario calls the perturbation of the generic bubble setup. Define the perturbation in a subclass"
         )
 
     def evaluate_hydrostatic_pressure(self):

@@ -66,14 +66,12 @@ def main() -> None:
         sys.exit(2)
     if not rows:
         print(
-            f"Terminated because the file '{args.database}' contains 0 data rows. "
-            "Add at least one data row to it"
+            f"Terminated because the file '{args.database}' contains 0 data rows. Add at least one data row to it"
         )
         sys.exit(2)
     if args.column not in header:
         print(
-            f"Terminated because the value of --column is '{args.column}'. "
-            f"Pass one of the columns {', '.join(header)} of the file '{args.database}'"
+            f"Terminated because the value of --column is '{args.column}'. Pass one of the columns {', '.join(header)} of the file '{args.database}'"
         )
         sys.exit(2)
 
@@ -86,13 +84,11 @@ def main() -> None:
         sys.exit(2)
     except ValueError as error:
         print(
-            f"Terminated because the file '{args.database}' contains a value that is not a "
-            f"number ({error})"
+            f"Terminated because the file '{args.database}' contains a value that is not a number ({error})"
         )
         sys.exit(2)
     print(
-        f"{args.database}: Worst {args.column} {worst:e} at t={time_stamp:e}, "
-        f"threshold {args.threshold:e}"
+        f"{args.database}: Worst {args.column} {worst:e} at t={time_stamp:e}, threshold {args.threshold:e}"
     )
     if not worst <= args.threshold:
         print(f"Exceeded the threshold of the {args.column}")

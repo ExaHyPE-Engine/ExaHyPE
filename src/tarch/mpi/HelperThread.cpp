@@ -50,8 +50,7 @@ namespace {
       }
     } else {
       LOG_WARNING(
-        "Detected OpenMP threads on all CPUs of the rank. Set OMP_NUM_THREADS below the number of CPUs of the rank to "
-        "keep one CPU for the communication thread"
+        "Detected OpenMP threads on all CPUs of the rank. Set OMP_NUM_THREADS below the number of CPUs of the rank to keep one CPU for the communication thread"
       );
     }
 #endif

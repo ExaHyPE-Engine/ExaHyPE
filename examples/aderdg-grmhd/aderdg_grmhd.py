@@ -80,8 +80,7 @@ project = exahype2.Project(
 
 if project.dimensions != dimensions:
     raise ValueError(
-        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. "
-        f"Pass --dimensions {dimensions}"
+        f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. Pass --dimensions {dimensions}"
     )
 
 solver = exahype2.dg.ader.Solver(

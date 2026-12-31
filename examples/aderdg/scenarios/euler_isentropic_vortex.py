@@ -10,9 +10,7 @@ from equations import Euler
 
 
 class EulerIsentropicVortex(Scenario):
-    """Reproduces the isentropic vortex of Ioratti, Dumbser & Loubère,
-    https://doi.org/10.1007/s10915-020-01209-w (p. 43).
-    """
+    """Reproduces the isentropic vortex of Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 43)."""
 
     _offset = -5.0
     _domain_size = 10.0

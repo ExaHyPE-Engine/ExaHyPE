@@ -8,10 +8,7 @@ if(TARGET PeanoOptions)
   set(OFFLOADING_FLAGS "")
   set(OFFLOADING_COMPILE_FLAGS "")
   if(NOT DEFINED PEANO_WITH_GPU_ARCH OR "${PEANO_WITH_GPU_ARCH}" STREQUAL "none")
-    message(FATAL_ERROR
-      "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. "
-      "Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64"
-    )
+    message(FATAL_ERROR "Cannot select a GPU target for PEANO_WITH_GPU_ARCH='${PEANO_WITH_GPU_ARCH}'. Set PEANO_WITH_GPU_ARCH to sm_<cc>, gfx<arch> or spir64")
   endif()
 
   if(${CMAKE_CXX_COMPILER_ID} MATCHES ".*[Cc]lang")
@@ -43,11 +40,7 @@ if(TARGET PeanoOptions)
   endif()
 
   if(NOT OFFLOADING_FLAGS)
-    message(FATAL_ERROR
-      "Cannot offload with PEANO_WITH_GPU_BACKEND=ompt and ${CMAKE_CXX_COMPILER_ID} to "
-      "PEANO_WITH_GPU_ARCH=${PEANO_WITH_GPU_ARCH}. Use Clang with sm_*, gfx* or spir64, NVHPC with "
-      "sm_* or Intel with spir64"
-    )
+    message(FATAL_ERROR "Cannot offload with PEANO_WITH_GPU_BACKEND=ompt and ${CMAKE_CXX_COMPILER_ID} to PEANO_WITH_GPU_ARCH=${PEANO_WITH_GPU_ARCH}. Use Clang with sm_*, gfx* or spir64, NVHPC with sm_* or Intel with spir64")
   endif()
 
   target_link_libraries(PeanoOptions INTERFACE OpenMP::OpenMP_CXX)

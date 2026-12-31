@@ -25,39 +25,31 @@ class SubcellLimiting:
         dmp_relaxation_parameter=0.0,
         dmp_differences_scaling=0.0,
     ):
-        """Enables a posteriori limiting, whose discrete maximum principle widens the previous range of a
-        cell and its neighbours by the larger of the relaxation parameter and the scaled range.
-        """
+        """Enables a posteriori limiting, whose discrete maximum principle widens the previous range of a cell and its neighbours by the larger of the relaxation parameter and the scaled range."""
         if self.subcell_limiter_is_enabled:
             raise RuntimeError(
-                f"Terminated because the solver {self._name} already has a subcell limiter. "
-                "Add one subcell limiter per solver"
+                f"Terminated because the solver {self._name} already has a subcell limiter. Add one subcell limiter per solver"
             )
         if not isinstance(scheme, (Godunov, MUSCLHancock)):
             raise TypeError(
-                f"Terminated because the scheme of the subcell limiter is {scheme!r}. "
-                "Choose the Godunov or the MUSCL-Hancock scheme"
+                f"Terminated because the scheme of the subcell limiter is {scheme!r}. Choose the Godunov or the MUSCL-Hancock scheme"
             )
         if self.precision.storage not in ("float", "double"):
             raise ValueError(
-                f"Terminated because the storage precision of the solver {self._name} is "
-                f"'{self.precision.storage}'. Store the solution in single or double precision for the subcell limiter"
+                f"Terminated because the storage precision of the solver {self._name} is '{self.precision.storage}'. Store the solution in single or double precision for the subcell limiter"
             )
         subcells_per_axis = 2 * self._order + 1
         if scheme.halo_size > subcells_per_axis:
             raise ValueError(
-                f"Terminated because the halo size {scheme.halo_size} of the subcell scheme exceeds the "
-                f"{subcells_per_axis} subcells per axis. Increase the order or choose a scheme with a narrower stencil"
+                f"Terminated because the halo size {scheme.halo_size} of the subcell scheme exceeds the {subcells_per_axis} subcells per axis. Increase the order or choose a scheme with a narrower stencil"
             )
         if number_of_dmp_observables < 0:
             raise ValueError(
-                "Terminated because the number of observables of the discrete maximum principle is "
-                f"{number_of_dmp_observables}. Pass a non-negative number"
+                f"Terminated because the number of observables of the discrete maximum principle is {number_of_dmp_observables}. Pass a non-negative number"
             )
         if dmp_relaxation_parameter < 0.0 or dmp_differences_scaling < 0.0:
             raise ValueError(
-                "Terminated because the relaxation parameters of the discrete maximum principle are "
-                f"{dmp_relaxation_parameter} and {dmp_differences_scaling}. Pass non-negative values"
+                f"Terminated because the relaxation parameters of the discrete maximum principle are {dmp_relaxation_parameter} and {dmp_differences_scaling}. Pass non-negative values"
             )
 
         self._subcell_limiter_scheme = scheme
@@ -77,21 +69,17 @@ class SubcellLimiting:
             "physical_admissibility"
         ):
             raise ValueError(
-                f"Terminated because the subcell limiter of the solver {self._name} has 0 observables of the "
-                "discrete maximum principle. Pass a physical admissibility test or a positive number of observables"
+                f"Terminated because the subcell limiter of the solver {self._name} has 0 observables of the discrete maximum principle. Pass a physical admissibility test or a positive number of observables"
             )
         if self._subcell_limiter_uses_dmp and not self.pde_terms.is_set(
             "dmp_observables"
         ):
             raise ValueError(
-                f"Terminated because the subcell limiter of the solver {self._name} has "
-                f"{self._subcell_limiter_number_of_dmp_observables} observables of the discrete maximum principle. "
-                "Pass the observables as a PDE term"
+                f"Terminated because the subcell limiter of the solver {self._name} has {self._subcell_limiter_number_of_dmp_observables} observables of the discrete maximum principle. Pass the observables as a PDE term"
             )
         if getattr(self, "_initialise_cells", False):
             raise ValueError(
-                f"Terminated because the solver {self._name} has a subcell limiter and an initial condition per "
-                "cell. Use a pointwise initial condition with the subcell limiter"
+                f"Terminated because the solver {self._name} has a subcell limiter and an initial condition per cell. Use a pointwise initial condition with the subcell limiter"
             )
 
     def _subcell_limiter_includes(self):
@@ -110,9 +98,7 @@ class SubcellLimiting:
         return f"::exahype2::dg::limiting::SubcellLimiter<{self._solver_type()}, {self.precision.storage}, {self.precision.compute}>"
 
     def _subcell_limiter_constants(self):
-        """Returns the C++ constants and type aliases of the subcell layout and the scheme, or an empty
-        list for an unlimited solver.
-        """
+        """Returns the C++ constants and type aliases of the subcell layout and the scheme, or an empty list for an unlimited solver."""
         if not self.subcell_limiter_is_enabled:
             return []
         scheme = self._subcell_limiter_scheme.subcell_scheme()

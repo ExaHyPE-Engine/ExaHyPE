@@ -19,7 +19,13 @@ namespace {
 
 bool
 tarch::accelerator::Device::init() {
-  Kokkos::initialize();
+  try {
+    Kokkos::initialize();
+  } catch (const std::exception& exception) {
+    tarch::terminateWithError(
+      std::string("Terminated because the Kokkos library cannot be started (") + exception.what() + ")"
+    );
+  }
   numberOfDevices = Kokkos::num_devices();
 
   LOG_DEBUG("-----------------------------------------");

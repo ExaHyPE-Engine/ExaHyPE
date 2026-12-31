@@ -6,9 +6,7 @@ from .point_source_scenario import PointSourceScenario
 
 
 class Zugspitze(PointSourceScenario):
-    """Sets up an area of 80 km by 80 km around the Zugspitze, whose topography scatters the waves
-    (https://doi.org/10.1016/j.cma.2021.114386).
-    """
+    """Sets up an area of 80 km by 80 km around the Zugspitze, whose topography scatters the waves (https://doi.org/10.1016/j.cma.2021.114386)."""
 
     domain_offset = [4358.459, 0.0, 2661.23]
     domain_size = [80.85, 80.85, 80.85]

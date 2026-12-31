@@ -4,9 +4,7 @@ from .dynamic_rupture_scenario import DynamicRuptureScenario
 
 
 class TPV26(DynamicRuptureScenario):
-    """Sets up the SCEC benchmark TPV26: A planar vertical strike-slip fault in a linear elastic medium
-    (https://strike.scec.org/cvws/tpv26_27docs.html).
-    """
+    """Sets up the SCEC benchmark TPV26: A planar vertical strike-slip fault in a linear elastic medium (https://strike.scec.org/cvws/tpv26_27docs.html)."""
 
     # Puts a buffer of three cells before and after the fault on a level-4 grid of the Peano curve.
     domain_offset = [-1.6, 0.0, -1.6]

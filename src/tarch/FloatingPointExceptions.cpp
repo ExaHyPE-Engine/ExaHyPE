@@ -639,8 +639,7 @@ namespace {
     };
     if (not maskExceptionTrapsInSignalContext(signalContext)) {
       static constexpr char ContextFailureMessage[] =
-        "Terminated because a floating-point exception occurred. The signal handler cannot access the floating-point "
-        "registers\n";
+        "Terminated because a floating-point exception occurred. The signal handler cannot access the floating-point registers\n";
       writeSignalMessage(ContextFailureMessage, sizeof(ContextFailureMessage) - 1);
       std::_Exit(128 + SIGFPE);
     }

@@ -6,9 +6,7 @@ import textwrap
 
 
 def render_tracer_update(tracer, quadrature):
-    """Returns the C++ call that moves one tracer set through the solution or samples the face traces
-    on the plane of the set.
-    """
+    """Returns the C++ call that moves one tracer set through the solution or samples the face traces on the plane of the set."""
     if tracer["FACE_TRACES"]:
         fields = "".join(
             f", {field}" for field in tracer["FACE_TRACES"]["DIFFERENCE_FIELDS"]

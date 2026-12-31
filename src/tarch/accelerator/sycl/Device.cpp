@@ -58,8 +58,7 @@ tarch::accelerator::Device::init() {
 
   if (syclQueues.empty()) {
     tarch::terminateWithError(
-      "Terminated because the SYCL runtime finds 0 GPU or CPU devices. Install a working driver for a GPU or CPU "
-      "device of the SYCL runtime"
+      "Terminated because the SYCL runtime finds 0 GPU or CPU devices. Install a working driver for a GPU or CPU device of the SYCL runtime"
     );
   }
 

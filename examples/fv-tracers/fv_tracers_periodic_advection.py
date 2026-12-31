@@ -87,8 +87,7 @@ tracers = project.add_tracer(
     },
 )
 
-# Starts close to the right and the upper boundary, because the tracers have to cross them during
-# the run.
+# Starts close to the right and the upper boundary, because the tracers have to cross them during the run.
 tracers.insert_by_coordinates([[0.9, 0.5, 0.0], [0.5, 0.9, 0.0], [0.7, 0.8, 0.0]])
 
 fv_solver.trace(
@@ -97,8 +96,7 @@ fv_solver.trace(
         interpolation_scheme=2,
         integration_scheme=1,
         force_method=0,
-        # Overwrites the velocity of each tracer with that of the fluid, because a tracer without
-        # forces would otherwise stay at rest.
+        # Overwrites the velocity of each tracer with that of the fluid, because a tracer without forces would otherwise stay at rest.
         fields_to_interpolate="3,4",
     ),
 )

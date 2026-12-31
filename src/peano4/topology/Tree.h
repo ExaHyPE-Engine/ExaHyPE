@@ -15,8 +15,7 @@ namespace peano4 {
 /**
  * @namespace peano4::topology
  *
- * Contains the spacetree over flat cell, vertex and face arrays and the chunked tasks that build
- * it.
+ * Contains the spacetree over flat cell, vertex and face arrays and the chunked tasks that build it.
  */
 namespace peano4::topology {
   struct TreeCell;

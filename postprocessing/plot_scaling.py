@@ -71,9 +71,7 @@ class Series(NamedTuple):
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Plots the strong scaling and the parallel efficiency of ExaHyPE runs from "
-        "their logs side by side. Several logs of one number of nodes are repetitions: The plot "
-        "takes the median per thread layout and the fastest layout per number of nodes"
+        description="Plots the strong scaling and the parallel efficiency of ExaHyPE runs from their logs side by side. Several logs of one number of nodes are repetitions: The plot takes the median per thread layout and the fastest layout per number of nodes"
     )
     parser.add_argument(
         "logs",
@@ -168,8 +166,7 @@ def _read_runs(patterns: list[str]) -> list[Run]:
         numbers_of_cells = {run.number_of_cells for run in runs}
         if len(numbers_of_cells) > 1:
             raise SystemExit(
-                f"Terminated because the runs of a series on {number_of_nodes} nodes have {', '.join(f'{number:,}' for number in sorted(numbers_of_cells))} cells. "
-                "Pass logs of one grid per series"
+                f"Terminated because the runs of a series on {number_of_nodes} nodes have {', '.join(f'{number:,}' for number in sorted(numbers_of_cells))} cells. Pass logs of one grid per series"
             )
         median = Run(
             number_of_nodes,
@@ -363,21 +360,18 @@ def main() -> None:
         requests.insert(0, (None, args.logs))
     if not requests:
         raise SystemExit(
-            "Terminated because the command line contains 0 log files. "
-            "Pass the logs of at least one series"
+            "Terminated because the command line contains 0 log files. Pass the logs of at least one series"
         )
     series = []
     for label, patterns in requests:
         if not patterns:
             raise SystemExit(
-                f"Terminated because the series {label} has 0 log files. "
-                "Pass at least one log for it"
+                f"Terminated because the series {label} has 0 log files. Pass at least one log for it"
             )
         runs = _read_runs(patterns)
         if not runs:
             raise SystemExit(
-                "Terminated because 0 logs of a series report a time per step and a "
-                "performance. Pass a log of a complete run"
+                "Terminated because 0 logs of a series report a time per step and a performance. Pass a log of a complete run"
             )
         series.append(
             Series(label if label is not None else _grid_label(runs[0]), runs)
@@ -386,9 +380,7 @@ def main() -> None:
         print(one.label)
         for run, efficiency in zip(one.runs, _parallel_efficiency(one.runs)):
             print(
-                f"  {run.number_of_nodes:>5} nodes {run.degrees_of_freedom_per_second:12.4e} DoF/s "
-                f"{run.time_per_step:10.4f} s per step efficiency {efficiency:6.1%}  "
-                f"{run.layout}"
+                f"  {run.number_of_nodes:>5} nodes {run.degrees_of_freedom_per_second:12.4e} DoF/s {run.time_per_step:10.4f} s per step efficiency {efficiency:6.1%}  {run.layout}"
             )
     top_axis = None
     if args.top_axis is not None:
@@ -397,8 +389,7 @@ def main() -> None:
             top_axis = (label, float(per_node))
         except ValueError as exc:
             raise SystemExit(
-                f"Terminated because the number per node of --top-axis is '{per_node}'. "
-                "Pass a number"
+                f"Terminated because the number per node of --top-axis is '{per_node}'. Pass a number"
             ) from exc
     _save(
         _create_figure(series, top_axis, args.title, args.theme),

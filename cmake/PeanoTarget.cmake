@@ -77,10 +77,7 @@ function(peano_add_target)
     set(install_as_executable TRUE)
     set(variant_scope PRIVATE)
   else()
-    message(FATAL_ERROR
-      "Cannot add the Peano target ${ARG_NAME} of TYPE ${ARG_TYPE}. "
-      "Pass LIBRARY, STATIC_LIBRARY, OBJECT_LIBRARY or EXECUTABLE as TYPE"
-    )
+    message(FATAL_ERROR "Cannot add the Peano target ${ARG_NAME} of TYPE ${ARG_TYPE}. Pass LIBRARY, STATIC_LIBRARY, OBJECT_LIBRARY or EXECUTABLE as TYPE")
   endif()
 
   if(ARG_NO_INSTALL)
@@ -124,10 +121,7 @@ function(peano_add_target)
   elseif(TARGET PeanoOptions)
     set(peano_options_target PeanoOptions)
   else()
-    message(FATAL_ERROR
-      "Cannot add the Peano target ${target} before the target PeanoOptions exists. "
-      "Create the target PeanoOptions before the first Peano target"
-    )
+    message(FATAL_ERROR "Cannot add the Peano target ${target} before the target PeanoOptions exists. Create the target PeanoOptions before the first Peano target")
   endif()
 
   target_link_libraries(${target} PRIVATE

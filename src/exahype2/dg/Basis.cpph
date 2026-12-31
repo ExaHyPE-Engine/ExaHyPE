@@ -232,7 +232,7 @@ exahype2::dg::applyOperatorAlongAxis(
   constexpr int  BlockStride = Scaled ? NumberOfEntries : ValueStride;
 
   [[maybe_unused]] ComputePrecision scaledValues[Scaled ? NumberOfSourceNodes * NumberOfEntries : 1];
-  const ComputePrecision* NOALIAS   block = values;
+  const ComputePrecision*           block = values;
   if constexpr (Scaled) {
     for (int sourceNode = 0; sourceNode < NumberOfSourceNodes; sourceNode++) {
       const ComputePrecision* NOALIAS const sourceValues = values + sourceNode * ValueStride;
