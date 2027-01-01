@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AlbersEqualArea.h"
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Forcing.h"
@@ -23,13 +24,13 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   const auto& offset = parameters.bathymetryOffset;
   const auto& size   = parameters.bathymetrySize;
   Coordinates rasterPosition;
-  for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-    rasterPosition(dimension) = std::clamp(x(dimension), offset(dimension), offset(dimension) + size(dimension));
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    rasterPosition(axis) = std::clamp(x(axis), offset(axis), offset(axis) + size(axis));
   }
   const double sampled = bathymetrySampler.sampleBilinear("bathymetry", rasterPosition);
 
-  // The raster marks unsurveyed cells with a fill value below any real sea floor. These cells
-  // become open ocean of the reference depth.
+  // Treats a value below the deepest sea floor as open ocean of the reference depth, because the raster marks
+  // unsurveyed cells with such a fill value.
   const double referenceDepth = parameters.referenceOceanDepth;
   const bool   surveyed       = std::isfinite(sampled) and sampled >= -parameters.deepestSeaFloor;
   const double bathymetry     = surveyed ? sampled : -referenceDepth;
@@ -76,7 +77,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
   Flux&                    F,
   const RuntimeParameters& parameters
 ) {
-  applications::exahype2::exaskred::shallowwater::flux(Q, x, h, t, dt, normal, parameters.minimumWaterHeight, F);
+  applications::exahype2::exaskred::shallowwater::flux(Q, x, h, t, dt, normal, parameters.minWaterHeight, F);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -96,8 +97,8 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     t,
     dt,
     normal,
-    g,
-    parameters.minimumWaterHeight
+    Gravity,
+    parameters.minWaterHeight
   );
 }
 
@@ -121,15 +122,12 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    g,
-    parameters.minimumWaterHeight,
+    Gravity,
+    parameters.minWaterHeight,
     BTimesDeltaQ
   );
 }
 
-/**
- * Writes the rotation, the bed drag and the atmospheric pressure gradient into S.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   const State&                        Q,
@@ -140,14 +138,12 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   Source&                             S,
   const RuntimeParameters&            parameters
 ) {
-  S                               = {};
-  const double minimumWaterHeight = parameters.minimumWaterHeight;
-  if (not std::isfinite(Q.h) or Q.h <= minimumWaterHeight) {
+  S                           = {};
+  const double minWaterHeight = parameters.minWaterHeight;
+  if (not std::isfinite(Q.h) or Q.h <= minWaterHeight) {
     return;
   }
 
-  // The raster uses this projection. Its inverse maps the mesh coordinates to geographic
-  // coordinates.
   const applications::exahype2::exaskred::projection::AlbersEqualArea projection{
     .referenceLongitude     = parameters.projectionCentralMeridian,
     .referenceLatitude      = parameters.projectionOriginLatitude,
@@ -166,13 +162,11 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
     Q.h,
     Q.hu(0),
     Q.hu(1),
-    g,
+    Gravity,
     parameters.manningCoefficient,
-    minimumWaterHeight
+    minWaterHeight
   );
 
-  // The storm centre moves at a fixed speed along the straight line between the two projected
-  // track points. The disturbance moves rigidly with it.
   const auto   trackStart = projection.forward(parameters.trackStartLongitude, parameters.trackStartLatitude);
   const auto   trackEnd   = projection.forward(parameters.trackEndLongitude, parameters.trackEndLatitude);
   const double runX       = trackEnd.first - trackStart.first;
@@ -182,9 +176,6 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   const auto   centre  = projection.inverse(trackStart.first + travelled * runX, trackStart.second + travelled * runY);
   const double bearing = std::atan2(runY, runX);
 
-  // The anomaly is a Gaussian times the along-track offset in a frame that travels with the storm
-  // and turns with its track. Both maps are linear in the geographic offsets. Only the inverse
-  // Jacobian of the projection reads the shape of the earth.
   const double bearingSine     = std::sin(bearing);
   const double bearingCosine   = std::cos(bearing);
   const double convergence     = std::cos(centre.second * std::numbers::pi_v<double> / 180.0);
@@ -244,18 +235,13 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     t,
     dt,
     normal,
-    g,
-    parameters.minimumWaterHeight,
+    Gravity,
+    parameters.minWaterHeight,
     FL,
     FR
   );
 }
 
-/**
- * Returns false at the boundaries and over the shelf and the coast. A cell there switches to the
- * subcell scheme before its water column thins. The augmented Riemann solver of that scheme
- * supports wetting and drying.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const States             Q,
@@ -263,28 +249,29 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const Coordinates&       h,
   const RuntimeParameters& parameters
 ) {
-  const double minimumWaterHeight = parameters.minimumWaterHeight;
+  const double minWaterHeight = parameters.minWaterHeight;
   if (Q.size() == 1) {
-    return applications::exahype2::exaskred::limiting::isAdmissibleState(Q[0], minimumWaterHeight);
+    return applications::exahype2::exaskred::limiting::isAdmissibleState(Q[0], minWaterHeight);
   }
 
-  // A boundary condition is not a solution of the equations. Beyond the survey, the bed continues
-  // its rim at a constant depth.
+  // Rejects the cells at the boundaries of the domain and of the survey, because a boundary condition does not solve
+  // the equations and the bed beyond the survey continues its rim at a constant depth.
   const auto& rasterOffset = parameters.bathymetryOffset;
   const auto& rasterSize   = parameters.bathymetrySize;
-  for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
     if (
-      x(dimension) - 0.5 * h(dimension) <= DomainOffset[dimension]
-      or x(dimension) + 0.5 * h(dimension) >= DomainOffset[dimension] + DomainSize[dimension]
-      or x(dimension) - 0.5 * h(dimension) <= rasterOffset(dimension)
-      or x(dimension) + 0.5 * h(dimension) >= rasterOffset(dimension) + rasterSize(dimension)
+      x(axis) - 0.5 * h(axis) <= DomainOffset[axis] or x(axis) + 0.5 * h(axis) >= DomainOffset[axis] + DomainSize[axis]
+      or x(axis) - 0.5 * h(axis) <= rasterOffset(axis)
+      or x(axis) + 0.5 * h(axis) >= rasterOffset(axis) + rasterSize(axis)
     ) {
       return false;
     }
   }
 
   const auto statistics = applications::exahype2::exaskred::limiting::collectCellStatistics(Q);
-  return statistics.finite and statistics.minHeight > minimumWaterHeight
+  // Rejects shallow cells before they dry, because the velocity of a thin film would grow until the time step
+  // underflows.
+  return statistics.finite and statistics.minHeight > minWaterHeight
     and statistics.maxBathymetry <= -parameters.coastalDepth;
 }
 
@@ -294,7 +281,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   const State&                              Q,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  static_assert(NumberOfObservables == 4, "The Gulf of Mexico scenario expects number_of_dmp_observables = 4");
+  static_assert(NumberOfObservables == 4, "Expected 'number_of_dmp_observables = 4' for the Gulf of Mexico scenario");
   observables(0) = Q.h;
   observables(1) = Q.hu(0);
   observables(2) = Q.hu(1);
@@ -316,28 +303,28 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   FaceFluxes&                 FR,
   const RuntimeParameters&    parameters
 ) {
-  const double minimumWaterHeight = parameters.minimumWaterHeight;
-  const auto   waterEigenvalue    = [minimumWaterHeight](
-                                      const State&       Q,
-                                      const Coordinates& facePosition,
-                                      const Coordinates& faceSize,
-                                      const double       time,
-                                      const double       timeStepSize,
-                                      const int          direction
-                                    ) {
+  const double minWaterHeight  = parameters.minWaterHeight;
+  const auto   waterEigenvalue = [minWaterHeight](
+                                   const State&       Q,
+                                   const Coordinates& faceCentre,
+                                   const Coordinates& cellSize,
+                                   const double       timeStamp,
+                                   const double       timeStepSize,
+                                   const int          normal
+                                 ) {
     return applications::exahype2::exaskred::shallowwater::maxEigenvalue(
       Q,
-      facePosition,
-      faceSize,
-      time,
+      faceCentre,
+      cellSize,
+      timeStamp,
       timeStepSize,
-      direction,
-      g,
-      minimumWaterHeight
+      normal,
+      Gravity,
+      minWaterHeight
     );
   };
   const auto interfaceGravity = []([[maybe_unused]] const State& QLeft, [[maybe_unused]] const State& QRight) {
-    return g;
+    return Gravity;
   };
 
   return applications::exahype2::exaskred::riemann::wellBalancedRusanov<&State::b>(

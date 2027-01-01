@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import pathlib
 import tempfile
 import unittest
@@ -23,7 +22,7 @@ def write_database(directory, lines):
 
 
 class PlotErrorNormsTest(unittest.TestCase):
-    def test_every_plotted_series_names_a_column_of_the_database(self):
+    def test_every_plotted_series_refers_to_a_column_of_the_database(self):
         for column, _label, _colour in SERIES_STYLES:
             self.assertIn(column, COLUMNS)
 

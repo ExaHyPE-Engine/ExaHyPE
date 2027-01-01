@@ -1,11 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-// The function bodies are compilable stubs of the exercises in the notebook of this folder. With the
-// stubs, the water stays at rest. The notebook contains the solutions at its end.
-//
-// Q.h contains the water height, Q.hu the discharge h*u and Q.b the bathymetry.
-
 TARGET_DECLARE
 INLINE_METHOD void
 tutorials::exahype2::swe::ADERDGSolver::initialCondition(
@@ -14,7 +9,7 @@ tutorials::exahype2::swe::ADERDGSolver::initialCondition(
   const Coordinates&       cellSize,
   const RuntimeParameters& parameters
 ) {
-  // TODO Exercise 1: Set up the dam-break initial state. The stub writes flat water at rest.
+  // TODO Exercise 1: Replace the flat water at rest by the dam-break initial state.
   Q   = {};
   Q.h = 1.0;
 }
@@ -25,12 +20,11 @@ tutorials::exahype2::swe::ADERDGSolver::boundaryConditions(
   State&                   Qoutside,
   const Coordinates&       faceCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const int                normal,
   const RuntimeParameters& parameters
 ) {
-  // TODO Exercise 1: Prescribe the outside state. As a safe default, we copy
-  // the inside state. This gives a crude outflow condition.
+  // TODO Exercise 1: Prescribe the outside state in place of this copy of the inside state.
   Qoutside = Qinside;
 }
 
@@ -39,10 +33,10 @@ tutorials::exahype2::swe::ADERDGSolver::refinementCriterion(
   const CellStates*        Q,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const RuntimeParameters& parameters
 ) {
-  // TODO Exercise 2: Refine the mesh over the bump. Keep the mesh as is for now.
+  // TODO Exercise 2: Refine the grid over the bump.
   return ::exahype2::RefinementCommand::Keep;
 }
 
@@ -51,13 +45,13 @@ tutorials::exahype2::swe::ADERDGSolver::maxEigenvalue(
   const State&             Q,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const double             timeStepSize,
   const int                normal,
   const RuntimeParameters& parameters
 ) {
   // TODO Exercise 1: Return max(|u_n + sqrt(g h)|, |u_n - sqrt(g h)|) with u_n = Q.hu(normal) / Q.h
-  // and g = 9.81. The positive stub value gives a finite time step size.
+  // and g = 9.81.
   return 1.0;
 }
 
@@ -66,7 +60,7 @@ tutorials::exahype2::swe::ADERDGSolver::flux(
   const State&             Q,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const double             timeStepSize,
   const int                normal,
   Flux&                    F,
@@ -82,13 +76,13 @@ tutorials::exahype2::swe::ADERDGSolver::nonconservativeProduct(
   const Difference&        deltaQ,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const double             timeStepSize,
   const int                normal,
   NonconservativeProduct&  BTimesDeltaQ,
   const RuntimeParameters& parameters
 ) {
-  // TODO Exercise 2: Implement the bathymetry term B(Q)·∇Q. The term stays zero for now.
+  // TODO Exercise 2: Implement the bathymetry term B(Q)·∇Q.
   BTimesDeltaQ = {};
 }
 TARGET_DECLARE_END

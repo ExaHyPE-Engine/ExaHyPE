@@ -1,0 +1,50 @@
+// This file is part of the ExaHyPE2 project. For conditions of distribution and
+// use, please see the copyright notice at www.peano-framework.org
+
+TARGET_DECLARE
+template <typename Value, typename State>
+INLINE_METHOD GPU_CALLABLE_METHOD void applications::exahype2::exaseis::writeInitialStress(
+  [[maybe_unused]] const State&                                 Q,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
+  Value&                                                        sxx,
+  Value&                                                        syy,
+  Value&                                                        szz,
+  Value&                                                        sxy,
+  Value&                                                        sxz,
+  Value&                                                        syz
+) {
+  {{initialStresses}}
+}
+
+template <typename Value, typename State>
+INLINE_METHOD GPU_CALLABLE_METHOD Value applications::exahype2::exaseis::getAdditionalShearStress(
+  [[maybe_unused]] const State&                                 Q,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x
+) {
+  {{n_yz}}
+}
+
+template <typename Value, typename State>
+INLINE_METHOD GPU_CALLABLE_METHOD Value applications::exahype2::exaseis::getCohesion(
+  [[maybe_unused]] const State&                                 Q,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x
+) {
+  {{cohesion}}
+}
+
+template <typename Value, typename State>
+INLINE_METHOD GPU_CALLABLE_METHOD Value applications::exahype2::exaseis::getForcedRuptureTime(
+  [[maybe_unused]] const State&                                 Q,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x
+) {
+  {{forced_rupture_time}}
+}
+
+template <typename Value, typename State>
+INLINE_METHOD GPU_CALLABLE_METHOD Value applications::exahype2::exaseis::getCriticalSlipDistance(
+  [[maybe_unused]] const State&                                 Q,
+  [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x
+) {
+  {{d_c}}
+}
+TARGET_DECLARE_END

@@ -16,9 +16,7 @@ namespace peano4 {
 } // namespace peano4
 
 /**
- * Fills the slots of the cells a regrid creates from the parent or the children on this rank, or
- * from the chunks another rank sends. The buffers use the memory location of the pool. With a GPU
- * backend MPI reads and writes device memory.
+ * Moves the data of the cells to their new ranks after a regrid and fills the refined and coarsened cells.
  */
 template <typename T>
 class peano4::MigrationExchange final {
@@ -50,9 +48,9 @@ private:
 
   INLINE_METHOD void receiveTransfers(Pool& pool);
 
-  [[nodiscard]] static INLINE_METHOD int getNumberOfWorkItems(std::size_t chunks, int workItemsPerChunk);
+  [[nodiscard]] static INLINE_METHOD int getNumberOfWorkItems(std::size_t numberOfChunks, int workItemsPerChunk);
   template <typename Transfer, typename Preparation>
-  static INLINE_METHOD void prepareChunks(std::size_t chunks, const Preparation& preparation);
+  static INLINE_METHOD void prepareChunks(std::size_t numberOfChunks, const Preparation& preparation);
 
   static constexpr int NoTag = -1;
 
@@ -60,7 +58,7 @@ private:
   std::vector<MPI_Request> _requests{};
   int                      _numberOfReceivedChunks{0};
 
-  tarch::accelerator::Buffer<peano4::Prolongation>    _prolongations;
+  tarch::accelerator::Buffer<peano4::Interpolation>   _interpolations;
   tarch::accelerator::Buffer<peano4::Restriction>     _restrictions;
   tarch::accelerator::Buffer<peano4::TransferredCell> _sentCells;
   tarch::accelerator::Buffer<int>                     _receivedSlots;

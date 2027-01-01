@@ -40,10 +40,7 @@ namespace exahype2::runner {
   void writeGridSnapshot(exahype2::runner::Report& report);
 } // namespace exahype2::runner
 
-/**
- * One value, range or count a solver reports per time step.
- */
-struct exahype2::runner::SolverStatistic {
+struct exahype2::runner::SolverStatistic final {
   enum class Kind { Value, Count };
 
   std::string label{};
@@ -53,15 +50,10 @@ struct exahype2::runner::SolverStatistic {
   long        count{0};
 };
 
-/**
- * Grid and memory statistics of all ranks, as of the last completed program step.
- */
 class exahype2::runner::GlobalStatistics final {
 public:
-  GlobalStatistics() = default;
-
   void setLocalSolverBytes(std::size_t hostBytes, std::size_t deviceBytes);
-  void setLocalCellUpdates(std::uint64_t solverCells, std::uint64_t cellDOFs);
+  void setLocalCellUpdates(std::uint64_t numberOfSolverCells, std::uint64_t numberOfCellDOFs);
   void addLocalValuesToGlobalReduction(tarch::mpi::ReductionRecord& record, bool refreshMemory);
   void readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record);
 
@@ -69,8 +61,8 @@ public:
   [[nodiscard]] std::uint64_t getGlobalNumberOfInnerRefinedCells() const;
   [[nodiscard]] std::uint64_t getGlobalNumberOfFaces() const;
   [[nodiscard]] std::uint64_t getGlobalNumberOfHangingFaces() const;
-  [[nodiscard]] std::uint64_t getGlobalMinRankBoundaryFaces() const;
-  [[nodiscard]] std::uint64_t getGlobalMaxRankBoundaryFaces() const;
+  [[nodiscard]] std::uint64_t getGlobalMinNumberOfRankBoundaryFaces() const;
+  [[nodiscard]] std::uint64_t getGlobalMaxNumberOfRankBoundaryFaces() const;
   [[nodiscard]] double getGlobalRankBoundaryFacePercentage() const;
   [[nodiscard]] std::uint64_t getGlobalMinRankLoad() const;
   [[nodiscard]] std::uint64_t getGlobalMaxRankLoad() const;
@@ -85,9 +77,9 @@ public:
   [[nodiscard]] std::uint64_t getGlobalTotalMemoryInBytes() const;
   [[nodiscard]] std::uint64_t getGlobalAvailableMemoryInBytes() const;
   [[nodiscard]] double getGlobalInterRankBalance() const;
-  [[nodiscard]] int getGlobalMinimumLevel() const;
-  [[nodiscard]] int getGlobalMaximumLevel() const;
-  [[nodiscard]] double getGlobalMinimumCellWidth() const;
+  [[nodiscard]] int getGlobalMinLevel() const;
+  [[nodiscard]] int getGlobalMaxLevel() const;
+  [[nodiscard]] double getGlobalMinCellSize() const;
   [[nodiscard]] int getGlobalNumberOfStationaryRegrids() const;
 
 private:
@@ -99,8 +91,8 @@ private:
   std::uint64_t                         _localAvailableMemoryInBytes{0};
   std::uint64_t                         _localSolverHostBytes{0};
   std::uint64_t                         _localSolverDeviceBytes{0};
-  std::uint64_t                         _localSolverCells{0};
-  std::uint64_t                         _localCellDOFs{0};
+  std::uint64_t                         _localNumberOfSolverCells{0};
+  std::uint64_t                         _localNumberOfCellDOFs{0};
   int                                   _firstSumSlot{0};
   int                                   _firstMinimumSlot{0};
   int                                   _firstMaximumSlot{0};
@@ -110,8 +102,8 @@ private:
   std::uint64_t _globalNumberOfFaces{0};
   std::uint64_t _globalNumberOfHangingFaces{0};
   std::uint64_t _globalNumberOfRankBoundaryFaces{0};
-  std::uint64_t _globalMinRankBoundaryFaces{0};
-  std::uint64_t _globalMaxRankBoundaryFaces{0};
+  std::uint64_t _globalMinNumberOfRankBoundaryFaces{0};
+  std::uint64_t _globalMaxNumberOfRankBoundaryFaces{0};
   std::uint64_t _globalMinRankLoad{0};
   std::uint64_t _globalMaxRankLoad{0};
   std::uint64_t _globalCellConnectivityHostBytes{0};
@@ -124,17 +116,13 @@ private:
   std::uint64_t _globalProcessMemoryUsageInBytes{0};
   std::uint64_t _globalTotalMemoryInBytes{0};
   std::uint64_t _globalAvailableMemoryInBytes{0};
-  int           _globalMinimumLevel{0};
-  int           _globalMaximumLevel{0};
-  double        _globalMinimumCellWidth{0.0};
+  int           _globalMinLevel{0};
+  int           _globalMaxLevel{0};
+  double        _globalMinCellSize{0.0};
   int           _globalNumberOfStationaryRegrids{0};
 };
 
-/**
- * One entry per row of the grid summary, rendered as value, suffix and detail in brackets. A row
- * with an empty value stays out of every report.
- */
-struct exahype2::runner::GridSnapshot {
+struct exahype2::runner::GridSnapshot final {
   enum Row {
     GridCells,
     GridFaces,
@@ -147,16 +135,16 @@ struct exahype2::runner::GridSnapshot {
     MemoryGPUSolver,
     MemoryResident,
     MemoryFree,
-    RowCount
+    NumberOfRows
   };
 
-  struct Entry {
+  struct Entry final {
     std::string value{};
     std::string detail{};
     std::string suffix{};
   };
 
-  std::array<Entry, RowCount> entries{{}};
+  std::array<Entry, NumberOfRows> entries{{}};
 };
 
 #include "exahype2/runner/Statistics.cpph"

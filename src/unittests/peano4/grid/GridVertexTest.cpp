@@ -8,6 +8,9 @@
 
 #include <mpi.h>
 
+static_assert(std::is_trivially_copyable_v<peano4::grid::GridVertex>);
+static_assert(std::is_standard_layout_v<peano4::grid::GridVertex>);
+
 UNIT_TEST("A vertex returns its last state and its description contains this state") {
   GIVEN("A default vertex and the states unrefined, refined and hanging") {
     constexpr auto Unrefined     = peano4::grid::GridVertex::State::Unrefined;
@@ -51,9 +54,6 @@ UNIT_TEST("A vertex returns its last state and its description contains this sta
 }
 
 UNIT_TEST("A byte copy of a vertex reproduces every declared field") {
-  static_assert(std::is_trivially_copyable_v<peano4::grid::GridVertex>);
-  static_assert(std::is_standard_layout_v<peano4::grid::GridVertex>);
-
   GIVEN("A default vertex") {
     const peano4::grid::GridVertex defaultVertex{};
 

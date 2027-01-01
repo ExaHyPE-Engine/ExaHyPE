@@ -6,40 +6,32 @@ import sys
 from .scenario import Scenario
 
 sys.path.insert(0, os.path.abspath("../equations"))
-from equations import SWE_W_Bathymetry
+from equations import SWE
 
 
 class SWERadialDamBreak(Scenario):
-    """
-    Classic radial dam break SWE equations, with constant initial water height but
-    a bump in the bathymetry in the centre.
-    """
+    """Sets up a radial dam break over a bump in the bathymetry."""
 
     _offset = -0.5
     _domain_size = 1.0
     _periodic_bc = False
     _dimensions = 2
-    _equation = SWE_W_Bathymetry()
+    _equation = SWE()
     _end_time = 0.5
-
-    def __init__(self):
-        return
 
     def initial_conditions(self):
         return """
-  // The division halves the cell count per axis and rounds down.
-  // With an odd cell count per axis the middle cell contains the centre of the domain.
-  // The centre of the circle sits that many cells right of the left domain boundary.
-  const int numberOfCells = DomainSize[0]/(2*h[0]);
+  // Rounds half the number of cells per axis down, so the centre of the circle always lies on a cell boundary.
+  const int cellsPerHalfAxis = DomainSize[0]/(2*h[0]);
 
-  tarch::la::Vector<DIMENSIONS, double> damBreakCenter = {
-    DomainOffset[0] + (numberOfCells * h[0]),
+  const tarch::la::Vector<DIMENSIONS, double> damBreakCentre = {
+    DomainOffset[0] + (cellsPerHalfAxis * h[0]),
     0.0
   };
 
   Q.h  = 2;
   Q.hv = 0.0;
-  Q.b  = (tarch::la::norm2(x - damBreakCenter) < 0.2 ? 0.5 : 0);
+  Q.b  = (tarch::la::norm2(x - damBreakCentre) < 0.2 ? 0.5 : 0);
 """
 
     def boundary_conditions(self):

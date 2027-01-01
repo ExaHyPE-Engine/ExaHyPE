@@ -10,13 +10,13 @@ namespace tarch::accelerator::hip {
   class DevicePropertiesCache;
 } // namespace tarch::accelerator::hip
 
-class tarch::accelerator::hip::DevicePropertiesCache {
+class tarch::accelerator::hip::DevicePropertiesCache final {
 public:
   static hipDeviceProp_t& getProperties();
 
 private:
-  std::mutex                     _mtx;
-  std::map<int, hipDeviceProp_t> _devicePropCache;
+  std::mutex                     _mutex{};
+  std::map<int, hipDeviceProp_t> _propertiesOfDevice{};
 };
 
 #endif

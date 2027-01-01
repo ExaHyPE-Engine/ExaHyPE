@@ -6,7 +6,7 @@
 {%- if HOST_DEFINED_DEVICE_TERMS %}
 
 #if defined(PEANO_WITH_GPU_BACKEND)
-#error "A GPU build needs the definitions of {{HOST_DEFINED_DEVICE_TERMS | join(', ')}} in {{CLASSNAME}}.cpph. {{CLASSNAME}}.cpp defines them for the host only"
+#error "Expected the definitions of the PDE terms {{HOST_DEFINED_DEVICE_TERMS | join(', ')}} in the file '{{CLASSNAME}}.cpph' for a GPU build. Move them from the file '{{CLASSNAME}}.cpp'"
 #endif
 {%- endif %}
 

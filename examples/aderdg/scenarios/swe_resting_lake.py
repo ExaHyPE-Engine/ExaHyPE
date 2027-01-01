@@ -3,60 +3,40 @@
 import os
 import sys
 
-import jinja2
-
 from .scenario import Scenario
 
 sys.path.insert(0, os.path.abspath("../equations"))
-from equations import SWE_W_Bathymetry
+from equations import SWE
 
 
 class SWERestingLake(Scenario):
-    """
-    Resting lake scenario for the shallow water equations.
-
-    The free surface h + b of the water column h and the bathymetry b is
-    constant over the domain. The exact solution stays at rest. The scheme
-    evaluates the sum h' + b' of the derivatives. The rounding errors of this
-    sum start spurious waves. The scenario measures the size of these waves
-    and whether the scheme damps them.
-    """
+    """Sets up a lake at rest, where rounding errors start spurious waves and the error norm measures them."""
 
     _offset = -0.5
     _domain_size = 1.0
     _periodic_bc = True
     _dimensions = 2
-    _equation = SWE_W_Bathymetry()
+    _equation = SWE()
     _end_time = 1.0
 
-    def __init__(
-        self,
-        initial_conditions="sinusoidal",
-    ):
-        self._scenario = initial_conditions
+    _bathymetries = {
+        "bilinear": "1 - std::abs(x[0]) - std::abs(x[1])",
+        "sinusoidal": "std::sin(2*std::numbers::pi * (x[0]+x[1]))",
+        "constant": "1",
+    }
 
-    def _initial_conditions(self, Q):
-        d = {"VARIABLE": Q}
-        return {
-            "bilinear": jinja2.Template("""
-    {{VARIABLE}}.hv = 0.0;
-    {{VARIABLE}}.b  = 1 - std::abs(x[0]) - std::abs(x[1]);
-    {{VARIABLE}}.h  = 2 - {{VARIABLE}}.b;
-""").render(**d),
-            "sinusoidal": jinja2.Template("""
-    {{VARIABLE}}.hv = 0.0;
-    {{VARIABLE}}.b  = sin( 2*M_PI * (x[0]+x[1]) );
-    {{VARIABLE}}.h  = 2 - {{VARIABLE}}.b;
-""").render(**d),
-            "constant": jinja2.Template("""
-    {{VARIABLE}}.hv = 0.0;
-    {{VARIABLE}}.b  = 1;
-    {{VARIABLE}}.h  = 2 - {{VARIABLE}}.b;
-""").render(**d),
-        }
+    def __init__(self, initial_conditions="sinusoidal"):
+        self._bathymetry = self._bathymetries[initial_conditions]
+
+    def _state(self, variable):
+        return f"""
+    {variable}.hv = 0.0;
+    {variable}.b  = {self._bathymetry};
+    {variable}.h  = 2 - {variable}.b;
+"""
 
     def initial_conditions(self):
-        return self._initial_conditions("Q")[self._scenario]
+        return self._state("Q")
 
     def analytical_solution(self):
-        return self._initial_conditions("solution")[self._scenario]
+        return self._state("solution")

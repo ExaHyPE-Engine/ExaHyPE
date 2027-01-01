@@ -5,6 +5,7 @@ Checks: >
   clang-analyzer-*,
   bugprone-*,
   concurrency-*,
+  cppcoreguidelines-special-member-functions,
   misc-*,
   modernize-*,
   mpi-*,
@@ -44,7 +45,6 @@ Checks: >
   -readability-function-size,
   -readability-identifier-length,
   -readability-magic-numbers,
-  -readability-make-member-function-const,
   -readability-math-missing-parentheses,
   -readability-redundant-member-init,
   -readability-suspicious-call-argument

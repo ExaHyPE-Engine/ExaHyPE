@@ -57,19 +57,16 @@ namespace {
 
   constexpr double PositiveInfinity = std::numeric_limits<double>::infinity();
 
-  /**
-   * The sampling table that maps every node onto itself.
-   */
   constexpr std::array<double, Layout::NodesPerAxis * Layout::NodesPerAxis> IdentityTable{1.0, 0.0, 0.0, 1.0};
 
-  /**
-   * A sampling table whose every sample is a weighted average of the nodes along an axis.
-   */
   constexpr std::array<double, Layout::NodesPerAxis * Layout::SubcellsPerAxis>
     AveragingTable{0.25, 0.5, 0.75, 0.75, 0.5, 0.25};
 
+  constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
+  constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(1.0);
+
   std::vector<double> getConstantNodes(const double unknown, const double auxiliary) {
-    std::vector<double> nodes(Layout::ValuesPerCell);
+    std::vector<double> nodes(Layout::StateValuesPerCell);
     for (int node = 0; node < Layout::NodesPerCell; node++) {
       nodes[static_cast<std::size_t>(node) * Layout::NumberOfData]     = unknown;
       nodes[static_cast<std::size_t>(node) * Layout::NumberOfData + 1] = auxiliary;
@@ -86,17 +83,13 @@ namespace {
     return subgrid;
   }
 
-  /**
-   * Returns the nodes of one cell whose first value rises linearly along the first axis from valueAtLowerFace at
-   * the lower face to valueAtUpperFace at the upper face. The auxiliary variable of every node is zero.
-   */
   std::vector<double> getLinearNodes(
     const std::vector<double>& quadraturePoints,
     const double               valueAtLowerFace,
     const double               valueAtUpperFace
   ) {
     ASSERTION(quadraturePoints.size() == static_cast<std::size_t>(Layout::NodesPerAxis), quadraturePoints.size());
-    std::vector<double> nodes(Layout::ValuesPerCell, 0.0);
+    std::vector<double> nodes(Layout::StateValuesPerCell, 0.0);
     peano4::dForEach(Layout::NodesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& node) {
       const auto index = static_cast<std::size_t>(peano4::dLinearised(node, Layout::NodesPerAxis));
       nodes[index * Layout::NumberOfData] =
@@ -114,10 +107,6 @@ namespace {
     return addresses;
   }
 
-  /**
-   * The status of one cell with the face halves that judgeCandidateInTeam() and spreadStatus() read
-   * and write.
-   */
   struct CellStatus final {
     CellStatus()                                   = default;
     CellStatus(const CellStatus& other)            = delete;
@@ -134,9 +123,6 @@ namespace {
     std::array<const int*, peano4::FacesPerCell> neighbourStatusHalves{getAddressesOf<const int>(neighbourHalves)};
   };
 
-  /**
-   * Returns extrema widened by other.
-   */
   Extrema getWidenedExtrema(const Extrema& extrema, const Extrema& other) {
     Extrema widened = extrema;
     Judge::widenExtrema(widened.data(), other.data());
@@ -169,13 +155,14 @@ namespace {
       const tarch::accelerator::TeamHandle   team,
       exahype2::dg::MaxEigenvalueStatistics& accumulator
     ) const {
-      const int     first        = batch * cellsPerBatch;
-      const int     cellsOfBatch = numberOfCells - first < cellsPerBatch ? numberOfCells - first : cellsPerBatch;
-      double* const chunk        = scratch + static_cast<std::ptrdiff_t>(batch) * scratchValuesPerTeam;
-      COMPILE_IF_ON_DEVICE(admitBatchWithThreadsOfTeam(team, first, cellsOfBatch, chunk);)
+      const int firstCell = batch * cellsPerBatch;
+      const int numberOfCellsOfBatch =
+        numberOfCells - firstCell < cellsPerBatch ? numberOfCells - firstCell : cellsPerBatch;
+      double* const chunk = scratch + static_cast<std::ptrdiff_t>(batch) * scratchValuesPerTeam;
+      COMPILE_IF_ON_DEVICE(admitBatchWithThreadsOfTeam(team, firstCell, numberOfCellsOfBatch, chunk);)
       exahype2::dg::MaxEigenvalueStatistics statistics;
-      for (int cellOfBatch = 0; cellOfBatch < cellsOfBatch; cellOfBatch++) {
-        const int cell = first + cellOfBatch;
+      for (int cellOfBatch = 0; cellOfBatch < numberOfCellsOfBatch; cellOfBatch++) {
+        const int cell = firstCell + cellOfBatch;
         int*      ownStatusHalves[peano4::FacesPerCell];
         for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
           ownStatusHalves[faceNumber] =
@@ -190,7 +177,7 @@ namespace {
             team,
             statuses + static_cast<std::ptrdiff_t>(cell) * exahype2::dg::limiting::NumberOfStatusEntries,
             ownStatusHalves,
-            candidates + static_cast<std::ptrdiff_t>(cell) * DetectorType::Scheme::ValuesPerCell,
+            candidates + static_cast<std::ptrdiff_t>(cell) * DetectorType::Scheme::StateValuesPerCell,
             cellOfBatch,
             referenceExtrema + static_cast<std::ptrdiff_t>(cell) * Layout::ExtremaPerCell,
             nodesToLobatto,
@@ -219,32 +206,28 @@ namespace {
     }
 
   private:
-    /**
-     * Projects the candidates of the cellsOfBatch cells from first onto their subcells in chunk.
-     * Thread i of team then admits cell i of the batch.
-     */
     template <typename StoragePrecision>
     INLINE_METHOD GPU_CALLABLE_METHOD void admitBatchWithThreadsOfTeam(
       const tarch::accelerator::TeamHandle team,
-      const int                            first,
-      const int                            cellsOfBatch,
+      const int                            firstCell,
+      const int                            numberOfCellsOfBatch,
       StoragePrecision* const              chunk
     ) const {
-      for (int cellOfBatch = 0; cellOfBatch < cellsOfBatch; cellOfBatch++) {
+      for (int cellOfBatch = 0; cellOfBatch < numberOfCellsOfBatch; cellOfBatch++) {
         DetectorType::projectCandidateOfBatchInTeam(
           team,
-          candidates + static_cast<std::ptrdiff_t>(first + cellOfBatch) * DetectorType::Scheme::ValuesPerCell,
+          candidates + static_cast<std::ptrdiff_t>(firstCell + cellOfBatch) * DetectorType::Scheme::StateValuesPerCell,
           nodesToSubcells,
           cellOfBatch,
           chunk
         );
       }
       const int cellOfBatch = tarch::accelerator::getThreadOfTeam(team);
-      if (cellOfBatch < cellsOfBatch) {
-        const int cell = first + cellOfBatch;
+      if (cellOfBatch < numberOfCellsOfBatch) {
+        const int cell = firstCell + cellOfBatch;
         DetectorType::admitCandidateOfBatch(
           team,
-          candidates + static_cast<std::ptrdiff_t>(cell) * DetectorType::Scheme::ValuesPerCell,
+          candidates + static_cast<std::ptrdiff_t>(cell) * DetectorType::Scheme::StateValuesPerCell,
           cellOfBatch,
           Coordinates(cellCentres + cell * DIMENSIONS),
           Coordinates(cellSizes + cell * DIMENSIONS),
@@ -268,7 +251,7 @@ namespace {
       Judge::reduceExtremaInTeam(
         team,
         extrema + static_cast<std::ptrdiff_t>(cell) * Layout::ExtremaPerCell,
-        nodes + static_cast<std::ptrdiff_t>(cell) * Layout::ValuesPerCell,
+        nodes + static_cast<std::ptrdiff_t>(cell) * Layout::StateValuesPerCell,
         nodesToLobatto,
         nodesToSubcells,
         scratch + static_cast<std::ptrdiff_t>(cell) * scratchValuesPerTeam,
@@ -308,18 +291,11 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Returns a launch of teams teams with the team size and the team scratch of Judge.
-   */
-  tarch::accelerator::TeamRange getTeams(const int teams) {
-    return tarch::accelerator::TeamRange(teams, Judge::getTeamThreads(), Judge::getTeamScratchBytes());
+  tarch::accelerator::TeamRange getTeams(const int numberOfTeams) {
+    return tarch::accelerator::TeamRange(numberOfTeams, Judge::getThreadsPerTeam(), Judge::getTeamScratchBytes());
   }
 
-  /**
-   * Returns the number of values in the scratch chunk of one team of a launch of getTeams() that
-   * reduces extrema.
-   */
-  int getExtremaScratchValuesPerTeam() { return Judge::getExtremaScratchValuesPerTeam(Judge::getTeamThreads()); }
+  int getExtremaScratchValuesPerTeam() { return Judge::getExtremaScratchValuesPerTeam(Judge::getThreadsPerTeam()); }
 
   template <typename DetectorType>
   exahype2::dg::MaxEigenvalueStatistics judgeInTeamsOnDevice(
@@ -336,23 +312,34 @@ namespace {
     const int                  threadsPerTeam,
     const double               relaxationParameter
   ) {
-    const auto cells = candidates.size() / Layout::ValuesPerCell;
-    ASSERTION(candidates.size() == cells * Layout::ValuesPerCell, candidates.size());
-    ASSERTION(statuses.size() == cells * exahype2::dg::limiting::NumberOfStatusEntries, statuses.size(), cells);
-    ASSERTION(faceStatuses.size() == cells * peano4::FacesPerCell, faceStatuses.size(), cells);
-    ASSERTION(referenceExtrema.size() == cells * Layout::ExtremaPerCell, referenceExtrema.size(), cells);
-    ASSERTION(candidateExtrema.size() == cells * Layout::ExtremaPerCell, candidateExtrema.size(), cells);
-    ASSERTION(cellCentres.size() == cells * DIMENSIONS, cellCentres.size(), cells);
-    ASSERTION(cellSizes.size() == cells * DIMENSIONS, cellSizes.size(), cells);
-    ASSERTION(nodesToSubcells.size() == Projections::ProjectionEntries, nodesToSubcells.size());
+    const auto numberOfCells = candidates.size() / Layout::StateValuesPerCell;
+    ASSERTION(candidates.size() == numberOfCells * Layout::StateValuesPerCell, candidates.size());
+    ASSERTION(
+      statuses.size() == numberOfCells * exahype2::dg::limiting::NumberOfStatusEntries,
+      statuses.size(),
+      numberOfCells
+    );
+    ASSERTION(faceStatuses.size() == numberOfCells * peano4::FacesPerCell, faceStatuses.size(), numberOfCells);
+    ASSERTION(
+      referenceExtrema.size() == numberOfCells * Layout::ExtremaPerCell,
+      referenceExtrema.size(),
+      numberOfCells
+    );
+    ASSERTION(
+      candidateExtrema.size() == numberOfCells * Layout::ExtremaPerCell,
+      candidateExtrema.size(),
+      numberOfCells
+    );
+    ASSERTION(cellCentres.size() == numberOfCells * DIMENSIONS, cellCentres.size(), numberOfCells);
+    ASSERTION(cellSizes.size() == numberOfCells * DIMENSIONS, cellSizes.size(), numberOfCells);
+    ASSERTION(nodesToSubcells.size() == Projections::EntriesPerSubcellTable, nodesToSubcells.size());
     ASSERTION(cellsPerBatch > 0, cellsPerBatch);
     ASSERTION(threadsPerTeam > 0, threadsPerTeam);
-    const int numberOfCells = static_cast<int>(cells);
-    const int batches       = (numberOfCells + cellsPerBatch - 1) / cellsPerBatch;
+    const int numberOfBatches = (static_cast<int>(numberOfCells) + cellsPerBatch - 1) / cellsPerBatch;
     const int scratchValuesPerTeam =
-      DetectorType::getScratchValuesPerTeam(tarch::accelerator::getTeamThreads(threadsPerTeam));
+      DetectorType::getScratchValuesPerTeam(tarch::accelerator::getThreadsPerTeam(threadsPerTeam));
     tarch::accelerator::Buffer<double> deviceScratch(
-      static_cast<std::size_t>(batches) * scratchValuesPerTeam,
+      static_cast<std::size_t>(numberOfBatches) * scratchValuesPerTeam,
       tarch::MemoryLocation::Device
     );
     const exahype2::dg::unittests::DeviceBuffer<int>    deviceStatuses(statuses);
@@ -368,7 +355,7 @@ namespace {
 
     exahype2::dg::MaxEigenvalueStatistics statistics;
     tarch::accelerator::parallelReduce(
-      tarch::accelerator::TeamRange(batches, threadsPerTeam, DetectorType::getTeamScratchBytes()),
+      tarch::accelerator::TeamRange(numberOfBatches, threadsPerTeam, DetectorType::getTeamScratchBytes()),
       JudgeBatchInTeam<DetectorType>{
         deviceStatuses.getData(),
         deviceFaceStatuses.getData(),
@@ -382,7 +369,7 @@ namespace {
         deviceQuadraturePoints.getData(),
         deviceCellCentres.getData(),
         deviceCellSizes.getData(),
-        numberOfCells,
+        static_cast<int>(numberOfCells),
         cellsPerBatch,
         relaxationParameter
       },
@@ -401,8 +388,7 @@ namespace {
     const std::vector<double>&                   nodesToSubcells,
     const std::vector<double>&                   candidate,
     const double* const                          referenceExtrema,
-    const tarch::la::Vector<DIMENSIONS, double>& centre,
-    const tarch::la::Vector<DIMENSIONS, double>& width,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     const double                                 relaxationParameter,
     CellStatus&                                  cell
   ) {
@@ -413,8 +399,8 @@ namespace {
     std::vector<double> cellCentres(DIMENSIONS);
     std::vector<double> cellSizes(DIMENSIONS);
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      cellCentres[static_cast<std::size_t>(axis)] = centre(axis);
-      cellSizes[static_cast<std::size_t>(axis)]   = width(axis);
+      cellCentres[static_cast<std::size_t>(axis)] = CellCentre(axis);
+      cellSizes[static_cast<std::size_t>(axis)]   = cellSize(axis);
     }
     const auto statistics = judgeInTeamsOnDevice<DetectorType>(
       tables,
@@ -427,7 +413,7 @@ namespace {
       std::vector<double>(referenceExtrema, referenceExtrema + Layout::ExtremaPerCell),
       candidateExtrema,
       1,
-      DetectorType::getTeamThreads(),
+      DetectorType::getThreadsPerTeam(),
       relaxationParameter
     );
     std::copy(statuses.begin(), statuses.end(), std::begin(cell.status));
@@ -442,18 +428,18 @@ namespace {
     const double* const        nodesToSubcells,
     const int                  threadsPerTeam
   ) {
-    ASSERTION(nodes.size() % Layout::ValuesPerCell == 0, nodes.size());
+    ASSERTION(nodes.size() % Layout::StateValuesPerCell == 0, nodes.size());
     ASSERTION(nodesToLobatto != nullptr);
     ASSERTION(nodesToSubcells != nullptr);
     ASSERTION(threadsPerTeam > 0, threadsPerTeam);
-    const auto cells = nodes.size() / Layout::ValuesPerCell;
+    const auto numberOfCells = nodes.size() / Layout::StateValuesPerCell;
     const int  scratchValuesPerTeam =
-      Judge::getExtremaScratchValuesPerTeam(tarch::accelerator::getTeamThreads(threadsPerTeam));
-    const std::vector<double>          lobattoTable(nodesToLobatto, nodesToLobatto + Projections::LobattoEntries);
-    const std::vector<double>          subcellTable(nodesToSubcells, nodesToSubcells + Projections::ProjectionEntries);
-    std::vector<double>                extrema(cells * Layout::ExtremaPerCell, 0.0);
+      Judge::getExtremaScratchValuesPerTeam(tarch::accelerator::getThreadsPerTeam(threadsPerTeam));
+    const std::vector<double> lobattoTable(nodesToLobatto, nodesToLobatto + Projections::EntriesPerLobattoTable);
+    const std::vector<double> subcellTable(nodesToSubcells, nodesToSubcells + Projections::EntriesPerSubcellTable);
+    std::vector<double>       extrema(numberOfCells * Layout::ExtremaPerCell, 0.0);
     tarch::accelerator::Buffer<double> deviceScratch(
-      cells * static_cast<std::size_t>(scratchValuesPerTeam),
+      numberOfCells * static_cast<std::size_t>(scratchValuesPerTeam),
       tarch::MemoryLocation::Device
     );
     const exahype2::dg::unittests::DeviceBuffer<double> deviceNodes(nodes);
@@ -461,7 +447,7 @@ namespace {
     const exahype2::dg::unittests::DeviceBuffer<double> deviceNodesToLobatto(lobattoTable);
     const exahype2::dg::unittests::DeviceBuffer<double> deviceNodesToSubcells(subcellTable);
     tarch::accelerator::parallelFor(
-      tarch::accelerator::TeamRange(static_cast<int>(cells), threadsPerTeam, 0),
+      tarch::accelerator::TeamRange(static_cast<int>(numberOfCells), threadsPerTeam, 0),
       ReduceExtremaInTeam{
         deviceNodes.getData(),
         deviceExtrema.getData(),
@@ -485,11 +471,11 @@ namespace {
     const int                  threadsPerTeam
   ) {
     ASSERTION(status.size() == static_cast<std::size_t>(exahype2::dg::limiting::NumberOfStatusEntries), status.size());
-    ASSERTION(nodes.size() == static_cast<std::size_t>(Layout::ValuesPerCell), nodes.size());
+    ASSERTION(nodes.size() == static_cast<std::size_t>(Layout::StateValuesPerCell), nodes.size());
     ASSERTION(threadsPerTeam > 0, threadsPerTeam);
     const std::vector<double> extrema(sampledExtrema.begin(), sampledExtrema.end());
     const int                 scratchValuesPerTeam =
-      Judge::getExtremaScratchValuesPerTeam(tarch::accelerator::getTeamThreads(threadsPerTeam));
+      Judge::getExtremaScratchValuesPerTeam(tarch::accelerator::getThreadsPerTeam(threadsPerTeam));
     tarch::accelerator::Buffer<double> deviceScratch(
       static_cast<std::size_t>(scratchValuesPerTeam),
       tarch::MemoryLocation::Device
@@ -517,9 +503,6 @@ namespace {
     return opened;
   }
 
-  /**
-   * Opens the initial status of a cell with nodes over subcells and returns whether the cell marks itself troubled.
-   */
   bool isMarkedTroubledWhenOpened(
     const Projections&         tables,
     const std::vector<double>& nodes,
@@ -527,7 +510,7 @@ namespace {
     const double               relaxationParameter,
     const double               differencesScaling
   ) {
-    ASSERTION(nodes.size() == static_cast<std::size_t>(Layout::ValuesPerCell), nodes.size());
+    ASSERTION(nodes.size() == static_cast<std::size_t>(Layout::StateValuesPerCell), nodes.size());
     ASSERTION(subcells.size() == static_cast<std::size_t>(Layout::SubcellValuesPerCell), subcells.size());
     Extrema sampledExtrema{};
     Judge::reduceSampledExtrema(sampledExtrema.data(), subcells.data(), RuntimeParameters{});
@@ -538,15 +521,11 @@ namespace {
       sampledExtrema,
       relaxationParameter,
       differencesScaling,
-      Judge::getTeamThreads()
+      Judge::getThreadsPerTeam()
     );
     return status[WasTroubledIndex] != 0;
   }
 
-  /**
-   * Judges the candidate of a regular cell of unit size at the centre one half with Detector and returns the status of
-   * the cell.
-   */
   template <typename Detector>
   int getStatusOfJudgedCandidate(
     const Projections&         tables,
@@ -556,17 +535,14 @@ namespace {
     const double               relaxationParameter
   ) {
     ASSERTION(nodesToSubcells != nullptr);
-    ASSERTION(candidate.size() == static_cast<std::size_t>(Layout::ValuesPerCell), candidate.size());
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
-    CellStatus                                  cell;
+    ASSERTION(candidate.size() == static_cast<std::size_t>(Layout::StateValuesPerCell), candidate.size());
+    CellStatus cell;
     static_cast<void>(judgeCellOnDevice<Detector>(
       tables,
-      std::vector<double>(nodesToSubcells, nodesToSubcells + Projections::ProjectionEntries),
+      std::vector<double>(nodesToSubcells, nodesToSubcells + Projections::EntriesPerSubcellTable),
       candidate,
       referenceExtrema.data(),
-      centre,
-      width,
+      CellSize,
       relaxationParameter,
       cell
     ));
@@ -594,14 +570,11 @@ namespace {
     return referenceExtrema;
   }
 
-  /**
-   * JudgeTest stores the candidates, the marks and the reference extrema of a chain of cells.
-   */
   struct JudgeTest final {
     const exahype2::dg::limiting::unittests::SubcellProjections tables{};
     const exahype2::dg::unittests::CellChain                    geometry{};
     const std::vector<double>                                   candidates = exahype2::dg::unittests::getRamp(
-      static_cast<std::size_t>(Setup::NumberOfCells) * Layout::ValuesPerCell,
+      static_cast<std::size_t>(Setup::NumberOfCells) * Layout::StateValuesPerCell,
       1.0,
       0.01
     );
@@ -614,25 +587,25 @@ namespace {
 
 UNIT_TEST("Widening extrema commutes, returns one canonical NaN and ranks negative zero below positive zero") {
   GIVEN("Empty extrema and extrema of four, minus two, both zeros and a quiet NaN with a noncanonical payload") {
-    constexpr double        FiniteValue         = 4.0;
-    constexpr double        SmallerFiniteValue  = -2.0;
-    constexpr std::uint64_t NoncanonicalNaNBits = 0x7FF8000000000042ULL;
-    constexpr auto          NoncanonicalNaN     = std::bit_cast<double>(NoncanonicalNaNBits);
-    constexpr auto          CanonicalNaNBits = std::bit_cast<std::uint64_t>(std::numeric_limits<double>::quiet_NaN());
-    const Extrema           finiteExtrema{FiniteValue, FiniteValue};
-    const Extrema           smallerExtrema{SmallerFiniteValue, SmallerFiniteValue};
-    const Extrema           positiveZeroExtrema{0.0, 0.0};
-    const Extrema           negativeZeroExtrema{-0.0, -0.0};
-    const Extrema           noncanonicalNaNExtrema{NoncanonicalNaN, NoncanonicalNaN};
-    const Extrema           emptyExtrema{PositiveInfinity, -PositiveInfinity};
+    constexpr double         FiniteValue         = 4.0;
+    constexpr double         SmallerFiniteValue  = -2.0;
+    constexpr std::uint64_t  NoncanonicalNaNBits = 0x7FF8000000000042ULL;
+    constexpr auto           NoncanonicalNaN     = std::bit_cast<double>(NoncanonicalNaNBits);
+    constexpr auto           CanonicalNaNBits = std::bit_cast<std::uint64_t>(std::numeric_limits<double>::quiet_NaN());
+    static constexpr Extrema FiniteExtrema{FiniteValue, FiniteValue};
+    static constexpr Extrema SmallerExtrema{SmallerFiniteValue, SmallerFiniteValue};
+    static constexpr Extrema PositiveZeroExtrema{0.0, 0.0};
+    static constexpr Extrema NegativeZeroExtrema{-0.0, -0.0};
+    static constexpr Extrema NoncanonicalNaNExtrema{NoncanonicalNaN, NoncanonicalNaN};
+    static constexpr Extrema EmptyExtrema{PositiveInfinity, -PositiveInfinity};
 
     WHEN("Extrema of the finite values and the empty extrema widen by each other") {
-      const Extrema downwards = getWidenedExtrema(finiteExtrema, smallerExtrema);
-      const Extrema upwards   = getWidenedExtrema(smallerExtrema, finiteExtrema);
-      const Extrema fromEmpty = getWidenedExtrema(emptyExtrema, finiteExtrema);
-      const Extrema byEmpty   = getWidenedExtrema(finiteExtrema, emptyExtrema);
-      const Extrema equal     = getWidenedExtrema(finiteExtrema, finiteExtrema);
-      const Extrema empty     = getWidenedExtrema(emptyExtrema, emptyExtrema);
+      const Extrema downwards = getWidenedExtrema(FiniteExtrema, SmallerExtrema);
+      const Extrema upwards   = getWidenedExtrema(SmallerExtrema, FiniteExtrema);
+      const Extrema fromEmpty = getWidenedExtrema(EmptyExtrema, FiniteExtrema);
+      const Extrema byEmpty   = getWidenedExtrema(FiniteExtrema, EmptyExtrema);
+      const Extrema equal     = getWidenedExtrema(FiniteExtrema, FiniteExtrema);
+      const Extrema empty     = getWidenedExtrema(EmptyExtrema, EmptyExtrema);
 
       THEN("Either order gives the smaller minimum and the larger maximum and empty extrema stay infinite") {
         VALIDATE_NUMERICAL_EQUALS(downwards[0], SmallerFiniteValue);
@@ -653,8 +626,8 @@ UNIT_TEST("Widening extrema commutes, returns one canonical NaN and ranks negati
     }
 
     WHEN("The NaN extrema widen by finite extrema, the finite extrema by the NaN extrema and the result once more") {
-      const Extrema fromNaN      = getWidenedExtrema(noncanonicalNaNExtrema, finiteExtrema);
-      const Extrema byNaN        = getWidenedExtrema(finiteExtrema, noncanonicalNaNExtrema);
+      const Extrema fromNaN      = getWidenedExtrema(NoncanonicalNaNExtrema, FiniteExtrema);
+      const Extrema byNaN        = getWidenedExtrema(FiniteExtrema, NoncanonicalNaNExtrema);
       const Extrema fromNaNAgain = getWidenedExtrema(fromNaN, {SmallerFiniteValue, FiniteValue});
 
       THEN("Every merge returns the canonical quiet NaN") {
@@ -668,14 +641,13 @@ UNIT_TEST("Widening extrema commutes, returns one canonical NaN and ranks negati
     }
 
     WHEN("Extrema of the zeros widen by extrema of the zeros") {
-      const Extrema positiveByNegative = getWidenedExtrema(positiveZeroExtrema, negativeZeroExtrema);
-      const Extrema negativeByPositive = getWidenedExtrema(negativeZeroExtrema, positiveZeroExtrema);
-      const Extrema positiveByPositive = getWidenedExtrema(positiveZeroExtrema, positiveZeroExtrema);
-      const Extrema negativeByNegative = getWidenedExtrema(negativeZeroExtrema, negativeZeroExtrema);
+      const Extrema positiveByNegative = getWidenedExtrema(PositiveZeroExtrema, NegativeZeroExtrema);
+      const Extrema negativeByPositive = getWidenedExtrema(NegativeZeroExtrema, PositiveZeroExtrema);
+      const Extrema positiveByPositive = getWidenedExtrema(PositiveZeroExtrema, PositiveZeroExtrema);
+      const Extrema negativeByNegative = getWidenedExtrema(NegativeZeroExtrema, NegativeZeroExtrema);
 
       THEN(
-        "Zeros of either sign give negative zero as the minimum and positive zero as the maximum and equal zeros "
-        "keep their sign"
+        "Zeros of either sign give negative zero as the minimum and positive zero as the maximum and equal zeros keep their sign"
       ) {
         VALIDATE(std::signbit(positiveByNegative[0]));
         VALIDATE(std::signbit(negativeByPositive[0]));
@@ -739,16 +711,16 @@ UNIT_TEST("The maximum principle accepts only an interpolant inside the relaxed 
   }
 
   GIVEN("A candidate from 0.4 to 0.6 along the first axis and empty reference extrema") {
+    static constexpr Extrema  EmptyReferenceExtrema{PositiveInfinity, -PositiveInfinity};
     const Projections         tables;
     const std::vector<double> candidate = getLinearNodes(tables.quadraturePoints, 0.4, 0.6);
-    const Extrema             emptyReferenceExtrema{PositiveInfinity, -PositiveInfinity};
 
     WHEN("The detector judges the candidate") {
       const int status = getStatusOfJudgedCandidate<Judge>(
         tables,
         tables.nodesToSubcells.data(),
         candidate,
-        emptyReferenceExtrema,
+        EmptyReferenceExtrema,
         NoRelaxation
       );
 
@@ -759,10 +731,10 @@ UNIT_TEST("The maximum principle accepts only an interpolant inside the relaxed 
 
 UNIT_TEST("The maximum principle ignores the last bit of an extremum and tells apart a relative difference of 1e-11") {
   GIVEN("The value 0.6427813001938251, the next larger floating-point number and the value times one plus 1e-11") {
-    const Projections tables;
     constexpr double  Value                 = 0.6427813001938251;
+    constexpr double  RelativelyLargerValue = Value * (1.0 + 1.0e-11);
     const double      nextLargerValue       = std::nextafter(Value, 1.0);
-    const double      relativelyLargerValue = Value * (1.0 + 1.0e-11);
+    const Projections tables;
 
     WHEN("Constant nodes of a larger value open their statuses over constant subcells of the value, once negated") {
       const bool nextLargerIsMarked = isMarkedTroubledWhenOpened(
@@ -781,7 +753,7 @@ UNIT_TEST("The maximum principle ignores the last bit of an extremum and tells a
       );
       const bool relativelyLargerIsMarked = isMarkedTroubledWhenOpened(
         tables,
-        getConstantNodes(relativelyLargerValue, 0.0),
+        getConstantNodes(RelativelyLargerValue, 0.0),
         getConstantSubgrid(Value, 0.0),
         NoRelaxation,
         NoScaling
@@ -818,7 +790,7 @@ UNIT_TEST("The extrema of a cell take the observable of every node and ignore th
 
     WHEN("A team reduces the extrema of the nodes with the identity and the averaging table") {
       const std::vector<double> extrema =
-        reduceExtremaOnDevice(nodes, IdentityTable.data(), AveragingTable.data(), Judge::getTeamThreads());
+        reduceExtremaOnDevice(nodes, IdentityTable.data(), AveragingTable.data(), Judge::getThreadsPerTeam());
 
       THEN("The minimum is zero and the maximum three") {
         VALIDATE_NUMERICAL_EQUALS(extrema[0], 0.0);
@@ -830,7 +802,7 @@ UNIT_TEST("The extrema of a cell take the observable of every node and ignore th
 
 UNIT_TEST("The samples of the identity table reproduce the extrema of the nodes and averages keep a constant") {
   GIVEN("Nodes whose observables rise from minus two by one per node and constant nodes of seven") {
-    std::vector<double> ramp(Layout::ValuesPerCell, 0.0);
+    std::vector<double> ramp(Layout::StateValuesPerCell, 0.0);
     for (int node = 0; node < Layout::NodesPerCell; node++) {
       ramp[static_cast<std::size_t>(node) * Layout::NumberOfData] = -2.0 + node;
     }
@@ -839,9 +811,9 @@ UNIT_TEST("The samples of the identity table reproduce the extrema of the nodes 
 
     WHEN("A team reduces the extrema of both with the identity and the averaging table") {
       const std::vector<double> rampExtrema =
-        reduceExtremaOnDevice(ramp, IdentityTable.data(), AveragingTable.data(), Judge::getTeamThreads());
+        reduceExtremaOnDevice(ramp, IdentityTable.data(), AveragingTable.data(), Judge::getThreadsPerTeam());
       const std::vector<double> constantExtrema =
-        reduceExtremaOnDevice(constantNodes, IdentityTable.data(), AveragingTable.data(), Judge::getTeamThreads());
+        reduceExtremaOnDevice(constantNodes, IdentityTable.data(), AveragingTable.data(), Judge::getThreadsPerTeam());
 
       THEN("The ramp spans minus two to its last node and the constant nodes give the constant twice") {
         VALIDATE_NUMERICAL_EQUALS(rampExtrema[0], -2.0);
@@ -863,7 +835,7 @@ UNIT_TEST("The extrema of a profile linear along the first axis lie at the Lobat
         nodes,
         tables.nodesToLobatto.data(),
         tables.nodesToSubcells.data(),
-        Judge::getTeamThreads()
+        Judge::getThreadsPerTeam()
       );
 
       THEN("The minimum is one and the maximum three") {
@@ -876,46 +848,46 @@ UNIT_TEST("The extrema of a profile linear along the first axis lie at the Lobat
 
 UNIT_TEST("The relaxation term of the solver replaces the specified relaxation of the maximum principle") {
   GIVEN("The reference extrema one and ten, the specified relaxation one quarter and the excess 1e-10") {
-    const Projections tables;
-    constexpr double  ReferenceMinimum    = 1.0;
-    constexpr double  SpecifiedRelaxation = 0.25;
-    constexpr double  Excess              = 1.0e-10;
-    const Extrema     referenceExtrema{ReferenceMinimum, 10.0};
+    constexpr double         ReferenceMinimum    = 1.0;
+    constexpr double         SpecifiedRelaxation = 0.25;
+    constexpr double         Excess              = 1.0e-10;
+    static constexpr Extrema ReferenceExtrema{ReferenceMinimum, 10.0};
+    const Projections        tables;
 
     WHEN("The detectors without and with the relaxation term judge positive candidates that rise to nine") {
       const int statusAtTheRelaxation = getStatusOfJudgedCandidate<Judge>(
         tables,
         tables.nodesToSubcells.data(),
         getLinearNodes(tables.quadraturePoints, ReferenceMinimum - SpecifiedRelaxation, 9.0),
-        referenceExtrema,
+        ReferenceExtrema,
         SpecifiedRelaxation
       );
       const int statusBeyondTheRelaxation = getStatusOfJudgedCandidate<Judge>(
         tables,
         tables.nodesToSubcells.data(),
         getLinearNodes(tables.quadraturePoints, ReferenceMinimum - SpecifiedRelaxation - Excess, 9.0),
-        referenceExtrema,
+        ReferenceExtrema,
         SpecifiedRelaxation
       );
       const int statusAtTwiceTheRelaxation = getStatusOfJudgedCandidate<Judge>(
         tables,
         tables.nodesToSubcells.data(),
         getLinearNodes(tables.quadraturePoints, ReferenceMinimum - 2.0 * SpecifiedRelaxation, 9.0),
-        referenceExtrema,
+        ReferenceExtrema,
         SpecifiedRelaxation
       );
       const int relaxedStatusAtTwiceTheRelaxation = getStatusOfJudgedCandidate<RelaxedJudge>(
         tables,
         tables.nodesToSubcells.data(),
         getLinearNodes(tables.quadraturePoints, ReferenceMinimum - 2.0 * SpecifiedRelaxation, 9.0),
-        referenceExtrema,
+        ReferenceExtrema,
         SpecifiedRelaxation
       );
       const int relaxedStatusBeyondTwiceTheRelaxation = getStatusOfJudgedCandidate<RelaxedJudge>(
         tables,
         tables.nodesToSubcells.data(),
         getLinearNodes(tables.quadraturePoints, ReferenceMinimum - 2.0 * SpecifiedRelaxation - Excess, 9.0),
-        referenceExtrema,
+        ReferenceExtrema,
         SpecifiedRelaxation
       );
 
@@ -932,8 +904,8 @@ UNIT_TEST("The relaxation term of the solver replaces the specified relaxation o
 
 UNIT_TEST("The detector accepts a candidate inside the reference extrema") {
   GIVEN("The reference extrema zero and ten and a candidate that rises linearly from one to nine") {
+    static constexpr Extrema  ReferenceExtrema{0.0, 10.0};
     const Projections         tables;
-    const Extrema             referenceExtrema{0.0, 10.0};
     const std::vector<double> candidate = getLinearNodes(tables.quadraturePoints, 1.0, 9.0);
 
     WHEN("The detector judges the candidate") {
@@ -941,7 +913,7 @@ UNIT_TEST("The detector accepts a candidate inside the reference extrema") {
         tables,
         tables.nodesToSubcells.data(),
         candidate,
-        referenceExtrema,
+        ReferenceExtrema,
         NoRelaxation
       );
 
@@ -952,8 +924,8 @@ UNIT_TEST("The detector accepts a candidate inside the reference extrema") {
 
 UNIT_TEST("The detector rejects a candidate below the reference minimum") {
   GIVEN("The reference extrema zero and ten and a candidate that rises linearly from minus one half to eight") {
+    static constexpr Extrema  ReferenceExtrema{0.0, 10.0};
     const Projections         tables;
-    const Extrema             referenceExtrema{0.0, 10.0};
     const std::vector<double> candidate = getLinearNodes(tables.quadraturePoints, -0.5, 8.0);
 
     WHEN("The detector judges the candidate") {
@@ -961,7 +933,7 @@ UNIT_TEST("The detector rejects a candidate below the reference minimum") {
         tables,
         tables.nodesToSubcells.data(),
         candidate,
-        referenceExtrema,
+        ReferenceExtrema,
         NoRelaxation
       );
 
@@ -972,11 +944,10 @@ UNIT_TEST("The detector rejects a candidate below the reference minimum") {
 
 UNIT_TEST("A candidate is admissible when its nodes and its subcells pass the admissibility term of the solver") {
   GIVEN(
-    "The reference extrema minus five and ten, a constant candidate of one, a candidate with positive nodes whose "
-    "last subcells turn negative and a candidate of ones whose first node is zero"
+    "The reference extrema minus five and ten, a constant candidate of one, a candidate with positive nodes whose last subcells turn negative and a candidate of ones whose first node is zero"
   ) {
+    static constexpr Extrema  ReferenceExtrema{-5.0, 10.0};
     const Projections         tables;
-    const Extrema             referenceExtrema{-5.0, 10.0};
     const std::vector<double> positive             = getConstantNodes(1.0, 1.0);
     const std::vector<double> negativeLastSubcells = getLinearNodes(tables.quadraturePoints, 8.0, -2.0);
     std::vector<double>       zeroFirstNode        = getConstantNodes(1.0, 1.0);
@@ -987,18 +958,18 @@ UNIT_TEST("A candidate is admissible when its nodes and its subcells pass the ad
         tables,
         tables.nodesToSubcells.data(),
         positive,
-        referenceExtrema,
+        ReferenceExtrema,
         NoRelaxation
       );
       const int negativeLastSubcellsStatus = getStatusOfJudgedCandidate<Judge>(
         tables,
         tables.nodesToSubcells.data(),
         negativeLastSubcells,
-        referenceExtrema,
+        ReferenceExtrema,
         NoRelaxation
       );
       const int zeroFirstNodeStatus =
-        getStatusOfJudgedCandidate<Judge>(tables, AveragingTable.data(), zeroFirstNode, referenceExtrema, NoRelaxation);
+        getStatusOfJudgedCandidate<Judge>(tables, AveragingTable.data(), zeroFirstNode, ReferenceExtrema, NoRelaxation);
 
       THEN("Only the constant candidate keeps its cell regular") {
         VALIDATE_EQUALS(positiveStatus, Regular);
@@ -1011,11 +982,10 @@ UNIT_TEST("A candidate is admissible when its nodes and its subcells pass the ad
 
 UNIT_TEST("A candidate whose interpolant turns negative at a face fails the admissibility term of the solver") {
   GIVEN(
-    "The reference extrema minus five and ten and two linear candidates with positive nodes, one of them one and "
-    "the other minus one half on the lower face"
+    "The reference extrema minus five and ten and two linear candidates with positive nodes, one of them one and the other minus one half on the lower face"
   ) {
+    static constexpr Extrema  ReferenceExtrema{-5.0, 10.0};
     const Projections         tables;
-    const Extrema             referenceExtrema{-5.0, 10.0};
     const std::vector<double> positiveOnTheFaces     = getLinearNodes(tables.quadraturePoints, 1.0, 3.0);
     const std::vector<double> negativeOnTheLowerFace = getLinearNodes(tables.quadraturePoints, -0.5, 3.5);
 
@@ -1024,14 +994,14 @@ UNIT_TEST("A candidate whose interpolant turns negative at a face fails the admi
         tables,
         tables.nodesToSubcells.data(),
         positiveOnTheFaces,
-        referenceExtrema,
+        ReferenceExtrema,
         NoRelaxation
       );
       const int negativeOnTheLowerFaceStatus = getStatusOfJudgedCandidate<Judge>(
         tables,
         tables.nodesToSubcells.data(),
         negativeOnTheLowerFace,
-        referenceExtrema,
+        ReferenceExtrema,
         NoRelaxation
       );
       bool everyNodeIsPositive = true;
@@ -1049,13 +1019,13 @@ UNIT_TEST("A candidate whose interpolant turns negative at a face fails the admi
   }
 }
 
-UNIT_TEST("Widening extrema lowers the minimum and raises the maximum to those of the other extrema") {
+UNIT_TEST("Widening extrema takes the smaller minimum and the larger maximum of both extrema") {
   GIVEN("The extrema two and five, the inner extrema three and four and the outer extrema one and six") {
-    const Extrema first{2.0, 5.0};
-    const Extrema inner{3.0, 4.0};
-    const Extrema outer{1.0, 6.0};
+    static constexpr Extrema First{2.0, 5.0};
+    static constexpr Extrema Inner{3.0, 4.0};
+    static constexpr Extrema Outer{1.0, 6.0};
 
-    WHEN("The function clearExtrema() clears the extrema") {
+    WHEN("The detector clears the extrema") {
       Extrema extrema{};
       Judge::clearExtrema(extrema.data());
 
@@ -1065,7 +1035,7 @@ UNIT_TEST("Widening extrema lowers the minimum and raises the maximum to those o
       }
 
       AND_WHEN("They widen by the extrema two and five") {
-        Judge::widenExtrema(extrema.data(), first.data());
+        Judge::widenExtrema(extrema.data(), First.data());
 
         THEN("They become two and five") {
           VALIDATE_NUMERICAL_EQUALS(extrema[0], 2.0);
@@ -1073,7 +1043,7 @@ UNIT_TEST("Widening extrema lowers the minimum and raises the maximum to those o
         }
 
         AND_WHEN("They widen by the inner extrema") {
-          Judge::widenExtrema(extrema.data(), inner.data());
+          Judge::widenExtrema(extrema.data(), Inner.data());
 
           THEN("They stay two and five") {
             VALIDATE_NUMERICAL_EQUALS(extrema[0], 2.0);
@@ -1081,7 +1051,7 @@ UNIT_TEST("Widening extrema lowers the minimum and raises the maximum to those o
           }
 
           AND_WHEN("They widen by the outer extrema") {
-            Judge::widenExtrema(extrema.data(), outer.data());
+            Judge::widenExtrema(extrema.data(), Outer.data());
 
             THEN("They become one and six") {
               VALIDATE_NUMERICAL_EQUALS(extrema[0], 1.0);
@@ -1112,7 +1082,7 @@ UNIT_TEST("Opening the initial status marks a cell whose interpolant leaves the 
         sampledExtrema,
         NoRelaxation,
         NoScaling,
-        Judge::getTeamThreads()
+        Judge::getThreadsPerTeam()
       );
 
       THEN("The cell opens regular and marked as troubled and its predictor counts as converged") {
@@ -1131,7 +1101,7 @@ UNIT_TEST("Opening the initial status marks a cell whose interpolant leaves the 
         sampledExtrema,
         NoRelaxation,
         NoScaling,
-        Judge::getTeamThreads()
+        Judge::getThreadsPerTeam()
       );
 
       THEN("The detector leaves the cell unmarked") { VALIDATE_EQUALS(status[WasTroubledIndex], 0); }
@@ -1142,7 +1112,7 @@ UNIT_TEST("Opening the initial status marks a cell whose interpolant leaves the 
 UNIT_TEST("Opening a step copies the solution and opens a troubled cell limited and every other cell regular") {
   GIVEN("A constant solution, a zero previous solution and the statuses of a troubled cell and of a halo cell") {
     const std::vector<double> solution = getConstantNodes(4.0, 0.5);
-    std::vector<double>       previous(Layout::ValuesPerCell, 0.0);
+    std::vector<double>       previous(Layout::StateValuesPerCell, 0.0);
     int                       troubledStatus[exahype2::dg::limiting::NumberOfStatusEntries]{Troubled, Regular, 1, 0};
     int                       haloStatus[exahype2::dg::limiting::NumberOfStatusEntries]{Halo, Limited, 0, 0};
 
@@ -1170,21 +1140,18 @@ UNIT_TEST("Opening a step copies the solution and opens a troubled cell limited 
 
 UNIT_TEST("An inadmissible candidate turns its cell troubled and writes the status onto every face") {
   GIVEN("A regular cell, a constant candidate of minus one and the reference extrema minus five and five") {
-    const Projections                           tables;
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
-    const std::vector<double>                   candidate = getConstantNodes(-1.0, 0.0);
-    const double                                referenceExtrema[Layout::ExtremaPerCell]{-5.0, 5.0};
-    CellStatus                                  cell;
+    static constexpr double   ReferenceExtrema[Layout::ExtremaPerCell]{-5.0, 5.0};
+    const Projections         tables;
+    const std::vector<double> candidate = getConstantNodes(-1.0, 0.0);
+    CellStatus                cell;
 
     WHEN("The detector judges the candidate") {
       const auto statistics = judgeCellOnDevice<Judge>(
         tables,
         tables.nodesToSubcells,
         candidate,
-        referenceExtrema,
-        centre,
-        width,
+        ReferenceExtrema,
+        CellSize,
         NoRelaxation,
         cell
       );
@@ -1205,15 +1172,12 @@ UNIT_TEST("An inadmissible candidate turns its cell troubled and writes the stat
 
 UNIT_TEST("A cell that was troubled in the previous step stays on the subcell scheme and reports the wave speed zero") {
   GIVEN(
-    "A limited cell that was troubled in the previous step and a constant candidate of two inside the reference "
-    "extrema one half and three"
+    "A limited cell that was troubled in the previous step and a constant candidate of two inside the reference extrema one half and three"
   ) {
-    const Projections                           tables;
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
-    const std::vector<double>                   candidate = getConstantNodes(2.0, 0.0);
-    const double                                referenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
-    CellStatus                                  cell;
+    static constexpr double   ReferenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
+    const Projections         tables;
+    const std::vector<double> candidate = getConstantNodes(2.0, 0.0);
+    CellStatus                cell;
     cell.status[StatusIndex]         = Limited;
     cell.status[PreviousStatusIndex] = Troubled;
     cell.status[WasTroubledIndex]    = 1;
@@ -1223,9 +1187,8 @@ UNIT_TEST("A cell that was troubled in the previous step stays on the subcell sc
         tables,
         tables.nodesToSubcells,
         candidate,
-        referenceExtrema,
-        centre,
-        width,
+        ReferenceExtrema,
+        CellSize,
         NoRelaxation,
         cell
       );
@@ -1244,21 +1207,19 @@ UNIT_TEST("A cell that was troubled in the previous step stays on the subcell sc
 
 UNIT_TEST("An accepted candidate keeps its cell regular and reports its wave speeds") {
   GIVEN(
-    "A regular cell whose width grows along the axes and a constant candidate of two inside the reference "
-    "extrema one half and three"
+    "A regular cell whose size grows along the axes and a constant candidate of two inside the reference extrema one half and three"
   ) {
-    const Projections                           tables;
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    tarch::la::Vector<DIMENSIONS, double>       width;
+    static constexpr double               ReferenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
+    const Projections                     tables;
+    tarch::la::Vector<DIMENSIONS, double> cellSize;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      width(axis) = 0.5 + 0.5 * axis;
+      cellSize(axis) = 0.5 + 0.5 * axis;
     }
     const std::vector<double> candidate = getConstantNodes(2.0, 0.0);
-    const double              referenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
     CellStatus                cell;
     double                    scaled = 0.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      scaled += 2.0 / width(axis);
+      scaled += 2.0 / cellSize(axis);
     }
 
     WHEN("The detector judges the candidate") {
@@ -1266,14 +1227,13 @@ UNIT_TEST("An accepted candidate keeps its cell regular and reports its wave spe
         tables,
         tables.nodesToSubcells,
         candidate,
-        referenceExtrema,
-        centre,
-        width,
+        ReferenceExtrema,
+        cellSize,
         NoRelaxation,
         cell
       );
 
-      THEN("The detector keeps the cell regular and unmarked and reports the wave speed two plain and per width") {
+      THEN("The detector keeps the cell regular and unmarked and reports the wave speed two plain and per cell size") {
         VALIDATE_EQUALS(cell.status[StatusIndex], Regular);
         VALIDATE_EQUALS(cell.status[WasTroubledIndex], 0);
         for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
@@ -1288,12 +1248,10 @@ UNIT_TEST("An accepted candidate keeps its cell regular and reports its wave spe
 
 UNIT_TEST("A diverged predictor fails its candidate") {
   GIVEN("A regular cell whose predictor diverged and a constant candidate of two inside the reference extrema") {
-    const Projections                           tables;
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
-    const std::vector<double>                   candidate = getConstantNodes(2.0, 0.0);
-    const double                                referenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
-    CellStatus                                  cell;
+    static constexpr double   ReferenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
+    const Projections         tables;
+    const std::vector<double> candidate = getConstantNodes(2.0, 0.0);
+    CellStatus                cell;
     cell.status[PredictorDivergedIndex] = 1;
 
     WHEN("The detector judges the candidate") {
@@ -1301,9 +1259,8 @@ UNIT_TEST("A diverged predictor fails its candidate") {
         tables,
         tables.nodesToSubcells,
         candidate,
-        referenceExtrema,
-        centre,
-        width,
+        ReferenceExtrema,
+        CellSize,
         NoRelaxation,
         cell
       ));
@@ -1319,21 +1276,18 @@ UNIT_TEST("A diverged predictor fails its candidate") {
 
 UNIT_TEST("A constant candidate above the reference maximum turns its cell troubled and marks it") {
   GIVEN("A regular cell, a constant candidate of two and the reference extrema one half and one") {
-    const Projections                           tables;
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
-    const std::vector<double>                   candidate = getConstantNodes(2.0, 0.0);
-    const double                                referenceExtrema[Layout::ExtremaPerCell]{0.5, 1.0};
-    CellStatus                                  cell;
+    static constexpr double   ReferenceExtrema[Layout::ExtremaPerCell]{0.5, 1.0};
+    const Projections         tables;
+    const std::vector<double> candidate = getConstantNodes(2.0, 0.0);
+    CellStatus                cell;
 
     WHEN("The detector judges the candidate") {
       static_cast<void>(judgeCellOnDevice<Judge>(
         tables,
         tables.nodesToSubcells,
         candidate,
-        referenceExtrema,
-        centre,
-        width,
+        ReferenceExtrema,
+        CellSize,
         NoRelaxation,
         cell
       ));
@@ -1402,8 +1356,8 @@ UNIT_TEST("Every ring of the spreading reads the statuses of the previous ring f
     std::vector<int> faceValues   = tarch::accelerator::unittests::getChunksOf(faceStatuses);
     std::fill(statusValues.begin(), statusValues.end(), 0);
     std::fill(faceValues.begin(), faceValues.end(), Regular);
-    const auto paddedStatus = static_cast<std::size_t>(statuses.getPaddedChunkSize());
-    const auto paddedFace   = static_cast<std::size_t>(faceStatuses.getPaddedChunkSize());
+    const auto statusPaddedChunkSize = static_cast<std::size_t>(statuses.getPaddedChunkSize());
+    const auto facePaddedChunkSize   = static_cast<std::size_t>(faceStatuses.getPaddedChunkSize());
     for (int entry = 0; entry < cells.size; entry++) {
       const int  slot    = cells[entry];
       const auto lattice = cellConnectivity.getCellLattice(slot);
@@ -1411,12 +1365,12 @@ UNIT_TEST("Every ring of the spreading reads the statuses of the previous ring f
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         sum += lattice(axis);
       }
-      const int status                                                               = sum == 0 ? Troubled : Regular;
-      statusValues[static_cast<std::size_t>(slot) * paddedStatus + StatusIndex]      = status;
-      statusValues[static_cast<std::size_t>(slot) * paddedStatus + WasTroubledIndex] = sum == 0 ? 1 : 0;
+      const int status = sum == 0 ? Troubled : Regular;
+      statusValues[static_cast<std::size_t>(slot) * statusPaddedChunkSize + StatusIndex]      = status;
+      statusValues[static_cast<std::size_t>(slot) * statusPaddedChunkSize + WasTroubledIndex] = sum == 0 ? 1 : 0;
       for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
         const auto face = static_cast<std::size_t>(cellConnectivity.getCellFace(slot, faceNumber));
-        faceValues[face * paddedFace + exahype2::dg::getOwnHalf(faceNumber)] = status;
+        faceValues[face * facePaddedChunkSize + exahype2::dg::getOwnHalf(faceNumber)] = status;
       }
     }
     tarch::accelerator::unittests::setChunksOf(statuses, statusValues);
@@ -1455,7 +1409,7 @@ UNIT_TEST("Every ring of the spreading reads the statuses of the previous ring f
         }
       }
 
-      THEN("Every spreading keeps the faces, the first ring adds Limited cells and the second ring Halo cells") {
+      THEN("Every spreading keeps the faces, the first ring adds limited cells and the second ring halo cells") {
         for (int ring = 0; ring < exahype2::dg::limiting::NumberOfSpreadRings; ring++) {
           VALIDATE(facesUnchanged[ring], ring);
           for (int entry = 0; entry < cells.size; entry++) {
@@ -1467,13 +1421,13 @@ UNIT_TEST("Every ring of the spreading reads the statuses of the previous ring f
             }
             const int expected = distance <= ring + 1 ? std::max(Regular, Troubled - distance) : Regular;
             VALIDATE_EQUALS(
-              statusesAfterSpread[ring][static_cast<std::size_t>(slot) * paddedStatus + StatusIndex],
+              statusesAfterSpread[ring][static_cast<std::size_t>(slot) * statusPaddedChunkSize + StatusIndex],
               expected,
               slot,
               ring
             );
             VALIDATE_EQUALS(
-              statusesAfterSpread[ring][static_cast<std::size_t>(slot) * paddedStatus + WasTroubledIndex],
+              statusesAfterSpread[ring][static_cast<std::size_t>(slot) * statusPaddedChunkSize + WasTroubledIndex],
               distance <= 1 ? 1 : 0,
               slot,
               ring
@@ -1501,22 +1455,22 @@ UNIT_TEST("Clearing the faces writes regular into both status halves and zeros i
     std::fill(haloOfNaN.begin(), haloOfNaN.end(), std::numeric_limits<double>::quiet_NaN());
     tarch::accelerator::unittests::setChunksOf(subcellHalo, haloOfNaN);
 
-    WHEN("The functor ClearFaces clears the faces") {
+    WHEN("A parallel loop clears the faces") {
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(NumberOfFaces),
         Clear{faceStatuses.getView(), extremaFaces.getView(), subcellHalo.getView()}
       );
-      const std::vector<int>    statusesOnHost = tarch::accelerator::unittests::getChunksOf(faceStatuses);
-      const std::vector<double> haloOnHost     = tarch::accelerator::unittests::getChunksOf(subcellHalo);
-      const auto                paddedStatus   = static_cast<std::size_t>(faceStatuses.getPaddedChunkSize());
-      const auto                paddedHalo     = static_cast<std::size_t>(subcellHalo.getPaddedChunkSize());
+      const std::vector<int>    statusesOnHost        = tarch::accelerator::unittests::getChunksOf(faceStatuses);
+      const std::vector<double> haloOnHost            = tarch::accelerator::unittests::getChunksOf(subcellHalo);
+      const auto                statusPaddedChunkSize = static_cast<std::size_t>(faceStatuses.getPaddedChunkSize());
+      const auto                haloPaddedChunkSize   = static_cast<std::size_t>(subcellHalo.getPaddedChunkSize());
 
       THEN("Both status halves of every face are regular and every value of the halo is zero") {
         for (int face = 0; face < NumberOfFaces; face++) {
-          VALIDATE_EQUALS(statusesOnHost[static_cast<std::size_t>(face) * paddedStatus], Regular, face);
-          VALIDATE_EQUALS(statusesOnHost[static_cast<std::size_t>(face) * paddedStatus + 1], Regular, face);
-          for (std::size_t value = 0; value < paddedHalo; value++) {
-            VALIDATE_EQUALS(haloOnHost[static_cast<std::size_t>(face) * paddedHalo + value], 0.0, face, value);
+          VALIDATE_EQUALS(statusesOnHost[static_cast<std::size_t>(face) * statusPaddedChunkSize], Regular, face);
+          VALIDATE_EQUALS(statusesOnHost[static_cast<std::size_t>(face) * statusPaddedChunkSize + 1], Regular, face);
+          for (std::size_t value = 0; value < haloPaddedChunkSize; value++) {
+            VALIDATE_EQUALS(haloOnHost[static_cast<std::size_t>(face) * haloPaddedChunkSize + value], 0.0, face, value);
           }
         }
       }
@@ -1526,21 +1480,18 @@ UNIT_TEST("Clearing the faces writes regular into both status halves and zeros i
 
 UNIT_TEST("A candidate of a solver with a fixed time step rule reports the wave speed zero") {
   GIVEN("A regular cell of unit size and a constant candidate of two inside the reference extrema one half and three") {
-    const Projections                           tables;
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
-    const std::vector<double>                   candidate = getConstantNodes(2.0, 0.0);
-    const double                                referenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
-    CellStatus                                  cell;
+    static constexpr double   ReferenceExtrema[Layout::ExtremaPerCell]{0.5, 3.0};
+    const Projections         tables;
+    const std::vector<double> candidate = getConstantNodes(2.0, 0.0);
+    CellStatus                cell;
 
     WHEN("The detector of the solver with a fixed rule judges the candidate") {
       const auto statistics = judgeCellOnDevice<FixedJudge>(
         tables,
         tables.nodesToSubcells,
         candidate,
-        referenceExtrema,
-        centre,
-        width,
+        ReferenceExtrema,
+        CellSize,
         NoRelaxation,
         cell
       );
@@ -1571,32 +1522,32 @@ UNIT_TEST(
     statuses.reserve(numberOfSlots);
     const auto       paddedChunkSize = static_cast<std::size_t>(statuses.getPaddedChunkSize());
     std::vector<int> chunks          = tarch::accelerator::unittests::getChunksOf(statuses);
-    std::vector<int> expectedCellsOnScheme;
+    std::vector<int> expectedCellsOnSubcellScheme;
     std::vector<int> expectedRecomputedCells;
-    exahype2::dg::limiting::SubcellSchemeCounts expected{};
+    exahype2::dg::limiting::SubcellSchemeStatistics expected{};
     for (int entry = 0; entry < cells.size; entry++) {
       const int cell   = cells[entry];
       const int status = StatusPattern[static_cast<std::size_t>(entry) % StatusPattern.size()];
       chunks[static_cast<std::size_t>(cell) * paddedChunkSize + static_cast<std::size_t>(StatusIndex)] = status;
       if (status != Regular) {
-        expectedCellsOnScheme.push_back(cell);
-        expected.cellsOnScheme++;
+        expectedCellsOnSubcellScheme.push_back(cell);
+        expected.numberOfCellsOnSubcellScheme++;
       }
       if (status == Troubled or status == Limited) {
         expectedRecomputedCells.push_back(cell);
-        expected.recomputedCells++;
-        expected.localRecomputedCells += entry < numberOfLocalCells ? 1 : 0;
+        expected.numberOfRecomputedCells++;
+        expected.numberOfLocalRecomputedCells += entry < numberOfLocalCells ? 1 : 0;
       }
-      expected.troubledCells += status == Troubled ? 1 : 0;
+      expected.numberOfTroubledCells += status == Troubled ? 1 : 0;
     }
     tarch::accelerator::unittests::setChunksOf(statuses, chunks);
 
     WHEN("Two blocks count and list the cells on the subcell scheme") {
-      tarch::accelerator::Buffer<exahype2::dg::limiting::SubcellSchemeCounts> countsOfBlocks(
+      tarch::accelerator::Buffer<exahype2::dg::limiting::SubcellSchemeStatistics> statisticsOfBlocks(
         NumberOfBlocks,
         tarch::MemoryLocation::Device
       );
-      exahype2::dg::limiting::SubcellSchemeCounts counts{};
+      exahype2::dg::limiting::SubcellSchemeStatistics statistics{};
       tarch::accelerator::parallelReduce(
         tarch::accelerator::Range(NumberOfBlocks),
         exahype2::dg::limiting::CountCellsOnSubcellScheme{
@@ -1604,12 +1555,12 @@ UNIT_TEST(
           std::as_const(statuses).getView(),
           NumberOfBlocks,
           numberOfLocalCells,
-          countsOfBlocks.getData()
+          statisticsOfBlocks.getData()
         },
-        tarch::accelerator::Custom<exahype2::dg::limiting::SubcellSchemeCountsReduction>{counts}
+        tarch::accelerator::Custom<exahype2::dg::limiting::SubcellSchemeStatisticsReduction>{statistics}
       );
 
-      tarch::accelerator::Buffer<int> cellsOnScheme(numberOfSlots, tarch::MemoryLocation::Device);
+      tarch::accelerator::Buffer<int> cellsOnSubcellScheme(numberOfSlots, tarch::MemoryLocation::Device);
       tarch::accelerator::Buffer<int> recomputedCells(numberOfSlots, tarch::MemoryLocation::Device);
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(NumberOfBlocks),
@@ -1617,21 +1568,21 @@ UNIT_TEST(
           cellConnectivity.onDevice(),
           std::as_const(statuses).getView(),
           NumberOfBlocks,
-          std::as_const(countsOfBlocks).getData(),
-          cellsOnScheme.getData(),
+          std::as_const(statisticsOfBlocks).getData(),
+          cellsOnSubcellScheme.getData(),
           recomputedCells.getData()
         }
       );
-      const std::vector<int> listedCellsOnScheme   = cellsOnScheme.getValues();
-      const std::vector<int> listedRecomputedCells = recomputedCells.getValues();
+      const std::vector<int> listedCellsOnSubcellScheme = cellsOnSubcellScheme.getValues();
+      const std::vector<int> listedRecomputedCells      = recomputedCells.getValues();
 
-      THEN("The counts match the statuses and both lists contain the cells in the order of the cell connectivity") {
-        VALIDATE_EQUALS(counts.cellsOnScheme, expected.cellsOnScheme);
-        VALIDATE_EQUALS(counts.recomputedCells, expected.recomputedCells);
-        VALIDATE_EQUALS(counts.localRecomputedCells, expected.localRecomputedCells);
-        VALIDATE_EQUALS(counts.troubledCells, expected.troubledCells);
-        for (std::size_t entry = 0; entry < expectedCellsOnScheme.size(); entry++) {
-          VALIDATE_EQUALS(listedCellsOnScheme[entry], expectedCellsOnScheme[entry], entry);
+      THEN("The statistics match the statuses and both lists contain the cells in the order of the cell connectivity") {
+        VALIDATE_EQUALS(statistics.numberOfCellsOnSubcellScheme, expected.numberOfCellsOnSubcellScheme);
+        VALIDATE_EQUALS(statistics.numberOfRecomputedCells, expected.numberOfRecomputedCells);
+        VALIDATE_EQUALS(statistics.numberOfLocalRecomputedCells, expected.numberOfLocalRecomputedCells);
+        VALIDATE_EQUALS(statistics.numberOfTroubledCells, expected.numberOfTroubledCells);
+        for (std::size_t entry = 0; entry < expectedCellsOnSubcellScheme.size(); entry++) {
+          VALIDATE_EQUALS(listedCellsOnSubcellScheme[entry], expectedCellsOnSubcellScheme[entry], entry);
         }
         for (std::size_t entry = 0; entry < expectedRecomputedCells.size(); entry++) {
           VALIDATE_EQUALS(listedRecomputedCells[entry], expectedRecomputedCells[entry], entry);
@@ -1660,7 +1611,7 @@ UNIT_TEST("A team per batch of three cells judges every candidate like a team of
         test.referenceExtrema,
         teamExtrema,
         CellsPerTestBatch,
-        Judge::getTeamThreads(),
+        Judge::getThreadsPerTeam(),
         NoRelaxation
       );
       std::vector<int>    serialStatuses     = test.statuses;
@@ -1680,15 +1631,15 @@ UNIT_TEST("A team per batch of three cells judges every candidate like a team of
         1,
         NoRelaxation
       );
-      int troubledCells = 0;
+      int numberOfTroubledCells = 0;
       for (int cell = 0; cell < Setup::NumberOfCells; cell++) {
         const auto statusOffset = static_cast<std::size_t>(cell) * exahype2::dg::limiting::NumberOfStatusEntries;
-        troubledCells += serialStatuses[statusOffset + StatusIndex] == Troubled ? 1 : 0;
+        numberOfTroubledCells += serialStatuses[statusOffset + StatusIndex] == Troubled ? 1 : 0;
       }
 
       THEN("Both write the same statuses, faces, extrema and wave speeds and half the cells plus one turn troubled") {
         VALIDATE(serialStatistics.maxPhysicalEigenvalue > 0.0, serialStatistics.maxPhysicalEigenvalue);
-        VALIDATE_EQUALS(troubledCells, Setup::NumberOfCells / 2 + 1);
+        VALIDATE_EQUALS(numberOfTroubledCells, Setup::NumberOfCells / 2 + 1);
         for (std::size_t entry = 0; entry < serialStatuses.size(); entry++) {
           VALIDATE_EQUALS(teamStatuses[entry], serialStatuses[entry], entry);
         }
@@ -1707,7 +1658,7 @@ UNIT_TEST("A team per cell reduces the extrema of the nodes of its cell like a t
   GIVEN("The projection tables and a ramp of nodes on a chain of cells") {
     const Projections         tables;
     const std::vector<double> nodes = exahype2::dg::unittests::getRamp(
-      static_cast<std::size_t>(Setup::NumberOfCells) * Layout::ValuesPerCell,
+      static_cast<std::size_t>(Setup::NumberOfCells) * Layout::StateValuesPerCell,
       -2.0,
       0.013
     );
@@ -1717,7 +1668,7 @@ UNIT_TEST("A team per cell reduces the extrema of the nodes of its cell like a t
         nodes,
         tables.nodesToLobatto.data(),
         tables.nodesToSubcells.data(),
-        Judge::getTeamThreads()
+        Judge::getThreadsPerTeam()
       );
       const std::vector<double> serialExtrema =
         reduceExtremaOnDevice(nodes, tables.nodesToLobatto.data(), tables.nodesToSubcells.data(), 1);
@@ -1736,7 +1687,7 @@ UNIT_TEST("The teams of a launch open the initial status of every cell like a te
     const auto&       cellConnectivity = peano4::Spacetree::getInstance().getCellConnectivity();
     const auto        cells            = cellConnectivity.getCells();
     const Projections tables;
-    tarch::accelerator::ChunkedMemoryPool<double> nodes(Layout::ValuesPerCell);
+    tarch::accelerator::ChunkedMemoryPool<double> nodes(Layout::StateValuesPerCell);
     tarch::accelerator::ChunkedMemoryPool<double> sampledExtrema(Judge::ExtremaPerCell);
     tarch::accelerator::ChunkedMemoryPool<int>    statuses(exahype2::dg::limiting::NumberOfStatusEntries);
     nodes.reserve(cellConnectivity.getNumberOfSlots());
@@ -1753,21 +1704,21 @@ UNIT_TEST("The teams of a launch open the initial status of every cell like a te
     const std::vector<double> subcells      = getConstantSubgrid(2.0, 0.0);
     Extrema                   sampled{};
     Judge::reduceSampledExtrema(sampled.data(), subcells.data(), RuntimeParameters{});
-    const auto paddedNodes   = static_cast<std::size_t>(nodes.getPaddedChunkSize());
-    const auto paddedExtrema = static_cast<std::size_t>(sampledExtrema.getPaddedChunkSize());
-    const auto paddedStatus  = static_cast<std::size_t>(statuses.getPaddedChunkSize());
+    const auto nodePaddedChunkSize    = static_cast<std::size_t>(nodes.getPaddedChunkSize());
+    const auto extremaPaddedChunkSize = static_cast<std::size_t>(sampledExtrema.getPaddedChunkSize());
+    const auto statusPaddedChunkSize  = static_cast<std::size_t>(statuses.getPaddedChunkSize());
     for (int entry = 0; entry < cells.size; entry++) {
       const auto                 slot      = static_cast<std::size_t>(cells[entry]);
       const std::vector<double>& cellNodes = entry % 2 == 0 ? risingNodes : constantNodes;
       std::copy(
         cellNodes.begin(),
         cellNodes.end(),
-        nodeValues.begin() + static_cast<std::ptrdiff_t>(slot * paddedNodes)
+        nodeValues.begin() + static_cast<std::ptrdiff_t>(slot * nodePaddedChunkSize)
       );
       std::copy(
         sampled.begin(),
         sampled.end(),
-        extremaValues.begin() + static_cast<std::ptrdiff_t>(slot * paddedExtrema)
+        extremaValues.begin() + static_cast<std::ptrdiff_t>(slot * extremaPaddedChunkSize)
       );
       const std::vector<int> opened = openInitialStatusOnDevice(
         tables,
@@ -1781,7 +1732,7 @@ UNIT_TEST("The teams of a launch open the initial status of every cell like a te
       std::copy(
         opened.begin(),
         opened.end(),
-        expectedStatuses.begin() + static_cast<std::ptrdiff_t>(slot * paddedStatus)
+        expectedStatuses.begin() + static_cast<std::ptrdiff_t>(slot * statusPaddedChunkSize)
       );
     }
     tarch::accelerator::unittests::setChunksOf(nodes, nodeValues);
@@ -1819,7 +1770,7 @@ UNIT_TEST("The teams of a launch open the initial status of every cell like a te
         for (int entry = 0; entry < cells.size; entry++) {
           const auto slot = static_cast<std::size_t>(cells[entry]);
           for (int value = 0; value < exahype2::dg::limiting::NumberOfStatusEntries; value++) {
-            const std::size_t index = slot * paddedStatus + static_cast<std::size_t>(value);
+            const std::size_t index = slot * statusPaddedChunkSize + static_cast<std::size_t>(value);
             VALIDATE_EQUALS(openedStatuses[index], expectedStatuses[index], entry, value);
           }
         }
@@ -1832,32 +1783,36 @@ UNIT_TEST(
   "A launch of the detector covers every cell with at most one team per cell and reserves the scratch it reads"
 ) {
   GIVEN("The threads of a team of the detector") {
-    const int teamThreads = Judge::getTeamThreads();
+    const int threadsPerTeam = Judge::getThreadsPerTeam();
 
-    THEN("Every cell count gets one to that many teams, a batch fits a team and the scratch fits its device code") {
-      for (const int cells : {1, 2, 7, 1000, 1000000}) {
-        const int teams = Judge::getNumberOfTeams(cells);
-        VALIDATE(teams >= 1 and teams <= cells, cells, teams);
+    THEN("Every number of cells gets one to that many teams, a batch fits a team and the scratch its device code") {
+      for (const int numberOfCells : {1, 2, 7, 1000, 1000000}) {
+        const int numberOfTeams = Judge::getNumberOfTeams(numberOfCells);
+        VALIDATE(numberOfTeams >= 1 and numberOfTeams <= numberOfCells, numberOfCells, numberOfTeams);
       }
-      VALIDATE(Judge::CellsPerBatch >= 1 and Judge::CellsPerBatch <= teamThreads, Judge::CellsPerBatch, teamThreads);
+      VALIDATE(
+        Judge::CellsPerBatch >= 1 and Judge::CellsPerBatch <= threadsPerTeam,
+        Judge::CellsPerBatch,
+        threadsPerTeam
+      );
       VALIDATE(
         Judge::getTeamScratchBytes() >= Judge::CellsPerBatch * static_cast<int>(sizeof(int)),
         Judge::getTeamScratchBytes()
       );
 #if defined(PEANO_WITH_GPU_BACKEND)
       VALIDATE(
-        Judge::getExtremaScratchValuesPerTeam(teamThreads)
-          >= Judge::ProjectionScratchValues + (teamThreads + 1) * Layout::ExtremaPerCell,
-        teamThreads
+        Judge::getExtremaScratchValuesPerTeam(threadsPerTeam)
+          >= Judge::ScratchValuesPerProjection + (threadsPerTeam + 1) * Layout::ExtremaPerCell,
+        threadsPerTeam
       );
       VALIDATE(
-        Judge::getScratchValuesPerTeam(teamThreads)
-          >= Judge::CellsPerBatch * Layout::SubcellValuesPerCell + Judge::getExtremaScratchValuesPerTeam(teamThreads),
-        teamThreads
+        Judge::getScratchValuesPerTeam(threadsPerTeam) >= Judge::CellsPerBatch * Layout::SubcellValuesPerCell
+            + Judge::getExtremaScratchValuesPerTeam(threadsPerTeam),
+        threadsPerTeam
       );
 #else
-      VALIDATE_EQUALS(Judge::getExtremaScratchValuesPerTeam(teamThreads), 0, teamThreads);
-      VALIDATE_EQUALS(Judge::getScratchValuesPerTeam(teamThreads), 0, teamThreads);
+      VALIDATE_EQUALS(Judge::getExtremaScratchValuesPerTeam(threadsPerTeam), 0, threadsPerTeam);
+      VALIDATE_EQUALS(Judge::getScratchValuesPerTeam(threadsPerTeam), 0, threadsPerTeam);
 #endif
     }
   }
@@ -1883,13 +1838,13 @@ UNIT_TEST("A child copies the status of its parent and a parent takes the entry-
         transfer.restrictFromChildren(childSlots, restricted, entry, nullptr);
       }
 
-      THEN("Every entry of the parent equals the largest entry of the children") {
+      THEN("Every entry of the parent equals the maximum entry of the children") {
         for (int entry = 0; entry < Transfer::WorkItemsPerChunk; entry++) {
-          int largest = 0;
+          int maximum = 0;
           for (int child = 0; child < peano4::ChildrenPerCell; child++) {
-            largest = pool.getChunk(child)[entry] > largest ? pool.getChunk(child)[entry] : largest;
+            maximum = pool.getChunk(child)[entry] > maximum ? pool.getChunk(child)[entry] : maximum;
           }
-          VALIDATE_EQUALS(restricted[entry], largest, entry);
+          VALIDATE_EQUALS(restricted[entry], maximum, entry);
         }
       }
     }

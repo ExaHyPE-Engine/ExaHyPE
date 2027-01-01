@@ -42,7 +42,7 @@ namespace applications::exahype2::exaskred::landslide {
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
     const State&                                                Q,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const bool                                                  submerged
+    bool                                                        submerged
   );
 
   template <typename State>
@@ -56,11 +56,11 @@ namespace applications::exahype2::exaskred::landslide {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
+    double                                                      gravity,
     Flux&                                                       F
   );
 
@@ -69,9 +69,9 @@ namespace applications::exahype2::exaskred::landslide {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     Flux&                                                       F
   );
@@ -81,11 +81,11 @@ namespace applications::exahype2::exaskred::landslide {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity
+    double                                                      gravity
   );
 
   template <typename State>
@@ -93,9 +93,9 @@ namespace applications::exahype2::exaskred::landslide {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
@@ -104,13 +104,13 @@ namespace applications::exahype2::exaskred::landslide {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
-    const bool                                                  submerged,
-    const double                                                sourceEigenvalueScaling
+    double                                                      gravity,
+    bool                                                        submerged,
+    double                                                      sourceEigenvalueScaling
   );
 
   template <typename State>
@@ -118,11 +118,11 @@ namespace applications::exahype2::exaskred::landslide {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                sourceEigenvalueScaling
+    double                                                      sourceEigenvalueScaling
   );
 
   template <typename State, typename Difference, typename NonconservativeProduct>
@@ -131,11 +131,11 @@ namespace applications::exahype2::exaskred::landslide {
     const Difference&                                           deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
+    double                                                      gravity,
     NonconservativeProduct&                                     BTimesDeltaQ
   );
 
@@ -145,9 +145,9 @@ namespace applications::exahype2::exaskred::landslide {
     const Difference&                                           deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     NonconservativeProduct&                                     BTimesDeltaQ
   );
@@ -158,11 +158,11 @@ namespace applications::exahype2::exaskred::landslide {
     const Gradient&                                             deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
+    double                                                      t,
+    double                                                      dt,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                gravity,
-    const bool                                                  submerged,
+    double                                                      gravity,
+    bool                                                        submerged,
     Source&                                                     S
   );
 
@@ -172,27 +172,23 @@ namespace applications::exahype2::exaskred::landslide {
     const Gradient&                                             deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
+    double                                                      t,
+    double                                                      dt,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     Source&                                                     S
   );
 } // namespace applications::exahype2::exaskred::landslide
 
-/**
- * Physics stores the material and coupling constants of the landslide layer. A scenario copies them
- * from its generated constants.
- */
 struct applications::exahype2::exaskred::landslide::Physics final {
-  double gravity{};
-  double dryHeightThreshold{};
-  double coulombFriction{};
-  double inverseTurbulentFrictionLength{};
-  double slideDensity{};
-  double waterDensity{};
-  double waterLevel{};
-  double waterFrictionDragCoefficient{};
-  double waterPressureDragCoefficient{};
+  double gravity{0.0};
+  double minLayerHeight{0.0};
+  double coulombFriction{0.0};
+  double inverseTurbulentFrictionLength{0.0};
+  double slideDensity{0.0};
+  double waterDensity{0.0};
+  double waterLevel{0.0};
+  double waterFrictionDragCoefficient{0.0};
+  double waterPressureDragCoefficient{0.0};
 };
 
 #include "Landslide.cpph"

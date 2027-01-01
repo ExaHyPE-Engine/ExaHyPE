@@ -17,13 +17,13 @@ namespace applications::exahype2::exaskred::coupled {
   struct SlideLayer;
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isSlideSubmerged(const State& Q, double minimumWaterHeight);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isSlideSubmerged(const State& Q, double minWaterHeight);
 
   template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getSlideGravity(
     const State&                                                Q,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight
+    double                                                      minWaterHeight
   );
 
   template <typename State>
@@ -31,7 +31,7 @@ namespace applications::exahype2::exaskred::coupled {
     const State&                                                QIn,
     State&                                                      QOut,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight
+    double                                                      minWaterHeight
   );
 
   template <typename State>
@@ -52,11 +52,11 @@ namespace applications::exahype2::exaskred::coupled {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight,
+    double                                                      minWaterHeight,
     Flux&                                                       F
   );
 
@@ -65,12 +65,12 @@ namespace applications::exahype2::exaskred::coupled {
     const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight,
-    const double                                                sourceEigenvalueScaling
+    double                                                      minWaterHeight,
+    double                                                      sourceEigenvalueScaling
   );
 
   template <typename State, typename Difference, typename NonconservativeProduct>
@@ -79,11 +79,11 @@ namespace applications::exahype2::exaskred::coupled {
     const Difference&                                           deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight,
+    double                                                      minWaterHeight,
     NonconservativeProduct&                                     BTimesDeltaQ
   );
 
@@ -93,10 +93,10 @@ namespace applications::exahype2::exaskred::coupled {
     const Gradient&                                             deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
+    double                                                      t,
+    double                                                      dt,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight,
+    double                                                      minWaterHeight,
     Source&                                                     S
   );
 
@@ -106,11 +106,11 @@ namespace applications::exahype2::exaskred::coupled {
     const FaceStates&                                           QR,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight,
+    double                                                      minWaterHeight,
     FaceFluxes&                                                 FL,
     FaceFluxes&                                                 FR
   );
@@ -121,20 +121,16 @@ namespace applications::exahype2::exaskred::coupled {
     const State&                                                QR,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
-    const double                                                t,
-    const double                                                dt,
-    const int                                                   normal,
+    double                                                      t,
+    double                                                      dt,
+    int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                minimumWaterHeight,
+    double                                                      minWaterHeight,
     Flux&                                                       FL,
     Flux&                                                       FR
   );
 } // namespace applications::exahype2::exaskred::coupled
 
-/**
- * WaterLayer stores the thickness h, the momenta hu and the bed b of the water of a coupled state. The
- * bed b is the terrain plus the granular layer.
- */
 template <typename T>
 struct applications::exahype2::exaskred::coupled::WaterLayer final {
   T                                h{};
@@ -142,16 +138,12 @@ struct applications::exahype2::exaskred::coupled::WaterLayer final {
   T                                b{};
 };
 
-/**
- * SlideLayer stores the thickness h, the momenta hu, the terrain z and the water depth above the
- * granular layer of a coupled state. The water depth decides whether buoyancy reduces the gravity.
- */
 template <typename T>
 struct applications::exahype2::exaskred::coupled::SlideLayer final {
   T                                h{};
   tarch::la::Vector<DIMENSIONS, T> hu{};
   T                                z{};
-  T                                waterDepth{};
+  T                                waterHeight{};
 };
 
 #include "Coupled.cpph"

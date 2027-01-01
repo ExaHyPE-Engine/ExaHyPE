@@ -88,8 +88,7 @@ project = exahype2.Project(
 
 if project.dimensions != scenario._dimensions:
     raise ValueError(
-        f"Terminated because the scenario {scenario_name} cannot run in {project.dimensions}D. "
-        f"Pass --dimensions {scenario._dimensions}"
+        f"Terminated because the scenario {scenario_name} cannot run in {project.dimensions}D. Pass --dimensions {scenario._dimensions}"
     )
 
 equation = scenario._equation
@@ -97,8 +96,8 @@ solver = exahype2.dg.rk.Solver(
     name="RKDGSolver",
     rk_order=min(max(order, 1), 4),
     dg_order=order,
-    unknowns=equation.num_unknowns,
-    auxiliary_variables=equation.num_auxiliary_variables,
+    unknowns=equation.unknowns,
+    auxiliary_variables=equation.auxiliary_variables,
     time_stepping=exahype2.TimeStepping.Adaptive(0.9),
     basis=exahype2.dg.GaussLegendre,
     linear=equation.is_linear,

@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the PDE terms of all solver families and the generator of their C++ functions."""
+
 import textwrap
 
 from dataclasses import dataclass
@@ -14,9 +16,7 @@ RUNTIME_PARAMETERS = "const RuntimeParameters& parameters"
 
 @dataclass(frozen=True)
 class View:
-    """Describes a parameter that a term receives as a generated type and the kernels pass as
-    ``pointer``. The pointer overload of the term runs ``conversion`` and passes ``argument`` to
-    the term."""
+    """Describes a parameter that a term receives as a generated type and that the kernels pass as a pointer."""
 
     declarator: str
     pointer: str
@@ -30,41 +30,37 @@ def _local(name):
 
 
 def read_only_state_view(name, alias="State"):
-    """Returns the view of one state that a term reads. The pointer overload passes the state in
-    the array without a copy."""
+    """Returns the view of one state that a term reads in place in the array."""
     variables = "{T}" + alias
     return View(
         "const " + variables + "& " + name,
         "const {P}* const NOALIAS " + name,
-        "*reinterpret_cast<const {}*>({})".format(variables, name),
+        f"*reinterpret_cast<const {variables}*>({name})",
     )
 
 
 def state_view(name, alias="State"):
-    """Returns the view of one state that a term writes. The pointer overload passes the state in
-    the array without a copy."""
+    """Returns the view of one state that a term writes in place in the array."""
     variables = "{T}" + alias
     return View(
         variables + "& " + name,
         "{P}* const NOALIAS " + name,
-        "*reinterpret_cast<{}*>({})".format(variables, name),
+        f"*reinterpret_cast<{variables}*>({name})",
     )
 
 
 def states_view(name, alias, writable=False):
-    """Returns the view of an array of states such as the nodes of a face. The pointer overload casts
-    the pointer without a copy."""
+    """Returns the view of an array of states, such as the nodes of a face, in place in the array."""
     variables = ("" if writable else "const ") + "{T}" + alias
     return View(
         variables + "& " + name,
         ("" if writable else "const ") + "{P}* const NOALIAS " + name,
-        "*reinterpret_cast<{}*>({})".format(variables, name),
+        f"*reinterpret_cast<{variables}*>({name})",
     )
 
 
 def gradient_view(name):
-    """Returns the view of the gradients of the unknowns along every axis. The kernels pass one
-    pointer per axis. The pointer overload copies the gradients into one local array."""
+    """Returns the view of the gradients along every axis, which the pointer overload copies into one array, because the kernels pass one pointer per axis."""
     return View(
         "const {T}Gradient& " + name,
         "const {P}* const NOALIAS " + name + "[DIMENSIONS]",
@@ -80,9 +76,6 @@ def gradient_view(name):
 
 
 def get_alias_prefix(precision, dictionary):
-    """Returns the prefix of the type aliases of ``precision`` in the solver class. The compute
-    precision takes the empty prefix. The storage precision takes ``Stored`` and double ``Double``.
-    """
     if precision == dictionary["COMPUTE_PRECISION"]:
         return ""
     if precision == dictionary["STORAGE_PRECISION"]:
@@ -90,14 +83,12 @@ def get_alias_prefix(precision, dictionary):
     if precision == "double":
         return "Double"
     raise ValueError(
-        "The PDE terms use the compute precision, the storage precision and double only (got '{}')".format(
-            precision
-        )
+        f"Terminated because a PDE term uses the precision '{precision}'. Choose the compute precision, the storage "
+        "precision or double"
     )
 
 
 def _concept_header(concept):
-    """Returns the header of a concept, ``exahype2/terms/Flux.h`` for ``HasFlux``."""
     return "exahype2/terms/" + concept[len("Has") :] + ".h"
 
 
@@ -115,8 +106,7 @@ def _substitute(text, precision, dictionary):
 
 
 def _declared_parameter(declarator):
-    """Returns the declarator without the ``const`` of a by-value parameter. A declaration omits
-    that ``const``."""
+    """Returns the declarator of a parameter in the form of a declaration."""
     if "&" in declarator or "[" in declarator:
         return declarator
     if "*" in declarator:
@@ -126,8 +116,7 @@ def _declared_parameter(declarator):
 
 
 def _parameter_lines(term, precision, dictionary, declaration):
-    """Returns one line per parameter of a term. The runtime parameters are the last parameter of
-    every term."""
+    """Returns one line per parameter of a term."""
     parameters = term.parameters + (RUNTIME_PARAMETERS,)
     lines = []
     for position, parameter in enumerate(parameters):
@@ -154,13 +143,12 @@ def _pointer_overload_argument(parameter, precision, dictionary):
 
 
 def get_inline_attributes(gpu):
-    """Returns the attributes of a term that ``<Name>.cpph`` defines."""
+    """Returns the attributes of a term with an inline definition."""
     return "INLINE_METHOD GPU_CALLABLE_METHOD" if gpu else "INLINE_METHOD"
 
 
 def render_declaration(term, precision, dictionary, attributes):
-    """Returns the declaration of a term in the solver class. ``attributes`` precede the return
-    type."""
+    """Returns the declaration of a term in the solver class."""
     return "static {}{} {}(\n{}\n);".format(
         attributes + " " if attributes else "",
         _substitute(term.returns, precision, dictionary),
@@ -170,8 +158,6 @@ def render_declaration(term, precision, dictionary, attributes):
 
 
 def render_definition(term, precision, dictionary, attributes, body):
-    """Returns the definition of a term with ``body`` and with ``attributes`` before the return
-    type."""
     return "{}{} {}::{}(\n{}\n) {{\n{}\n}}".format(
         attributes + " " if attributes else "",
         _substitute(term.returns, precision, dictionary),
@@ -183,22 +169,19 @@ def render_definition(term, precision, dictionary, attributes, body):
 
 
 def render_stub_definition(term, precision, dictionary):
-    """Returns the definition of a user-defined term for ``<Name>.cpp`` that terminates the
-    application."""
+    """Returns a definition of a user-defined term that terminates the application."""
     return render_definition(
         term,
         precision,
         dictionary,
         "",
-        'tarch::terminateWithError("The solver {} must define the PDE term {}");'.format(
-            dictionary["SOLVER_NAME"], term.cpp
-        ),
+        f'tarch::terminateWithError("Terminated because the solver {dictionary["SOLVER_NAME"]} calls the generated '
+        f'placeholder of the PDE term {term.cpp}. Define this PDE term in the solver");',
     )
 
 
 def _pointer_overload_body(term, returns, precision, dictionary):
-    """Returns the conversions of the views and the call of the term. The call passes the runtime
-    parameters last."""
+    """Returns the conversions of the views and the call of the term with the runtime parameters last."""
     conversions = ""
     for parameter in term.parameters:
         if isinstance(parameter, View):
@@ -217,9 +200,7 @@ def _pointer_overload_body(term, returns, precision, dictionary):
 
 
 def render_pointer_overload(term, precision, dictionary, attributes):
-    """Returns the overload of a term that the kernels call with pointers. It converts the pointer
-    of every View and calls the term of the solver class. The runtime parameters are its last
-    parameter."""
+    """Returns the overload of a term that the kernels call with pointers and that converts them for the term."""
     returns = _substitute(term.returns, precision, dictionary)
     if term.pointer_parameters is None:
         parameters = [
@@ -250,15 +231,7 @@ def render_pointer_overload(term, precision, dictionary, attributes):
 
 @dataclass(frozen=True)
 class PDETerm:
-    """Stores one row of the PDE term table of a solver family.
-
-    ``parameters`` lists the C++ parameters. ``_substitute()`` replaces ``{P}`` with the
-    precision of the term, ``{T}`` with the prefix of its type aliases, ``{S}`` with the solver
-    name and ``{N}`` and ``{A}`` with the numbers of unknowns and auxiliary variables. A term
-    whose pointer overload takes other parameters than the term lists them in
-    ``pointer_parameters`` and its body in ``pointer_body``. ``pointer_body`` calls the term as
-    ``{TERM}``.
-    """
+    """Stores one row of the PDE term table of a solver family."""
 
     cpp: str
     concept: str
@@ -266,8 +239,8 @@ class PDETerm:
     returns: str = "void"
     precision: str = "compute"
     gpu: bool = True
-    default: str = None
-    flag: str = None
+    default: str | None = None
+    flag: str | tuple | None = None
     concept_arguments: tuple = ("{P}",)
     pointer_parameters: tuple = None
     pointer_body: str = None
@@ -306,8 +279,7 @@ def boundary_conditions(precision="storage"):
 
 
 def refinement_criterion():
-    """Returns the refinement criterion of one cell. The grid construction passes the null pointer
-    as ``Q``."""
+    """Returns the refinement criterion of one cell, which gets no states during the grid construction."""
     return PDETerm(
         cpp="refinementCriterion",
         concept="HasRefinementCriterion",
@@ -457,8 +429,7 @@ def _riemann_solver_parameters(face_nodes):
 
 
 def riemann_solver(face_nodes=False):
-    """Returns the Riemann solver term of every solver family. ``face_nodes`` makes the term
-    receive every node of a DG face in one call."""
+    """Returns the Riemann solver term of every solver family."""
     return PDETerm(
         cpp="solveRiemannProblem",
         concept="HasRiemannSolver",
@@ -640,8 +611,7 @@ def analytical_solution():
 
 
 def particle_analytical_solution():
-    """Returns the analytical solution term of a tracer set. The solution contains the exact position
-    and the measured data of one particle."""
+    """Returns the analytical solution term of a tracer set."""
     return PDETerm(
         cpp="analyticalSolution",
         concept="HasParticleAnalyticalSolution",
@@ -692,10 +662,10 @@ def render_predicate_body(predicate):
     return f"return {predicate};" if predicate else ""
 
 
-def postprocess_updated_patch():
+def postprocess_updated_cell():
     return PDETerm(
-        cpp="postprocessUpdatedPatch",
-        concept="HasPostprocessUpdatedPatch",
+        cpp="postprocessUpdatedCell",
+        concept="HasPostprocessUpdatedCell",
         parameters=(
             states_view("Q", "CellStates", writable=True),
             COORDINATES + " x",
@@ -708,21 +678,18 @@ def postprocess_updated_patch():
 
 
 class PDETerms:
-    """Stores the PDE terms that a script sets on one solver. ``set()`` checks every term
-    against the table of the solver family."""
+    """Stores the PDE terms that a script sets on one solver and checks them against the table of the solver family."""
 
     def __init__(self, table):
         self._table = dict(table)
         self._values = {}
 
     def set(self, **pde_terms):
-        """Stores every named PDE term. ``None`` and ``False`` remove a PDE term."""
+        """Stores every given PDE term and removes a term that is switched off."""
         for name, value in pde_terms.items():
             if name not in self._table:
                 raise ValueError(
-                    "The solver family supports the PDE terms {} only (got '{}')".format(
-                        ", ".join(sorted(self._table)), name
-                    )
+                    f"Terminated because the PDE term '{name}' is unknown to the solver family. Choose one of the PDE terms {', '.join(sorted(self._table))}"
                 )
             if value is None or value is False:
                 self._values.pop(name, None)
@@ -730,9 +697,7 @@ class PDETerms:
                 self._values[name] = value
             else:
                 raise TypeError(
-                    "The PDE term '{}' expects True, False, None or a C++ body (got {!r})".format(
-                        name, value
-                    )
+                    f"Terminated because the PDE term '{name}' is {value!r}. Pass True, False, None or a C++ body"
                 )
 
     def names(self):
@@ -745,21 +710,18 @@ class PDETerms:
         return self._values.get(name) is True
 
     def body(self, name):
-        """Returns the inline body that the script sets for a term. Returns the default of the
-        table for a term without a body."""
+        """Returns the inline body that the script sets for a term."""
         value = self._values.get(name)
         if isinstance(value, str):
             return value
         return self._table[name].default
 
     def is_declared(self, name):
-        """Returns whether the generated solver declares the term. The solver declares a term if
-        the script sets it or if the table defines a default for it."""
+        """Returns whether the generated solver declares the term."""
         return name in self._values or self._table[name].default is not None
 
     def get_host_defined_device_terms(self, user_terms_inline):
-        """Returns the C++ names of the user-defined device terms that ``<Name>.cpp`` defines on
-        the host. The list is empty when ``user_terms_inline`` is true."""
+        """Returns the C++ names of the user-defined device terms that a host translation unit defines."""
         return [
             term.cpp
             for name, term in self._table.items()
@@ -767,8 +729,7 @@ class PDETerms:
         ]
 
     def flags(self):
-        """Returns the kernel flags of the table. A flag is true if the script sets one of its
-        terms."""
+        """Returns the kernel flags of the table."""
         result = {}
         for name, term in self._table.items():
             if term.flag is None:
@@ -778,8 +739,7 @@ class PDETerms:
         return result
 
     def _rendered_body(self, name, precision, dictionary):
-        """Renders the inline body with the dictionary. A body reads the precision of its
-        instantiation as ``COMPUTE_PRECISION``."""
+        """Renders the inline body with the dictionary."""
         context = dict(dictionary)
         context["COMPUTE_PRECISION"] = precision
         return render_jinja2_template(self.body(name), context, jinja2.DebugUndefined)
@@ -800,10 +760,7 @@ class PDETerms:
         )
 
     def render_declarations(self, dictionary, user_terms_inline, on_device):
-        """Returns the declarations in ``<Name>.h`` of the declared terms that run on the device
-        for ``on_device`` and of the host-only terms otherwise. ``user_terms_inline`` gives the
-        user-defined terms the inline attributes. The application's ``<Name>.cpph`` defines
-        them."""
+        """Returns the declarations of the declared terms, either those that run on the device or those of the host."""
         blocks = []
         for name, term in self._table.items():
             if not self.is_declared(name) or term.gpu != on_device:
@@ -820,8 +777,7 @@ class PDETerms:
         return "\n\n".join(blocks)
 
     def render_definitions(self, dictionary, on_device):
-        """Returns the definitions in ``<Name>.cpph`` of the terms with an inline body that run on
-        the device for ``on_device`` and of the host-only ones otherwise."""
+        """Returns the definitions of the terms with an inline body, either those that run on the device or those of the host."""
         blocks = []
         for name, term in self._table.items():
             if (
@@ -843,8 +799,7 @@ class PDETerms:
         return "\n\n".join(blocks)
 
     def render_pointer_overloads(self, dictionary, on_device):
-        """Returns one pointer overload per precision of the declared terms with a View that run
-        on the device for ``on_device`` and of the host-only ones otherwise."""
+        """Returns one pointer overload per precision of the declared terms that run on the device, or of the host-only ones."""
         blocks = []
         for name, term in self._table.items():
             if (
@@ -886,8 +841,7 @@ class PDETerms:
         )
 
     def render_assertions(self, dictionary):
-        """Returns one ``static_assert`` per declared term and precision. The kernels call the terms
-        of ``<Name>PDETerms``."""
+        """Returns one compile-time check per declared term and precision."""
         solver = dictionary["FULL_QUALIFIED_PDE_TERMS_NAME"]
         blocks = []
         for name, term in self._table.items():
@@ -899,12 +853,12 @@ class PDETerms:
                     for argument in term.concept_arguments
                 )
                 blocks.append(
-                    'static_assert(\n  ::exahype2::terms::{}<{}{}>,\n  "The solver {} must define the PDE term {} as a static function with the expected signature"\n);'.format(
+                    'static_assert(\n  ::exahype2::terms::{}<{}{}>,\n  "Expected the PDE term {} of the solver {} as a static function with the generated signature"\n);'.format(
                         term.concept,
                         solver,
                         arguments,
-                        dictionary["SOLVER_NAME"],
                         term.cpp,
+                        dictionary["SOLVER_NAME"],
                     )
                 )
         return "\n".join(blocks)

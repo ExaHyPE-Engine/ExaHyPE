@@ -7,12 +7,12 @@
 
 void
 peano4::init(
-  const tarch::la::Vector<DIMENSIONS, double>& offset,
-  const tarch::la::Vector<DIMENSIONS, double>& width,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize,
   const std::bitset<DIMENSIONS>&               periodicBoundaries
 ) {
   peano4::communication::CommunicationManager::getInstance().init();
-  peano4::Spacetree::getInstance().init(offset, width, periodicBoundaries);
+  peano4::Spacetree::getInstance().init(domainOffset, domainSize, periodicBoundaries);
 }
 
 void

@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "tarch/Assertions.h"
 
 template <typename T>
@@ -7,13 +8,13 @@ INLINE_METHOD GPU_CALLABLE_METHOD T
 applications::exahype2::exaskred::shallowwater::regularisedVelocity(
   const T      waterHeight,
   const T      momentum,
-  const double minimumWaterHeight
+  const double minWaterHeight
 ) {
   if (not std::isfinite(waterHeight) or not std::isfinite(momentum) or waterHeight <= T{}) {
     return T{};
   }
 
-  const auto regularisedHeight        = std::fmax(waterHeight, static_cast<T>(minimumWaterHeight));
+  const auto regularisedHeight        = std::fmax(waterHeight, static_cast<T>(minWaterHeight));
   const auto waterHeightSquared       = waterHeight * waterHeight;
   const auto regularisedHeightSquared = regularisedHeight * regularisedHeight;
   const auto denominator =
@@ -32,27 +33,27 @@ applications::exahype2::exaskred::shallowwater::flux(
   [[maybe_unused]] const double                                 t,
   [[maybe_unused]] const double                                 dt,
   const int                                                     normal,
-  const double                                                  minimumWaterHeight,
+  const double                                                  minWaterHeight,
   Flux&                                                         F
 ) {
   using Value = decltype(Q.h);
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
   F = {};
-  if (not std::isfinite(Q.h) or Q.h <= static_cast<Value>(minimumWaterHeight)) {
+  if (not std::isfinite(Q.h) or Q.h <= static_cast<Value>(minWaterHeight)) {
     return;
   }
-  for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-    if (not std::isfinite(Q.hu(dimension))) {
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    if (not std::isfinite(Q.hu(axis))) {
       return;
     }
   }
 
   const auto normalVelocity =
-    applications::exahype2::exaskred::shallowwater::regularisedVelocity(Q.h, Q.hu(normal), minimumWaterHeight);
+    applications::exahype2::exaskred::shallowwater::regularisedVelocity(Q.h, Q.hu(normal), minWaterHeight);
   F.h = Q.hu(normal);
-  for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-    F.hu(dimension) = normalVelocity * Q.hu(dimension);
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    F.hu(axis) = normalVelocity * Q.hu(axis);
   }
 }
 
@@ -66,17 +67,17 @@ applications::exahype2::exaskred::shallowwater::maxEigenvalue(
   [[maybe_unused]] const double                                 dt,
   const int                                                     normal,
   const double                                                  gravity,
-  const double                                                  minimumWaterHeight
+  const double                                                  minWaterHeight
 ) {
   using Value = decltype(Q.h);
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
-  if (not std::isfinite(Q.h) or not std::isfinite(Q.hu(normal)) or Q.h <= static_cast<Value>(minimumWaterHeight)) {
+  if (not std::isfinite(Q.h) or not std::isfinite(Q.hu(normal)) or Q.h <= static_cast<Value>(minWaterHeight)) {
     return 0.0;
   }
 
   const auto normalVelocity =
-    applications::exahype2::exaskred::shallowwater::regularisedVelocity(Q.h, Q.hu(normal), minimumWaterHeight);
+    applications::exahype2::exaskred::shallowwater::regularisedVelocity(Q.h, Q.hu(normal), minWaterHeight);
   const auto waveSpeed = std::sqrt(static_cast<Value>(gravity) * Q.h);
   return std::fmax(std::fabs(normalVelocity + waveSpeed), std::fabs(normalVelocity - waveSpeed));
 }
@@ -92,7 +93,7 @@ applications::exahype2::exaskred::shallowwater::nonconservativeProduct(
   [[maybe_unused]] const double                                 dt,
   const int                                                     normal,
   const double                                                  gravity,
-  const double                                                  minimumWaterHeight,
+  const double                                                  minWaterHeight,
   NonconservativeProduct&                                       BTimesDeltaQ
 ) {
   using Value = decltype(Q.h);
@@ -101,7 +102,7 @@ applications::exahype2::exaskred::shallowwater::nonconservativeProduct(
   BTimesDeltaQ = {};
   if (
     not std::isfinite(Q.h) or not std::isfinite(deltaQ.h) or not std::isfinite(deltaQ.b)
-    or Q.h <= static_cast<Value>(minimumWaterHeight)
+    or Q.h <= static_cast<Value>(minWaterHeight)
   ) {
     return;
   }

@@ -17,36 +17,36 @@
 #endif
 
 void
-tarch::init(int* argc, char*** argv, const tarch::InitConfiguration& configuration) {
+tarch::init(int* const argc, char*** const argv, const tarch::InitConfiguration& configuration) {
   if (tarch::mpi::Rank::getInstance().init(argc, argv)) {
     tarch::mpi::Diagnostics::getInstance().setTimeoutWarning(configuration.mpiTimeoutWarning);
     tarch::mpi::Diagnostics::getInstance().setDeadlockTimeout(configuration.mpiDeadlockTimeout);
     tarch::mpi::Diagnostics::getInstance().setRequestTracking(configuration.mpiRequestTrackingEnabled);
   } else {
-    tarch::terminateWithError("The MPI library cannot start");
+    tarch::terminateWithError("Terminated because the MPI library cannot be started");
   }
 
-  // The communication thread reserves one core before the task runtime sizes its team.
+  // Configures the communication thread first, because it reserves one core before the task runtime sizes its team.
   tarch::mpi::AbstractCommunicationManager::configure(configuration.communicationThreadEnabled);
 
   if (not tarch::tasking::Runtime::getInstance().init()) {
-    tarch::terminateWithError("The task runtime cannot start");
+    tarch::terminateWithError("Terminated because the task runtime cannot be started");
   }
 
   if (not tarch::accelerator::Device::getInstance().init()) {
-    tarch::terminateWithError("The accelerator runtime cannot start");
+    tarch::terminateWithError("Terminated because the accelerator runtime cannot be started");
   }
-  // The ranks of a node take its devices in turn. Every later buffer allocates on the device that
-  // is current.
+  // Selects the device here, so the ranks of a node take its devices in turn and every later allocation goes to it.
   const int numberOfDevices = tarch::accelerator::Device::getInstance().getNumberOfDevices();
   if (numberOfDevices > 0) {
     tarch::accelerator::setCurrentDevice(tarch::mpi::Rank::getInstance().getRankOnNode() % numberOfDevices);
   }
 
 #ifdef PEANO_WITH_HDF5
-  // HDF5 detects its floating-point types at its first call. The detection fails on Windows while a trap is armed.
+  // Starts HDF5 here because it detects its floating-point types at its first call, and the detection fails on
+  // Windows while a trap is armed.
   if (H5open() < 0) {
-    tarch::terminateWithError("The HDF5 library cannot start");
+    tarch::terminateWithError("Terminated because the HDF5 library cannot be started");
   }
 #endif
 }
@@ -58,7 +58,6 @@ tarch::shutdown() {
   tarch::accelerator::MemoryBlocks::getInstance().checkForMemoryLeaks();
   tarch::accelerator::MemoryBlocks::getInstance().clear();
 #endif
-  tarch::tasking::Runtime::getInstance().shutdown();
   tarch::instrumentation::Log::close();
   tarch::mpi::Rank::getInstance().shutdown();
 }

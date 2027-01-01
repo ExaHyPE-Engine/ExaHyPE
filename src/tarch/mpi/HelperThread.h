@@ -6,17 +6,13 @@ namespace tarch::mpi {
   class HelperThread;
 } // namespace tarch::mpi
 
-/**
- * Runs one polling function on a thread of its own. A deferred task can wait in the queue while
- * another thread blocks inside MPI. The MPI progress therefore runs on this thread.
- */
 class tarch::mpi::HelperThread final {
 public:
   explicit HelperThread(std::function<bool()> pollFunction);
-  HelperThread(const HelperThread&)            = delete;
-  HelperThread(HelperThread&&)                 = delete;
-  HelperThread& operator=(const HelperThread&) = delete;
-  HelperThread& operator=(HelperThread&&)      = delete;
+  HelperThread(const HelperThread& other)            = delete;
+  HelperThread(HelperThread&& other)                 = delete;
+  HelperThread& operator=(const HelperThread& other) = delete;
+  HelperThread& operator=(HelperThread&& other)      = delete;
   ~HelperThread();
 
   void start();

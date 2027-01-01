@@ -18,23 +18,23 @@ namespace applications::exahype2::exaskred::landslide {
     std::span<const State>                                      Q,
     const tarch::la::Vector<DIMENSIONS, double>&                cellSize,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                maxFrictionToWaveSpeedRatio
+    double                                                      maxFrictionToWaveSpeedRatio
   );
 
   template <auto Height, typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD bool hasAdmissibleGranularLayerHeightCurvature2D(
     std::span<const State>                                      Q,
-    const int                                                   nodesPerAxis,
+    int                                                         nodesPerAxis,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    const double                                                maxCurvatureRatio
+    double                                                      maxHeightCurvatureRatio
   );
 
   template <typename State, typename Observables>
   INLINE_METHOD GPU_CALLABLE_METHOD void mapGranularLayerDMPObservables(Observables& observables, const State& Q);
 
   INLINE_METHOD GPU_CALLABLE_METHOD double getGranularLayerDMPRelaxationParameter(
-    const int                                                   observable,
-    const double                                                specifiedRelaxationParameter,
+    int                                                         observable,
+    double                                                      specifiedRelaxationParameter,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 } // namespace applications::exahype2::exaskred::landslide

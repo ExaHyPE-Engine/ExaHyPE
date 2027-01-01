@@ -40,25 +40,28 @@ def parse_arguments():
         args.min_grid_levels = args.grid_levels
         args.max_grid_levels = args.grid_levels
     # Refines only the slide of the fjord system, because its domain is much larger.
-    default_levels = (3, 6) if args.fjord_system else (3, 3)
+    default_grid_levels = (3, 6) if args.fjord_system else (3, 3)
     if args.min_grid_levels is None:
-        args.min_grid_levels = default_levels[0]
+        args.min_grid_levels = default_grid_levels[0]
     if args.max_grid_levels is None:
-        args.max_grid_levels = default_levels[1]
+        args.max_grid_levels = default_grid_levels[1]
     return args
 
 
 args = parse_arguments()
 dg_order = args.degrees_of_freedom - 1
 
-# Repeats the coordinate range of each file, because any other size or offset would stretch or shift
-# its data.
+# Repeats the coordinate range of each file, because any other size or offset would stretch or shift its data.
 if args.fjord_system:
     domain_offset = [73987.5, 6905517.5]
     domain_size = [37295.0, 39275.0]
-    bathymetry = ("bathymetry/TafjordBathymetryUTM33N.nc", domain_size, domain_offset)
+    bathymetry = (
+        "bathymetry/tafjord-bathymetry-utm33n.nc",
+        domain_size,
+        domain_offset,
+    )
     displacement = (
-        "bathymetry/TafjordDisplacementUTM33N.nc",
+        "bathymetry/tafjord-displacement-utm33n.nc",
         [2085.0, 2130.0],
         [103997.5, 6926652.5],
     )
@@ -66,12 +69,12 @@ else:
     domain_offset = [414910.5, 6904510.5]
     domain_size = [1875.0, 1925.0]
     bathymetry = (
-        "bathymetry/TafjordBathymetry.nc",
+        "bathymetry/tafjord-bathymetry.nc",
         [1900.0, 1950.0],
         [414895.5, 6904495.5],
     )
     displacement = (
-        "bathymetry/TafjordDisplacement.nc",
+        "bathymetry/tafjord-displacement.nc",
         [1900.0, 1950.0],
         [414895.5, 6904495.5],
     )
@@ -139,22 +142,21 @@ for name, kind, value in (
 ):
     project.add_runtime_parameter(name, kind, value)
 
-project.add_constant("g", 9.81)
-project.add_constant("waterLevel", 0.0)
-project.add_constant("rhoSlide", 1100.0)
-project.add_constant("rhoWater", 0.0)
-project.add_constant("phi", 25.0)
-project.add_constant("invXi", 1.0 / args.friction)
+project.add_constant("Gravity", 9.81)
+project.add_constant("WaterLevel", 0.0)
+project.add_constant("SlideDensity", 1100.0)
+project.add_constant("WaterDensity", 0.0)
+project.add_constant("InverseTurbulentFrictionLength", 1.0 / args.friction)
 project.add_constant(
-    "waterFrictionDragCoefficient", args.water_friction_drag_coefficient
+    "WaterFrictionDragCoefficient", args.water_friction_drag_coefficient
 )
 project.add_constant(
-    "waterPressureDragCoefficient", args.water_pressure_drag_coefficient
+    "WaterPressureDragCoefficient", args.water_pressure_drag_coefficient
 )
-project.add_constant("hThreshold", 1.0e-1)
-project.add_constant("maxFrictionStiffnessRatio", 2.0 * args.degrees_of_freedom)
-project.add_constant("maxHeightCurvatureRatio", 0.3)
-project.add_constant("mu", math.tan(math.pi / 180.0 * 25.0))
+project.add_constant("MinSlideHeight", 1.0e-1)
+project.add_constant("MaxFrictionToWaveSpeedRatio", 2.0 * args.degrees_of_freedom)
+project.add_constant("MaxHeightCurvatureRatio", 0.3)
+project.add_constant("CoulombFriction", math.tan(math.pi / 180.0 * 25.0))
 
 project.output.makefile.add_include_directory("../../../..")
 project.output.makefile.add_h_file("ADERDGSolver.cpph")

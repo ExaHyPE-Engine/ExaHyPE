@@ -2,12 +2,12 @@
 // use, please see the copyright notice at www.peano-framework.org
 
 TARGET_DECLARE
-INLINE_METHOD GPU_CALLABLE_METHOD double
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr double
 exahype2::MaxEigenvalueReduction::identity() {
   return 0.0;
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD double
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr double
 exahype2::MaxEigenvalueReduction::combine(const double left, const double right) {
   if (not isPhysicalValue(left)) {
     return left;
@@ -18,11 +18,7 @@ exahype2::MaxEigenvalueReduction::combine(const double left, const double right)
   return right > left ? right : left;
 }
 
-/**
- * Returns true when value is a finite number that is not negative. Both comparisons return
- * false for a NaN.
- */
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 exahype2::MaxEigenvalueReduction::isPhysicalValue(const double value) {
   return value >= 0.0 and value <= std::numeric_limits<double>::max();
 }
@@ -64,13 +60,13 @@ exahype2::TimeStepping::getTimeStepSizeOfNextStep() const {
 }
 
 INLINE_METHOD double
-exahype2::TimeStepping::getMinMeshWidth() const {
-  return _minMeshWidth;
+exahype2::TimeStepping::getMinMeshSize() const {
+  return _minMeshSize;
 }
 
 INLINE_METHOD double
-exahype2::TimeStepping::getMaxMeshWidth() const {
-  return _maxMeshWidth;
+exahype2::TimeStepping::getMaxMeshSize() const {
+  return _maxMeshSize;
 }
 
 INLINE_METHOD double
@@ -88,20 +84,12 @@ exahype2::TimeStepping::getMaxScaledEigenvalueOfThisStep() const {
   return _maxScaledEigenvalueOfThisStep;
 }
 
-/**
- * Returns whether the last readValuesFromGlobalReduction() read eigenvalue maxima that some rank
- * raised since its previous addLocalValuesToGlobalReduction().
- */
 INLINE_METHOD bool
 exahype2::TimeStepping::hasNewMaxEigenvalues() const {
   return _hasNewMaxEigenvalues;
 }
 
-/**
- * Returns whether the last readValuesFromGlobalReduction() read mesh widths that some rank set
- * since its previous addLocalValuesToGlobalReduction().
- */
 INLINE_METHOD bool
-exahype2::TimeStepping::hasNewMeshWidths() const {
-  return _hasNewMeshWidths;
+exahype2::TimeStepping::hasNewMeshSizes() const {
+  return _hasNewMeshSizes;
 }

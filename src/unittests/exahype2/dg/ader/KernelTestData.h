@@ -19,9 +19,6 @@ namespace exahype2::dg::ader::unittests {
 struct exahype2::dg::ader::unittests::RuntimeParameters final {};
 
 TARGET_DECLARE
-/**
- * The layout constants the stub solvers of the ADER-DG tests derive from.
- */
 struct exahype2::dg::ader::unittests::StubLayout {
   using RuntimeParameters = exahype2::dg::ader::unittests::RuntimeParameters;
 
@@ -33,10 +30,6 @@ struct exahype2::dg::ader::unittests::StubLayout {
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * A Riemann solver that leaves both flux halves as they are. The linear predictor of a solver with
- * it writes the face fluxes.
- */
 struct exahype2::dg::ader::unittests::RiemannSolverTerm {
   static INLINE_METHOD GPU_CALLABLE_METHOD double solveRiemannProblem(
     [[maybe_unused]] const double* const                                     QL,
@@ -58,9 +51,6 @@ struct exahype2::dg::ader::unittests::RiemannSolverTerm {
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * Sizes and coefficients of the predictor device tests.
- */
 struct exahype2::dg::ader::unittests::KernelTestSetup final {
   static constexpr int    NumberOfUnknowns           = StubLayout::NumberOfUnknowns;
   static constexpr int    NumberOfAuxiliaryVariables = StubLayout::NumberOfAuxiliaryVariables;
@@ -77,22 +67,18 @@ struct exahype2::dg::ader::unittests::KernelTestSetup final {
 
   using CellLayout = exahype2::dg::PaddedLayout<StubLayout>;
 
-  static constexpr int CellStateCardinality     = CellLayout::NodesPerCell * CellLayout::NumberOfData;
-  static constexpr int FaceStateCardinality     = CellLayout::NodesPerFace * CellLayout::NumberOfData;
-  static constexpr int FaceFluxCardinality      = CellLayout::NodesPerFace * NumberOfUnknowns;
-  static constexpr int AllCellStatesCardinality = NumberOfCells * CellStateCardinality;
-  static constexpr int AllFaceStatesCardinality = NumberOfCells * peano4::FacesPerCell * FaceStateCardinality;
-  static constexpr int AllFaceFluxesCardinality = NumberOfCells * peano4::FacesPerCell * FaceFluxCardinality;
-  static constexpr int LocationCardinality      = NumberOfPointSources * DIMENSIONS;
-  static constexpr int AllIndicesCardinality    = NumberOfCells * NumberOfPointSources;
+  static constexpr int StateValuesPerCell      = CellLayout::NodesPerCell * CellLayout::NumberOfData;
+  static constexpr int StateValuesPerHalfFace  = CellLayout::NodesPerFace * CellLayout::NumberOfData;
+  static constexpr int FluxValuesPerHalfFace   = CellLayout::NodesPerFace * NumberOfUnknowns;
+  static constexpr int NumberOfStateValues     = NumberOfCells * StateValuesPerCell;
+  static constexpr int NumberOfFaceStateValues = NumberOfCells * peano4::FacesPerCell * StateValuesPerHalfFace;
+  static constexpr int NumberOfFaceFluxValues  = NumberOfCells * peano4::FacesPerCell * FluxValuesPerHalfFace;
+  static constexpr int NumberOfCoordinates     = NumberOfPointSources * DIMENSIONS;
+  static constexpr int NumberOfSourceIndices   = NumberOfCells * NumberOfPointSources;
 };
 TARGET_DECLARE_END
 
 TARGET_DECLARE
-/**
- * A solver with every term of both predictors. The terms depend on the state, the position and the
- * direction. A wrong offset changes the result.
- */
 struct exahype2::dg::ader::unittests::StubSolver final : exahype2::dg::ader::unittests::StubLayout {
   static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
     const double* NOALIAS                        state,
@@ -100,7 +86,7 @@ struct exahype2::dg::ader::unittests::StubSolver final : exahype2::dg::ader::uni
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     double* NOALIAS                              values,
     const RuntimeParameters&                     parameters
   );
@@ -112,7 +98,7 @@ struct exahype2::dg::ader::unittests::StubSolver final : exahype2::dg::ader::uni
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     double* NOALIAS                              values,
     const RuntimeParameters&                     parameters
   );
@@ -124,7 +110,7 @@ struct exahype2::dg::ader::unittests::StubSolver final : exahype2::dg::ader::uni
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     double* NOALIAS                              values,
     const RuntimeParameters&                     parameters
   );
@@ -156,7 +142,7 @@ struct exahype2::dg::ader::unittests::StubSolver final : exahype2::dg::ader::uni
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
     double                                       timeStamp,
     double                                       timeStepSize,
-    int                                          direction,
+    int                                          normal,
     double* NOALIAS                              values,
     const RuntimeParameters&                     parameters
   );

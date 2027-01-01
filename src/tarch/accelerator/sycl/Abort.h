@@ -5,7 +5,7 @@
 #if defined(PEANO_WITH_GPU_BACKEND_SYCL)
 
 namespace tarch::accelerator {
-  inline GPU_CALLABLE_METHOD void abort(const char* message) {
+  inline GPU_CALLABLE_METHOD void abort(const char* const message) {
 #if defined(__SPIR__)
     COMPILE_IF_ON_DEVICE(__assert_fail(message, __FILE__, __LINE__, __func__);)
 #else

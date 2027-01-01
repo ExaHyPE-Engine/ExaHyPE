@@ -5,7 +5,7 @@
 #if defined(PEANO_WITH_FPE) and defined(_MSC_VER)
 #pragma float_control(precise, on)
 #elif defined(PEANO_WITH_FPE) and (defined(__clang__) or defined(__INTEL_COMPILER) or defined(__INTEL_LLVM_COMPILER))
-// GCC warns about this pragma in C++. Only the compilers that accept it see it.
+// Hides the pragma from GCC, because GCC warns about it in C++.
 #pragma STDC FENV_ACCESS ON
 #endif
 

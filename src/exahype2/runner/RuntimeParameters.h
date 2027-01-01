@@ -14,21 +14,9 @@ namespace exahype2::runner {
   class RuntimeParameters;
 } // namespace exahype2::runner
 
-/**
- * Runtime parameters of an application, stored in variables the caller owns. load() reads the
- * configuration file first and the command line second. It removes the consumed arguments from
- * argv.
- */
 class exahype2::runner::ParameterTable final {
 public:
   using Values = std::variant<double*, int*, bool*, std::string*>;
-
-  ParameterTable()                                 = default;
-  ParameterTable(const ParameterTable&)            = default;
-  ParameterTable(ParameterTable&&)                 = default;
-  ParameterTable& operator=(const ParameterTable&) = default;
-  ParameterTable& operator=(ParameterTable&&)      = default;
-  ~ParameterTable()                                = default;
 
   void add(const std::string& name, Values values);
   void addArray(const std::string& name, Values values, int size);
@@ -52,22 +40,22 @@ private:
 };
 
 /**
- * Runtime parameters of the engine, read from a JSON file and the command line.
+ * Reads the parameters of a run from the command line and the configuration file.
  */
 class exahype2::runner::RuntimeParameters final {
 public:
-  RuntimeParameters(const RuntimeParameters&)            = delete;
-  RuntimeParameters(RuntimeParameters&&)                 = delete;
-  RuntimeParameters& operator=(const RuntimeParameters&) = delete;
-  RuntimeParameters& operator=(RuntimeParameters&&)      = delete;
+  RuntimeParameters(const RuntimeParameters& other)            = delete;
+  RuntimeParameters(RuntimeParameters&& other)                 = delete;
+  RuntimeParameters& operator=(const RuntimeParameters& other) = delete;
+  RuntimeParameters& operator=(RuntimeParameters&& other)      = delete;
   ~RuntimeParameters();
 
   static RuntimeParameters& getInstance();
 
   void setGeneratedDefaults(
-    double             minTerminalTime,
-    double             maxTerminalTime,
-    int                gridLevels,
+    double             minEndTime,
+    double             maxEndTime,
+    int                minGridLevels,
     int                maxGridLevels,
     const std::string& projectName
   );
@@ -84,9 +72,9 @@ public:
   [[nodiscard]] bool isLoadBalancingDisabled() const;
   [[nodiscard]] bool isVerbose() const;
   [[nodiscard]] double getTimeStepLogInterval() const;
-  [[nodiscard]] double getMinTerminalTime() const;
-  [[nodiscard]] double getMaxTerminalTime() const;
-  [[nodiscard]] double getSolverTerminalTime() const;
+  [[nodiscard]] double getMinEndTime() const;
+  [[nodiscard]] double getMaxEndTime() const;
+  [[nodiscard]] double getSolverEndTime() const;
   [[nodiscard]] int getNumberOfTimeSteps() const;
   [[nodiscard]] double getFirstPlotTimeStamp() const;
   [[nodiscard]] int getNumberOfSnapshots() const;
@@ -98,17 +86,17 @@ public:
   [[nodiscard]] bool areParticleSnapshotsRequested() const;
   [[nodiscard]] bool getPlotDoublePrecision() const;
   [[nodiscard]] tarch::plotter::Format getPlotFormat() const;
-  [[nodiscard]] int getGridLevels() const;
+  [[nodiscard]] int getMinGridLevels() const;
   [[nodiscard]] int getMaxGridLevels() const;
   [[nodiscard]] const std::string& getConfigFilePath() const;
   [[nodiscard]] const std::string& getOutputPath() const;
   [[nodiscard]] const std::string& getProjectName() const;
   [[nodiscard]] const std::string& getExecutableName() const;
 
-  static std::string formatTerminalTime(double value);
+  static std::string formatEndTime(double value);
 
-  [[nodiscard]] double getMaxAdmissiblePatchSize(const tarch::la::Vector<DIMENSIONS, double>& domainSize) const;
-  [[nodiscard]] double getMinAdmissiblePatchSize(const tarch::la::Vector<DIMENSIONS, double>& domainSize) const;
+  [[nodiscard]] double getMaxAdmissibleCellSize(const tarch::la::Vector<DIMENSIONS, double>& domainSize) const;
+  [[nodiscard]] double getMinAdmissibleCellSize(const tarch::la::Vector<DIMENSIONS, double>& domainSize) const;
 
 private:
   static std::string normaliseOutputPath(const std::string& path);
@@ -124,8 +112,8 @@ private:
   std::optional<int> _numberOfParticleSnapshots{};
 
   std::string _configFilePath{};
-  double      _minTerminalTime{0.1};
-  double      _maxTerminalTime{std::numeric_limits<double>::max()};
+  double      _minEndTime{0.1};
+  double      _maxEndTime{std::numeric_limits<double>::max()};
   int         _numberOfTimeSteps{-1};
   double      _firstPlotTimeStamp{0.0};
   int         _numberOfSnapshots{10};
@@ -136,9 +124,9 @@ private:
   std::string _projectName{};
   std::string _executableName{};
   double      _timeStepLogInterval{5.0};
-  int         _gridLevels{3};
+  int         _minGridLevels{3};
   int         _maxGridLevels{3};
-  bool        _gridLevelsConfigured{false};
+  bool        _minGridLevelsConfigured{false};
   bool        _maxGridLevelsConfigured{false};
   bool        _communicationThread{false};
   bool        _disableLoadBalancing{false};
@@ -148,7 +136,6 @@ private:
   RuntimeParameters();
 
   void normaliseGridLevels();
-  void boundTerminalTimes();
   void validateParameterRanges() const;
   void extractConfigFileFromCommandLine(int argc, char** argv);
   void readJSONConfiguration();

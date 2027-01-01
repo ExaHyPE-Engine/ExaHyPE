@@ -5,23 +5,15 @@
 #ifdef PEANO_WITH_NETCDF
 
 #include "tarch/Assertions.h"
+#include "tarch/mpi/Rank.h"
 #include "tarch/reader/NetCDFFieldSampler.h"
 
 #include <netcdf.h>
 
 namespace {
-  /**
-   * Returns a new fixture path in the test directory. The file name contains an identifier that
-   * each process computes once. Two ranks never create the same file.
-   */
   std::filesystem::path getFixturePath(const std::string& stem) {
-    static const std::string testRunIdentifier =
-      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-"
-      + std::to_string(std::random_device{}());
-    static std::atomic<int> counter = 0;
-
-    return tarch::testing::getWritableTestDirectory()
-      / std::filesystem::path(stem + "-" + testRunIdentifier + "-" + std::to_string(counter++) + ".nc");
+    const std::string rank = std::to_string(tarch::mpi::Rank::getInstance().getRank());
+    return tarch::testing::getWritableTestDirectory() / (stem + "-rank-" + rank + ".nc");
   }
 
   std::string writeTempNetCDFFile(
@@ -66,9 +58,6 @@ namespace {
     return path.string();
   }
 
-  /**
-   * Writes a 3D fixture that stores its values as value(z, y, x).
-   */
   std::string writeTempNetCDF3DFile(
     const std::string&         stem,
     const std::vector<double>& xValues,
@@ -131,10 +120,12 @@ namespace {
   public:
     explicit RemoveFileOnReturn(const std::string& path) :
       _path(path) {}
+
     RemoveFileOnReturn(const RemoveFileOnReturn& other)            = delete;
     RemoveFileOnReturn(RemoveFileOnReturn&& other)                 = delete;
     RemoveFileOnReturn& operator=(const RemoveFileOnReturn& other) = delete;
     RemoveFileOnReturn& operator=(RemoveFileOnReturn&& other)      = delete;
+
     ~RemoveFileOnReturn() {
       std::error_code errorCode;
       std::filesystem::remove(_path, errorCode);
@@ -148,7 +139,7 @@ namespace {
 UNIT_TEST("Piecewise-constant sampling returns the value at the lower grid point in each coordinate direction") {
   GIVEN("A sampler of the values 10 to 12 and 20 to 22 on the grid x = 0, 5, 10 and y = 0, 10 of a ten by ten domain") {
     const std::string path = writeTempNetCDFFile(
-      "peano-netcdf-sampler-single",
+      "NetCDFFieldSamplerTestPiecewiseConstant",
       {0.0, 5.0, 10.0},
       {0.0, 10.0},
       {10.0, 11.0, 12.0, 20.0, 21.0, 22.0}
@@ -173,7 +164,7 @@ UNIT_TEST("Piecewise-constant sampling returns the value at the lower grid point
 UNIT_TEST("A position outside the domain samples to zero") {
   GIVEN("A sampler of the values 1 to 4 on the grid x = 0, 10 and y = 0, 10 of a ten by ten domain") {
     const std::string path =
-      writeTempNetCDFFile("peano-netcdf-sampler-range", {0.0, 10.0}, {0.0, 10.0}, {1.0, 2.0, 3.0, 4.0});
+      writeTempNetCDFFile("NetCDFFieldSamplerTestOutside", {0.0, 10.0}, {0.0, 10.0}, {1.0, 2.0, 3.0, 4.0});
     const RemoveFileOnReturn                   removal(path);
     const tarch::reader::NetCDFFieldSampler<2> sampler({{"bathymetry", path}}, {{10.0, 10.0}}, {{0.0, 0.0}});
 
@@ -189,10 +180,10 @@ UNIT_TEST("A position outside the domain samples to zero") {
   }
 }
 
-UNIT_TEST("covers() accepts the positions that map into the stored extent of a field and rejects the others") {
+UNIT_TEST("A sampler covers exactly the positions that map into the stored extent of a field") {
   GIVEN("A file on [100, 110] x [200, 220], a sampler in its coordinates and a sampler of a 1 by 2 domain") {
     const std::string path =
-      writeTempNetCDFFile("peano-netcdf-sampler-covers", {100.0, 110.0}, {200.0, 220.0}, {1.0, 2.0, 3.0, 4.0});
+      writeTempNetCDFFile("NetCDFFieldSamplerTestCovers", {100.0, 110.0}, {200.0, 220.0}, {1.0, 2.0, 3.0, 4.0});
     const RemoveFileOnReturn                                                  removal(path);
     const std::vector<tarch::reader::NetCDFFieldSampler<2>::FieldDescription> fields{{"bathymetry", path}};
 
@@ -222,9 +213,9 @@ UNIT_TEST("covers() accepts the positions that map into the stored extent of a f
 UNIT_TEST("Every named field samples its own file") {
   GIVEN("A sampler of a bathymetry with the values 1 to 4 and a displacement with the values 5 to 8 on one grid") {
     const std::string bathymetryPath =
-      writeTempNetCDFFile("peano-netcdf-sampler-bathymetry", {0.0, 1.0}, {0.0, 1.0}, {1.0, 2.0, 3.0, 4.0});
+      writeTempNetCDFFile("NetCDFFieldSamplerTestBathymetry", {0.0, 1.0}, {0.0, 1.0}, {1.0, 2.0, 3.0, 4.0});
     const std::string displacementPath =
-      writeTempNetCDFFile("peano-netcdf-sampler-displacement", {0.0, 1.0}, {0.0, 1.0}, {5.0, 6.0, 7.0, 8.0});
+      writeTempNetCDFFile("NetCDFFieldSamplerTestDisplacement", {0.0, 1.0}, {0.0, 1.0}, {5.0, 6.0, 7.0, 8.0});
     const RemoveFileOnReturn                   bathymetryRemoval(bathymetryPath);
     const RemoveFileOnReturn                   displacementRemoval(displacementPath);
     const tarch::reader::NetCDFFieldSampler<2> sampler(
@@ -248,13 +239,13 @@ UNIT_TEST("Every named field samples its own file") {
 UNIT_TEST("The displacement maps the domain onto its own coordinate range") {
   GIVEN("A sampler of a 2 by 1 domain with bathymetry on [0, 2] x [0, 1] and displacement on [10, 12] x [100, 101]") {
     const std::string bathymetryPath = writeTempNetCDFFile(
-      "peano-netcdf-sampler-topology-range",
+      "NetCDFFieldSamplerTestBathymetryRange",
       {0.0, 1.0, 2.0},
       {0.0, 1.0},
       {1.0, 2.0, 3.0, 4.0, 5.0, 6.0}
     );
     const std::string displacementPath = writeTempNetCDFFile(
-      "peano-netcdf-sampler-displacement-range",
+      "NetCDFFieldSamplerTestDisplacementRange",
       {10.0, 11.0, 12.0},
       {100.0, 101.0},
       {50.0, 51.0, 52.0, 60.0, 61.0, 62.0}
@@ -280,7 +271,7 @@ UNIT_TEST("The displacement maps the domain onto its own coordinate range") {
 UNIT_TEST("A sampler maps the offset simulation domain onto the coordinate range of the file") {
   GIVEN("A sampler of a 10 by 20 domain at the offset (50, 60) with a file on [100, 110] x [200, 220]") {
     const std::string path = writeTempNetCDFFile(
-      "peano-netcdf-sampler-offset",
+      "NetCDFFieldSamplerTestOffsetDomain",
       {100.0, 105.0, 110.0},
       {200.0, 210.0, 220.0},
       {10.0, 11.0, 12.0, 20.0, 21.0, 22.0, 30.0, 31.0, 32.0}
@@ -301,7 +292,7 @@ UNIT_TEST("A sampler maps the offset simulation domain onto the coordinate range
 UNIT_TEST("A sampler without a domain samples at the coordinates of the file") {
   GIVEN("A sampler without a domain of a file on [100, 110] x [200, 220]") {
     const std::string path = writeTempNetCDFFile(
-      "peano-netcdf-sampler-file-extent",
+      "NetCDFFieldSamplerTestWithoutDomain",
       {100.0, 105.0, 110.0},
       {200.0, 210.0, 220.0},
       {10.0, 11.0, 12.0, 20.0, 21.0, 22.0, 30.0, 31.0, 32.0}
@@ -324,10 +315,10 @@ UNIT_TEST("A sampler without a domain samples at the coordinates of the file") {
   }
 }
 
-UNIT_TEST("A sampler without a domain samples a file axis with one coordinate at this coordinate only") {
+UNIT_TEST("A sampler without a domain samples a file axis with one coordinate only at this coordinate") {
   GIVEN("A sampler without a domain of a file on [100, 110] x {200}") {
     const std::string path =
-      writeTempNetCDFFile("peano-netcdf-sampler-one-coordinate", {100.0, 105.0, 110.0}, {200.0}, {10.0, 11.0, 12.0});
+      writeTempNetCDFFile("NetCDFFieldSamplerTestOneCoordinate", {100.0, 105.0, 110.0}, {200.0}, {10.0, 11.0, 12.0});
     const RemoveFileOnReturn                                                  removal(path);
     const std::vector<tarch::reader::NetCDFFieldSampler<2>::FieldDescription> fields{{"bathymetry", path}};
     const tarch::reader::NetCDFFieldSampler<2>                                sampler(fields);
@@ -353,7 +344,7 @@ UNIT_TEST("A sampler without a domain samples a file axis with one coordinate at
 UNIT_TEST("Bilinear sampling interpolates between the four surrounding grid points") {
   GIVEN("A sampler of the values 0, 10, 20 and 30 on the grid x = 0, 10 and y = 0, 10 of a ten by ten domain") {
     const std::string path =
-      writeTempNetCDFFile("peano-netcdf-sampler-bilinear", {0.0, 10.0}, {0.0, 10.0}, {0.0, 10.0, 20.0, 30.0});
+      writeTempNetCDFFile("NetCDFFieldSamplerTestBilinear", {0.0, 10.0}, {0.0, 10.0}, {0.0, 10.0, 20.0, 30.0});
     const RemoveFileOnReturn                   removal(path);
     const tarch::reader::NetCDFFieldSampler<2> sampler({{"bathymetry", path}}, {{10.0, 10.0}}, {{0.0, 0.0}});
 
@@ -376,7 +367,7 @@ UNIT_TEST("Bilinear sampling interpolates between the four surrounding grid poin
 UNIT_TEST("Piecewise-constant sampling of a 3D field returns the corner values, the first coordinate varying fastest") {
   GIVEN("A sampler of the values 0 to 7, stored as value(z, y, x), at the corners of the cube from 0 to 10") {
     const std::string path = writeTempNetCDF3DFile(
-      "peano-netcdf-sampler-3d",
+      "NetCDFFieldSamplerTestPiecewiseConstant3D",
       {0.0, 10.0},
       {0.0, 10.0},
       {0.0, 10.0},
@@ -408,7 +399,7 @@ UNIT_TEST("Piecewise-constant sampling of a 3D field returns the corner values, 
 UNIT_TEST("Bilinear sampling of a 3D field averages the corners around the position") {
   GIVEN("A sampler of the values 0 to 7, stored as value(z, y, x), at the corners of the cube from 0 to 10") {
     const std::string path = writeTempNetCDF3DFile(
-      "peano-netcdf-sampler-3d-bilinear",
+      "NetCDFFieldSamplerTestBilinear3D",
       {0.0, 10.0},
       {0.0, 10.0},
       {0.0, 10.0},

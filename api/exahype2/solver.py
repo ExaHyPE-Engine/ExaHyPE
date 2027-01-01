@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the base class of all solver families."""
+
 import math
 import os
 
@@ -14,7 +16,7 @@ from .pde_terms import View
 from .pde_terms import face_predicate
 from .pde_terms import get_alias_prefix
 from .pde_terms import get_inline_attributes
-from .pde_terms import postprocess_updated_patch
+from .pde_terms import postprocess_updated_cell
 from .pde_terms import render_declaration
 from .pde_terms import render_definition
 from .pde_terms import render_pointer_overload
@@ -25,11 +27,7 @@ from .state import State
 
 
 class Solver:
-    """One solver of a project.
-
-    ``name`` sets the generated C++ names ``<Name>``, ``<Name>Base``, ``<Name>PDETerms`` and
-    ``instanceOf<Name>``.
-    """
+    """Configures one solver of a project and gives the generated C++ classes their names."""
 
     PDE_TERMS = {}
     SOLVER_FAMILY = ""
@@ -66,19 +64,17 @@ class Solver:
         self._error_measurement = None
         self._tracers = []
         self._dictionary = None
-        self._postprocess_updated_patch = ""
+        self._postprocess_updated_cell = ""
         self._plots_face_predicate = ""
 
     @property
-    def postprocess_updated_patch(self):
-        return self._postprocess_updated_patch
+    def postprocess_updated_cell(self):
+        return self._postprocess_updated_cell
 
-    @postprocess_updated_patch.setter
-    def postprocess_updated_patch(self, kernel):
-        """Sets the C++ code that runs on every cell after its update. The code reads and writes
-        the ``PointsPerCell`` updated points ``Q`` of the cell and reads ``x``, ``h``, ``t`` and
-        ``dt``. ``True`` leaves the definition to the application."""
-        self._postprocess_updated_patch = kernel
+    @postprocess_updated_cell.setter
+    def postprocess_updated_cell(self, kernel):
+        """Sets the C++ code that runs on every cell after its update."""
+        self._postprocess_updated_cell = kernel
 
     def __str__(self):
         return "{}(name={}, pde_terms={}, time_stepping={}, precision={})".format(
@@ -96,12 +92,12 @@ class Solver:
         return self._name
 
     @property
-    def unknowns(self):
-        return self.state.unknowns
+    def number_of_unknowns(self):
+        return self.state.number_of_unknowns
 
     @property
-    def auxiliary_variables(self):
-        return self.state.auxiliary_variables
+    def number_of_auxiliary_variables(self):
+        return self.state.number_of_auxiliary_variables
 
     @property
     def instance_name(self):
@@ -120,32 +116,24 @@ class Solver:
         return bool(self._tracers)
 
     def plot_faces(self, predicate):
-        """Writes both sides of every face for which the C++ expression ``predicate`` in the face
-        centre ``x``, the cell width ``h`` and the normal axis ``normal`` is true."""
+        """Writes both sides of every face that a C++ condition on the face centre, the cell size and the normal selects."""
         if not isinstance(predicate, str) or not predicate.strip():
             raise ValueError(
-                f"Terminated because the condition that selects the plotted faces of the solver {self._name} is "
-                f"{predicate!r}. Pass a C++ expression on the face centre, the cell width and the normal"
+                f"Terminated because the condition that selects the plotted faces of the solver {self._name} is {predicate!r}. Pass a C++ expression on the face centre, the cell size and the normal"
             )
         self._plots_face_predicate = predicate.strip()
         return self
 
     def set_pde_terms(self, **pde_terms):
-        """Declares PDE terms: ``True`` for a function the project defines, a C++ body for an
-        inline function, ``None`` to remove a PDE term."""
+        """Declares PDE terms as user-defined functions or as inline C++ bodies, or removes them."""
         self.pde_terms.set(**pde_terms)
         return self
 
     def measure_error(self, file="Error", every=0.0, unknowns=None):
-        """Records the L1, L2 and Linf errors against the ``analytical_solution`` PDE term.
-
-        ``every`` is the time between two records, zero for every time step. The last time
-        stamp of a run always gets a record. ``unknowns`` selects the compared unknowns by index
-        or name.
-        """
+        """Records the L1, L2 and Linf errors against the analytical solution, by default after every time step."""
         if self._error_measurement is not None:
             raise ValueError(
-                "The solver {} records one error measurement only".format(self._name)
+                f"Terminated because the solver {self._name} already has an error measurement. Record one error measurement per solver"
             )
         if (
             isinstance(every, bool)
@@ -154,9 +142,7 @@ class Solver:
             or every < 0
         ):
             raise ValueError(
-                "The solver {} expects a finite non-negative time for every (got {!r})".format(
-                    self._name, every
-                )
+                f"Terminated because the time interval of the error measurement of the solver {self._name} is {every!r}. Pass a finite non-negative number"
             )
         self._error_measurement = {
             "file": file,
@@ -166,44 +152,37 @@ class Solver:
         return self
 
     def trace(self, tracers, forces=None, initialisation=True, time_steps=True):
-        """Moves the tracers through the solution with ``forces``, a
-        :class:`exahype2.particles.Forces`. ``initialisation`` and ``time_steps`` select whether
-        the tracers move after the grid initialisation and after every time step."""
+        """Moves tracers through the solution of this solver."""
         tracers.attach(self, forces, initialisation, time_steps)
-        if len(tracers.forces.interpolated_fields) > self.state.number_of_values:
+        if len(tracers.forces.interpolated_fields) > self.state.number_of_data:
             raise ValueError(
-                "The tracers of the solver {} interpolate at most {} fields".format(
-                    self._name, self.state.number_of_values
-                )
+                f"Terminated because the tracers of the solver {self._name} interpolate {len(tracers.forces.interpolated_fields)} fields. Interpolate at most {self.state.number_of_data} fields"
             )
         if tracers not in self._tracers:
             self._tracers.append(tracers)
         return self
 
     def measure_particle_error(self, tracers, file="Error", every=0.0):
-        """Records the L1, L2 and Linf position errors of the tracers against the
-        ``particle_analytical_solution`` PDE term."""
+        """Records the L1, L2 and Linf position errors of the tracers against their analytical solution."""
         if tracers.solver is not self:
             raise ValueError(
-                "The solver {} measures the error of its own tracers only".format(
-                    self._name
-                )
+                f"Terminated because the solver {self._name} measures the error of the tracer set {tracers.name} before it traces the set. Trace the tracer set with this solver or measure the error with the solver that traces it"
             )
         tracers.measure_error(file, every)
         return self
 
     def add_declarations(self, code):
-        """Adds C++ declarations to the generated ``<Name>Base`` class."""
+        """Adds C++ declarations to the generated base class of the solver."""
         self._solver_base_user_declarations += code
         return self
 
     def add_definitions(self, code):
-        """Adds C++ definitions to the translation unit of the generated ``<Name>Base``."""
+        """Adds C++ definitions to the translation unit of the generated base class."""
         self._solver_base_user_definitions += code
         return self
 
     def add_solver_declarations(self, code):
-        """Adds C++ declarations to the generated ``<Name>`` class."""
+        """Adds C++ declarations to the generated solver class."""
         self._solver_user_declarations += code
         return self
 
@@ -228,8 +207,7 @@ class Solver:
         return self
 
     def add_includes(self, *headers):
-        """Adds headers to ``<Name>Base.h`` for the PDE terms. A header path is relative to
-        ``src`` or to the generated directory."""
+        """Adds headers to the generated base class for the PDE terms."""
         self._includes += headers
         return self
 
@@ -274,23 +252,22 @@ class Solver:
 
     def statistics_metadata(self):
         return [
-            ("Unknowns", self.state.unknowns),
-            ("Auxiliary Variables", self.state.auxiliary_variables),
+            ("Unknowns", self.state.number_of_unknowns),
+            ("Auxiliary Variables", self.state.number_of_auxiliary_variables),
         ]
 
     def plotted_fields(self):
-        """Returns the plotted fields as name and component pairs: The named variables, or
-        every value under the solver name."""
+        """Returns the plotted fields as name and component pairs: The named variables, or every value under the solver name."""
         if self.state.has_names:
             return list(self.state.plot_description.items())
-        return [(self._name + "Q", self.state.number_of_values)]
+        return [(self._name + "Q", self.state.number_of_data)]
 
     @property
     def dictionary(self):
-        """Returns the template entries of the solver that ``build`` creates."""
+        """Returns the template entries of the solver."""
         if self._dictionary is None:
             raise RuntimeError(
-                "The project must build the solver {} first".format(self._name)
+                f"Terminated because the template entries of the solver {self._name} are read before the project builds the solver. Build the project first"
             )
         return self._dictionary
 
@@ -299,8 +276,7 @@ class Solver:
         return "::" + "::".join(self._namespace + [self._name + "PDETerms"])
 
     def _solver_family_state_aliases(self, prefix, precision):
-        """Returns the type aliases of the solver family for ``precision``. Their names start with
-        ``prefix``."""
+        """Returns the type aliases of the solver family for one precision."""
         return []
 
     def _solver_family_aliases(self):
@@ -308,8 +284,7 @@ class Solver:
         return []
 
     def _state_aliases(self, d):
-        """Returns the type aliases through which the PDE terms name states, fluxes and points.
-        Every precision of a term gets one set, named after its prefix."""
+        """Returns one set of type aliases per precision, through which the PDE terms name states, fluxes and points."""
         state_type = "::" + "::".join(self._namespace + [self._name])
         precisions = list(d["COMPUTATION_PRECISIONS"])
         if self.pde_terms.uses_double_aliases(d):
@@ -320,24 +295,20 @@ class Solver:
         for precision in precisions:
             prefix = get_alias_prefix(precision, d)
             lines += [
-                "using {}Unknowns = {}Unknowns<{}>;".format(
-                    prefix, state_type, precision
-                ),
-                "using {}State = {}State<{}>;".format(prefix, state_type, precision),
-                "using {}States = std::span<const {}State>;".format(prefix, prefix),
-                "using {}Flux = {}Unknowns;".format(prefix, prefix),
-                "using {}Source = {}Unknowns;".format(prefix, prefix),
-                "using {}NonconservativeProduct = {}Unknowns;".format(prefix, prefix),
-                "using {}Difference = {}Unknowns;".format(prefix, prefix),
-                "using {}Solution = {}Unknowns;".format(prefix, prefix),
-                "using {}Gradient = {}Unknowns[DIMENSIONS];".format(prefix, prefix),
+                f"using {prefix}Unknowns = {state_type}Unknowns<{precision}>;",
+                f"using {prefix}State = {state_type}State<{precision}>;",
+                f"using {prefix}States = std::span<const {prefix}State>;",
+                f"using {prefix}Flux = {prefix}Unknowns;",
+                f"using {prefix}Source = {prefix}Unknowns;",
+                f"using {prefix}NonconservativeProduct = {prefix}Unknowns;",
+                f"using {prefix}Difference = {prefix}Unknowns;",
+                f"using {prefix}Solution = {prefix}Unknowns;",
+                f"using {prefix}Gradient = {prefix}Unknowns[DIMENSIONS];",
             ] + self._solver_family_state_aliases(prefix, precision)
         return lines
 
     def _tracer_solution(self, d):
-        """Returns the struct through which the particle analytical solution writes the exact
-        position and the data of one particle. Returns an empty list for a solver without that
-        term."""
+        """Returns the struct through which the analytical solution of the particles writes the position and the data of one particle, or nothing for a solver without that term."""
         measured = [tracers for tracers in self._tracers if tracers.error_measurement]
         if (
             not self.pde_terms.is_declared("particle_analytical_solution")
@@ -347,9 +318,9 @@ class Solver:
         attributes = measured[0].attributes or {"unknowns": measured[0].number_of_data}
         members = ["  Coordinates position{};"] + [
             (
-                "  double {}{{}};".format(name)
+                f"  double {name}{{}};"
                 if count == 1
-                else "  tarch::la::Vector<{}, double> {}{{}};".format(count, name)
+                else f"  tarch::la::Vector<{count}, double> {name}{{}};"
             )
             for name, count in attributes.items()
             if count > 0
@@ -361,25 +332,21 @@ class Solver:
                 "};",
                 "",
                 "static_assert(",
-                "  sizeof(TracerSolution) == (DIMENSIONS + {}) * sizeof(double),".format(
-                    d["NUMBER_OF_UNKNOWNS_PARTICLE"]
-                ),
-                '  "The solution of one particle occupies consecutive values"',
+                f"  sizeof(TracerSolution) == (DIMENSIONS + {d['NUMBER_OF_PARTICLE_DATA']}) * sizeof(double),",
+                '  "Expected the solution of one particle to occupy consecutive values"',
                 ");",
             ]
         )
 
     def _add_solver_family_entries(self, d):
-        """Adds the template entries of a solver family to ``d``."""
+        """Adds the template entries of a solver family."""
 
     def _hooks(self):
-        """Returns the static hooks of ``<Name>`` as pairs of a :class:`PDETerm` and its inline
-        body. An empty body omits the hook, and ``True`` leaves its definition to the
-        application."""
+        """Returns the static hooks of the solver class with their inline bodies."""
         return [
             (
-                postprocess_updated_patch(),
-                self._postprocess_updated_patch,
+                postprocess_updated_cell(),
+                self._postprocess_updated_cell,
             ),
             (
                 face_predicate(),
@@ -388,29 +355,28 @@ class Solver:
         ]
 
     def _user_terms_inline(self):
-        """Returns whether the application registered ``<Name>.cpph``. This file defines the
-        user-defined terms and hooks inline for the device."""
+        """Returns whether the application defines the user terms of this solver inline for calls on the device."""
         return self._name + ".cpph" in self._project.output.makefile.hfiles
 
     def _user_terms_in_cpp(self):
-        """Returns whether the application registered ``<Name>.cpp`` with the user-defined terms
-        and hooks."""
+        """Returns whether the application defines the user terms of this solver in a translation unit of its own."""
         return self._name + ".cpp" in self._project.output.makefile.cppfiles
 
     def _render_tracer_update(self, tracer, d):
         """Returns the C++ call that moves one tracer set through the solution."""
-        raise NotImplementedError("A solver family must provide its tracer update")
+        raise NotImplementedError(
+            f"Terminated because the solver family of the solver {self._name} inherits the placeholder of the tracer update. Implement the tracer update in the solver family"
+        )
 
     def _generate_solver_family_files(self, output, dictionary):
         """Adds the generated files that the kernels of a solver family read."""
 
     def _render_solver_concept_assertion(self, d):
-        """Returns the ``static_assert`` of the solver family concept. The concept lists the PDE
-        terms and constants that the kernels of the solver family read."""
+        """Returns the compile-time check of the solver family concept."""
         arguments = "".join(
             ", " + d[entry] for entry in self.SOLVER_FAMILY_CONCEPT_PRECISIONS
         )
-        return 'static_assert(\n  {}<{}{}>,\n  "The solver {} must define every PDE term and constant of its solver family"\n);'.format(
+        return 'static_assert(\n  {}<{}{}>,\n  "Expected every PDE term and constant of the solver family in the solver {}"\n);'.format(
             self.SOLVER_FAMILY_CONCEPT,
             d["FULL_QUALIFIED_PDE_TERMS_NAME"],
             arguments,
@@ -429,9 +395,9 @@ class Solver:
         d["FULL_QUALIFIED_PDE_TERMS_NAME"] = "::".join(
             self._namespace + [self._name + "PDETerms"]
         )
-        d["NUMBER_OF_UNKNOWNS"] = self.state.unknowns
-        d["NUMBER_OF_AUXILIARY_VARIABLES"] = self.state.auxiliary_variables
-        d["NUMBER_OF_DATA"] = self.state.number_of_values
+        d["NUMBER_OF_UNKNOWNS"] = self.state.number_of_unknowns
+        d["NUMBER_OF_AUXILIARY_VARIABLES"] = self.state.number_of_auxiliary_variables
+        d["NUMBER_OF_DATA"] = self.state.number_of_data
 
         d["STORAGE_PRECISION"] = self.precision.storage
         d["COMPUTE_PRECISION"] = self.precision.compute
@@ -443,8 +409,8 @@ class Solver:
         d["SOLVER_FAMILY_CONSTANTS"] = self._solver_family_constants()
         d["TIME_STEPPING_FACTOR"] = repr(float(self.time_stepping.factor))
         d["PLOTTED_FIELDS"] = ", ".join(
-            '{"' + name + '", ' + str(count) + "}"
-            for name, count in self.plotted_fields()
+            '{"' + name + '", ' + str(number_of_components) + "}"
+            for name, number_of_components in self.plotted_fields()
         )
 
         d.update(self.pde_terms.flags())
@@ -467,7 +433,7 @@ class Solver:
             tracers.dictionary(self._dimensions) for tracers in self._tracers
         ]
         measured = [tracers for tracers in self._tracers if tracers.error_measurement]
-        d["NUMBER_OF_UNKNOWNS_PARTICLE"] = measured[0].number_of_data if measured else 0
+        d["NUMBER_OF_PARTICLE_DATA"] = measured[0].number_of_data if measured else 0
         d["TRACER_SOLUTION"] = self._tracer_solution(d)
         for tracer in d["TRACERS"]:
             tracer["UPDATE_CALL"] = self._render_tracer_update(tracer, d)
@@ -585,12 +551,11 @@ class Solver:
     def _solver_family_class(self):
         """Returns the instantiation of the solver family's C++ solver class template."""
         raise NotImplementedError(
-            "A solver family must provide its C++ solver class template"
+            f"Terminated because the solver family of the solver {self._name} inherits the placeholder of the C++ solver class. Implement the C++ solver class template in the solver family"
         )
 
     def _solver_family_constants(self):
-        """Returns the C++ constants and type aliases of the generated class. The kernels read them
-        through ``Derived``."""
+        """Returns the C++ constants and type aliases of the generated class."""
         return []
 
     def _provides_max_eigenvalue(self):
@@ -601,9 +566,7 @@ class Solver:
         """Checks the configuration of the solver when the project generates its code."""
         if self.time_stepping.adaptive and not self._provides_max_eigenvalue():
             raise ValueError(
-                "The solver {} needs the max_eigenvalue PDE term for adaptive time stepping".format(
-                    self._name
-                )
+                f"Terminated because the solver {self._name} uses adaptive time stepping and needs the maximum eigenvalue. Pass the maximum eigenvalue as a PDE term"
             )
         every_axis = (1 << self._dimensions) - 1
         periodic_axes = self._project.periodic_boundaries_mask & every_axis
@@ -611,37 +574,29 @@ class Solver:
             "boundary_conditions"
         ):
             raise ValueError(
-                "The solver {} needs the boundary_conditions PDE term on a domain that is not periodic along every axis".format(
-                    self._name
-                )
+                f"Terminated because the domain of the solver {self._name} has non-periodic axes. Pass boundary conditions to the solver or make the domain periodic along every axis"
             )
         if self._error_measurement is not None and not self.pde_terms.is_set(
             "analytical_solution"
         ):
             raise ValueError(
-                "The solver {} needs the analytical_solution PDE term for the error measurement".format(
-                    self._name
-                )
+                f"Terminated because the error measurement of the solver {self._name} needs an analytical solution. Pass an analytical solution to the solver"
             )
         if any(
             tracers.error_measurement for tracers in self._tracers
         ) and not self.pde_terms.is_set("particle_analytical_solution"):
             raise ValueError(
-                "The solver {} needs the particle_analytical_solution PDE term for the particle error measurement".format(
-                    self._name
-                )
+                f"Terminated because the particle error measurement of the solver {self._name} needs an analytical solution for particles. Pass an analytical solution for particles to the solver"
             )
         if any(
             tracers.samples_face_traces for tracers in self._tracers
         ) and self.SOLVER_FAMILY not in ("ader", "rk"):
             raise ValueError(
-                "The solver {} needs a DG solver family to sample face traces".format(
-                    self._name
-                )
+                f"Terminated because the solver {self._name} samples face traces. Sample face traces with an ADER-DG or a Runge-Kutta DG solver"
             )
         if len({tracers.name for tracers in self._tracers}) != len(self._tracers):
             raise ValueError(
-                "The solver {} traces each tracer set once only".format(self._name)
+                f"Terminated because the solver {self._name} traces two tracer sets with the same name. Give every tracer set its own name"
             )
 
     def build(self, project):
@@ -677,7 +632,7 @@ class Solver:
             )
         )
         solver_templates = ["Solver.h.jinja2"]
-        if (
+        if not dictionary["USER_TERMS_INLINE"] and (
             dictionary["SOLVER_INLINE_DEFINITIONS"]
             or dictionary["SOLVER_HOST_INLINE_DEFINITIONS"]
         ):

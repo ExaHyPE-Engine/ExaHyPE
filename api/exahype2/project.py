@@ -1,5 +1,7 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the project that generates and builds one executable from its solvers, and its command-line options."""
+
 import argparse
 import json
 import logging
@@ -19,6 +21,8 @@ from .main import Main
 
 
 class ArgumentParser(argparse.ArgumentParser):
+    """Adds the options that every ExaHyPE Python script accepts to the options of your script."""
+
     def __init__(self, **kwargs):
         super().__init__(allow_abbrev=False, **kwargs)
         group = self.add_argument_group("ExaHyPE options")
@@ -46,7 +50,7 @@ class ArgumentParser(argparse.ArgumentParser):
             "-j",
             "--jobs",
             type=int,
-            help="Number of parallel build jobs, 0 or less for the detected CPU count (default: auto)",
+            help="Number of build jobs that run at the same time, one per processor if omitted or for a value of 0 or below (default: auto)",
         )
         group.add_argument(
             "--clean-first",
@@ -67,8 +71,7 @@ class ArgumentParser(argparse.ArgumentParser):
 
 
 class Project:
-    """Generates one executable, whose command line overrides the terminal times and the grid levels of
-    the script."""
+    """Generates one executable, whose command line overrides the end times and the grid levels of the script."""
 
     _arguments = None
 
@@ -104,8 +107,8 @@ class Project:
         self._domain_offset = list(offset)[0:dimensions]
         self._domain_size = list(size)[0:dimensions]
         self._periodic_bc = list(periodic_bc)[0:dimensions]
-        self._min_terminal_time = min_end_time
-        self._max_terminal_time = max_end_time
+        self._min_end_time = min_end_time
+        self._max_end_time = max_end_time
         self._min_grid_levels = min_grid_levels
         self._max_grid_levels = max_grid_levels
         self._build_mode = exahype2.codegen.Makefile.Mode[arguments.build_mode]
@@ -128,9 +131,7 @@ class Project:
         return Project._arguments
 
     def __str__(self):
-        return "Project(name={}, solvers={})".format(
-            self.project_name, [solver.name for solver in self._solvers]
-        )
+        return f"Project(name={self.project_name}, solvers={[solver.name for solver in self._solvers]})"
 
     @property
     def dimensions(self):
@@ -163,8 +164,7 @@ class Project:
         )
 
     def add_solver(self, solver):
-        """Appends a solver, but drops all earlier ones if its name repeats or the project is already
-        generated, because a notebook can run the same cell again."""
+        """Appends a solver, but drops all earlier ones if its name repeats or the project is already generated, because a notebook can run the same cell again."""
         redeclaration = self._solver_set_generated or any(
             existing.name == solver.name for existing in self._solvers
         )
@@ -180,66 +180,53 @@ class Project:
         return exahype2.particles.Tracers(name, particle_attributes)
 
     def couple(self, first, second):
-        """Couples two ADER-DG solvers on the faces between their cells, so a time step advances both
-        with the smaller of their time step sizes."""
+        """Couples two ADER-DG solvers on the faces between their cells, so a time step advances both with the smaller of their time step sizes."""
         for solver in (first, second):
             if solver not in self._solvers:
                 raise ValueError(
-                    f"Terminated because the coupled solver {solver.name} is missing in the project. "
-                    "Add it to the project first"
+                    f"Terminated because the coupled solver {solver.name} is missing in the project. Add it to the project first"
                 )
             if not hasattr(solver, "coupling_matrix_from"):
                 raise ValueError(
-                    f"Terminated because the coupled solver {solver.name} is not an ADER-DG solver. "
-                    "Couple two ADER-DG solvers"
+                    f"Terminated because the coupled solver {solver.name} is not an ADER-DG solver. Couple two ADER-DG solvers"
                 )
             if not solver.owns_cells:
                 raise ValueError(
-                    f"Terminated because the coupled solver {solver.name} covers all cells. "
-                    "Restrict it to its own cells first"
+                    f"Terminated because the coupled solver {solver.name} covers all cells. Restrict it to its own cells first"
                 )
         if first is second:
             raise ValueError(
-                f"Terminated because the solver {first.name} is coupled with itself. "
-                "Pass two different solvers"
+                f"Terminated because the solver {first.name} is coupled with itself. Pass two different solvers"
             )
-        if first.state.number_of_values != second.state.number_of_values:
+        if first.state.number_of_data != second.state.number_of_data:
             raise ValueError(
-                f"Terminated because the coupled solvers {first.name} and {second.name} store "
-                f"{first.state.number_of_values} and {second.state.number_of_values} values per node. "
-                "Give both the same unknowns and auxiliary variables"
+                f"Terminated because the coupled solvers {first.name} and {second.name} store {first.state.number_of_data} and {second.state.number_of_data} values per node. Give both the same unknowns and auxiliary variables"
             )
         self._couplings.append((first, second))
         return self
 
     def add_constant(self, name, value, cpp_type="double"):
-        """Replaces a constant of the same name and inserts the value unchanged as a C++ expression, so a
-        string needs its own quotation marks."""
+        """Replaces a constant of the same name and inserts the value unchanged as a C++ expression, so a string needs its own quotation marks."""
         self._constants[name] = {"name": name, "value": str(value), "type": cpp_type}
 
     def add_runtime_parameter(self, name, parameter_type, default_value):
-        """Registers a parameter that every PDE term reads as a member of its last argument and that the
-        configuration file and the command line of the executable set, so a new value needs neither a
-        new generation nor a new build."""
+        """Registers a parameter that every PDE term reads as a member of its last argument and that the configuration file and the command line of the executable set, so a new value needs neither a new generation nor a new build."""
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
             raise ValueError(
-                f"Terminated because the runtime parameter name '{name}' is not a valid C++ name. "
-                "Use letters, digits and underscores, and start with a letter or an underscore"
+                f"Terminated because the runtime parameter name '{name}' is not a valid C++ name. Use letters, digits and underscores, and start with a letter or an underscore"
             )
 
         is_array = isinstance(parameter_type, (tuple, list))
         if is_array:
             if len(parameter_type) != 2:
                 raise ValueError(
-                    f"Terminated because the type of the runtime parameter '{name}' is {parameter_type!r}. "
-                    "Pass a base type and a size, such as ('double', 3)"
+                    f"Terminated because the type of the runtime parameter '{name}' is {parameter_type!r}. Pass a base type and a size, such as ('double', 3)"
                 )
             base_type = parameter_type[0]
             array_size = parameter_type[1]
             if base_type not in ("double", "int", "bool"):
                 raise ValueError(
-                    f"Terminated because the base type of the runtime parameter '{name}' is {base_type!r}. "
-                    "Use double, int or bool for an array"
+                    f"Terminated because the base type of the runtime parameter '{name}' is {base_type!r}. Use double, int or bool for an array"
                 )
             if (
                 not isinstance(array_size, int)
@@ -247,24 +234,21 @@ class Project:
                 or array_size <= 0
             ):
                 raise ValueError(
-                    f"Terminated because the size of the runtime parameter '{name}' is {array_size!r}. "
-                    "Pass a positive integer"
+                    f"Terminated because the size of the runtime parameter '{name}' is {array_size!r}. Pass a positive integer"
                 )
             if (
                 not isinstance(default_value, (list, tuple))
                 or len(default_value) != array_size
             ):
                 raise ValueError(
-                    f"Terminated because the default of the runtime parameter '{name}' is {default_value!r}. "
-                    f"Pass a list of {array_size} values"
+                    f"Terminated because the default of the runtime parameter '{name}' is {default_value!r}. Pass a list of {array_size} values"
                 )
         else:
             base_type = parameter_type
             array_size = None
             if base_type not in ("double", "int", "bool", "string"):
                 raise ValueError(
-                    f"Terminated because the type of the runtime parameter '{name}' is {base_type!r}. "
-                    "Use double, int, bool or string"
+                    f"Terminated because the type of the runtime parameter '{name}' is {base_type!r}. Use double, int, bool or string"
                 )
 
         expected_types = {
@@ -278,13 +262,11 @@ class Project:
                 base_type in ("double", "int") and isinstance(value, bool)
             ):
                 raise ValueError(
-                    f"Terminated because the default of the runtime parameter '{name}' contains {value!r}. "
-                    f"Pass a value of the type {base_type}"
+                    f"Terminated because the default of the runtime parameter '{name}' contains {value!r}. Pass a value of the type {base_type}"
                 )
             if base_type == "double" and not math.isfinite(value):
                 raise ValueError(
-                    f"Terminated because the default of the runtime parameter '{name}' contains {value!r}. "
-                    "Pass a finite number"
+                    f"Terminated because the default of the runtime parameter '{name}' contains {value!r}. Pass a finite number"
                 )
 
         scalar_cpp_type = {
@@ -408,8 +390,7 @@ class Project:
         }
 
     def further_user_term_files(self):
-        """Returns the inline files of the application without those of the solvers, because each solver
-        includes its own."""
+        """Returns the inline files of the application without those of the solvers, because each solver includes its own."""
         solver_files = [solver.name + ".cpph" for solver in self._solvers]
         return [
             file
@@ -418,8 +399,7 @@ class Project:
         ]
 
     def _generate_user_terms(self):
-        """Includes the further inline files of the application after the classes of all solvers, so their
-        code can use each of these classes."""
+        """Includes the further inline files of the application after the classes of all solvers, so their code can use each of these classes."""
         if not self.further_user_term_files():
             return
         self.output.add(
@@ -461,24 +441,21 @@ class Project:
         return fallback if value is None else str(value)
 
     def _configure_main(self):
-        # Drops a maximum at or below the minimum, because it would stop the run before every solver
-        # reaches the minimum.
-        max_terminal_time = self._max_terminal_time
+        # Drops a maximum at or below the minimum, because it would stop the run before every solver reaches the minimum.
+        max_end_time = self._max_end_time
         if (
-            max_terminal_time is not None
-            and self._min_terminal_time is not None
-            and max_terminal_time <= self._min_terminal_time
+            max_end_time is not None
+            and self._min_end_time is not None
+            and max_end_time <= self._min_end_time
         ):
-            max_terminal_time = None
+            max_end_time = None
         self.main.template_dictionary.update(
             {
-                "DEFAULT_MIN_TERMINAL_TIME": self._optional_default(
-                    self._min_terminal_time, "-1.0"
+                "DEFAULT_MIN_END_TIME": self._optional_default(
+                    self._min_end_time, "-1.0"
                 ),
-                "DEFAULT_MAX_TERMINAL_TIME": self._optional_default(
-                    max_terminal_time, "-1.0"
-                ),
-                "DEFAULT_GRID_LEVELS": self._optional_default(
+                "DEFAULT_MAX_END_TIME": self._optional_default(max_end_time, "-1.0"),
+                "DEFAULT_MIN_GRID_LEVELS": self._optional_default(
                     self._min_grid_levels, "-1"
                 ),
                 "DEFAULT_MAX_GRID_LEVELS": self._optional_default(
@@ -501,7 +478,7 @@ class Project:
         self._solver_set_generated = True
         self.output.makefile.parse_configuration_outcome()
         self._makefile_configured = True
-        self.output.makefile.set_dimension(self._dimensions)
+        self.output.makefile.set_dimensions(self._dimensions)
         self.output.makefile.set_mode(self._build_mode)
 
         pre_generation_artefacts = list(self.output.artefacts)
@@ -548,14 +525,12 @@ class Project:
             env=environment,
             text=True,
         )
-        captured = []
         for line in process.stdout:
             sys.stdout.write(line)
-            captured.append(line)
         process.stdout.close()
         if process.wait() != 0:
             raise RuntimeError(
-                f"Terminated because {action} failed:\n{''.join(captured).strip()}"
+                f"Terminated because {action} failed with the exit status {process.returncode}. Read the output above"
             )
 
     def _build(self):
@@ -578,13 +553,13 @@ class Project:
                         environment,
                         "the cleaning with CMake",
                     )
-            except Exception as error:
+                log.info("Cleaned the project")
+            except RuntimeError as error:
                 log.debug(
                     "Skipped the cleaning in %s: %s",
                     os.path.abspath(self.directory),
                     error,
                 )
-            log.info("Cleaned the project")
 
         log.info(
             "Compiling the project in %s with %d jobs",
@@ -602,8 +577,7 @@ class Project:
                 if makefile_dictionary.get(key):
                     configure += [flag, makefile_dictionary[key]]
 
-            # Configures from scratch for another build directory of the libraries, because the cache
-            # still points to the old one.
+            # Configures from scratch for another build directory of the libraries, because the cache still points to the old one.
             library_build_dir = makefile_dictionary.get("CMAKE_BUILD_DIR", "")
             configure_required = not os.path.exists(cache) or not os.path.exists(stamp)
             if not configure_required:
@@ -628,7 +602,7 @@ class Project:
                 "the build with CMake",
             )
             log.info("Compiled the project")
-        except Exception as error:
+        except (OSError, RuntimeError) as error:
             log.error("%s", error)
             log.error("Cannot build the project %s", self.project_name)
             raise

@@ -45,8 +45,8 @@ UNIT_TEST("A symmetric matrix stores its diagonal first and then its upper trian
 
 namespace {
   /**
-   * Returns whether every size of matrix stores its diagonal first and then its upper triangle row
-   * by row, with both mirrored positions on one entry. The test passes the indices at run time.
+   * Returns whether every size of matrix stores its diagonal first and then its upper triangle row by row, with both
+   * mirrored positions on one entry.
    */
   template <int Size>
   bool storesDiagonalFirstAndUpperTriangle(const int runtimeOffset) {

@@ -8,11 +8,11 @@ from .equation import Equation
 class Elastic(Equation):
     def __init__(self, dimensions):
         self.dimensions = dimensions
-        self.num_unknowns = {
+        self.unknowns = {
             "v": dimensions,
             "sigma": exahype2.SymmetricMatrix(dimensions),
         }
-        self.num_auxiliary_variables = {"rho": 1, "cp": 1, "cs": 1}
+        self.auxiliary_variables = {"rho": 1, "cp": 1, "cs": 1}
         self.is_linear = True
 
     def eigenvalues(self):
@@ -25,19 +25,18 @@ class Elastic(Equation):
 
     def flux(self):
         return """
-  // Lamé parameters
-  const auto iRho   = 1/Q.rho;
-  const auto Mu     = Q.rho * Q.cs * Q.cs;
-  const auto Lambda = Q.rho * Q.cp * Q.cp - 2 * Mu;
+  const auto inverseDensity = 1/Q.rho;
+  const auto mu             = Q.rho * Q.cs * Q.cs;
+  const auto lambda         = Q.rho * Q.cp * Q.cp - 2 * mu;
 
   // The flux of the velocity is the stress column of the normal axis.
   F = {};
-  for (int i = 0; i < DIMENSIONS; i++) {
-    F.v(i)        = -iRho * Q.sigma(i, normal);
-    F.sigma(i, i) = -Lambda * Q.v(normal);
-    if (i != normal) {
-      F.sigma(i, normal) = -Mu * Q.v(i);
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    F.v(axis)           = -inverseDensity * Q.sigma(axis, normal);
+    F.sigma(axis, axis) = -lambda * Q.v(normal);
+    if (axis != normal) {
+      F.sigma(axis, normal) = -mu * Q.v(axis);
     }
   }
-  F.sigma(normal, normal) = -(2 * Mu + Lambda) * Q.v(normal);
+  F.sigma(normal, normal) = -(2 * mu + lambda) * Q.v(normal);
 """

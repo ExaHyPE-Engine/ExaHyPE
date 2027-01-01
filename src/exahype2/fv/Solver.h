@@ -26,6 +26,11 @@ namespace tarch::mpi {
   class ReductionRecord;
 } // namespace tarch::mpi
 
+/**
+ * @namespace exahype2::fv
+ *
+ * Contains the finite-volume solver with its patch update, its kernels and its particle tracing.
+ */
 namespace exahype2::fv {
   template <typename Derived, typename StoragePrecision, typename ComputePrecision>
   class Solver;
@@ -34,7 +39,7 @@ namespace exahype2::fv {
   concept SolverConcept = exahype2::terms::HasInitialCondition<SolverType, Storage>
     and exahype2::terms::HasBoundaryConditionsWhereNeeded<SolverType, Storage>
     and exahype2::terms::HasRefinementCriterion<SolverType, Storage> and requires {
-          { SolverType::PatchSize } -> std::convertible_to<int>;
+          { SolverType::VolumesPerAxis } -> std::convertible_to<int>;
           { SolverType::NumberOfUnknowns } -> std::convertible_to<int>;
           { SolverType::NumberOfAuxiliaryVariables } -> std::convertible_to<int>;
           { SolverType::PeriodicBoundaries[0] } -> std::convertible_to<bool>;
@@ -42,10 +47,7 @@ namespace exahype2::fv {
 } // namespace exahype2::fv
 
 /**
- * Finite-volume solver on the cells of one rank, with the patch layout, the schemes and the PDE terms as
- * static members of Derived. StoragePrecision is the type of the patches and faces and
- * ComputePrecision the type the kernels compute in. Patches exchange data only through the face
- * pool and every patch writes its own half of each face.
+ * Solves a system of PDEs with a finite-volume scheme on one patch of volumes per cell.
  */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 class exahype2::fv::Solver {
@@ -56,12 +58,12 @@ public:
 
   static constexpr int PointsPerCell = FiniteVolumeScheme::VolumesPerPatch;
 
-  Solver()                         = delete;
-  Solver(const Solver&)            = delete;
-  Solver(Solver&&)                 = delete;
-  Solver& operator=(const Solver&) = delete;
-  Solver& operator=(Solver&&)      = delete;
-  ~Solver()                        = default;
+  Solver()                               = delete;
+  Solver(const Solver& other)            = delete;
+  Solver(Solver&& other)                 = delete;
+  Solver& operator=(const Solver& other) = delete;
+  Solver& operator=(Solver&& other)      = delete;
+  ~Solver()                              = default;
 
   INLINE_METHOD Solver(
     double                                           timeStepFactor,
@@ -163,7 +165,7 @@ private:
     const RuntimeParameters&        parameters
   );
 
-  INLINE_METHOD void measureMeshWidths(const peano4::CellConnectivity& cellConnectivity);
+  INLINE_METHOD void measureMeshSizes(const peano4::CellConnectivity& cellConnectivity);
   INLINE_METHOD void proposeTimeStepSize(double maxEigenvalue);
   [[nodiscard]] INLINE_METHOD double getTimeStepSizeFromCFL() const;
   [[nodiscard]] INLINE_METHOD double getFixedTimeStepSize() const;
@@ -176,7 +178,7 @@ private:
 
   exahype2::TimeStepping    _timeStepping;
   exahype2::RefinementVotes _votes{};
-  bool                      _meshChangedSinceLastTimeStep{false};
+  bool                      _gridChangedSinceLastTimeStep{false};
 
   exahype2::ErrorMeasurement _errorMeasurement{};
 

@@ -32,8 +32,7 @@ spack:
   config:
     install_tree:
       root: /opt/software
-  # The default view excludes CUDA 13. The clang of AdaptiveCpp reads the headers in
-  # /opt/views/view/include before the headers of its CUDA 12 and rejects the headers of CUDA 13.
+  # Excludes CUDA 13 from the default view, because the Clang of AdaptiveCpp would read its headers before those of CUDA 12 and reject them.
   view:
     default:
       root: /opt/views/view

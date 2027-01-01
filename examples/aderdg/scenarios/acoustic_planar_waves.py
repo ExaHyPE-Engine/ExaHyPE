@@ -1,9 +1,8 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+import math
 import os
 import sys
-
-from math import sqrt
 
 from .scenario import Scenario
 
@@ -12,9 +11,7 @@ from equations import Acoustic
 
 
 class AcousticPlanarWaves(Scenario):
-    """
-    Scenario reproduced from Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x (Chapter 5, p. 328)
-    """
+    """Reproduces the planar waves of Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x (chapter 5, p. 328)."""
 
     _offset = -1.0
     _domain_size = 2.0
@@ -22,69 +19,30 @@ class AcousticPlanarWaves(Scenario):
 
     def __init__(self, dimensions, iterations=2):
         self._dimensions = dimensions
-        self._end_time = iterations * sqrt(dimensions)
+        self._end_time = iterations * math.sqrt(dimensions)
         self._K0 = 4
         self._rho = 1
         self._equation = Acoustic(dimensions, rho=self._rho, K0=self._K0)
 
     def initial_conditions(self):
-        return (
-            """
-  // The wave travels along the positive diagonal.
-  // tarch::la::sumInOrderOfMagnitude() returns the same bits for every order of the coordinates.
-#if DIMENSIONS==3
-  const double sumOfCoordinates = tarch::la::sumInOrderOfMagnitude(x[0], x[1], x[2]);
-#else
-  const double sumOfCoordinates = x[0] + x[1];
-#endif
-  const double val = cos( - std::numbers::pi*sumOfCoordinates);
-
-  Q.v = val;
-
-  constexpr auto K0  = """
-            + str(self._K0)
-            + """;
-  constexpr auto rho = """
-            + str(self._rho)
-            + """;
-
-  // The eigenvector of the plane wave operator gives the pressure amplitude.
-#if DIMENSIONS==3
-  const auto kr = K0*std::sqrt(rho/(3*K0)) + 2*std::sqrt(K0*rho/3);
-#else
-  const auto kr = std::sqrt(2*K0*rho);
-#endif
-
-  Q.p = kr*val;
-"""
-        )
+        return """
+  const double t = 0;
+  auto& solution = Q;
+""" + self.analytical_solution()
 
     def analytical_solution(self):
-        return (
-            """
-  const double w = 2*std::sqrt(DIMENSIONS)*M_PI;
+        return f"""
+  // Adds the coordinates in the order of their magnitude, because every order of the axes then gives the same bits.
 #if DIMENSIONS==3
   const double sumOfCoordinates = tarch::la::sumInOrderOfMagnitude(x[0], x[1], x[2]);
 #else
   const double sumOfCoordinates = x[0] + x[1];
 #endif
-  const double val = cos( w*t - std::numbers::pi*sumOfCoordinates);
+  const double angularFrequency = 2*std::sqrt(DIMENSIONS)*std::numbers::pi;
+  const double velocity = std::cos(angularFrequency*t - std::numbers::pi*sumOfCoordinates);
 
-  solution.v = val;
+  solution.v = velocity;
 
-  constexpr auto K0  = """
-            + str(self._K0)
-            + """;
-  constexpr auto rho = """
-            + str(self._rho)
-            + """;
-
-#if DIMENSIONS==3
-  const auto kr = K0*std::sqrt(rho/(3*K0)) + 2*std::sqrt(K0*rho/3);
-#else
-  const auto kr = std::sqrt(2*K0*rho);
-#endif
-
-  solution.p = kr*val;
+  // Takes the ratio of pressure to velocity from the eigenvector of the plane wave operator.
+  solution.p = std::sqrt(DIMENSIONS*{self._K0 * self._rho})*velocity;
 """
-        )

@@ -1,38 +1,30 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-// The functions implement the compressible Euler equations for a 2D Riemann problem. The subcell
-// scheme of a troubled cell evaluates the same functions.
-//
-// Q.rho contains the density, Q.j the momentum and Q.E the total energy.
-
 TARGET_DECLARE
 namespace {
   constexpr double Gamma         = 1.4;
   constexpr double ShockPosition = 0.111;
-  // A high-order candidate can reach vacuum at a shock before the limiter rejects it. The limiter rejects every density
-  // up to this floor.
+  // Floors the density, because a high-order candidate can reach vacuum at a shock before the limiter rejects it.
   constexpr double DensityFloor = 1.0e-12;
 
-  INLINE_METHOD GPU_CALLABLE_METHOD double momentumSquared(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr double momentumSquared(
     const tutorials::exahype2::limiting::ADERDGSolver::Unknowns& Q
   ) {
     double result = 0.0;
-    for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-      result += Q.j(dimension) * Q.j(dimension);
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      result += Q.j(axis) * Q.j(axis);
     }
     return result;
   }
 
-  /**
-   * Returns the reciprocal of the density, bounded by a density floor.
-   */
-  INLINE_METHOD GPU_CALLABLE_METHOD double flooredInverseDensity(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr double flooredInverseDensity(
     const tutorials::exahype2::limiting::ADERDGSolver::Unknowns& Q
   ) {
-    // The maximum function takes references. A device function reads a namespace constant only by value.
-    const double densityFloor = DensityFloor;
-    return 1.0 / std::max(Q.rho, densityFloor);
+    // Copies the floor into a local, because the maximum function takes references and a device function reads a
+    // namespace constant only by value.
+    constexpr double Floor = DensityFloor;
+    return 1.0 / std::max(Q.rho, Floor);
   }
 } // namespace
 
@@ -57,11 +49,10 @@ tutorials::exahype2::limiting::ADERDGSolver::boundaryConditions(
   State&                   Qoutside,
   const Coordinates&       faceCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const int                normal,
   const RuntimeParameters& parameters
 ) {
-  // The outside state is the initial state at the face centre for all times.
   const bool   inLowPressureCorner = faceCentre[0] < -ShockPosition and faceCentre[1] < -ShockPosition;
   const double pressure            = inLowPressureCorner ? 0.1 : 1.0;
 
@@ -75,7 +66,7 @@ tutorials::exahype2::limiting::ADERDGSolver::flux(
   const State&             Q,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const double             timeStepSize,
   const int                normal,
   Flux&                    F,
@@ -97,15 +88,15 @@ tutorials::exahype2::limiting::ADERDGSolver::maxEigenvalue(
   const State&             Q,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const double             timeStepSize,
   const int                normal,
   const RuntimeParameters& parameters
 ) {
   const double inverseDensity = flooredInverseDensity(Q);
   const double pressure       = (Gamma - 1.0) * (Q.E - 0.5 * inverseDensity * momentumSquared(Q));
-  // The solver computes the time step size before the limiter checks the cell. The eigenvalue of a
-  // candidate with negative pressure has to stay finite.
+  // Takes the absolute value under the root, because the solver computes the time step size before the limiter checks
+  // the cell and a candidate with negative pressure needs a finite eigenvalue.
   const double soundSpeed     = std::sqrt(std::abs(Gamma * pressure * inverseDensity));
   const double normalVelocity = Q.j(normal) * inverseDensity;
 

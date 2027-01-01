@@ -7,20 +7,23 @@
 #include "tarch/la/Vector.h"
 
 namespace peano4 {
-  INLINE_METHOD GPU_CALLABLE_METHOD int dLinearised(const tarch::la::Vector<DIMENSIONS, int>& counter, int max);
-
-  INLINE_METHOD GPU_CALLABLE_METHOD int dLinearisedExclusive(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int dLinearised(
     const tarch::la::Vector<DIMENSIONS, int>& counter,
-    int                                       max,
-    int                                       dim
+    int                                       max
   );
 
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int> dDelinearised(int index, int max);
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr int dLinearisedExclusive(
+    const tarch::la::Vector<DIMENSIONS, int>& counter,
+    int                                       max,
+    int                                       fixedAxis
+  );
 
-  INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int> dDelinearisedExclusive(
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, int> dDelinearised(int index, int max);
+
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, int> dDelinearisedExclusive(
     int index,
     int max,
-    int dim
+    int fixedAxis
   );
 
   template <typename Functor>

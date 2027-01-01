@@ -24,7 +24,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::boundaryConditions(
   State&                   Qoutside,
   const Coordinates&       faceCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const int                normal,
   const RuntimeParameters& parameters
 ) {
@@ -36,7 +36,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::maxEigenvalue(
   const State&             Q,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const double             timeStepSize,
   const int                normal,
   const RuntimeParameters& parameters
@@ -49,7 +49,7 @@ tutorials::exahype2::acoustic::ADERDGSolver::flux(
   const State&             Q,
   const Coordinates&       cellCentre,
   const Coordinates&       cellSize,
-  const double             time,
+  const double             timeStamp,
   const double             timeStepSize,
   const int                normal,
   Flux&                    F,

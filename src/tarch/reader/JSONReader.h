@@ -6,13 +6,16 @@ namespace tarch::reader {
   class JSONReader;
 } // namespace tarch::reader
 
+/**
+ * Reads values from a JSON file and lists the unread keys, so a run can reject a misspelt key.
+ */
 class tarch::reader::JSONReader final {
 public:
-  explicit JSONReader(const std::string& filepath);
-  JSONReader(const JSONReader&)            = delete;
-  JSONReader(JSONReader&&)                 = delete;
-  JSONReader& operator=(const JSONReader&) = delete;
-  JSONReader& operator=(JSONReader&&)      = delete;
+  explicit JSONReader(const std::string& filePath);
+  JSONReader(const JSONReader& other)            = delete;
+  JSONReader(JSONReader&& other)                 = delete;
+  JSONReader& operator=(const JSONReader& other) = delete;
+  JSONReader& operator=(JSONReader&& other)      = delete;
   ~JSONReader();
 
   [[nodiscard]] bool hasKey(const std::string& key) const;

@@ -1,0 +1,302 @@
+// This file is part of the ExaHyPE2 project. For conditions of distribution and
+// use, please see the copyright notice at www.peano-framework.org
+
+#include "tarch/Assertions.h"
+
+TARGET_DECLARE
+template <typename Value, typename State>
+INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaseis::FaceNodeSide<Value>
+applications::exahype2::exaseis::getFaceNodeSide(const State& Q, const int normal) {
+  static_assert(DIMENSIONS == 3, "Expected a build in 3D for the elastic Riemann solvers");
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
+
+  applications::exahype2::exaseis::FaceNodeSide<Value> side;
+  side.density            = Q.rho;
+  side.pressureWaveSpeed  = Q.cp;
+  side.shearWaveSpeed     = Q.cs;
+  side.shearModulus       = side.shearWaveSpeed * side.shearWaveSpeed * side.density;
+  side.firstLameParameter = side.density * side.pressureWaveSpeed * side.pressureWaveSpeed - 2 * side.shearModulus;
+  side.pressureImpedance  = side.density * side.pressureWaveSpeed;
+  side.shearImpedance     = side.density * side.shearWaveSpeed;
+
+  if constexpr (applications::exahype2::exaseis::HasMetricDerivatives<State>) {
+    const Value metricX = Q.metricDerivative(normal, 0);
+    const Value metricY = Q.metricDerivative(normal, 1);
+    const Value metricZ = Q.metricDerivative(normal, 2);
+    side.metricNorm     = std::sqrt(metricX * metricX + metricY * metricY + metricZ * metricZ);
+    side.normal[0]      = metricX / side.metricNorm;
+    side.normal[1]      = metricY / side.metricNorm;
+    side.normal[2]      = metricZ / side.metricNorm;
+  } else {
+    side.metricNorm     = 1;
+    side.normal[normal] = 1;
+  }
+  ASSERTION(side.metricNorm > 0, side.metricNorm);
+
+  tarch::la::Vector<3, Value> traction;
+  for (int row = 0; row < 3; row++) {
+    traction[row] =
+      side.normal[0] * Q.sigma(row, 0) + side.normal[1] * Q.sigma(row, 1) + side.normal[2] * Q.sigma(row, 2);
+  }
+
+  constexpr Value Tolerance   = 1e-12;
+  side.firstTangent[1]        = 1;
+  const Value distanceToYAxis = std::sqrt(
+    std::pow(static_cast<double>(side.normal[0]), 2) + std::pow(static_cast<double>(side.normal[1] - 1), 2)
+    + std::pow(static_cast<double>(side.normal[2]), 2)
+  );
+  const Value distanceToNegativeYAxis = std::sqrt(
+    std::pow(static_cast<double>(side.normal[0]), 2) + std::pow(static_cast<double>(side.normal[1] + 1), 2)
+    + std::pow(static_cast<double>(side.normal[2]), 2)
+  );
+  if (distanceToYAxis < Tolerance or distanceToNegativeYAxis < Tolerance) {
+    side.firstTangent[1] = 0;
+    side.firstTangent[2] = 1;
+  }
+  const Value projection = side.normal[0] * side.firstTangent[0] + side.normal[1] * side.firstTangent[1]
+    + side.normal[2] * side.firstTangent[2];
+  for (int axis = 0; axis < 3; axis++) {
+    side.firstTangent[axis] = side.firstTangent[axis] - projection * side.normal[axis];
+  }
+  const Value firstTangentNorm = std::sqrt(
+    side.firstTangent[0] * side.firstTangent[0] + side.firstTangent[1] * side.firstTangent[1]
+    + side.firstTangent[2] * side.firstTangent[2]
+  );
+  for (int axis = 0; axis < 3; axis++) {
+    side.firstTangent[axis] = side.firstTangent[axis] / firstTangentNorm;
+  }
+  side.secondTangent[0] = side.normal[1] * side.firstTangent[2] - side.normal[2] * side.firstTangent[1];
+  side.secondTangent[1] = -(side.normal[0] * side.firstTangent[2] - side.normal[2] * side.firstTangent[0]);
+  side.secondTangent[2] = side.normal[0] * side.firstTangent[1] - side.normal[1] * side.firstTangent[0];
+
+  side.traction = applications::exahype2::exaseis::rotateIntoLocalBasis(side, traction);
+  side.velocity = applications::exahype2::exaseis::rotateIntoLocalBasis(side, Q.v);
+  if constexpr (applications::exahype2::exaseis::HasPerfectlyMatchedLayer<State>) {
+    side.pmlDamping = Q.pmlDamping;
+  }
+  return side;
+}
+
+template <typename Value>
+INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Value>
+applications::exahype2::exaseis::rotateIntoLocalBasis(
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+  const tarch::la::Vector<3, Value>&                          physicalVector
+) {
+  tarch::la::Vector<3, Value> localVector;
+  localVector[0] =
+    physicalVector[0] * side.normal[0] + physicalVector[1] * side.normal[1] + physicalVector[2] * side.normal[2];
+  localVector[1] = physicalVector[0] * side.firstTangent[0] + physicalVector[1] * side.firstTangent[1]
+    + physicalVector[2] * side.firstTangent[2];
+  localVector[2] = physicalVector[0] * side.secondTangent[0] + physicalVector[1] * side.secondTangent[1]
+    + physicalVector[2] * side.secondTangent[2];
+  return localVector;
+}
+
+template <typename Value>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+applications::exahype2::exaseis::solveInteriorInterface(
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+  applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+  applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
+) {
+  for (int direction = 0; direction < 3; direction++) {
+    const Value leftImpedance       = direction == 0 ? left.pressureImpedance : left.shearImpedance;
+    const Value rightImpedance      = direction == 0 ? right.pressureImpedance : right.shearImpedance;
+    const Value rightCharacteristic = rightImpedance * right.velocity[direction] + right.traction[direction];
+    const Value leftCharacteristic  = leftImpedance * left.velocity[direction] - left.traction[direction];
+    if (rightImpedance > 0 and leftImpedance > 0) {
+      const Value harmonicMean = (rightImpedance * leftImpedance) / (rightImpedance + leftImpedance);
+      const Value traction = harmonicMean * (rightCharacteristic / rightImpedance - leftCharacteristic / leftImpedance);
+      rightInterface.traction[direction] = traction;
+      leftInterface.traction[direction]  = traction;
+      rightInterface.velocity[direction] = (leftCharacteristic + traction) / leftImpedance;
+      leftInterface.velocity[direction]  = (rightCharacteristic - traction) / rightImpedance;
+    } else {
+      rightInterface.traction[direction] = rightImpedance > 0 ? 0 : right.traction[direction];
+      leftInterface.traction[direction]  = leftImpedance > 0 ? 0 : left.traction[direction];
+      rightInterface.velocity[direction] = right.velocity[direction];
+      leftInterface.velocity[direction]  = left.velocity[direction];
+    }
+  }
+}
+
+template <typename Value>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaseis::InterfaceValues<Value>
+applications::exahype2::exaseis::getBoundaryInterface(
+  const applications::exahype2::exaseis::FaceNodeSide<Value>& side,
+  const bool                                                  isLowerFace,
+  const Value                                                 reflection
+) {
+  applications::exahype2::exaseis::InterfaceValues<Value> interface;
+  for (int direction = 0; direction < 3; direction++) {
+    const Value impedance = direction == 0 ? side.pressureImpedance : side.shearImpedance;
+    if (impedance > 0) {
+      const Value characteristic = isLowerFace ? (impedance * side.velocity[direction] + side.traction[direction]) / 2
+                                               : (impedance * side.velocity[direction] - side.traction[direction]) / 2;
+      interface.velocity[direction] = (1 + reflection) / impedance * characteristic;
+      interface.traction[direction] =
+        isLowerFace ? (1 - reflection) * characteristic : -(1 - reflection) * characteristic;
+    } else {
+      interface.velocity[direction] = side.velocity[direction];
+      interface.traction[direction] = side.traction[direction];
+    }
+  }
+  return interface;
+}
+
+template <typename Value, typename Flux>
+INLINE_METHOD GPU_CALLABLE_METHOD void
+applications::exahype2::exaseis::writeFluxFluctuation(
+  const applications::exahype2::exaseis::FaceNodeSide<Value>&    side,
+  const applications::exahype2::exaseis::InterfaceValues<Value>& interface,
+  const bool                                                     isLeftSide,
+  Flux&                                                          flux
+) {
+  Value fluctuation[3];
+  Value scaledFluctuation[3];
+  for (int direction = 0; direction < 3; direction++) {
+    const Value impedance        = direction == 0 ? side.pressureImpedance : side.shearImpedance;
+    const Value velocityJump     = side.velocity[direction] - interface.velocity[direction];
+    const Value tractionJump     = side.traction[direction] - interface.traction[direction];
+    fluctuation[direction]       = (impedance * velocityJump + (isLeftSide ? tractionJump : -tractionJump)) / 2;
+    scaledFluctuation[direction] = impedance > 0 or direction == 0 ? fluctuation[direction] / impedance : 0;
+  }
+
+  Value physical[3];
+  Value scaledPhysical[3];
+  for (int axis = 0; axis < 3; axis++) {
+    physical[axis] = side.normal[axis] * fluctuation[0] + side.firstTangent[axis] * fluctuation[1]
+      + side.secondTangent[axis] * fluctuation[2];
+    scaledPhysical[axis] = side.normal[axis] * scaledFluctuation[0] + side.firstTangent[axis] * scaledFluctuation[1]
+      + side.secondTangent[axis] * scaledFluctuation[2];
+  }
+
+  const auto& normal       = side.normal;
+  const Value signedNorm   = isLeftSide ? side.metricNorm : -side.metricNorm;
+  const Value longitudinal = 2 * side.shearModulus + side.firstLameParameter;
+  const Value lame         = side.firstLameParameter;
+  const Value shear        = side.shearModulus;
+  for (int axis = 0; axis < 3; axis++) {
+    flux.v(axis) = side.metricNorm / side.density * physical[axis];
+  }
+  flux.sigma(0, 0) = signedNorm
+    * (longitudinal * normal[0] * scaledPhysical[0] + lame * normal[1] * scaledPhysical[1]
+       + lame * normal[2] * scaledPhysical[2]);
+  flux.sigma(1, 1) = signedNorm
+    * (longitudinal * normal[1] * scaledPhysical[1] + lame * normal[0] * scaledPhysical[0]
+       + lame * normal[2] * scaledPhysical[2]);
+  flux.sigma(2, 2) = signedNorm
+    * (longitudinal * normal[2] * scaledPhysical[2] + lame * normal[0] * scaledPhysical[0]
+       + lame * normal[1] * scaledPhysical[1]);
+  flux.sigma(0, 1) = signedNorm * shear * (normal[1] * scaledPhysical[0] + normal[0] * scaledPhysical[1]);
+  flux.sigma(0, 2) = signedNorm * shear * (normal[2] * scaledPhysical[0] + normal[0] * scaledPhysical[2]);
+  flux.sigma(1, 2) = signedNorm * shear * (normal[2] * scaledPhysical[1] + normal[1] * scaledPhysical[2]);
+
+  if constexpr (applications::exahype2::exaseis::HasPerfectlyMatchedLayer<Flux>) {
+    for (int axis = 0; axis < 3; axis++) {
+      const Value damping      = side.pmlDamping[axis];
+      const Value signedNormal = isLeftSide ? normal[axis] : -normal[axis];
+      flux.pml(axis, 0)        = normal[axis] * damping * side.metricNorm * physical[0];
+      flux.pml(axis, 1)        = normal[axis] * damping * side.metricNorm * physical[1];
+      flux.pml(axis, 2)        = normal[axis] * damping * side.metricNorm * physical[2];
+      flux.pml(axis, 3)        = signedNormal * damping * side.metricNorm * normal[0] * scaledPhysical[0];
+      flux.pml(axis, 4)        = signedNormal * damping * side.metricNorm * normal[1] * scaledPhysical[1];
+      flux.pml(axis, 5)        = signedNormal * damping * side.metricNorm * normal[2] * scaledPhysical[2];
+      flux.pml(axis, 6) =
+        signedNormal * damping * side.metricNorm * (normal[1] * scaledPhysical[0] + normal[0] * scaledPhysical[1]);
+      flux.pml(axis, 7) =
+        signedNormal * damping * side.metricNorm * (normal[2] * scaledPhysical[0] + normal[0] * scaledPhysical[2]);
+      flux.pml(axis, 8) =
+        signedNormal * damping * side.metricNorm * (normal[2] * scaledPhysical[1] + normal[1] * scaledPhysical[2]);
+    }
+  }
+  if constexpr (applications::exahype2::exaseis::HasDisplacement<Flux>) {
+    flux.u = {};
+  }
+}
+
+template <typename Value, typename FaceStates, typename FaceFluxes, typename SolveInterface>
+INLINE_METHOD GPU_CALLABLE_METHOD double
+applications::exahype2::exaseis::solveRiemannProblemOnFaceNodes(
+  const FaceStates&     QL,
+  const FaceStates&     QR,
+  const int             normal,
+  const SolveInterface& solveInterface,
+  FaceFluxes&           FL,
+  FaceFluxes&           FR
+) {
+  using Flux                 = std::remove_cvref_t<decltype(FL[0])>;
+  constexpr int NodesPerFace = std::extent_v<FaceStates>;
+  static_assert(
+    std::extent_v<FaceFluxes> == NodesPerFace,
+    "Expected one flux per state of the face for the elastic Riemann solver"
+  );
+
+  double maxWaveSpeed = 0.0;
+  for (int node = 0; node < NodesPerFace; node++) {
+    const auto left  = applications::exahype2::exaseis::getFaceNodeSide<Value>(QL[node], normal);
+    const auto right = applications::exahype2::exaseis::getFaceNodeSide<Value>(QR[node], normal);
+    ASSERTION(
+      left.pressureImpedance > 0 and right.pressureImpedance > 0,
+      left.pressureImpedance,
+      right.pressureImpedance
+    );
+
+    applications::exahype2::exaseis::InterfaceValues<Value> leftInterface;
+    applications::exahype2::exaseis::InterfaceValues<Value> rightInterface;
+    solveInterface(QL[node], QR[node], left, right, leftInterface, rightInterface);
+    Flux leftFluctuation{};
+    Flux rightFluctuation{};
+    applications::exahype2::exaseis::writeFluxFluctuation(left, leftInterface, true, leftFluctuation);
+    applications::exahype2::exaseis::writeFluxFluctuation(right, rightInterface, false, rightFluctuation);
+    FL[node] = FL[node] + leftFluctuation;
+    FR[node] = FR[node] - rightFluctuation;
+
+    const Value leftWaveSpeed  = left.metricNorm * std::fmax(left.pressureWaveSpeed, left.shearWaveSpeed);
+    const Value rightWaveSpeed = right.metricNorm * std::fmax(right.pressureWaveSpeed, right.shearWaveSpeed);
+    maxWaveSpeed               = std::fmax(maxWaveSpeed, static_cast<double>(std::fmax(leftWaveSpeed, rightWaveSpeed)));
+  }
+  return maxWaveSpeed;
+}
+
+template <typename Value, int FreeSurfaceFace, typename FaceStates, typename FaceFluxes>
+INLINE_METHOD GPU_CALLABLE_METHOD double
+applications::exahype2::exaseis::solveElasticRiemannProblem(
+  const FaceStates& QL,
+  const FaceStates& QR,
+  const int         normal,
+  const bool        isBoundaryFace,
+  const int         faceIndex,
+  FaceFluxes&       FL,
+  FaceFluxes&       FR
+) {
+  using State = std::remove_cvref_t<decltype(QL[0])>;
+  // Reflects the waves at the free surface, because every other boundary has to absorb them.
+  const Value reflection = faceIndex == FreeSurfaceFace ? 1 : 0;
+  return applications::exahype2::exaseis::solveRiemannProblemOnFaceNodes<Value>(
+    QL,
+    QR,
+    normal,
+    [isBoundaryFace, faceIndex, reflection](
+      [[maybe_unused]] const State&                               leftState,
+      [[maybe_unused]] const State&                               rightState,
+      const applications::exahype2::exaseis::FaceNodeSide<Value>& left,
+      const applications::exahype2::exaseis::FaceNodeSide<Value>& right,
+      applications::exahype2::exaseis::InterfaceValues<Value>&    leftInterface,
+      applications::exahype2::exaseis::InterfaceValues<Value>&    rightInterface
+    ) {
+      if (isBoundaryFace) {
+        leftInterface = applications::exahype2::exaseis::getBoundaryInterface(left, faceIndex < DIMENSIONS, reflection);
+        rightInterface =
+          applications::exahype2::exaseis::getBoundaryInterface(right, faceIndex < DIMENSIONS, reflection);
+      } else {
+        applications::exahype2::exaseis::solveInteriorInterface(left, right, leftInterface, rightInterface);
+      }
+    },
+    FL,
+    FR
+  );
+}
+TARGET_DECLARE_END

@@ -8,18 +8,14 @@ namespace tarch::tasking {
   class FunctorTask;
 } // namespace tarch::tasking
 
-/**
- * Runs a functor without arguments as a task. The class stores the functor by value. Captured
- * state stays valid after the spawning routine returns.
- */
 class tarch::tasking::FunctorTask final : public tarch::tasking::Task {
 public:
-  FunctorTask()                              = delete;
-  FunctorTask(const FunctorTask&)            = delete;
-  FunctorTask(FunctorTask&&)                 = delete;
-  FunctorTask& operator=(const FunctorTask&) = delete;
-  FunctorTask& operator=(FunctorTask&&)      = delete;
-  ~FunctorTask() override                    = default;
+  FunctorTask()                                    = delete;
+  FunctorTask(const FunctorTask& other)            = delete;
+  FunctorTask(FunctorTask&& other)                 = delete;
+  FunctorTask& operator=(const FunctorTask& other) = delete;
+  FunctorTask& operator=(FunctorTask&& other)      = delete;
+  ~FunctorTask() override                          = default;
 
   explicit FunctorTask(std::function<void()> taskFunctor);
 

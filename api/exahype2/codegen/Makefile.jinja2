@@ -1,4 +1,4 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 
 .PHONY: all solver clean help distclean maintainer-clean
@@ -19,9 +19,7 @@ CMAKE_CONFIGURE_ARGS += -T "{{CMAKE_GENERATOR_TOOLSET}}"
 {% endif -%}
 
 CMAKE_BUILD_PARALLEL_LEVEL ?= $(CMAKE_BUILD_JOBS)
-# Only export when non-empty: cmake --build treats a defined-but-empty
-# CMAKE_BUILD_PARALLEL_LEVEL as unlimited -j, which would make a bare `make`
-# compile on all cores.
+# Exports the number of parallel jobs only when it is set, because CMake would otherwise start an unlimited number of jobs.
 ifneq ($(strip $(CMAKE_BUILD_PARALLEL_LEVEL)),)
 export CMAKE_BUILD_PARALLEL_LEVEL
 endif

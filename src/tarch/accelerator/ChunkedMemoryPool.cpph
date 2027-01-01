@@ -6,7 +6,7 @@
 #include "tarch/Termination.h"
 
 template <typename T>
-INLINE_METHOD GPU_CALLABLE_METHOD T*
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr T*
 tarch::accelerator::ChunkedMemoryPool<T>::View::getChunk(const int slot) const noexcept {
   ASSERTION(segments != nullptr);
   ASSERTION(slot >= 0, slot);
@@ -16,7 +16,7 @@ tarch::accelerator::ChunkedMemoryPool<T>::View::getChunk(const int slot) const n
 }
 
 template <typename T>
-INLINE_METHOD GPU_CALLABLE_METHOD const T*
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr const T*
 tarch::accelerator::ChunkedMemoryPool<T>::ConstView::getChunk(const int slot) const noexcept {
   ASSERTION(segments != nullptr);
   ASSERTION(slot >= 0, slot);
@@ -25,16 +25,13 @@ tarch::accelerator::ChunkedMemoryPool<T>::ConstView::getChunk(const int slot) co
     + static_cast<std::size_t>(slot & slotMask) * static_cast<std::size_t>(paddedChunkSize);
 }
 
-/**
- * Returns the smallest chunk stride at or above chunkSize at which every chunk starts aligned.
- */
 template <typename T>
-INLINE_METHOD int
+INLINE_METHOD constexpr int
 tarch::accelerator::ChunkedMemoryPool<T>::getPaddedChunkSizeOf(const int chunkSize) noexcept {
-  const auto alignment            = static_cast<std::size_t>(PEANO_WITH_ALIGNMENT);
-  const auto elementsPerAlignment = alignment / std::gcd(alignment, sizeof(T));
+  constexpr auto Alignment          = static_cast<std::size_t>(PEANO_WITH_ALIGNMENT);
+  constexpr auto ValuesPerAlignment = Alignment / std::gcd(Alignment, sizeof(T));
   return static_cast<int>(
-    (static_cast<std::size_t>(chunkSize) + elementsPerAlignment - 1) / elementsPerAlignment * elementsPerAlignment
+    (static_cast<std::size_t>(chunkSize) + ValuesPerAlignment - 1) / ValuesPerAlignment * ValuesPerAlignment
   );
 }
 
@@ -91,7 +88,7 @@ namespace tarch::accelerator {
 } // namespace tarch::accelerator
 
 /**
- * Grows the capacity without moving existing chunks. The first reservation fixes the segment size.
+ * Invalidates every view when the pool grows, because the segment table is replaced.
  */
 template <typename T>
 INLINE_METHOD void
@@ -103,7 +100,7 @@ tarch::accelerator::ChunkedMemoryPool<T>::reserve(const int numberOfSlots) {
   if (_segments.empty()) {
     const auto slotsPerSegment =
       std::bit_ceil(static_cast<unsigned int>(std::max(1, numberOfSlots / SegmentsPerFirstReservation)));
-    _segmentSizeExponent = std::max(MinimumSegmentSizeExponent, std::countr_zero(slotsPerSegment));
+    _segmentSizeExponent = std::max(MinSegmentSizeExponent, std::countr_zero(slotsPerSegment));
   }
   while (numberOfSlots > getCapacity()) {
     appendSegment();
@@ -114,9 +111,13 @@ tarch::accelerator::ChunkedMemoryPool<T>::reserve(const int numberOfSlots) {
 template <typename T>
 INLINE_METHOD void
 tarch::accelerator::ChunkedMemoryPool<T>::appendSegment() {
-  constexpr auto MaximumNumberOfSlots = static_cast<std::size_t>(std::numeric_limits<int>::max());
-  if (static_cast<std::size_t>(getCapacity()) + static_cast<std::size_t>(getSegmentSize()) > MaximumNumberOfSlots) {
-    tarch::terminateWithError("A memory pool must fit its slots into the 32-bit range of a parallel loop");
+  constexpr auto MaxNumberOfSlots = static_cast<std::size_t>(std::numeric_limits<int>::max());
+  const auto     numberOfSlots = static_cast<std::size_t>(getCapacity()) + static_cast<std::size_t>(getSegmentSize());
+  if (numberOfSlots > MaxNumberOfSlots) {
+    tarch::terminateWithError(
+      "Terminated because a memory pool of " + std::to_string(numberOfSlots)
+      + " slots exceeds the 32-bit range of a parallel loop"
+    );
   }
   auto& segment = _segments.emplace_back(_location);
   segment.allocate(static_cast<std::size_t>(getSegmentSize()) * static_cast<std::size_t>(_paddedChunkSize));
@@ -124,10 +125,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::appendSegment() {
   _segmentBasesOnHost.push_back(segment.getData());
 }
 
-/**
- * Copies the segment bases into the table that the views read. The table lies in the memory
- * location of the pool. A device view reads device memory only.
- */
 template <typename T>
 INLINE_METHOD void
 tarch::accelerator::ChunkedMemoryPool<T>::uploadSegmentTable() {
@@ -144,10 +141,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::release() noexcept {
   _segmentSizeExponent = 0;
 }
 
-/**
- * Returns this pool if host code reads its chunks. Otherwise returns copyOnHost after
- * copySegmentsTo() fills it.
- */
 template <typename T>
 INLINE_METHOD const tarch::accelerator::ChunkedMemoryPool<T>&
 tarch::accelerator::ChunkedMemoryPool<T>::download(tarch::accelerator::ChunkedMemoryPool<T>& copyOnHost) const {
@@ -158,10 +151,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::download(tarch::accelerator::ChunkedMe
   return copyOnHost;
 }
 
-/**
- * Returns this pool if host code reads and writes its chunks. Otherwise returns copyOnHost after
- * copySegmentsTo() fills it. A later upload() copies the writes back into this pool.
- */
 template <typename T>
 INLINE_METHOD tarch::accelerator::ChunkedMemoryPool<T>&
 tarch::accelerator::ChunkedMemoryPool<T>::download(tarch::accelerator::ChunkedMemoryPool<T>& copyOnHost) {
@@ -172,10 +161,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::download(tarch::accelerator::ChunkedMe
   return copyOnHost;
 }
 
-/**
- * Overwrites the chunks of every slot with those of copyOnHost, the pool that download() returns.
- * Returns at once for a pool that host code reads.
- */
 template <typename T>
 INLINE_METHOD void
 tarch::accelerator::ChunkedMemoryPool<T>::upload(const tarch::accelerator::ChunkedMemoryPool<T>& copyOnHost) {
@@ -197,11 +182,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::upload(const tarch::accelerator::Chunk
   }
 }
 
-/**
- * Resizes copyOnHost to the segment size and the number of segments of this pool and copies the
- * chunks of every slot into it. The pool copyOnHost keeps its segments while the layout of this
- * pool stays the same.
- */
 template <typename T>
 INLINE_METHOD void
 tarch::accelerator::ChunkedMemoryPool<T>::copySegmentsTo(tarch::accelerator::ChunkedMemoryPool<T>& copyOnHost) const {
@@ -245,10 +225,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::getView() const noexcept {
   };
 }
 
-/**
- * Returns the address of a chunk from the host copy of the segment table. Host code dereferences
- * the address of a host-accessible pool only.
- */
 template <typename T>
 INLINE_METHOD T*
 tarch::accelerator::ChunkedMemoryPool<T>::getChunk(const int slot) noexcept {
@@ -297,9 +273,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::getCapacity() const noexcept {
   return getNumberOfSegments() * getSegmentSize();
 }
 
-/**
- * Returns the slots per segment. The count is zero before the first reservation.
- */
 template <typename T>
 INLINE_METHOD int
 tarch::accelerator::ChunkedMemoryPool<T>::getSegmentSize() const noexcept {
@@ -312,10 +285,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::getNumberOfSegments() const noexcept {
   return static_cast<int>(_segments.size());
 }
 
-/**
- * Returns the bytes of the segments and of the segment table in the memory location of the pool
- * and the bytes of the host arrays of the segment handles and bases.
- */
 template <typename T>
 INLINE_METHOD tarch::AllocatedBytes
 tarch::accelerator::ChunkedMemoryPool<T>::getAllocatedBytes() const noexcept {
@@ -335,10 +304,6 @@ tarch::accelerator::ChunkedMemoryPool<T>::getLocation() const noexcept {
   return _location;
 }
 
-/**
- * Returns whether host code reads and writes the chunks. A build without a GPU backend places the
- * device memory on the heap.
- */
 template <typename T>
 INLINE_METHOD bool
 tarch::accelerator::ChunkedMemoryPool<T>::isHostAccessible() const noexcept {

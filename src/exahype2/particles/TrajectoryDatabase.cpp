@@ -9,10 +9,10 @@
 
 exahype2::particles::TrajectoryDatabase::Entry::Entry(
   const tarch::la::Vector<DIMENSIONS, double>& position,
-  double                                       timestamp,
-  int                                          numberOfDataEntries
+  const double                                 timeStamp,
+  const int                                    valuesPerSnapshot
 ) :
-  Snapshot(timestamp, numberOfDataEntries),
+  Snapshot(timeStamp, valuesPerSnapshot),
   x(position) {}
 
 exahype2::particles::TrajectoryDatabase::TrajectoryDatabase(
@@ -28,10 +28,6 @@ exahype2::particles::TrajectoryDatabase::TrajectoryDatabase(
 
 exahype2::particles::TrajectoryDatabase::~TrajectoryDatabase() { clear(); }
 
-/**
- * Every rank writes its own file. The file name contains the rank number when more than one rank
- * runs.
- */
 std::string
 exahype2::particles::TrajectoryDatabase::getOutputFileName() const {
   if (tarch::mpi::Rank::getInstance().getNumberOfRanks() > 1) {
@@ -46,7 +42,7 @@ exahype2::particles::TrajectoryDatabase::writeRow(
   const std::pair<int, int>& number,
   const Entry&               snapshot
 ) const {
-  file << number.first << ", " << number.second << ", " << snapshot.timestamp;
+  file << number.first << ", " << number.second << ", " << snapshot.timeStamp;
 #if DIMENSIONS == 2
   file << ", " << snapshot.x(0) << ", " << snapshot.x(1);
 #else
@@ -55,7 +51,7 @@ exahype2::particles::TrajectoryDatabase::writeRow(
   for (const double value : snapshot.data) {
     file << ", " << value;
   }
-  // dumpCSVFile() flushes the file once after the last row.
+  // Ends the row with a newline character alone, because the dump flushes the file once after the last row.
   file << '\n';
 }
 
@@ -71,7 +67,7 @@ exahype2::particles::TrajectoryDatabase::writeHeader(std::ostream& file) const {
 #else
   file << "number(0), number(1), t, x(0), x(1), x(2)";
 #endif
-  for (int dataIndex = 0; dataIndex < _numberOfDataPointsPerParticle; dataIndex++) {
+  for (int dataIndex = 0; dataIndex < _valuesPerSnapshot; dataIndex++) {
     file << ", data(" << dataIndex << ")";
   }
   file << std::endl;
@@ -80,10 +76,10 @@ exahype2::particles::TrajectoryDatabase::writeHeader(std::ostream& file) const {
 bool
 exahype2::particles::TrajectoryDatabase::hasUnwrittenSnapshots() const {
   for (const auto& particleEntry : _data) {
-    const auto snapshotCountEntry = _writtenSnapshotsPerParticle.find(particleEntry.first);
-    const int  writtenSnapshots =
-      (snapshotCountEntry == _writtenSnapshotsPerParticle.end()) ? 0 : snapshotCountEntry->second;
-    if (static_cast<int>(particleEntry.second.size()) > writtenSnapshots) {
+    const auto writtenSnapshotsEntry = _writtenSnapshotsPerParticle.find(particleEntry.first);
+    const int  numberOfWrittenSnapshots =
+      (writtenSnapshotsEntry == _writtenSnapshotsPerParticle.end()) ? 0 : writtenSnapshotsEntry->second;
+    if (static_cast<int>(particleEntry.second.size()) > numberOfWrittenSnapshots) {
       return true;
     }
   }
@@ -93,22 +89,22 @@ exahype2::particles::TrajectoryDatabase::hasUnwrittenSnapshots() const {
 void
 exahype2::particles::TrajectoryDatabase::writeUnwrittenSnapshots(std::ostream& file) {
   for (const auto& particleEntry : _data) {
-    const int totalSnapshots       = static_cast<int>(particleEntry.second.size());
-    int&      writtenSnapshots     = _writtenSnapshotsPerParticle[particleEntry.first];
-    const int numberOfNewSnapshots = totalSnapshots - writtenSnapshots;
-    if (numberOfNewSnapshots > 0) {
-      // The list stores the newest snapshot first. The loop writes the new snapshots in reverse.
+    const int numberOfSnapshots          = static_cast<int>(particleEntry.second.size());
+    int&      numberOfWrittenSnapshots   = _writtenSnapshotsPerParticle[particleEntry.first];
+    const int numberOfUnwrittenSnapshots = numberOfSnapshots - numberOfWrittenSnapshots;
+    if (numberOfUnwrittenSnapshots > 0) {
+      // Writes the new snapshots in reverse, because the list stores the newest snapshot first.
       std::vector<const Entry*> unwrittenSnapshots;
-      unwrittenSnapshots.reserve(numberOfNewSnapshots);
+      unwrittenSnapshots.reserve(numberOfUnwrittenSnapshots);
       auto snapshotIterator = particleEntry.second.begin();
-      for (int snapshotIndex = 0; snapshotIndex < numberOfNewSnapshots; snapshotIndex++) {
+      for (int snapshotIndex = 0; snapshotIndex < numberOfUnwrittenSnapshots; snapshotIndex++) {
         unwrittenSnapshots.push_back(&(*snapshotIterator));
         ++snapshotIterator;
       }
       for (auto snapshot = unwrittenSnapshots.rbegin(); snapshot != unwrittenSnapshots.rend(); ++snapshot) {
         writeRow(file, particleEntry.first, **snapshot);
       }
-      writtenSnapshots = totalSnapshots;
+      numberOfWrittenSnapshots = numberOfSnapshots;
     }
   }
 }
@@ -124,14 +120,13 @@ exahype2::particles::TrajectoryDatabase::resetWriteTracking() {
 }
 
 /**
- * Returns the action for a snapshot of particle number at x and timestamp: Append, Replace or
- * Ignore. The caller locks _mutex.
+ * Expects the caller to lock the mutex, because locking it a second time would block the thread forever.
  */
 exahype2::particles::TrajectoryDatabase::AddSnapshotAction
 exahype2::particles::TrajectoryDatabase::getAction(
   const std::pair<int, int>&                   number,
   const tarch::la::Vector<DIMENSIONS, double>& x,
-  const double                                 timestamp
+  const double                                 timeStamp
 ) const {
   const auto particle = _data.find(number);
   if (particle == _data.end() or particle->second.empty()) {
@@ -141,11 +136,11 @@ exahype2::particles::TrajectoryDatabase::getAction(
   const auto&  newest           = particle->second.front();
   const double positionDelta    = tarch::la::norm2(newest.x - x);
   const double maxPositionDelta = std::max(positionDelta, _maxPositionDelta);
-  if (tarch::la::equals(newest.timestamp, timestamp)) {
+  if (tarch::la::equals(newest.timeStamp, timeStamp)) {
     return tarch::la::equals(newest.x, x) ? AddSnapshotAction::Ignore : AddSnapshotAction::Replace;
   }
-  if (_snapshotRule == tarch::database::SnapshotRule::EveryLaterTimestamp) {
-    return timestamp > newest.timestamp ? AddSnapshotAction::Append : AddSnapshotAction::Ignore;
+  if (_snapshotRule == tarch::database::SnapshotRule::EveryLaterTimeStamp) {
+    return timeStamp > newest.timeStamp ? AddSnapshotAction::Append : AddSnapshotAction::Ignore;
   }
   if (
     _deltasAreRelative and maxPositionDelta >= DeltaCutoffThreshold
@@ -156,53 +151,50 @@ exahype2::particles::TrajectoryDatabase::getAction(
   if (not _deltasAreRelative and positionDelta >= _positionDelta) {
     return AddSnapshotAction::Append;
   }
-  if (timestamp - newest.timestamp >= _timeDelta and _timeDelta > 0.0) {
+  if (timeStamp - newest.timeStamp >= _timeDelta and _timeDelta > 0.0) {
     return AddSnapshotAction::Append;
   }
   return AddSnapshotAction::Ignore;
 }
 
 /**
- * Returns the action of getAction(), raises _maxPositionDelta to the position delta of the particle
- * and inserts an empty list for a new particle. The caller locks _mutex.
+ * Expects the caller to lock the mutex, because locking it a second time would block the thread forever.
  */
 exahype2::particles::TrajectoryDatabase::AddSnapshotAction
 exahype2::particles::TrajectoryDatabase::prepareSnapshot(
   const std::pair<int, int>&                   number,
   const tarch::la::Vector<DIMENSIONS, double>& x,
-  const double                                 timestamp
+  const double                                 timeStamp
 ) {
-  const AddSnapshotAction action    = getAction(number, x, timestamp);
+  const AddSnapshotAction action    = getAction(number, x, timeStamp);
   const auto&             snapshots = _data[number];
   if (not snapshots.empty()) {
     _maxPositionDelta = std::max(tarch::la::norm2(snapshots.front().x - x), _maxPositionDelta);
   }
   if (action == AddSnapshotAction::Replace) {
     LOG_WARNING(
-      "Particle " << number.first << "x" << number.second << " must stay at one location per time stamp (got " << x
-                  << " and " << snapshots.front().x << " at time " << timestamp << ")"
+      "Detected two locations of particle " << number.first << "x" << number.second << " at time " << timeStamp << ": "
+                                            << snapshots.front().x << " and " << x
+                                            << ". The trajectory keeps the second location"
     );
   }
   return action;
 }
 
-/**
- * Returns whether addParticleSnapshot() stores the snapshot of the particle number at position x and timestamp.
- */
 bool
 exahype2::particles::TrajectoryDatabase::isSnapshotDue(
   const std::pair<int, int>&                   number,
   const tarch::la::Vector<DIMENSIONS, double>& x,
-  const double                                 timestamp
+  const double                                 timeStamp
 ) {
   const std::scoped_lock lock(_mutex);
-  return getAction(number, x, timestamp) != AddSnapshotAction::Ignore;
+  return getAction(number, x, timeStamp) != AddSnapshotAction::Ignore;
 }
 
 void
 exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
   const std::pair<int, int>&                   number,
-  double                                       timestamp,
+  const double                                 timeStamp,
   const tarch::la::Vector<DIMENSIONS, double>& x
 ) {
   {
@@ -210,11 +202,11 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
     if (_rank < 0) {
       _rank = tarch::mpi::Rank::getInstance().getRank();
     }
-    switch (prepareSnapshot(number, x, timestamp)) {
+    switch (prepareSnapshot(number, x, timeStamp)) {
     case AddSnapshotAction::Ignore:
       break;
     case AddSnapshotAction::Append:
-      _data.at(number).push_front(Entry(x, timestamp, _numberOfDataPointsPerParticle));
+      _data.at(number).push_front(Entry(x, timeStamp, _valuesPerSnapshot));
       break;
     case AddSnapshotAction::Replace:
       _data.at(number).front().x = x;
@@ -227,50 +219,38 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
 
 void
 exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
-  int                                          number0,
-  int                                          number1,
-  double                                       timestamp,
-  const tarch::la::Vector<DIMENSIONS, double>& x
-) {
-  addParticleSnapshot(std::pair<int, int>(number0, number1), timestamp, x);
-}
-
-/**
- * Stores the snapshot of one particle and, with dump, appends it to the file.
- */
-void
-exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
   const std::pair<int, int>&                   number,
-  double                                       timestamp,
+  const double                                 timeStamp,
   const tarch::la::Vector<DIMENSIONS, double>& x,
-  int                                          numberOfDataEntries,
-  const double*                                data,
+  const int                                    valuesPerSnapshot,
+  const double* const                          data,
   const bool                                   dump
 ) {
   {
     const std::scoped_lock lock(_mutex);
-    if (not _data.empty() and _numberOfDataPointsPerParticle != numberOfDataEntries) {
+    if (not _data.empty() and _valuesPerSnapshot != valuesPerSnapshot) {
       std::ostringstream message;
-      message << "The trajectory database expects " << _numberOfDataPointsPerParticle
-              << " data entries per particle (got " << numberOfDataEntries << ")";
+      message << "Terminated because a particle snapshot contains " << valuesPerSnapshot
+              << " data entries and the earlier snapshots contain " << _valuesPerSnapshot << ". Pass "
+              << _valuesPerSnapshot << " data entries per particle";
       tarch::terminateWithError(message.str());
     }
-    ASSERTION(_numberOfDataPointsPerParticle == numberOfDataEntries or _data.empty());
-    _numberOfDataPointsPerParticle = std::max(_numberOfDataPointsPerParticle, numberOfDataEntries);
+    ASSERTION(_valuesPerSnapshot == valuesPerSnapshot or _data.empty());
+    _valuesPerSnapshot = std::max(_valuesPerSnapshot, valuesPerSnapshot);
 
     if (_rank < 0) {
       _rank = tarch::mpi::Rank::getInstance().getRank();
     }
-    switch (prepareSnapshot(number, x, timestamp)) {
+    switch (prepareSnapshot(number, x, timeStamp)) {
     case AddSnapshotAction::Ignore:
       break;
     case AddSnapshotAction::Append:
-      _data.at(number).push_front(Entry(x, timestamp, _numberOfDataPointsPerParticle));
-      std::copy_n(data, _numberOfDataPointsPerParticle, _data.at(number).front().data.begin());
+      _data.at(number).push_front(Entry(x, timeStamp, _valuesPerSnapshot));
+      std::copy_n(data, _valuesPerSnapshot, _data.at(number).front().data.begin());
       break;
     case AddSnapshotAction::Replace:
       _data.at(number).front().x = x;
-      std::copy_n(data, _numberOfDataPointsPerParticle, _data.at(number).front().data.begin());
+      std::copy_n(data, _valuesPerSnapshot, _data.at(number).front().data.begin());
       break;
     }
   }
@@ -278,16 +258,4 @@ exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
   if (dump) {
     dumpCSVFile();
   }
-}
-
-void
-exahype2::particles::TrajectoryDatabase::addParticleSnapshot(
-  int                                          number0,
-  int                                          number1,
-  double                                       timestamp,
-  const tarch::la::Vector<DIMENSIONS, double>& x,
-  int                                          numberOfDataEntries,
-  const double*                                data
-) {
-  addParticleSnapshot(std::pair<int, int>(number0, number1), timestamp, x, numberOfDataEntries, data);
 }

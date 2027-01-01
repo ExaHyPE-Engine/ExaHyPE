@@ -1,6 +1,5 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-
 import unittest
 
 import numpy as np
@@ -22,7 +21,7 @@ def make_snapshot(node_values, points=None, cells=None):
     cells = [[0, 1, 2, 3]] if cells is None else cells
     return MeshSnapshot(
         name="test",
-        time=0.0,
+        time_stamp=0.0,
         points=np.asarray(points, dtype=float),
         cells=np.asarray(cells),
         node_data={"q": np.asarray(node_values, dtype=float)},
@@ -32,7 +31,6 @@ def make_snapshot(node_values, points=None, cells=None):
 
 
 def make_cube_snapshot():
-    """Returns 2 x 2 x 2 hexahedra with the node field q and the cell field CurveIndex."""
     axis = np.array([0.0, 0.5, 1.0])
     points = np.array([[x, y, z] for z in axis for y in axis for x in axis])
     cells = [
@@ -48,7 +46,7 @@ def make_cube_snapshot():
     ]
     return MeshSnapshot(
         name="test",
-        time=0.0,
+        time_stamp=0.0,
         points=points,
         cells=np.asarray(cells),
         node_data={"q": points[:, 0]},
@@ -60,7 +58,7 @@ def make_cube_snapshot():
 class FixedSource:
     def __init__(self, snapshots):
         self._snapshots = snapshots
-        self.count = len(snapshots)
+        self.number_of_snapshots = len(snapshots)
 
     def snapshot(self, index):
         return self._snapshots[index]
@@ -96,8 +94,6 @@ class RenderSolutionTest(unittest.TestCase):
                 ),
             ]
         )
-        # A cell value is the mean of its nodal values. The second snapshot has the cell
-        # means 3 and 6.
         self.assertEqual(_global_clim(source, "q", None), (1.0, 6.0))
 
     def test_global_clim_widens_a_constant_field(self):
@@ -188,7 +184,7 @@ class RenderSolutionTest(unittest.TestCase):
         ]
         snapshot = MeshSnapshot(
             name="test",
-            time=0.0,
+            time_stamp=0.0,
             points=np.asarray(points),
             cells=np.arange(72).reshape(9, 8),
             node_data={},

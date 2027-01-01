@@ -4,10 +4,6 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Returns the sum of the three products of the components of left and right. Every order of the
- * axes returns the same bits.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::getScalarProductOf(const Vector3& left, const Vector3& right) {
   return tarch::la::sumInOrderOfMagnitude(
@@ -17,11 +13,6 @@ examples::exahype2::aderdg::grmhd::getScalarProductOf(const Vector3& left, const
   );
 }
 
-/**
- * Returns scale times the cross product of first and second. Every product rounds on its own before
- * the difference. A permutation of the axes returns the permuted result bitwise, negated for an odd
- * permutation.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD examples::exahype2::aderdg::grmhd::Vector3
 examples::exahype2::aderdg::grmhd::getScaledCrossProductOf(
   const Vector3& first,
@@ -39,10 +30,6 @@ examples::exahype2::aderdg::grmhd::getScaledCrossProductOf(
   return result;
 }
 
-/**
- * Returns the product of matrix and vector. A permutation of the axes returns the permuted product
- * bitwise.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD examples::exahype2::aderdg::grmhd::Vector3
 examples::exahype2::aderdg::grmhd::multiplyMatrixVector(const Matrix3x3& matrix, const Vector3& vector) {
   Vector3 result;
@@ -52,13 +39,6 @@ examples::exahype2::aderdg::grmhd::multiplyMatrixVector(const Matrix3x3& matrix,
   return result;
 }
 
-/**
- * Writes the inverse of the symmetric matrix into inverse and returns the determinant of matrix. The
- * determinant is the product of the diagonal entries plus twice the product of the off-diagonal
- * entries minus the sum of every diagonal entry times the square of the off-diagonal entry outside
- * its row and column. A permutation of the axes returns the same determinant and the permuted
- * inverse bitwise.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::invertMatrix3x3(const Matrix3x3& matrix, Matrix3x3& inverse) {
   ASSERTION(matrix(0, 1) == matrix(1, 0) and matrix(0, 2) == matrix(2, 0) and matrix(1, 2) == matrix(2, 1));
@@ -100,9 +80,7 @@ examples::exahype2::aderdg::grmhd::getSpatialMetricOf(const tarch::la::Symmetric
 }
 
 /**
- * Writes the enthalpy w, the residual of the recovery equation and its derivative at the squared
- * velocity squaredVelocity. The equation follows choice 3 of section 3.2 in Del Zanna et al. (2007),
- * A&A 473, 11-30.
+ * Follows choice 3 of section 3.2 in Del Zanna et al. (2007), A&A 473, 11-30.
  */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
@@ -132,11 +110,20 @@ examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
   if (std::abs(c0) < 1.0e-20) {
     w = -c2ic3;
   } else {
-    const double c2ic33  = c2ic3 * c2ic3 * c2ic3;
-    const double q       = c0 / c3 + 2.0 * InverseOf27 * c2ic33;
-    const double p       = -Third * c2ic3 * c2ic3;
-    const double sqrtdet = std::sqrt(0.25 * q * q + InverseOf27 * p * p * p);
-    w                    = -Third * c2ic3 + std::pow(-0.5 * q + sqrtdet, Third) + std::pow(-0.5 * q - sqrtdet, Third);
+    const double c2ic33       = c2ic3 * c2ic3 * c2ic3;
+    const double q            = c0 / c3 + 2.0 * InverseOf27 * c2ic33;
+    const double p            = -Third * c2ic3 * c2ic3;
+    const double discriminant = 0.25 * q * q + InverseOf27 * p * p * p;
+    if (discriminant < 0.0) {
+      // Takes the largest of three real roots with the trigonometric formula, because strong magnetic fields give a
+      // negative discriminant.
+      const double angle = std::acos(-0.5 * q / std::sqrt(-InverseOf27 * p * p * p));
+      w                  = -Third * c2ic3 + 2.0 * std::sqrt(-Third * p) * std::cos(Third * angle);
+    } else {
+      const double sqrtdet = std::sqrt(discriminant);
+
+      w = -Third * c2ic3 + std::pow(-0.5 * q + sqrtdet, Third) + std::pow(-0.5 * q - sqrtdet, Third);
+    }
   }
 
   const double dc3 = gam;
@@ -149,11 +136,6 @@ examples::exahype2::aderdg::grmhd::evaluateRecoveryFunction(
   residualDerivative = wb * (wb + 2.0 * dlogw * (w * v2 + vb2));
 }
 
-/**
- * Returns the squared velocity between lowerStart and upperStart, found with a safeguarded Newton
- * method. The method sets failed when both start residuals agree in sign or when it exceeds its
- * iterations.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   const double lowerStart,
@@ -204,7 +186,6 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   } else {
     upperBound = lowerStart;
     lowerBound = upperStart;
-    std::swap(lowerResidual, upperResidual);
   }
 
   double v2           = .5 * (lowerStart + upperStart);
@@ -214,8 +195,8 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   double residual = 0.0;
   evaluateRecoveryFunction(v2, residual, residualDerivative, gam, d, e, s2, b2, sb2, w);
 
-  constexpr int MaximumIterations = 400;
-  for (int iteration = 0; iteration < MaximumIterations; iteration++) {
+  constexpr int MaxNumberOfIterations = 400;
+  for (int iteration = 0; iteration < MaxNumberOfIterations; iteration++) {
     if (
       (((v2 - upperBound) * residualDerivative - residual) * ((v2 - lowerBound) * residualDerivative - residual) > 0.)
       or (std::abs(2 * residual) > std::abs(previousStep * residualDerivative))
@@ -223,7 +204,7 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
       previousStep = step;
       step         = 0.5 * (upperBound - lowerBound);
       v2           = lowerBound + step;
-      // The midpoint of a bracket that spans two adjacent doubles rounds onto one of its ends.
+      // Stops at a bracket of two adjacent doubles, because its midpoint rounds onto one of its ends.
       if (lowerBound == v2 or upperBound == v2) {
         return v2;
       }
@@ -244,11 +225,9 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
     evaluateRecoveryFunction(v2, residual, residualDerivative, gam, d, e, s2, b2, sb2, w);
 
     if (residual < 0) {
-      lowerBound    = v2;
-      lowerResidual = residual;
+      lowerBound = v2;
     } else {
-      upperBound    = v2;
-      upperResidual = residual;
+      upperBound = v2;
     }
 
     if (std::abs(residual) < ResidualTolerance) {
@@ -260,14 +239,12 @@ examples::exahype2::aderdg::grmhd::findSquaredVelocity(
   return 0.;
 }
 
-/**
- * Returns the conserved variables of the primitive variables V. V stores the pressure in the slot of
- * E. The suffixes Cov and Contr mark the covariant and the contravariant components.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD examples::exahype2::aderdg::grmhd::Unknowns
 examples::exahype2::aderdg::grmhd::getConservedVariablesOf(const Unknowns& V) {
   constexpr double AdiabaticIndex = 4.0 / 3.0;
+  constexpr double EnthalpyFactor = AdiabaticIndex / (AdiabaticIndex - 1.0);
 
+  // Reads the pressure from the energy entry, because the primitive variables store it there.
   const double    rho    = V.rho;
   const Vector3&  vCov   = V.vel;
   const double    p      = V.E;
@@ -296,16 +273,15 @@ examples::exahype2::aderdg::grmhd::getConservedVariablesOf(const Unknowns& V) {
   const double electromagneticEnergy = 0.5 * (b2 + e2);
 
   const double lorentzFactor  = 1.0 / std::sqrt(1.0 - v2);
-  const double enthalpyFactor = AdiabaticIndex / (AdiabaticIndex - 1.0);
-  const double enthalpy       = rho + enthalpyFactor * p;
+  const double enthalpy       = rho + EnthalpyFactor * p;
   const double scaledEnthalpy = enthalpy * lorentzFactor * lorentzFactor;
 
   Unknowns Q;
   Q.rho = rootDeterminant * rho * lorentzFactor;
   for (int axis = 0; axis < 3; axis++) {
-    Q.vel(axis) = rootDeterminant * scaledEnthalpy * vCov(axis) + b2 * vCov(axis) - vDotB * bCov(axis);
+    Q.vel(axis) = rootDeterminant * (scaledEnthalpy * vCov(axis) + b2 * vCov(axis) - vDotB * bCov(axis));
   }
-  Q.E     = rootDeterminant * scaledEnthalpy - p + electromagneticEnergy - Q.rho;
+  Q.E     = rootDeterminant * (scaledEnthalpy - p + electromagneticEnergy) - Q.rho;
   Q.B     = rootDeterminant * V.B;
   Q.psi   = V.psi;
   Q.lapse = V.lapse;
@@ -314,17 +290,13 @@ examples::exahype2::aderdg::grmhd::getConservedVariablesOf(const Unknowns& V) {
   return Q;
 }
 
-/**
- * Returns the primitive variables of the conserved variables Q and writes the inverse of the spatial
- * metric into gContr and the determinant of the spatial metric into determinant. The primitive
- * variables store the pressure in the slot of E. A failed recovery and a density or pressure below
- * the atmosphere values set the velocity to zero and raise the state to the atmosphere.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD examples::exahype2::aderdg::grmhd::Unknowns
 examples::exahype2::aderdg::grmhd::getPrimitiveVariablesOf(const Unknowns& Q, Matrix3x3& gContr, double& determinant) {
-  constexpr double AdiabaticIndex     = 4.0 / 3.0;
-  constexpr double AtmospherePressure = 1e-12;
-  constexpr double AtmosphereDensity  = 1e-11;
+  constexpr double AdiabaticIndex        = 4.0 / 3.0;
+  constexpr double EnthalpyFactor        = AdiabaticIndex / (AdiabaticIndex - 1.0);
+  constexpr double InverseEnthalpyFactor = 1.0 / EnthalpyFactor;
+  constexpr double AtmospherePressure    = 1e-12;
+  constexpr double AtmosphereDensity     = 1e-11;
 
   const Matrix3x3 gCov = getSpatialMetricOf(Q.gij);
 
@@ -334,14 +306,12 @@ examples::exahype2::aderdg::grmhd::getPrimitiveVariablesOf(const Unknowns& Q, Ma
   const double rootDeterminant        = std::sqrt(determinant);
   const double inverseRootDeterminant = 1. / rootDeterminant;
 
-  // Q stores the fluid values multiplied by the root of the metric determinant.
+  // Divides the fluid values by the root of the metric determinant, because the conserved state stores them multiplied
+  // by it.
   const double  density     = inverseRootDeterminant * Q.rho;
   const Vector3 sCov        = inverseRootDeterminant * Q.vel;
   const double  fluidEnergy = inverseRootDeterminant * Q.E;
   const Vector3 bContr      = inverseRootDeterminant * Q.B;
-
-  const double enthalpyFactor        = AdiabaticIndex / (AdiabaticIndex - 1.0);
-  const double inverseEnthalpyFactor = 1.0 / enthalpyFactor;
 
   const Vector3 sContr = multiplyMatrixVector(gContr, sCov);
   const Vector3 bCov   = multiplyMatrixVector(gCov, bContr);
@@ -351,14 +321,17 @@ examples::exahype2::aderdg::grmhd::getPrimitiveVariablesOf(const Unknowns& Q, Ma
   const double sb  = getScalarProductOf(sCov, bContr);
   const double sb2 = sb * sb;
 
-  // The root finder follows method 3 of Del Zanna et al. (2007), A&A 473, 11-30.
   const double e = fluidEnergy + density;
 
-  // The tolerance lies above the spacing of doubles near v2. The root finder then stops before its
-  // last iteration.
-  bool   failed = false;
-  double w      = 0;
-  double v2 = findSquaredVelocity(0., 1.0 - 1e-10, 1.0e-15, w, inverseEnthalpyFactor, density, e, s2, b2, sb2, failed);
+  constexpr double LowerStart = 0.;
+  constexpr double UpperStart = 1.0 - 1e-10;
+  // Sets the tolerance above the spacing of doubles near the squared velocity, so the root finder stops before its
+  // iteration limit.
+  constexpr double Tolerance = 1.0e-15;
+  bool             failed    = false;
+  double           w         = 0;
+  double           v2 =
+    findSquaredVelocity(LowerStart, UpperStart, Tolerance, w, InverseEnthalpyFactor, density, e, s2, b2, sb2, failed);
 
   double  p   = 0;
   double  rho = 0;
@@ -373,14 +346,14 @@ examples::exahype2::aderdg::grmhd::getPrimitiveVariablesOf(const Unknowns& Q, Ma
     for (int axis = 0; axis < 3; axis++) {
       vCov(axis) = (sCov(axis) + vDotB * bCov(axis)) * inverseTotalEnthalpy;
     }
-    p = inverseEnthalpyFactor * (w * (1. - v2) - rho);
+    p = InverseEnthalpyFactor * (w * (1. - v2) - rho);
   }
 
   if (rho < AtmosphereDensity * 1.01) {
     vCov = 0.0;
     v2   = 0.;
     rho  = AtmosphereDensity;
-    p    = inverseEnthalpyFactor * (w * (1. - v2) - rho);
+    p    = InverseEnthalpyFactor * (w * (1. - v2) - rho);
   }
   if (p < AtmospherePressure * 1.01) {
     vCov = 0.0;
@@ -388,6 +361,7 @@ examples::exahype2::aderdg::grmhd::getPrimitiveVariablesOf(const Unknowns& Q, Ma
   }
   p = std::max(p, AtmospherePressure);
 
+  // Stores the pressure in the energy entry, because the primitive variables lack an entry of their own for it.
   Unknowns V;
   V.rho   = rho;
   V.vel   = vCov;

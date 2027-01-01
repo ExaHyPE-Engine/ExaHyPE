@@ -28,6 +28,8 @@ namespace {
   std::uint64_t toOrderedBits(const std::int64_t value) {
     std::uint64_t result = 0;
     std::memcpy(&result, &value, sizeof(result));
+    // Flips the sign bit, because the reduction compares unsigned values and would otherwise treat a negative number as
+    // the largest.
     return result ^ SignBias;
   }
 
@@ -38,9 +40,6 @@ namespace {
     return result;
   }
 
-  /**
-   * Slots of one reduction record, in three contiguous segments of sums, minima and maxima.
-   */
   enum SumSlot {
     SumOfCells,
     SumOfRefinedCells,
@@ -57,30 +56,26 @@ namespace {
     SumOfProcessMemory,
     SumOfTotalMemory,
     SumOfAvailableMemory,
-    SumSlotCount
+    NumberOfSums
   };
 
   enum MinimumSlot {
-    MinimumRankLoad,
-    MinimumLevel,
-    MinimumCellWidth,
-    MinimumStationaryRegrids,
-    MinimumRankBoundaryFaces,
-    MinimumSlotCount
+    MinRankLoad,
+    MinLevel,
+    MinCellSize,
+    MinNumberOfStationaryRegrids,
+    MinNumberOfRankBoundaryFaces,
+    NumberOfMinima
   };
 
-  enum MaximumSlot { MaximumRankLoad, MaximumLevel, MaximumRankBoundaryFaces, MaximumSlotCount };
+  enum MaximumSlot { MaxRankLoad, MaxLevel, MaxNumberOfRankBoundaryFaces, NumberOfMaxima };
 
-  constexpr int NumberOfSums   = SumSlotCount;
-  constexpr int NumberOfMinima = MinimumSlotCount;
-  constexpr int NumberOfMaxima = MaximumSlotCount;
-
-  struct RowLabel {
+  struct RowLabel final {
     const char* section{nullptr};
     const char* label{nullptr};
   };
 
-  constexpr std::array<RowLabel, exahype2::runner::GridSnapshot::RowCount> RowLabels{{
+  constexpr std::array<RowLabel, exahype2::runner::GridSnapshot::NumberOfRows> RowLabels{{
     {"Grid", "Cells"},
     {"Grid", "Faces"},
     {"Grid", "Levels"},
@@ -98,16 +93,14 @@ namespace {
     return value + entry.suffix + (entry.detail.empty() ? "" : "  (" + entry.detail + ")");
   }
 
-  /**
-   * Renders every non-empty row under its section title. The free memory joins the line of the
-   * resident memory if both are non-empty.
-   */
-  std::vector<std::string> renderRows(const std::array<std::string, exahype2::runner::GridSnapshot::RowCount>& texts) {
+  std::vector<std::string> renderRows(
+    const std::array<std::string, exahype2::runner::GridSnapshot::NumberOfRows>& texts
+  ) {
     using GridSnapshot = exahype2::runner::GridSnapshot;
     const bool joinFree =
       not texts[GridSnapshot::MemoryResident].empty() and not texts[GridSnapshot::MemoryFree].empty();
     exahype2::runner::Table report;
-    for (int row = 0; row < GridSnapshot::RowCount; row++) {
+    for (int row = 0; row < GridSnapshot::NumberOfRows; row++) {
       if (texts[row].empty() or (joinFree and row == GridSnapshot::MemoryFree)) {
         continue;
       }
@@ -137,31 +130,21 @@ exahype2::runner::getGlobalStatistics() {
   return instance;
 }
 
-/**
- * Records the host and device bytes of the solvers of this rank. addLocalValuesToGlobalReduction()
- * adds them to the sums over the ranks.
- */
 void
 exahype2::runner::GlobalStatistics::setLocalSolverBytes(const std::size_t hostBytes, const std::size_t deviceBytes) {
   _localSolverHostBytes   = static_cast<std::uint64_t>(hostBytes);
   _localSolverDeviceBytes = static_cast<std::uint64_t>(deviceBytes);
 }
 
-/**
- * Records the solver cells and degrees of freedom of this rank, summed over the solvers.
- * addLocalValuesToGlobalReduction() adds them to the sums over the ranks.
- */
 void
-exahype2::runner::GlobalStatistics::setLocalCellUpdates(const std::uint64_t solverCells, const std::uint64_t cellDOFs) {
-  _localSolverCells = solverCells;
-  _localCellDOFs    = cellDOFs;
+exahype2::runner::GlobalStatistics::setLocalCellUpdates(
+  const std::uint64_t numberOfSolverCells,
+  const std::uint64_t numberOfCellDOFs
+) {
+  _localNumberOfSolverCells = numberOfSolverCells;
+  _localNumberOfCellDOFs    = numberOfCellDOFs;
 }
 
-/**
- * Adds the local statistics of this rank to record. Only the node master adds the node memory and
- * every node counts once. A non-negative cell width and a stationary counter with a sign bias keep
- * their order under an unsigned minimum.
- */
 void
 exahype2::runner::GlobalStatistics::addLocalValuesToGlobalReduction(
   tarch::mpi::ReductionRecord& record,
@@ -174,10 +157,12 @@ exahype2::runner::GlobalStatistics::addLocalValuesToGlobalReduction(
   ASSERTION(statistics.numberOfHangingFaces >= 0, statistics.numberOfHangingFaces);
   ASSERTION(statistics.numberOfExchangedFaces >= 0, statistics.numberOfExchangedFaces);
   ASSERTION(statistics.numberOfExchangedFaces <= statistics.numberOfFaces, statistics.numberOfExchangedFaces);
-  const auto                  localMinimumCellWidth = tarch::la::max(statistics.minimumCellWidth);
-  [[maybe_unused]] const bool localWidthIsFinite    = std::isfinite(localMinimumCellWidth);
-  ASSERTION(localWidthIsFinite and localMinimumCellWidth >= 0.0, statistics.minimumCellWidth);
+  const auto                  localMinCellSize         = tarch::la::max(statistics.minCellSize);
+  [[maybe_unused]] const bool localMinCellSizeIsFinite = std::isfinite(localMinCellSize);
+  ASSERTION(localMinCellSizeIsFinite and localMinCellSize >= 0.0, statistics.minCellSize);
 
+  // Reads the memory of a node only on one of its ranks, because the sum over all ranks would otherwise count it
+  // several times.
   const auto isNodeMaster = tarch::mpi::Rank::getInstance().isNodeMaster();
   const auto now          = std::chrono::steady_clock::now();
   if (
@@ -190,50 +175,44 @@ exahype2::runner::GlobalStatistics::addLocalValuesToGlobalReduction(
     _localAvailableMemoryInBytes    = isNodeMaster ? tarch::getAvailableMemoryInBytes() : 0;
   }
 
-  const auto localCells             = static_cast<std::uint64_t>(statistics.numberOfCells);
-  const auto localRankBoundaryFaces = static_cast<std::uint64_t>(statistics.numberOfExchangedFaces);
-  const auto localStationaryRegrids = static_cast<std::int64_t>(statistics.numberOfStationaryRegrids);
-  const auto biasedStationary       = toOrderedBits(localStationaryRegrids);
+  const auto localNumberOfCells             = static_cast<std::uint64_t>(statistics.numberOfCells);
+  const auto localNumberOfRankBoundaryFaces = static_cast<std::uint64_t>(statistics.numberOfExchangedFaces);
 
   std::array<std::uint64_t, NumberOfSums>   sums{};
   std::array<std::uint64_t, NumberOfMinima> minima{};
   std::array<std::uint64_t, NumberOfMaxima> maxima{};
 
-  sums[SumOfCells]                       = localCells;
+  sums[SumOfCells]                       = localNumberOfCells;
   sums[SumOfRefinedCells]                = static_cast<std::uint64_t>(statistics.numberOfRefinedCells);
   sums[SumOfFaces]                       = static_cast<std::uint64_t>(statistics.numberOfFaces);
   sums[SumOfHangingFaces]                = static_cast<std::uint64_t>(statistics.numberOfHangingFaces);
-  sums[SumOfRankBoundaryFaces]           = localRankBoundaryFaces;
+  sums[SumOfRankBoundaryFaces]           = localNumberOfRankBoundaryFaces;
   sums[SumOfCellConnectivityHostBytes]   = static_cast<std::uint64_t>(statistics.cellConnectivityBytes.host);
   sums[SumOfCellConnectivityDeviceBytes] = static_cast<std::uint64_t>(statistics.cellConnectivityBytes.device);
   sums[SumOfTreeBytes]                   = static_cast<std::uint64_t>(statistics.treeBytes);
   sums[SumOfSolverHostBytes]             = _localSolverHostBytes;
   sums[SumOfSolverDeviceBytes]           = _localSolverDeviceBytes;
-  sums[SumOfSolverCells]                 = _localSolverCells;
-  sums[SumOfCellDOFs]                    = _localCellDOFs;
+  sums[SumOfSolverCells]                 = _localNumberOfSolverCells;
+  sums[SumOfCellDOFs]                    = _localNumberOfCellDOFs;
   sums[SumOfProcessMemory]               = _localProcessMemoryUsageInBytes;
   sums[SumOfTotalMemory]                 = isNodeMaster ? _localTotalMemoryInBytes : 0;
   sums[SumOfAvailableMemory]             = isNodeMaster ? _localAvailableMemoryInBytes : 0;
 
-  minima[MinimumRankLoad]          = localCells;
-  minima[MinimumLevel]             = static_cast<std::uint64_t>(statistics.minimumLevel);
-  minima[MinimumCellWidth]         = toBits(localMinimumCellWidth);
-  minima[MinimumStationaryRegrids] = biasedStationary;
-  minima[MinimumRankBoundaryFaces] = localRankBoundaryFaces;
+  minima[MinRankLoad]                  = localNumberOfCells;
+  minima[MinLevel]                     = static_cast<std::uint64_t>(statistics.minLevel);
+  minima[MinCellSize]                  = toBits(localMinCellSize);
+  minima[MinNumberOfStationaryRegrids] = toOrderedBits(statistics.numberOfStationaryRegrids);
+  minima[MinNumberOfRankBoundaryFaces] = localNumberOfRankBoundaryFaces;
 
-  maxima[MaximumRankLoad]          = localCells;
-  maxima[MaximumLevel]             = static_cast<std::uint64_t>(statistics.maximumLevel);
-  maxima[MaximumRankBoundaryFaces] = localRankBoundaryFaces;
+  maxima[MaxRankLoad]                  = localNumberOfCells;
+  maxima[MaxLevel]                     = static_cast<std::uint64_t>(statistics.maxLevel);
+  maxima[MaxNumberOfRankBoundaryFaces] = localNumberOfRankBoundaryFaces;
 
   _firstSumSlot     = record.addSums(sums);
   _firstMinimumSlot = record.addMinima(minima);
   _firstMaximumSlot = record.addMaxima(maxima);
 }
 
-/**
- * Reads the global statistics from record after its allreduce. addLocalValuesToGlobalReduction()
- * added the local statistics to this record.
- */
 void
 exahype2::runner::GlobalStatistics::readValuesFromGlobalReduction(const tarch::mpi::ReductionRecord& record) {
   const auto getSum     = [this, &record](const SumSlot slot) { return record.getSum(_firstSumSlot + slot); };
@@ -246,34 +225,34 @@ exahype2::runner::GlobalStatistics::readValuesFromGlobalReduction(const tarch::m
 
   _globalNumberOfInnerUnrefinedCells = getSum(SumOfCells);
   _globalNumberOfInnerRefinedCells   = getSum(SumOfRefinedCells);
-  // The ranks on both sides of a rank boundary face count it. The grid contains half of their sum.
+  // Halves the sum of the rank boundary faces, because the ranks on both sides of such a face count it.
   ASSERTION(getSum(SumOfRankBoundaryFaces) % 2 == 0, getSum(SumOfRankBoundaryFaces));
   ASSERTION(
     getSum(SumOfRankBoundaryFaces) / 2 <= getSum(SumOfFaces),
     getSum(SumOfRankBoundaryFaces),
     getSum(SumOfFaces)
   );
-  _globalNumberOfRankBoundaryFaces   = getSum(SumOfRankBoundaryFaces) / 2;
-  _globalNumberOfFaces               = getSum(SumOfFaces) - _globalNumberOfRankBoundaryFaces;
-  _globalNumberOfHangingFaces        = getSum(SumOfHangingFaces);
-  _globalCellConnectivityHostBytes   = getSum(SumOfCellConnectivityHostBytes);
-  _globalCellConnectivityDeviceBytes = getSum(SumOfCellConnectivityDeviceBytes);
-  _globalTreeBytes                   = getSum(SumOfTreeBytes);
-  _globalSolverHostBytes             = getSum(SumOfSolverHostBytes);
-  _globalSolverDeviceBytes           = getSum(SumOfSolverDeviceBytes);
-  _globalNumberOfSolverCells         = getSum(SumOfSolverCells);
-  _globalNumberOfCellDOFs            = getSum(SumOfCellDOFs);
-  _globalProcessMemoryUsageInBytes   = getSum(SumOfProcessMemory);
-  _globalTotalMemoryInBytes          = getSum(SumOfTotalMemory);
-  _globalAvailableMemoryInBytes      = getSum(SumOfAvailableMemory);
-  _globalMinRankLoad                 = getMinimum(MinimumRankLoad);
-  _globalMinimumLevel                = static_cast<int>(getMinimum(MinimumLevel));
-  _globalMinimumCellWidth            = fromBits(getMinimum(MinimumCellWidth));
-  _globalNumberOfStationaryRegrids   = static_cast<int>(fromOrderedBits(getMinimum(MinimumStationaryRegrids)));
-  _globalMinRankBoundaryFaces        = getMinimum(MinimumRankBoundaryFaces);
-  _globalMaxRankLoad                 = getMaximum(MaximumRankLoad);
-  _globalMaximumLevel                = static_cast<int>(getMaximum(MaximumLevel));
-  _globalMaxRankBoundaryFaces        = getMaximum(MaximumRankBoundaryFaces);
+  _globalNumberOfRankBoundaryFaces    = getSum(SumOfRankBoundaryFaces) / 2;
+  _globalNumberOfFaces                = getSum(SumOfFaces) - _globalNumberOfRankBoundaryFaces;
+  _globalNumberOfHangingFaces         = getSum(SumOfHangingFaces);
+  _globalCellConnectivityHostBytes    = getSum(SumOfCellConnectivityHostBytes);
+  _globalCellConnectivityDeviceBytes  = getSum(SumOfCellConnectivityDeviceBytes);
+  _globalTreeBytes                    = getSum(SumOfTreeBytes);
+  _globalSolverHostBytes              = getSum(SumOfSolverHostBytes);
+  _globalSolverDeviceBytes            = getSum(SumOfSolverDeviceBytes);
+  _globalNumberOfSolverCells          = getSum(SumOfSolverCells);
+  _globalNumberOfCellDOFs             = getSum(SumOfCellDOFs);
+  _globalProcessMemoryUsageInBytes    = getSum(SumOfProcessMemory);
+  _globalTotalMemoryInBytes           = getSum(SumOfTotalMemory);
+  _globalAvailableMemoryInBytes       = getSum(SumOfAvailableMemory);
+  _globalMinRankLoad                  = getMinimum(MinRankLoad);
+  _globalMinLevel                     = static_cast<int>(getMinimum(MinLevel));
+  _globalMinCellSize                  = fromBits(getMinimum(MinCellSize));
+  _globalNumberOfStationaryRegrids    = static_cast<int>(fromOrderedBits(getMinimum(MinNumberOfStationaryRegrids)));
+  _globalMinNumberOfRankBoundaryFaces = getMinimum(MinNumberOfRankBoundaryFaces);
+  _globalMaxRankLoad                  = getMaximum(MaxRankLoad);
+  _globalMaxLevel                     = static_cast<int>(getMaximum(MaxLevel));
+  _globalMaxNumberOfRankBoundaryFaces = getMaximum(MaxNumberOfRankBoundaryFaces);
 }
 
 std::uint64_t
@@ -297,13 +276,13 @@ exahype2::runner::GlobalStatistics::getGlobalNumberOfHangingFaces() const {
 }
 
 std::uint64_t
-exahype2::runner::GlobalStatistics::getGlobalMinRankBoundaryFaces() const {
-  return _globalMinRankBoundaryFaces;
+exahype2::runner::GlobalStatistics::getGlobalMinNumberOfRankBoundaryFaces() const {
+  return _globalMinNumberOfRankBoundaryFaces;
 }
 
 std::uint64_t
-exahype2::runner::GlobalStatistics::getGlobalMaxRankBoundaryFaces() const {
-  return _globalMaxRankBoundaryFaces;
+exahype2::runner::GlobalStatistics::getGlobalMaxNumberOfRankBoundaryFaces() const {
+  return _globalMaxNumberOfRankBoundaryFaces;
 }
 
 double
@@ -373,10 +352,6 @@ exahype2::runner::GlobalStatistics::getGlobalAvailableMemoryInBytes() const {
   return _globalAvailableMemoryInBytes;
 }
 
-/**
- * Returns the percentage of the ideal speed-up that the domain decomposition allows. The mean rank
- * load is the even load. The heaviest rank sets the makespan.
- */
 double
 exahype2::runner::GlobalStatistics::getGlobalInterRankBalance() const {
   const auto numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
@@ -388,18 +363,18 @@ exahype2::runner::GlobalStatistics::getGlobalInterRankBalance() const {
 }
 
 int
-exahype2::runner::GlobalStatistics::getGlobalMinimumLevel() const {
-  return _globalMinimumLevel;
+exahype2::runner::GlobalStatistics::getGlobalMinLevel() const {
+  return _globalMinLevel;
 }
 
 int
-exahype2::runner::GlobalStatistics::getGlobalMaximumLevel() const {
-  return _globalMaximumLevel;
+exahype2::runner::GlobalStatistics::getGlobalMaxLevel() const {
+  return _globalMaxLevel;
 }
 
 double
-exahype2::runner::GlobalStatistics::getGlobalMinimumCellWidth() const {
-  return _globalMinimumCellWidth;
+exahype2::runner::GlobalStatistics::getGlobalMinCellSize() const {
+  return _globalMinCellSize;
 }
 
 int
@@ -407,10 +382,6 @@ exahype2::runner::GlobalStatistics::getGlobalNumberOfStationaryRegrids() const {
   return _globalNumberOfStationaryRegrids;
 }
 
-/**
- * Reads the global grid statistics into one snapshot. The MPI rows stay empty on a single rank.
- * The GPU rows stay empty in a build without a GPU backend.
- */
 exahype2::runner::GridSnapshot
 exahype2::runner::collectGridSnapshot() {
   const auto&                    statistics = exahype2::runner::getGlobalStatistics();
@@ -427,7 +398,7 @@ exahype2::runner::collectGridSnapshot() {
     ""
   };
   entries[GridSnapshot::GridLevels] = {
-    std::to_string(statistics.getGlobalMinimumLevel()) + " .. " + std::to_string(statistics.getGlobalMaximumLevel()),
+    std::to_string(statistics.getGlobalMinLevel()) + " .. " + std::to_string(statistics.getGlobalMaxLevel()),
     "",
     ""
   };
@@ -441,8 +412,9 @@ exahype2::runner::collectGridSnapshot() {
     };
     entries[GridSnapshot::MPIRankBoundaryFaces] = {
       exahype2::runner::Format::getPercentage(statistics.getGlobalRankBoundaryFacePercentage()),
-      exahype2::runner::Format::getGroupedNumber(statistics.getGlobalMinRankBoundaryFaces()) + " .. "
-        + exahype2::runner::Format::getGroupedNumber(statistics.getGlobalMaxRankBoundaryFaces()) + " Faces/Rank",
+      exahype2::runner::Format::getGroupedNumber(statistics.getGlobalMinNumberOfRankBoundaryFaces()) + " .. "
+        + exahype2::runner::Format::getGroupedNumber(statistics.getGlobalMaxNumberOfRankBoundaryFaces())
+        + " Faces/Rank",
       ""
     };
   }
@@ -484,13 +456,10 @@ exahype2::runner::collectGridSnapshot() {
   return snapshot;
 }
 
-/**
- * Renders every row with a value under its section title.
- */
 std::vector<std::string>
 exahype2::runner::describeGridSnapshot(const exahype2::runner::GridSnapshot& snapshot) {
-  std::array<std::string, GridSnapshot::RowCount> texts{};
-  for (int row = 0; row < GridSnapshot::RowCount; row++) {
+  std::array<std::string, GridSnapshot::NumberOfRows> texts{};
+  for (int row = 0; row < GridSnapshot::NumberOfRows; row++) {
     const auto& entry = snapshot.entries[row];
     if (not entry.value.empty()) {
       texts[row] = formatEntry(entry.value, entry);
@@ -499,17 +468,13 @@ exahype2::runner::describeGridSnapshot(const exahype2::runner::GridSnapshot& sna
   return renderRows(texts);
 }
 
-/**
- * Renders every row with a value in after, with the suffix and the detail of after. A changed value
- * reads "before → after".
- */
 std::vector<std::string>
 exahype2::runner::describeGridTransition(
   const exahype2::runner::GridSnapshot& before,
   const exahype2::runner::GridSnapshot& after
 ) {
-  std::array<std::string, GridSnapshot::RowCount> texts{};
-  for (int row = 0; row < GridSnapshot::RowCount; row++) {
+  std::array<std::string, GridSnapshot::NumberOfRows> texts{};
+  for (int row = 0; row < GridSnapshot::NumberOfRows; row++) {
     const auto& entryAfter  = after.entries[row];
     const auto& valueBefore = before.entries[row].value;
     if (not entryAfter.value.empty()) {

@@ -49,22 +49,22 @@ namespace {
 
   struct PlotTicker final {
     const char* name{""};
-    int         snapshots{0};
-    double      nextMinPlot{0.0};
-    double      nextMaxPlot{0.0};
+    int         numberOfSnapshots{0};
+    double      nextMinPlotTimeStamp{0.0};
+    double      nextMaxPlotTimeStamp{0.0};
     double      nextPlotAtStep{0.0};
-    int         completedPlots{0};
+    int         numberOfCompletedPlots{0};
     bool        due{false};
   };
 
   std::array<PlotTicker, 3> createPlotTickers(const exahype2::runner::SolverRepositoryCallbacks& callbacks) {
     const auto& parameters   = exahype2::runner::RuntimeParameters::getInstance();
-    const auto  createTicker = [&parameters](const char* const name, const bool isPlotted, const int snapshots) {
+    const auto  createTicker = [&](const char* const name, const bool isPlotted, const int numberOfSnapshots) {
       return PlotTicker{
-        .name        = name,
-        .snapshots   = isPlotted ? std::max(snapshots, 0) : 0,
-        .nextMinPlot = parameters.getFirstPlotTimeStamp(),
-        .nextMaxPlot = parameters.getFirstPlotTimeStamp()
+        .name                 = name,
+        .numberOfSnapshots    = isPlotted ? std::max(numberOfSnapshots, 0) : 0,
+        .nextMinPlotTimeStamp = parameters.getFirstPlotTimeStamp(),
+        .nextMaxPlotTimeStamp = parameters.getFirstPlotTimeStamp()
       };
     };
     return {
@@ -76,8 +76,9 @@ namespace {
 
   std::string getPlotLabel(const PlotTicker& ticker, const bool isInitialPlot) {
     const std::string label = std::string(ticker.name) + " Plot";
-    return isInitialPlot ? "Initial " + label
-                         : label + " " + std::to_string(ticker.completedPlots) + "/" + std::to_string(ticker.snapshots);
+    return isInitialPlot
+      ? "Initial " + label
+      : label + " " + std::to_string(ticker.numberOfCompletedPlots) + "/" + std::to_string(ticker.numberOfSnapshots);
   }
 
   bool isHelpRequested(const int argc, char* const* const argv) {
@@ -122,7 +123,7 @@ namespace {
    * Returns the smallest and the largest number of GPUs per node through collective MPI calls, so a call on a single
    * rank would wait forever for the other ranks.
    */
-  std::optional<std::pair<int, int>> countDevicesPerNode() {
+  std::optional<std::pair<int, int>> getDevicesPerNode() {
     constexpr int              IdLength = 64;
     std::array<char, IdLength> idOfRank{};
     const auto                 id = tarch::accelerator::Device::getInstance().getIdOfCurrentDevice();
@@ -132,9 +133,9 @@ namespace {
     const auto& rank             = tarch::mpi::Rank::getInstance();
     MPI_Comm    nodeCommunicator = MPI_COMM_NULL;
     MPI_Comm_split_type(rank.getCommunicator(), MPI_COMM_TYPE_SHARED, rank.getRank(), MPI_INFO_NULL, &nodeCommunicator);
-    int ranksOfNode = 0;
-    MPI_Comm_size(nodeCommunicator, &ranksOfNode);
-    std::vector<char> idsOfNode(static_cast<std::size_t>(ranksOfNode) * IdLength);
+    int numberOfRanksOfNode = 0;
+    MPI_Comm_size(nodeCommunicator, &numberOfRanksOfNode);
+    std::vector<char> idsOfNode(static_cast<std::size_t>(numberOfRanksOfNode) * IdLength);
     tarch::mpi::allgather(idOfRank.data(), IdLength, MPI_CHAR, idsOfNode.data(), IdLength, MPI_CHAR, nodeCommunicator);
     MPI_Comm_free(&nodeCommunicator);
 
@@ -145,7 +146,7 @@ namespace {
     const int          numberOfDevices = static_cast<int>(devicesOfNode.size());
     std::array<int, 3> maxima{-numberOfDevices, numberOfDevices, devicesOfNode.contains("") ? 1 : 0};
     tarch::mpi::allreduce(MPI_IN_PLACE, maxima.data(), 3, MPI_INT, MPI_MAX, rank.getCommunicator());
-    ASSERTION(numberOfDevices >= 1 and numberOfDevices <= ranksOfNode, numberOfDevices, ranksOfNode);
+    ASSERTION(numberOfDevices >= 1 and numberOfDevices <= numberOfRanksOfNode, numberOfDevices, numberOfRanksOfNode);
     if (maxima[2] != 0) {
       return std::nullopt;
     }
@@ -172,16 +173,16 @@ namespace {
     const std::string backend = "None";
 #endif
 #if defined(PEANO_WITH_GPU_BACKEND)
-    const auto devicesPerNode = countDevicesPerNode();
+    const auto devicesPerNode = getDevicesPerNode();
     if (not devicesPerNode) {
       return backend;
     }
-    const auto [fewestDevices, mostDevices] = *devicesPerNode;
-    std::string devices                     = exahype2::runner::Format::getNumber(mostDevices);
-    if (fewestDevices != mostDevices) {
-      devices = exahype2::runner::Format::getNumber(fewestDevices) + " .. " + devices;
+    const auto [minDevicesPerNode, maxDevicesPerNode] = *devicesPerNode;
+    std::string description                           = exahype2::runner::Format::getNumber(maxDevicesPerNode);
+    if (minDevicesPerNode != maxDevicesPerNode) {
+      description = exahype2::runner::Format::getNumber(minDevicesPerNode) + " .. " + description;
     }
-    return backend + ", " + devices + (mostDevices == 1 ? " Device per Node" : " Devices per Node");
+    return backend + ", " + description + (maxDevicesPerNode == 1 ? " Device per Node" : " Devices per Node");
 #else
     return backend;
 #endif
@@ -223,12 +224,21 @@ namespace {
     return result.str();
   }
 
-  std::string getPerformanceOf(const double cellUpdates, const double dofUpdates, const double seconds) {
-    ASSERTION(seconds > 0.0 and cellUpdates >= 0.0 and dofUpdates >= 0.0, seconds, cellUpdates, dofUpdates);
+  std::string getPerformanceOf(
+    const double numberOfCellUpdates,
+    const double numberOfDOFUpdates,
+    const double seconds
+  ) {
+    ASSERTION(
+      seconds > 0.0 and numberOfCellUpdates >= 0.0 and numberOfDOFUpdates >= 0.0,
+      seconds,
+      numberOfCellUpdates,
+      numberOfDOFUpdates
+    );
     std::ostringstream performance;
-    performance << exahype2::runner::Format::getRate(cellUpdates / seconds, "Cell");
-    if (dofUpdates > 0.0) {
-      performance << " · " << exahype2::runner::Format::getRate(dofUpdates / seconds, "DoF");
+    performance << exahype2::runner::Format::getRate(numberOfCellUpdates / seconds, "Cell");
+    if (numberOfDOFUpdates > 0.0) {
+      performance << " · " << exahype2::runner::Format::getRate(numberOfDOFUpdates / seconds, "DoF");
     }
     return performance.str();
   }
@@ -254,7 +264,9 @@ exahype2::runner::Runner::getStepName(const Step step) {
   case Step::DynamicAMR:
     return PhaseName::DynamicAMR;
   }
-  tarch::terminateWithError("Terminated because the run reached an undefined step");
+  tarch::terminateWithError(
+    "Terminated because the run reached the unknown step " + std::to_string(static_cast<int>(step))
+  );
 }
 
 int
@@ -290,7 +302,7 @@ exahype2::runner::Runner::launch(
       std::string joined;
       for (const auto& key : unrecognisedKeys) {
         joined += joined.empty() ? "" : ", ";
-        joined += key;
+        joined += "\"" + key + "\"";
       }
       tarch::terminateWithError(
         "Terminated because the configuration file '" + parameters.getConfigFilePath() + "' contains unknown keys ("
@@ -368,7 +380,7 @@ exahype2::runner::Runner::launch(
 
   peano4::init(domainOffset, domainSize, periodicBoundaries);
   // Schedules the same base grid on every rank, because each rank derives its part without communication.
-  peano4::Spacetree::getInstance().scheduleRegularGridConstruction(parameters.getGridLevels());
+  peano4::Spacetree::getInstance().scheduleRegularGridConstruction(parameters.getMinGridLevels());
 
   if (callbacks.startSimulation) {
     callbacks.startSimulation();
@@ -471,10 +483,10 @@ exahype2::runner::Runner::finishStep(const Step step) {
     _callbacks.getNumberOfCellDOFs ? _callbacks.getNumberOfCellDOFs() : 0
   );
 
-  const int assertionRank = tarch::getNonCriticalAssertionRank();
-  ASSERTION(assertionRank >= -1, assertionRank);
+  const int nonCriticalAssertionRank = tarch::getNonCriticalAssertionRank();
+  ASSERTION(nonCriticalAssertionRank >= -1, nonCriticalAssertionRank);
   // Shifts the rank by one, because the reduction takes unsigned values and -1 stands for a rank that passed the step.
-  const int                   shiftedAssertionRank = assertionRank + 1;
+  const int                   shiftedAssertionRank = nonCriticalAssertionRank + 1;
   tarch::mpi::ReductionRecord record;
   statistics.addLocalValuesToGlobalReduction(record, step != Step::TimeStep);
   const int assertionSlot = record.addMaximum(static_cast<std::uint64_t>(shiftedAssertionRank));
@@ -492,22 +504,22 @@ exahype2::runner::Runner::finishStep(const Step step) {
 
 double
 exahype2::runner::Runner::runStep(const Step step) {
-  tarch::instrumentation::Watch watch("exahype2::runner::Runner", "runStep", false, false);
+  tarch::instrumentation::Watch watch;
   watch.start();
   executeStep(step);
   finishStep(step);
   watch.stop();
 
-  const auto elapsed = watch.getCalendarTime();
+  const auto elapsed = watch.getWallClockTime();
   const auto name    = std::string(getStepName(step));
   const auto record  = std::find_if(_stepTimes.begin(), _stepTimes.end(), [&name](const StepTime& stepTime) {
     return stepTime.name == name;
   });
   if (record == _stepTimes.end()) {
     _stepTimes.push_back({name, {}});
-    _stepTimes.back().measurement.setValue(elapsed);
+    _stepTimes.back().measurement.addValue(elapsed);
   } else {
-    record->measurement.setValue(elapsed);
+    record->measurement.addValue(elapsed);
   }
   return elapsed;
 }
@@ -578,35 +590,35 @@ exahype2::runner::Runner::reportConfiguration() {
   }
 
   std::ostringstream domain;
-  for (int dimension = 0; dimension < DIMENSIONS; ++dimension) {
-    domain << (dimension == 0 ? "" : " x ") << "[" << _domainOffset[dimension] << ", "
-           << (_domainOffset[dimension] + _domainSize[dimension]) << "]";
+  for (int axis = 0; axis < DIMENSIONS; ++axis) {
+    domain << (axis == 0 ? "" : " x ") << "[" << _domainOffset[axis] << ", "
+           << (_domainOffset[axis] + _domainSize[axis]) << "]";
   }
   std::ostringstream    periodic;
   static constexpr char AxisNames[]         = "XYZ";
   bool                  hasPeriodicBoundary = false;
-  for (int dimension = 0; dimension < DIMENSIONS; ++dimension) {
-    if (_periodicBoundaries[dimension]) {
-      periodic << (hasPeriodicBoundary ? ", " : "") << AxisNames[dimension];
+  for (int axis = 0; axis < DIMENSIONS; ++axis) {
+    if (_periodicBoundaries[axis]) {
+      periodic << (hasPeriodicBoundary ? ", " : "") << AxisNames[axis];
       hasPeriodicBoundary = true;
     }
   }
   const auto         periodicAxes = periodic.str();
   std::ostringstream gridLevels;
-  gridLevels << parameters.getGridLevels() << " .. " << parameters.getMaxGridLevels();
-  std::ostringstream patchSizes;
-  patchSizes << exahype2::runner::Format::getNumber(parameters.getMinAdmissiblePatchSize(_domainSize)) << " .. "
-             << exahype2::runner::Format::getNumber(parameters.getMaxAdmissiblePatchSize(_domainSize));
+  gridLevels << parameters.getMinGridLevels() << " .. " << parameters.getMaxGridLevels();
+  std::ostringstream cellSizes;
+  cellSizes << exahype2::runner::Format::getNumber(parameters.getMinAdmissibleCellSize(_domainSize)) << " .. "
+            << exahype2::runner::Format::getNumber(parameters.getMaxAdmissibleCellSize(_domainSize));
   report.add("Domain & Grid", "Domain", domain.str());
   report.add("Domain & Grid", "Periodic Boundaries", periodicAxes.empty() ? "None" : periodicAxes);
   report.add("Domain & Grid", "Grid Levels", gridLevels.str());
-  report.add("Domain & Grid", "Patch Size", patchSizes.str());
+  report.add("Domain & Grid", "Cell Size", cellSizes.str());
 
   report.add(
     "Time Stepping",
-    "Terminal Time",
-    exahype2::runner::RuntimeParameters::formatTerminalTime(parameters.getMinTerminalTime()) + " .. "
-      + exahype2::runner::RuntimeParameters::formatTerminalTime(parameters.getMaxTerminalTime())
+    "End Time",
+    exahype2::runner::RuntimeParameters::formatEndTime(parameters.getMinEndTime()) + " .. "
+      + exahype2::runner::RuntimeParameters::formatEndTime(parameters.getMaxEndTime())
   );
   report.add(
     "Time Stepping",
@@ -617,9 +629,9 @@ exahype2::runner::Runner::reportConfiguration() {
   report.add("Time Stepping", "First Plot", exahype2::runner::Format::getNumber(parameters.getFirstPlotTimeStamp()));
   std::string snapshots;
   for (const PlotTicker& ticker : createPlotTickers(_callbacks)) {
-    if (ticker.snapshots > 0) {
+    if (ticker.numberOfSnapshots > 0) {
       snapshots += (snapshots.empty() ? "" : ", ") + std::string(ticker.name) + "s "
-        + exahype2::runner::Format::getNumber(ticker.snapshots);
+        + exahype2::runner::Format::getNumber(ticker.numberOfSnapshots);
     }
   }
   report.add("Time Stepping", "Snapshots", snapshots.empty() ? "Off" : snapshots);
@@ -676,39 +688,39 @@ exahype2::runner::Runner::constructGrid() {
   const auto& parameters = exahype2::runner::RuntimeParameters::getInstance();
   const auto& statistics = exahype2::runner::getGlobalStatistics();
 
-  tarch::instrumentation::Watch constructionWatch("exahype2::runner::Runner", "constructGrid", false, false);
+  tarch::instrumentation::Watch constructionWatch;
   constructionWatch.start();
 
-  const auto coarsestAdmissiblePatchSize = parameters.getMaxAdmissiblePatchSize(_domainSize);
-  auto       currentMinimumPatchSize     = std::numeric_limits<double>::max();
+  const auto maxAdmissibleCellSize       = parameters.getMaxAdmissibleCellSize(_domainSize);
+  auto       minCellSize                 = std::numeric_limits<double>::max();
   bool       finishConditionSeenLastStep = false;
   bool       settled                     = false;
-  int        steps                       = 0;
-  while (not settled and steps < MaximumMeshUpdateSteps) {
+  int        numberOfSteps               = 0;
+  while (not settled and numberOfSteps < MaxNumberOfGridUpdateSteps) {
     {
       SCOREP_USER_REGION(PhaseName::GridConstruction, SCOREP_USER_REGION_TYPE_COMMON)
       static_cast<void>(runStep(Step::CreateGrid));
     }
-    steps++;
-    if (tarch::la::smaller(statistics.getGlobalMinimumCellWidth(), currentMinimumPatchSize)) {
-      currentMinimumPatchSize     = statistics.getGlobalMinimumCellWidth();
+    numberOfSteps++;
+    if (tarch::la::smaller(statistics.getGlobalMinCellSize(), minCellSize)) {
+      minCellSize                 = statistics.getGlobalMinCellSize();
       finishConditionSeenLastStep = false;
     }
-    const bool converged = tarch::la::smallerEquals(currentMinimumPatchSize, coarsestAdmissiblePatchSize)
+    const bool converged = tarch::la::smallerEquals(minCellSize, maxAdmissibleCellSize)
       and statistics.getGlobalNumberOfStationaryRegrids() >= 1;
     settled                     = converged and finishConditionSeenLastStep;
     finishConditionSeenLastStep = converged;
   }
   if (not settled) {
     tarch::terminateWithError(
-      "Terminated because the grid still changes after " + std::to_string(MaximumMeshUpdateSteps)
+      "Terminated because the grid still changes after " + std::to_string(MaxNumberOfGridUpdateSteps)
       + " construction steps. Check the refinement criterion of the solvers"
     );
   }
   constructionWatch.stop();
   const std::string summary = "Grid Constructed "
-    + exahype2::runner::Format::getWallClock(constructionWatch.getCalendarTime()) + " · "
-    + describeRepetitions(PhaseName::GridConstruction, steps, 0);
+    + exahype2::runner::Format::getWallClock(constructionWatch.getWallClockTime()) + " · "
+    + describeRepetitions(PhaseName::GridConstruction, numberOfSteps, 0);
   _report.line(std::string(exahype2::runner::BlockIndent, ' ') + summary);
 }
 
@@ -721,107 +733,114 @@ exahype2::runner::Runner::initialiseGrid() {
   double elapsedSeconds = runStep(Step::InitGrid);
   // Marks the solver data after the first initialisation, so every later regrid keeps it.
   peano4::Spacetree::getInstance().markPersistentDataLive();
-  int rounds = 1;
-  while (hasPendingMeshUpdates() and rounds < MaximumInitialisationRounds) {
-    if (not _meshUpdatesStarted or _meshUpdates.steps == 0) {
-      startMeshUpdates();
+  int numberOfRounds = 1;
+  while (hasPendingGridUpdates() and numberOfRounds < MaxNumberOfInitialisationRounds) {
+    if (not _gridUpdatesStarted or _gridUpdates.numberOfSteps == 0) {
+      startGridUpdates();
     }
-    runMeshUpdateStep(true);
+    runGridUpdateStep(true);
     elapsedSeconds += runStep(Step::InitGrid);
-    rounds++;
+    numberOfRounds++;
   }
-  if (hasPendingMeshUpdates()) {
+  if (hasPendingGridUpdates()) {
     tarch::terminateWithError(
-      "Terminated because the grid still changes after " + std::to_string(MaximumInitialisationRounds)
-      + " initialisation rounds. Check that the refinement criterion never refines and erases the same cells in turn "
-        "and that it requests levels between -lmin and -lmax"
+      "Terminated because the grid still changes after " + std::to_string(MaxNumberOfInitialisationRounds)
+      + " initialisation rounds. Check that the refinement criterion never refines and erases the same cells in turn and that it requests levels between -lmin and -lmax"
     );
   }
   const std::string summary = "Grid Initialised " + exahype2::runner::Format::getWallClock(elapsedSeconds) + " · "
-    + describeRepetitions(PhaseName::GridInitialisation, rounds, 0);
+    + describeRepetitions(PhaseName::GridInitialisation, numberOfRounds, 0);
   _report.line(std::string(exahype2::runner::BlockIndent, ' ') + summary);
-  if (_meshUpdates.steps > 0) {
+  if (_gridUpdates.numberOfSteps > 0) {
     _report.line(
-      std::string(exahype2::runner::BlockIndent, ' ') + PhaseName::DynamicAMR + " " + describeMeshUpdates(_meshUpdates)
+      std::string(exahype2::runner::BlockIndent, ' ') + PhaseName::DynamicAMR + " " + describeGridUpdates(_gridUpdates)
     );
   }
-  startMeshUpdates();
+  startGridUpdates();
   exahype2::runner::writeGridSnapshot(_report);
   _report.rule();
 }
 
 bool
-exahype2::runner::Runner::hasPendingMeshUpdates() const {
+exahype2::runner::Runner::hasPendingGridUpdates() const {
   return peano4::Spacetree::getInstance().requestsChangePlan(_callbacks.getRefinementRequests());
 }
 
 std::string
-exahype2::runner::Runner::describeMeshUpdates(const MeshUpdates& updates) {
-  ASSERTION(updates.regrids >= 0 and updates.steps >= updates.regrids, updates.regrids, updates.steps);
-  return exahype2::runner::Format::getWallClock(updates.wallClock) + " · "
-    + describeRepetitions(PhaseName::DynamicAMR, updates.steps, updates.regrids);
+exahype2::runner::Runner::describeGridUpdates(const GridUpdates& updates) {
+  ASSERTION(
+    updates.numberOfRegrids >= 0 and updates.numberOfSteps >= updates.numberOfRegrids,
+    updates.numberOfRegrids,
+    updates.numberOfSteps
+  );
+  return exahype2::runner::Format::getWallClock(updates.wallClockSeconds) + " · "
+    + describeRepetitions(PhaseName::DynamicAMR, updates.numberOfSteps, updates.numberOfRegrids);
 }
 
 std::string
-exahype2::runner::Runner::describeRepetitions(const std::string& phaseName, const int count, const int regrids) {
-  ASSERTION(count >= 0 and regrids >= 0, count, regrids);
-  const auto getCountOf = [](const int number, const std::string& singular) {
+exahype2::runner::Runner::describeRepetitions(
+  const std::string& phaseName,
+  const int          numberOfRepetitions,
+  const int          numberOfRegrids
+) {
+  ASSERTION(numberOfRepetitions >= 0 and numberOfRegrids >= 0, numberOfRepetitions, numberOfRegrids);
+  const auto describeNumberOf = [](const int number, const std::string& singular) {
     return exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(number)) + " " + singular
       + (number == 1 ? "" : "s");
   };
   if (phaseName == PhaseName::VolumePlot or phaseName == PhaseName::FacePlot or phaseName == PhaseName::ParticlePlot) {
-    return getCountOf(count, "Plot");
+    return describeNumberOf(numberOfRepetitions, "Plot");
   }
   if (phaseName == PhaseName::DynamicAMR) {
-    return getCountOf(regrids, "Regrid") + " · " + getCountOf(count, "Step");
+    return describeNumberOf(numberOfRegrids, "Regrid") + " · " + describeNumberOf(numberOfRepetitions, "Step");
   }
   if (phaseName == PhaseName::GridInitialisation) {
-    return getCountOf(count, "Round");
+    return describeNumberOf(numberOfRepetitions, "Round");
   }
-  return getCountOf(count, "Step");
+  return describeNumberOf(numberOfRepetitions, "Step");
 }
 
 void
-exahype2::runner::Runner::startMeshUpdates() {
-  _meshUpdates        = MeshUpdates{};
-  _meshUpdates.before = exahype2::runner::collectGridSnapshot();
-  _meshUpdatesStarted = true;
+exahype2::runner::Runner::startGridUpdates() {
+  _gridUpdates        = GridUpdates{};
+  _gridUpdates.before = exahype2::runner::collectGridSnapshot();
+  _gridUpdatesStarted = true;
 }
 
 void
-exahype2::runner::Runner::reportMeshUpdates() {
-  if (_meshUpdates.steps == 0) {
+exahype2::runner::Runner::reportGridUpdates() {
+  if (_gridUpdates.numberOfSteps == 0) {
     return;
   }
-  _meshUpdates.after = exahype2::runner::collectGridSnapshot();
-  openSection(Section::MeshUpdates);
-  writeLabelled(exahype2::runner::BlockIndent, PhaseName::DynamicAMR, describeMeshUpdates(_meshUpdates));
-  for (const auto& line : exahype2::runner::describeGridTransition(_meshUpdates.before, _meshUpdates.after)) {
+  _gridUpdates.after = exahype2::runner::collectGridSnapshot();
+  openSection(Section::GridUpdates);
+  writeLabelled(exahype2::runner::BlockIndent, PhaseName::DynamicAMR, describeGridUpdates(_gridUpdates));
+  for (const auto& line : exahype2::runner::describeGridTransition(_gridUpdates.before, _gridUpdates.after)) {
     _report.line(std::string(exahype2::runner::BlockIndent, ' ') + line);
   }
-  startMeshUpdates();
+  startGridUpdates();
 }
 
 void
-exahype2::runner::Runner::applyMeshUpdates() {
+exahype2::runner::Runner::applyGridUpdates() {
   SCOREP_USER_REGION(PhaseName::DynamicAMR, SCOREP_USER_REGION_TYPE_PHASE)
-  if (not _meshUpdatesStarted or _meshUpdates.steps == 0) {
-    startMeshUpdates();
+  if (not _gridUpdatesStarted or _gridUpdates.numberOfSteps == 0) {
+    startGridUpdates();
   }
-  int    stepsOfThisRegrid{0};
+  int    numberOfSteps{0};
   double secondsSinceLastReport{0.0};
-  while (hasPendingMeshUpdates() and stepsOfThisRegrid < MaximumMeshUpdateSteps) {
-    secondsSinceLastReport += runMeshUpdateStep(stepsOfThisRegrid == 0);
-    stepsOfThisRegrid++;
-    if (secondsSinceLastReport >= SecondsBetweenMeshUpdateReports) {
-      reportMeshUpdates();
+  while (hasPendingGridUpdates() and numberOfSteps < MaxNumberOfGridUpdateSteps) {
+    secondsSinceLastReport += runGridUpdateStep(numberOfSteps == 0);
+    numberOfSteps++;
+    if (secondsSinceLastReport >= SecondsBetweenGridUpdateReports) {
+      reportGridUpdates();
       secondsSinceLastReport = 0.0;
     }
   }
-  if (hasPendingMeshUpdates()) {
-    reportMeshUpdates();
+  if (hasPendingGridUpdates()) {
+    reportGridUpdates();
     tarch::terminateWithError(
-      "Terminated because the grid still changes after " + std::to_string(MaximumMeshUpdateSteps)
+      "Terminated because the grid still changes after " + std::to_string(MaxNumberOfGridUpdateSteps)
       + " regrid steps at t = " + exahype2::runner::Format::getScientific(_callbacks.getMinTimeStamp())
       + ". Check the refinement criterion of the solvers"
     );
@@ -829,25 +848,25 @@ exahype2::runner::Runner::applyMeshUpdates() {
 }
 
 double
-exahype2::runner::Runner::runMeshUpdateStep(const bool startsRegrid) {
+exahype2::runner::Runner::runGridUpdateStep(const bool startsRegrid) {
   if (startsRegrid) {
     _numberOfRegrids++;
   }
   // Counts a running regrid again after a report, because the report clears the collected regrids.
-  if (startsRegrid or _meshUpdates.steps == 0) {
-    _meshUpdates.regrids++;
+  if (startsRegrid or _gridUpdates.numberOfSteps == 0) {
+    _gridUpdates.numberOfRegrids++;
   }
   const double elapsedSeconds = runStep(Step::DynamicAMR);
   ASSERTION(elapsedSeconds >= 0.0, elapsedSeconds);
-  _meshUpdates.wallClock += elapsedSeconds;
-  _meshUpdateMeasurement.setValue(elapsedSeconds);
-  _meshUpdates.steps++;
+  _gridUpdates.wallClockSeconds += elapsedSeconds;
+  _gridUpdateMeasurement.addValue(elapsedSeconds);
+  _gridUpdates.numberOfSteps++;
   return elapsedSeconds;
 }
 
 std::string
 exahype2::runner::Runner::formatETA(const double fraction) const {
-  const auto regridSeconds = _meshUpdateMeasurement.getAccumulatedValue() - _meshUpdateSecondsBeforeTimeLoop;
+  const auto regridSeconds = _gridUpdateMeasurement.getAccumulatedValue() - _gridUpdateSecondsBeforeTimeLoop;
   const auto elapsed       = _timeSteppingSeconds + _plotMeasurement.getAccumulatedValue() + regridSeconds;
   if (elapsed <= 0.0 or fraction <= 0.0 or fraction >= 1.0) {
     return "";
@@ -876,24 +895,28 @@ exahype2::runner::Runner::writeLabelled(
 
 void
 exahype2::runner::Runner::logTimeStep(
-  const double        minimumTimeStamp,
-  const double        maximumTimeStamp,
-  const double        terminalTime,
-  const unsigned long completedSteps,
-  const int           maximumSteps
+  const double        minTimeStamp,
+  const double        maxTimeStamp,
+  const double        minEndTime,
+  const unsigned long numberOfCompletedTimeSteps,
+  const int           numberOfTimeSteps
 ) {
-  ASSERTION(completedSteps > 0 and _stepsSinceReport > 0, completedSteps, _stepsSinceReport);
-  [[maybe_unused]] const bool timeStampIsFinite = std::isfinite(minimumTimeStamp);
-  ASSERTION(timeStampIsFinite and minimumTimeStamp <= maximumTimeStamp, minimumTimeStamp, maximumTimeStamp);
-  reportMeshUpdates();
+  ASSERTION(
+    numberOfCompletedTimeSteps > 0 and _numberOfStepsSinceReport > 0,
+    numberOfCompletedTimeSteps,
+    _numberOfStepsSinceReport
+  );
+  [[maybe_unused]] const bool timeStampIsFinite = std::isfinite(minTimeStamp);
+  ASSERTION(timeStampIsFinite and minTimeStamp <= maxTimeStamp, minTimeStamp, maxTimeStamp);
+  reportGridUpdates();
 
-  const bool timeBounded = terminalTime > 0.0 and terminalTime < std::numeric_limits<double>::max() / 10.0;
+  const bool timeBounded = minEndTime > 0.0 and minEndTime < std::numeric_limits<double>::max() / 10.0;
   double     fraction    = -1.0;
-  if (maximumSteps > 0) {
-    fraction = std::clamp(static_cast<double>(completedSteps) / maximumSteps, 0.0, 1.0);
+  if (numberOfTimeSteps > 0) {
+    fraction = std::clamp(static_cast<double>(numberOfCompletedTimeSteps) / numberOfTimeSteps, 0.0, 1.0);
   } else if (timeBounded) {
     // Uses the minimum time stamp, because every cell has reached at least this time.
-    fraction = std::clamp(minimumTimeStamp / terminalTime, 0.0, 1.0);
+    fraction = std::clamp(minTimeStamp / minEndTime, 0.0, 1.0);
   }
   const std::string estimatedTimeRemaining = fraction > 0.0 ? formatETA(fraction) : "";
 
@@ -903,9 +926,9 @@ exahype2::runner::Runner::logTimeStep(
   }
 
   std::string label =
-    std::string(PhaseName::TimeStep) + " " + exahype2::runner::Format::getGroupedNumber(completedSteps);
-  if (maximumSteps > 0) {
-    label += "/" + exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(maximumSteps));
+    std::string(PhaseName::TimeStep) + " " + exahype2::runner::Format::getGroupedNumber(numberOfCompletedTimeSteps);
+  if (numberOfTimeSteps > 0) {
+    label += "/" + exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(numberOfTimeSteps));
   }
   // Widens the column for every label first, so all values of the report start in the same column.
   widenValueColumn(exahype2::runner::BlockIndent, label);
@@ -915,14 +938,15 @@ exahype2::runner::Runner::logTimeStep(
   }
 
   std::ostringstream timeStep;
-  timeStep << exahype2::runner::Format::getWallClock(_stepSecondsSinceReport / static_cast<double>(_stepsSinceReport))
-           << " · t = " << exahype2::runner::Format::getScientific(minimumTimeStamp);
+  const double       secondsPerStep = _stepSecondsSinceReport / static_cast<double>(_numberOfStepsSinceReport);
+  timeStep << exahype2::runner::Format::getWallClock(secondsPerStep)
+           << " · t = " << exahype2::runner::Format::getScientific(minTimeStamp);
   // Prints a range for local time stepping, because the cells then have different time stamps.
-  if (maximumTimeStamp > minimumTimeStamp) {
-    timeStep << " .. " << exahype2::runner::Format::getScientific(maximumTimeStamp);
+  if (maxTimeStamp > minTimeStamp) {
+    timeStep << " .. " << exahype2::runner::Format::getScientific(maxTimeStamp);
   }
   if (timeBounded) {
-    timeStep << " / " << exahype2::runner::Format::getScientific(terminalTime);
+    timeStep << " / " << exahype2::runner::Format::getScientific(minEndTime);
   }
   if (fraction >= 0.0) {
     timeStep << " · " << std::lround(fraction * 100.0) << " %";
@@ -940,14 +964,14 @@ exahype2::runner::Runner::logTimeStep(
     writeLabelled(
       2 * exahype2::runner::BlockIndent,
       "Performance",
-      getPerformanceOf(_cellUpdatesSinceReport, _dofUpdatesSinceReport, _measuredSecondsSinceReport)
+      getPerformanceOf(_numberOfCellUpdatesSinceReport, _numberOfDOFUpdatesSinceReport, _measuredSecondsSinceReport)
     );
   }
-  _stepsSinceReport           = 0;
-  _stepSecondsSinceReport     = 0.0;
-  _cellUpdatesSinceReport     = 0.0;
-  _dofUpdatesSinceReport      = 0.0;
-  _measuredSecondsSinceReport = 0.0;
+  _numberOfStepsSinceReport       = 0;
+  _stepSecondsSinceReport         = 0.0;
+  _numberOfCellUpdatesSinceReport = 0.0;
+  _numberOfDOFUpdatesSinceReport  = 0.0;
+  _measuredSecondsSinceReport     = 0.0;
 }
 
 void
@@ -977,33 +1001,32 @@ exahype2::runner::Runner::runTimeLoop() {
   const auto& parameters     = exahype2::runner::RuntimeParameters::getInstance();
   const bool  isGlobalMaster = tarch::mpi::Rank::getInstance().isGlobalMaster();
 
-  _meshUpdateSecondsBeforeTimeLoop = _meshUpdateMeasurement.getAccumulatedValue();
+  _gridUpdateSecondsBeforeTimeLoop = _gridUpdateMeasurement.getAccumulatedValue();
 
-  const auto    firstPlotTimeStamp = parameters.getFirstPlotTimeStamp();
-  unsigned long completedTimeSteps = 0;
-  unsigned long lastLoggedStep     = 0;
-  bool          justWroteSnapshot  = false;
-  auto          lastReport         = std::chrono::steady_clock::now();
+  const auto    firstPlotTimeStamp         = parameters.getFirstPlotTimeStamp();
+  unsigned long numberOfCompletedTimeSteps = 0;
+  unsigned long lastLoggedStep             = 0;
+  bool          justWroteSnapshot          = false;
+  auto          lastReport                 = std::chrono::steady_clock::now();
 
   auto tickers                      = createPlotTickers(_callbacks);
   auto& [volumes, faces, particles] = tickers;
 
-  const int  maxTimeSteps = parameters.getNumberOfTimeSteps();
-  const bool stepLimited  = maxTimeSteps > 0;
+  const int  numberOfTimeSteps = parameters.getNumberOfTimeSteps();
+  const bool stepLimited       = numberOfTimeSteps > 0;
 
   // Reserves room for step numbers of six digits, so the value column moves only in longer runs.
-  constexpr unsigned long ReservedSteps = 999999;
+  constexpr unsigned long MaxReservedStep = 999999;
+  const std::string       lastStep        = exahype2::runner::Format::getGroupedNumber(
+    stepLimited ? static_cast<unsigned long>(numberOfTimeSteps) : MaxReservedStep
+  );
   widenValueColumn(
     exahype2::runner::BlockIndent,
-    std::string(PhaseName::TimeStep) + " "
-      + exahype2::runner::Format::getGroupedNumber(
-        stepLimited ? static_cast<unsigned long>(maxTimeSteps) : ReservedSteps
-      )
-      + (stepLimited ? "/" + exahype2::runner::Format::getGroupedNumber(static_cast<unsigned long>(maxTimeSteps)) : "")
+    std::string(PhaseName::TimeStep) + " " + lastStep + (stepLimited ? "/" + lastStep : "")
   );
   widenValueColumn(exahype2::runner::BlockIndent, PhaseName::DynamicAMR);
   for (const PlotTicker& ticker : tickers) {
-    if (ticker.snapshots > 0) {
+    if (ticker.numberOfSnapshots > 0) {
       widenValueColumn(exahype2::runner::BlockIndent, getPlotLabel(ticker, true));
     }
   }
@@ -1015,56 +1038,56 @@ exahype2::runner::Runner::runTimeLoop() {
 
   while (true) {
     // Decides from values that the last step has reduced, so every rank takes the same action.
-    if (hasPendingMeshUpdates() and not tarch::hasNonCriticalAssertionBeenViolated()) {
-      applyMeshUpdates();
+    if (hasPendingGridUpdates() and not tarch::hasNonCriticalAssertionBeenViolated()) {
+      applyGridUpdates();
     }
-    const double minTerminal = parameters.getMinTerminalTime();
-    const double maxTerminal = parameters.getMaxTerminalTime();
-    const double plotEnd     = maxTerminal < std::numeric_limits<double>::max() / 10.0 ? maxTerminal : minTerminal;
+    const double minEndTime        = parameters.getMinEndTime();
+    const double maxEndTime        = parameters.getMaxEndTime();
+    const double lastPlotTimeStamp = maxEndTime < std::numeric_limits<double>::max() / 10.0 ? maxEndTime : minEndTime;
 
-    const double minStamp             = _callbacks.getMinTimeStamp();
-    const double maxStamp             = _callbacks.getMaxTimeStamp();
-    const bool   firstPlotTimeReached = minStamp >= firstPlotTimeStamp or maxStamp >= firstPlotTimeStamp;
+    const double minTimeStamp         = _callbacks.getMinTimeStamp();
+    const double maxTimeStamp         = _callbacks.getMaxTimeStamp();
+    const bool   firstPlotTimeReached = minTimeStamp >= firstPlotTimeStamp or maxTimeStamp >= firstPlotTimeStamp;
     const bool   failed               = tarch::hasNonCriticalAssertionBeenViolated();
-    const bool   isBeforeTheEnd       = stepLimited ? completedTimeSteps < static_cast<unsigned long>(maxTimeSteps)
-                                                    : (minStamp < minTerminal and maxStamp < maxTerminal);
-    const bool   keepTimeStepping     = isBeforeTheEnd and not failed;
+    const bool isBeforeTheEnd = stepLimited ? numberOfCompletedTimeSteps < static_cast<unsigned long>(numberOfTimeSteps)
+                                            : (minTimeStamp < minEndTime and maxTimeStamp < maxEndTime);
+    const bool keepTimeStepping = isBeforeTheEnd and not failed;
 
     bool skipsSnapshots = false;
     for (PlotTicker& ticker : tickers) {
       ticker.due = false;
-      if (not keepTimeStepping or ticker.snapshots == 0) {
+      if (not keepTimeStepping or ticker.numberOfSnapshots == 0) {
         continue;
       }
       if (stepLimited) {
-        const auto step = static_cast<double>(completedTimeSteps);
+        const auto step = static_cast<double>(numberOfCompletedTimeSteps);
         if (not firstPlotTimeReached) {
           ticker.nextPlotAtStep = step + 1.0;
         } else if (step >= ticker.nextPlotAtStep) {
           ticker.due = true;
-          ticker.nextPlotAtStep += static_cast<double>(maxTimeSteps) / ticker.snapshots;
+          ticker.nextPlotAtStep += static_cast<double>(numberOfTimeSteps) / ticker.numberOfSnapshots;
           if (ticker.nextPlotAtStep <= step) {
             skipsSnapshots        = true;
             ticker.nextPlotAtStep = step + 1.0;
           }
         }
       } else if (
-        (completedTimeSteps == 0 or ticker.completedPlots < ticker.snapshots - 1)
-        and (minStamp >= ticker.nextMinPlot or maxStamp >= ticker.nextMaxPlot)
+        (numberOfCompletedTimeSteps == 0 or ticker.numberOfCompletedPlots < ticker.numberOfSnapshots - 1)
+        and (minTimeStamp >= ticker.nextMinPlotTimeStamp or maxTimeStamp >= ticker.nextMaxPlotTimeStamp)
       ) {
         // Stops one snapshot early, because the end of the run writes the last one.
-        const double snapshotInterval = plotEnd / ticker.snapshots;
+        const double snapshotInterval = lastPlotTimeStamp / ticker.numberOfSnapshots;
         ticker.due                    = true;
-        ticker.nextMinPlot += snapshotInterval;
-        ticker.nextMaxPlot += snapshotInterval;
-        if (ticker.nextMinPlot < minStamp) {
-          skipsSnapshots     = true;
-          ticker.nextMinPlot = minStamp + snapshotInterval;
-        } else if (ticker.nextMaxPlot < maxStamp) {
-          skipsSnapshots     = true;
-          ticker.nextMaxPlot = maxStamp + snapshotInterval;
+        ticker.nextMinPlotTimeStamp += snapshotInterval;
+        ticker.nextMaxPlotTimeStamp += snapshotInterval;
+        if (ticker.nextMinPlotTimeStamp < minTimeStamp) {
+          skipsSnapshots              = true;
+          ticker.nextMinPlotTimeStamp = minTimeStamp + snapshotInterval;
+        } else if (ticker.nextMaxPlotTimeStamp < maxTimeStamp) {
+          skipsSnapshots              = true;
+          ticker.nextMaxPlotTimeStamp = maxTimeStamp + snapshotInterval;
         }
-        ticker.nextMaxPlot = std::max(ticker.nextMaxPlot, ticker.nextMinPlot);
+        ticker.nextMaxPlotTimeStamp = std::max(ticker.nextMaxPlotTimeStamp, ticker.nextMinPlotTimeStamp);
       }
     }
     if (skipsSnapshots and isGlobalMaster) {
@@ -1073,7 +1096,7 @@ exahype2::runner::Runner::runTimeLoop() {
 
     if (not keepTimeStepping and not justWroteSnapshot) {
       for (PlotTicker& ticker : tickers) {
-        ticker.due = ticker.snapshots > 0;
+        ticker.due = ticker.numberOfSnapshots > 0;
       }
     }
     justWroteSnapshot = volumes.due or faces.due or particles.due;
@@ -1083,28 +1106,28 @@ exahype2::runner::Runner::runTimeLoop() {
         _callbacks.recordLastTimeStamp();
       }
       // Skips the report of a failed time step, because the step leaves invalid data.
-      if (not failed and completedTimeSteps > 0 and completedTimeSteps != lastLoggedStep) {
+      if (not failed and numberOfCompletedTimeSteps > 0 and numberOfCompletedTimeSteps != lastLoggedStep) {
         logTimeStep(
           _callbacks.getMinTimeStamp(),
           _callbacks.getMaxTimeStamp(),
-          minTerminal,
-          completedTimeSteps,
-          maxTimeSteps
+          minEndTime,
+          numberOfCompletedTimeSteps,
+          numberOfTimeSteps
         );
       } else {
-        reportMeshUpdates();
+        reportGridUpdates();
       }
       break;
     }
 
     if (justWroteSnapshot) {
-      const bool isInitialPlot = completedTimeSteps == 0;
+      const bool isInitialPlot = numberOfCompletedTimeSteps == 0;
       const auto plot          = [&](PlotTicker& ticker, const Step step) {
         const double elapsedSeconds = runStep(step);
-        _plotMeasurement.setValue(elapsedSeconds);
+        _plotMeasurement.addValue(elapsedSeconds);
         // Counting the plot of the initial condition would drop one of the requested snapshots.
-        ticker.completedPlots += isInitialPlot ? 0 : 1;
-        logPlot(getPlotLabel(ticker, isInitialPlot), minStamp, elapsedSeconds);
+        ticker.numberOfCompletedPlots += isInitialPlot ? 0 : 1;
+        logPlot(getPlotLabel(ticker, isInitialPlot), minTimeStamp, elapsedSeconds);
       };
       if (volumes.due) {
         SCOREP_USER_REGION(PhaseName::VolumePlot, SCOREP_USER_REGION_TYPE_COMMON)
@@ -1127,21 +1150,21 @@ exahype2::runner::Runner::runTimeLoop() {
       elapsedSeconds = runStep(Step::TimeStep);
     }
     _timeSteppingSeconds += elapsedSeconds;
-    _stepsSinceReport++;
+    _numberOfStepsSinceReport++;
     _stepSecondsSinceReport += elapsedSeconds;
     // Leaves the first step out of the throughput, because it warms the caches and the runtime.
-    if (completedTimeSteps > 0) {
-      const auto& statistics = exahype2::runner::getGlobalStatistics();
-      const auto  cells      = static_cast<double>(statistics.getGlobalNumberOfSolverCells());
-      const auto  cellDOFs   = static_cast<double>(statistics.getGlobalNumberOfCellDOFs());
-      _timeStepMeasurement.setValue(elapsedSeconds);
-      _cellUpdates += cells;
-      _dofUpdates += cellDOFs;
-      _cellUpdatesSinceReport += cells;
-      _dofUpdatesSinceReport += cellDOFs;
+    if (numberOfCompletedTimeSteps > 0) {
+      const auto& statistics          = exahype2::runner::getGlobalStatistics();
+      const auto  numberOfSolverCells = static_cast<double>(statistics.getGlobalNumberOfSolverCells());
+      const auto  numberOfCellDOFs    = static_cast<double>(statistics.getGlobalNumberOfCellDOFs());
+      _timeStepMeasurement.addValue(elapsedSeconds);
+      _numberOfCellUpdates += numberOfSolverCells;
+      _numberOfDOFUpdates += numberOfCellDOFs;
+      _numberOfCellUpdatesSinceReport += numberOfSolverCells;
+      _numberOfDOFUpdatesSinceReport += numberOfCellDOFs;
       _measuredSecondsSinceReport += elapsedSeconds;
     }
-    ++completedTimeSteps;
+    ++numberOfCompletedTimeSteps;
 
     const auto now = std::chrono::steady_clock::now();
     // Skips the report of a failed time step, because the step leaves invalid data.
@@ -1152,11 +1175,11 @@ exahype2::runner::Runner::runTimeLoop() {
       logTimeStep(
         _callbacks.getMinTimeStamp(),
         _callbacks.getMaxTimeStamp(),
-        minTerminal,
-        completedTimeSteps,
-        maxTimeSteps
+        minEndTime,
+        numberOfCompletedTimeSteps,
+        numberOfTimeSteps
       );
-      lastLoggedStep = completedTimeSteps;
+      lastLoggedStep = numberOfCompletedTimeSteps;
       lastReport     = now;
     }
   }
@@ -1206,7 +1229,11 @@ exahype2::runner::Runner::reportSummary() {
     const auto measuredSeconds = _timeStepMeasurement.getAccumulatedValue();
     // Divides the summed updates by the summed time, because the number of cells changes during the run.
     if (measuredSeconds > 0.0) {
-      timeSpent.add(TimeSpent, "Average Performance", getPerformanceOf(_cellUpdates, _dofUpdates, measuredSeconds));
+      timeSpent.add(
+        TimeSpent,
+        "Average Performance",
+        getPerformanceOf(_numberOfCellUpdates, _numberOfDOFUpdates, measuredSeconds)
+      );
     }
   }
   for (const auto& line : timeSpent.render()) {

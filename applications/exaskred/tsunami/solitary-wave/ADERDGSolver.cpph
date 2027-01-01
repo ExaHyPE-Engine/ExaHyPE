@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Limiting.h"
 #include "applications/exaskred/ShallowWater.h"
@@ -41,7 +42,7 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
     Q.h = std::fabs(Q.b);
   }
 
-  const auto waveCelerity = std::sqrt(g * (WaveAmplitude + Depth));
+  const auto waveCelerity = std::sqrt(Gravity * (WaveAmplitude + Depth));
   Q.hu(0)                 = -((waveCelerity * waveProfile) / (Depth + waveProfile)) * Q.h;
 }
 
@@ -83,7 +84,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
   Flux&                                     F,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  applications::exahype2::exaskred::shallowwater::flux(Q, x, h, t, dt, normal, hThreshold, F);
+  applications::exahype2::exaskred::shallowwater::flux(Q, x, h, t, dt, normal, MinWaterHeight, F);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -96,7 +97,7 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
   const int                                 normal,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  return applications::exahype2::exaskred::shallowwater::maxEigenvalue(Q, x, h, t, dt, normal, g, hThreshold);
+  return applications::exahype2::exaskred::shallowwater::maxEigenvalue(Q, x, h, t, dt, normal, Gravity, MinWaterHeight);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -119,8 +120,8 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    g,
-    hThreshold,
+    Gravity,
+    MinWaterHeight,
     BTimesDeltaQ
   );
 }
@@ -148,8 +149,8 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     t,
     dt,
     normal,
-    g,
-    hThreshold,
+    Gravity,
+    MinWaterHeight,
     FL,
     FR
   );
@@ -165,7 +166,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   if (Q.size() == 1) {
     return applications::exahype2::exaskred::limiting::isAdmissibleState(Q[0], 0.0);
   }
-  return applications::exahype2::exaskred::limiting::isWetCell(Q, hThreshold);
+  return applications::exahype2::exaskred::limiting::isWetCell(Q, MinWaterHeight);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -185,25 +186,25 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
 ) {
   const auto waterEigenvalue = [](
                                  const State&       Q,
-                                 const Coordinates& facePosition,
-                                 const Coordinates& faceSize,
-                                 const double       time,
+                                 const Coordinates& faceCentre,
+                                 const Coordinates& cellSize,
+                                 const double       timeStamp,
                                  const double       timeStepSize,
-                                 const int          direction
+                                 const int          normal
                                ) {
     return applications::exahype2::exaskred::shallowwater::maxEigenvalue(
       Q,
-      facePosition,
-      faceSize,
-      time,
+      faceCentre,
+      cellSize,
+      timeStamp,
       timeStepSize,
-      direction,
-      g,
-      hThreshold
+      normal,
+      Gravity,
+      MinWaterHeight
     );
   };
   const auto interfaceGravity = []([[maybe_unused]] const State& QLeft, [[maybe_unused]] const State& QRight) {
-    return g;
+    return Gravity;
   };
   return applications::exahype2::exaskred::riemann::wellBalancedRusanov<&State::b>(
     QL,

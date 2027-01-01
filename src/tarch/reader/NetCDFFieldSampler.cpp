@@ -34,23 +34,22 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::getDefaultCoordinateKeys() {
 }
 
 template <int FieldDimensions>
-tarch::reader::NetCDFFieldSampler<FieldDimensions>::NetCDFFieldSampler(std::initializer_list<FieldDescription> fields) {
+tarch::reader::NetCDFFieldSampler<FieldDimensions>::NetCDFFieldSampler(
+  const std::initializer_list<FieldDescription> fields
+) {
   for (const auto& field : fields) {
     parseFieldFile(field);
   }
 }
 
-/**
- * Maps the simulation domain onto the coordinate range of every field.
- */
 template <int FieldDimensions>
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::NetCDFFieldSampler(
-  std::initializer_list<FieldDescription>           fields,
-  const tarch::la::Vector<FieldDimensions, double>& lengthOfSimulationDomain,
-  const tarch::la::Vector<FieldDimensions, double>& offsetOfSimulationDomain
+  const std::initializer_list<FieldDescription>     fields,
+  const tarch::la::Vector<FieldDimensions, double>& domainSize,
+  const tarch::la::Vector<FieldDimensions, double>& domainOffset
 ) :
-  _lengthOfSimulationDomain(lengthOfSimulationDomain),
-  _offsetOfSimulationDomain(offsetOfSimulationDomain) {
+  _domainSize(domainSize),
+  _domainOffset(domainOffset) {
   for (const auto& field : fields) {
     parseFieldFile(field);
   }
@@ -66,11 +65,11 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::NetCDFFieldSampler(const std
 template <int FieldDimensions>
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::NetCDFFieldSampler(
   const std::vector<FieldDescription>&              fields,
-  const tarch::la::Vector<FieldDimensions, double>& lengthOfSimulationDomain,
-  const tarch::la::Vector<FieldDimensions, double>& offsetOfSimulationDomain
+  const tarch::la::Vector<FieldDimensions, double>& domainSize,
+  const tarch::la::Vector<FieldDimensions, double>& domainOffset
 ) :
-  _lengthOfSimulationDomain(lengthOfSimulationDomain),
-  _offsetOfSimulationDomain(offsetOfSimulationDomain) {
+  _domainSize(domainSize),
+  _domainOffset(domainOffset) {
   for (const auto& field : fields) {
     parseFieldFile(field);
   }
@@ -80,85 +79,94 @@ template <int FieldDimensions>
 void
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::parseFieldFile(const FieldDescription& fieldDescription) {
   LOG_DEBUG(
-    "The NetCDF reader parses the field " << fieldDescription.name << " from " << fieldDescription.filePath
-                                          << " with the keys (" << fieldDescription.valueKey << ", "
-                                          << coordinateKeysToString(fieldDescription) << ")"
+    "Parsing the NetCDF field " << fieldDescription.name << " from " << fieldDescription.filePath << " with the keys ("
+                                << fieldDescription.valueKey << ", " << coordinateKeysToString(fieldDescription) << ")"
   );
 
   if (fieldDescription.name.empty()) {
-    tarch::terminateWithError("A NetCDF field expects a name");
+    tarch::terminateWithError(
+      "Terminated because the name of the NetCDF field from the file '" + fieldDescription.filePath
+      + "' is empty. Give every NetCDF field a name"
+    );
   }
   if (_fields.find(fieldDescription.name) != _fields.end()) {
     tarch::terminateWithError(
-      "The configuration may list the NetCDF field \"" + fieldDescription.name + "\" once only"
+      "Terminated because the NetCDF field \"" + fieldDescription.name
+      + "\" occurs more than once in the configuration. List the field once"
     );
   }
-  for (int i = 0; i < FieldDimensions; i++) {
-    if (fieldDescription.key[i].empty()) {
+  for (int axis = 0; axis < FieldDimensions; axis++) {
+    if (fieldDescription.key[axis].empty()) {
       tarch::terminateWithError(
-        "Coordinate key " + std::to_string(i) + " of the NetCDF field \"" + fieldDescription.name + "\" expects a name"
+        "Terminated because the coordinate key " + std::to_string(axis) + " of the NetCDF field \""
+        + fieldDescription.name + "\" is empty. Give the key a name"
       );
     }
-    // The default value key z is the conventional name of the third coordinate.
-    if (fieldDescription.key[i] == fieldDescription.valueKey) {
+    // Rejects a value key that equals a coordinate key, because the default value key z is the conventional name of the
+    // third coordinate.
+    if (fieldDescription.key[axis] == fieldDescription.valueKey) {
       tarch::terminateWithError(
-        "The value key \"" + fieldDescription.valueKey + "\" of the NetCDF field \"" + fieldDescription.name
-        + "\" must differ from its coordinate keys"
+        "Terminated because the value key \"" + fieldDescription.valueKey + "\" of the NetCDF field \""
+        + fieldDescription.name
+        + "\" equals one of its coordinate keys. Choose a value key that differs from the coordinate keys"
       );
     }
   }
 
   const int ncid = _netCDFFileReader.open(fieldDescription.filePath);
   if (ncid == -1) {
-    tarch::terminateWithError("The NetCDF reader cannot open the file '" + fieldDescription.filePath + "'");
+    tarch::terminateWithError("Terminated because the file '" + fieldDescription.filePath + "' cannot be opened");
   }
 
   Field field;
 
-  for (int i = 0; i < FieldDimensions; i++) {
-    field.length[i] = _netCDFFileReader.getDimension(ncid, fieldDescription.key[i].c_str());
-    if (field.length[i] == 0) {
-      tarch::terminateWithError("The NetCDF reader cannot read the dimension \"" + fieldDescription.key[i] + "\"");
+  for (int axis = 0; axis < FieldDimensions; axis++) {
+    field.valuesPerAxis[axis] = _netCDFFileReader.getDimension(ncid, fieldDescription.key[axis].c_str());
+    if (field.valuesPerAxis[axis] == 0) {
+      tarch::terminateWithError(
+        "Terminated because the dimension \"" + fieldDescription.key[axis] + "\" cannot be read from the file '"
+        + fieldDescription.filePath + "'"
+      );
     }
 
     {
-      std::vector<double> coordinates(field.length[i], 0.0);
-      if (_netCDFFileReader.readVariable(ncid, fieldDescription.key[i].c_str(), coordinates.data()) == -1) {
-        tarch::terminateWithError("The NetCDF reader cannot read the coordinates \"" + fieldDescription.key[i] + "\"");
+      std::vector<double> coordinates(field.valuesPerAxis[axis], 0.0);
+      if (_netCDFFileReader.readVariable(ncid, fieldDescription.key[axis].c_str(), coordinates.data()) == -1) {
+        tarch::terminateWithError(
+          "Terminated because the coordinates \"" + fieldDescription.key[axis] + "\" cannot be read from the file '"
+          + fieldDescription.filePath + "'"
+        );
       }
-      field.firstElement[i] = coordinates.front();
-      field.lastElement[i]  = coordinates.back();
+      field.firstCoordinates[axis] = coordinates.front();
+      field.lastCoordinates[axis]  = coordinates.back();
     }
 
-    field.lengthOfSimulationDomain[i] = _lengthOfSimulationDomain.has_value()
-      ? (*_lengthOfSimulationDomain)[i]
-      : field.lastElement[i] - field.firstElement[i];
-    field.offsetOfSimulationDomain[i] =
-      _offsetOfSimulationDomain.has_value() ? (*_offsetOfSimulationDomain)[i] : field.firstElement[i];
+    field.domainSize[axis] =
+      _domainSize.has_value() ? (*_domainSize)[axis] : field.lastCoordinates[axis] - field.firstCoordinates[axis];
+    field.domainOffset[axis] = _domainOffset.has_value() ? (*_domainOffset)[axis] : field.firstCoordinates[axis];
   }
 
   std::size_t numberOfValues = 1;
-  for (int i = 0; i < FieldDimensions; i++) {
-    numberOfValues *= field.length[i];
+  for (int axis = 0; axis < FieldDimensions; axis++) {
+    numberOfValues *= field.valuesPerAxis[axis];
   }
   field.values.resize(numberOfValues, 0.0);
+  // Expects the first coordinate to run fastest in the file, because any other order gives wrong values without an
+  // error.
   if (_netCDFFileReader.readVariable(ncid, fieldDescription.valueKey.c_str(), field.values.data()) == -1) {
     tarch::terminateWithError(
-      "The NetCDF reader cannot read the values of the field \"" + fieldDescription.name + "\""
+      "Terminated because the values of the NetCDF field \"" + fieldDescription.name
+      + "\" cannot be read from the file '" + fieldDescription.filePath + "'"
     );
   }
 
   if (_netCDFFileReader.close(ncid) == -1) {
-    tarch::terminateWithError("The NetCDF reader cannot close the file '" + fieldDescription.filePath + "'");
+    tarch::terminateWithError("Terminated because the file '" + fieldDescription.filePath + "' cannot be closed");
   }
 
   _fields.emplace(fieldDescription.name, std::move(field));
 }
 
-/**
- * Returns the value at the lower grid point along every axis. Returns zero outside the stored
- * extent. getField() stops the run for an unknown field name.
- */
 template <int FieldDimensions>
 double
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::samplePiecewiseConstant(
@@ -168,28 +176,28 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::samplePiecewiseConstant(
   const Field& field = getField(fieldName);
 
   tarch::la::Vector<FieldDimensions, double> positionInCDFRange;
-  for (int i = 0; i < FieldDimensions; i++) {
-    ASSERTION(std::isfinite(position[i]), fieldName, i, position[i]);
-    positionInCDFRange[i] = transformSimulationCoordinateToCDFRange(
-      position[i],
-      field.lengthOfSimulationDomain[i],
-      field.firstElement[i],
-      field.lastElement[i],
-      field.offsetOfSimulationDomain[i]
+  for (int axis = 0; axis < FieldDimensions; axis++) {
+    ASSERTION(std::isfinite(position[axis]), fieldName, axis, position[axis]);
+    positionInCDFRange[axis] = transformSimulationCoordinateToCDFRange(
+      position[axis],
+      field.domainSize[axis],
+      field.firstCoordinates[axis],
+      field.lastCoordinates[axis],
+      field.domainOffset[axis]
     );
-    if (not isCoordinateInRange(positionInCDFRange[i], field.firstElement[i], field.lastElement[i])) {
+    if (not isCoordinateInRange(positionInCDFRange[axis], field.firstCoordinates[axis], field.lastCoordinates[axis])) {
       return 0.0;
     }
   }
 
-  return field
-    .values[transformIndexCDFRangeToArray(positionInCDFRange, field.firstElement, field.lastElement, field.length)];
+  return field.values[transformIndexCDFRangeToArray(
+    positionInCDFRange,
+    field.firstCoordinates,
+    field.lastCoordinates,
+    field.valuesPerAxis
+  )];
 }
 
-/**
- * Interpolates linearly between the surrounding grid points along every axis. The grid points of
- * every axis have to be equidistant. A position outside the stored extent returns zero.
- */
 template <int FieldDimensions>
 double
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::sampleBilinear(
@@ -202,43 +210,46 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::sampleBilinear(
   tarch::la::Vector<FieldDimensions, std::size_t> upperIndex(std::size_t(0));
   tarch::la::Vector<FieldDimensions, double> fraction(0.0);
 
-  for (int i = 0; i < FieldDimensions; i++) {
-    ASSERTION(std::isfinite(position[i]), fieldName, i, position[i]);
+  for (int axis = 0; axis < FieldDimensions; axis++) {
+    ASSERTION(std::isfinite(position[axis]), fieldName, axis, position[axis]);
     const double coordinate = transformSimulationCoordinateToCDFRange(
-      position[i],
-      field.lengthOfSimulationDomain[i],
-      field.firstElement[i],
-      field.lastElement[i],
-      field.offsetOfSimulationDomain[i]
+      position[axis],
+      field.domainSize[axis],
+      field.firstCoordinates[axis],
+      field.lastCoordinates[axis],
+      field.domainOffset[axis]
     );
-    if (not isCoordinateInRange(coordinate, field.firstElement[i], field.lastElement[i])) {
+    if (not isCoordinateInRange(coordinate, field.firstCoordinates[axis], field.lastCoordinates[axis])) {
       return 0.0;
     }
 
-    // The axes are equidistant between their first and last stored coordinate. The continuous
-    // index follows from the coordinate alone.
+    // Computes the continuous index from the coordinate alone, because the axes are equidistant between their first and
+    // last stored coordinate.
     double continuousIndex = 0.0;
-    if (field.length[i] > 1 and not tarch::la::equals(field.firstElement[i], field.lastElement[i])) {
-      continuousIndex = ((coordinate - field.firstElement[i]) / (field.lastElement[i] - field.firstElement[i]))
-        * static_cast<double>(field.length[i] - 1);
-      continuousIndex = std::clamp(continuousIndex, 0.0, static_cast<double>(field.length[i] - 1));
+    if (
+      field.valuesPerAxis[axis] > 1 and not tarch::la::equals(field.firstCoordinates[axis], field.lastCoordinates[axis])
+    ) {
+      continuousIndex =
+        ((coordinate - field.firstCoordinates[axis]) / (field.lastCoordinates[axis] - field.firstCoordinates[axis]))
+        * static_cast<double>(field.valuesPerAxis[axis] - 1);
+      continuousIndex = std::clamp(continuousIndex, 0.0, static_cast<double>(field.valuesPerAxis[axis] - 1));
     }
 
-    lowerIndex[i] = static_cast<std::size_t>(std::floor(continuousIndex));
-    upperIndex[i] = std::min(lowerIndex[i] + 1, field.length[i] - 1);
-    fraction[i]   = continuousIndex - static_cast<double>(lowerIndex[i]);
+    lowerIndex[axis] = static_cast<std::size_t>(std::floor(continuousIndex));
+    upperIndex[axis] = std::min(lowerIndex[axis] + 1, field.valuesPerAxis[axis] - 1);
+    fraction[axis]   = continuousIndex - static_cast<double>(lowerIndex[axis]);
   }
 
-  // The interpolation blends the 2^d surrounding grid points. The first coordinate varies fastest in
-  // the stored array.
+  // Blends the 2^d surrounding grid points with the first coordinate running fastest, because the stored array orders
+  // them that way.
   double result = 0.0;
   for (int corner = 0; corner < (1 << FieldDimensions); corner++) {
     double      weight    = 1.0;
     std::size_t flatIndex = 0;
-    for (int i = FieldDimensions - 1; i >= 0; i--) {
-      const bool takeUpper = ((corner >> i) & 1) == 1;
-      weight *= takeUpper ? fraction[i] : 1.0 - fraction[i];
-      flatIndex = flatIndex * field.length[i] + (takeUpper ? upperIndex[i] : lowerIndex[i]);
+    for (int axis = FieldDimensions - 1; axis >= 0; axis--) {
+      const bool takeUpper = ((corner >> axis) & 1) == 1;
+      weight *= takeUpper ? fraction[axis] : 1.0 - fraction[axis];
+      flatIndex = flatIndex * field.valuesPerAxis[axis] + (takeUpper ? upperIndex[axis] : lowerIndex[axis]);
     }
     result += weight * field.values[flatIndex];
   }
@@ -247,8 +258,7 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::sampleBilinear(
 }
 
 /**
- * Returns whether the stored extent of the field covers position. getField() stops the run for an
- * unknown field name.
+ * Tells a position outside the file apart from a stored zero, because sampling returns zero for both.
  */
 template <int FieldDimensions>
 bool
@@ -257,97 +267,87 @@ tarch::reader::NetCDFFieldSampler<FieldDimensions>::covers(
   const tarch::la::Vector<FieldDimensions, double> position
 ) const {
   const Field& field = getField(fieldName);
-  for (int i = 0; i < FieldDimensions; i++) {
-    ASSERTION(std::isfinite(position[i]), fieldName, i, position[i]);
+  for (int axis = 0; axis < FieldDimensions; axis++) {
+    ASSERTION(std::isfinite(position[axis]), fieldName, axis, position[axis]);
     const double coordinate = transformSimulationCoordinateToCDFRange(
-      position[i],
-      field.lengthOfSimulationDomain[i],
-      field.firstElement[i],
-      field.lastElement[i],
-      field.offsetOfSimulationDomain[i]
+      position[axis],
+      field.domainSize[axis],
+      field.firstCoordinates[axis],
+      field.lastCoordinates[axis],
+      field.domainOffset[axis]
     );
-    if (not isCoordinateInRange(coordinate, field.firstElement[i], field.lastElement[i])) {
+    if (not isCoordinateInRange(coordinate, field.firstCoordinates[axis], field.lastCoordinates[axis])) {
       return false;
     }
   }
   return true;
 }
 
-/**
- * Returns the field of fieldName. Stops the run for an unknown field name.
- */
 template <int FieldDimensions>
 const typename tarch::reader::NetCDFFieldSampler<FieldDimensions>::Field&
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::getField(const std::string& fieldName) const {
   const auto fieldIterator = _fields.find(fieldName);
   if (fieldIterator == _fields.end()) {
-    tarch::terminateWithError("The NetCDF reader cannot find the field \"" + fieldName + "\"");
+    tarch::terminateWithError("Terminated because the NetCDF field \"" + fieldName + "\" cannot be found");
   }
   return fieldIterator->second;
 }
 
 /**
- * Maps the simulation domain along one axis linearly onto the netCDF coordinate range from
- * firstElement to lastElement and returns the image of coordinate. A domain of length zero, such as
- * the extent of an axis with one coordinate, maps by translation.
+ * Maps the domain linearly onto the coordinate range of the file, and by translation along an axis of length zero
+ * because the slope would divide by zero.
  */
 template <int FieldDimensions>
 double
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::transformSimulationCoordinateToCDFRange(
   const double coordinate,
-  const double lengthOfSimulationDomain,
-  const double firstElement,
-  const double lastElement,
-  const double offsetOfSimulationDomain
+  const double domainSize,
+  const double firstCoordinate,
+  const double lastCoordinate,
+  const double domainOffset
 ) {
-  const double endOfSimulationDomain = lengthOfSimulationDomain + offsetOfSimulationDomain;
-  if (endOfSimulationDomain == offsetOfSimulationDomain) {
-    return coordinate - offsetOfSimulationDomain + firstElement;
+  const double domainEnd = domainSize + domainOffset;
+  if (domainEnd == domainOffset) {
+    return coordinate - domainOffset + firstCoordinate;
   }
 
-  const double slope     = ((lastElement - firstElement) / (endOfSimulationDomain - offsetOfSimulationDomain));
-  const double intercept = firstElement - slope * offsetOfSimulationDomain;
+  const double slope     = ((lastCoordinate - firstCoordinate) / (domainEnd - domainOffset));
+  const double intercept = firstCoordinate - slope * domainOffset;
 
   return slope * coordinate + intercept;
 }
 
-/**
- * Returns the flat array index of the grid point at or below a netCDF coordinate tuple. The first
- * coordinate varies fastest in the flat array.
- */
 template <int FieldDimensions>
 std::size_t
 tarch::reader::NetCDFFieldSampler<FieldDimensions>::transformIndexCDFRangeToArray(
-  const tarch::la::Vector<FieldDimensions, double>      coordinatesInCDFMesh,
-  const tarch::la::Vector<FieldDimensions, double>      firstCoordinatesInCDFMesh,
-  const tarch::la::Vector<FieldDimensions, double>      lastCoordinatesInCDFMesh,
-  const tarch::la::Vector<FieldDimensions, std::size_t> lengthOfDimensionsInCDFMesh
+  const tarch::la::Vector<FieldDimensions, double>      positionInCDFRange,
+  const tarch::la::Vector<FieldDimensions, double>      firstCoordinates,
+  const tarch::la::Vector<FieldDimensions, double>      lastCoordinates,
+  const tarch::la::Vector<FieldDimensions, std::size_t> valuesPerAxis
 ) {
-  const auto computeIndex =
-    [](const double coordinate, const double firstCoordinate, const double lastCoordinate, const std::size_t length)
-    -> std::size_t {
-    if (length <= 1 or tarch::la::equals(firstCoordinate, lastCoordinate)) {
+  const auto computeIndex = [](
+                              const double      coordinate,
+                              const double      firstCoordinate,
+                              const double      lastCoordinate,
+                              const std::size_t numberOfValues
+                            ) -> std::size_t {
+    if (numberOfValues <= 1 or tarch::la::equals(firstCoordinate, lastCoordinate)) {
       return 0;
     }
 
-    const double index = ((coordinate - firstCoordinate) / (lastCoordinate - firstCoordinate)) * (length - 1);
+    const double index = ((coordinate - firstCoordinate) / (lastCoordinate - firstCoordinate)) * (numberOfValues - 1);
     return static_cast<std::size_t>(
-      std::clamp(static_cast<long long>(std::floor(index)), 0LL, static_cast<long long>(length - 1))
+      std::clamp(static_cast<long long>(std::floor(index)), 0LL, static_cast<long long>(numberOfValues - 1))
     );
   };
 
-  // A 3D field can exceed 2^31 entries. The flat index is a std::size_t.
+  // Uses a 64-bit flat index, so it covers a 3D field with more than 2^31 entries.
   std::size_t index  = 0;
-  std::size_t length = 1;
-  for (int i = 0; i < FieldDimensions; i++) {
-    index += length
-      * computeIndex(
-               coordinatesInCDFMesh[i],
-               firstCoordinatesInCDFMesh[i],
-               lastCoordinatesInCDFMesh[i],
-               lengthOfDimensionsInCDFMesh[i]
-      );
-    length *= lengthOfDimensionsInCDFMesh[i];
+  std::size_t stride = 1;
+  for (int axis = 0; axis < FieldDimensions; axis++) {
+    index += stride
+      * computeIndex(positionInCDFRange[axis], firstCoordinates[axis], lastCoordinates[axis], valuesPerAxis[axis]);
+    stride *= valuesPerAxis[axis];
   }
 
   return index;

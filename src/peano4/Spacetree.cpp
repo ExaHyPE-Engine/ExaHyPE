@@ -17,10 +17,6 @@
 #include <mpi.h>
 
 namespace {
-  /**
-   * Returns whether two refinement plans flag the same cells. Every level lists its flags sorted by
-   * lattice key. A level that only one plan has counts as empty in the other.
-   */
   bool refinementPlansMatch(
     const peano4::topology::Tree::RefinementPlan& left,
     const peano4::topology::Tree::RefinementPlan& right
@@ -68,20 +64,12 @@ namespace {
     return peano4::dLinearised(position, peano4::SubdivisionFactor);
   }
 
-  /**
-   * Returns the index of a child face among the subfaces of its parent face in the order of the
-   * tangential axes.
-   */
   int getSubfaceIndexOf(const tarch::la::Vector<DIMENSIONS, int>& childPosition, const int normal) {
     return peano4::dLinearisedExclusive(childPosition, peano4::SubdivisionFactor, normal);
   }
 
   int getSideOfCellOnFace(const int faceNumber) { return faceNumber < DIMENSIONS ? 1 : 0; }
 
-  /**
-   * Returns whether the cell is refined in the structure the plan describes. The plan tables
-   * start at the base depth of the tree. Every cell above the base depth is refined.
-   */
   bool isRefinedIn(
     const peano4::topology::Tree&             tree,
     const int                                 level,
@@ -111,16 +99,12 @@ namespace {
     }
   };
 
-  /**
-   * Turns the counts per key into the offsets of the ranges. The end entry after the last key receives
-   * the sum of all counts.
-   */
-  void turnCountsIntoOffsets(std::vector<int>& ranges) {
+  void turnNumbersIntoOffsets(std::vector<int>& ranges) {
     int offset = 0;
-    for (int& entry : ranges) {
-      const int count = entry;
-      entry           = offset;
-      offset += count;
+    for (int& range : ranges) {
+      const int numberOfEntries = range;
+      range                     = offset;
+      offset += numberOfEntries;
     }
   }
 } // namespace
@@ -138,18 +122,15 @@ peano4::Spacetree::getInstance() {
 
 void
 peano4::Spacetree::init(
-  const tarch::la::Vector<DIMENSIONS, double>& offset,
-  const tarch::la::Vector<DIMENSIONS, double>& width,
+  const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
+  const tarch::la::Vector<DIMENSIONS, double>& domainSize,
   const std::bitset<DIMENSIONS>&               periodicBoundaries
 ) {
-  _domainOffset       = offset;
-  _domainWidth        = width;
+  _domainOffset       = domainOffset;
+  _domainSize         = domainSize;
   _periodicBoundaries = periodicBoundaries;
 }
 
-/**
- * Frees the tree and the cell connectivity and clears the plan. The next init() starts a new grid.
- */
 void
 peano4::Spacetree::shutdown() {
   _targetLevel = -1;
@@ -171,44 +152,26 @@ peano4::Spacetree::shutdown() {
   _statistics                = Statistics{};
 }
 
-/**
- * Every rank calls this function with the same target level. Every rank then derives the owners of
- * the base grid from the rank count without communication.
- */
 void
 peano4::Spacetree::scheduleRegularGridConstruction(const int targetLevel) {
   _targetLevel = targetLevel;
 }
 
-/**
- * Records that the pools of the caller store live data. Every later regrid keeps the slots of the
- * surviving cells and returns the slot moves.
- */
 void
 peano4::Spacetree::markPersistentDataLive() {
   _persistentDataLive = true;
 }
 
-/**
- * Allows or forbids a regrid to move a block to another rank. The grid construction derives the
- * decomposition either way. A run that forbids the move keeps that first decomposition.
- */
 void
 peano4::Spacetree::enableDynamicLoadBalancing(const bool enable) {
   _dynamicLoadBalancing = enable;
 }
 
-/**
- * Returns the coarsest level whose blocks give every rank at least one block.
- */
 int
 peano4::Spacetree::deriveSpawnLevel() const {
   return peano4::topology::Tree::deriveSpawnLevel(_targetLevel, tarch::mpi::Rank::getInstance().getNumberOfRanks());
 }
 
-/**
- * Returns a spare tree to rebuild into while one remains and a new tree otherwise.
- */
 std::unique_ptr<peano4::topology::Tree>
 peano4::Spacetree::acquireTree() {
   if (not _spareTrees.empty()) {
@@ -217,7 +180,7 @@ peano4::Spacetree::acquireTree() {
     return spareTree;
   }
   const auto rank = tarch::mpi::Rank::getInstance().getRank();
-  return std::make_unique<peano4::topology::Tree>(rank, _domainOffset, _domainWidth, _periodicBoundaries);
+  return std::make_unique<peano4::topology::Tree>(rank, _domainOffset, _domainSize, _periodicBoundaries);
 }
 
 const peano4::CellConnectivity&
@@ -235,10 +198,6 @@ peano4::Spacetree::getPeriodicBoundaries() const noexcept {
   return _periodicBoundaries;
 }
 
-/**
- * Returns whether the requests change the refinement plan. Before the first build of the tree,
- * every non-empty set of requests changes the plan.
- */
 bool
 peano4::Spacetree::requestsChangePlan(const std::vector<peano4::RefinementRequest>& requests) {
   if (_tree == nullptr) {
@@ -248,11 +207,6 @@ peano4::Spacetree::requestsChangePlan(const std::vector<peano4::RefinementReques
   return derivePlanUpdate(requests, updatedPlan);
 }
 
-/**
- * Returns whether the requests change the current plan and writes the changed plan into
- * updatedPlan. The function caches the last set of requests and its result. The statistics count
- * the bytes of a new cached set.
- */
 bool
 peano4::Spacetree::derivePlanUpdate(
   const std::vector<peano4::RefinementRequest>& requests,
@@ -276,10 +230,6 @@ peano4::Spacetree::derivePlanUpdate(
   return planChanged;
 }
 
-/**
- * Builds the tree from the target level and the plan. Every rank derives the same block owners
- * without communication.
- */
 void
 peano4::Spacetree::buildTree(const peano4::topology::Tree::RefinementPlan& refinementPlan) {
   const auto numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
@@ -312,11 +262,6 @@ peano4::Spacetree::buildTree(const peano4::topology::Tree::RefinementPlan& refin
   _tree = std::move(tree);
 }
 
-/**
- * Returns the block owners for the updated plan or an empty list to keep the current owners. The
- * current owners stay while they keep every parent of a leaf on one rank and their largest rank load
- * stays within the tolerance of the balanced owners.
- */
 std::vector<int>
 peano4::Spacetree::deriveOwnersForPlan(const peano4::topology::Tree::RefinementPlan& updatedPlan) const {
   const auto numberOfRanks = tarch::mpi::Rank::getInstance().getNumberOfRanks();
@@ -324,8 +269,8 @@ peano4::Spacetree::deriveOwnersForPlan(const peano4::topology::Tree::RefinementP
     return {};
   }
   const int spawnLevel = deriveSpawnLevel();
-  // Current owners that split a parent of a leaf would separate the children of one parent that
-  // coarsen together or restrict to one coarse face. The balanced owners replace such owners.
+  // Replaces current owners that split a parent of a leaf, because they would separate the children of one parent
+  // that coarsen together or restrict to one coarse face.
   const bool standingOwnersSplitParentOfLeaf =
     _tree->ownershipPlanSplitsParentOfLeaf(_targetLevel, spawnLevel, updatedPlan, _blockOwners);
   if (not _dynamicLoadBalancing and not standingOwnersSplitParentOfLeaf) {
@@ -338,30 +283,26 @@ peano4::Spacetree::deriveOwnersForPlan(const peano4::topology::Tree::RefinementP
   if (standingOwnersSplitParentOfLeaf) {
     return balancedOwners;
   }
-  const auto largestLoadOf = [](const std::vector<std::int64_t>& loads) {
+  const auto getMaxLoad = [](const std::vector<std::int64_t>& loads) {
     return *std::max_element(loads.begin(), loads.end());
   };
-  const auto standingLoad =
-    largestLoadOf(_tree->deriveRankLoads(_targetLevel, numberOfRanks, updatedPlan, _blockOwners));
-  const auto balancedLoad =
-    largestLoadOf(_tree->deriveRankLoads(_targetLevel, numberOfRanks, updatedPlan, balancedOwners));
-  if (standingLoad * 100 <= balancedLoad * (100 + RepartitionTolerancePercent)) {
+  const auto standingMaxLoad =
+    getMaxLoad(_tree->deriveRankLoads(_targetLevel, numberOfRanks, updatedPlan, _blockOwners));
+  const auto balancedMaxLoad =
+    getMaxLoad(_tree->deriveRankLoads(_targetLevel, numberOfRanks, updatedPlan, balancedOwners));
+  if (standingMaxLoad * 100 <= balancedMaxLoad * (100 + RepartitionTolerancePercent)) {
     return {};
   }
   return balancedOwners;
 }
 
-/**
- * Sets the live marker on every rank once one rank has set it. Every rank then takes the same
- * regrid branch. A caller may set the marker on the global master alone.
- */
 void
 peano4::Spacetree::votePersistentDataLive() {
   if (tarch::mpi::Rank::getInstance().getNumberOfRanks() <= 1 or _persistentDataLiveUniform) {
     return;
   }
-  int localDataLive  = _persistentDataLive ? 1 : 0;
-  int globalDataLive = 0;
+  const int localDataLive  = _persistentDataLive ? 1 : 0;
+  int       globalDataLive = 0;
   tarch::mpi::allreduce(
     &localDataLive,
     &globalDataLive,
@@ -376,14 +317,9 @@ peano4::Spacetree::votePersistentDataLive() {
   }
 }
 
-/**
- * Applies the requests to the grid and returns whether the cell connectivity changed. The first call
- * builds the scheduled base grid. Once the pools store live data, the surviving cells keep their
- * slots and regrid receives the slot moves that a caller applies before finishRegrid().
- */
 bool
 peano4::Spacetree::regrid(const std::vector<peano4::RefinementRequest>& requests, peano4::Regrid& regrid) {
-  ASSERTION(not _regridPending, "A regrid starts only after the previous regrid finishes");
+  ASSERTION(not _regridPending, "Expected the previous regrid to finish before a regrid starts");
   votePersistentDataLive();
 
   if (_tree == nullptr) {
@@ -431,13 +367,10 @@ peano4::Spacetree::regrid(const std::vector<peano4::RefinementRequest>& requests
   return true;
 }
 
-/**
- * Appends the slots the last regrid freed to the free list. A caller calls this function once it
- * has moved its data. The statistics count the bytes of the grown list.
- */
 void
 peano4::Spacetree::finishRegrid() {
   ASSERTION(_regridPending);
+  // Releases the freed slots here, because new cells would otherwise overwrite old data before the solvers move it.
   _arrays.freeSlots
     .insert(_arrays.freeSlots.end(), _arrays.slotsFreedByRegrid.begin(), _arrays.slotsFreedByRegrid.end());
   _arrays.slotsFreedByRegrid.clear();
@@ -445,16 +378,11 @@ peano4::Spacetree::finishRegrid() {
   _regridPending                    = false;
 }
 
-/**
- * Derives the statistics of this rank from the cell connectivity and the tree. Only the rank that
- * owns a refined cell counts it. A rank without cells reports the largest int and double as its
- * minimum level and cell width for the minimum over the ranks.
- */
 void
 peano4::Spacetree::deriveStatistics() {
   const auto rank                  = tarch::mpi::Rank::getInstance().getRank();
-  _statistics.maximumLevel         = _arrays.maximumLevel;
-  _statistics.minimumLevel         = _arrays.cells.empty() ? std::numeric_limits<int>::max() : _arrays.minimumLevel;
+  _statistics.maxLevel             = _arrays.maxLevel;
+  _statistics.minLevel             = _arrays.cells.empty() ? std::numeric_limits<int>::max() : _arrays.minLevel;
   _statistics.numberOfCells        = static_cast<int>(_arrays.cells.size());
   _statistics.numberOfRefinedCells = 0;
   for (std::size_t cellIndex = 0; cellIndex < _tree->getNumberOfCells(); cellIndex++) {
@@ -471,9 +399,9 @@ peano4::Spacetree::deriveStatistics() {
   _statistics.cellConnectivityBytes  = getCellConnectivityBytes();
   _statistics.treeBytes              = getTreeBytes();
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    _statistics.minimumCellWidth(axis) = _arrays.cells.empty()
+    _statistics.minCellSize(axis) = _arrays.cells.empty()
       ? std::numeric_limits<double>::max()
-      : _cellConnectivity.getWidthOfLevel(_arrays.maximumLevel, axis);
+      : _cellConnectivity.getCellSizeOfLevel(_arrays.maxLevel, axis);
   }
 }
 
@@ -486,10 +414,6 @@ peano4::Spacetree::getLatticeKey(
   return peano4::topology::Tree::serialiseLatticeKey(lattice);
 }
 
-/**
- * Returns the slot of the cell at the level and lattice position or -1 for a cell that another rank
- * owns or that the grid lacks.
- */
 int
 peano4::Spacetree::getCellAt(const int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const {
   if (level < 0 or level >= static_cast<int>(_arrays.cellSlotOfLattice.size())) {
@@ -499,9 +423,6 @@ peano4::Spacetree::getCellAt(const int level, const tarch::la::Vector<DIMENSIONS
   return slot == peano4::grid::LatticeIndexMap::NoEntry ? -1 : slot;
 }
 
-/**
- * Builds the cell connectivity of the tree and assigns every cell a new slot.
- */
 void
 peano4::Spacetree::buildCellConnectivity() {
   ASSERTION(_arrays.slotsFreedByRegrid.empty());
@@ -514,34 +435,29 @@ peano4::Spacetree::buildCellConnectivity() {
   assignSlots(records, false);
   deriveFaces(records);
   orderLists(records);
-  numberCellsAlongCurve(records);
+  enumerateCellsAlongCurve(records);
   assembleCellConnectivities();
 }
 
-/**
- * Rebuilds the cell connectivity of the changed tree and derives the slot moves. The old lookup
- * tables live until the moves exist and give a new cell the old slot of its parent or children.
- * finishRegrid() releases the freed slots.
- */
 void
 peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previousTree, peano4::Regrid& regrid) {
   ASSERTION(_arrays.slotsFreedByRegrid.empty());
   ASSERTION(_periodicBoundaries == _tree->getPeriodicBoundaries());
   const int rank = tarch::mpi::Rank::getInstance().getRank();
 
-  const auto oldCells         = _arrays.cells;
-  const auto oldCellLevel     = _arrays.cellLevel;
-  const auto oldCellLattice   = _arrays.cellLattice;
-  auto       oldLocator       = std::move(_arrays.cellSlotOfLattice);
-  const int  oldNumberOfSlots = _arrays.numberOfSlots;
+  const auto oldCells             = _arrays.cells;
+  const auto oldCellLevel         = _arrays.cellLevel;
+  const auto oldCellLattice       = _arrays.cellLattice;
+  auto       oldCellSlotOfLattice = std::move(_arrays.cellSlotOfLattice);
+  const int  oldNumberOfSlots     = _arrays.numberOfSlots;
   _arrays.cellSlotOfLattice.clear();
 
   std::vector<CellRecord> records;
   collectCells(records);
-  // assignSlots() reads the old slots of the surviving cells from the old lookup table.
-  std::swap(_arrays.cellSlotOfLattice, oldLocator);
+  // Swaps in the old lookup table, because the slot assignment reads the old slots of the surviving cells from it.
+  std::swap(_arrays.cellSlotOfLattice, oldCellSlotOfLattice);
   assignSlots(records, true);
-  std::swap(_arrays.cellSlotOfLattice, oldLocator);
+  std::swap(_arrays.cellSlotOfLattice, oldCellSlotOfLattice);
 
   {
     std::vector<char> survives(static_cast<std::size_t>(oldNumberOfSlots), 0);
@@ -557,8 +473,8 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
     }
   }
 
-  // _cellConnectivity still points to the arrays of the old grid. newLatticeOf() reads the new lattices
-  // from _arrays.
+  // Reads the new lattices from the new arrays, because the cell connectivity still points to the arrays of the old
+  // grid.
   const auto newLatticeOf = [this](const int slot) {
     tarch::la::Vector<DIMENSIONS, int> result(0);
     for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -566,25 +482,28 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
     }
     return result;
   };
-  std::vector<peano4::grid::LatticeIndexMap> newLocator(static_cast<std::size_t>(_arrays.maximumLevel) + 1);
+  std::vector<peano4::grid::LatticeIndexMap> newCellSlotOfLattice(static_cast<std::size_t>(_arrays.maxLevel) + 1);
   {
-    std::vector<std::size_t> cellsPerLevel(static_cast<std::size_t>(_arrays.maximumLevel) + 1, 0);
+    std::vector<std::size_t> cellsPerLevel(static_cast<std::size_t>(_arrays.maxLevel) + 1, 0);
     for (const auto& record : records) {
       cellsPerLevel[static_cast<std::size_t>(_arrays.cellLevel[static_cast<std::size_t>(record.slot)])]++;
     }
-    for (std::size_t level = 0; level < newLocator.size(); level++) {
-      newLocator[level].reserve(cellsPerLevel[level]);
+    for (std::size_t level = 0; level < newCellSlotOfLattice.size(); level++) {
+      newCellSlotOfLattice[level].reserve(cellsPerLevel[level]);
     }
     for (const auto& record : records) {
       const int level = _arrays.cellLevel[static_cast<std::size_t>(record.slot)];
-      newLocator[static_cast<std::size_t>(level)].insert(getLatticeKey(level, newLatticeOf(record.slot)), record.slot);
+      newCellSlotOfLattice[static_cast<std::size_t>(level)].insert(
+        getLatticeKey(level, newLatticeOf(record.slot)),
+        record.slot
+      );
     }
   }
-  _arrays.cellSlotOfLattice = std::move(newLocator);
+  _arrays.cellSlotOfLattice = std::move(newCellSlotOfLattice);
 
   deriveFaces(records);
   orderLists(records);
-  numberCellsAlongCurve(records);
+  enumerateCellsAlongCurve(records);
   assembleCellConnectivities();
 
   regrid                  = peano4::Regrid{};
@@ -592,11 +511,12 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
   regrid.newNumberOfSlots = _arrays.numberOfSlots;
   regrid.freedSlots       = _arrays.slotsFreedByRegrid;
 
-  const auto lookupOld = [&oldLocator, this](const int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) {
-    if (level < 0 or level >= static_cast<int>(oldLocator.size())) {
+  const auto lookupOld = [&oldCellSlotOfLattice,
+                          this](const int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) {
+    if (level < 0 or level >= static_cast<int>(oldCellSlotOfLattice.size())) {
       return -1;
     }
-    const int slot = oldLocator[static_cast<std::size_t>(level)].find(getLatticeKey(level, lattice));
+    const int slot = oldCellSlotOfLattice[static_cast<std::size_t>(level)].find(getLatticeKey(level, lattice));
     return slot == peano4::grid::LatticeIndexMap::NoEntry ? -1 : slot;
   };
   const auto oldLatticeOf = [&oldCellLattice](const int oldSlot) {
@@ -606,8 +526,12 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
     }
     return result;
   };
-  const auto beyondOneLevel = []() {
-    tarch::terminateWithError("A regrid changes the level of a cell by at most one level");
+  const auto beyondOneLevel = [](const int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) {
+    tarch::terminateWithError(
+      "Terminated because the regrid refines or coarsens the cell at level " + std::to_string(level)
+      + " and lattice position " + toString(lattice)
+      + " by more than one level. Change the level of a cell by at most one level per regrid"
+    );
   };
 
   std::map<int, std::vector<std::pair<TransferKey, peano4::TransferredCell>>> sent;
@@ -629,7 +553,7 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
       if (owner == rank) {
         const int parentSlot = lookupOld(parentLevel, parentLattice);
         ASSERTION(parentSlot >= 0, level, lattice);
-        regrid.prolongations.push_back({parentSlot, slot, getChildPositionOf(lattice)});
+        regrid.interpolations.push_back({parentSlot, slot, getChildPositionOf(lattice)});
       } else {
         received[owner].emplace_back(TransferKey{level, getLatticeKey(level, lattice)}, slot);
       }
@@ -639,11 +563,11 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
       if (isRefinedIn(previousTree, level, lattice)) {
         const auto firstChild = getChildLatticeOf(lattice, peano4::dDelinearised(0, peano4::SubdivisionFactor));
         if (isRefinedIn(previousTree, level + 1, firstChild)) {
-          beyondOneLevel();
+          beyondOneLevel(level, lattice);
         }
         regrid.createdSlots.push_back(slot);
-        // The ownership plans never split a parent of a leaf. Every child has the owner of the
-        // first one.
+        // Takes the owner of the first child for every child, because the ownership plans never split a parent of
+        // a leaf.
         const int owner = previousTree.getOwnerOfCellAt(level + 1, firstChild);
         for (int child = 1; child < peano4::ChildrenPerCell; child++) {
           [[maybe_unused]] const auto childLattice =
@@ -670,7 +594,7 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
       }
       continue;
     }
-    beyondOneLevel();
+    beyondOneLevel(level, lattice);
   }
 
   for (const int oldSlot : oldCells) {
@@ -684,7 +608,7 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
         for (int child = 0; child < peano4::ChildrenPerCell; child++) {
           const auto childLattice = getChildLatticeOf(lattice, peano4::dDelinearised(child, peano4::SubdivisionFactor));
           if (isRefinedIn(*_tree, level + 1, childLattice)) {
-            beyondOneLevel();
+            beyondOneLevel(level, lattice);
           }
           const int owner = _tree->getOwnerOfCellAt(level + 1, childLattice);
           if (owner != rank) {
@@ -705,7 +629,7 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
     }
     const auto parentLattice = getParentLatticeOf(lattice);
     if (level == 0 or not _tree->cellExistsInPlan(level - 1, parentLattice)) {
-      beyondOneLevel();
+      beyondOneLevel(level, lattice);
     }
     const int owner = _tree->getOwnerOfCellAt(level - 1, parentLattice);
     if (owner != rank and getChildPositionOf(lattice) == 0) {
@@ -754,10 +678,6 @@ peano4::Spacetree::rebuildCellConnectivity(const peano4::topology::Tree& previou
   }
 }
 
-/**
- * Returns the bytes of the tree, of the spare trees that the next builds reuse, of the refinement
- * plans, of the block owners and of the last evaluated requests.
- */
 std::size_t
 peano4::Spacetree::getTreeBytes() const noexcept {
   std::size_t result = sizeof(peano4::topology::Tree) + _tree->getAllocatedBytes()
@@ -777,19 +697,19 @@ peano4::Spacetree::getTreeBytes() const noexcept {
 
 tarch::AllocatedBytes
 peano4::Spacetree::getCellConnectivityBytes() const noexcept {
-  std::size_t hostBytes = tarch::getAllocatedBytesOf(_arrays.widthOfLevel) + tarch::getAllocatedBytesOf(_arrays.cells)
-    + tarch::getAllocatedBytesOf(_arrays.cellRanges) + tarch::getAllocatedBytesOf(_arrays.cellLevel)
-    + tarch::getAllocatedBytesOf(_arrays.cellLattice) + tarch::getAllocatedBytesOf(_arrays.facesOfCell)
-    + tarch::getAllocatedBytesOf(_arrays.cellCurveIndex) + tarch::getAllocatedBytesOf(_arrays.faces)
-    + tarch::getAllocatedBytesOf(_arrays.faceRanges) + tarch::getAllocatedBytesOf(_arrays.faceLevel)
-    + tarch::getAllocatedBytesOf(_arrays.faceNormal) + tarch::getAllocatedBytesOf(_arrays.faceLattice)
-    + tarch::getAllocatedBytesOf(_arrays.cellsOfFace) + tarch::getAllocatedBytesOf(_arrays.faceKind)
-    + tarch::getAllocatedBytesOf(_arrays.faceAdjacency) + tarch::getAllocatedBytesOf(_arrays.levelJumps)
-    + tarch::getAllocatedBytesOf(_arrays.levelJumpRanges) + tarch::getAllocatedBytesOf(_arrays.neighbours)
-    + tarch::getAllocatedBytesOf(_arrays.exchangedFaces) + tarch::getAllocatedBytesOf(_arrays.faceOfTreeFace)
-    + tarch::getAllocatedBytesOf(_arrays.levelJumpOfCoarseFace) + tarch::getAllocatedBytesOf(_arrays.cellSlotOfLattice)
-    + tarch::getAllocatedBytesOf(_arrays.freeSlots) + tarch::getAllocatedBytesOf(_arrays.slotsFreedByRegrid)
-    + tarch::getAllocatedBytesOf(_arrays.neighbourFaces);
+  std::size_t hostBytes = tarch::getAllocatedBytesOf(_arrays.cellSizeOfLevel)
+    + tarch::getAllocatedBytesOf(_arrays.cells) + tarch::getAllocatedBytesOf(_arrays.cellRanges)
+    + tarch::getAllocatedBytesOf(_arrays.cellLevel) + tarch::getAllocatedBytesOf(_arrays.cellLattice)
+    + tarch::getAllocatedBytesOf(_arrays.facesOfCell) + tarch::getAllocatedBytesOf(_arrays.cellCurveIndex)
+    + tarch::getAllocatedBytesOf(_arrays.faces) + tarch::getAllocatedBytesOf(_arrays.faceRanges)
+    + tarch::getAllocatedBytesOf(_arrays.faceLevel) + tarch::getAllocatedBytesOf(_arrays.faceNormal)
+    + tarch::getAllocatedBytesOf(_arrays.faceLattice) + tarch::getAllocatedBytesOf(_arrays.cellsOfFace)
+    + tarch::getAllocatedBytesOf(_arrays.faceKind) + tarch::getAllocatedBytesOf(_arrays.faceAdjacency)
+    + tarch::getAllocatedBytesOf(_arrays.levelJumps) + tarch::getAllocatedBytesOf(_arrays.levelJumpRanges)
+    + tarch::getAllocatedBytesOf(_arrays.neighbours) + tarch::getAllocatedBytesOf(_arrays.exchangedFaces)
+    + tarch::getAllocatedBytesOf(_arrays.faceOfTreeFace) + tarch::getAllocatedBytesOf(_arrays.levelJumpOfCoarseFace)
+    + tarch::getAllocatedBytesOf(_arrays.cellSlotOfLattice) + tarch::getAllocatedBytesOf(_arrays.freeSlots)
+    + tarch::getAllocatedBytesOf(_arrays.slotsFreedByRegrid) + tarch::getAllocatedBytesOf(_arrays.neighbourFaces);
   for (const auto& cellSlotOfLattice : _arrays.cellSlotOfLattice) {
     hostBytes += cellSlotOfLattice.getAllocatedBytes();
   }
@@ -802,13 +722,9 @@ peano4::Spacetree::getCellConnectivityBytes() const noexcept {
     + _deviceArrays.faceLevel.getAllocatedBytes() + _deviceArrays.faceNormal.getAllocatedBytes()
     + _deviceArrays.faceLattice.getAllocatedBytes() + _deviceArrays.cellsOfFace.getAllocatedBytes()
     + _deviceArrays.faceKind.getAllocatedBytes() + _deviceArrays.levelJumps.getAllocatedBytes()
-    + _deviceArrays.widthOfLevel.getAllocatedBytes();
+    + _deviceArrays.cellSizeOfLevel.getAllocatedBytes();
 }
 
-/**
- * Records every leaf this rank owns in curve order. The walk descends serially until it has enough
- * subtree roots for the threads. One task per root then walks its subtree.
- */
 void
 peano4::Spacetree::collectCells(std::vector<CellRecord>& records) const {
   struct Root final {
@@ -816,14 +732,14 @@ peano4::Spacetree::collectCells(std::vector<CellRecord>& records) const {
     std::uint8_t curveState{0};
   };
 
-  const auto& tree            = *_tree;
-  const int   rank            = tarch::mpi::Rank::getInstance().getRank();
-  const int   numberOfThreads = std::max(1, tarch::tasking::Runtime::getInstance().getNumberOfThreads());
-  const int   rootsWanted     = 4 * numberOfThreads;
+  const auto& tree                  = *_tree;
+  const int   rank                  = tarch::mpi::Rank::getInstance().getRank();
+  const int   numberOfThreads       = std::max(1, tarch::tasking::Runtime::getInstance().getNumberOfThreads());
+  const int   requiredNumberOfRoots = 4 * numberOfThreads;
 
   std::vector<Root> roots{{peano4::topology::Tree::RootCell, peano4::sfc::ActiveCurve::RootState}};
   bool              anyRefinedRoot = tree.isRefined(peano4::topology::Tree::RootCell);
-  while (anyRefinedRoot and static_cast<int>(roots.size()) < rootsWanted) {
+  while (anyRefinedRoot and static_cast<int>(roots.size()) < requiredNumberOfRoots) {
     std::vector<Root> expanded;
     expanded.reserve(roots.size() * peano4::ChildrenPerCell);
     anyRefinedRoot = false;
@@ -884,16 +800,12 @@ peano4::Spacetree::collectCells(std::vector<CellRecord>& records) const {
   }
 }
 
-/**
- * Assigns every cell a slot. With preserveSlots, a cell the lookup tables list keeps its slot. Every
- * other cell takes a free slot while one remains and the next slot beyond the range otherwise.
- */
 void
 peano4::Spacetree::assignSlots(std::vector<CellRecord>& records, const bool preserveSlots) {
   const auto& tree = *_tree;
   for (auto& record : records) {
     const auto& cell = tree.getCell(record.treeCell);
-    record.slot      = preserveSlots ? getCellAt(cell.level, cell.latticeIndex) : -1;
+    record.slot      = preserveSlots ? getCellAt(cell.level, cell.lattice) : -1;
   }
   for (auto& record : records) {
     if (record.slot >= 0) {
@@ -910,52 +822,48 @@ peano4::Spacetree::assignSlots(std::vector<CellRecord>& records, const bool pres
   _arrays.cellLevel.assign(static_cast<std::size_t>(_arrays.numberOfSlots), -1);
   _arrays.cellLattice.assign(static_cast<std::size_t>(_arrays.numberOfSlots) * DIMENSIONS, 0);
   _arrays.facesOfCell.assign(static_cast<std::size_t>(_arrays.numberOfSlots) * peano4::FacesPerCell, -1);
-  _arrays.minimumLevel = std::numeric_limits<int>::max();
-  _arrays.maximumLevel = 0;
+  _arrays.minLevel = std::numeric_limits<int>::max();
+  _arrays.maxLevel = 0;
   for (const auto& record : records) {
     const auto& cell                                         = tree.getCell(record.treeCell);
     _arrays.cellLevel[static_cast<std::size_t>(record.slot)] = cell.level;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      _arrays.cellLattice[static_cast<std::size_t>(record.slot) * DIMENSIONS + axis] = cell.latticeIndex(axis);
+      _arrays.cellLattice[static_cast<std::size_t>(record.slot) * DIMENSIONS + axis] = cell.lattice(axis);
     }
-    _arrays.minimumLevel = std::min(_arrays.minimumLevel, cell.level);
-    _arrays.maximumLevel = std::max(_arrays.maximumLevel, cell.level);
+    _arrays.minLevel = std::min(_arrays.minLevel, cell.level);
+    _arrays.maxLevel = std::max(_arrays.maxLevel, cell.level);
   }
   if (records.empty()) {
-    _arrays.minimumLevel = 0;
+    _arrays.minLevel = 0;
   }
 
-  _arrays.widthOfLevel.assign((static_cast<std::size_t>(_arrays.maximumLevel) + 1) * DIMENSIONS, 0.0);
-  for (int level = 0; level <= _arrays.maximumLevel; level++) {
+  _arrays.cellSizeOfLevel.assign((static_cast<std::size_t>(_arrays.maxLevel) + 1) * DIMENSIONS, 0.0);
+  for (int level = 0; level <= _arrays.maxLevel; level++) {
     const auto cellsPerAxis = static_cast<double>(peano4::topology::getCellsPerAxis(level));
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      _arrays.widthOfLevel[static_cast<std::size_t>(level) * DIMENSIONS + axis] = _domainWidth(axis) / cellsPerAxis;
+      _arrays.cellSizeOfLevel[static_cast<std::size_t>(level) * DIMENSIONS + axis] = _domainSize(axis) / cellsPerAxis;
     }
   }
 
   if (not preserveSlots) {
-    std::vector<std::size_t> cellsPerLevel(static_cast<std::size_t>(_arrays.maximumLevel) + 1, 0);
+    std::vector<std::size_t> cellsPerLevel(static_cast<std::size_t>(_arrays.maxLevel) + 1, 0);
     for (const auto& record : records) {
       cellsPerLevel[static_cast<std::size_t>(_arrays.cellLevel[static_cast<std::size_t>(record.slot)])]++;
     }
-    _arrays.cellSlotOfLattice.assign(static_cast<std::size_t>(_arrays.maximumLevel) + 1, {});
+    _arrays.cellSlotOfLattice.assign(static_cast<std::size_t>(_arrays.maxLevel) + 1, {});
     for (std::size_t level = 0; level < _arrays.cellSlotOfLattice.size(); level++) {
       _arrays.cellSlotOfLattice[level].reserve(cellsPerLevel[level]);
     }
     for (const auto& record : records) {
       const auto& cell = tree.getCell(record.treeCell);
       _arrays.cellSlotOfLattice[static_cast<std::size_t>(cell.level)].insert(
-        getLatticeKey(cell.level, cell.latticeIndex),
+        getLatticeKey(cell.level, cell.lattice),
         record.slot
       );
     }
   }
 }
 
-/**
- * Registers the face faceNumber of a tree cell once and returns its index. A second registration of
- * the face passes the same kind.
- */
 int
 peano4::Spacetree::registerFace(const int treeCell, const int faceNumber, const peano4::FaceKind kind) {
   const auto& cell     = _tree->getCell(treeCell);
@@ -969,7 +877,7 @@ peano4::Spacetree::registerFace(const int treeCell, const int faceNumber, const 
   face                                                       = _arrays.numberOfFaces++;
   _arrays.faceOfTreeFace[static_cast<std::size_t>(treeFace)] = face;
   const int normal                                           = faceNumber % DIMENSIONS;
-  auto      lattice                                          = cell.latticeIndex;
+  auto      lattice                                          = cell.lattice;
   if (faceNumber >= DIMENSIONS) {
     lattice(normal) += 1;
     if (_periodicBoundaries[normal] and lattice(normal) == _tree->getCellsPerAxisOfLevel(cell.level)) {
@@ -988,10 +896,6 @@ peano4::Spacetree::registerFace(const int treeCell, const int faceNumber, const 
   return face;
 }
 
-/**
- * Registers the level jump at the face faceNumber of a refined cell once and returns its index. The
- * fine faces are the faces of its children on that side in the order of the tangential axes.
- */
 int
 peano4::Spacetree::registerLevelJump(const int refinedTreeCell, const int faceNumber, const int coarseFace) {
   if (_arrays.levelJumpOfCoarseFace[static_cast<std::size_t>(coarseFace)] >= 0) {
@@ -1032,11 +936,6 @@ peano4::Spacetree::addExchangedFace(const int rank, const int face, const int si
   _arrays.neighbourFaces.push_back({rank, {{face, side}}});
 }
 
-/**
- * Derives every face of the local cells with its kind and registers one level jump per level
- * between a hanging face and its coarse face. A face that this rank and a neighbour rank both store
- * enters the exchange list with the side this rank owns.
- */
 void
 peano4::Spacetree::deriveFaces(const std::vector<CellRecord>& records) {
   const auto& tree = *_tree;
@@ -1060,7 +959,7 @@ peano4::Spacetree::deriveFaces(const std::vector<CellRecord>& records) {
       const bool upper        = faceNumber >= DIMENSIONS;
       const int  ownSide      = getSideOfCellOnFace(faceNumber);
       const int  cellsPerAxis = tree.getCellsPerAxisOfLevel(cell.level);
-      auto       neighbour    = cell.latticeIndex;
+      auto       neighbour    = cell.lattice;
       neighbour(normal) += upper ? 1 : -1;
       const bool outside = neighbour(normal) < 0 or neighbour(normal) >= cellsPerAxis;
       if (outside and not _periodicBoundaries[normal]) {
@@ -1104,7 +1003,7 @@ peano4::Spacetree::deriveFaces(const std::vector<CellRecord>& records) {
       _arrays.cellsOfFace[static_cast<std::size_t>(face) * 2 + ownSide]                       = slot;
 
       int  currentCell    = record.treeCell;
-      auto currentLattice = cell.latticeIndex;
+      auto currentLattice = cell.lattice;
       int  currentLevel   = cell.level;
       while (true) {
         const int parentCell = tree.getCell(currentCell).parent;
@@ -1148,11 +1047,6 @@ peano4::Spacetree::deriveFaces(const std::vector<CellRecord>& records) {
   }
 }
 
-/**
- * Sorts the lists by adjacency and then by level or kind and the exchanged faces of a neighbour by
- * level, normal and lattice position. Every group a caller loops over is therefore one span. A fine
- * face of a remote coarse face and a cell with a remote face are remote.
- */
 void
 peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
   const auto latticeKeyOfFace = [this](const int face) {
@@ -1185,6 +1079,7 @@ peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
   _arrays.exchangedFaces.clear();
   _arrays.faceAdjacency.assign(static_cast<std::size_t>(_arrays.numberOfFaces), peano4::Adjacency::Local);
   for (auto& neighbour : _arrays.neighbourFaces) {
+    // Sorts by level, normal and position, because both ranks have to list their common faces in the same order.
     std::sort(neighbour.faces.begin(), neighbour.faces.end(), facePrecedes);
     _arrays.neighbours.push_back(
       {neighbour.rank, static_cast<int>(_arrays.exchangedFaces.size()), static_cast<int>(neighbour.faces.size())}
@@ -1209,7 +1104,7 @@ peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
   }
 
   const auto adjacencyOfFace = [this](const int face) { return _arrays.faceAdjacency[static_cast<std::size_t>(face)]; };
-  const auto levelsPerAdjacency = static_cast<std::size_t>(_arrays.maximumLevel) + 2;
+  const auto levelsPerAdjacency = static_cast<std::size_t>(_arrays.maxLevel) + 2;
 
   _arrays.faceRanges.assign(static_cast<std::size_t>(2 * (peano4::NumberOfFaceKinds + 1)), 0);
   for (int face = 0; face < _arrays.numberOfFaces; face++) {
@@ -1217,7 +1112,7 @@ peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
       _cellConnectivity.getRangeIndexOfKind(adjacencyOfFace(face), _arrays.faceKind[static_cast<std::size_t>(face)])
     )]++;
   }
-  turnCountsIntoOffsets(_arrays.faceRanges);
+  turnNumbersIntoOffsets(_arrays.faceRanges);
   _arrays.faces.assign(static_cast<std::size_t>(_arrays.numberOfFaces), -1);
   {
     std::vector<int> next = _arrays.faceRanges;
@@ -1235,7 +1130,7 @@ peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
       [static_cast<std::size_t>(adjacencyOfFace(levelJump.coarseFace)) * levelsPerAdjacency
        + static_cast<std::size_t>(levelJump.level)]++;
   }
-  turnCountsIntoOffsets(_arrays.levelJumpRanges);
+  turnNumbersIntoOffsets(_arrays.levelJumpRanges);
   {
     std::vector<peano4::LevelJump> ordered(_arrays.levelJumps.size());
     std::vector<int>               next = _arrays.levelJumpRanges;
@@ -1264,7 +1159,7 @@ peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
   for (const auto& record : records) {
     _arrays.cellRanges[cellRangeOf(record.slot)]++;
   }
-  turnCountsIntoOffsets(_arrays.cellRanges);
+  turnNumbersIntoOffsets(_arrays.cellRanges);
   _arrays.cells.assign(records.size(), -1);
   {
     std::vector<int> next = _arrays.cellRanges;
@@ -1274,13 +1169,8 @@ peano4::Spacetree::orderLists(const std::vector<CellRecord>& records) {
   }
 }
 
-/**
- * Numbers the cells along the space-filling curve over all ranks. Every rank calls this function.
- * The ranks own consecutive sections of the curve in rank order and the cells of the lower ranks
- * precede the cells of this rank.
- */
 void
-peano4::Spacetree::numberCellsAlongCurve(const std::vector<CellRecord>& records) {
+peano4::Spacetree::enumerateCellsAlongCurve(const std::vector<CellRecord>& records) {
   const int numberOfLocalCells        = static_cast<int>(records.size());
   int       numberOfCellsUpToThisRank = numberOfLocalCells;
   tarch::mpi::scan(
@@ -1300,11 +1190,6 @@ peano4::Spacetree::numberCellsAlongCurve(const std::vector<CellRecord>& records)
   }
 }
 
-/**
- * Points the cell connectivity to the host arrays. With a GPU backend, it also copies every array a
- * kernel reads to the device and points the device twin to the copies. The range arrays, the
- * neighbours and the curve indices stay in host memory.
- */
 void
 peano4::Spacetree::assembleCellConnectivities() {
   const auto fill = [this](peano4::CellConnectivity& cellConnectivity) {
@@ -1313,8 +1198,8 @@ peano4::Spacetree::assembleCellConnectivities() {
     cellConnectivity._numberOfCells      = static_cast<int>(_arrays.cells.size());
     cellConnectivity._numberOfLevelJumps = static_cast<int>(_arrays.levelJumps.size());
     cellConnectivity._numberOfNeighbours = static_cast<int>(_arrays.neighbours.size());
-    cellConnectivity._minimumLevel       = _arrays.minimumLevel;
-    cellConnectivity._maximumLevel       = _arrays.maximumLevel;
+    cellConnectivity._minLevel           = _arrays.minLevel;
+    cellConnectivity._maxLevel           = _arrays.maxLevel;
     cellConnectivity._cellRanges         = _arrays.cellRanges.data();
     cellConnectivity._faceRanges         = _arrays.faceRanges.data();
     cellConnectivity._levelJumpRanges    = _arrays.levelJumpRanges.data();
@@ -1323,24 +1208,24 @@ peano4::Spacetree::assembleCellConnectivities() {
     cellConnectivity._cellCurveIndex     = _arrays.cellCurveIndex.data();
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       cellConnectivity._domainOffset[axis] = _domainOffset(axis);
-      cellConnectivity._domainCentre[axis] = _domainOffset(axis) + 0.5 * _domainWidth(axis);
+      cellConnectivity._domainCentre[axis] = _domainOffset(axis) + 0.5 * _domainSize(axis);
     }
     cellConnectivity._deviceTwin = nullptr;
   };
 
   fill(_cellConnectivity);
-  _cellConnectivity._cells        = _arrays.cells.data();
-  _cellConnectivity._cellLevel    = _arrays.cellLevel.data();
-  _cellConnectivity._cellLattice  = _arrays.cellLattice.data();
-  _cellConnectivity._facesOfCell  = _arrays.facesOfCell.data();
-  _cellConnectivity._faces        = _arrays.faces.data();
-  _cellConnectivity._faceLevel    = _arrays.faceLevel.data();
-  _cellConnectivity._faceNormal   = _arrays.faceNormal.data();
-  _cellConnectivity._faceLattice  = _arrays.faceLattice.data();
-  _cellConnectivity._cellsOfFace  = _arrays.cellsOfFace.data();
-  _cellConnectivity._faceKind     = _arrays.faceKind.data();
-  _cellConnectivity._levelJumps   = _arrays.levelJumps.data();
-  _cellConnectivity._widthOfLevel = _arrays.widthOfLevel.data();
+  _cellConnectivity._cells           = _arrays.cells.data();
+  _cellConnectivity._cellLevel       = _arrays.cellLevel.data();
+  _cellConnectivity._cellLattice     = _arrays.cellLattice.data();
+  _cellConnectivity._facesOfCell     = _arrays.facesOfCell.data();
+  _cellConnectivity._faces           = _arrays.faces.data();
+  _cellConnectivity._faceLevel       = _arrays.faceLevel.data();
+  _cellConnectivity._faceNormal      = _arrays.faceNormal.data();
+  _cellConnectivity._faceLattice     = _arrays.faceLattice.data();
+  _cellConnectivity._cellsOfFace     = _arrays.cellsOfFace.data();
+  _cellConnectivity._faceKind        = _arrays.faceKind.data();
+  _cellConnectivity._levelJumps      = _arrays.levelJumps.data();
+  _cellConnectivity._cellSizeOfLevel = _arrays.cellSizeOfLevel.data();
 
 #if defined(PEANO_WITH_GPU_BACKEND)
   _deviceArrays.cells.setValues(_arrays.cells);
@@ -1354,21 +1239,21 @@ peano4::Spacetree::assembleCellConnectivities() {
   _deviceArrays.cellsOfFace.setValues(_arrays.cellsOfFace);
   _deviceArrays.faceKind.setValues(_arrays.faceKind);
   _deviceArrays.levelJumps.setValues(_arrays.levelJumps);
-  _deviceArrays.widthOfLevel.setValues(_arrays.widthOfLevel);
+  _deviceArrays.cellSizeOfLevel.setValues(_arrays.cellSizeOfLevel);
 
   fill(_cellConnectivityOnDevice);
-  _cellConnectivityOnDevice._cells        = _deviceArrays.cells.getData();
-  _cellConnectivityOnDevice._cellLevel    = _deviceArrays.cellLevel.getData();
-  _cellConnectivityOnDevice._cellLattice  = _deviceArrays.cellLattice.getData();
-  _cellConnectivityOnDevice._facesOfCell  = _deviceArrays.facesOfCell.getData();
-  _cellConnectivityOnDevice._faces        = _deviceArrays.faces.getData();
-  _cellConnectivityOnDevice._faceLevel    = _deviceArrays.faceLevel.getData();
-  _cellConnectivityOnDevice._faceNormal   = _deviceArrays.faceNormal.getData();
-  _cellConnectivityOnDevice._faceLattice  = _deviceArrays.faceLattice.getData();
-  _cellConnectivityOnDevice._cellsOfFace  = _deviceArrays.cellsOfFace.getData();
-  _cellConnectivityOnDevice._faceKind     = _deviceArrays.faceKind.getData();
-  _cellConnectivityOnDevice._levelJumps   = _deviceArrays.levelJumps.getData();
-  _cellConnectivityOnDevice._widthOfLevel = _deviceArrays.widthOfLevel.getData();
-  _cellConnectivity._deviceTwin           = &_cellConnectivityOnDevice;
+  _cellConnectivityOnDevice._cells           = _deviceArrays.cells.getData();
+  _cellConnectivityOnDevice._cellLevel       = _deviceArrays.cellLevel.getData();
+  _cellConnectivityOnDevice._cellLattice     = _deviceArrays.cellLattice.getData();
+  _cellConnectivityOnDevice._facesOfCell     = _deviceArrays.facesOfCell.getData();
+  _cellConnectivityOnDevice._faces           = _deviceArrays.faces.getData();
+  _cellConnectivityOnDevice._faceLevel       = _deviceArrays.faceLevel.getData();
+  _cellConnectivityOnDevice._faceNormal      = _deviceArrays.faceNormal.getData();
+  _cellConnectivityOnDevice._faceLattice     = _deviceArrays.faceLattice.getData();
+  _cellConnectivityOnDevice._cellsOfFace     = _deviceArrays.cellsOfFace.getData();
+  _cellConnectivityOnDevice._faceKind        = _deviceArrays.faceKind.getData();
+  _cellConnectivityOnDevice._levelJumps      = _deviceArrays.levelJumps.getData();
+  _cellConnectivityOnDevice._cellSizeOfLevel = _deviceArrays.cellSizeOfLevel.getData();
+  _cellConnectivity._deviceTwin              = &_cellConnectivityOnDevice;
 #endif
 }

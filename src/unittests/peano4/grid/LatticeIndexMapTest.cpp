@@ -5,10 +5,6 @@
 #include "tarch/testing/UnitTest.h"
 
 namespace {
-  /**
-   * Packs a lattice position like Tree::serialiseLatticeKey(). Neighbouring positions differ in their
-   * low bits only.
-   */
   std::int64_t getLatticeKey(const int firstAxisPosition, const int secondAxisPosition) {
     constexpr int BitsPerAxis = 21;
     return static_cast<std::int64_t>(firstAxisPosition)
@@ -21,7 +17,7 @@ UNIT_TEST("An empty map contains zero entries, also after a reservation") {
     peano4::grid::LatticeIndexMap map;
     const std::int64_t            key = getLatticeKey(17, 4);
 
-    THEN("The map stores zero entries and returns NoEntry for the key zero and the lattice key") {
+    THEN("The map stores zero entries and does not find the key zero or the lattice key") {
       VALIDATE_EQUALS(map.getSize(), 0);
       VALIDATE_EQUALS(map.find(0), peano4::grid::LatticeIndexMap::NoEntry);
       VALIDATE_EQUALS(map.find(key), peano4::grid::LatticeIndexMap::NoEntry);
@@ -69,16 +65,16 @@ UNIT_TEST("An insert reports whether it stored its value and a second insert of 
 
 UNIT_TEST("A map finds exactly the stored keys with their values") {
   GIVEN("A map reserved for the 40 by 40 positions of two axes") {
-    constexpr int NumberOfPositionsPerAxis = 40;
+    constexpr int PositionsPerAxis = 40;
 
     peano4::grid::LatticeIndexMap map;
-    map.reserve(NumberOfPositionsPerAxis * NumberOfPositionsPerAxis);
+    map.reserve(PositionsPerAxis * PositionsPerAxis);
 
     WHEN("The test inserts the keys of all positions with ascending values") {
       std::vector<std::pair<int, bool>> insertResults;
       int                               value = 0;
-      for (int firstAxisPosition = 0; firstAxisPosition < NumberOfPositionsPerAxis; firstAxisPosition++) {
-        for (int secondAxisPosition = 0; secondAxisPosition < NumberOfPositionsPerAxis; secondAxisPosition++) {
+      for (int firstAxisPosition = 0; firstAxisPosition < PositionsPerAxis; firstAxisPosition++) {
+        for (int secondAxisPosition = 0; secondAxisPosition < PositionsPerAxis; secondAxisPosition++) {
           insertResults.push_back(map.insert(getLatticeKey(firstAxisPosition, secondAxisPosition), value));
           value++;
         }
@@ -90,19 +86,19 @@ UNIT_TEST("A map finds exactly the stored keys with their values") {
           VALIDATE_EQUALS(storedValue, static_cast<int>(insertNumber));
           VALIDATE(isNew);
         }
-        VALIDATE_EQUALS(static_cast<int>(map.getSize()), NumberOfPositionsPerAxis * NumberOfPositionsPerAxis);
+        VALIDATE_EQUALS(static_cast<int>(map.getSize()), PositionsPerAxis * PositionsPerAxis);
       }
 
       THEN("The map finds every key with its value and not the keys one position beyond either axis") {
         int expectedValue = 0;
-        for (int firstAxisPosition = 0; firstAxisPosition < NumberOfPositionsPerAxis; firstAxisPosition++) {
-          for (int secondAxisPosition = 0; secondAxisPosition < NumberOfPositionsPerAxis; secondAxisPosition++) {
+        for (int firstAxisPosition = 0; firstAxisPosition < PositionsPerAxis; firstAxisPosition++) {
+          for (int secondAxisPosition = 0; secondAxisPosition < PositionsPerAxis; secondAxisPosition++) {
             VALIDATE_EQUALS(map.find(getLatticeKey(firstAxisPosition, secondAxisPosition)), expectedValue);
             expectedValue++;
           }
         }
-        VALIDATE_EQUALS(map.find(getLatticeKey(NumberOfPositionsPerAxis, 0)), peano4::grid::LatticeIndexMap::NoEntry);
-        VALIDATE_EQUALS(map.find(getLatticeKey(0, NumberOfPositionsPerAxis)), peano4::grid::LatticeIndexMap::NoEntry);
+        VALIDATE_EQUALS(map.find(getLatticeKey(PositionsPerAxis, 0)), peano4::grid::LatticeIndexMap::NoEntry);
+        VALIDATE_EQUALS(map.find(getLatticeKey(0, PositionsPerAxis)), peano4::grid::LatticeIndexMap::NoEntry);
       }
     }
   }
@@ -195,15 +191,15 @@ UNIT_TEST("A visit of the entries of a map reaches every entry once with its key
       });
 
       THEN("Every visit passes a stored key with its value and every value receives one visit") {
-        std::vector<int> numberOfVisitsPerValue(NumberOfKeys, 0);
+        std::vector<int> numberOfVisitsOfValue(NumberOfKeys, 0);
         for (const auto& [key, value] : visitedEntries) {
           VALIDATE_EQUALS(key, getLatticeKey(value, 3));
           VALIDATE(value >= 0 and value < NumberOfKeys);
-          numberOfVisitsPerValue[value]++;
+          numberOfVisitsOfValue[value]++;
         }
         VALIDATE_EQUALS(static_cast<int>(visitedEntries.size()), NumberOfKeys);
         for (int position = 0; position < NumberOfKeys; position++) {
-          VALIDATE_EQUALS(numberOfVisitsPerValue[position], 1);
+          VALIDATE_EQUALS(numberOfVisitsOfValue[position], 1);
         }
       }
     }
@@ -452,7 +448,7 @@ UNIT_TEST("An erased slot takes an entry again and the growth that drops the tom
   }
 }
 
-UNIT_TEST("An empty map counts zero bytes and a reserved map its key and value arrays before and after clear()") {
+UNIT_TEST("An empty map counts zero bytes and a reserved map its key and value arrays before and after a clear") {
   GIVEN("An empty map and the capacity 16 that a reservation of five entries takes") {
     constexpr std::size_t Capacity = 16;
 

@@ -6,10 +6,10 @@
 TARGET_DECLARE
 template <typename Transfer>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-peano4::communication::PrepareProlongations<Transfer>::operator()(const int workItem) const {
+peano4::communication::PrepareInterpolations<Transfer>::operator()(const int workItem) const {
   const int entry = workItem / Transfer::PreparationItemsPerChunk;
   transfer.prepareInterpolation(
-    prolongations[entry].parentSlot,
+    interpolations[entry].parentSlot,
     prepared + static_cast<std::ptrdiff_t>(entry) * Transfer::PreparedValuesPerChunk,
     workItem % Transfer::PreparationItemsPerChunk
   );
@@ -42,13 +42,13 @@ peano4::communication::PrepareSentCells<Transfer>::operator()(const int workItem
 
 template <typename T, typename Transfer>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-peano4::communication::ProlongChunks<T, Transfer>::operator()(const int workItem) const {
-  const int                   entry        = workItem / Transfer::WorkItemsPerChunk;
-  const peano4::Prolongation& prolongation = prolongations[entry];
+peano4::communication::InterpolateChunks<T, Transfer>::operator()(const int workItem) const {
+  const int                    entry         = workItem / Transfer::WorkItemsPerChunk;
+  const peano4::Interpolation& interpolation = interpolations[entry];
   transfer.interpolateFromParent(
-    prolongation.parentSlot,
-    pool.getChunk(prolongation.childSlot),
-    prolongation.childPosition,
+    interpolation.parentSlot,
+    pool.getChunk(interpolation.childSlot),
+    interpolation.childPosition,
     workItem % Transfer::WorkItemsPerChunk,
     prepared + static_cast<std::ptrdiff_t>(entry) * Transfer::PreparedValuesPerChunk
   );
@@ -87,8 +87,8 @@ peano4::communication::GatherChunks<T, Transfer>::operator()(const int workItem)
 template <typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 peano4::communication::ScatterChunks<T>::operator()(const int index) const {
-  const int entry                      = index / chunkSize;
-  const int element                    = index - entry * chunkSize;
-  pool.getChunk(slots[entry])[element] = received[index];
+  const int entry                         = index / chunkSize;
+  const int valueIndex                    = index - entry * chunkSize;
+  pool.getChunk(slots[entry])[valueIndex] = received[index];
 }
 TARGET_DECLARE_END

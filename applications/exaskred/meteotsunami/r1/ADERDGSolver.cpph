@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Forcing.h"
 #include "applications/exaskred/Limiting.h"
@@ -19,13 +20,13 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
     {{"bathymetry", std::string(parameters.bathymetryFile)}}
   );
 
-  // The raster covers the channel only. The mesh covers the enclosing square. The clamped position
-  // continues the depth up to the mesh boundary.
+  // Clamps the position to the raster of the channel, so the depth continues up to the boundary of the enclosing
+  // square.
   const auto& offset = parameters.bathymetryOffset;
   const auto& size   = parameters.bathymetrySize;
   Coordinates rasterPosition;
-  for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-    rasterPosition(dimension) = std::clamp(x(dimension), offset(dimension), offset(dimension) + size(dimension));
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    rasterPosition(axis) = std::clamp(x(axis), offset(axis), offset(axis) + size(axis));
   }
   const double bathymetry = bathymetrySampler.sampleBilinear("bathymetry", rasterPosition);
 
@@ -45,8 +46,8 @@ applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
   Qoutside = Qinside;
-  // The channel walls close the domain across its width. The domain stays open along the direction
-  // the disturbance travels. Only the transverse momentum reflects.
+  // Reflects only the transverse momentum, because the channel walls close the domain across its width and the
+  // disturbance travels along the open first axis.
   if (normal != 0) {
     Qoutside.hu(1) = -Qinside.hu(1);
   }
@@ -74,7 +75,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
   Flux&                    F,
   const RuntimeParameters& parameters
 ) {
-  applications::exahype2::exaskred::shallowwater::flux(Q, x, h, t, dt, normal, parameters.minimumWaterHeight, F);
+  applications::exahype2::exaskred::shallowwater::flux(Q, x, h, t, dt, normal, parameters.minWaterHeight, F);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
@@ -94,8 +95,8 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     t,
     dt,
     normal,
-    g,
-    parameters.minimumWaterHeight
+    Gravity,
+    parameters.minWaterHeight
   );
 }
 
@@ -119,15 +120,12 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     t,
     dt,
     normal,
-    g,
-    parameters.minimumWaterHeight,
+    Gravity,
+    parameters.minWaterHeight,
     BTimesDeltaQ
   );
 }
 
-/**
- * Writes the rotation, the bed drag and the atmospheric pressure gradient into S.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   const State&                        Q,
@@ -138,9 +136,9 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
   Source&                             S,
   const RuntimeParameters&            parameters
 ) {
-  S                               = {};
-  const double minimumWaterHeight = parameters.minimumWaterHeight;
-  if (not std::isfinite(Q.h) or Q.h <= minimumWaterHeight) {
+  S                           = {};
+  const double minWaterHeight = parameters.minWaterHeight;
+  if (not std::isfinite(Q.h) or Q.h <= minWaterHeight) {
     return;
   }
 
@@ -149,14 +147,13 @@ applications::exahype2::exaskred::ADERDGSolver::sourceTerm(
     Q.h,
     Q.hu(0),
     Q.hu(1),
-    g,
+    Gravity,
     parameters.manningCoefficient,
-    minimumWaterHeight
+    minWaterHeight
   );
 
-  // The pressure disturbance is a sine of one period with a two-step damping. It moves along the
-  // first axis at a fixed speed. The step envelope is constant between its two levels. It adds
-  // nothing to the gradient away from the point where it jumps.
+  // Leaves the derivative of the step envelope out of the gradient, because the envelope is constant between its two
+  // levels.
   const double amplitude = parameters.pressureAmplitude;
   const double speed     = parameters.pressureSpeed;
   const double period    = parameters.pressurePeriod;
@@ -197,18 +194,13 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     t,
     dt,
     normal,
-    g,
-    parameters.minimumWaterHeight,
+    Gravity,
+    parameters.minWaterHeight,
     FL,
     FR
   );
 }
 
-/**
- * Returns false where the water is too shallow for the polynomial. A film below the dry threshold
- * keeps a finite momentum whose velocity grows until the admissible time step underflows. A cell
- * over ground shallower than the coastal depth switches to the subcell scheme before it dries.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const States                        Q,
@@ -216,13 +208,15 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   [[maybe_unused]] const Coordinates& h,
   const RuntimeParameters&            parameters
 ) {
-  const double minimumWaterHeight = parameters.minimumWaterHeight;
+  const double minWaterHeight = parameters.minWaterHeight;
   if (Q.size() == 1) {
-    return applications::exahype2::exaskred::limiting::isAdmissibleState(Q[0], minimumWaterHeight);
+    return applications::exahype2::exaskred::limiting::isAdmissibleState(Q[0], minWaterHeight);
   }
 
   const auto statistics = applications::exahype2::exaskred::limiting::collectCellStatistics(Q);
-  return statistics.finite and statistics.minHeight > minimumWaterHeight
+  // Rejects shallow cells before they dry, because the velocity of a thin film would grow until the time step
+  // underflows.
+  return statistics.finite and statistics.minHeight > minWaterHeight
     and statistics.maxBathymetry <= -parameters.coastalDepth;
 }
 
@@ -232,7 +226,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   const State&                              Q,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  static_assert(NumberOfObservables == 4, "The R1 scenario expects number_of_dmp_observables = 4");
+  static_assert(NumberOfObservables == 4, "Expected 'number_of_dmp_observables = 4' for the R1 scenario");
   observables(0) = Q.h;
   observables(1) = Q.hu(0);
   observables(2) = Q.hu(1);
@@ -254,28 +248,28 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   FaceFluxes&                 FR,
   const RuntimeParameters&    parameters
 ) {
-  const double minimumWaterHeight = parameters.minimumWaterHeight;
-  const auto   waterEigenvalue    = [minimumWaterHeight](
-                                      const State&       Q,
-                                      const Coordinates& facePosition,
-                                      const Coordinates& faceSize,
-                                      const double       time,
-                                      const double       timeStepSize,
-                                      const int          direction
-                                    ) {
+  const double minWaterHeight  = parameters.minWaterHeight;
+  const auto   waterEigenvalue = [minWaterHeight](
+                                   const State&       Q,
+                                   const Coordinates& faceCentre,
+                                   const Coordinates& cellSize,
+                                   const double       timeStamp,
+                                   const double       timeStepSize,
+                                   const int          normal
+                                 ) {
     return applications::exahype2::exaskred::shallowwater::maxEigenvalue(
       Q,
-      facePosition,
-      faceSize,
-      time,
+      faceCentre,
+      cellSize,
+      timeStamp,
       timeStepSize,
-      direction,
-      g,
-      minimumWaterHeight
+      normal,
+      Gravity,
+      minWaterHeight
     );
   };
   const auto interfaceGravity = []([[maybe_unused]] const State& QLeft, [[maybe_unused]] const State& QRight) {
-    return g;
+    return Gravity;
   };
 
   return applications::exahype2::exaskred::riemann::wellBalancedRusanov<&State::b>(

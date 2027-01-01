@@ -3,7 +3,7 @@
 #include "MemoryLocation.h"
 
 std::string
-tarch::toString(tarch::MemoryLocation value) {
+tarch::toString(const tarch::MemoryLocation value) {
   switch (value) {
   case tarch::MemoryLocation::Heap:
     return "Heap";

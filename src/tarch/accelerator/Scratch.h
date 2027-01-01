@@ -8,8 +8,8 @@
 #include <omp.h>
 
 namespace tarch::accelerator {
-  int getNumberOfScratchChunks(int workItems);
-  int getNumberOfPersistentTeams(int workItems, int teamThreads);
+  int getNumberOfScratchChunks(int numberOfWorkItems);
+  int getNumberOfPersistentTeams(int numberOfWorkItems, int threadsPerTeam);
   INLINE_METHOD GPU_CALLABLE_METHOD int getScratchChunk(int workItem);
 } // namespace tarch::accelerator
 

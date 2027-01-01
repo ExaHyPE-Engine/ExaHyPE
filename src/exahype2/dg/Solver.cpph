@@ -15,10 +15,6 @@
 #include "tarch/database/SnapshotDatabase.h"
 #include "tarch/la/Vector.h"
 
-/**
- * timeStepFactor is the CFL relaxation of an adaptive rule or the normalised time step size of
- * a fixed rule.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::Solver(
   const double                                     timeStepFactor,
@@ -48,10 +44,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::requestRefine
   );
 }
 
-/**
- * Allocates the operator tables, the pools and the exchanges. Every rank calls this at the same
- * time. The exchanges of every solver then take the same MPI tags.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -71,17 +63,17 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::allocate(
     Quadrature<StoragePrecision>::initialise();
     DGMatrices<StoragePrecision>::initialise();
   }
-  _nodePositionsOnHost.resize(NodesPerAxis);
-  _nodeWeightsOnHost.resize(NodesPerAxis);
+  _quadraturePointsOnHost.resize(NodesPerAxis);
+  _quadratureWeightsOnHost.resize(NodesPerAxis);
   tarch::copyFrom(
-    Quadrature<double>::QuadraturePoints1D,
-    _nodePositionsOnHost.data(),
+    Quadrature<double>::QuadraturePoints,
+    _quadraturePointsOnHost.data(),
     NodesPerAxis,
     tarch::MemoryLocation::Device
   );
   tarch::copyFrom(
-    Quadrature<double>::QuadratureWeights1D,
-    _nodeWeightsOnHost.data(),
+    Quadrature<double>::QuadratureWeights,
+    _quadratureWeightsOnHost.data(),
     NodesPerAxis,
     tarch::MemoryLocation::Device
   );
@@ -93,12 +85,9 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::allocate(
   _fluxExchange.rebuild(cellConnectivity);
   _restrictedFluxExchange.rebuild(cellConnectivity);
   rebuildOwnership(cellConnectivity, parameters);
-  measureMeshWidths(cellConnectivity);
+  measureMeshSizes(cellConnectivity);
 }
 
-/**
- * Writes the initial condition of Derived on the host into every cell and votes on the refinement.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -107,33 +96,28 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::initialise(
   exahype2::RefinementRequests&   requests,
   const RuntimeParameters&        parameters
 ) {
-  CellPool   copyOnHost{ValuesPerCell, tarch::MemoryLocation::Heap};
+  CellPool   copyOnHost{StateValuesPerCell, tarch::MemoryLocation::Heap};
   CellPool&  solution = _solution.download(copyOnHost);
   const auto cells    = cellConnectivity.getCells();
   tarch::accelerator::parallelForOnHost(tarch::accelerator::Range(cells.size), [&](const int entry) {
     const int slot = cells[entry];
     exahype2::dg::initialiseNodes<Derived>(
       cellConnectivity.getCellCentre(slot),
-      cellConnectivity.getCellWidth(slot),
-      _nodePositionsOnHost.data(),
-      _nodeWeightsOnHost.data(),
+      cellConnectivity.getCellSize(slot),
+      _quadraturePointsOnHost.data(),
+      _quadratureWeightsOnHost.data(),
       solution.getChunk(slot),
       parameters
     );
   });
   _solution.upload(solution);
 
-  measureMeshWidths(cellConnectivity);
+  measureMeshSizes(cellConnectivity);
   measureError(cellConnectivity, parameters);
-  _meshChangedSinceLastTimeStep = false;
+  _gridChangedSinceLastTimeStep = false;
   voteOnRefinement(cellConnectivity, requests, parameters);
 }
 
-/**
- * Moves the solution into the slots of the new cell connectivity and measures the wave speeds of the
- * new grid. readValuesFromGlobalReduction() recomputes the time step size. The next time step fills
- * the face pools.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -150,8 +134,8 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
     regrid,
     exahype2::dg::CellTransfer<Derived, StoragePrecision>{
       std::as_const(_solution).getView(),
-      DGMatrices<double>::ProlongationMatrix1D,
-      DGMatrices<double>::WeightedRestrictionMatrix1D
+      DGMatrices<double>::InterpolationMatrix,
+      DGMatrices<double>::WeightedRestrictionMatrix
     }
   );
 
@@ -161,12 +145,12 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   _fluxExchange.rebuild(cellConnectivity);
   _restrictedFluxExchange.rebuild(cellConnectivity);
   rebuildOwnership(cellConnectivity, parameters);
-  measureMeshWidths(cellConnectivity);
-  _meshChangedSinceLastTimeStep = true;
+  measureMeshSizes(cellConnectivity);
+  _gridChangedSinceLastTimeStep = true;
   if constexpr (UsesAdaptiveTimeStepping) {
     if (
       _timeStepping.getTimeStepSizeOfNextStep() > 0.0
-      and _timeStepping.getTimeStamp() < _timeStepping.getLimits().terminalTime
+      and _timeStepping.getTimeStamp() < _timeStepping.getLimits().endTime
     ) {
       const auto                            cells = getCells(cellConnectivity);
       exahype2::dg::MaxEigenvalueStatistics statistics;
@@ -176,7 +160,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
           cellConnectivity.onDevice(),
           cells,
           std::as_const(_solution).getView(),
-          Quadrature<StoragePrecision>::QuadraturePoints1D,
+          Quadrature<StoragePrecision>::QuadraturePoints,
           _timeStepping.getTimeStamp(),
           parameters
         },
@@ -192,11 +176,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::regrid(
   for (const int slot : regrid.createdSlots) {
     ASSERTION(slot >= 0 and slot < cellConnectivity.getNumberOfSlots(), slot, cellConnectivity.getNumberOfSlots());
     if constexpr (exahype2::terms::HasCellPredicate<Derived>) {
-      if (not Derived::ownsCell(
-            cellConnectivity.getCellCentre(slot),
-            cellConnectivity.getCellWidth(slot),
-            parameters
-          )) {
+      if (not Derived::ownsCell(cellConnectivity.getCellCentre(slot), cellConnectivity.getCellSize(slot), parameters)) {
         continue;
       }
     }
@@ -226,16 +206,13 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plotVolumes(
     cellConnectivity,
     getCellsOnHost(cellConnectivity),
     downloadSolution(),
-    _nodePositionsOnHost.data(),
+    _quadraturePointsOnHost.data(),
     _timeStepping.getTimeStamp(),
     format,
     outputDirectory
   );
 }
 
-/**
- * Frees every buffer and operator table.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::release() {
@@ -256,8 +233,8 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::release() {
   _errorMeasurement.release();
   _solutionOnHost.release();
   _faceStatesOnHost.release();
-  _nodePositionsOnHost = std::vector<double>{};
-  _nodeWeightsOnHost   = std::vector<double>{};
+  _quadraturePointsOnHost  = std::vector<double>{};
+  _quadratureWeightsOnHost = std::vector<double>{};
 
   Quadrature<double>::deallocate();
   DGMatrices<double>::deallocate();
@@ -287,15 +264,11 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::openErrorMeas
 ) {
   static_assert(
     exahype2::terms::HasMeasuredUnknowns<Derived>,
-    "The error measurement of the solver expects an analytical solution and the unknowns to measure"
+    "Expected an analytical solution and a selection of measured unknowns for the error measurement"
   );
   _errorMeasurement.open(fileName, timeDeltaBetweenSnapshots);
 }
 
-/**
- * Records the error norms at the last time stamp of a run. The time loop calls it once after its
- * last time step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -303,7 +276,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::recordLastTim
   const peano4::CellConnectivity& cellConnectivity,
   const RuntimeParameters&        parameters
 ) {
-  _errorMeasurement.setSnapshotRule(tarch::database::SnapshotRule::EveryLaterTimestamp);
+  _errorMeasurement.setSnapshotRule(tarch::database::SnapshotRule::EveryLaterTimeStamp);
   measureError(cellConnectivity, parameters);
 }
 
@@ -341,23 +314,17 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getAllocatedB
     + _ownsCoarseSideOfFace.getAllocatedBytes() + _errorMeasurement.getAllocatedBytes()
     + _solutionOnHost.getAllocatedBytes() + _faceStatesOnHost.getAllocatedBytes()
     + tarch::AllocatedBytes::onHost(
-           tarch::getAllocatedBytesOf(_ownedCellsOnHost) + tarch::getAllocatedBytesOf(_nodePositionsOnHost)
-           + tarch::getAllocatedBytesOf(_nodeWeightsOnHost)
+           tarch::getAllocatedBytesOf(_ownedCellsOnHost) + tarch::getAllocatedBytesOf(_quadraturePointsOnHost)
+           + tarch::getAllocatedBytesOf(_quadratureWeightsOnHost)
     );
 }
 
-/**
- * Returns the number of values of one cell, auxiliary variables included.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfDOFs() const {
-  return ValuesPerCell;
+  return StateValuesPerCell;
 }
 
-/**
- * Returns the number of cells the solver advances on this rank.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD int
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfCells(
@@ -366,9 +333,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getNumberOfCe
   return getCellsOnHost(cellConnectivity).size;
 }
 
-/**
- * Returns the slots of the cells the solver advances, in device memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
@@ -381,9 +345,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
   }
 }
 
-/**
- * Returns the slots of the local or the remote cells the solver advances, in device memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
@@ -403,9 +364,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCells(
   }
 }
 
-/**
- * Returns the slots of the cells the solver advances, in host memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCellsOnHost(
@@ -418,10 +376,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getCellsOnHos
   }
 }
 
-/**
- * Returns the local or the remote interior, boundary and hanging faces beside a cell the solver
- * advances, in device memory.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD tarch::Span<const int>
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getRiemannFaces(
@@ -441,10 +395,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::getRiemannFac
   }
 }
 
-/**
- * Runs operation on the local or the remote level jumps from the coarsest level down. A solver with
- * a cell predicate runs it only on the level jumps whose coarse side the predicate owns.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename Operation>
 INLINE_METHOD void
@@ -467,10 +417,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::interpolateCo
   }
 }
 
-/**
- * Runs operation on the local or the remote level jumps from the finest level up. A solver with a
- * cell predicate runs it only on the level jumps whose coarse side the predicate owns.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename Operation>
 INLINE_METHOD void
@@ -493,28 +439,18 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::restrictFineF
   }
 }
 
-/**
- * Returns the solution pool if host code reads it. Otherwise returns its copy in _solutionOnHost.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD const typename exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::CellPool&
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::downloadSolution() {
   return std::as_const(_solution).download(_solutionOnHost);
 }
 
-/**
- * Returns the face state pool if host code reads it. Otherwise returns its copy in _faceStatesOnHost.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD const typename exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::StatePool&
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::downloadFaceStates() {
   return std::as_const(_faceStates).download(_faceStatesOnHost);
 }
 
-/**
- * Overwrites the face states with the solution, interpolates them across the level jumps and
- * writes the boundary states. Every rank calls this at the same time.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -532,12 +468,12 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSoluti
         cells,
         std::as_const(_solution).getView(),
         _faceStates.getView(),
-        DGMatrices<ComputePrecision>::BasisFunctionValuesLeft1D,
-        DGMatrices<ComputePrecision>::BasisFunctionValuesRight1D
+        DGMatrices<ComputePrecision>::BasisFunctionValuesLeft,
+        DGMatrices<ComputePrecision>::BasisFunctionValuesRight
       }
     );
   };
-  const InterpolateStateHalves interpolate{_faceStates.getView(), DGMatrices<double>::ProlongationMatrix1D};
+  const InterpolateStateHalves interpolate{_faceStates.getView(), DGMatrices<double>::InterpolationMatrix};
   project(peano4::Adjacency::Remote);
   _stateExchange.post();
   project(peano4::Adjacency::Local);
@@ -552,17 +488,13 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSoluti
       cellConnectivity.onDevice(),
       riemannFaces,
       _faceStates.getView(),
-      Quadrature<ComputePrecision>::QuadraturePoints1D,
+      Quadrature<ComputePrecision>::QuadraturePoints,
       _timeStepping.getTimeStamp(),
       parameters
     }
   );
 }
 
-/**
- * Overwrites the face states on the plane at position along normal with the solution and fills
- * both halves of every level jump on the plane. Every rank calls this at the same time.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSolutionOntoPlane(
@@ -581,8 +513,8 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSoluti
         cells,
         std::as_const(_solution).getView(),
         _faceStates.getView(),
-        DGMatrices<ComputePrecision>::BasisFunctionValuesLeft1D,
-        DGMatrices<ComputePrecision>::BasisFunctionValuesRight1D,
+        DGMatrices<ComputePrecision>::BasisFunctionValuesLeft,
+        DGMatrices<ComputePrecision>::BasisFunctionValuesRight,
         normal,
         position
       }
@@ -592,13 +524,13 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSoluti
     cellConnectivity.onDevice(),
     normal,
     position,
-    InterpolateStateHalves{_faceStates.getView(), DGMatrices<double>::ProlongationMatrix1D}
+    InterpolateStateHalves{_faceStates.getView(), DGMatrices<double>::InterpolationMatrix}
   };
   const exahype2::dg::ForLevelJumpOnPlane<RestrictStates> restrictStates{
     cellConnectivity.onDevice(),
     normal,
     position,
-    RestrictStates{_faceStates.getView(), DGMatrices<double>::WeightedRestrictionMatrix1D}
+    RestrictStates{_faceStates.getView(), DGMatrices<double>::WeightedRestrictionMatrix}
   };
   project(peano4::Adjacency::Remote);
   _stateExchange.post();
@@ -612,9 +544,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::projectSoluti
   _stateExchange.wait();
 }
 
-/**
- * Solves the Riemann problems on the local or the remote faces of getRiemannFaces().
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -633,7 +562,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::solveRiemannP
       faces,
       _faceStates.getView(),
       _faceFluxes.getView(),
-      Quadrature<ComputePrecision>::QuadraturePoints1D,
+      Quadrature<ComputePrecision>::QuadraturePoints,
       Quadrature<ComputePrecision>::QuadratureWeightsOnFace,
       timeStamp,
       timeStepSize,
@@ -642,10 +571,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::solveRiemannP
   );
 }
 
-/**
- * Advances the time stamp. An adaptive rule raises the wave speeds of this rank and
- * readValuesFromGlobalReduction() sets the next time step size. A fixed rule sets this size at once.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::closeTimeStep(
@@ -661,9 +586,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::closeTimeStep
   }
 }
 
-/**
- * Adds the mesh widths and the wave speeds of this rank to the reduction of the step.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValuesToGlobalReduction(
@@ -672,11 +594,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::addLocalValue
   _timeStepping.addLocalValuesToGlobalReduction(record);
 }
 
-/**
- * Reads the reduced mesh widths and wave speeds. Before the terminal time, new wave speeds set the
- * size of the next step. New mesh widths reset a fixed time step size once the time stepping has
- * started.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
 exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::readValuesFromGlobalReduction(
@@ -687,18 +604,15 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::readValuesFro
   if constexpr (UsesAdaptiveTimeStepping) {
     if (
       _timeStepping.hasNewMaxEigenvalues() and _timeStepping.hasPositiveStabilityEigenvalue()
-      and _timeStepping.getTimeStamp() < _timeStepping.getLimits().terminalTime
+      and _timeStepping.getTimeStamp() < _timeStepping.getLimits().endTime
     ) {
       _timeStepping.setAdmissibleTimeStepSize(solverFamily.getTimeStepSizeFromCFL());
     }
-  } else if (_timeStepping.hasNewMeshWidths() and _timeStepping.getTimeStepSizeOfNextStep() > 0.0) {
+  } else if (_timeStepping.hasNewMeshSizes() and _timeStepping.getTimeStepSizeOfNextStep() > 0.0) {
     _timeStepping.setFixedTimeStepSize(solverFamily.getFixedTimeStepSize());
   }
 }
 
-/**
- * Records the error norms of the solution when a snapshot is due at the time stamp.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -718,8 +632,8 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::measureError(
         cellConnectivity.onDevice(),
         cells,
         std::as_const(_solution).getView(),
-        Quadrature<StoragePrecision>::QuadraturePoints1D,
-        Quadrature<StoragePrecision>::QuadratureWeights1D,
+        Quadrature<StoragePrecision>::QuadraturePoints,
+        Quadrature<StoragePrecision>::QuadratureWeights,
         _errorMeasurement.getErrorsPerCell(cells.size),
         timeStamp,
         _timeStepping.getTimeStepSizeOfLastStep(),
@@ -730,10 +644,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::measureError(
   }
 }
 
-/**
- * Casts the refinement votes of the cells the solver advances. The first call after a regrid
- * returns at once.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -742,8 +652,8 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::voteOnRefinem
   exahype2::RefinementRequests&   requests,
   const RuntimeParameters&        parameters
 ) {
-  if (_meshChangedSinceLastTimeStep) {
-    _meshChangedSinceLastTimeStep = false;
+  if (_gridChangedSinceLastTimeStep) {
+    _gridChangedSinceLastTimeStep = false;
     return;
   }
   if constexpr (exahype2::terms::HasCellPredicate<Derived>) {
@@ -768,9 +678,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::voteOnRefinem
   }
 }
 
-/**
- * Plots the solution on the faces that plotsFace() of Derived selects.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -786,7 +693,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plotFaces(
     _facePlotter->template plotNodes<NodesPerAxis, NumberOfData>(
       cellConnectivity,
       downloadFaceStates(),
-      _nodePositionsOnHost.data(),
+      _quadraturePointsOnHost.data(),
       _timeStepping.getTimeStamp(),
       format,
       outputDirectory,
@@ -799,11 +706,6 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::plotFaces(
   }
 }
 
-/**
- * Lists the cells the cell predicate owns and the Riemann faces beside them, the local entries
- * first. Marks the coarse face of every level jump whose coarse side the predicate owns. Only a solver
- * with a cell predicate lists cells and marks faces.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 template <typename RuntimeParameters>
 INLINE_METHOD void
@@ -817,7 +719,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::rebuildOwners
     for (const auto adjacency : {peano4::Adjacency::Local, peano4::Adjacency::Remote}) {
       for (const int slot : cellConnectivity.getCells(adjacency)) {
         ASSERTION(slot >= 0 and slot < cellConnectivity.getNumberOfSlots(), slot, cellConnectivity.getNumberOfSlots());
-        if (Derived::ownsCell(cellConnectivity.getCellCentre(slot), cellConnectivity.getCellWidth(slot), parameters)) {
+        if (Derived::ownsCell(cellConnectivity.getCellCentre(slot), cellConnectivity.getCellSize(slot), parameters)) {
           owned[static_cast<std::size_t>(slot)] = 1;
           cells.push_back(slot);
         }
@@ -857,7 +759,7 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::rebuildOwners
         ASSERTION(levelJump.coarseSide == 0 or levelJump.coarseSide == 1, levelJump.coarseSide);
         const tarch::la::Vector<DIMENSIONS, double> centre =
           cellConnectivity.getCellCentreBesideFace(face, levelJump.coarseSide);
-        if (Derived::ownsCell(centre, cellConnectivity.getFaceWidth(face), parameters)) {
+        if (Derived::ownsCell(centre, cellConnectivity.getFaceSize(face), parameters)) {
           ownsCoarseSideOfFace[static_cast<std::size_t>(face)] = 1;
         }
       }
@@ -866,22 +768,18 @@ exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::rebuildOwners
   }
 }
 
-/**
- * Passes the smallest and the largest cell width of this rank to the time stepping. The reduction
- * of the step reduces them over all ranks.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD void
-exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::measureMeshWidths(
+exahype2::dg::Solver<Derived, StoragePrecision, ComputePrecision>::measureMeshSizes(
   const peano4::CellConnectivity& cellConnectivity
 ) {
-  double minimum = std::numeric_limits<double>::infinity();
-  double maximum = 0.0;
+  double minMeshSize = std::numeric_limits<double>::infinity();
+  double maxMeshSize = 0.0;
   if (not cellConnectivity.getCells().isEmpty()) {
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      minimum = std::min(minimum, cellConnectivity.getWidthOfLevel(cellConnectivity.getMaximumLevel(), axis));
-      maximum = std::max(maximum, cellConnectivity.getWidthOfLevel(cellConnectivity.getMinimumLevel(), axis));
+      minMeshSize = std::min(minMeshSize, cellConnectivity.getCellSizeOfLevel(cellConnectivity.getMaxLevel(), axis));
+      maxMeshSize = std::max(maxMeshSize, cellConnectivity.getCellSizeOfLevel(cellConnectivity.getMinLevel(), axis));
     }
   }
-  _timeStepping.setLocalMeshWidths(minimum, maximum);
+  _timeStepping.setLocalMeshSizes(minMeshSize, maxMeshSize);
 }

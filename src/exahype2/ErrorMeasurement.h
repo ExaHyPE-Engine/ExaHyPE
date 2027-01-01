@@ -13,50 +13,39 @@
 
 namespace exahype2 {
   struct ErrorSums;
-  struct LargestErrors;
+  struct MaxErrors;
   class ErrorMeasurement;
-  struct FindLargestErrorsOfCells;
+  struct FindMaxErrorsOfCells;
   struct SumErrorsOfCells;
   struct MergeErrorSums;
 } // namespace exahype2
 
-/**
- * Sums of the L1 and the squared L2 errors and the largest error of a set of cells. Every order
- * of the cells returns the same bits.
- */
 struct exahype2::ErrorSums final {
   TARGET_DECLARE
-  static constexpr int          NumberOfNorms        = 3;
-  static constexpr std::int64_t MaximumNumberOfCells = std::int64_t{1} << 40;
+  static constexpr int          NumberOfNorms    = 3;
+  static constexpr std::int64_t MaxNumberOfCells = std::int64_t{1} << 40;
   TARGET_DECLARE_END
 
-  tarch::la::FixedPointSum<MaximumNumberOfCells> summedError{};
-  tarch::la::FixedPointSum<MaximumNumberOfCells> summedSquaredError{};
-  double                                         maxError{0.0};
+  tarch::la::FixedPointSum<MaxNumberOfCells> summedError{};
+  tarch::la::FixedPointSum<MaxNumberOfCells> summedSquaredError{};
+  double                                     maxError{0.0};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void add(const double* errors);
   INLINE_METHOD GPU_CALLABLE_METHOD void merge(const ErrorSums& other);
 };
 
-/**
- * Largest L1 error and largest squared L2 error of a set of cells. The struct is the operation of
- * a tarch::accelerator::Custom reducer.
- */
-struct exahype2::LargestErrors final {
-  using ValueType = LargestErrors;
+struct exahype2::MaxErrors final {
+  using ValueType = MaxErrors;
 
   double error{0.0};
   double squaredError{0.0};
 
-  static INLINE_METHOD GPU_CALLABLE_METHOD LargestErrors identity();
-  static INLINE_METHOD GPU_CALLABLE_METHOD LargestErrors combine(LargestErrors left, LargestErrors right);
+  static INLINE_METHOD GPU_CALLABLE_METHOD constexpr MaxErrors identity();
+  static INLINE_METHOD GPU_CALLABLE_METHOD constexpr MaxErrors combine(MaxErrors left, MaxErrors right);
 };
 
 /**
- * Time series of the L1, L2 and Linf errors of a solver against its analytical solution. A solver
- * kernel writes NumberOfNorms errors per cell into getErrorsPerCell() and record() merges them
- * over all ranks on the integer grid that the largest errors of all ranks set. The norms do not
- * depend on the rank and thread layout.
+ * Merges the errors of all cells and ranks into the L1, L2 and maximum norms and writes them into a CSV file.
  */
 class exahype2::ErrorMeasurement final {
 public:
@@ -83,10 +72,11 @@ public:
   [[nodiscard]] tarch::AllocatedBytes getAllocatedBytes() const;
 
 private:
-  [[nodiscard]] static exahype2::ErrorSums getEmptySumsOfAllRanks(const exahype2::LargestErrors& largestErrors);
+  [[nodiscard]] static exahype2::ErrorSums getEmptySumsOfAllRanks(const exahype2::MaxErrors& maxErrors);
   std::array<double, NumberOfNorms> record(const exahype2::ErrorSums& localSums, double timeStamp);
 
-  static INLINE_METHOD exahype2::LargestErrors getLargestErrorsOfCells(const double* errorsPerCell, int numberOfCells);
+  static INLINE_METHOD exahype2::MaxErrors getMaxErrorsOfCells(const double* errorsPerCell, int numberOfCells);
+
   static INLINE_METHOD exahype2::ErrorSums sumErrorsOfCells(
     const double*                                    errorsPerCell,
     int                                              numberOfCells,
@@ -101,10 +91,10 @@ private:
 };
 
 TARGET_DECLARE
-struct exahype2::FindLargestErrorsOfCells final {
+struct exahype2::FindMaxErrorsOfCells final {
   const double* errorsPerCell{nullptr};
 
-  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int cell, exahype2::LargestErrors& largestErrors) const;
+  INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int cell, exahype2::MaxErrors& maxErrors) const;
 };
 
 struct exahype2::SumErrorsOfCells final {

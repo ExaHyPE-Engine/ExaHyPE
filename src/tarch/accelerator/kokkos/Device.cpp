@@ -19,7 +19,13 @@ namespace {
 
 bool
 tarch::accelerator::Device::init() {
-  Kokkos::initialize();
+  try {
+    Kokkos::initialize();
+  } catch (const std::exception& exception) {
+    tarch::terminateWithError(
+      std::string("Terminated because the Kokkos library cannot be started (") + exception.what() + ")"
+    );
+  }
   numberOfDevices = Kokkos::num_devices();
 
   LOG_DEBUG("-----------------------------------------");
@@ -49,9 +55,6 @@ tarch::accelerator::Device::isInitialised() const {
   return numberOfDevices > 0;
 }
 
-/**
- * Returns the threads the default execution space runs at once.
- */
 int
 tarch::accelerator::Device::getNumberOfConcurrentThreads() const {
   return std::max(1, static_cast<int>(Kokkos::DefaultExecutionSpace().concurrency()));
@@ -62,10 +65,6 @@ tarch::accelerator::Device::getNumberOfDevices() const {
   return numberOfDevices;
 }
 
-/**
- * Returns whether the MPI library sends and receives the buffers of the CUDA or HIP device of
- * Kokkos, or std::nullopt for another device or an MPI library that cannot answer this query.
- */
 std::optional<bool>
 tarch::accelerator::Device::isMPIGPUAware() const {
 #if defined(KOKKOS_ENABLE_CUDA) and defined(OPEN_MPI) and defined(MPIX_CUDA_AWARE_SUPPORT)
@@ -85,10 +84,6 @@ tarch::accelerator::Device::isMPIGPUAware() const {
 #endif
 }
 
-/**
- * Returns the PCI bus address of the CUDA or HIP device of Kokkos, or an empty string for another
- * device kind. The ranks of one node that use the same GPU return the same address.
- */
 std::string
 tarch::accelerator::Device::getIdOfCurrentDevice() const {
 #if defined(KOKKOS_ENABLE_CUDA)
@@ -96,13 +91,13 @@ tarch::accelerator::Device::getIdOfCurrentDevice() const {
   if (
     cudaDeviceGetPCIBusId(busAddress.data(), static_cast<int>(busAddress.size()), Kokkos::device_id()) != cudaSuccess
   ) {
-    tarch::terminateWithError("The CUDA runtime cannot report the PCI bus address of the GPU");
+    tarch::terminateWithError("Terminated because the CUDA runtime cannot read the PCI bus address of the GPU");
   }
   return busAddress.data();
 #elif defined(KOKKOS_ENABLE_HIP)
   std::array<char, 32> busAddress{};
   if (hipDeviceGetPCIBusId(busAddress.data(), static_cast<int>(busAddress.size()), Kokkos::device_id()) != hipSuccess) {
-    tarch::terminateWithError("The HIP runtime cannot report the PCI bus address of the GPU");
+    tarch::terminateWithError("Terminated because the HIP runtime cannot read the PCI bus address of the GPU");
   }
   return busAddress.data();
 #else

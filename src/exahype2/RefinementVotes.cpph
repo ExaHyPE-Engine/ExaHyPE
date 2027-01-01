@@ -12,9 +12,6 @@
 #include "tarch/la/ScalarOperations.h"
 #include "tarch/la/VectorOperations.h"
 
-/**
- * Votes on every cell of cellConnectivity with a null patch and merges the votes.
- */
 template <typename Derived, typename StoragePrecision>
 INLINE_METHOD void
 exahype2::RefinementVotes::voteOnGridConstruction(
@@ -24,26 +21,21 @@ exahype2::RefinementVotes::voteOnGridConstruction(
   const typename Derived::RuntimeParameters& parameters
 ) {
   reserve(cellConnectivity.getNumberOfSlots());
-  int votes = 0;
+  int numberOfVotes = 0;
   tarch::accelerator::parallelReduce(
     tarch::accelerator::Range(cellConnectivity.getCells().size),
     exahype2::VoteOnGridConstruction<Derived, StoragePrecision>{
       cellConnectivity.onDevice(),
       _commands.getData(),
-      limits.maxAdmissiblePatchSize,
-      limits.minAdmissiblePatchSize,
+      limits.maxAdmissibleCellSize,
+      limits.minAdmissibleCellSize,
       parameters
     },
-    tarch::accelerator::Sum<int>{votes}
+    tarch::accelerator::Sum<int>{numberOfVotes}
   );
-  merge(cellConnectivity, votes, cellConnectivity.getCells(), requests);
+  merge(cellConnectivity, numberOfVotes, cellConnectivity.getCells(), requests);
 }
 
-/**
- * Returns true when the limits let at least one cell of cellConnectivity refine or erase. A cell
- * refines only when its width exceeds minAdmissiblePatchSize. It erases only when the width of its
- * parent stays within maxAdmissiblePatchSize.
- */
 INLINE_METHOD bool
 exahype2::RefinementVotes::canRefineOrErase(
   const peano4::CellConnectivity& cellConnectivity,
@@ -52,25 +44,20 @@ exahype2::RefinementVotes::canRefineOrErase(
   if (cellConnectivity.getCells().isEmpty()) {
     return false;
   }
-  double largestWidthOfCoarsestCells = 0.0;
-  double largestWidthOfFinestCells   = 0.0;
+  double maxSizeOfCoarsestCells = 0.0;
+  double maxSizeOfFinestCells   = 0.0;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    largestWidthOfCoarsestCells =
-      std::max(largestWidthOfCoarsestCells, cellConnectivity.getWidthOfLevel(cellConnectivity.getMinimumLevel(), axis));
-    largestWidthOfFinestCells =
-      std::max(largestWidthOfFinestCells, cellConnectivity.getWidthOfLevel(cellConnectivity.getMaximumLevel(), axis));
+    maxSizeOfCoarsestCells =
+      std::max(maxSizeOfCoarsestCells, cellConnectivity.getCellSizeOfLevel(cellConnectivity.getMinLevel(), axis));
+    maxSizeOfFinestCells =
+      std::max(maxSizeOfFinestCells, cellConnectivity.getCellSizeOfLevel(cellConnectivity.getMaxLevel(), axis));
   }
-  const bool aCellCanRefine = tarch::la::greater(largestWidthOfCoarsestCells, limits.minAdmissiblePatchSize)
-    or tarch::la::greater(largestWidthOfCoarsestCells, limits.maxAdmissiblePatchSize);
-  const bool aCellCanErase = peano4::SubdivisionFactor * largestWidthOfFinestCells <= limits.maxAdmissiblePatchSize;
+  const bool aCellCanRefine = tarch::la::greater(maxSizeOfCoarsestCells, limits.minAdmissibleCellSize)
+    or tarch::la::greater(maxSizeOfCoarsestCells, limits.maxAdmissibleCellSize);
+  const bool aCellCanErase = peano4::SubdivisionFactor * maxSizeOfFinestCells <= limits.maxAdmissibleCellSize;
   return aCellCanRefine or aCellCanErase;
 }
 
-/**
- * Votes on every cell of cellConnectivity from its patch in solution and merges the votes. The
- * function launches the vote kernel only if the limits let a cell refine or erase. Otherwise it
- * merges Keep for every cell.
- */
 template <typename Derived, typename SolutionView>
 INLINE_METHOD void
 exahype2::RefinementVotes::voteOnEveryCell(
@@ -82,7 +69,7 @@ exahype2::RefinementVotes::voteOnEveryCell(
   const typename Derived::RuntimeParameters& parameters
 ) {
   reserve(cellConnectivity.getNumberOfSlots());
-  int votes = 0;
+  int numberOfVotes = 0;
   if (canRefineOrErase(cellConnectivity, limits)) {
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getCells().size),
@@ -91,15 +78,15 @@ exahype2::RefinementVotes::voteOnEveryCell(
         cellConnectivity.onDevice().getCells(),
         solution,
         _commands.getData(),
-        limits.maxAdmissiblePatchSize,
-        limits.minAdmissiblePatchSize,
+        limits.maxAdmissibleCellSize,
+        limits.minAdmissibleCellSize,
         timeStamp,
         parameters
       },
-      tarch::accelerator::Sum<int>{votes}
+      tarch::accelerator::Sum<int>{numberOfVotes}
     );
   }
-  merge(cellConnectivity, votes, cellConnectivity.getCells(), requests);
+  merge(cellConnectivity, numberOfVotes, cellConnectivity.getCells(), requests);
 }
 
 template <typename Derived, typename SolutionView>
@@ -117,7 +104,7 @@ exahype2::RefinementVotes::voteOnCells(
   _listedCells.setValues(cells);
   const tarch::Span<const int> cellsOnDevice{_listedCells.getData(), static_cast<int>(cells.size())};
   const tarch::Span<const int> cellsOnHost{cells.data(), static_cast<int>(cells.size())};
-  int                          votes = 0;
+  int                          numberOfVotes = 0;
   tarch::accelerator::parallelReduce(
     tarch::accelerator::Range(cellsOnDevice.size),
     exahype2::VoteOnRefinement<Derived, SolutionView>{
@@ -125,14 +112,14 @@ exahype2::RefinementVotes::voteOnCells(
       cellsOnDevice,
       solution,
       _commands.getData(),
-      limits.maxAdmissiblePatchSize,
-      limits.minAdmissiblePatchSize,
+      limits.maxAdmissibleCellSize,
+      limits.minAdmissibleCellSize,
       timeStamp,
       parameters
     },
-    tarch::accelerator::Sum<int>{votes}
+    tarch::accelerator::Sum<int>{numberOfVotes}
   );
-  merge(cellConnectivity, votes, cellsOnHost, requests);
+  merge(cellConnectivity, numberOfVotes, cellsOnHost, requests);
 }
 
 INLINE_METHOD void
@@ -156,14 +143,10 @@ exahype2::RefinementVotes::reserve(const int numberOfSlots) {
   }
 }
 
-/**
- * Merges the commands of the listed cells into requests. The argument votes counts the commands
- * that differ from Keep. Without such a command, the commands stay on the device.
- */
 INLINE_METHOD void
 exahype2::RefinementVotes::merge(
   const peano4::CellConnectivity& cellConnectivity,
-  const int                       votes,
+  const int                       numberOfVotes,
   const tarch::Span<const int>    cellsOnHost,
   exahype2::RefinementRequests&   requests
 ) {
@@ -172,8 +155,8 @@ exahype2::RefinementVotes::merge(
     _commands.getSize(),
     cellConnectivity.getNumberOfSlots()
   );
-  ASSERTION(votes >= 0 and votes <= cellsOnHost.size, votes, cellsOnHost.size);
-  if (votes == 0) {
+  ASSERTION(numberOfVotes >= 0 and numberOfVotes <= cellsOnHost.size, numberOfVotes, cellsOnHost.size);
+  if (numberOfVotes == 0) {
     requests.merge(exahype2::RefinementCommand::Keep, cellsOnHost);
     return;
   }
@@ -187,17 +170,19 @@ TARGET_DECLARE
 template <typename Derived, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::VoteOnGridConstruction<Derived, StoragePrecision>::operator()(const int entry, int& accumulator) const {
-  const int                                   slot         = cellConnectivity.getCells()[entry];
-  const tarch::la::Vector<DIMENSIONS, double> width        = cellConnectivity.getCellWidth(slot);
-  const double                                largestWidth = tarch::la::max(width);
-  exahype2::RefinementCommand                 command      = exahype2::RefinementCommand::Keep;
-  if (tarch::la::greater(largestWidth, maxAdmissibleSize)) {
+  const int                                   slot        = cellConnectivity.getCells()[entry];
+  const tarch::la::Vector<DIMENSIONS, double> cellSize    = cellConnectivity.getCellSize(slot);
+  const double                                maxCellSize = tarch::la::max(cellSize);
+  exahype2::RefinementCommand                 command     = exahype2::RefinementCommand::Keep;
+  if (tarch::la::greater(maxCellSize, maxAdmissibleCellSize)) {
     command = exahype2::RefinementCommand::Refine;
-  } else if (tarch::la::greaterEquals(largestWidth, minAdmissibleSize)) {
+  } else if (tarch::la::greaterEquals(maxCellSize, minAdmissibleCellSize)) {
+    // Passes a null pointer, because the solution does not exist during the grid construction, so every refinement
+    // criterion has to check for it.
     command = Derived::refinementCriterion(
       static_cast<const StoragePrecision*>(nullptr),
       cellConnectivity.getCellCentre(slot),
-      width,
+      cellSize,
       0.0,
       parameters
     );
@@ -206,33 +191,32 @@ exahype2::VoteOnGridConstruction<Derived, StoragePrecision>::operator()(const in
   accumulator += command == exahype2::RefinementCommand::Keep ? 0 : 1;
 }
 
-/**
- * Returns the vote of Derived on one cell. A cell wider than maxAdmissibleSize refines. A vote of
- * the refinement criterion that leaves the admissible sizes becomes Keep.
- */
 template <typename Derived, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand
-exahype2::voteWithinAdmissibleSizes(
+exahype2::voteWithinAdmissibleCellSizes(
   const StoragePrecision* const                Q,
-  const tarch::la::Vector<DIMENSIONS, double>& centre,
-  const tarch::la::Vector<DIMENSIONS, double>& width,
-  const double                                 maxAdmissibleSize,
-  const double                                 minAdmissibleSize,
+  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
+  const double                                 maxAdmissibleCellSize,
+  const double                                 minAdmissibleCellSize,
   const double                                 timeStamp,
   const typename Derived::RuntimeParameters&   parameters
 ) {
-  const double                largestWidth = tarch::la::max(width);
-  exahype2::RefinementCommand command      = exahype2::RefinementCommand::Keep;
-  if (tarch::la::greater(largestWidth, maxAdmissibleSize)) {
+  const double                maxCellSize = tarch::la::max(cellSize);
+  exahype2::RefinementCommand command     = exahype2::RefinementCommand::Keep;
+  if (tarch::la::greater(maxCellSize, maxAdmissibleCellSize)) {
     command = exahype2::RefinementCommand::Refine;
   } else if (
-    tarch::la::greater(largestWidth, minAdmissibleSize) or peano4::SubdivisionFactor * largestWidth <= maxAdmissibleSize
+    tarch::la::greater(maxCellSize, minAdmissibleCellSize)
+    or peano4::SubdivisionFactor * maxCellSize <= maxAdmissibleCellSize
   ) {
-    command = Derived::refinementCriterion(Q, centre, width, timeStamp, parameters);
-    if (command == exahype2::RefinementCommand::Refine and tarch::la::smallerEquals(largestWidth, minAdmissibleSize)) {
+    command = Derived::refinementCriterion(Q, cellCentre, cellSize, timeStamp, parameters);
+    if (
+      command == exahype2::RefinementCommand::Refine and tarch::la::smallerEquals(maxCellSize, minAdmissibleCellSize)
+    ) {
       command = exahype2::RefinementCommand::Keep;
     } else if (
-      command == exahype2::RefinementCommand::Erase and peano4::SubdivisionFactor * largestWidth > maxAdmissibleSize
+      command == exahype2::RefinementCommand::Erase and peano4::SubdivisionFactor * maxCellSize > maxAdmissibleCellSize
     ) {
       command = exahype2::RefinementCommand::Keep;
     }
@@ -244,12 +228,12 @@ template <typename Derived, typename SolutionView>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::VoteOnRefinement<Derived, SolutionView>::operator()(const int entry, int& accumulator) const {
   const int                         slot    = cells[entry];
-  const exahype2::RefinementCommand command = exahype2::voteWithinAdmissibleSizes<Derived>(
+  const exahype2::RefinementCommand command = exahype2::voteWithinAdmissibleCellSizes<Derived>(
     solution.getChunk(slot),
     cellConnectivity.getCellCentre(slot),
-    cellConnectivity.getCellWidth(slot),
-    maxAdmissibleSize,
-    minAdmissibleSize,
+    cellConnectivity.getCellSize(slot),
+    maxAdmissibleCellSize,
+    minAdmissibleCellSize,
     timeStamp,
     parameters
   );

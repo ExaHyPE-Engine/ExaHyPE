@@ -14,9 +14,6 @@
 #endif
 
 namespace {
-  /**
-   * Returns fresh private pages of the given size, or nullptr when the system refuses them.
-   */
   void* mapPrivatePages(const std::size_t bytes) {
 #if defined(_WIN32)
     return VirtualAlloc(nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -63,14 +60,14 @@ UNIT_TEST("Every size renders in the largest unit it reaches and a size below on
     constexpr unsigned long long OneGiB      = tarch::GiB;
 
     WHEN("The test chooses the format of every size") {
-      constexpr tarch::MemoryUsageFormat FormatOfNoBytes   = tarch::chooseMemoryUsageFormat(NoBytes);
-      const tarch::MemoryUsageFormat     formatBelowOneMiB = tarch::chooseMemoryUsageFormat(BelowOneMiB);
-      const tarch::MemoryUsageFormat     formatOfOneMiB    = tarch::chooseMemoryUsageFormat(OneMiB);
-      const tarch::MemoryUsageFormat     formatBelowOneGiB = tarch::chooseMemoryUsageFormat(BelowOneGiB);
-      const tarch::MemoryUsageFormat     formatOfOneGiB    = tarch::chooseMemoryUsageFormat(OneGiB);
+      const tarch::MemoryUsageFormat formatOfNoBytes   = tarch::chooseMemoryUsageFormat(NoBytes);
+      const tarch::MemoryUsageFormat formatBelowOneMiB = tarch::chooseMemoryUsageFormat(BelowOneMiB);
+      const tarch::MemoryUsageFormat formatOfOneMiB    = tarch::chooseMemoryUsageFormat(OneMiB);
+      const tarch::MemoryUsageFormat formatBelowOneGiB = tarch::chooseMemoryUsageFormat(BelowOneGiB);
+      const tarch::MemoryUsageFormat formatOfOneGiB    = tarch::chooseMemoryUsageFormat(OneGiB);
 
       THEN("The sizes below one MiB render in KiB, the sizes below one GiB in MiB and one GiB in GiB") {
-        static_assert(FormatOfNoBytes == tarch::MemoryUsageFormat::KiB);
+        VALIDATE(formatOfNoBytes == tarch::MemoryUsageFormat::KiB);
         VALIDATE(formatBelowOneMiB == tarch::MemoryUsageFormat::KiB);
         VALIDATE(formatOfOneMiB == tarch::MemoryUsageFormat::MiB);
         VALIDATE(formatBelowOneGiB == tarch::MemoryUsageFormat::MiB);
@@ -104,8 +101,7 @@ UNIT_TEST("The resident set of the process grows with fresh pages it writes") {
     constexpr std::size_t WrittenBytes = 64 * tarch::MiB;
 
     WHEN("The process writes every page of a private anonymous mapping of this size") {
-      // The heap may serve a vector from freed pages that stay resident. The pages therefore come
-      // from a mapping of their own.
+      // Maps pages of their own, because the heap may serve a vector from freed pages that stay resident.
       const auto    before   = tarch::getMemoryUsageInBytes();
       void* const   mapping  = mapPrivatePages(WrittenBytes);
       const bool    isMapped = mapping != nullptr;

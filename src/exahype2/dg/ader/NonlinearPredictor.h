@@ -22,15 +22,6 @@ namespace exahype2::dg::ader {
 } // namespace exahype2::dg::ader
 
 TARGET_DECLARE
-/**
- * The space-time predictor of one cell of a nonlinear ADER-DG solver Derived. predict() iterates
- * the Picard system of the space-time state, writes the time-averaged state and flux of the cell
- * onto the halves of its faces and returns the number of Picard sweeps or an outcome of
- * PicardOutcome.h. The threads of a team run several cells together, one group of threads per cell.
- * Every node of a cell counts the squared changes of its own values in integer units of the squared
- * tolerance and the first thread of the cell adds the node counts. The residual of a sweep is the
- * same for every number of threads per cell and for every order of the nodes and of the unknowns.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::ader::NonlinearPredictor final {
 public:
@@ -50,8 +41,8 @@ public:
     EvaluateNonconservativeProduct or EvaluateDiffusiveFlux or EvaluateDiffusiveSource;
 
   struct Scratch final {
-    static constexpr int SpaceTimeStateSize = CellLayout::PaddedNumberOfData * CellLayout::SpaceTimeNodes;
-    static constexpr int RightHandSideSize  = CellLayout::PaddedNumberOfUnknowns * CellLayout::SpaceTimeNodes;
+    static constexpr int SpaceTimeStateSize = CellLayout::PaddedNumberOfData * CellLayout::SpaceTimeNodesPerCell;
+    static constexpr int RightHandSideSize  = CellLayout::PaddedNumberOfUnknowns * CellLayout::SpaceTimeNodesPerCell;
     static constexpr int FluxSize =
       EvaluateFlux ? CellLayout::PaddedNumberOfUnknowns * CellLayout::NodesPerCell * DIMENSIONS : 0;
     static constexpr int FirstFluxSize        = FluxSize;
@@ -61,7 +52,7 @@ public:
     static constexpr int TimeAveragedSourceSize = FirstSourceSize;
     static constexpr int StateGradientSize =
       NeedsStateGradient ? CellLayout::PaddedNumberOfUnknowns * CellLayout::NodesPerCell * DIMENSIONS : 0;
-    static constexpr int NodeResidualSize = exahype2::dg::getPaddedCountOf(CellLayout::NodesPerCell);
+    static constexpr int NodeResidualSize = exahype2::dg::getPaddedNumberOf(CellLayout::NodesPerCell);
 
     static constexpr int SpaceTimeStateOffset     = 0;
     static constexpr int TimeAveragedStateOffset  = SpaceTimeStateOffset;
@@ -78,8 +69,8 @@ public:
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD int predict(
-    ComputePrecision* const NOALIAS              faceStates[peano4::FacesPerCell],
-    ComputePrecision* const NOALIAS              faceFluxes[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS              stateHalves[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS              fluxHalves[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS              cellState,
     ComputePrecision* NOALIAS                    scratch,
     const Tables&                                tables,
@@ -92,20 +83,18 @@ public:
     const exahype2::dg::ader::TeamWorkers&       workers = exahype2::dg::ader::TeamWorkers{}
   );
 
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD int getTeamScratchBytes(int teamThreads);
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getTeamScratchBytes(int threadsPerTeam);
 
 private:
   static constexpr int ValuesPerNodeResidual = CellLayout::NodesPerAxis * CellLayout::NumberOfUnknowns;
 
-  /**
-   * The units of one squared tolerance in the node residuals. The units of the values of one node
-   * add up to at most 2^(digits - 1) and then add exactly in ComputePrecision.
-   */
+  // Bounds the squared residuals of one node to 2^(p - 1) units for a precision with p mantissa bits, so their sums
+  // stay exact.
   static constexpr double ResidualUnitsOfTolerance = []() {
-    constexpr double LargestExactSum =
+    constexpr double MaxExactSum =
       static_cast<double>(std::uint64_t{1} << (std::numeric_limits<ComputePrecision>::digits - 1));
-    double units = LargestExactSum;
-    while (units * ValuesPerNodeResidual > LargestExactSum) {
+    double units = MaxExactSum;
+    while (units * ValuesPerNodeResidual > MaxExactSum) {
       units *= 0.5;
     }
     return units;
@@ -120,7 +109,7 @@ private:
     const ComputePrecision* NOALIAS nodeResiduals
   );
 
-  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getLargestOfCell(
+  [[nodiscard]] static INLINE_METHOD GPU_CALLABLE_METHOD double getMaxOfCell(
     double                                 value,
     const exahype2::dg::ader::TeamWorkers& workers
   );

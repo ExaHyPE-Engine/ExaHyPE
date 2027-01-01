@@ -15,14 +15,12 @@ tarch::accelerator::hip::DevicePropertiesCache::getProperties() {
   CHECK_HIP_ERROR(hipGetDevice(&deviceId));
   ASSERTION(deviceId >= 0);
 
-  std::lock_guard<std::mutex> guard(instance._mtx);
-
-  if (instance._devicePropCache.find(deviceId) == instance._devicePropCache.end()) {
-    instance._devicePropCache[deviceId] = hipDeviceProp_t();
-    CHECK_HIP_ERROR(hipGetDeviceProperties(&instance._devicePropCache[deviceId], deviceId));
+  const std::scoped_lock lock(instance._mutex);
+  const auto [entry, inserted] = instance._propertiesOfDevice.try_emplace(deviceId);
+  if (inserted) {
+    CHECK_HIP_ERROR(hipGetDeviceProperties(&entry->second, deviceId));
   }
-
-  return instance._devicePropCache[deviceId];
+  return entry->second;
 }
 
 #endif

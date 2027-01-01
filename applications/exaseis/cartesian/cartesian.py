@@ -2,7 +2,7 @@
 # use, please see the copyright notice at www.peano-framework.org
 import argparse
 
-import Elastic
+import elastic
 
 import exahype2
 
@@ -17,7 +17,7 @@ def parse_arguments():
         "-lob",
         "--lobatto",
         action="store_true",
-        help="Selects Gauss-Lobatto quadrature nodes, Gauss-Legendre nodes if omitted",
+        help="Selects Gauss-Lobatto nodes, Gauss-Legendre nodes if omitted",
     )
     parser.add_argument(
         "-ut", "--use-tracers", action=argparse.BooleanOptionalAction, default=True
@@ -47,7 +47,7 @@ if project.dimensions != 3:
         f"Terminated because the LOH.1 benchmark cannot run in {project.dimensions}D. Pass --dimensions 3"
     )
 
-theSolver = exahype2.dg.ader.Solver(
+solver = exahype2.dg.ader.Solver(
     name="elastic",
     order=order,
     unknowns={"v": 3, "sigma": exahype2.SymmetricMatrix(3)},
@@ -56,23 +56,23 @@ theSolver = exahype2.dg.ader.Solver(
     basis=exahype2.dg.GaussLobatto if args.lobatto else exahype2.dg.GaussLegendre,
     linear=True,
     precision=args.precision,
-    point_sources=1,
+    number_of_point_sources=1,
 )
 
-theSolver.set_pde_terms(
-    initial_condition=Elastic.initial(),
-    boundary_conditions=Elastic.boundary(),
-    max_eigenvalue=Elastic.eigenvalue(),
-    flux=Elastic.flux(),
-    refinement_criterion=Elastic.refinement_criterion(),
-    riemann_solver=Elastic.riemann_solver(),
-    point_source=Elastic.point_source(),
-    point_source_locations=Elastic.init_point_source(),
+solver.set_pde_terms(
+    initial_condition=elastic.initial(),
+    boundary_conditions=elastic.boundary(),
+    max_eigenvalue=elastic.eigenvalue(),
+    flux=elastic.flux(),
+    refinement_criterion=elastic.refinement_criterion(),
+    riemann_solver=elastic.riemann_solver(),
+    point_source=elastic.point_source(),
+    point_source_locations=elastic.init_point_source(),
 )
 
-theSolver.add_includes("applications/exaseis/riemannSolvers/ElasticRiemannSolver.h")
+solver.add_includes("applications/exaseis/riemann-solvers/ElasticRiemannSolver.h")
 
-project.add_solver(theSolver)
+project.add_solver(solver)
 project.output.makefile.add_include_directory("../../..")
 
 if args.use_tracers:
@@ -95,7 +95,7 @@ if args.use_tracers:
         time_delta_between_two_snapshots=0.01,
         output_precision=10,
     )
-    theSolver.trace(
+    solver.trace(
         tracer_particles,
         exahype2.particles.Forces(
             interpolation_scheme=2,

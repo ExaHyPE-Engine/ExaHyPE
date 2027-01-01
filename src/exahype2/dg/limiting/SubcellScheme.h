@@ -42,17 +42,13 @@ namespace exahype2::dg::limiting {
 } // namespace exahype2::dg::limiting
 
 TARGET_DECLARE
-/**
- * SubcellScheme runs the finite-volume scheme on the subgrid of one cell of Derived with PatchSize
- * subcells per axis.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::limiting::SubcellScheme final {
 public:
   using Subgrid = exahype2::fv::FiniteVolumeScheme<Derived, ComputePrecision>;
 
   static constexpr int NodesPerAxis               = Derived::DGOrder + 1;
-  static constexpr int SubcellsPerAxis            = Derived::PatchSize;
+  static constexpr int SubcellsPerAxis            = Derived::VolumesPerAxis;
   static constexpr int NumberOfUnknowns           = Derived::NumberOfUnknowns;
   static constexpr int NumberOfAuxiliaryVariables = Derived::NumberOfAuxiliaryVariables;
   static constexpr int NumberOfData               = NumberOfUnknowns + NumberOfAuxiliaryVariables;
@@ -60,21 +56,21 @@ public:
   static constexpr int NodesPerCell               = exahype2::dg::getNodesPerCell(NodesPerAxis);
   static constexpr int SubcellsPerCell            = peano4::power(SubcellsPerAxis, DIMENSIONS);
   static constexpr int SubcellsPerFace            = peano4::power(SubcellsPerAxis, DIMENSIONS - 1);
-  static constexpr int ValuesPerCell              = NodesPerCell * NumberOfData;
+  static constexpr int StateValuesPerCell         = NodesPerCell * NumberOfData;
   static constexpr int SubcellValuesPerCell       = SubcellsPerCell * NumberOfData;
   static constexpr int HaloValuesPerFace          = 2 * HaloSize * SubcellsPerFace * NumberOfData;
-  static constexpr int NodeProjectionScratchValues =
-    exahype2::dg::getScratchValuesOfTensorProduct<DIMENSIONS, SubcellsPerAxis, NodesPerAxis, NumberOfData>();
-  static constexpr int SubcellProjectionScratchValues =
-    exahype2::dg::getScratchValuesOfTensorProduct<DIMENSIONS, NodesPerAxis, SubcellsPerAxis, NumberOfData>();
-  static constexpr int ProjectionScratchValues = NodeProjectionScratchValues > SubcellProjectionScratchValues
-    ? NodeProjectionScratchValues
-    : SubcellProjectionScratchValues;
+  static constexpr int ScratchValuesPerNodeProjection =
+    exahype2::dg::getNumberOfScratchValuesOfTensorProduct<DIMENSIONS, SubcellsPerAxis, NodesPerAxis, NumberOfData>();
+  static constexpr int ScratchValuesPerSubcellProjection =
+    exahype2::dg::getNumberOfScratchValuesOfTensorProduct<DIMENSIONS, NodesPerAxis, SubcellsPerAxis, NumberOfData>();
+  static constexpr int ScratchValuesPerProjection = ScratchValuesPerNodeProjection > ScratchValuesPerSubcellProjection
+    ? ScratchValuesPerNodeProjection
+    : ScratchValuesPerSubcellProjection;
   static constexpr int ScratchValuesPerRecomputedCell =
-    SubcellValuesPerCell > ProjectionScratchValues ? SubcellValuesPerCell : ProjectionScratchValues;
+    SubcellValuesPerCell > ScratchValuesPerProjection ? SubcellValuesPerCell : ScratchValuesPerProjection;
   static constexpr bool ReportEigenvalues = Derived::TimeSteppingRule == exahype2::TimeStepping::Rule::Adaptive;
 
-  [[nodiscard]] static INLINE_METHOD int getTeamThreads();
+  [[nodiscard]] static INLINE_METHOD int getThreadsPerTeam();
 
   template <typename StoragePrecision>
   static INLINE_METHOD void sampleInitialCondition(
@@ -106,7 +102,7 @@ public:
     const int* NOALIAS              status,
     StoragePrecision* NOALIAS       subcells,
     const StoragePrecision* NOALIAS previousSolution,
-    StoragePrecision* const         haloHalves[peano4::FacesPerCell],
+    StoragePrecision* const         faces[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS nodesToSubcells,
     bool                            subcellsStoreInitialCondition,
     StoragePrecision* NOALIAS       scratch
@@ -118,11 +114,11 @@ public:
     StoragePrecision* NOALIAS                    nodes,
     StoragePrecision* NOALIAS                    subcells,
     StoragePrecision* NOALIAS                    evolvedSubcells,
-    const StoragePrecision* const                haloHalves[peano4::FacesPerCell],
+    const StoragePrecision* const                faces[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS              subcellsToNodes,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters
@@ -162,7 +158,7 @@ private:
     const int* NOALIAS              status,
     StoragePrecision* NOALIAS       subcells,
     const StoragePrecision* NOALIAS previousSolution,
-    StoragePrecision* const         haloHalves[peano4::FacesPerCell],
+    StoragePrecision* const         faces[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS nodesToSubcells,
     bool                            subcellsStoreInitialCondition
   );
@@ -173,7 +169,7 @@ private:
     const int* NOALIAS              status,
     StoragePrecision* NOALIAS       subcells,
     const StoragePrecision* NOALIAS previousSolution,
-    StoragePrecision* const         haloHalves[peano4::FacesPerCell],
+    StoragePrecision* const         faces[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS nodesToSubcells,
     bool                            subcellsStoreInitialCondition,
     StoragePrecision* NOALIAS       scratch
@@ -184,11 +180,11 @@ private:
     StoragePrecision* NOALIAS                    nodes,
     StoragePrecision* NOALIAS                    subcells,
     StoragePrecision* NOALIAS                    evolvedSubcells,
-    const StoragePrecision* const                haloHalves[peano4::FacesPerCell],
+    const StoragePrecision* const                faces[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS              subcellsToNodes,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters
@@ -200,11 +196,11 @@ private:
     StoragePrecision* NOALIAS                    nodes,
     StoragePrecision* NOALIAS                    subcells,
     StoragePrecision* NOALIAS                    evolvedSubcells,
-    const StoragePrecision* const                haloHalves[peano4::FacesPerCell],
+    const StoragePrecision* const                faces[peano4::FacesPerCell],
     const StoragePrecision* NOALIAS              subcellsToNodes,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters
@@ -222,10 +218,10 @@ private:
   static INLINE_METHOD GPU_CALLABLE_METHOD void advanceSubcells(
     const StoragePrecision* NOALIAS              subcells,
     StoragePrecision* NOALIAS                    evolvedSubcells,
-    const StoragePrecision* const                haloHalves[peano4::FacesPerCell],
+    const StoragePrecision* const                faces[peano4::FacesPerCell],
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-    int                                          boundaryFaces,
+    int                                          boundaryFaceMask,
     double                                       timeStamp,
     double                                       timeStepSize,
     const typename Derived::RuntimeParameters&   parameters
@@ -272,15 +268,10 @@ private:
   );
 };
 
-/**
- * SubgridSolver wraps Derived for the finite-volume scheme of the subgrid. The fixed time step rule
- * skips the wave speeds in the update of the subgrid. solveRiemannProblem() calls the subcell
- * Riemann solver of Derived and every other term the term of Derived with the same name.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename Reconstruct>
 struct exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::SubgridSolver final {
-  static constexpr int PatchSize                  = Derived::PatchSize;
+  static constexpr int VolumesPerAxis             = Derived::VolumesPerAxis;
   static constexpr int NumberOfUnknowns           = Derived::NumberOfUnknowns;
   static constexpr int NumberOfAuxiliaryVariables = Derived::NumberOfAuxiliaryVariables;
 
@@ -372,11 +363,6 @@ struct exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>::Subgrid
     requires exahype2::terms::HasSubcellRiemannSolver<Derived, Precision>;
 };
 
-/**
- * Writes the subgrid of every listed cell onto its own halo halves. A cell that enters the
- * subcell scheme after the first step first takes the projection of its previous solution. The
- * projection stages lie in the scratch chunk of the work item.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::ProjectSubgridsOntoFaces final {
   using Kernel     = exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>;
@@ -396,11 +382,6 @@ struct exahype2::dg::limiting::ProjectSubgridsOntoFaces final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry, tarch::accelerator::TeamHandle team) const;
 };
 
-/**
- * Fills the outer halo half of every listed boundary face beside a cell that is not Regular. Only
- * these cells write their subgrid onto their faces in this step. The launch runs one thread per
- * volume of a layer of every listed face.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::ApplySubgridBoundaryConditions final {
   using Kernel     = exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>;
@@ -412,11 +393,6 @@ struct exahype2::dg::limiting::ApplySubgridBoundaryConditions final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Advances every listed cell by one finite-volume step on its subgrid and projects the result onto
- * the nodes of the cell. Reduces the wave speeds of the subgrids. The scratch chunk of the work item
- * receives the evolved subgrid and then the stages of the projection.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::RecomputeSubcells final {
   using Kernel   = exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>;
@@ -440,11 +416,6 @@ struct exahype2::dg::limiting::RecomputeSubcells final {
   ) const;
 };
 
-/**
- * Writes the projection of the nodes of every listed cell on the Galerkin scheme into its subgrid.
- * Team entry projects the cells entry, entry + numberOfTeams and so on. The stages of the projection
- * lie in the scratch chunk of the team.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::limiting::ProjectNodesOntoSubgrids final {
   using Kernel     = exahype2::dg::limiting::SubcellScheme<Derived, ComputePrecision>;

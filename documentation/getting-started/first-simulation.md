@@ -74,8 +74,8 @@ of your application.
 | `-lmin, --minGridLevels <n>` | Sets the coarsest grid level |
 | `-lmax, --maxGridLevels <n>` | Sets the finest grid level. A value above the coarsest level switches adaptive mesh refinement on |
 | `-et, --endTime <t>` | Advances the whole domain to the time `t` |
-| `-tmin, --minTerminalTime <t>` | Stops the run once every solver has reached the time `t` |
-| `-tmax, --maxTerminalTime <t>` | Stops the run once one solver has reached the time `t` |
+| `-tmin, --minEndTime <t>` | Stops the run once every solver has reached the time `t` |
+| `-tmax, --maxEndTime <t>` | Stops the run once one solver has reached the time `t` |
 | `-nt, --numberOfTimeSteps <n>` | Stops the run after `n` time steps. A value of zero or below removes the limit |
 | `-ns, --numberOfSnapshots <n>` | Writes `n` snapshots. A value of zero or below switches the output off |
 | `-nsv, --numberOfVolumeSnapshots <n>` | Writes `n` snapshots of the cells, or the number of `-ns` if you leave this option out. A value of zero or below switches them off |

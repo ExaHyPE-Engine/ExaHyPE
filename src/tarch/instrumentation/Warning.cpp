@@ -3,11 +3,11 @@
 #include "Warning.h"
 
 void
-tarch::instrumentation::Log::warningWithScopeName(std::string_view scopeName, std::string_view message) {
+tarch::instrumentation::Log::warningWithScopeName(const std::string_view scopeName, const std::string_view message) {
   const auto context = createContext();
   writeMessage(
     "Warning",
-    context.timestampNanoseconds,
+    context.timeStampInNanoseconds,
     context.rank,
     context.threadId,
     scopeName,

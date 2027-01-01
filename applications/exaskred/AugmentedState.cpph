@@ -1,44 +1,8 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "tarch/Assertions.h"
 
-/**
- * The wet-dry configuration of the two cells at an interface.
- */
-enum class applications::exahype2::exaskred::riemann::WetDryState {
-  // Both cells are dry.
-  DryDry,
-  // Both cells are wet.
-  WetWet,
-  // The wet first cell lies higher than the dry second cell.
-  WetDryInundation,
-  // The momentum of the wet first cell cannot lift its water onto the higher dry second cell.
-  WetDryWall,
-  // The momentum of the wet first cell lifts its water onto the higher dry second cell.
-  WetDryWallInundation,
-  // The dry first cell lies lower than the wet second cell.
-  DryWetInundation,
-  // The momentum of the wet second cell cannot lift its water onto the higher dry first cell.
-  DryWetWall,
-  // The momentum of the wet second cell lifts its water onto the higher dry first cell.
-  DryWetWallInundation
-};
-
-/**
- * The wave structure of the homogeneous Riemann problem.
- */
-enum class applications::exahype2::exaskred::riemann::RiemannStructure {
-  DrySingleRarefaction,  // Contact discontinuity in the first wave family, rarefaction in the second.
-  SingleRarefactionDry,  // Rarefaction in the first wave family, contact discontinuity in the second.
-  ShockShock,            // Shocks in both wave families.
-  ShockRarefaction,      // Shock in the first wave family, rarefaction in the second.
-  RarefactionShock,      // Rarefaction in the first wave family, shock in the second.
-  RarefactionRarefaction // Rarefactions in both wave families.
-};
-
-/**
- * Returns the wave structure of the Riemann problem between the two states.
- */
 template <class T>
 INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::riemann::RiemannStructure
 applications::exahype2::exaskred::riemann::determineRiemannStructure(
@@ -46,16 +10,16 @@ applications::exahype2::exaskred::riemann::determineRiemannStructure(
   const T& hRight,
   const T& uLeft,
   const T& uRight,
-  const T& g,
+  const T& gravity,
   const T& hThreshold
 ) {
+  using RiemannStructure = applications::exahype2::exaskred::riemann::RiemannStructure;
+
   const T hMin = std::fmin(hLeft, hRight);
   const T hMax = std::fmax(hLeft, hRight);
 
   const T uDiff = uRight - uLeft;
 
-  // A dry side leaves only the single rarefaction that arises from the
-  // other side's characteristic field.
   if (hLeft <= hThreshold) {
     return RiemannStructure::DrySingleRarefaction;
   }
@@ -63,8 +27,8 @@ applications::exahype2::exaskred::riemann::determineRiemannStructure(
     return RiemannStructure::SingleRarefactionDry;
   }
 
-  const T phiMin = uDiff + static_cast<T>(2.0) * (std::sqrt(g * hMin) - std::sqrt(g * hMax));
-  const T phiMax = uDiff + (hMax - hMin) * (std::sqrt(static_cast<T>(0.5) * g * (hMax + hMin) / (hMax * hMin)));
+  const T phiMin = uDiff + static_cast<T>(2.0) * (std::sqrt(gravity * hMin) - std::sqrt(gravity * hMax));
+  const T phiMax = uDiff + (hMax - hMin) * (std::sqrt(static_cast<T>(0.5) * gravity * (hMax + hMin) / (hMax * hMin)));
 
   if (phiMin > T{}) {
     return RiemannStructure::RarefactionRarefaction;
@@ -79,10 +43,6 @@ applications::exahype2::exaskred::riemann::determineRiemannStructure(
   }
 }
 
-/**
- * Solves the three-by-three linear system with Cramer's rule. The operation order matches the
- * Clawpack implementation.
- */
 template <class T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::riemann::solveLinearEquation(
@@ -114,40 +74,46 @@ applications::exahype2::exaskred::riemann::solveLinearEquation(
   }
 }
 
-/**
- * Returns the middle-state height estimate of the homogeneous Riemann problem. Writes the middle wave
- * speeds into middleSpeeds.
- */
 template <class T>
 INLINE_METHOD GPU_CALLABLE_METHOD T
 applications::exahype2::exaskred::riemann::computeMiddleState(
-  const T&          hLeft,
-  const T&          hRight,
-  const T&          uLeft,
-  const T&          uRight,
-  RiemannStructure& riemannStructure,
-  T*                middleSpeeds,
-  const T&          g,
-  const T&          hThreshold
+  const T&                                                     hLeft,
+  const T&                                                     hRight,
+  const T&                                                     uLeft,
+  const T&                                                     uRight,
+  applications::exahype2::exaskred::riemann::RiemannStructure& riemannStructure,
+  T* const                                                     middleSpeeds,
+  const T&                                                     gravity,
+  const T&                                                     hThreshold
 ) {
-  T       hMiddle = 0;
-  const T hMin    = std::min(hLeft, hRight);
-  const T hMax    = std::max(hLeft, hRight);
-  const T uDiff   = uRight - uLeft;
+  using RiemannStructure = applications::exahype2::exaskred::riemann::RiemannStructure;
 
-  riemannStructure = determineRiemannStructure(hLeft, hRight, uLeft, uRight, g, hThreshold);
+  constexpr int MaxNumberOfNewtonIterations = 1;
+  constexpr T   NewtonTolerance             = static_cast<T>(1e-5);
 
-  // A dry side yields a single rarefaction with a middle-state height of zero.
+  const T hMin  = std::min(hLeft, hRight);
+  const T hMax  = std::max(hLeft, hRight);
+  const T uDiff = uRight - uLeft;
+
+  riemannStructure = applications::exahype2::exaskred::riemann::determineRiemannStructure(
+    hLeft,
+    hRight,
+    uLeft,
+    uRight,
+    gravity,
+    hThreshold
+  );
+
   if (hLeft <= hThreshold or hRight <= hThreshold) {
-    hMiddle = 0;
-    middleSpeeds[0] =
-      uRight + uLeft - static_cast<T>(2.0) * std::sqrt(g * hRight) + static_cast<T>(2.0) * std::sqrt(g * hLeft);
+    middleSpeeds[0] = uRight + uLeft - static_cast<T>(2.0) * std::sqrt(gravity * hRight)
+      + static_cast<T>(2.0) * std::sqrt(gravity * hLeft);
     middleSpeeds[1] = middleSpeeds[0];
     return 0;
   }
 
-  const T phiMax = uDiff + (hMax - hMin) * (std::sqrt(static_cast<T>(0.5) * g * (hMax + hMin) / (hMax * hMin)));
+  const T phiMax = uDiff + (hMax - hMin) * (std::sqrt(static_cast<T>(0.5) * gravity * (hMax + hMin) / (hMax * hMin)));
 
+  T hMiddle           = 0;
   T hZero             = 0;
   T gLeft             = 0;
   T gRight            = 0;
@@ -156,43 +122,43 @@ applications::exahype2::exaskred::riemann::computeMiddleState(
   T slope             = 0;
 
   if (riemannStructure == RiemannStructure::RarefactionRarefaction) {
-    hMiddle = std::max(T{}, uLeft - uRight + static_cast<T>(2.0) * (std::sqrt(g * hLeft) + std::sqrt(g * hRight)));
-    hMiddle = static_cast<T>(1.0) / (static_cast<T>(16.0) * g) * hMiddle * hMiddle;
-    middleSpeeds[0] = uLeft + static_cast<T>(2.0) * std::sqrt(g * hLeft) - static_cast<T>(3.0) * std::sqrt(g * hMiddle);
+    hMiddle =
+      std::max(T{}, uLeft - uRight + static_cast<T>(2.0) * (std::sqrt(gravity * hLeft) + std::sqrt(gravity * hRight)));
+    hMiddle = static_cast<T>(1.0) / (static_cast<T>(16.0) * gravity) * hMiddle * hMiddle;
+    middleSpeeds[0] =
+      uLeft + static_cast<T>(2.0) * std::sqrt(gravity * hLeft) - static_cast<T>(3.0) * std::sqrt(gravity * hMiddle);
     middleSpeeds[1] =
-      uRight - static_cast<T>(2.0) * std::sqrt(g * hRight) + static_cast<T>(3.0) * std::sqrt(g * hMiddle);
+      uRight - static_cast<T>(2.0) * std::sqrt(gravity * hRight) + static_cast<T>(3.0) * std::sqrt(gravity * hMiddle);
     return hMiddle;
   } else if (riemannStructure == RiemannStructure::ShockShock) {
-    // Newton's method finds the root of the all-shock function phi_ss (\cite[ch. 13.7]{LeVeque2002}).
     hZero = hMax;
-    for (int i = 0; i < NewtonIterations; ++i) {
-      gLeft   = std::sqrt(static_cast<T>(0.5) * g * (T{1} / hZero + T{1} / hLeft));
-      gRight  = std::sqrt(static_cast<T>(0.5) * g * (T{1} / hZero + T{1} / hRight));
+    for (int i = 0; i < MaxNumberOfNewtonIterations; ++i) {
+      gLeft   = std::sqrt(static_cast<T>(0.5) * gravity * (T{1} / hZero + T{1} / hLeft));
+      gRight  = std::sqrt(static_cast<T>(0.5) * gravity * (T{1} / hZero + T{1} / hRight));
       phiZero = uDiff + (hZero - hLeft) * gLeft + (hZero - hRight) * gRight;
-      if (std::abs(phiZero) < static_cast<T>(NewtonTolerance)) {
+      if (std::abs(phiZero) < NewtonTolerance) {
         break;
       }
-      phiZeroDerivative = gLeft - g * (hZero - hLeft) / (static_cast<T>(4.0) * (hZero * hZero) * gLeft) + gRight
-        - g * (hZero - hRight) / (static_cast<T>(4.0) * (hZero * hZero) * gRight);
+      phiZeroDerivative = gLeft - gravity * (hZero - hLeft) / (static_cast<T>(4.0) * (hZero * hZero) * gLeft) + gRight
+        - gravity * (hZero - hRight) / (static_cast<T>(4.0) * (hZero * hZero) * gRight);
       slope = static_cast<T>(2.0) * std::sqrt(hZero) * phiZeroDerivative;
       hZero = std::pow((std::sqrt(hZero) - phiZero / slope), 2);
     }
     hMiddle = hZero;
     const T uOneMiddle =
-      uLeft - (hMiddle - hLeft) * std::sqrt((static_cast<T>(0.5) * g) * (T{1} / hMiddle + T{1} / hLeft));
+      uLeft - (hMiddle - hLeft) * std::sqrt((static_cast<T>(0.5) * gravity) * (T{1} / hMiddle + T{1} / hLeft));
     const T uTwoMiddle =
-      uRight + (hMiddle - hRight) * std::sqrt((static_cast<T>(0.5) * g) * (T{1} / hMiddle + T{1} / hRight));
-    middleSpeeds[0] = uOneMiddle - std::sqrt(g * hMiddle);
-    middleSpeeds[1] = uTwoMiddle + std::sqrt(g * hMiddle);
+      uRight + (hMiddle - hRight) * std::sqrt((static_cast<T>(0.5) * gravity) * (T{1} / hMiddle + T{1} / hRight));
+    middleSpeeds[0] = uOneMiddle - std::sqrt(gravity * hMiddle);
+    middleSpeeds[1] = uTwoMiddle + std::sqrt(gravity * hMiddle);
     return hMiddle;
   } else if (
     riemannStructure == RiemannStructure::ShockRarefaction or riemannStructure == RiemannStructure::RarefactionShock
   ) {
-    // Newton's method with a secant slope finds the root of the shock-rarefaction function phi_sr.
     hZero = hMin;
-    for (int i = 0; i < NewtonIterations; ++i) {
-      phiZero = uDiff + static_cast<T>(2.0) * (std::sqrt(g * hZero) - std::sqrt(g * hMax))
-        + (hZero - hMin) * std::sqrt(static_cast<T>(0.5) * g * (T{1} / hZero + T{1} / hMin));
+    for (int i = 0; i < MaxNumberOfNewtonIterations; ++i) {
+      phiZero = uDiff + static_cast<T>(2.0) * (std::sqrt(gravity * hZero) - std::sqrt(gravity * hMax))
+        + (hZero - hMin) * std::sqrt(static_cast<T>(0.5) * gravity * (T{1} / hZero + T{1} / hMin));
       slope = (phiMax - phiZero) / (hMax - hMin);
       hZero = hZero - phiZero / slope;
     }
@@ -201,65 +167,63 @@ applications::exahype2::exaskred::riemann::computeMiddleState(
 
     if (hLeft > hRight) {
       middleSpeeds[0] =
-        uLeft + static_cast<T>(2.0) * std::sqrt(g * hLeft) - static_cast<T>(3.0) * std::sqrt(g * hMiddle);
-      middleSpeeds[1] = uLeft + static_cast<T>(2.0) * std::sqrt(g * hLeft) - std::sqrt(g * hMiddle);
+        uLeft + static_cast<T>(2.0) * std::sqrt(gravity * hLeft) - static_cast<T>(3.0) * std::sqrt(gravity * hMiddle);
+      middleSpeeds[1] = uLeft + static_cast<T>(2.0) * std::sqrt(gravity * hLeft) - std::sqrt(gravity * hMiddle);
     } else {
       middleSpeeds[1] =
-        uRight - static_cast<T>(2.0) * std::sqrt(g * hRight) + static_cast<T>(3.0) * std::sqrt(g * hMiddle);
-      middleSpeeds[0] = uRight - static_cast<T>(2.0) * std::sqrt(g * hRight) + std::sqrt(g * hMiddle);
+        uRight - static_cast<T>(2.0) * std::sqrt(gravity * hRight) + static_cast<T>(3.0) * std::sqrt(gravity * hMiddle);
+      middleSpeeds[0] = uRight - static_cast<T>(2.0) * std::sqrt(gravity * hRight) + std::sqrt(gravity * hMiddle);
     }
     return hMiddle;
   }
   return hMiddle;
 }
 
-/**
- * Classifies the wet-dry configuration of the interface. A wall configuration overwrites the dry
- * side with the mirrored wet state.
- */
 template <class T>
 INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::riemann::WetDryState
 applications::exahype2::exaskred::riemann::determineWetDryState(
-  T&                hLeft,
-  T&                huLeft,
-  T&                hvLeft,
-  T&                uLeft,
-  T&                vLeft,
-  T&                bLeft,
-  T&                hRight,
-  T&                huRight,
-  T&                hvRight,
-  T&                uRight,
-  T&                vRight,
-  T&                bRight,
-  T&                hMiddle,
-  RiemannStructure& riemannStructure,
-  T*                middleSpeeds,
-  const T&          g,
-  const T&          hThreshold
+  T&                                                           hLeft,
+  T&                                                           huLeft,
+  T&                                                           uLeft,
+  T&                                                           vLeft,
+  T&                                                           bLeft,
+  T&                                                           hRight,
+  T&                                                           huRight,
+  T&                                                           uRight,
+  T&                                                           vRight,
+  T&                                                           bRight,
+  T&                                                           hMiddle,
+  applications::exahype2::exaskred::riemann::RiemannStructure& riemannStructure,
+  T* const                                                     middleSpeeds,
+  const T&                                                     gravity,
+  const T&                                                     hThreshold
 ) {
+  using WetDryState = applications::exahype2::exaskred::riemann::WetDryState;
+
   WetDryState wetDryState;
   if (hLeft > hThreshold and hRight > hThreshold) {
     wetDryState = WetDryState::WetWet;
   } else if (hLeft <= hThreshold and hRight <= hThreshold) {
     wetDryState = WetDryState::DryDry;
-  }
-
-  // A shoreline whose dry cell lies lower than the wet cell is a simple inundation.
-  else if (hLeft <= hThreshold and hRight + bRight > bLeft) {
+  } else if (hLeft <= hThreshold and hRight + bRight > bLeft) {
     wetDryState = WetDryState::DryWetInundation;
   } else if (hRight <= hThreshold and hLeft + bLeft > bRight) {
     wetDryState = WetDryState::WetDryInundation;
-  }
-
-  // The middle state of a wall-boundary Riemann problem decides whether the momentum lifts the water
-  // onto a higher dry cell (\cite[ch. 6.8.2]{George2006}, \cite[ch. 5.2]{George2008}).
-  else if (hLeft <= hThreshold and (hRight + bRight <= bLeft)) {
-    hMiddle = computeMiddleState(hRight, hRight, -uRight, uRight, riemannStructure, middleSpeeds, g, hThreshold);
+  } else if (hLeft <= hThreshold and (hRight + bRight <= bLeft)) {
+    hMiddle = applications::exahype2::exaskred::riemann::computeMiddleState(
+      hRight,
+      hRight,
+      -uRight,
+      uRight,
+      riemannStructure,
+      middleSpeeds,
+      gravity,
+      hThreshold
+    );
     if (hMiddle + bRight > bLeft) {
       wetDryState = WetDryState::DryWetWallInundation;
     } else {
-      // The momentum cannot lift the water over the step. The dry side mirrors the wet state as a wall.
+      // Mirrors the wet state into the dry cell as a wall, because the momentum is too small to flood it.
       hLeft  = hRight;
       uLeft  = -uRight;
       huLeft = -huRight;
@@ -268,12 +232,20 @@ applications::exahype2::exaskred::riemann::determineWetDryState(
       wetDryState    = WetDryState::DryWetWall;
     }
   } else {
-    // The only remaining configuration is a dry right cell above the wet left one.
-    hMiddle = computeMiddleState(hLeft, hLeft, uLeft, -uLeft, riemannStructure, middleSpeeds, g, hThreshold);
+    hMiddle = applications::exahype2::exaskred::riemann::computeMiddleState(
+      hLeft,
+      hLeft,
+      uLeft,
+      -uLeft,
+      riemannStructure,
+      middleSpeeds,
+      gravity,
+      hThreshold
+    );
     if (hMiddle + bLeft > bRight) {
       wetDryState = WetDryState::WetDryWallInundation;
     } else {
-      // The momentum cannot lift the water over the step. The dry side mirrors the wet state as a wall.
+      // Mirrors the wet state into the dry cell as a wall, because the momentum is too small to flood it.
       hRight  = hLeft;
       uRight  = -uLeft;
       huRight = -huLeft;
@@ -283,8 +255,8 @@ applications::exahype2::exaskred::riemann::determineWetDryState(
     }
   }
 
-  // A wall limits the effect of the source term
-  // (\cite[end of ch. 5.2]{George2008}, \cite[rpn2ez_fast_geo.f]{LeVeque2011}).
+  // Lifts the bed of the dry cell to the water surface of the wet cell, so the wall limits the effect of the source
+  // term.
   if (wetDryState == WetDryState::DryWetWallInundation) {
     bLeft = hRight + bRight;
   } else if (wetDryState == WetDryState::WetDryWallInundation) {
@@ -293,36 +265,39 @@ applications::exahype2::exaskred::riemann::determineWetDryState(
   return wetDryState;
 }
 
-/**
- * Decomposes the interface jump into the three f-waves of the augmented method. Writes their speeds
- * into waveSpeeds.
- */
 template <class T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::riemann::computeWaveDecomposition(
-  T&                hLeft,
-  T&                huLeft,
-  T&                uLeft,
-  T&                vLeft,
-  T&                bLeft,
-  T&                hRight,
-  T&                huRight,
-  T&                uRight,
-  T&                vRight,
-  T&                bRight,
-  T&                hMiddle,
-  const T&          sqrtGhLeft,
-  const T&          sqrtGhRight,
-  const T&          sqrthLeft,
-  const T&          sqrthRight,
-  const WetDryState wetDryState,
-  RiemannStructure& riemannStructure,
-  T                 fWaves[3][3],
-  T                 waveSpeeds[3],
-  T*                middleSpeeds,
-  const T&          g,
-  const T&          hThreshold
+  const T&                                                     hLeft,
+  const T&                                                     huLeft,
+  const T&                                                     uLeft,
+  const T&                                                     vLeft,
+  const T&                                                     bLeft,
+  const T&                                                     hRight,
+  const T&                                                     huRight,
+  const T&                                                     uRight,
+  const T&                                                     vRight,
+  const T&                                                     bRight,
+  T&                                                           hMiddle,
+  const T&                                                     sqrtGhLeft,
+  const T&                                                     sqrtGhRight,
+  const T&                                                     sqrthLeft,
+  const T&                                                     sqrthRight,
+  const applications::exahype2::exaskred::riemann::WetDryState wetDryState,
+  applications::exahype2::exaskred::riemann::RiemannStructure& riemannStructure,
+  T                                                            fWaves[3][3],
+  T                                                            waveSpeeds[3],
+  T* const                                                     middleSpeeds,
+  const T&                                                     gravity,
+  const T&                                                     hThreshold
 ) {
+  using RiemannStructure = applications::exahype2::exaskred::riemann::RiemannStructure;
+  using WetDryState      = applications::exahype2::exaskred::riemann::WetDryState;
+
+  constexpr int MaxNumberOfSteadyStateIterations = 1;
+  constexpr T   ConvergenceTolerance             = static_cast<T>(1e-5);
+  constexpr T   ZeroTolerance                    = static_cast<T>(1e-5);
+
   T characteristicSpeeds[2];
   characteristicSpeeds[0] = uLeft - sqrtGhLeft;
   characteristicSpeeds[1] = uRight + sqrtGhRight;
@@ -332,22 +307,27 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
   uRoe /= (sqrthLeft + sqrthRight);
 
   T       roeSpeeds[2];
-  const T sqrtGhRoe = std::sqrt(g * hRoe);
+  const T sqrtGhRoe = std::sqrt(gravity * hRoe);
   roeSpeeds[0]      = uRoe - sqrtGhRoe;
   roeSpeeds[1]      = uRoe + sqrtGhRoe;
 
-  // The wet-dry classification computes the middle state of the wall cases.
+  // Skips the wall cases, because the wet-dry classification has computed their middle state.
   if (wetDryState != WetDryState::WetDryWall and wetDryState != WetDryState::DryWetWall) {
-    hMiddle = computeMiddleState(hLeft, hRight, uLeft, uRight, riemannStructure, middleSpeeds, g, hThreshold);
+    hMiddle = applications::exahype2::exaskred::riemann::computeMiddleState(
+      hLeft,
+      hRight,
+      uLeft,
+      uRight,
+      riemannStructure,
+      middleSpeeds,
+      gravity,
+      hThreshold
+    );
   }
 
-  // The extended Einfeldt speeds combine the Einfeldt speeds with the middle-state speeds
-  // (\cite[ch. 5.2]{George2008}, \cite[ch. 6.8]{George2006}). computeMiddleState() returns the
-  // middle-state speeds of both reference implementations. These speeds differ from the paper.
   const T lambdaStarHStarMinus = middleSpeeds[0];
   const T lambdaStarHStarPlus  = middleSpeeds[1];
 
-  // The bound of a dry side takes the Roe and middle-state speeds only.
   T extEinfeldtSpeeds[2] = {0, 0};
   if (hLeft > hThreshold and hRight > hThreshold) {
     extEinfeldtSpeeds[0] = std::min(characteristicSpeeds[0], roeSpeeds[0]);
@@ -362,18 +342,14 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     extEinfeldtSpeeds[1] = std::max(roeSpeeds[1], lambdaStarHStarMinus);
   }
 
-  // The HLL middle state (\cite[theorem 3.1]{George2006}, \cite[ch. 4.1]{George2008}).
   T hLLMiddleHeight = huLeft - huRight + extEinfeldtSpeeds[1] * hRight - extEinfeldtSpeeds[0] * hLeft;
   hLLMiddleHeight /= (extEinfeldtSpeeds[1] - extEinfeldtSpeeds[0]);
   hLLMiddleHeight = std::max(hLLMiddleHeight, T{});
 
-  // The corrector wave below sets the second eigenvalue.
   T eigenValues[3];
   eigenValues[0] = extEinfeldtSpeeds[0];
   eigenValues[2] = extEinfeldtSpeeds[1];
 
-  // The first and third eigenvectors follow the characteristic fields of the 2D shallow water
-  // equations.
   T eigenVectors[3][3];
   eigenVectors[0][0] = 1;
   eigenVectors[0][2] = 1;
@@ -384,18 +360,15 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
   eigenVectors[2][0] = eigenValues[0] * eigenValues[0];
   eigenVectors[2][2] = eigenValues[2] * eigenValues[2];
 
-  // The second wave is the rarefaction corrector wave (\cite[ch. 6.7.2]{George2006},
-  // \cite[ch. 5.1]{George2008}). A middle height above the dry threshold keeps the depth non-negative.
+  // Requires a middle height above the dry threshold for the corrector wave, so the depth stays non-negative.
   bool strongRarefaction = false;
   if (
     (riemannStructure == RiemannStructure::ShockRarefaction or riemannStructure == RiemannStructure::RarefactionShock
      or riemannStructure == RiemannStructure::RarefactionRarefaction)
     and hMiddle > hThreshold
   ) {
-    // The barriers come from GeoClaw.
     T rareBarrier[2] = {static_cast<T>(0.5), static_cast<T>(0.9)};
 
-    // A transonic rarefaction in either wave family lowers the barrier.
     if (
       (riemannStructure == RiemannStructure::RarefactionShock
        or riemannStructure == RiemannStructure::RarefactionRarefaction)
@@ -410,15 +383,13 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
       rareBarrier[0] = static_cast<T>(0.2);
     }
 
-    const T sqrtGhMiddle = std::sqrt(g * hMiddle);
-    // The maximal rarefaction size is the distance between head and tail.
-    T rareFactionSize[2];
+    const T sqrtGhMiddle = std::sqrt(gravity * hMiddle);
+    T       rareFactionSize[2];
     rareFactionSize[0] = static_cast<T>(3.0) * (sqrtGhLeft - sqrtGhMiddle);
     rareFactionSize[1] = static_cast<T>(3.0) * (sqrtGhRight - sqrtGhMiddle);
 
     const T maxRareFactionSize = std::max(rareFactionSize[0], rareFactionSize[1]);
 
-    // A strong rarefaction between the barriers sets the eigenvalue of the corrector wave.
     if (
       maxRareFactionSize > rareBarrier[0] * (eigenValues[2] - eigenValues[0])
       and maxRareFactionSize < rareBarrier[1] * (eigenValues[2] - eigenValues[0])
@@ -433,7 +404,6 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
       }
     }
   }
-  // A shallow HLL middle state suppresses the corrector wave as in Clawpack.
   if (hLLMiddleHeight < (std::min(hLeft, hRight) / static_cast<T>(5.0))) {
     strongRarefaction = false;
   }
@@ -449,28 +419,23 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     eigenVectors[2][1] = eigenValues[1] * eigenValues[1];
   }
 
-  // The right-hand side is the jump in height, momentum and momentum flux.
   T rightHandSide[3];
   rightHandSide[0] = hRight - hLeft;
   rightHandSide[1] = huRight - huLeft;
-  rightHandSide[2] = (huRight * uRight + static_cast<T>(0.5) * g * hRight * hRight)
-    - (huLeft * uLeft + static_cast<T>(0.5) * g * hLeft * hLeft);
+  rightHandSide[2] = (huRight * uRight + static_cast<T>(0.5) * gravity * hRight * hRight)
+    - (huLeft * uLeft + static_cast<T>(0.5) * gravity * hLeft * hLeft);
 
-  // The steady-state wave is the zeroth wave
-  // (\cite[ch. 4.2.1 \& app. A]{George2008}, \cite[ch. 6.2 \& ch. 4.4]{George2006}).
   T steadyStateWave[2] = {0, 0};
 
   T hBar = (hLeft + hRight) * static_cast<T>(0.5);
-  // The paper calls the decomposition coefficients alpha.
   T beta[3];
 
   T eigenvalueAvgBar   = 0;
   T eigenvalueAvgTilde = 0;
 
   steadyStateWave[0] = -(bRight - bLeft);
-  steadyStateWave[1] = -g * static_cast<T>(0.5) * (hRight + hLeft) * (bRight - bLeft);
+  steadyStateWave[1] = -gravity * static_cast<T>(0.5) * (hRight + hLeft) * (bRight - bLeft);
 
-  // One iteration of the Clawpack formulation keeps the steady-state wave stable.
   T hLeftIter   = hLeft;
   T hRightIter  = hRight;
   T uLeftIter   = uLeft;
@@ -480,8 +445,7 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
   T deltaNorm   = rightHandSide[0] * rightHandSide[0] + rightHandSide[2] * rightHandSide[2];
 
   bool sonicFlow = false;
-  for (int i = 0; i < NewtonIterations; ++i) {
-    // A drying iterate replaces the strong-rarefaction corrector by the simple second wave.
+  for (int i = 0; i < MaxNumberOfSteadyStateIterations; ++i) {
     if (std::min(hLeftIter, hRightIter) < hThreshold and strongRarefaction) {
       strongRarefaction  = false;
       hLeftIter          = hLeft;
@@ -496,65 +460,61 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
       eigenVectors[2][1] = 1.0;
     }
     hBar               = std::max(T{}, static_cast<T>(0.5) * (hLeftIter + hRightIter));
-    eigenvalueAvgBar   = (uLeftIter + uRightIter) * (uLeftIter + uRightIter) * static_cast<T>(0.25) - g * hBar;
-    eigenvalueAvgTilde = std::max(T{}, uRightIter * uLeftIter) - g * hBar;
+    eigenvalueAvgBar   = (uLeftIter + uRightIter) * (uLeftIter + uRightIter) * static_cast<T>(0.25) - gravity * hBar;
+    eigenvalueAvgTilde = std::max(T{}, uRightIter * uLeftIter) - gravity * hBar;
 
-    // A sonic flow suppresses the eigenvalue-based steady-state wave below.
     if (
-      (std::abs(eigenvalueAvgBar) <= static_cast<T>(ZeroTolerance))
-      or (eigenvalueAvgBar * eigenvalueAvgTilde <= static_cast<T>(ZeroTolerance))
-      or (eigenvalueAvgBar * eigenValues[0] * eigenValues[2] <= static_cast<T>(ZeroTolerance))
-      or (std::min(std::abs(eigenValues[0]), std::abs(eigenValues[2])) < static_cast<T>(ZeroTolerance))
+      (std::abs(eigenvalueAvgBar) <= ZeroTolerance) or (eigenvalueAvgBar * eigenvalueAvgTilde <= ZeroTolerance)
+      or (eigenvalueAvgBar * eigenValues[0] * eigenValues[2] <= ZeroTolerance)
+      or (std::min(std::abs(eigenValues[0]), std::abs(eigenValues[2])) < ZeroTolerance)
       or (eigenValues[0] < T{} and lambdaStarHStarMinus > T{}) or (eigenValues[2] > T{} and lambdaStarHStarPlus < T{})
-      or ((uLeft + std::sqrt(g * hLeft)) * (uRight + std::sqrt(g * hRight)) < T{})
-      or ((uLeft - std::sqrt(g * hLeft)) * (uRight - std::sqrt(g * hRight)) < T{})
+      or ((uLeft + std::sqrt(gravity * hLeft)) * (uRight + std::sqrt(gravity * hRight)) < T{})
+      or ((uLeft - std::sqrt(gravity * hLeft)) * (uRight - std::sqrt(gravity * hRight)) < T{})
     ) {
       sonicFlow = true;
     }
 
-    // The bounds of the steady-state wave follow George2008 and Clawpack.
     if (sonicFlow) {
       steadyStateWave[0] = -(bRight - bLeft);
     } else {
-      steadyStateWave[0] = (bRight - bLeft) * g * hBar / eigenvalueAvgBar;
+      steadyStateWave[0] = (bRight - bLeft) * gravity * hBar / eigenvalueAvgBar;
     }
 
-    if (
-      eigenValues[0] < -static_cast<T>(ZeroTolerance) and eigenValues[2] > static_cast<T>(ZeroTolerance)
-    ) { // Subsonic
+    if (eigenValues[0] < -ZeroTolerance and eigenValues[2] > ZeroTolerance) { // Subsonic
       steadyStateWave[0] =
         std::min(steadyStateWave[0], hLLMiddleHeight * (eigenValues[2] - eigenValues[0]) / eigenValues[2]);
       steadyStateWave[0] =
         std::max(steadyStateWave[0], hLLMiddleHeight * (eigenValues[2] - eigenValues[0]) / eigenValues[0]);
-    } else if (eigenValues[0] >= static_cast<T>(ZeroTolerance)) { // Supersonic right
+    } else if (eigenValues[0] >= ZeroTolerance) { // Supersonic right
       steadyStateWave[0] =
         std::min(steadyStateWave[0], hLLMiddleHeight * (eigenValues[2] - eigenValues[0]) / eigenValues[0]);
       steadyStateWave[0] = std::max(steadyStateWave[0], -hLeft);
-    } else if (eigenValues[2] <= -static_cast<T>(ZeroTolerance)) { // Supersonic left
+    } else if (eigenValues[2] <= -ZeroTolerance) { // Supersonic left
       steadyStateWave[0] = std::min(steadyStateWave[0], hRight);
       steadyStateWave[0] =
         std::max(steadyStateWave[0], hLLMiddleHeight * (eigenValues[2] - eigenValues[0]) / eigenValues[2]);
     }
     if (sonicFlow) {
-      steadyStateWave[1] = -g * hBar * (bRight - bLeft);
+      steadyStateWave[1] = -gravity * hBar * (bRight - bLeft);
     } else {
-      steadyStateWave[1] = -(bRight - bLeft) * g * hBar * eigenvalueAvgTilde / eigenvalueAvgBar;
+      steadyStateWave[1] = -(bRight - bLeft) * gravity * hBar * eigenvalueAvgTilde / eigenvalueAvgBar;
     }
 
     steadyStateWave[1] =
-      std::min(steadyStateWave[1], g * std::max(-hLeftIter * (bRight - bLeft), -hRightIter * (bRight - bLeft)));
+      std::min(steadyStateWave[1], gravity * std::max(-hLeftIter * (bRight - bLeft), -hRightIter * (bRight - bLeft)));
     steadyStateWave[1] =
-      std::max(steadyStateWave[1], g * std::min(-hLeftIter * (bRight - bLeft), -hRightIter * (bRight - bLeft)));
+      std::max(steadyStateWave[1], gravity * std::min(-hLeftIter * (bRight - bLeft), -hRightIter * (bRight - bLeft)));
 
-    // Only the jumps in height and momentum flux contain the steady-state wave (George2008).
+    // Leaves the momentum jump unchanged, because only the jumps in height and momentum flux contain the steady-state
+    // wave.
     rightHandSide[0] -= steadyStateWave[0];
     rightHandSide[2] -= steadyStateWave[1];
 
-    solveLinearEquation(eigenVectors, rightHandSide, beta);
+    applications::exahype2::exaskred::riemann::solveLinearEquation(eigenVectors, rightHandSide, beta);
 
     if (
       std::abs(rightHandSide[0] * rightHandSide[0] + rightHandSide[2] * rightHandSide[2] - deltaNorm)
-      < static_cast<T>(ConvergenceTolerance)
+      < ConvergenceTolerance
     ) {
       break;
     }
@@ -568,7 +528,6 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     huLeftIter  = uLeftIter * hLeftIter;
     huRightIter = uRightIter * hRightIter;
 
-    // The next iterate adds the current waves to the sides they travel to as in Clawpack.
     for (int waveNumber = 0; waveNumber < 3; ++waveNumber) {
       if (eigenValues[waveNumber] < T{}) {
         hLeftIter  = hLeftIter + beta[waveNumber] * eigenVectors[0][waveNumber];
@@ -596,9 +555,8 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     }
   }
 
-  // The flux waves follow George2008. The flux updates of the transverse component follow Clawpack.
   if (wetDryState == WetDryState::WetDryWall) {
-    // A wall boundary sends zero ghost updates. Only the left-going wave contributes.
+    // Keeps only the left-going wave, because a wall boundary sends zero ghost updates.
     fWaves[0][0] = beta[0] * eigenVectors[1][0];
     fWaves[1][0] = beta[0] * eigenVectors[2][0];
     fWaves[2][0] = beta[0] * eigenVectors[1][0];
@@ -610,7 +568,7 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     waveSpeeds[0] = eigenValues[0];
     waveSpeeds[1] = waveSpeeds[2] = 0.0;
   } else if (wetDryState == WetDryState::DryWetWall) {
-    // A wall boundary sends zero ghost updates. Only the right-going wave contributes.
+    // Keeps only the right-going wave, because a wall boundary sends zero ghost updates.
     fWaves[0][2] = beta[2] * eigenVectors[1][2];
     fWaves[1][2] = beta[2] * eigenVectors[2][2];
     fWaves[2][2] = beta[2] * eigenVectors[1][2];
@@ -626,14 +584,12 @@ applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     waveSpeeds[1] = eigenValues[1];
     waveSpeeds[2] = eigenValues[2];
 
-    // The second and third eigenvector components form the f-waves.
     for (int waveNumber = 0; waveNumber < 3; waveNumber++) {
       fWaves[0][waveNumber] = beta[waveNumber] * eigenVectors[1][waveNumber];
       fWaves[1][waveNumber] = beta[waveNumber] * eigenVectors[2][waveNumber];
       fWaves[2][waveNumber] = beta[waveNumber] * eigenVectors[1][waveNumber];
     }
 
-    // The third row contains the flux of the transverse momentum huv as in Clawpack.
     fWaves[2][0] = fWaves[2][0] * vLeft;
     fWaves[2][2] = fWaves[2][2] * vRight;
     fWaves[2][1] = hRight * uRight * vRight - hLeft * uLeft * vLeft - fWaves[2][0] - fWaves[2][2];
@@ -648,7 +604,7 @@ applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
   const T    incomingWater,
   const T    velocityScale,
   const T    cfl,
-  const T    minimumWaterHeight,
+  const T    minWaterHeight,
   T&         incomingMomentumNormal,
   T&         incomingMomentumTransverse
 ) {
@@ -657,9 +613,9 @@ applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
   }
 
   const auto admissibleWater        = std::fmax(incomingWater, T{});
-  const auto receiverDepthDeficit   = std::fmax(minimumWaterHeight - std::fmax(receiverHeightBeforeUpdate, T{}), T{});
+  const auto receiverHeightDeficit  = std::fmax(minWaterHeight - std::fmax(receiverHeightBeforeUpdate, T{}), T{});
   const auto waterAboveDryThreshold = std::isfinite(cfl) and cfl > T{}
-    ? std::fmax(cfl * admissibleWater - receiverDepthDeficit, T{}) / cfl
+    ? std::fmax(cfl * admissibleWater - receiverHeightDeficit, T{}) / cfl
     : admissibleWater;
   const auto admissibleMomentum     = waterAboveDryThreshold * std::fmax(velocityScale, T{});
   const auto momentumNorm           = std::sqrt(
@@ -680,13 +636,6 @@ applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
   incomingMomentumTransverse *= factor;
 }
 
-/**
- * Solves a wet-dry shallow-water interface over the variable bed Bathymetry with George's
- * augmented-state Riemann method. Writes the left- and right-going fluctuations into FL and FR.
- *
- * @return The largest absolute wave speed.
- * @see https://doi.org/10.1016/j.jcp.2007.10.027
- */
 template <auto Bathymetry, typename State, typename Flux>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::riemann::augmentedState(
@@ -698,25 +647,22 @@ applications::exahype2::exaskred::riemann::augmentedState(
   const double                                                  dt,
   const int                                                     normal,
   const double                                                  gravity,
-  const double                                                  minimumWaterHeight,
+  const double                                                  minWaterHeight,
   Flux&                                                         FL,
   Flux&                                                         FR
 ) {
-  static_assert(DIMENSIONS == 2, "The augmented-state Riemann solver supports 2D only");
+  static_assert(DIMENSIONS == 2, "Expected a build in 2D for the augmented-state Riemann solver");
   using Value = decltype(QL.h);
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
-  const auto g          = static_cast<Value>(std::fmax(gravity, 0.0));
-  const auto hThreshold = static_cast<Value>(std::fmax(minimumWaterHeight, 0.0));
+  const auto nonNegativeGravity = static_cast<Value>(std::fmax(gravity, 0.0));
+  const auto hThreshold         = static_cast<Value>(std::fmax(minWaterHeight, 0.0));
 
   Value hLeft  = QL.h;
   Value hRight = QR.h;
-  // huLeft and huRight contain the momentum along the face normal. hvLeft and hvRight contain the
-  // transverse momentum.
+
   Value       huLeft         = QL.hu(normal);
   Value       huRight        = QR.hu(normal);
-  Value       hvLeft         = QL.hu(1 - normal);
-  Value       hvRight        = QR.hu(1 - normal);
   Value       bLeft          = QL.*Bathymetry;
   Value       bRight         = QR.*Bathymetry;
   const Value originalHLeft  = hLeft;
@@ -728,68 +674,62 @@ applications::exahype2::exaskred::riemann::augmentedState(
 
   Value hMiddle = 0;
 
-  RiemannStructure riemannStructure;
+  applications::exahype2::exaskred::riemann::RiemannStructure riemannStructure;
 
   Value middleSpeeds[2];
 
   FL = {};
   FR = {};
 
-  // A dry side adds its residual depth to the bed and stays at rest. A wet side derives its velocities.
   if (hLeft > hThreshold) {
     uLeft = huLeft / hLeft;
-    vLeft = hvLeft / hLeft;
+    vLeft = QL.hu(1 - normal) / hLeft;
   } else {
     bLeft += std::fmax(hLeft, Value{});
-    hLeft = huLeft = uLeft = 0;
-    hvLeft = vLeft = 0;
+    hLeft = huLeft = 0;
   }
 
   if (hRight > hThreshold) {
     uRight = huRight / hRight;
-    vRight = hvRight / hRight;
+    vRight = QR.hu(1 - normal) / hRight;
   } else {
     bRight += std::fmax(hRight, Value{});
-    hRight = huRight = uRight = 0;
-    hvRight = vRight = 0;
+    hRight = huRight = 0;
   }
 
-  const auto wetDryState = determineWetDryState(
+  const auto wetDryState = applications::exahype2::exaskred::riemann::determineWetDryState(
     hLeft,
     huLeft,
-    hvLeft,
     uLeft,
     vLeft,
     bLeft,
     hRight,
     huRight,
-    hvRight,
     uRight,
     vRight,
     bRight,
     hMiddle,
     riemannStructure,
     middleSpeeds,
-    g,
+    nonNegativeGravity,
     hThreshold
   );
 
-  if (wetDryState == WetDryState::DryDry) {
+  if (wetDryState == applications::exahype2::exaskred::riemann::WetDryState::DryDry) {
     return 0.0;
   }
 
-  const Value sqrtG      = std::sqrt(g);
+  const Value sqrtG      = std::sqrt(nonNegativeGravity);
   const Value sqrthLeft  = std::sqrt(hLeft);
   const Value sqrthRight = std::sqrt(hRight);
 
   const Value sqrtGhLeft  = sqrtG * sqrthLeft;
   const Value sqrtGhRight = sqrtG * sqrthRight;
 
-  // A row of fWaves contains one component of the f-waves. A column contains one wave.
   Value fWaves[3][3];
   Value waveSpeeds[3];
 
-  computeWaveDecomposition(
+  applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     hLeft,
     huLeft,
     uLeft,
@@ -810,11 +750,10 @@ applications::exahype2::exaskred::riemann::augmentedState(
     fWaves,
     waveSpeeds,
     middleSpeeds,
-    g,
+    nonNegativeGravity,
     hThreshold
   );
 
-  // The waves form the left- and right-going fluctuations. A standing wave adds half to each side.
   for (int waveNumber = 0; waveNumber < 3; waveNumber++) {
     if (waveSpeeds[waveNumber] < Value{}) {
       FL.h += fWaves[0][waveNumber];
@@ -857,13 +796,14 @@ applications::exahype2::exaskred::riemann::augmentedState(
     }
   }
 
-  const auto leftVelocityScale = std::sqrt(uLeft * uLeft + vLeft * vLeft) + std::sqrt(g * std::fmax(hLeft, hThreshold));
+  const auto leftVelocityScale =
+    std::sqrt(uLeft * uLeft + vLeft * vLeft) + std::sqrt(nonNegativeGravity * std::fmax(hLeft, hThreshold));
   const auto rightVelocityScale =
-    std::sqrt(uRight * uRight + vRight * vRight) + std::sqrt(g * std::fmax(hRight, hThreshold));
+    std::sqrt(uRight * uRight + vRight * vRight) + std::sqrt(nonNegativeGravity * std::fmax(hRight, hThreshold));
 
   auto leftIncomingMomentumNormal     = -FL.hu(normal);
   auto leftIncomingMomentumTransverse = -FL.hu(1 - normal);
-  capDryReceiverMomentum(
+  applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
     originalHLeft <= hThreshold,
     originalHLeft,
     -FL.h,
@@ -878,7 +818,7 @@ applications::exahype2::exaskred::riemann::augmentedState(
 
   auto rightIncomingMomentumNormal     = FR.hu(normal);
   auto rightIncomingMomentumTransverse = FR.hu(1 - normal);
-  capDryReceiverMomentum(
+  applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
     originalHRight <= hThreshold,
     originalHRight,
     FR.h,

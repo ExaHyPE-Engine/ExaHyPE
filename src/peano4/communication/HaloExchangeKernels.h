@@ -27,7 +27,7 @@ struct peano4::communication::GatherHaloHalves final {
   typename tarch::accelerator::ChunkedMemoryPool<T>::ConstView pool{};
   const peano4::ExchangedFace*                                 entries{nullptr};
   T*                                                           send{nullptr};
-  int                                                          halfSize{0};
+  int                                                          valuesPerHalfFace{0};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int index) const;
 };
@@ -40,7 +40,7 @@ struct peano4::communication::ScatterHaloHalves final {
   const peano4::ExchangedFace*                            entries{nullptr};
   const T*                                                received{nullptr};
   typename tarch::accelerator::ChunkedMemoryPool<T>::View pool{};
-  int                                                     halfSize{0};
+  int                                                     valuesPerHalfFace{0};
 
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int index) const;
 };

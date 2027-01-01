@@ -10,9 +10,7 @@ from equations import Euler
 
 
 class EulerIsentropicVortex(Scenario):
-    """
-    Scenario reproduced from Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 43)
-    """
+    """Reproduces the isentropic vortex of Ioratti, Dumbser & Loubère, https://doi.org/10.1007/s10915-020-01209-w (p. 43)."""
 
     _offset = -5.0
     _domain_size = 10.0
@@ -25,69 +23,40 @@ class EulerIsentropicVortex(Scenario):
         self._velocity = velocity
 
     def initial_conditions(self):
-        return (
-            """
-  static constexpr auto epsilon = 5;
-  static constexpr auto pi = std::numbers::pi;
-  static constexpr auto eos_gamma = 1.4;
-
-  const auto r = tarch::la::norm2(x);
-  const auto du = 0.5 * epsilon / pi * exp(0.5 * (1. - r * r)) * (- x[1]);
-  const auto dv = 0.5 * epsilon / pi * exp(0.5 * (1. - r * r)) * (x[0]);
-  const auto dTemp = -(eos_gamma - 1.) * epsilon*epsilon / 8. / eos_gamma / pi / pi *
-                 exp(1. - r * r);
-  const auto drho = pow(1. + dTemp, 1. / (eos_gamma - 1.)) - 1.;
-  const auto dp = pow(1. + dTemp, eos_gamma / (eos_gamma - 1.)) - 1.;
-
-  constexpr auto rho_inf = 1;
-  constexpr auto p_inf = 1;
-  constexpr auto u_inf = """
-            + str(self._velocity)
-            + """;
-  constexpr auto v_inf = """
-            + str(self._velocity)
-            + """;
-
-  Q.rho  = rho_inf + drho;
-  Q.v(0) = Q.rho * (u_inf + du);
-  Q.v(1) = Q.rho * (v_inf + dv);
-  Q.E    = (p_inf + dp) / (eos_gamma-1) + 0.5*Q.rho * ((u_inf+du)*(u_inf+du)+(v_inf+dv)*(v_inf+dv));
-"""
-        )
+        return """
+  const double t = 0;
+  auto& solution = Q;
+""" + self.analytical_solution()
 
     def analytical_solution(self):
-        return (
-            """
-  // The initial condition moves unchanged through the periodic domain [-5, 5]. The solution at x
-  // is the initial value at x - v*t, wrapped by 10 into the domain.
-  constexpr auto rho_inf = 1.;
-  constexpr auto p_inf = 1.;
-  constexpr auto u_inf = """
-            + str(self._velocity)
-            + """;
-  constexpr auto v_inf = """
-            + str(self._velocity)
-            + """;
+        return f"""
+  constexpr double BackgroundVelocity = {self._velocity};
 
-  const auto t_capped = std::fmod(t,10.);
-  tarch::la::Vector<DIMENSIONS,double> pos = { (x[0] - u_inf*t_capped) < -5.0 ? (x[0] - u_inf*t_capped) + 10. : (x[0] - u_inf*t_capped),
-                                               (x[1] - v_inf*t_capped) < -5.0 ? (x[1] - v_inf*t_capped) + 10. : (x[1] - v_inf*t_capped) };
+  // Moves the upstream position back into the periodic domain, because the vortex travels through it without deformation.
+  const double shift = BackgroundVelocity*std::fmod(t, 10.);
+  const tarch::la::Vector<DIMENSIONS, double> position = {{
+    (x[0] - shift) < -5.0 ? (x[0] - shift) + 10. : (x[0] - shift),
+    (x[1] - shift) < -5.0 ? (x[1] - shift) + 10. : (x[1] - shift)
+  }};
 
-  static constexpr auto epsilon = 5.0;
-  static constexpr auto pi = std::numbers::pi;
-  static constexpr auto eos_gamma = 1.4;
+  constexpr double Gamma              = 1.4;
+  constexpr double VortexStrength     = 5.0;
+  constexpr double BackgroundDensity  = 1.0;
+  constexpr double BackgroundPressure = 1.0;
 
-  const auto r = tarch::la::norm2(pos);
-  const auto du = 0.5 * epsilon / pi * exp(0.5 * (1. - r * r)) * (- pos[1]);
-  const auto dv = 0.5 * epsilon / pi * exp(0.5 * (1. - r * r)) * (pos[0]);
-  const auto dTemp = -(eos_gamma - 1.) * epsilon*epsilon / 8. / eos_gamma / pi / pi *
-                 exp(1. - r * r);
-  const auto drho = pow(1. + dTemp, 1. / (eos_gamma - 1.)) - 1.;
-  const auto dp = pow(1. + dTemp, eos_gamma / (eos_gamma - 1.)) - 1.;
+  const auto r = tarch::la::norm2(position);
+  const auto velocityChangeX = 0.5 * VortexStrength / std::numbers::pi * std::exp(0.5 * (1. - r * r)) * (-position[1]);
+  const auto velocityChangeY = 0.5 * VortexStrength / std::numbers::pi * std::exp(0.5 * (1. - r * r)) * position[0];
+  const auto u               = BackgroundVelocity + velocityChangeX;
+  const auto v               = BackgroundVelocity + velocityChangeY;
 
-  solution.rho  = rho_inf + drho;
-  solution.v(0) = solution.rho * (u_inf + du);
-  solution.v(1) = solution.rho * (v_inf + dv);
-  solution.E    = (p_inf + dp) / (eos_gamma-1) + 0.5*solution.rho * ((u_inf+du)*(u_inf+du)+(v_inf+dv)*(v_inf+dv));
+  const auto temperatureChange = -(Gamma - 1.) * VortexStrength * VortexStrength / 8. / Gamma
+    / std::numbers::pi / std::numbers::pi * std::exp(1. - r * r);
+  const auto densityChange  = std::pow(1. + temperatureChange, 1. / (Gamma - 1.)) - 1.;
+  const auto pressureChange = std::pow(1. + temperatureChange, Gamma / (Gamma - 1.)) - 1.;
+
+  solution.rho  = BackgroundDensity + densityChange;
+  solution.v(0) = solution.rho * u;
+  solution.v(1) = solution.rho * v;
+  solution.E    = (BackgroundPressure + pressureChange) / (Gamma - 1) + 0.5 * solution.rho * (u*u + v*v);
 """
-        )

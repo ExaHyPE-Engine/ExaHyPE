@@ -50,9 +50,9 @@ def flux(gamma):
 
   // Rounds each component on its own, because a fused multiply-add would break the symmetry of mirrored faces.
   F.rho = normalMomentum;
-  for (int dimension = 0; dimension < DIMENSIONS; ++dimension) {{
-    F.j(dimension) = tarch::la::productRoundedOnce(
-      normalMomentum * Q.j(dimension), inverseDensity
+  for (int axis = 0; axis < DIMENSIONS; ++axis) {{
+    F.j(axis) = tarch::la::productRoundedOnce(
+      normalMomentum * Q.j(axis), inverseDensity
     );
   }}
   F.rhoE = tarch::la::productRoundedOnce(
@@ -120,8 +120,9 @@ def physical_admissibility_with_contact_sensor(
   constexpr double Gamma = {gamma};
   constexpr double LightDensity = {light_density};
   constexpr double HeavyDensity = {heavy_density};
-  double minimumDensity = std::numeric_limits<double>::infinity();
-  double maximumDensity = -std::numeric_limits<double>::infinity();
+  constexpr double ContactDensity = 0.5 * (LightDensity + HeavyDensity);
+  double minDensity = std::numeric_limits<double>::infinity();
+  double maxDensity = -std::numeric_limits<double>::infinity();
   for (const auto& state : Q) {{
     if (not allOf(state, [](const auto value) {{ return std::isfinite(value); }})) {{
       return false;
@@ -131,8 +132,8 @@ def physical_admissibility_with_contact_sensor(
     if (density <= 1.0e-12 or energy <= 1.0e-12) {{
       return false;
     }}
-    minimumDensity = std::min(minimumDensity, density);
-    maximumDensity = std::max(maximumDensity, density);
+    minDensity = std::min(minDensity, density);
+    maxDensity = std::max(maxDensity, density);
     const double momentumSquared = tarch::la::norm2Squared(state.j);
     const double pressure =
       (Gamma - 1.0) * (energy - 0.5 * momentumSquared / density);
@@ -140,11 +141,10 @@ def physical_admissibility_with_contact_sensor(
       return false;
     }}
   }}
-  const double contactDensity = 0.5 * (LightDensity + HeavyDensity);
   const bool crossesContact =
-    minimumDensity < contactDensity and maximumDensity > contactDensity;
+    minDensity < ContactDensity and maxDensity > ContactDensity;
   const bool resolvesContact =
-    maximumDensity - minimumDensity
+    maxDensity - minDensity
     > 0.25 * (HeavyDensity - LightDensity);
   return not (crossesContact and resolvesContact);
 """
@@ -160,8 +160,8 @@ def dmp_observables(gamma):
     1.0 / std::max(density, DensityFloor);
   const {{{{COMPUTE_PRECISION}}}} momentumSquared = tarch::la::norm2Squared(Q.j);
   observables(0) = density;
-  for (int dimension = 0; dimension < DIMENSIONS; ++dimension) {{
-    observables(1 + dimension) = Q.j(dimension) * inverseDensity;
+  for (int axis = 0; axis < DIMENSIONS; ++axis) {{
+    observables(1 + axis) = Q.j(axis) * inverseDensity;
   }}
   observables(1 + DIMENSIONS) =
     (Gamma - 1.0)

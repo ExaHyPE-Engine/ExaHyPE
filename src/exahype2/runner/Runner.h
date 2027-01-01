@@ -21,6 +21,12 @@ namespace tarch::reader {
   class JSONReader;
 } // namespace tarch::reader
 
+/**
+ * @namespace exahype2::runner
+ *
+ * Contains the runner of an application with its command line, its runtime parameters, its time
+ * loop and its statistics.
+ */
 namespace exahype2::runner {
   struct SolverRepositoryCallbacks;
   class Runner;
@@ -33,7 +39,7 @@ namespace exahype2::runner {
  * Connects the runner to the generated solvers, whose statistics must not communicate because each rank reports a time
  * step by its own clock.
  */
-struct exahype2::runner::SolverRepositoryCallbacks {
+struct exahype2::runner::SolverRepositoryCallbacks final {
   std::function<std::string()> getCopyrightBanner{};
 
   std::function<void()>                                                          printApplicationHelp{};
@@ -68,6 +74,9 @@ struct exahype2::runner::SolverRepositoryCallbacks {
   std::function<exahype2::runner::ConfigurationSummary()> getConfigurationSummary{};
 };
 
+/**
+ * Runs a simulation from the grid construction through the time loop to the final summary.
+ */
 class exahype2::runner::Runner final {
 public:
   enum class Step : int {
@@ -97,37 +106,37 @@ public:
     exahype2::runner::SolverRepositoryCallbacks callbacks
   );
 
-  Runner(const Runner&)            = delete;
-  Runner(Runner&&)                 = delete;
-  Runner& operator=(const Runner&) = delete;
-  Runner& operator=(Runner&&)      = delete;
-  ~Runner()                        = default;
+  Runner(const Runner& other)            = delete;
+  Runner(Runner&& other)                 = delete;
+  Runner& operator=(const Runner& other) = delete;
+  Runner& operator=(Runner&& other)      = delete;
+  ~Runner()                              = default;
 
   int run();
 
 private:
-  static constexpr double SecondsBetweenMeshUpdateReports = 5.0;
-  static constexpr int    MaximumMeshUpdateSteps          = 1024;
-  static constexpr int    MaximumInitialisationRounds     = 16;
+  static constexpr double SecondsBetweenGridUpdateReports = 5.0;
+  static constexpr int    MaxNumberOfGridUpdateSteps      = 1024;
+  static constexpr int    MaxNumberOfInitialisationRounds = 16;
 
-  struct MeshUpdates {
-    int                            regrids{0};
-    int                            steps{0};
-    double                         wallClock{0.0};
+  struct GridUpdates final {
+    int                            numberOfRegrids{0};
+    int                            numberOfSteps{0};
+    double                         wallClockSeconds{0.0};
     exahype2::runner::GridSnapshot before{};
     exahype2::runner::GridSnapshot after{};
   };
 
-  struct StepTime {
+  struct StepTime final {
     std::string                         name{};
     tarch::instrumentation::Measurement measurement{};
   };
 
-  enum class Section { None, TimeStep, MeshUpdates, Plot, Summary };
+  enum class Section { None, TimeStep, GridUpdates, Plot, Summary };
 
   static const char* getStepName(Step step);
-  static std::string describeMeshUpdates(const MeshUpdates& updates);
-  static std::string describeRepetitions(const std::string& phaseName, int count, int regrids);
+  static std::string describeGridUpdates(const GridUpdates& updates);
+  static std::string describeRepetitions(const std::string& phaseName, int numberOfRepetitions, int numberOfRegrids);
 
   tarch::la::Vector<DIMENSIONS, double>       _domainOffset;
   tarch::la::Vector<DIMENSIONS, double>       _domainSize;
@@ -139,22 +148,22 @@ private:
 
   tarch::instrumentation::Measurement _timeStepMeasurement{};
   tarch::instrumentation::Measurement _plotMeasurement{};
-  tarch::instrumentation::Measurement _meshUpdateMeasurement{};
+  tarch::instrumentation::Measurement _gridUpdateMeasurement{};
   std::vector<StepTime>               _stepTimes{};
 
-  MeshUpdates _meshUpdates{};
-  bool        _meshUpdatesStarted{false};
+  GridUpdates _gridUpdates{};
+  bool        _gridUpdatesStarted{false};
   int         _numberOfRegrids{0};
 
   double _timeSteppingSeconds{0.0};
-  double _cellUpdates{0.0};
-  double _dofUpdates{0.0};
-  double _meshUpdateSecondsBeforeTimeLoop{0.0};
+  double _numberOfCellUpdates{0.0};
+  double _numberOfDOFUpdates{0.0};
+  double _gridUpdateSecondsBeforeTimeLoop{0.0};
 
-  unsigned long _stepsSinceReport{0};
+  unsigned long _numberOfStepsSinceReport{0};
   double        _stepSecondsSinceReport{0.0};
-  double        _cellUpdatesSinceReport{0.0};
-  double        _dofUpdatesSinceReport{0.0};
+  double        _numberOfCellUpdatesSinceReport{0.0};
+  double        _numberOfDOFUpdatesSinceReport{0.0};
   double        _measuredSecondsSinceReport{0.0};
 
   double runStep(Step step);
@@ -165,20 +174,20 @@ private:
   void reportConfiguration();
   void constructGrid();
   void initialiseGrid();
-  [[nodiscard]] bool hasPendingMeshUpdates() const;
-  void applyMeshUpdates();
-  double runMeshUpdateStep(bool startsRegrid);
-  void reportMeshUpdates();
-  void startMeshUpdates();
+  [[nodiscard]] bool hasPendingGridUpdates() const;
+  void applyGridUpdates();
+  double runGridUpdateStep(bool startsRegrid);
+  void reportGridUpdates();
+  void startGridUpdates();
   void runTimeLoop();
   void reportSummary();
 
   void logTimeStep(
-    double        minimumTimeStamp,
-    double        maximumTimeStamp,
-    double        terminalTime,
-    unsigned long completedSteps,
-    int           maximumSteps
+    double        minTimeStamp,
+    double        maxTimeStamp,
+    double        minEndTime,
+    unsigned long numberOfCompletedTimeSteps,
+    int           numberOfTimeSteps
   );
 
   void logPlot(const std::string& label, double timeStamp, double wallClockSeconds);

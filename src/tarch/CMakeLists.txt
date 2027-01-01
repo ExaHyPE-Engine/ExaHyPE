@@ -27,12 +27,10 @@ set(SOURCES
   accelerator/cuda/Device.cpp
   accelerator/cuda/DevicePropertiesCache.cpp
   accelerator/cuda/ErrorCheck.cpp
-  accelerator/cuda/ExecutionPolicy.cpp
   accelerator/hip/accelerator.cpp
   accelerator/hip/Device.cpp
   accelerator/hip/DevicePropertiesCache.cpp
   accelerator/hip/ErrorCheck.cpp
-  accelerator/hip/ExecutionPolicy.cpp
   accelerator/kokkos/accelerator.cpp
   accelerator/kokkos/Device.cpp
   accelerator/ompt/accelerator.cpp
@@ -46,7 +44,9 @@ set(SOURCES
   instrumentation/FileSink.cpp
   instrumentation/Info.cpp
   instrumentation/Log.cpp
+  instrumentation/Measurement.cpp
   instrumentation/Warning.cpp
+  instrumentation/Watch.cpp
 
   mpi/AbstractCommunicationManager.cpp
   mpi/Collectives.cpp
@@ -75,9 +75,6 @@ set(SOURCES
   reader/NetCDFFieldSampler.cpp
   reader/NetCDFFileReader.cpp
   reader/NumberParsing.cpp
-
-  instrumentation/Measurement.cpp
-  instrumentation/Watch.cpp
 
   testing/UnitTest.cpp
 )

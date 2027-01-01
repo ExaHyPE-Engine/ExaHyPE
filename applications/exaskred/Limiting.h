@@ -13,17 +13,17 @@ namespace applications::exahype2::exaskred::limiting {
   collectCellStatistics(std::span<const State> Q);
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isWetCell(std::span<const State> Q, double minimumWaterHeight);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isWetCell(std::span<const State> Q, double minWaterHeight);
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool hasBoundedDepthVariation(
+  INLINE_METHOD GPU_CALLABLE_METHOD bool hasBoundedHeightVariation(
     std::span<const State> Q,
-    double                 minimumWaterHeight,
-    double                 maximumRelativeDepthVariation
+    double                 minWaterHeight,
+    double                 maxRelativeHeightVariation
   );
 
   template <typename State>
-  INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleState(const State& Q, double minimumWaterHeight);
+  INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleState(const State& Q, double minWaterHeight);
 } // namespace applications::exahype2::exaskred::limiting
 
 template <typename T>
@@ -35,7 +35,7 @@ struct applications::exahype2::exaskred::limiting::CellStatistics final {
   T    maxBathymetry{std::numeric_limits<T>::lowest()};
   T    minFreeSurface{std::numeric_limits<T>::max()};
   T    maxFreeSurface{std::numeric_limits<T>::lowest()};
-  T    maxMomentum{};
+  T    maxMomentum{0.0};
 };
 
 #include "Limiting.cpph"

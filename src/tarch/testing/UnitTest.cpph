@@ -1,11 +1,6 @@
 // This file is part of the Peano project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-/**
- * Counts one check of the running unit test and returns an empty description when actual
- * differs from expected. Two integers compare by value. A negative integer never equals an
- * unsigned one.
- */
 template <typename Actual, typename Expected>
 std::optional<std::string>
 tarch::testing::checkEquals(const Actual& actual, const Expected& expected) {
@@ -16,10 +11,6 @@ tarch::testing::checkEquals(const Actual& actual, const Expected& expected) {
   }
 }
 
-/**
- * Counts one check of the running unit test and describes the difference of actual and
- * expected when it exceeds NumericalTolerance. A NaN on either side fails the check.
- */
 template <typename Actual, typename Expected>
 std::optional<std::string>
 tarch::testing::checkNumericalEquals(const Actual& actual, const Expected& expected) {

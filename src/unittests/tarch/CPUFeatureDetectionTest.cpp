@@ -8,7 +8,7 @@ UNIT_TEST("The detected instruction sets belong to the architecture the test run
   GIVEN("The instruction sets of this processor") {
     const tarch::CPUFeatures features = tarch::CPUFeatures::detect();
 
-    THEN("AVX2 and AVX512 come with AVX and the instruction sets of another architecture are absent") {
+    THEN("AVX2 and AVX512 come with AVX and every detected instruction set belongs to this architecture") {
       VALIDATE(features.avx or not features.avx2);
       VALIDATE(features.avx or not features.avx512);
 #if defined(__x86_64__) or defined(_M_X64)
@@ -51,10 +51,10 @@ UNIT_TEST("The report lists every detected instruction set once, in a fixed orde
       expectedReport += ", " + names[position];
     }
 
-    WHEN("detectCPUFeatures() writes the report") {
+    WHEN("The detection writes the report") {
       const std::string report = tarch::detectCPUFeatures();
 
-      THEN("The report lists the names or None for a processor without one of them") {
+      THEN("The report lists the names, or 'None' for a processor with zero of these instruction sets") {
         VALIDATE_EQUALS(report, expectedReport);
       }
     }

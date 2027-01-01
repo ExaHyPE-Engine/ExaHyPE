@@ -12,10 +12,10 @@
 
 void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::startSimulation(RuntimeParameters& parameters) {
   ::exahype2::Limits limits;
-  limits.terminalTime           = ::exahype2::runner::RuntimeParameters::getInstance().getSolverTerminalTime();
-  limits.minAdmissiblePatchSize = parameters.minAdmissiblePatchSize;
-  limits.maxAdmissiblePatchSize = parameters.maxAdmissiblePatchSize;
-  limits.maxAdmissibleMeshWidth = {{MAX_ADMISSIBLE_MESH_WIDTH}};
+  limits.endTime               = ::exahype2::runner::RuntimeParameters::getInstance().getSolverEndTime();
+  limits.minAdmissibleCellSize = parameters.minAdmissibleCellSize;
+  limits.maxAdmissibleCellSize = parameters.maxAdmissibleCellSize;
+  limits.maxAdmissibleMeshSize = {{MAX_ADMISSIBLE_MESH_SIZE}};
   setLimits(limits);
 {%- if ERROR_MEASUREMENT %}
   openErrorMeasurement(
@@ -59,7 +59,8 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::performTimeStep(
 {%- endif %}
   SolverFamily::performTimeStep(cellConnectivity, requests, parameters);
 {%- if TRACERS %}
-  // A solver that a coupling partner drives advances inside the step of that partner.
+  // Traces only after the time stamp has advanced, because a solver that a coupling partner drives advances inside
+  // the step of that partner.
   if (getTimeStepping().getTimeStamp() > _timeStampOfLastTracing) {
     traceTracers(cellConnectivity, getTimeStepping().getTimeStepSizeOfLastStep(), false, parameters);
   }
@@ -136,9 +137,6 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::appendTracerStatistics(
 {%- endfor %}
 }
 
-/**
- * Inserts every tracer set once. Each rank keeps the candidates that lie in its own cells.
- */
 void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::insertTracers(const peano4::CellConnectivity& cellConnectivity) {
 {%- for tracer in TRACERS %}
   if (not _{{tracer.NAME}}Inserted) {
@@ -191,10 +189,6 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::insertTracers(const peano4::Cell
 {%- endfor %}
 }
 
-/**
- * Moves the tracer sets that update in this phase and records the snapshots and the position errors
- * of every set.
- */
 void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::traceTracers(
   const peano4::CellConnectivity& cellConnectivity,
   const double                    timeStepSize,
@@ -226,7 +220,6 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::traceTracers(
     _{{tracer.NAME}}Database
   );
 {%- elif tracer.DATABASE %}
-  // Only the time steps write the data of this set.
   if (not initialisation) {
     ::exahype2::particles::recordSnapshots(
       _{{tracer.NAME}},
@@ -251,10 +244,6 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::traceTracers(
 {%- endfor %}
 }
 
-/**
- * Records the last time stamp of a run in the error file of the solver and in the trajectory and
- * error files of every tracer set. A set of face traces samples its faces first.
- */
 void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::recordLastTimeStamp(
   const peano4::CellConnectivity& cellConnectivity,
   const RuntimeParameters&        parameters
@@ -265,10 +254,10 @@ void {{NAMESPACE | join("::")}}::{{CLASSNAME}}::recordLastTimeStamp(
 {%- endif %}
 {%- for tracer in TRACERS %}
 {%- if tracer.DATABASE %}
-  _{{tracer.NAME}}Database.setSnapshotRule(::tarch::database::SnapshotRule::EveryLaterTimestamp);
+  _{{tracer.NAME}}Database.setSnapshotRule(::tarch::database::SnapshotRule::EveryLaterTimeStamp);
 {%- endif %}
 {%- if tracer.ERROR %}
-  _{{tracer.NAME}}ErrorMeasurement.setSnapshotRule(::tarch::database::SnapshotRule::EveryLaterTimestamp);
+  _{{tracer.NAME}}ErrorMeasurement.setSnapshotRule(::tarch::database::SnapshotRule::EveryLaterTimeStamp);
 {%- endif %}
 {%- if tracer.FACE_TRACES and tracer.TIME_STEPS and (tracer.DATABASE or tracer.ERROR) %}
   {{tracer.UPDATE_CALL | indent(2)}}

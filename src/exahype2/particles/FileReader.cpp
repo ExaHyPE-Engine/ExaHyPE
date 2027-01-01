@@ -6,17 +6,13 @@
 #include "tarch/Termination.h"
 #include "tarch/instrumentation/Info.h"
 
-/**
- * Appends the coordinates in filename, multiplied by scale. Every non-empty line contains exactly
- * DIMENSIONS values.
- */
 void
-exahype2::particles::FileReader::readDatFile(const std::string& filename, const double scale) {
-  ASSERTION(not filename.empty());
+exahype2::particles::FileReader::readDatFile(const std::string& fileName, const double scale) {
+  ASSERTION(not fileName.empty());
   ASSERTION(std::isfinite(scale), scale);
-  std::fstream input(filename, std::ios::in);
+  std::fstream input(fileName, std::ios::in);
   if (not input) {
-    tarch::terminateWithError("The particle reader cannot open the file '" + filename + "'");
+    tarch::terminateWithError("Terminated because the file '" + fileName + "' cannot be opened");
   }
 
   std::string line;
@@ -28,26 +24,26 @@ exahype2::particles::FileReader::readDatFile(const std::string& filename, const 
     }
     std::stringstream                     currentLine(line);
     tarch::la::Vector<DIMENSIONS, double> newEntry{};
-    for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-      if (not(currentLine >> newEntry(dimension))) {
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      if (not(currentLine >> newEntry(axis))) {
         tarch::terminateWithError(
-          "Line " + std::to_string(lineNumber) + " of the particle file expects " + std::to_string(DIMENSIONS)
-          + " coordinates"
+          "Terminated because line " + std::to_string(lineNumber) + " of the file '" + fileName + "' contains '" + line
+          + "'. Write " + std::to_string(DIMENSIONS) + " numbers per line, one coordinate per axis"
         );
       }
-      newEntry(dimension) *= scale;
-      ASSERTION(std::isfinite(newEntry(dimension)), lineNumber, dimension, newEntry(dimension));
+      newEntry(axis) *= scale;
+      ASSERTION(std::isfinite(newEntry(axis)), lineNumber, axis, newEntry(axis));
     }
     std::string trailingValue;
     if (currentLine >> trailingValue) {
       tarch::terminateWithError(
-        "Line " + std::to_string(lineNumber) + " of the particle file expects " + std::to_string(DIMENSIONS)
-        + " coordinates"
+        "Terminated because line " + std::to_string(lineNumber) + " of the file '" + fileName + "' contains '" + line
+        + "'. Write " + std::to_string(DIMENSIONS) + " numbers per line, one coordinate per axis"
       );
     }
     _data.push_back(newEntry);
   }
-  LOG_INFO("Read " << _data.size() << " particle positions from file " << filename);
+  LOG_INFO("Read " << _data.size() << " particle positions from the file '" << fileName << "'");
 }
 
 bool
@@ -55,31 +51,27 @@ exahype2::particles::FileReader::empty() const {
   return _data.empty();
 }
 
-/**
- * Returns the coordinates inside the closed voxel of centre x and width h, and erases them from the
- * reader if remove is set.
- */
 std::list<tarch::la::Vector<DIMENSIONS, double>>
 exahype2::particles::FileReader::getParticlesWithinVoxel(
-  const tarch::la::Vector<DIMENSIONS, double>& x,
-  const tarch::la::Vector<DIMENSIONS, double>& h,
+  const tarch::la::Vector<DIMENSIONS, double>& voxelCentre,
+  const tarch::la::Vector<DIMENSIONS, double>& voxelSize,
   const bool                                   remove
 ) {
-  for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-    ASSERTION(std::isfinite(x(dimension)), dimension, x);
-    ASSERTION(std::isfinite(h(dimension)), dimension, h);
-    ASSERTION(h(dimension) > 0.0, dimension, h);
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    ASSERTION(std::isfinite(voxelCentre(axis)), axis, voxelCentre);
+    ASSERTION(std::isfinite(voxelSize(axis)), axis, voxelSize);
+    ASSERTION(voxelSize(axis) > 0.0, axis, voxelSize);
   }
   std::list<tarch::la::Vector<DIMENSIONS, double>> result;
 
   auto particlePosition = _data.begin();
   while (particlePosition != _data.end()) {
     bool overlaps = true;
-    for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
       overlaps =
-        overlaps and tarch::la::smallerEquals(x(dimension) - h(dimension) / 2.0, (*particlePosition)(dimension));
+        overlaps and tarch::la::smallerEquals(voxelCentre(axis) - voxelSize(axis) / 2.0, (*particlePosition)(axis));
       overlaps =
-        overlaps and tarch::la::greaterEquals(x(dimension) + h(dimension) / 2.0, (*particlePosition)(dimension));
+        overlaps and tarch::la::greaterEquals(voxelCentre(axis) + voxelSize(axis) / 2.0, (*particlePosition)(axis));
     }
     if (overlaps) {
       result.push_back(*particlePosition);

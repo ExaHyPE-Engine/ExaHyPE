@@ -10,9 +10,7 @@ from equations import Elastic
 
 
 class ElasticPlanarWaves(Scenario):
-    """
-    Scenario reproduced from Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x (Chapter 5, p. 328)
-    """
+    """Reproduces the planar waves of Dumbser & Käser, https://doi.org/10.1111/j.1365-246X.2006.03120.x (chapter 5, p. 328)."""
 
     _offset = -1.0
     _domain_size = 2.0
@@ -25,78 +23,45 @@ class ElasticPlanarWaves(Scenario):
 
     def initial_conditions(self):
         return """
-  // Lamé parameters
-  constexpr auto mu     = 1;
-  constexpr auto lambda = 2;
+  // Matches the density and the two wave speeds to the Lamé parameters below.
+  Q.rho = 1;
+  Q.cp  = 2;
+  Q.cs  = 1;
 
-  // Constant auxiliary parameters
-  constexpr auto rho  = 1;
-  constexpr auto cp   = 2;
-  constexpr auto cs   = 1;
-
-  Q.rho = rho;
-  Q.cp  = cp;
-  Q.cs  = cs;
-
-  const double val_x = cos( -std::numbers::pi*x[0]);
-  const double val_y = cos( -std::numbers::pi*x[1]);
-""" + (
-            """
-  const double val_z = cos( -std::numbers::pi*x[2]);
-
-  Q.sigma       = {};
-  Q.sigma(0, 0) = val_x*(lambda+2*mu)  + val_y*lambda        + val_z*lambda;
-  Q.sigma(1, 1) = val_x*lambda         + val_y*(lambda+2*mu) + val_z*lambda;
-  Q.sigma(2, 2) = val_x*lambda         + val_y*lambda        + val_z*(lambda+2*mu);
-
-  Q.v(0) = val_x*cp;
-  Q.v(1) = val_y*cp;
-  Q.v(2) = val_z*cp;
-"""
-            if self._dimensions == 3
-            else """
-  Q.sigma       = {};
-  Q.sigma(0, 0) = val_x*(lambda+2*mu)  + val_y*lambda;
-  Q.sigma(1, 1) = val_x*lambda         + val_y*(lambda+2*mu);
-
-  Q.v(0) = val_x*cp;
-  Q.v(1) = val_y*cp;
-"""
-        )
+  const double t = 0;
+  auto& solution = Q;
+""" + self.analytical_solution()
 
     def analytical_solution(self):
         return """
-  // Lamé parameters
-  constexpr auto mu     = 1;
-  constexpr auto lambda = 2;
+  constexpr auto ShearModulus       = 1;
+  constexpr auto FirstLameParameter = 2;
+  constexpr auto PWaveSpeed         = 2;
 
-  // Constant auxiliary parameters
-  constexpr auto cp   = 2;
+  constexpr double AngularFrequency = -2*std::numbers::pi;
 
-  constexpr double w = -2*M_PI;
-
-  const double val_x = cos( w*t -std::numbers::pi*x[0]);
-  const double val_y = cos( w*t -std::numbers::pi*x[1]);
+  const double waveX = std::cos(AngularFrequency*t - std::numbers::pi*x[0]);
+  const double waveY = std::cos(AngularFrequency*t - std::numbers::pi*x[1]);
 """ + (
             """
-  const double val_z = cos( -std::numbers::pi*x[2]);
+  const double waveZ = std::cos(AngularFrequency*t - std::numbers::pi*x[2]);
 
   solution.sigma       = {};
-  solution.sigma(0, 0) = val_x*(lambda+2*mu)  + val_y*lambda        + val_z*lambda;
-  solution.sigma(1, 1) = val_x*lambda         + val_y*(lambda+2*mu) + val_z*lambda;
-  solution.sigma(2, 2) = val_x*lambda         + val_y*lambda        + val_z*(lambda+2*mu);
+  solution.sigma(0, 0) = waveX*(FirstLameParameter+2*ShearModulus) + waveY*FirstLameParameter + waveZ*FirstLameParameter;
+  solution.sigma(1, 1) = waveX*FirstLameParameter + waveY*(FirstLameParameter+2*ShearModulus) + waveZ*FirstLameParameter;
+  solution.sigma(2, 2) = waveX*FirstLameParameter + waveY*FirstLameParameter + waveZ*(FirstLameParameter+2*ShearModulus);
 
-  solution.v(0) = val_x*cp;
-  solution.v(1) = val_y*cp;
-  solution.v(2) = val_z*cp;
+  solution.v(0) = waveX*PWaveSpeed;
+  solution.v(1) = waveY*PWaveSpeed;
+  solution.v(2) = waveZ*PWaveSpeed;
 """
             if self._dimensions == 3
             else """
   solution.sigma       = {};
-  solution.sigma(0, 0) = val_x*(lambda+2*mu)  + val_y*lambda;
-  solution.sigma(1, 1) = val_x*lambda         + val_y*(lambda+2*mu);
+  solution.sigma(0, 0) = waveX*(FirstLameParameter+2*ShearModulus) + waveY*FirstLameParameter;
+  solution.sigma(1, 1) = waveX*FirstLameParameter + waveY*(FirstLameParameter+2*ShearModulus);
 
-  solution.v(0) = val_x*cp;
-  solution.v(1) = val_y*cp;
+  solution.v(0) = waveX*PWaveSpeed;
+  solution.v(1) = waveY*PWaveSpeed;
 """
         )

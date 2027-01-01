@@ -8,10 +8,6 @@
 #include "tarch/accelerator/Reducer.h"
 
 TARGET_DECLARE
-/**
- * Adds the L1 error, the squared L2 error and the largest error of one cell. The bounds of the sums
- * cover the errors of every cell of all ranks.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::ErrorSums::add(const double* const errors) {
   ASSERTION(errors != nullptr);
@@ -30,25 +26,25 @@ exahype2::ErrorSums::merge(const ErrorSums& other) {
   maxError = maxError < other.maxError ? other.maxError : maxError;
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::LargestErrors
-exahype2::LargestErrors::identity() {
-  return LargestErrors{};
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::MaxErrors
+exahype2::MaxErrors::identity() {
+  return MaxErrors{};
 }
 
-INLINE_METHOD GPU_CALLABLE_METHOD exahype2::LargestErrors
-exahype2::LargestErrors::combine(const LargestErrors left, const LargestErrors right) {
-  LargestErrors result;
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::MaxErrors
+exahype2::MaxErrors::combine(const MaxErrors left, const MaxErrors right) {
+  MaxErrors result;
   result.error        = left.error < right.error ? right.error : left.error;
   result.squaredError = left.squaredError < right.squaredError ? right.squaredError : left.squaredError;
   return result;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
-exahype2::FindLargestErrorsOfCells::operator()(const int cell, exahype2::LargestErrors& largestErrors) const {
-  constexpr int NumberOfNorms = exahype2::ErrorSums::NumberOfNorms;
-  const double* errors        = errorsPerCell + static_cast<std::ptrdiff_t>(cell) * NumberOfNorms;
-  largestErrors.error         = largestErrors.error < errors[0] ? errors[0] : largestErrors.error;
-  largestErrors.squaredError  = largestErrors.squaredError < errors[1] ? errors[1] : largestErrors.squaredError;
+exahype2::FindMaxErrorsOfCells::operator()(const int cell, exahype2::MaxErrors& maxErrors) const {
+  constexpr int       NumberOfNorms = exahype2::ErrorSums::NumberOfNorms;
+  const double* const errors        = errorsPerCell + static_cast<std::ptrdiff_t>(cell) * NumberOfNorms;
+  maxErrors.error                   = maxErrors.error < errors[0] ? errors[0] : maxErrors.error;
+  maxErrors.squaredError            = maxErrors.squaredError < errors[1] ? errors[1] : maxErrors.squaredError;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -127,28 +123,23 @@ exahype2::accumulateSolutionError(
 }
 TARGET_DECLARE_END
 
-/**
- * Returns the largest L1 error and the largest squared L2 error of numberOfCells cells in
- * errorsPerCell.
- */
-INLINE_METHOD exahype2::LargestErrors
-exahype2::ErrorMeasurement::getLargestErrorsOfCells(const double* const errorsPerCell, const int numberOfCells) {
+INLINE_METHOD exahype2::MaxErrors
+exahype2::ErrorMeasurement::getMaxErrorsOfCells(const double* const errorsPerCell, const int numberOfCells) {
   ASSERTION(numberOfCells >= 0, numberOfCells);
   ASSERTION(errorsPerCell != nullptr or numberOfCells == 0);
-  exahype2::LargestErrors largestErrors;
+  exahype2::MaxErrors maxErrors;
   if (numberOfCells > 0) {
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(numberOfCells),
-      exahype2::FindLargestErrorsOfCells{errorsPerCell},
-      tarch::accelerator::Custom<exahype2::LargestErrors>{largestErrors}
+      exahype2::FindMaxErrorsOfCells{errorsPerCell},
+      tarch::accelerator::Custom<exahype2::MaxErrors>{maxErrors}
     );
   }
-  return largestErrors;
+  return maxErrors;
 }
 
 /**
- * Returns the error sums of numberOfCells cells in errorsPerCell on the grid of emptySums. The
- * partial sums merge pairwise on the device. Only the total reaches the host.
+ * Merges the error sums of a set of cells pairwise, so the result is independent of the thread count.
  */
 INLINE_METHOD exahype2::ErrorSums
 exahype2::ErrorMeasurement::sumErrorsOfCells(
@@ -159,8 +150,8 @@ exahype2::ErrorMeasurement::sumErrorsOfCells(
 ) {
   ASSERTION(numberOfCells >= 0, numberOfCells);
   ASSERTION(errorsPerCell != nullptr or numberOfCells == 0);
-  constexpr int MaximumNumberOfPartialSums = 1024;
-  const int     numberOfPartialSums        = std::clamp(numberOfCells, 1, MaximumNumberOfPartialSums);
+  constexpr int MaxNumberOfPartialSums = 1024;
+  const int     numberOfPartialSums    = std::clamp(numberOfCells, 1, MaxNumberOfPartialSums);
   if (partialSums.getSize() < static_cast<std::size_t>(numberOfPartialSums)) {
     partialSums.allocate(static_cast<std::size_t>(numberOfPartialSums));
   }
@@ -180,8 +171,8 @@ exahype2::ErrorMeasurement::sumErrorsOfCells(
 }
 
 /**
- * Records the norms of the first numberOfCells cells in getErrorsPerCell(). Every rank calls this
- * function collectively. The device loops compile in the translation unit of the caller.
+ * Records the norms of the errors in the device buffer on every rank together, because the record merges the sums
+ * of all ranks.
  */
 INLINE_METHOD std::array<double, exahype2::ErrorMeasurement::NumberOfNorms>
 exahype2::ErrorMeasurement::record(const int numberOfCells, const double timeStamp) {
@@ -191,13 +182,12 @@ exahype2::ErrorMeasurement::record(const int numberOfCells, const double timeSta
     numberOfCells
   );
   const exahype2::ErrorSums emptySums =
-    getEmptySumsOfAllRanks(getLargestErrorsOfCells(_errorsPerCell.getData(), numberOfCells));
+    getEmptySumsOfAllRanks(getMaxErrorsOfCells(_errorsPerCell.getData(), numberOfCells));
   return record(sumErrorsOfCells(_errorsPerCell.getData(), numberOfCells, emptySums, _partialSums), timeStamp);
 }
 
 /**
- * Records the norms of the NumberOfNorms errors per cell in errorsPerCell. Every rank calls this
- * function collectively.
+ * Records the norms of the errors per cell on every rank together, because the record merges the sums of all ranks.
  */
 INLINE_METHOD std::array<double, exahype2::ErrorMeasurement::NumberOfNorms>
 exahype2::ErrorMeasurement::record(const std::vector<double>& errorsPerCell, const double timeStamp) {

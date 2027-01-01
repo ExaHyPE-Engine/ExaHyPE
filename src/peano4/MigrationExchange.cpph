@@ -13,22 +13,13 @@
 
 template <typename T>
 INLINE_METHOD peano4::MigrationExchange<T>::MigrationExchange(const tarch::MemoryLocation location) :
-  _prolongations(location),
+  _interpolations(location),
   _restrictions(location),
   _sentCells(location),
   _receivedSlots(location),
   _sendBuffer(location),
   _receiveBuffer(location) {}
 
-/**
- * Fills the slots of the cells that the regrid creates through the device functions copy(slot,
- * target, itemOfChunk), interpolateFromParent(parentSlot, target, childPosition, itemOfChunk,
- * prepared) and restrictFromChildren(childSlots, target, itemOfChunk, prepared) of the transfer for
- * every item itemOfChunk below Transfer::WorkItemsPerChunk. A transfer with a positive
- * Transfer::PreparedValuesPerChunk writes prepared first through prepareInterpolation(parentSlot,
- * prepared, itemOfChunk) and prepareRestriction(childSlots, prepared, itemOfChunk) for every item
- * itemOfChunk below Transfer::PreparationItemsPerChunk. Every rank calls this at the same time.
- */
 template <typename T>
 template <typename Transfer>
 INLINE_METHOD void
@@ -45,27 +36,32 @@ peano4::MigrationExchange<T>::migrate(Pool& pool, const peano4::Regrid& regrid, 
     numberOfSentCells += rankTransfer.sentCells.size();
   }
   tarch::accelerator::Buffer<double> prepared(
-    (numberOfSentCells + regrid.prolongations.size() + regrid.restrictions.size()) * PreparedValuesPerChunk,
+    (numberOfSentCells + regrid.interpolations.size() + regrid.restrictions.size()) * PreparedValuesPerChunk,
     pool.getLocation()
   );
-  double* const preparedOfProlongations = prepared.getData() + numberOfSentCells * PreparedValuesPerChunk;
-  double* const preparedOfRestrictions = preparedOfProlongations + regrid.prolongations.size() * PreparedValuesPerChunk;
+  double* const preparedOfInterpolations = prepared.getData() + numberOfSentCells * PreparedValuesPerChunk;
+  double* const preparedOfRestrictions =
+    preparedOfInterpolations + regrid.interpolations.size() * PreparedValuesPerChunk;
   postTransfers(pool, regrid.rankTransfers, transfer, prepared.getData());
-  // The fills on this rank run while the messages travel. The slots that the fills write and the slots
+  // Runs the fills on this rank while the messages travel, because the slots that the fills write and the slots
   // that a message reads are disjoint.
-  if (not regrid.prolongations.empty()) {
-    _prolongations.setValues(regrid.prolongations);
+  if (not regrid.interpolations.empty()) {
+    _interpolations.setValues(regrid.interpolations);
     prepareChunks<Transfer>(
-      regrid.prolongations.size(),
-      peano4::communication::PrepareProlongations<Transfer>{_prolongations.getData(), transfer, preparedOfProlongations}
+      regrid.interpolations.size(),
+      peano4::communication::PrepareInterpolations<Transfer>{
+        _interpolations.getData(),
+        transfer,
+        preparedOfInterpolations
+      }
     );
     tarch::accelerator::parallelFor(
-      tarch::accelerator::Range(getNumberOfWorkItems(regrid.prolongations.size(), Transfer::WorkItemsPerChunk)),
-      peano4::communication::ProlongChunks<T, Transfer>{
-        _prolongations.getData(),
+      tarch::accelerator::Range(getNumberOfWorkItems(regrid.interpolations.size(), Transfer::WorkItemsPerChunk)),
+      peano4::communication::InterpolateChunks<T, Transfer>{
+        _interpolations.getData(),
         pool.getView(),
         transfer,
-        preparedOfProlongations
+        preparedOfInterpolations
       }
     );
   }
@@ -86,46 +82,40 @@ peano4::MigrationExchange<T>::migrate(Pool& pool, const peano4::Regrid& regrid, 
     );
   }
   receiveTransfers(pool);
-  // The destructor of prepared frees its memory. The fills that read it have to complete first.
+  // Waits for the fills, because the buffer of prepared values that they read frees its memory when this function
+  // returns.
   if (not prepared.isEmpty()) {
     tarch::accelerator::waitForDevice();
   }
 }
 
-/**
- * Returns the number of work items of a launch that fills chunks chunks with workItemsPerChunk
- * work items each.
- */
 template <typename T>
 INLINE_METHOD int
-peano4::MigrationExchange<T>::getNumberOfWorkItems(const std::size_t chunks, const int workItemsPerChunk) {
+peano4::MigrationExchange<T>::getNumberOfWorkItems(const std::size_t numberOfChunks, const int workItemsPerChunk) {
   ASSERTION(workItemsPerChunk > 0, workItemsPerChunk);
-  const auto largestNumberOfChunks = static_cast<std::size_t>(std::numeric_limits<int>::max() / workItemsPerChunk);
-  if (chunks > largestNumberOfChunks) {
+  const auto maxNumberOfChunks = static_cast<std::size_t>(std::numeric_limits<int>::max() / workItemsPerChunk);
+  if (numberOfChunks > maxNumberOfChunks) {
     tarch::terminateWithError(
-      "A regrid fills at most " + std::to_string(largestNumberOfChunks) + " new cells per rank at once"
+      "Terminated because the regrid fills " + std::to_string(numberOfChunks)
+      + " new cells on this rank and exceeds the limit of " + std::to_string(maxNumberOfChunks) + " new cells per rank"
     );
   }
-  return static_cast<int>(chunks) * workItemsPerChunk;
+  return static_cast<int>(numberOfChunks) * workItemsPerChunk;
 }
 
 template <typename T>
 template <typename Transfer, typename Preparation>
 INLINE_METHOD void
-peano4::MigrationExchange<T>::prepareChunks(const std::size_t chunks, const Preparation& preparation) {
+peano4::MigrationExchange<T>::prepareChunks(const std::size_t numberOfChunks, const Preparation& preparation) {
   if constexpr (Transfer::PreparedValuesPerChunk > 0) {
     static_assert(Transfer::PreparationItemsPerChunk > 0);
     tarch::accelerator::parallelFor(
-      tarch::accelerator::Range(getNumberOfWorkItems(chunks, Transfer::PreparationItemsPerChunk)),
+      tarch::accelerator::Range(getNumberOfWorkItems(numberOfChunks, Transfer::PreparationItemsPerChunk)),
       preparation
     );
   }
 }
 
-/**
- * Gathers the chunks of the sent cells into one send buffer and posts one message per rank of the
- * transfers. The prepared values of the sent cells start at prepared.
- */
 template <typename T>
 template <typename Transfer>
 INLINE_METHOD void
@@ -147,12 +137,11 @@ peano4::MigrationExchange<T>::postTransfers(
   if (sentCells.empty() and receivedSlots.empty()) {
     return;
   }
-  const int  chunkSize      = pool.getChunkSize();
-  const auto valuesPerChunk = static_cast<std::size_t>(chunkSize);
+  const auto chunkSize = static_cast<std::size_t>(pool.getChunkSize());
   _sentCells.setValues(sentCells);
   _receivedSlots.setValues(receivedSlots);
-  _sendBuffer.allocate(sentCells.size() * valuesPerChunk);
-  _receiveBuffer.allocate(receivedSlots.size() * valuesPerChunk);
+  _sendBuffer.allocate(sentCells.size() * chunkSize);
+  _receiveBuffer.allocate(receivedSlots.size() * chunkSize);
 
   if (not sentCells.empty()) {
     prepareChunks<Transfer>(
@@ -165,11 +154,11 @@ peano4::MigrationExchange<T>::postTransfers(
         _sentCells.getData(),
         _sendBuffer.getData(),
         transfer,
-        chunkSize,
+        pool.getChunkSize(),
         prepared
       }
     );
-    // The sends below read the send buffer without a copy. The gather has to be complete first.
+    // Waits for the gather, because the sends read the send buffer without a copy.
     tarch::accelerator::waitForDevice();
   }
 
@@ -179,19 +168,21 @@ peano4::MigrationExchange<T>::postTransfers(
   std::size_t sendOffset    = 0;
   std::size_t receiveOffset = 0;
   for (const auto& rankTransfer : transfers) {
-    const std::size_t sentValues     = rankTransfer.sentCells.size() * valuesPerChunk;
-    const std::size_t receivedValues = rankTransfer.receivedSlots.size() * valuesPerChunk;
-    constexpr auto    LargestMessage = static_cast<std::size_t>(std::numeric_limits<int>::max());
-    if (sentValues * sizeof(T) > LargestMessage or receivedValues * sizeof(T) > LargestMessage) {
+    const std::size_t sentBytes          = rankTransfer.sentCells.size() * chunkSize * sizeof(T);
+    const std::size_t receivedBytes      = rankTransfer.receivedSlots.size() * chunkSize * sizeof(T);
+    constexpr auto    MaxBytesPerMessage = static_cast<std::size_t>(std::numeric_limits<int>::max());
+    if (sentBytes > MaxBytesPerMessage or receivedBytes > MaxBytesPerMessage) {
       tarch::terminateWithError(
-        "The migration message to rank " + std::to_string(rankTransfer.rank) + " must fit into one MPI message"
+        "Terminated because the migration message for rank " + std::to_string(rankTransfer.rank) + " has "
+        + std::to_string(std::max(sentBytes, receivedBytes)) + " bytes and exceeds the limit of "
+        + std::to_string(MaxBytesPerMessage) + " bytes per MPI message"
       );
     }
-    if (receivedValues > 0) {
+    if (receivedBytes > 0) {
       _requests.emplace_back();
       tarch::mpi::irecv(
         _receiveBuffer.getData() + receiveOffset,
-        static_cast<int>(receivedValues * sizeof(T)),
+        static_cast<int>(receivedBytes),
         MPI_BYTE,
         rankTransfer.rank,
         _tag,
@@ -199,11 +190,11 @@ peano4::MigrationExchange<T>::postTransfers(
         &_requests.back()
       );
     }
-    if (sentValues > 0) {
+    if (sentBytes > 0) {
       _requests.emplace_back();
       tarch::mpi::isend(
         _sendBuffer.getData() + sendOffset,
-        static_cast<int>(sentValues * sizeof(T)),
+        static_cast<int>(sentBytes),
         MPI_BYTE,
         rankTransfer.rank,
         _tag,
@@ -211,14 +202,11 @@ peano4::MigrationExchange<T>::postTransfers(
         &_requests.back()
       );
     }
-    sendOffset += sentValues;
-    receiveOffset += receivedValues;
+    sendOffset += rankTransfer.sentCells.size() * chunkSize;
+    receiveOffset += rankTransfer.receivedSlots.size() * chunkSize;
   }
 }
 
-/**
- * Waits for every message postTransfers() posted and copies every received chunk into its slot.
- */
 template <typename T>
 INLINE_METHOD void
 peano4::MigrationExchange<T>::receiveTransfers(Pool& pool) {
@@ -240,13 +228,10 @@ peano4::MigrationExchange<T>::receiveTransfers(Pool& pool) {
   }
 }
 
-/**
- * Frees every buffer and the MPI requests. The tag stays reserved for the next migrate().
- */
 template <typename T>
 INLINE_METHOD void
 peano4::MigrationExchange<T>::release() {
-  _prolongations.release();
+  _interpolations.release();
   _restrictions.release();
   _sentCells.release();
   _receivedSlots.release();
@@ -264,7 +249,7 @@ peano4::MigrationExchange<T>::getTag() const noexcept {
 template <typename T>
 INLINE_METHOD tarch::AllocatedBytes
 peano4::MigrationExchange<T>::getAllocatedBytes() const noexcept {
-  return _prolongations.getAllocatedBytes() + _restrictions.getAllocatedBytes() + _sentCells.getAllocatedBytes()
+  return _interpolations.getAllocatedBytes() + _restrictions.getAllocatedBytes() + _sentCells.getAllocatedBytes()
     + _receivedSlots.getAllocatedBytes() + _sendBuffer.getAllocatedBytes() + _receiveBuffer.getAllocatedBytes()
     + tarch::AllocatedBytes::onHost(tarch::getAllocatedBytesOf(_requests));
 }

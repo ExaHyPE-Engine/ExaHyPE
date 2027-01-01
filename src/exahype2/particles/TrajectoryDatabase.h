@@ -10,9 +10,7 @@ namespace exahype2::particles {
 } // namespace exahype2::particles
 
 /**
- * Series of position snapshots with optional data per particle, appended to a CSV file. A pair of
- * integers identifies a particle. addParticleSnapshot() locks _mutex while the threads of a
- * traversal add snapshots concurrently.
+ * Records the trajectories of the particles and writes them into one CSV file per rank.
  */
 class exahype2::particles::TrajectoryDatabase final : public tarch::database::SnapshotDatabase {
 public:
@@ -25,34 +23,23 @@ public:
 
   void addParticleSnapshot(
     const std::pair<int, int>&                   number,
-    double                                       timestamp,
+    double                                       timeStamp,
     const tarch::la::Vector<DIMENSIONS, double>& x
   );
 
-  void addParticleSnapshot(int number0, int number1, double timestamp, const tarch::la::Vector<DIMENSIONS, double>& x);
-
   void addParticleSnapshot(
     const std::pair<int, int>&                   number,
-    double                                       timestamp,
+    double                                       timeStamp,
     const tarch::la::Vector<DIMENSIONS, double>& x,
-    int                                          numberOfDataEntries,
+    int                                          valuesPerSnapshot,
     const double*                                data,
     bool                                         dump = true
-  );
-
-  void addParticleSnapshot(
-    int                                          number0,
-    int                                          number1,
-    double                                       timestamp,
-    const tarch::la::Vector<DIMENSIONS, double>& x,
-    int                                          numberOfDataEntries,
-    const double*                                data
   );
 
   [[nodiscard]] bool isSnapshotDue(
     const std::pair<int, int>&                   number,
     const tarch::la::Vector<DIMENSIONS, double>& x,
-    double                                       timestamp
+    double                                       timeStamp
   );
 
 protected:
@@ -71,14 +58,14 @@ private:
   double _maxPositionDelta{0.0};
   bool   _deltasAreRelative;
   int    _rank{-1};
-  int    _numberOfDataPointsPerParticle{0};
+  int    _valuesPerSnapshot{0};
 
   std::map<std::pair<int, int>, int> _writtenSnapshotsPerParticle{};
 
-  struct Entry : Snapshot {
+  struct Entry final : Snapshot {
     tarch::la::Vector<DIMENSIONS, double> x;
 
-    Entry(const tarch::la::Vector<DIMENSIONS, double>& position, double timestamp, int numberOfDataEntries);
+    Entry(const tarch::la::Vector<DIMENSIONS, double>& position, double timeStamp, int valuesPerSnapshot);
   };
 
   std::map<std::pair<int, int>, std::list<Entry>> _data{};
@@ -88,12 +75,12 @@ private:
   [[nodiscard]] AddSnapshotAction getAction(
     const std::pair<int, int>&                   number,
     const tarch::la::Vector<DIMENSIONS, double>& x,
-    double                                       timestamp
+    double                                       timeStamp
   ) const;
 
   AddSnapshotAction prepareSnapshot(
     const std::pair<int, int>&                   number,
     const tarch::la::Vector<DIMENSIONS, double>& x,
-    double                                       timestamp
+    double                                       timeStamp
   );
 };

@@ -3,13 +3,15 @@
 from .equation import Equation
 
 
-class SWE_W_Bathymetry(Equation):
+class SWE(Equation):
     def __init__(self, dimensions=2):
         if dimensions != 2:
-            raise Exception("SWE must be in 2 dimensions")
+            raise ValueError(
+                f"Terminated because the shallow water equations run in 2D and the scenario asks for {dimensions}D. Build the scenario in 2D"
+            )
         self.dimensions = 2
-        self.num_unknowns = {"h": 1, "hv": 2, "b": 1}
-        self.num_auxiliary_variables = 0
+        self.unknowns = {"h": 1, "hv": 2, "b": 1}
+        self.auxiliary_variables = 0
 
     def eigenvalues(self):
         return """
@@ -41,22 +43,22 @@ class SWE_W_Bathymetry(Equation):
 
     def riemann_solver(self):
         return """
-  double smax = 0;
+  double maxWaveSpeed = 0;
   constexpr auto Gravity = 9.81;
   for (int node = 0; node < DGOrder + 1; node++) {
-    smax = std::max(smax, maxEigenvalue(QL[node], x, h, t, dt, normal, parameters));
-    smax = std::max(smax, maxEigenvalue(QR[node], x, h, t, dt, normal, parameters));
+    maxWaveSpeed = std::max(maxWaveSpeed, maxEigenvalue(QL[node], x, h, t, dt, normal, parameters));
+    maxWaveSpeed = std::max(maxWaveSpeed, maxEigenvalue(QR[node], x, h, t, dt, normal, parameters));
   }
 
   for (int node = 0; node < DGOrder + 1; node++) {
     FL[node].h = 0.5*(
         FL[node].h+FR[node].h
-      + smax*((QL[node].h+QL[node].b)-(QR[node].h+QR[node].b))
+      + maxWaveSpeed*((QL[node].h+QL[node].b)-(QR[node].h+QR[node].b))
     );
     for (int axis = 0; axis < 2; axis++) {
       FL[node].hv(axis) = 0.5*(
           FL[node].hv(axis)+FR[node].hv(axis)
-        + smax*(QL[node].hv(axis)-QR[node].hv(axis))
+        + maxWaveSpeed*(QL[node].hv(axis)-QR[node].hv(axis))
       );
     }
     FL[node].b = 0;
@@ -68,5 +70,5 @@ class SWE_W_Bathymetry(Equation):
     FL[node].hv(normal) += ncp;
     FR[node].hv(normal) -= ncp;
   }
-  return smax;
+  return maxWaveSpeed;
 """

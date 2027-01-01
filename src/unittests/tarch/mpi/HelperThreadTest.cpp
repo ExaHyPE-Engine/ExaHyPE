@@ -6,10 +6,10 @@
 
 UNIT_TEST("A polling function that returns true ends the loop of the helper thread") {
   GIVEN("A helper thread whose polling function reports completion at its fifth poll") {
-    constexpr int    PollsUntilComplete = 5;
+    constexpr int    NumberOfPollsUntilComplete = 5;
     std::atomic<int> numberOfPolls{0};
     tarch::mpi::HelperThread helperThread([&numberOfPolls]() -> bool {
-      return numberOfPolls.fetch_add(1, std::memory_order_relaxed) + 1 >= PollsUntilComplete;
+      return numberOfPolls.fetch_add(1, std::memory_order_relaxed) + 1 >= NumberOfPollsUntilComplete;
     });
 
     WHEN("The thread starts, the caller waits until the thread finishes and stops it") {
@@ -20,7 +20,7 @@ UNIT_TEST("A polling function that returns true ends the loop of the helper thre
 
       THEN("The thread finished after five polls") {
         VALIDATE(helperThread.hasFinished());
-        VALIDATE_EQUALS(numberOfPolls.load(), PollsUntilComplete);
+        VALIDATE_EQUALS(numberOfPolls.load(), NumberOfPollsUntilComplete);
       }
     }
   }

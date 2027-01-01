@@ -5,7 +5,7 @@ description = "Peano Python API"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 authors = [
-  { name = "Tobias Weinzierl", email = "tobias.weinzierl@durham.ac.uk" },
+  { name = "Tobias Weinzierl" },
   { name = "Neil Albuquerque" },
   { name = "Sean Baccas" },
   { name = "Cristian Barrera-Hinojosa" },
@@ -56,6 +56,7 @@ dynamic = ["readme", "dependencies"]
 apply-black = "postprocessing.apply_black:main"
 apply-clang-format = "postprocessing.apply_clang_format:main"
 apply-clang-tidy = "postprocessing.apply_clang_tidy:main"
+check-conventions = "postprocessing.check_conventions:main"
 check-dead-code = "postprocessing.check_dead_code:main"
 check-imports = "postprocessing.check_imports:main"
 check-includes = "postprocessing.check_includes:main"

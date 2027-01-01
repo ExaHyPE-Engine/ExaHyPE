@@ -53,7 +53,7 @@ UNIT_TEST("Every turtle step returns the axis it moves along and the direction o
 }
 
 UNIT_TEST("A production separates its child non-terminals from the turtle steps between them") {
-  GIVEN("The left-hand side Third, the children First, Second and Third and the turtle steps Up and Right") {
+  GIVEN("The non-terminal three as left-hand side, the children one, two and three and the steps up and right") {
     using Step = peano4::sfc::Grammar::Step;
 
     constexpr NonTerminal                       LeftHandSide = Third;
@@ -61,18 +61,19 @@ UNIT_TEST("A production separates its child non-terminals from the turtle steps 
     static constexpr std::array<Step, 2>        Steps{Step::Up, Step::Right};
 
     WHEN("The grammar builds the production from the left-hand side and the children with the steps between them") {
-      static constexpr auto TestProduction =
+      // Avoids a compile-time constant, because the compiler would then run the function instead of the test.
+      const auto production =
         peano4::sfc::Grammar::production(LeftHandSide, Children[0], Steps[0], Children[1], Steps[1], Children[2]);
-      static_assert(TestProduction.children.size() == 3);
-      static_assert(TestProduction.steps.size() == 2);
 
       THEN("The production stores the left-hand side, the three children and the two steps in their order") {
-        VALIDATE_EQUALS(TestProduction.leftHandSide, Third);
-        VALIDATE_EQUALS(TestProduction.children[0], First);
-        VALIDATE_EQUALS(TestProduction.children[1], Second);
-        VALIDATE_EQUALS(TestProduction.children[2], Third);
-        VALIDATE_EQUALS(TestProduction.steps[0], Step::Up);
-        VALIDATE_EQUALS(TestProduction.steps[1], Step::Right);
+        VALIDATE_EQUALS(production.leftHandSide, Third);
+        VALIDATE_EQUALS(production.children.size(), Children.size());
+        VALIDATE_EQUALS(production.steps.size(), Steps.size());
+        VALIDATE_EQUALS(production.children[0], First);
+        VALIDATE_EQUALS(production.children[1], Second);
+        VALIDATE_EQUALS(production.children[2], Third);
+        VALIDATE_EQUALS(production.steps[0], Step::Up);
+        VALIDATE_EQUALS(production.steps[1], Step::Right);
       }
     }
   }

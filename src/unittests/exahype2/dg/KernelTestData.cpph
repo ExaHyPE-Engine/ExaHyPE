@@ -9,11 +9,11 @@ exahype2::dg::unittests::StubSolver::boundaryConditions(
   const tarch::la::Vector<DIMENSIONS, double>&                  position,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   const double                                                  timeStamp,
-  const int                                                     direction,
+  const int                                                     normal,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int value = 0; value < KernelTestSetup::NumberOfData; value++) {
-    outsideState[value] = -insideState[value] + position(direction) + timeStamp;
+    outsideState[value] = -insideState[value] + position(normal) + timeStamp;
   }
 }
 
@@ -24,10 +24,10 @@ exahype2::dg::unittests::StubSolver::maxEigenvalue(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
-  return 0.5 + std::fabs(state[0]) + 0.25 * direction + 0.125 * position(0);
+  return 0.5 + std::fabs(state[0]) + 0.25 * normal + 0.125 * position(0);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -37,12 +37,12 @@ exahype2::dg::unittests::StubSolver::flux(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int unknown = 0; unknown < KernelTestSetup::NumberOfUnknowns; unknown++) {
-    values[unknown] = state[unknown] * (1.0 + direction) + position(0);
+    values[unknown] = state[unknown] * (1.0 + normal) + position(0);
   }
 }
 
@@ -54,12 +54,12 @@ exahype2::dg::unittests::StubSolver::flux(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int unknown = 0; unknown < KernelTestSetup::NumberOfUnknowns; unknown++) {
-    values[unknown] = state[unknown] * (1.0 + direction) + position(0);
+    values[unknown] = state[unknown] * (1.0 + normal) + position(0);
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       values[unknown] += (0.5 + axis) * stateGradients[axis][unknown];
     }
@@ -89,12 +89,12 @@ exahype2::dg::unittests::StubSolver::nonconservativeProduct(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  const int                                                     direction,
+  const int                                                     normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
   for (int unknown = 0; unknown < KernelTestSetup::NumberOfUnknowns; unknown++) {
-    values[unknown] = stateGradient[unknown] * (1.0 + 0.5 * direction) + state[unknown] + position(0);
+    values[unknown] = stateGradient[unknown] * (1.0 + 0.5 * normal) + state[unknown] + position(0);
   }
 }
 
@@ -105,7 +105,7 @@ exahype2::dg::unittests::StubSolver::multiplyMaterialParameterMatrix(
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   [[maybe_unused]] const double                                 timeStamp,
   [[maybe_unused]] const double                                 timeStepSize,
-  [[maybe_unused]] const int                                    direction,
+  [[maybe_unused]] const int                                    normal,
   double* NOALIAS const                                         values,
   [[maybe_unused]] const RuntimeParameters&                     parameters
 ) {
@@ -116,10 +116,10 @@ exahype2::dg::unittests::StubSolver::multiplyMaterialParameterMatrix(
 
 INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
 exahype2::dg::unittests::getFaceCentreOf(
-  const int     cell,
-  const int     faceNumber,
-  const double* cellCentres,
-  const double* cellSizes
+  const int           cell,
+  const int           faceNumber,
+  const double* const cellCentres,
+  const double* const cellSizes
 ) {
   const int                                   firstCoordinate = cell * DIMENSIONS;
   tarch::la::Vector<DIMENSIONS, double>       faceCentre(cellCentres + firstCoordinate);
@@ -131,9 +131,9 @@ TARGET_DECLARE_END
 
 template <typename T>
 INLINE_METHOD exahype2::dg::unittests::DeviceBuffer<T>::DeviceBuffer(const std::vector<T>& hostData) :
-  _count(hostData.size()),
-  _data(tarch::allocateMemory<T>(_count, tarch::MemoryLocation::Device)) {
-  tarch::copyTo(_data.get(), hostData.data(), _count, tarch::MemoryLocation::Device);
+  _numberOfValues(hostData.size()),
+  _data(tarch::allocateMemory<T>(_numberOfValues, tarch::MemoryLocation::Device)) {
+  tarch::copyTo(_data.get(), hostData.data(), _numberOfValues, tarch::MemoryLocation::Device);
 }
 
 template <typename T>
@@ -145,5 +145,5 @@ exahype2::dg::unittests::DeviceBuffer<T>::getData() const {
 template <typename T>
 INLINE_METHOD void
 exahype2::dg::unittests::DeviceBuffer<T>::copyBack(std::vector<T>& target) const {
-  tarch::copyFrom(_data.get(), target.data(), _count, tarch::MemoryLocation::Device);
+  tarch::copyFrom(_data.get(), target.data(), _numberOfValues, tarch::MemoryLocation::Device);
 }

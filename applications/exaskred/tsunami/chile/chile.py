@@ -59,8 +59,8 @@ aderdg_solver.add_subcell_limiter(exahype2.fv.Godunov())
 project.add_solver(aderdg_solver)
 
 for name, kind, value in (
-    ("bathymetryFile", "string", "bathymetry/ChileBathymetry.nc"),
-    ("displacementFile", "string", "bathymetry/ChileDisplacement.nc"),
+    ("bathymetryFile", "string", "bathymetry/chile-bathymetry.nc"),
+    ("displacementFile", "string", "bathymetry/chile-displacement.nc"),
     ("bathymetrySize", ("double", 2), [7000000.0, 4000000.0]),
     ("bathymetryOffset", ("double", 2), [0.0, 0.0]),
     ("displacementSize", ("double", 2), [7000000.0, 4000000.0]),
@@ -69,8 +69,8 @@ for name, kind, value in (
 ):
     project.add_runtime_parameter(name, kind, value)
 
-project.add_constant("g", 9.81)
-project.add_constant("hThreshold", 10.0)
+project.add_constant("Gravity", 9.81)
+project.add_constant("MinWaterHeight", 10.0)
 
 project.output.makefile.add_include_directory("../../../..")
 project.output.makefile.add_h_file("ADERDGSolver.cpph")

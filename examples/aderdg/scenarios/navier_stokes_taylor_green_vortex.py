@@ -11,13 +11,7 @@ from equations import NavierStokes
 
 
 class NavierStokesTaylorGreenVortex(Scenario):
-    """
-    The Taylor-Green Vortex, first described in doi.org/10.1098/rspa.1937.0036.
-
-    The analytical solution of the incompressible Navier-Stokes equations
-    describes rotating segments of constant density whose amplitude decays with
-    the reference viscosity.
-    """
+    """Sets up the Taylor-Green vortex (https://doi.org/10.1098/rspa.1937.0036)."""
 
     _dimensions = 2
     _offset = -math.pi
@@ -37,14 +31,11 @@ class NavierStokesTaylorGreenVortex(Scenario):
         prandtl_number=0.7,
     )
 
-    def __init__(self):
-        return
-
     def analytical_solution(self):
         return (
             """
     constexpr auto AdiabaticIndex = 1.4;
-    constexpr auto HeatRelease = 0;
+    constexpr auto HeatRelease = 0.0;
     constexpr auto ReferenceViscosity = 0.1;
     const double decayFactor = std::exp(-2 * ReferenceViscosity * t);
 
@@ -53,11 +44,11 @@ class NavierStokesTaylorGreenVortex(Scenario):
     solution.j(0) = std::sin(x[0]) * std::cos(x[1]) * decayFactor;
     solution.j(1) = -1 * std::cos(x[0]) * std::sin(x[1]) * decayFactor;
 
-    const double meanPressure = 100. / AdiabaticIndex;
+    constexpr double MeanPressure = 100. / AdiabaticIndex;
     const double pressure =
-      meanPressure + ((rho * decayFactor * decayFactor) / 4) * (std::cos(2 * x[0]) + std::cos(2 * x[1]));
+      MeanPressure + ((rho * decayFactor * decayFactor) / 4) * (std::cos(2 * x[0]) + std::cos(2 * x[1]));
     const auto& j = solution.j;
-    const auto Z = 0;
+    constexpr auto Z = 0;
     """
             + self._equation.evaluate_energy()
             + """

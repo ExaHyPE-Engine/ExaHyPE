@@ -6,21 +6,34 @@
 #include "tarch/la/Vector.h"
 
 namespace applications::exahype2::exaskred::riemann {
-  enum class WetDryState;
-  enum class RiemannStructure;
+  enum class WetDryState {
+    DryDry,
+    WetWet,
+    WetDryInundation,
+    WetDryWall,
+    WetDryWallInundation,
+    DryWetInundation,
+    DryWetWall,
+    DryWetWallInundation
+  };
 
-  constexpr int    NewtonIterations     = 1;
-  constexpr double NewtonTolerance      = 1e-5;
-  constexpr double ConvergenceTolerance = 1e-5;
-  constexpr double ZeroTolerance        = 1e-5;
+  enum class RiemannStructure {
+    DrySingleRarefaction,  // Contact discontinuity in the first wave family, rarefaction in the second.
+    SingleRarefactionDry,  // Rarefaction in the first wave family, contact discontinuity in the second.
+    ShockShock,            // Shocks in both wave families.
+    ShockRarefaction,      // Shock in the first wave family, rarefaction in the second.
+    RarefactionShock,      // Rarefaction in the first wave family, shock in the second.
+    RarefactionRarefaction // Rarefactions in both wave families.
+  };
 
   template <class T>
-  INLINE_METHOD GPU_CALLABLE_METHOD RiemannStructure determineRiemannStructure(
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::riemann::RiemannStructure
+  determineRiemannStructure(
     const T& hLeft,
     const T& hRight,
     const T& uLeft,
     const T& uRight,
-    const T& g,
+    const T& gravity,
     const T& hThreshold
   );
 
@@ -33,61 +46,59 @@ namespace applications::exahype2::exaskred::riemann {
 
   template <class T>
   INLINE_METHOD GPU_CALLABLE_METHOD T computeMiddleState(
-    const T&          hLeft,
-    const T&          hRight,
-    const T&          uLeft,
-    const T&          uRight,
-    RiemannStructure& riemannStructure,
-    T*                middleSpeeds,
-    const T&          g,
-    const T&          hThreshold
+    const T&                                                     hLeft,
+    const T&                                                     hRight,
+    const T&                                                     uLeft,
+    const T&                                                     uRight,
+    applications::exahype2::exaskred::riemann::RiemannStructure& riemannStructure,
+    T*                                                           middleSpeeds,
+    const T&                                                     gravity,
+    const T&                                                     hThreshold
   );
 
   template <class T>
-  INLINE_METHOD GPU_CALLABLE_METHOD WetDryState determineWetDryState(
-    T&                hLeft,
-    T&                huLeft,
-    T&                hvLeft,
-    T&                uLeft,
-    T&                vLeft,
-    T&                bLeft,
-    T&                hRight,
-    T&                huRight,
-    T&                hvRight,
-    T&                uRight,
-    T&                vRight,
-    T&                bRight,
-    T&                hMiddle,
-    RiemannStructure& riemannStructure,
-    T*                middleSpeeds,
-    const T&          g,
-    const T&          hThreshold
+  INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::riemann::WetDryState determineWetDryState(
+    T&                                                           hLeft,
+    T&                                                           huLeft,
+    T&                                                           uLeft,
+    T&                                                           vLeft,
+    T&                                                           bLeft,
+    T&                                                           hRight,
+    T&                                                           huRight,
+    T&                                                           uRight,
+    T&                                                           vRight,
+    T&                                                           bRight,
+    T&                                                           hMiddle,
+    applications::exahype2::exaskred::riemann::RiemannStructure& riemannStructure,
+    T*                                                           middleSpeeds,
+    const T&                                                     gravity,
+    const T&                                                     hThreshold
   );
 
   template <class T>
   INLINE_METHOD GPU_CALLABLE_METHOD void computeWaveDecomposition(
-    T&                hLeft,
-    T&                huLeft,
-    T&                uLeft,
-    T&                vLeft,
-    T&                bLeft,
-    T&                hRight,
-    T&                huRight,
-    T&                uRight,
-    T&                vRight,
-    T&                bRight,
-    T&                hMiddle,
-    const T&          sqrtGhLeft,
-    const T&          sqrtGhRight,
-    const T&          sqrthLeft,
-    const T&          sqrthRight,
-    WetDryState       wetDryState,
-    RiemannStructure& riemannStructure,
-    T                 fWaves[3][3],
-    T                 waveSpeeds[3],
-    T*                middleSpeeds,
-    const T&          g,
-    const T&          hThreshold
+    const T&                                                     hLeft,
+    const T&                                                     huLeft,
+    const T&                                                     uLeft,
+    const T&                                                     vLeft,
+    const T&                                                     bLeft,
+    const T&                                                     hRight,
+    const T&                                                     huRight,
+    const T&                                                     uRight,
+    const T&                                                     vRight,
+    const T&                                                     bRight,
+    T&                                                           hMiddle,
+    const T&                                                     sqrtGhLeft,
+    const T&                                                     sqrtGhRight,
+    const T&                                                     sqrthLeft,
+    const T&                                                     sqrthRight,
+    applications::exahype2::exaskred::riemann::WetDryState       wetDryState,
+    applications::exahype2::exaskred::riemann::RiemannStructure& riemannStructure,
+    T                                                            fWaves[3][3],
+    T                                                            waveSpeeds[3],
+    T*                                                           middleSpeeds,
+    const T&                                                     gravity,
+    const T&                                                     hThreshold
   );
 
   template <typename T>
@@ -97,11 +108,15 @@ namespace applications::exahype2::exaskred::riemann {
     T    incomingWater,
     T    velocityScale,
     T    cfl,
-    T    minimumWaterHeight,
+    T    minWaterHeight,
     T&   incomingMomentumNormal,
     T&   incomingMomentumTransverse
   );
 
+  /**
+   * Follows the augmented solver of George (https://doi.org/10.1016/j.jcp.2007.10.027), except for the wave speeds of
+   * the middle state.
+   */
   template <auto Bathymetry, typename State, typename Flux>
   INLINE_METHOD GPU_CALLABLE_METHOD double augmentedState(
     const State&                                 QL,
@@ -112,7 +127,7 @@ namespace applications::exahype2::exaskred::riemann {
     double                                       dt,
     int                                          normal,
     double                                       gravity,
-    double                                       minimumWaterHeight,
+    double                                       minWaterHeight,
     Flux&                                        FL,
     Flux&                                        FR
   );

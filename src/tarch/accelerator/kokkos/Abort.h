@@ -9,7 +9,7 @@
 #include <Kokkos_Abort.hpp>
 
 namespace tarch::accelerator {
-  inline KOKKOS_FUNCTION void abort(const char* message) {
+  inline KOKKOS_FUNCTION void abort(const char* const message) {
     COMPILE_IF_ON_DEVICE(Kokkos::abort(message);)
     COMPILE_IF_ON_HOST(Kokkos::abort(message);)
   }

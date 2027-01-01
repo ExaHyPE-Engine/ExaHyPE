@@ -1,11 +1,8 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "tarch/Assertions.h"
 
-/**
- * Copies a state and zeroes the depth and momenta of a layer that is dry or not finite. The
- * bathymetry keeps its value.
- */
 template <typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::landslide::sanitiseDryState(
@@ -15,15 +12,12 @@ applications::exahype2::exaskred::landslide::sanitiseDryState(
 ) {
   using Value = decltype(State::h);
   QOut        = QIn;
-  if (not std::isfinite(static_cast<double>(QIn.h)) or QIn.h <= static_cast<Value>(physics.dryHeightThreshold)) {
+  if (not std::isfinite(static_cast<double>(QIn.h)) or QIn.h <= static_cast<Value>(physics.minLayerHeight)) {
     QOut.h  = Value{};
     QOut.hu = Value{};
   }
 }
 
-/**
- * Returns the buoyancy-reduced gravity of a fully submerged slide.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::landslide::getSubmergedGravity(
   const applications::exahype2::exaskred::landslide::Physics& physics
@@ -54,10 +48,6 @@ applications::exahype2::exaskred::landslide::getEffectiveGravity(
     : physics.gravity;
 }
 
-/**
- * Returns the submerged gravity if the states on both sides of a face are submerged. Returns the full
- * gravity otherwise.
- */
 template <typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
@@ -71,10 +61,6 @@ applications::exahype2::exaskred::landslide::getInterfaceEffectiveGravity(
     : physics.gravity;
 }
 
-/**
- * Returns the stiffness rate of the free-surface friction drag of Kim et al. (2019). The rate
- * bounds the admissible time step of a submerged, moving state.
- */
 template <typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
@@ -85,7 +71,7 @@ applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
   using Value = decltype(State::h);
   if (
     not submerged or not std::isfinite(static_cast<double>(Q.h)) or not std::isfinite(static_cast<double>(Q.hu(0)))
-    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.dryHeightThreshold)
+    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.minLayerHeight)
     or physics.slideDensity <= 0.0 or physics.waterFrictionDragCoefficient <= 0.0
   ) {
     return 0.0;
@@ -109,9 +95,6 @@ applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(
   );
 }
 
-/**
- * Writes the advective and pressure fluxes of the granular layer for the given gravity.
- */
 template <typename State, typename Flux>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::landslide::flux(
@@ -131,7 +114,7 @@ applications::exahype2::exaskred::landslide::flux(
   F = {};
   if (
     not std::isfinite(static_cast<double>(Q.h)) or not std::isfinite(static_cast<double>(Q.hu(0)))
-    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.dryHeightThreshold)
+    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.minLayerHeight)
   ) {
     return;
   }
@@ -187,7 +170,7 @@ applications::exahype2::exaskred::landslide::getFluxEigenvalue(
 
   if (
     not std::isfinite(static_cast<double>(Q.h)) or not std::isfinite(static_cast<double>(Q.hu(0)))
-    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.dryHeightThreshold)
+    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.minLayerHeight)
   ) {
     return 0.0;
   }
@@ -220,11 +203,6 @@ applications::exahype2::exaskred::landslide::getFluxEigenvalue(
   );
 }
 
-/**
- * Returns the larger of the flux eigenvalue and the friction stiffness times the cell size. The
- * Voellmy-Salm drag stiffens as the layer thins. The flux eigenvalue alone can then allow an
- * unstable friction update.
- */
 template <typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
@@ -245,7 +223,7 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
 
   if (
     not std::isfinite(static_cast<double>(Q.h)) or not std::isfinite(static_cast<double>(Q.hu(0)))
-    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.dryHeightThreshold)
+    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.minLayerHeight)
   ) {
     return fluxSpeed;
   }
@@ -255,6 +233,7 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
     2.0 * gravity * momentum * physics.inverseTurbulentFrictionLength / static_cast<double>(Q.h * Q.h)
     + applications::exahype2::exaskred::landslide::getWaterFrictionDragSourceSpeed(Q, physics, submerged);
 
+  // Includes the stiffness of the friction, because the wave speed alone allows unstable time steps in thin layers.
   return std::fmax(fluxSpeed, h[normal] * sourceEigenvalueScaling * sourceSpeed);
 }
 
@@ -284,9 +263,6 @@ applications::exahype2::exaskred::landslide::getEffectiveMaxEigenvalue(
   );
 }
 
-/**
- * Writes the bathymetry-slope pressure term of the granular layer.
- */
 template <typename State, typename Difference, typename NonconservativeProduct>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::landslide::nonconservativeProduct(
@@ -307,7 +283,7 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
   BTimesDeltaQ = {};
   if (
     not std::isfinite(static_cast<double>(Q.h)) or not std::isfinite(static_cast<double>(deltaQ.z))
-    or Q.h <= static_cast<Value>(physics.dryHeightThreshold)
+    or Q.h <= static_cast<Value>(physics.minLayerHeight)
   ) {
     return;
   }
@@ -342,11 +318,6 @@ applications::exahype2::exaskred::landslide::nonconservativeProduct(
   );
 }
 
-/**
- * Writes the Voellmy-Salm friction and, under water, the friction and pressure drag of Kim et al.
- * (2019) as a source. The resistance never exceeds the momentum divided by dt. One time step then
- * cannot reverse the momentum.
- */
 template <typename State, typename Gradient, typename Source>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
@@ -366,7 +337,7 @@ applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
   S = {};
   if (
     not std::isfinite(static_cast<double>(Q.h)) or not std::isfinite(static_cast<double>(Q.hu(0)))
-    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.dryHeightThreshold)
+    or not std::isfinite(static_cast<double>(Q.hu(1))) or Q.h <= static_cast<Value>(physics.minLayerHeight)
   ) {
     return;
   }
@@ -406,6 +377,7 @@ applications::exahype2::exaskred::landslide::diffusiveSourceTerm(
       resistanceMagnitude += waterDragMagnitude;
     }
 
+    // Limits the resistance to the momentum divided by the time step, so friction cannot reverse the slide.
     const Value cappedResistanceMagnitude = std::isfinite(dt) and dt > 0.0
       ? std::min(resistanceMagnitude, momentum / static_cast<Value>(dt))
       : resistanceMagnitude;

@@ -16,6 +16,7 @@ namespace {
       _payloadOffset(payloadOffset),
       _tag(tag),
       _useBlockingCall(useBlockingCall) {}
+
     PingPongSendTask(const PingPongSendTask& other)            = delete;
     PingPongSendTask(PingPongSendTask&& other)                 = delete;
     PingPongSendTask& operator=(const PingPongSendTask& other) = delete;
@@ -47,6 +48,7 @@ namespace {
       _tag(tag),
       _useBlockingCall(useBlockingCall),
       _incomingValue(incomingValue) {}
+
     PingPongReceiveTask(const PingPongReceiveTask& other)            = delete;
     PingPongReceiveTask(PingPongReceiveTask&& other)                 = delete;
     PingPongReceiveTask& operator=(const PingPongReceiveTask& other) = delete;

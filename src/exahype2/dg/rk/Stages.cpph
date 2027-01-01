@@ -7,13 +7,6 @@
 #include "tarch/la/ScalarOperations.h"
 
 TARGET_DECLARE
-/**
- * Writes the volume terms of the stage state into the estimate of the stage and extrapolates the
- * stage state to the faces. The stage state is the cell state plus the earlier estimates weighted
- * by weights, the row of the Butcher matrix. stageState is scratch memory of StateValuesPerCell
- * values that only this call reads while it runs. The call evaluates the flux of every node
- * once for the volume integral and the face projection.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -23,9 +16,9 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::open(
   ComputePrecision* NOALIAS const              estimates,
   ComputePrecision* NOALIAS const              stageState,
   const int                                    stage,
-  ComputePrecision* const NOALIAS              faceStates[peano4::FacesPerCell],
-  ComputePrecision* const NOALIAS              faceFluxes[peano4::FacesPerCell],
-  const ComputePrecision* NOALIAS const        quadratureNodes,
+  ComputePrecision* const NOALIAS              stateHalves[peano4::FacesPerCell],
+  ComputePrecision* const NOALIAS              fluxHalves[peano4::FacesPerCell],
+  const ComputePrecision* NOALIAS const        quadraturePoints,
   const ComputePrecision* NOALIAS const        derivativeOperator,
   const ComputePrecision* NOALIAS const        leftFaceCoefficients,
   const ComputePrecision* NOALIAS const        rightFaceCoefficients,
@@ -35,19 +28,19 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::open(
   const double                                 timeStepSize,
   const typename Derived::RuntimeParameters&   parameters
 ) {
-  ASSERTION(stage >= 0 and stage < Tableau::Stages, stage);
+  ASSERTION(stage >= 0 and stage < Tableau::NumberOfStages, stage);
   ASSERTION(cellState != nullptr);
   ASSERTION(estimates != nullptr);
   ASSERTION(stageState != nullptr);
 
   combineEstimates(weights, cellState, estimates, stageState);
   [[maybe_unused]] ComputePrecision
-    nodalFluxes[EvaluateFlux or EvaluateNonconservativeProduct ? DIMENSIONS * UnknownsPerStage : 1];
+    nodalFluxes[EvaluateFlux or EvaluateNonconservativeProduct ? DIMENSIONS * FluxValuesPerAxis : 1];
   if constexpr (EvaluateFlux) {
     exahype2::dg::evaluateNodalFluxes<Derived>(
       nodalFluxes,
       stageState,
-      quadratureNodes,
+      quadraturePoints,
       derivativeOperator,
       cellCentre,
       cellSize,
@@ -56,12 +49,12 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::open(
       parameters
     );
   }
-  projectOntoFaces(stageState, nodalFluxes, faceStates, faceFluxes, leftFaceCoefficients, rightFaceCoefficients);
+  projectOntoFaces(stageState, nodalFluxes, stateHalves, fluxHalves, leftFaceCoefficients, rightFaceCoefficients);
   volumeIntegral(
     stageState,
     nodalFluxes,
-    estimates + stage * UnknownsPerStage,
-    quadratureNodes,
+    estimates + stage * EstimateValuesPerStage,
+    quadraturePoints,
     derivativeOperator,
     cellCentre,
     cellSize,
@@ -71,16 +64,12 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::open(
   );
 }
 
-/**
- * Adds the face integrals of one cell to the estimate of the stage. faceFluxes points to the flux
- * half of every face that the cell reads.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::rk::Stage<Derived, ComputePrecision>::addFaceIntegrals(
   ComputePrecision* NOALIAS const              estimates,
   const int                                    stage,
-  const ComputePrecision* const                faceFluxes[peano4::FacesPerCell],
+  const ComputePrecision* const                fluxHalves[peano4::FacesPerCell],
   const ComputePrecision* NOALIAS const        faceQuadratureWeights,
   const ComputePrecision* NOALIAS const        inverseCellQuadratureWeights,
   const ComputePrecision* NOALIAS const        leftFaceCoefficients,
@@ -88,12 +77,12 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::addFaceIntegrals(
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   const double                                 timeStepSize
 ) {
-  ASSERTION(stage >= 0 and stage < Tableau::Stages, stage);
+  ASSERTION(stage >= 0 and stage < Tableau::NumberOfStages, stage);
   ASSERTION(estimates != nullptr);
 
   exahype2::dg::addFaceIntegrals<Derived, CellLayout::NumberOfUnknowns>(
-    estimates + stage * UnknownsPerStage,
-    faceFluxes,
+    estimates + stage * EstimateValuesPerStage,
+    fluxHalves,
     faceQuadratureWeights,
     inverseCellQuadratureWeights,
     leftFaceCoefficients,
@@ -103,10 +92,6 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::addFaceIntegrals(
   );
 }
 
-/**
- * Adds the estimates weighted by weights to cellState, postprocesses it and returns its wave-speed
- * maxima at the new time stamp. The maxima are zero without ReportEigenvalues.
- */
 template <typename Derived, typename ComputePrecision>
 template <bool ReportEigenvalues, typename StoragePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::dg::MaxEigenvalueStatistics
@@ -133,10 +118,6 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::close(
   );
 }
 
-/**
- * Writes the cell state plus the weighted estimates into target and copies the auxiliary
- * variables. The combination skips every estimate whose weight is zero. target may alias cellState.
- */
 template <typename Derived, typename ComputePrecision>
 template <typename StoragePrecision, typename TargetPrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -158,13 +139,13 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::combineEstimates(
     for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
       const int stateEntry = cellNode * NumberOfData + unknown;
       auto      value      = static_cast<AccumulatePrecision>(cellState[stateEntry]);
-      // std::fma gives every inlined copy of this function the same rounding.
-      for (int stage = 0; stage < Tableau::Stages; stage++) {
+      // Uses an explicit fused multiply-add, so every inlined copy of this function rounds the same way.
+      for (int stage = 0; stage < Tableau::NumberOfStages; stage++) {
         if (weights[stage] != 0.0) {
           value = std::fma(
             static_cast<AccumulatePrecision>(weights[stage]),
             static_cast<AccumulatePrecision>(
-              estimates[stage * UnknownsPerStage + cellNode * NumberOfUnknowns + unknown]
+              estimates[stage * EstimateValuesPerStage + cellNode * NumberOfUnknowns + unknown]
             ),
             value
           );
@@ -179,20 +160,13 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::combineEstimates(
   }
 }
 
-/**
- * Overwrites estimate with the time step times the flux divergence, the source and the
- * nonconservative product of stageState. nodalFluxes contains the flux of stageState at every node
- * from exahype2::dg::evaluateNodalFluxes() and receives the update of every direction. The three
- * directions of an entry add with tarch::la::sumInOrderOfValue() in 3D. A flux that is constant
- * over the cell gives zeros bitwise. Two mirror-image cells receive bitwise mirrored estimates.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
   const ComputePrecision* NOALIAS const        stageState,
   ComputePrecision* NOALIAS const              nodalFluxes,
   ComputePrecision* NOALIAS const              estimate,
-  const ComputePrecision* NOALIAS const        quadratureNodes,
+  const ComputePrecision* NOALIAS const        quadraturePoints,
   const ComputePrecision* NOALIAS const        derivativeOperator,
   const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
   const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -203,131 +177,130 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
   constexpr int NodesPerAxis     = CellLayout::NodesPerAxis;
   constexpr int NumberOfUnknowns = CellLayout::NumberOfUnknowns;
   constexpr int NumberOfData     = CellLayout::NumberOfData;
-  constexpr int UnknownStride    = CellLayout::PaddedNumberOfUnknowns;
-  constexpr int DataStride       = CellLayout::PaddedNumberOfData;
+  constexpr int FluxStride       = CellLayout::PaddedNumberOfUnknowns;
+  constexpr int StateStride      = CellLayout::PaddedNumberOfData;
 
   ASSERTION(stageState != nullptr);
   ASSERTION(estimate != nullptr);
-  ASSERTION(quadratureNodes != nullptr);
+  ASSERTION(quadraturePoints != nullptr);
   ASSERTION(derivativeOperator != nullptr);
   ASSERTION(std::isfinite(timeStepSize) and timeStepSize >= 0.0, timeStepSize, cellCentre);
 
   if constexpr (not EvaluateFlux and not EvaluateNonconservativeProduct) {
-    for (int entry = 0; entry < UnknownsPerStage; entry++) {
+    for (int entry = 0; entry < EstimateValuesPerStage; entry++) {
       estimate[entry] = static_cast<ComputePrecision>(0);
     }
   } else {
-    // The lines store the padded number of lanes per node. The derivatives then run over whole
-    // vectors.
-    [[maybe_unused]] ComputePrecision fluxValues[EvaluateFlux ? NodesPerAxis * UnknownStride : 1];
-    [[maybe_unused]] ComputePrecision stateLine[EvaluateNonconservativeProduct ? NodesPerAxis * DataStride : 1];
-    for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
+    // Stores the padded number of lanes per node in the lines, so the derivatives run over whole vectors.
+    [[maybe_unused]] ComputePrecision fluxLine[EvaluateFlux ? NodesPerAxis * FluxStride : 1];
+    [[maybe_unused]] ComputePrecision stateLine[EvaluateNonconservativeProduct ? NodesPerAxis * StateStride : 1];
+    for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
       if constexpr (EvaluateFlux) {
-        for (int lane = NumberOfUnknowns; lane < UnknownStride; lane++) {
-          fluxValues[normalIndex * UnknownStride + lane] = static_cast<ComputePrecision>(0);
+        for (int lane = NumberOfUnknowns; lane < FluxStride; lane++) {
+          fluxLine[lineNode * FluxStride + lane] = static_cast<ComputePrecision>(0);
         }
       }
       if constexpr (EvaluateNonconservativeProduct) {
-        for (int lane = NumberOfData; lane < DataStride; lane++) {
-          stateLine[normalIndex * DataStride + lane] = static_cast<ComputePrecision>(0);
+        for (int lane = NumberOfData; lane < StateStride; lane++) {
+          stateLine[lineNode * StateStride + lane] = static_cast<ComputePrecision>(0);
         }
       }
     }
 
     const auto derivativeWeights = exahype2::dg::getDerivativeWeightsOfNodePairs<NodesPerAxis>(derivativeOperator);
-    for (int direction = 0; direction < DIMENSIONS; direction++) {
-      ASSERTION(cellSize(direction) > 0.0, cellSize, direction);
-      const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, direction);
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      ASSERTION(cellSize(axis) > 0.0, cellSize, axis);
+      const int nodeStride = exahype2::dg::getNodeStrideOfAxis(NodesPerAxis, axis);
       for (int line = 0; line < CellLayout::NodesPerFace; line++) {
-        const int firstCellNode = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, direction, line);
+        const int firstNode = exahype2::dg::getFirstNodeOfLine(NodesPerAxis, axis, line);
 
-        ComputePrecision lineUpdate[NodesPerAxis * UnknownStride];
+        ComputePrecision lineUpdate[NodesPerAxis * FluxStride];
 
         if constexpr (EvaluateFlux) {
           ASSERTION(nodalFluxes != nullptr);
-          const ComputePrecision* NOALIAS const axisFluxes = nodalFluxes + direction * UnknownsPerStage;
-          for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
-            const int cellNode = firstCellNode + normalIndex * nodeStride;
+          const ComputePrecision* NOALIAS const axisFluxes = nodalFluxes + axis * FluxValuesPerAxis;
+          for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
+            const int cellNode = firstNode + lineNode * nodeStride;
             SIMD()
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-              fluxValues[normalIndex * UnknownStride + unknown] = axisFluxes[cellNode * NumberOfUnknowns + unknown];
+              fluxLine[lineNode * FluxStride + unknown] = axisFluxes[cellNode * NumberOfUnknowns + unknown];
             }
           }
-          exahype2::dg::differentiateAlongAxis<UnknownStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
+          exahype2::dg::differentiateAlongAxis<FluxStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
             lineUpdate,
-            UnknownStride,
-            fluxValues,
-            UnknownStride,
+            FluxStride,
+            fluxLine,
+            FluxStride,
             derivativeWeights,
-            -timeStepSize / cellSize(direction)
+            -timeStepSize / cellSize(axis)
           );
         } else {
-          for (int entry = 0; entry < NodesPerAxis * UnknownStride; entry++) {
+          for (int entry = 0; entry < NodesPerAxis * FluxStride; entry++) {
             lineUpdate[entry] = static_cast<ComputePrecision>(0);
           }
         }
 
         if constexpr (EvaluateNonconservativeProduct) {
-          for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
-            const int cellNode = firstCellNode + normalIndex * nodeStride;
+          for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
+            const int cellNode = firstNode + lineNode * nodeStride;
             for (int value = 0; value < NumberOfData; value++) {
-              stateLine[normalIndex * DataStride + value] = stageState[cellNode * NumberOfData + value];
+              stateLine[lineNode * StateStride + value] = stageState[cellNode * NumberOfData + value];
             }
           }
-          ComputePrecision gradients[NodesPerAxis * DataStride];
-          exahype2::dg::differentiateAlongAxis<DataStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
-            gradients,
-            DataStride,
+          ComputePrecision lineGradient[NodesPerAxis * StateStride];
+          exahype2::dg::differentiateAlongAxis<StateStride, NodesPerAxis, true, ComputePrecision, ComputePrecision>(
+            lineGradient,
+            StateStride,
             stateLine,
-            DataStride,
+            StateStride,
             derivativeWeights,
-            1.0 / cellSize(direction)
+            1.0 / cellSize(axis)
           );
 
-          for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
-            const int        cellNode  = firstCellNode + normalIndex * nodeStride;
+          for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
+            const int        cellNode  = firstNode + lineNode * nodeStride;
             const auto       nodeIndex = peano4::dDelinearised(cellNode, NodesPerAxis);
             ComputePrecision nonconservativeProduct[NumberOfUnknowns];
             Derived::nonconservativeProduct(
               stageState + cellNode * NumberOfData,
-              gradients + normalIndex * DataStride,
-              exahype2::dg::getQuadraturePoint(cellCentre, cellSize, nodeIndex, quadratureNodes),
+              lineGradient + lineNode * StateStride,
+              exahype2::dg::getQuadraturePoint(cellCentre, cellSize, nodeIndex, quadraturePoints),
               cellSize,
               timeStamp,
               timeStepSize,
-              direction,
+              axis,
               nonconservativeProduct,
               parameters
             );
             SIMD()
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-              lineUpdate[normalIndex * UnknownStride + unknown] -=
+              lineUpdate[lineNode * FluxStride + unknown] -=
                 static_cast<ComputePrecision>(timeStepSize) * nonconservativeProduct[unknown];
             }
           }
         }
 
-        // The update of the line overwrites the fluxes that the line has read.
-        for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
-          const int cellNode = firstCellNode + normalIndex * nodeStride;
+        // Overwrites the fluxes of the line with its update, because the line has copied them before.
+        for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
+          const int cellNode = firstNode + lineNode * nodeStride;
           SIMD()
           for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-            nodalFluxes[direction * UnknownsPerStage + cellNode * NumberOfUnknowns + unknown] =
-              lineUpdate[normalIndex * UnknownStride + unknown];
+            nodalFluxes[axis * FluxValuesPerAxis + cellNode * NumberOfUnknowns + unknown] =
+              lineUpdate[lineNode * FluxStride + unknown];
           }
         }
       }
     }
 
     SIMD()
-    for (int entry = 0; entry < UnknownsPerStage; entry++) {
+    for (int entry = 0; entry < EstimateValuesPerStage; entry++) {
       if constexpr (DIMENSIONS == 2) {
-        estimate[entry] = nodalFluxes[entry] + nodalFluxes[UnknownsPerStage + entry];
+        estimate[entry] = nodalFluxes[entry] + nodalFluxes[FluxValuesPerAxis + entry];
       } else {
         estimate[entry] = tarch::la::sumInOrderOfValue(
           nodalFluxes[entry],
-          nodalFluxes[UnknownsPerStage + entry],
-          nodalFluxes[2 * UnknownsPerStage + entry]
+          nodalFluxes[FluxValuesPerAxis + entry],
+          nodalFluxes[2 * FluxValuesPerAxis + entry]
         );
       }
     }
@@ -339,7 +312,7 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
       ComputePrecision sourceValues[NumberOfUnknowns];
       Derived::sourceTerm(
         stageState + cellNode * NumberOfData,
-        exahype2::dg::getQuadraturePoint(cellCentre, cellSize, nodeIndex, quadratureNodes),
+        exahype2::dg::getQuadraturePoint(cellCentre, cellSize, nodeIndex, quadraturePoints),
         cellSize,
         timeStamp,
         timeStepSize,
@@ -355,29 +328,26 @@ exahype2::dg::rk::Stage<Derived, ComputePrecision>::volumeIntegral(
   }
 }
 
-/**
- * Extrapolates the stage state and its nodal fluxes onto the faces of the cell.
- */
 template <typename Derived, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::rk::Stage<Derived, ComputePrecision>::projectOntoFaces(
   const ComputePrecision* NOALIAS const stageState,
   const ComputePrecision* NOALIAS const nodalFluxes,
-  ComputePrecision* const NOALIAS       faceStates[peano4::FacesPerCell],
-  ComputePrecision* const NOALIAS       faceFluxes[peano4::FacesPerCell],
+  ComputePrecision* const NOALIAS       stateHalves[peano4::FacesPerCell],
+  ComputePrecision* const NOALIAS       fluxHalves[peano4::FacesPerCell],
   const ComputePrecision* NOALIAS const leftFaceCoefficients,
   const ComputePrecision* NOALIAS const rightFaceCoefficients
 ) {
   ASSERTION(stageState != nullptr);
-  exahype2::dg::extrapolateStateToFaces<Derived>(faceStates, stageState, leftFaceCoefficients, rightFaceCoefficients);
-  exahype2::dg::extrapolateFluxToFaces<Derived>(faceFluxes, nodalFluxes, leftFaceCoefficients, rightFaceCoefficients);
+  exahype2::dg::extrapolateStateToFaces<Derived>(stateHalves, stageState, leftFaceCoefficients, rightFaceCoefficients);
+  exahype2::dg::extrapolateFluxToFaces<Derived>(fluxHalves, nodalFluxes, leftFaceCoefficients, rightFaceCoefficients);
 }
 
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::rk::OpenStage<Derived, StoragePrecision, ComputePrecision>::operator()(const int entry) const {
-  constexpr int StateValuesPerFace = CellLayout::NodesPerFace * CellLayout::NumberOfData;
-  constexpr int FluxValuesPerFace  = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
+  constexpr int StateValuesPerHalfFace = CellLayout::NodesPerFace * CellLayout::NumberOfData;
+  constexpr int FluxValuesPerHalfFace  = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
   ASSERTION(entry >= 0 and entry < cells.size, entry, cells.size);
 
   const int               slot = cells[entry];
@@ -385,16 +355,17 @@ exahype2::dg::rk::OpenStage<Derived, StoragePrecision, ComputePrecision>::operat
   ComputePrecision*       ownFluxHalves[peano4::FacesPerCell];
   const ComputePrecision* correctionFluxHalves[peano4::FacesPerCell];
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
-    const int               face       = cellConnectivity.getCellFace(slot, faceNumber);
-    const int               half       = exahype2::dg::getOwnHalf(faceNumber);
-    ComputePrecision* const fluxHalves = faceFluxes.getChunk(face);
-    ownStateHalves[faceNumber]         = faceStates.getChunk(face) + half * StateValuesPerFace;
-    ownFluxHalves[faceNumber]          = fluxHalves + half * FluxValuesPerFace;
+    const int               face     = cellConnectivity.getCellFace(slot, faceNumber);
+    const int               half     = exahype2::dg::getOwnHalf(faceNumber);
+    ComputePrecision* const faceFlux = faceFluxes.getChunk(face);
+    ownStateHalves[faceNumber]       = faceStates.getChunk(face) + half * StateValuesPerHalfFace;
+    ownFluxHalves[faceNumber]        = faceFlux + half * FluxValuesPerHalfFace;
     if (stage > 0) {
       correctionFluxHalves[faceNumber] =
-        fluxHalves + exahype2::dg::getCorrectionHalf(cellConnectivity, face, faceNumber) * FluxValuesPerFace;
+        faceFlux + exahype2::dg::getCorrectionHalf(cellConnectivity, face, faceNumber) * FluxValuesPerHalfFace;
     }
   }
+  // Adds the face integrals of the stage before first, because opening the stage overwrites the fluxes that they read.
   if (stage > 0) {
     Kernel::addFaceIntegrals(
       estimates.getChunk(slot),
@@ -404,7 +375,7 @@ exahype2::dg::rk::OpenStage<Derived, StoragePrecision, ComputePrecision>::operat
       inverseCellQuadratureWeights,
       leftFaceCoefficients,
       rightFaceCoefficients,
-      cellConnectivity.getCellWidth(slot),
+      cellConnectivity.getCellSize(slot),
       timeStepSize
     );
   }
@@ -416,12 +387,12 @@ exahype2::dg::rk::OpenStage<Derived, StoragePrecision, ComputePrecision>::operat
     stage,
     ownStateHalves,
     ownFluxHalves,
-    quadratureNodes,
+    quadraturePoints,
     derivativeOperator,
     leftFaceCoefficients,
     rightFaceCoefficients,
     cellConnectivity.getCellCentre(slot),
-    cellConnectivity.getCellWidth(slot),
+    cellConnectivity.getCellSize(slot),
     stageTimeStamp,
     timeStepSize,
     parameters
@@ -434,25 +405,25 @@ exahype2::dg::rk::CombineStages<Derived, StoragePrecision, ComputePrecision>::op
   const int                              entry,
   exahype2::dg::MaxEigenvalueStatistics& accumulator
 ) const {
-  constexpr int FluxValuesPerFace = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
+  constexpr int FluxValuesPerHalfFace = CellLayout::NodesPerFace * CellLayout::NumberOfUnknowns;
   ASSERTION(entry >= 0 and entry < cells.size, entry, cells.size);
 
   const int               slot = cells[entry];
-  const ComputePrecision* fluxes[peano4::FacesPerCell];
+  const ComputePrecision* correctionFluxHalves[peano4::FacesPerCell];
   for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
-    const int face     = cellConnectivity.getCellFace(slot, faceNumber);
-    fluxes[faceNumber] = faceFluxes.getChunk(face)
-      + exahype2::dg::getCorrectionHalf(cellConnectivity, face, faceNumber) * FluxValuesPerFace;
+    const int face                   = cellConnectivity.getCellFace(slot, faceNumber);
+    correctionFluxHalves[faceNumber] = faceFluxes.getChunk(face)
+      + exahype2::dg::getCorrectionHalf(cellConnectivity, face, faceNumber) * FluxValuesPerHalfFace;
   }
   Kernel::addFaceIntegrals(
     estimates.getChunk(slot),
-    Kernel::Tableau::Stages - 1,
-    fluxes,
+    Kernel::Tableau::NumberOfStages - 1,
+    correctionFluxHalves,
     faceQuadratureWeights,
     inverseCellQuadratureWeights,
     leftFaceCoefficients,
     rightFaceCoefficients,
-    cellConnectivity.getCellWidth(slot),
+    cellConnectivity.getCellSize(slot),
     timeStepSize
   );
   accumulator = exahype2::dg::MaxEigenvalueStatistics::combine(
@@ -463,7 +434,7 @@ exahype2::dg::rk::CombineStages<Derived, StoragePrecision, ComputePrecision>::op
       estimates.getChunk(slot),
       stateQuadraturePoints,
       cellConnectivity.getCellCentre(slot),
-      cellConnectivity.getCellWidth(slot),
+      cellConnectivity.getCellSize(slot),
       timeStamp,
       timeStepSize,
       parameters

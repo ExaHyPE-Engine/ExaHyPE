@@ -10,10 +10,10 @@ class tarch::instrumentation::CommandLineSink final {
 public:
   enum class TerminalStyle { Plain, Warning, Error };
 
-  CommandLineSink(const CommandLineSink&)            = delete;
-  CommandLineSink(CommandLineSink&&)                 = delete;
-  CommandLineSink& operator=(const CommandLineSink&) = delete;
-  CommandLineSink& operator=(CommandLineSink&&)      = delete;
+  CommandLineSink(const CommandLineSink& other)            = delete;
+  CommandLineSink(CommandLineSink&& other)                 = delete;
+  CommandLineSink& operator=(const CommandLineSink& other) = delete;
+  CommandLineSink& operator=(CommandLineSink&& other)      = delete;
   ~CommandLineSink();
 
   static CommandLineSink& getInstance();

@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/Coupled.h"
 #include "applications/exaskred/LandslideLimiting.h"
 
@@ -13,25 +14,22 @@ namespace applications::exahype2::exaskred {
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
 applications::exahype2::exaskred::getSlidePhysics() {
   return {
-    g,
-    hThresholdSlide,
-    mu,
-    invXi,
-    rhoSlide,
-    rhoWater,
+    Gravity,
+    MinSlideHeight,
+    CoulombFriction,
+    InverseTurbulentFrictionLength,
+    SlideDensity,
+    WaterDensity,
     0.0,
-    waterFrictionDragCoefficient,
-    waterPressureDragCoefficient
+    WaterFrictionDragCoefficient,
+    WaterPressureDragCoefficient
   };
 }
 
-/**
- * Returns the physical parameters under which the admissibility check of the granular layer tests
- * the water layer. These parameters combine the dry threshold of the water with zero friction.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
 applications::exahype2::exaskred::getWaterAdmissibilityPhysics() {
-  return {g, hThresholdWater, 0.0, 0.0, rhoWater, rhoWater, 0.0, 0.0, 0.0};
+  // Sets the friction to zero, because the check of the slide layer also tests the water.
+  return {Gravity, MinWaterHeight, 0.0, 0.0, WaterDensity, WaterDensity, 0.0, 0.0, 0.0};
 }
 
 INLINE_METHOD void
@@ -43,16 +41,14 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
 ) {
   Q = {};
 
-  constexpr double SlideCentreX     = 4.0;
-  constexpr double SlideCentreY     = 30.0;
-  constexpr double SlideRadius      = 3.5;
-  constexpr double SlideHeight      = 8.0;
-  constexpr double ReservoirSurface = 5.0;
+  static constexpr tarch::la::Vector<DIMENSIONS, double> SlideCentre{4.0, 30.0};
+  constexpr double                                       SlideRadius      = 3.5;
+  constexpr double                                       SlideHeight      = 8.0;
+  constexpr double                                       ReservoirSurface = 5.0;
 
-  const Coordinates slideCentre = {SlideCentreX, SlideCentreY};
-  Q.z                           = std::max(20.0 - x[0], 1.0);
-  Q.lsh                         = tarch::la::norm2(x - slideCentre) < SlideRadius ? SlideHeight : 0.0;
-  Q.h                           = std::max(ReservoirSurface - Q.z - Q.lsh, 0.0);
+  Q.z   = std::max(20.0 - x[0], 1.0);
+  Q.lsh = tarch::la::norm2(x - SlideCentre) < SlideRadius ? SlideHeight : 0.0;
+  Q.h   = std::max(ReservoirSurface - Q.z - Q.lsh, 0.0);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
@@ -104,7 +100,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     F
   );
 }
@@ -127,7 +123,7 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     PNPM / static_cast<double>(DIMENSIONS)
   );
 }
@@ -153,7 +149,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     BTimesDeltaQ
   );
 }
@@ -177,7 +173,7 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
     t,
     dt,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     S
   );
 }
@@ -206,7 +202,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     FL,
     FR
   );
@@ -236,16 +232,12 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     FL,
     FR
   );
 }
 
-/**
- * Returns whether both layers are finite, non-negative and at rest where dry. The granular layer
- * also needs an integrable friction stiffness and a bounded height curvature.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const States                              Q,
@@ -265,7 +257,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
         Q,
         h,
         applications::exahype2::exaskred::getSlidePhysics(),
-        maxFrictionStiffnessRatio
+        MaxFrictionToWaveSpeedRatio
       )) {
     return false;
   }
@@ -276,7 +268,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
       Q,
       nodesPerAxis,
       applications::exahype2::exaskred::getSlidePhysics(),
-      maxHeightCurvatureRatio
+      MaxHeightCurvatureRatio
     );
   }
   return true;
@@ -288,7 +280,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   const State&                              Q,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  static_assert(NumberOfObservables == 6, "The impulse-wave scenario expects number_of_dmp_observables = 6");
+  static_assert(NumberOfObservables == 6, "Expected 'number_of_dmp_observables = 6' for the impulse-wave scenario");
   observables(0) = Q.h;
   observables(1) = Q.hu(0);
   observables(2) = Q.hu(1);
@@ -297,9 +289,6 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   observables(5) = Q.lshu(1);
 }
 
-/**
- * Returns at least waterDMPRelaxation for the water observables.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   const int                                 observable,
@@ -307,7 +296,7 @@ applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
   if (observable < 3) {
-    return std::max(specifiedRelaxationParameter, waterDMPRelaxation);
+    return std::max(specifiedRelaxationParameter, WaterDMPRelaxation);
   }
   return applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
     observable - 3,

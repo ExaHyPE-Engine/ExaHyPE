@@ -1,12 +1,8 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "tarch/Assertions.h"
 
-/**
- * Returns whether every value of a state is finite and the layer of Height and Momentum has a
- * non-negative height and rests where dry. A dry layer may keep a momentum up to a rounding tolerance
- * of the momentum scale of the dry height.
- */
 template <auto Height, auto Momentum, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
@@ -25,10 +21,10 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
   const auto&  momentum        = Q.*Momentum;
   const double momentumSquared = static_cast<double>(momentum(0) * momentum(0) + momentum(1) * momentum(1));
 
-  const double dryHeight = std::max(physics.dryHeightThreshold, 0.0);
-  if (height <= dryHeight) {
-    const double dryVelocityScale     = std::sqrt(std::max(physics.gravity, 0.0) * dryHeight);
-    const double dryMomentumScale     = dryHeight * dryVelocityScale;
+  const double minLayerHeight = std::max(physics.minLayerHeight, 0.0);
+  if (height <= minLayerHeight) {
+    const double dryVelocityScale     = std::sqrt(std::max(physics.gravity, 0.0) * minLayerHeight);
+    const double dryMomentumScale     = minLayerHeight * dryVelocityScale;
     const double dryMomentumTolerance = std::sqrt(std::numeric_limits<double>::epsilon()) * dryMomentumScale;
 
     if (std::sqrt(momentumSquared) > dryMomentumTolerance) {
@@ -39,11 +35,6 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
   return true;
 }
 
-/**
- * Returns whether every state of a cell is admissible and the friction of the layer of Height and
- * Momentum stays integrable. The turbulent-friction stiffness of a wet, moving state times the cell
- * size stays below maxFrictionToWaveSpeedRatio times the wave speed.
- */
 template <auto Height, auto Momentum, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
@@ -60,9 +51,11 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
       return false;
     }
 
-    const double dryHeight = std::max(physics.dryHeightThreshold, 0.0);
-    const double height    = static_cast<double>(state.*Height);
-    if (height <= dryHeight or physics.inverseTurbulentFrictionLength <= 0.0 or maxFrictionToWaveSpeedRatio <= 0.0) {
+    const double minLayerHeight = std::max(physics.minLayerHeight, 0.0);
+    const double height         = static_cast<double>(state.*Height);
+    if (
+      height <= minLayerHeight or physics.inverseTurbulentFrictionLength <= 0.0 or maxFrictionToWaveSpeedRatio <= 0.0
+    ) {
       continue;
     }
 
@@ -74,14 +67,14 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
     }
 
     double maxCellSize = 0.0;
-    for (int dimension = 0; dimension < DIMENSIONS; dimension++) {
-      maxCellSize = std::max(maxCellSize, cellSize(dimension));
+    for (int axis = 0; axis < DIMENSIONS; axis++) {
+      maxCellSize = std::max(maxCellSize, cellSize(axis));
     }
 
     const double velocityScale = momentum / height;
     const double waveScale     = std::max(
       velocityScale + std::sqrt(std::max(physics.gravity, 0.0) * height),
-      std::sqrt(std::max(physics.gravity, 0.0) * dryHeight)
+      std::sqrt(std::max(physics.gravity, 0.0) * minLayerHeight)
     );
     const double frictionRate =
       2.0 * physics.gravity * momentum * physics.inverseTurbulentFrictionLength / (height * height);
@@ -95,20 +88,16 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
   return true;
 }
 
-/**
- * Returns whether the largest second difference of the nodal heights Height stays below
- * maxCurvatureRatio times the height span of the cell. A cell that is dry at every node passes.
- */
 template <auto Height, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D(
   const std::span<const State>                                Q,
   const int                                                   nodesPerAxis,
   const applications::exahype2::exaskred::landslide::Physics& physics,
-  const double                                                maxCurvatureRatio
+  const double                                                maxHeightCurvatureRatio
 ) {
   ASSERTION(static_cast<int>(Q.size()) == nodesPerAxis * nodesPerAxis, static_cast<int>(Q.size()), nodesPerAxis);
-  if (maxCurvatureRatio <= 0.0 or nodesPerAxis < 3) {
+  if (maxHeightCurvatureRatio <= 0.0 or nodesPerAxis < 3) {
     return true;
   }
 
@@ -123,8 +112,8 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
     maxHeight = std::max(maxHeight, height);
   }
 
-  const double dryHeight = std::max(physics.dryHeightThreshold, 0.0);
-  if (maxHeight <= dryHeight) {
+  const double minLayerHeight = std::max(physics.minLayerHeight, 0.0);
+  if (maxHeight <= minLayerHeight) {
     return true;
   }
 
@@ -150,13 +139,10 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
     }
   }
 
-  const double localHeightScale = std::max(maxHeight - minHeight, dryHeight);
-  return maxCurvature <= maxCurvatureRatio * localHeightScale;
+  const double localHeightScale = std::max(maxHeight - minHeight, minLayerHeight);
+  return maxCurvature <= maxHeightCurvatureRatio * localHeightScale;
 }
 
-/**
- * Maps one state to the height and momentum observables the DMP tracks.
- */
 template <typename State, typename Observables>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(Observables& observables, const State& Q) {
@@ -165,21 +151,19 @@ applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(Obse
   observables(2) = Q.hu(1);
 }
 
-/**
- * Returns the DMP relaxation of an observable. The relaxation of the height is at least the dry
- * height. The relaxation of a momentum is at least the dry momentum scale.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
   const int                                                   observable,
   const double                                                specifiedRelaxationParameter,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  const double dryHeight = std::max(physics.dryHeightThreshold, 0.0);
+  // Relaxes at least by the scales of a dry layer, because rounding at the shoreline would otherwise trigger the
+  // limiter.
+  const double minLayerHeight = std::max(physics.minLayerHeight, 0.0);
   if (observable == 0) {
-    return std::max(specifiedRelaxationParameter, dryHeight);
+    return std::max(specifiedRelaxationParameter, minLayerHeight);
   }
 
-  const double dryVelocityScale = std::sqrt(std::max(physics.gravity, 0.0) * dryHeight);
-  return std::max(specifiedRelaxationParameter, dryHeight * dryVelocityScale);
+  const double dryVelocityScale = std::sqrt(std::max(physics.gravity, 0.0) * minLayerHeight);
+  return std::max(specifiedRelaxationParameter, minLayerHeight * dryVelocityScale);
 }

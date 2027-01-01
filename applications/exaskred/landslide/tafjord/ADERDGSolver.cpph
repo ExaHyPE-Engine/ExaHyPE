@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/AugmentedState.h"
 #include "applications/exaskred/Landslide.h"
 #include "applications/exaskred/LandslideLimiting.h"
@@ -17,15 +18,15 @@ namespace applications::exahype2::exaskred {
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
 applications::exahype2::exaskred::getLandslidePhysics() {
   return {
-    g,
-    hThreshold,
-    mu,
-    invXi,
-    rhoSlide,
-    rhoWater,
-    waterLevel,
-    waterFrictionDragCoefficient,
-    waterPressureDragCoefficient
+    Gravity,
+    MinSlideHeight,
+    CoulombFriction,
+    InverseTurbulentFrictionLength,
+    SlideDensity,
+    WaterDensity,
+    WaterLevel,
+    WaterFrictionDragCoefficient,
+    WaterPressureDragCoefficient
   };
 }
 
@@ -62,8 +63,9 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
 
   if (not bathymetrySampler.covers("bathymetry", {x(0), x(1)})) {
     tarch::terminateWithError(
-      "The bathymetry file '" + std::string(parameters.bathymetryFile) + "' has to cover the point ("
-      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain"
+      "Terminated because the point (" + std::to_string(x(0)) + ", " + std::to_string(x(1))
+      + ") of the domain lies outside the area of the bathymetry file '" + std::string(parameters.bathymetryFile)
+      + "'. Pass a bathymetry that covers the domain with --bathymetryFile, --bathymetrySize and --bathymetryOffset"
     );
   }
 
@@ -84,10 +86,6 @@ applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   Qoutside = Qinside;
 }
 
-/**
- * Refines a cell that overlaps the region of the displacement file. Every other cell keeps its
- * level. The initial condition writes the bathymetry and the slide material of every cell.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD ::exahype2::RefinementCommand
 applications::exahype2::exaskred::ADERDGSolver::refinementCriterion(
   [[maybe_unused]] const CellStates* Q,
@@ -203,10 +201,6 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
   );
 }
 
-/**
- * Returns the wave speed of the well-balanced Rusanov flux between the sanitised face states. The
- * sanitisation keeps the momenta of dry nodes out of the dissipation and the jump terms.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   const FaceStates&                         QL,
@@ -222,10 +216,11 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   FaceFluxes&                               FR,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  constexpr int NumberOfFaceNodes = DGOrder + 1;
+  constexpr int NodesPerFace = DGOrder + 1;
   FaceStates    sanitisedQL;
   FaceStates    sanitisedQR;
-  for (int node = 0; node < NumberOfFaceNodes; node++) {
+  // Removes the momentum of dry nodes, because it would otherwise enter the dissipation and the jumps.
+  for (int node = 0; node < NodesPerFace; node++) {
     applications::exahype2::exaskred::landslide::sanitiseDryState(
       QL[node],
       sanitisedQL[node],
@@ -239,19 +234,19 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   }
   const auto slideEigenvalue = [](
                                  const State&       Q,
-                                 const Coordinates& facePosition,
-                                 const Coordinates& faceSize,
-                                 const double       time,
+                                 const Coordinates& faceCentre,
+                                 const Coordinates& cellSize,
+                                 const double       timeStamp,
                                  const double       timeStepSize,
-                                 const int          direction
+                                 const int          normal
                                ) {
     return applications::exahype2::exaskred::landslide::getFluxEigenvalue(
       Q,
-      facePosition,
-      faceSize,
-      time,
+      faceCentre,
+      cellSize,
+      timeStamp,
       timeStepSize,
-      direction,
+      normal,
       applications::exahype2::exaskred::getLandslidePhysics()
     );
   };
@@ -277,9 +272,6 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
   );
 }
 
-/**
- * Returns the wave speed of the augmented Riemann solver between the sanitised subcell states.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
   const State&                              QL,
@@ -320,16 +312,12 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
       sanitisedQR,
       applications::exahype2::exaskred::getLandslidePhysics()
     ),
-    applications::exahype2::exaskred::getLandslidePhysics().dryHeightThreshold,
+    applications::exahype2::exaskred::getLandslidePhysics().minLayerHeight,
     FL,
     FR
   );
 }
 
-/**
- * Returns whether every state of the granular layer is finite, non-negative, at rest where dry and
- * of integrable friction stiffness. A nodal candidate also needs a bounded height curvature.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const States                              Q,
@@ -341,7 +329,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
         Q,
         h,
         applications::exahype2::exaskred::getLandslidePhysics(),
-        maxFrictionStiffnessRatio
+        MaxFrictionToWaveSpeedRatio
       )) {
     return false;
   }
@@ -352,7 +340,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
       Q,
       nodesPerAxis,
       applications::exahype2::exaskred::getLandslidePhysics(),
-      maxHeightCurvatureRatio
+      MaxHeightCurvatureRatio
     );
   }
   return true;

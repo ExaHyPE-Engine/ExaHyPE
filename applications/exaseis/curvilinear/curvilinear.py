@@ -4,14 +4,14 @@ import argparse
 import os
 import sys
 
-import CurvilinearElastic
+import curvilinear_elastic
 
 import exahype2
 
 sys.path.insert(0, os.path.abspath(".."))
-import Scenario
+import scenario
 
-available_scenarios = {"LOH1": Scenario.LOH1(), "Zugspitze": Scenario.Zugspitze()}
+available_scenarios = {"LOH1": scenario.LOH1(), "Zugspitze": scenario.Zugspitze()}
 
 
 def parse_arguments():
@@ -39,7 +39,7 @@ my_scenario.generate_required_files()
 
 project = exahype2.Project(
     ["applications", "exahype2", "exaseis"],
-    "curvi",
+    "Curvilinear",
     dimensions=3,
     offset=my_scenario.domain_offset,
     size=my_scenario.domain_size,
@@ -55,7 +55,7 @@ if project.dimensions != 3:
         f"Terminated because the scenario {args.scenario} cannot run in {project.dimensions}D. Pass --dimensions 3"
     )
 
-theSolver = exahype2.dg.ader.Solver(
+solver = exahype2.dg.ader.Solver(
     name="ElasticSolver",
     order=order,
     unknowns={"v": 3, "sigma": exahype2.SymmetricMatrix(3)},
@@ -71,54 +71,56 @@ theSolver = exahype2.dg.ader.Solver(
     basis=exahype2.dg.GaussLobatto,
     linear=True,
     precision=args.precision,
-    point_sources=1,
-    initialise_patches=True,
+    number_of_point_sources=1,
+    initialise_cells=True,
 )
 
-theSolver.set_pde_terms(
-    initial_condition=CurvilinearElastic.initial(my_scenario.initial_conditions()),
-    boundary_conditions=CurvilinearElastic.boundary(),
-    max_eigenvalue=CurvilinearElastic.eigenvalue(),
-    refinement_criterion=CurvilinearElastic.refinement_criterion(),
-    flux=CurvilinearElastic.flux(),
-    ncp=CurvilinearElastic.ncp(),
-    material_parameters=CurvilinearElastic.multiplyMaterialParameterMatrix(),
-    riemann_solver=CurvilinearElastic.riemann_solver(),
+solver.set_pde_terms(
+    initial_condition=curvilinear_elastic.initial(my_scenario.initial_conditions()),
+    boundary_conditions=curvilinear_elastic.boundary(),
+    max_eigenvalue=curvilinear_elastic.eigenvalue(),
+    refinement_criterion=curvilinear_elastic.refinement_criterion(),
+    flux=curvilinear_elastic.flux(),
+    ncp=curvilinear_elastic.ncp(),
+    material_parameters=curvilinear_elastic.material_parameters(),
+    riemann_solver=curvilinear_elastic.riemann_solver(),
     point_source=my_scenario.point_source(),
     point_source_locations=my_scenario.init_point_source(),
 )
 
-theSolver.add_declarations(CurvilinearElastic.abstractDeclarations())
-theSolver.add_definitions(CurvilinearElastic.abstractUserDefinitions())
-theSolver.on_start_grid_initialisation(
-    CurvilinearElastic.init_grid_step_implementation(my_scenario.domain_perturbations())
+solver.add_declarations(curvilinear_elastic.declarations())
+solver.add_definitions(curvilinear_elastic.definitions())
+solver.on_start_grid_initialisation(
+    curvilinear_elastic.init_grid_step_implementation(
+        my_scenario.domain_perturbations()
+    )
 )
-theSolver.add_includes(*CurvilinearElastic.userIncludes())
+solver.add_includes(*curvilinear_elastic.includes())
 
-project.add_solver(theSolver)
+project.add_solver(solver)
 project.output.makefile.add_include_directory("../../..")
 
 if args.use_tracers:
     tracer_particles = project.add_tracer(
-        name="Tracer", particle_attributes=theSolver.state.unknowns
+        name="Tracer", particle_attributes=solver.state.number_of_unknowns
     )
-    # Maps the physical coordinates onto the mesh, because the mesh does not follow the topography.
+    # Maps the physical coordinates onto the grid, because the grid does not follow the topography.
     tracer_particles.insert_by_coordinates(
         my_scenario.tracer_coordinates, transform="invertProjection"
     )
     tracer_particles.dump_into_database(
-        filename=args.scenario + "-o" + str(order) + "-" + str(args.precision),
+        filename=f"{args.scenario}-o{order}-{args.precision}",
         time_delta_between_two_snapshots=0.01,
         output_precision=10,
     )
-    theSolver.trace(
+    solver.trace(
         tracer_particles,
         exahype2.particles.Forces(
             interpolation_scheme=2,
             integration_scheme=0,
             force_method=0,
             fields_to_interpolate=",".join(
-                str(field) for field in range(theSolver.state.unknowns)
+                str(field) for field in range(solver.state.number_of_unknowns)
             ),
         ),
         initialisation=False,

@@ -1,0 +1,46 @@
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
+# use, please see the copyright notice at www.peano-framework.org
+from .point_source_scenario import PointSourceScenario
+
+
+class LOH1(PointSourceScenario):
+    """Sets up the Sismowine benchmark LOH1: A point source in two stacked homogeneous layers with a planar free surface (https://sismowine.org/model/WP2_LOH1.pdf)."""
+
+    domain_offset = [-2.025, 0.0, -2.025]
+    domain_size = [12.15, 12.15, 12.15]
+
+    end_time = 10.0
+
+    tracer_coordinates = [
+        [0.000, 0.0, 0.693],
+        [0.000, 0.0, 5.543],
+        [0.000, 0.0, 10.392],
+        [0.490, 0.0, 0.490],
+        [3.919, 0.0, 3.919],
+        [7.348, 0.0, 7.3480],
+        [0.577, 0.0, 0.384],
+        [4.612, 0.0, 3.075],
+        [8.647, 0.0, 5.7640],
+    ]
+
+    def domain_perturbations(self):
+        return """
+  _curvi->split(
+    1,
+    1.0,
+    []([[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double> x) { return 0; }
+  );
+"""
+
+    def initial_conditions(self):
+        return """
+      if (x[1] <= (1.0 + 1.0e-6) and cellCentre[1] < 1.0) {
+        Q.rho = 2.6;
+        Q.cp  = 4.0;
+        Q.cs  = 2.0;
+      } else if (x[1] >= (1.0 - 1.0e-6) and cellCentre[1] > 1.0) {
+        Q.rho = 2.7;
+        Q.cp  = 6.0;
+        Q.cs  = 3.464;
+      }
+"""

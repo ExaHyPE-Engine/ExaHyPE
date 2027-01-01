@@ -7,16 +7,16 @@ TARGET_DECLARE
 template <typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 peano4::communication::GatherHaloHalves<T>::operator()(const int index) const {
-  const int entry   = index / halfSize;
-  const int element = index - entry * halfSize;
-  send[index]       = pool.getChunk(entries[entry].face)[entries[entry].side * halfSize + element];
+  const int entry      = index / valuesPerHalfFace;
+  const int valueIndex = index - entry * valuesPerHalfFace;
+  send[index]          = pool.getChunk(entries[entry].face)[entries[entry].side * valuesPerHalfFace + valueIndex];
 }
 
 template <typename T>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 peano4::communication::ScatterHaloHalves<T>::operator()(const int index) const {
-  const int entry                                                                    = index / halfSize;
-  const int element                                                                  = index - entry * halfSize;
-  pool.getChunk(entries[entry].face)[(1 - entries[entry].side) * halfSize + element] = received[index];
+  const int entry      = index / valuesPerHalfFace;
+  const int valueIndex = index - entry * valuesPerHalfFace;
+  pool.getChunk(entries[entry].face)[(1 - entries[entry].side) * valuesPerHalfFace + valueIndex] = received[index];
 }
 TARGET_DECLARE_END

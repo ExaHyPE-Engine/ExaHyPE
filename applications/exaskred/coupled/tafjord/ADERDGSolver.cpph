@@ -1,5 +1,6 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "applications/exaskred/Coupled.h"
 #include "applications/exaskred/LandslideLimiting.h"
 #include "tarch/Assertions.h"
@@ -16,25 +17,22 @@ namespace applications::exahype2::exaskred {
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
 applications::exahype2::exaskred::getSlidePhysics() {
   return {
-    g,
-    hThresholdSlide,
-    mu,
-    invXi,
-    rhoSlide,
-    rhoWater,
+    Gravity,
+    MinSlideHeight,
+    CoulombFriction,
+    InverseTurbulentFrictionLength,
+    SlideDensity,
+    WaterDensity,
     0.0,
-    waterFrictionDragCoefficient,
-    waterPressureDragCoefficient
+    WaterFrictionDragCoefficient,
+    WaterPressureDragCoefficient
   };
 }
 
-/**
- * Returns the physical parameters under which the admissibility check of the granular layer tests
- * the water layer. These parameters combine the dry threshold of the water with zero friction.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr applications::exahype2::exaskred::landslide::Physics
 applications::exahype2::exaskred::getWaterAdmissibilityPhysics() {
-  return {g, hThresholdWater, 0.0, 0.0, rhoWater, rhoWater, 0.0, 0.0, 0.0};
+  // Sets the friction to zero, because the check of the slide layer also tests the water.
+  return {Gravity, MinWaterHeight, 0.0, 0.0, WaterDensity, WaterDensity, 0.0, 0.0, 0.0};
 }
 
 INLINE_METHOD void
@@ -70,8 +68,9 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
 
   if (not bathymetrySampler.covers("bathymetry", {x(0), x(1)})) {
     tarch::terminateWithError(
-      "The bathymetry file '" + std::string(parameters.bathymetryFile) + "' has to cover the point ("
-      + std::to_string(x(0)) + ", " + std::to_string(x(1)) + ") of the domain"
+      "Terminated because the point (" + std::to_string(x(0)) + ", " + std::to_string(x(1))
+      + ") of the domain lies outside the area of the bathymetry file '" + std::string(parameters.bathymetryFile)
+      + "'. Pass a bathymetry that covers the domain with --bathymetryFile, --bathymetrySize and --bathymetryOffset"
     );
   }
 
@@ -80,11 +79,6 @@ applications::exahype2::exaskred::ADERDGSolver::initialCondition(
   Q.h   = std::max(-Q.z - Q.lsh, 0.0);
 }
 
-/**
- * Writes the outer state of a boundary face. The outer water state keeps the outgoing Riemann
- * invariant of the inner state and takes the incoming invariant from water at rest. Qoutside copies
- * the inner state for thin water and for the granular layer.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   const State&                              Qinside,
@@ -98,30 +92,26 @@ applications::exahype2::exaskred::ADERDGSolver::boundaryConditions(
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
   Qoutside = Qinside;
 
-  const double waterDepth        = Qinside.h;
-  const double restingWaterDepth = -Qinside.z - Qinside.lsh;
-  if (waterDepth <= hThresholdWater or restingWaterDepth <= hThresholdWater) {
+  const double waterHeight        = Qinside.h;
+  const double restingWaterHeight = -Qinside.z - Qinside.lsh;
+  if (waterHeight <= MinWaterHeight or restingWaterHeight <= MinWaterHeight) {
     return;
   }
   const double outwardSign       = x(normal) > DomainOffset(normal) + 0.5 * DomainSize(normal) ? 1.0 : -1.0;
-  const double insideWaveSpeed   = std::sqrt(g * waterDepth);
-  const double outgoingInvariant = outwardSign * Qinside.hu(normal) / waterDepth + 2.0 * insideWaveSpeed;
-  const double incomingInvariant = -2.0 * std::sqrt(g * restingWaterDepth);
+  const double insideWaveSpeed   = std::sqrt(Gravity * waterHeight);
+  const double outgoingInvariant = outwardSign * Qinside.hu(normal) / waterHeight + 2.0 * insideWaveSpeed;
+  // Takes the incoming wave from water at rest, so waves leave the domain instead of being reflected.
+  const double incomingInvariant = -2.0 * std::sqrt(Gravity * restingWaterHeight);
   const double outerWaveSpeed    = std::max(0.25 * (outgoingInvariant - incomingInvariant), 0.0);
-  const double outerDepth        = waterDepth * (outerWaveSpeed / insideWaveSpeed) * (outerWaveSpeed / insideWaveSpeed);
-  const double outerVelocity     = 0.5 * (outgoingInvariant + incomingInvariant);
-  Qoutside.h                     = outerDepth;
+  const double outerHeight   = waterHeight * (outerWaveSpeed / insideWaveSpeed) * (outerWaveSpeed / insideWaveSpeed);
+  const double outerVelocity = 0.5 * (outgoingInvariant + incomingInvariant);
+  Qoutside.h                 = outerHeight;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     Qoutside.hu(axis) =
-      axis == normal ? outwardSign * outerVelocity * outerDepth : outerDepth * Qinside.hu(axis) / waterDepth;
+      axis == normal ? outwardSign * outerVelocity * outerHeight : outerHeight * Qinside.hu(axis) / waterHeight;
   }
 }
 
-/**
- * Refines a cell that overlaps the region of the displacement file or reaches below shoreHeight.
- * Every other cell keeps its level. The initial condition writes the bathymetry and the water of
- * every cell.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD ::exahype2::RefinementCommand
 applications::exahype2::exaskred::ADERDGSolver::refinementCriterion(
   const CellStates*             Q,
@@ -150,7 +140,7 @@ applications::exahype2::exaskred::ADERDGSolver::refinementCriterion(
   }
 
   for (const State& node : *Q) {
-    if (node.z < shoreHeight) {
+    if (node.z < ShoreHeight) {
       return ::exahype2::RefinementCommand::Refine;
     }
   }
@@ -176,7 +166,7 @@ applications::exahype2::exaskred::ADERDGSolver::flux(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     F
   );
 }
@@ -199,7 +189,7 @@ applications::exahype2::exaskred::ADERDGSolver::maxEigenvalue(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     PNPM / static_cast<double>(DIMENSIONS)
   );
 }
@@ -225,7 +215,7 @@ applications::exahype2::exaskred::ADERDGSolver::nonconservativeProduct(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     BTimesDeltaQ
   );
 }
@@ -249,7 +239,7 @@ applications::exahype2::exaskred::ADERDGSolver::diffusiveSourceTerm(
     t,
     dt,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     S
   );
 }
@@ -278,7 +268,7 @@ applications::exahype2::exaskred::ADERDGSolver::solveRiemannProblem(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     FL,
     FR
   );
@@ -308,16 +298,12 @@ applications::exahype2::exaskred::ADERDGSolver::solveSubcellRiemannProblem(
     dt,
     normal,
     applications::exahype2::exaskred::getSlidePhysics(),
-    hThresholdWater,
+    MinWaterHeight,
     FL,
     FR
   );
 }
 
-/**
- * Returns whether both layers are finite, non-negative and at rest where dry. The granular layer
- * also needs an integrable friction stiffness and a bounded height curvature.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
   const States                              Q,
@@ -337,7 +323,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
         Q,
         h,
         applications::exahype2::exaskred::getSlidePhysics(),
-        maxFrictionStiffnessRatio
+        MaxFrictionToWaveSpeedRatio
       )) {
     return false;
   }
@@ -348,7 +334,7 @@ applications::exahype2::exaskred::ADERDGSolver::isPhysicallyAdmissible(
       Q,
       nodesPerAxis,
       applications::exahype2::exaskred::getSlidePhysics(),
-      maxHeightCurvatureRatio
+      MaxHeightCurvatureRatio
     );
   }
   return true;
@@ -360,7 +346,7 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   const State&                              Q,
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
-  static_assert(NumberOfObservables == 6, "The coupled Tafjord scenario expects number_of_dmp_observables = 6");
+  static_assert(NumberOfObservables == 6, "Expected 'number_of_dmp_observables = 6' for the coupled Tafjord scenario");
   observables(0) = Q.h;
   observables(1) = Q.hu(0);
   observables(2) = Q.hu(1);
@@ -369,9 +355,6 @@ applications::exahype2::exaskred::ADERDGSolver::mapDMPObservables(
   observables(5) = Q.lshu(1);
 }
 
-/**
- * Returns at least waterDMPRelaxation for the water observables.
- */
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   const int                                 observable,
@@ -379,7 +362,7 @@ applications::exahype2::exaskred::ADERDGSolver::dmpRelaxationParameter(
   [[maybe_unused]] const RuntimeParameters& parameters
 ) {
   if (observable < 3) {
-    return std::max(specifiedRelaxationParameter, waterDMPRelaxation);
+    return std::max(specifiedRelaxationParameter, WaterDMPRelaxation);
   }
   return applications::exahype2::exaskred::landslide::getGranularLayerDMPRelaxationParameter(
     observable - 3,

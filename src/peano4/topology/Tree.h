@@ -12,6 +12,11 @@ namespace peano4 {
   struct RefinementRequest;
 } // namespace peano4
 
+/**
+ * @namespace peano4::topology
+ *
+ * Contains the spacetree over flat cell, vertex and face arrays and the chunked tasks that build it.
+ */
 namespace peano4::topology {
   struct TreeCell;
   struct TopologyNode;
@@ -20,51 +25,35 @@ namespace peano4::topology {
   INLINE_METHOD int getCellsPerAxis(int level);
 } // namespace peano4::topology
 
-/**
- * One cell of the tree of a rank. The children of a refined cell are ChildrenPerCell consecutive
- * cells that start at childrenBlock. Two adjacent cells point to the same vertex or face index for
- * the entity between them.
- */
 struct peano4::topology::TreeCell final {
   int parent{-1};
   int childrenBlock{-1};
   int level{0};
   int ownerRank{-1};
 
-  tarch::la::Vector<DIMENSIONS, int> latticeIndex{0};
+  tarch::la::Vector<DIMENSIONS, int> lattice{0};
 
   std::array<int, peano4::VerticesPerCell> vertexIndices{};
   std::array<int, peano4::FacesPerCell>    faceIndices{};
 };
 
-/**
- * One node of the ownership table for one cell. The ranks from firstOwner to lastOwner own the
- * leaves below the cell. childrenBlock is the index of the first child node or -1.
- */
 struct peano4::topology::TopologyNode final {
   int firstOwner{-1};
   int lastOwner{-1};
   int childrenBlock{-1};
 };
 
-/**
- * Spacetree over flat cell, vertex and face arrays that reference each other by index. A caller
- * visits the cells in any order. Concurrent descents into disjoint subtrees write disjoint state.
- */
 class peano4::topology::Tree final {
 public:
   static constexpr int RootCell{0};
 
-  /**
-   * Lists the flagged vertices of every level from the base depth down in ascending order of
-   * serialiseLatticeKey().
-   */
+  // Sorts the flagged vertices of every level by hash key, so two plans that flag the same vertices compare equal.
   using RefinementPlan = std::vector<std::vector<tarch::la::Vector<DIMENSIONS, int>>>;
 
   Tree(
     int                                          rank,
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-    const tarch::la::Vector<DIMENSIONS, double>& domainWidth,
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize,
     const std::bitset<DIMENSIONS>&               periodicBoundaries = std::bitset<DIMENSIONS>()
   );
 
@@ -108,7 +97,7 @@ public:
   static constexpr int OwnershipPlanMarker{-2};
 
   INLINE_METHOD int getCellsPerAxisOfLevel(int level) const;
-  INLINE_METHOD int getOwnerOfCellAt(int level, const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) const;
+  INLINE_METHOD int getOwnerOfCellAt(int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const;
 
   bool cellExistsInPlan(int level, const tarch::la::Vector<DIMENSIONS, int>& cellLattice) const;
   bool isCellRefinedInPlan(int level, const tarch::la::Vector<DIMENSIONS, int>& cellLattice) const;
@@ -119,8 +108,8 @@ public:
   INLINE_METHOD const peano4::grid::GridVertex& getVertex(int vertexIndex) const;
 
   INLINE_METHOD int getChild(int cellIndex, int linearisedChildPosition) const;
-  INLINE_METHOD int getCellAt(int level, const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) const;
-  INLINE_METHOD int getVertexAt(int level, const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) const;
+  INLINE_METHOD int getCellAt(int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const;
+  INLINE_METHOD int getVertexAt(int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const;
   INLINE_METHOD int getFaceAt(int level, int normal, const tarch::la::Vector<DIMENSIONS, int>& faceLattice) const;
   INLINE_METHOD bool isRefined(int cellIndex) const;
 
@@ -132,13 +121,13 @@ public:
 
   INLINE_METHOD const std::bitset<DIMENSIONS>& getPeriodicBoundaries() const;
 
-  INLINE_METHOD static std::int64_t serialiseLatticeKey(const tarch::la::Vector<DIMENSIONS, int>& latticeIndex);
+  INLINE_METHOD static constexpr std::int64_t serialiseLatticeKey(const tarch::la::Vector<DIMENSIONS, int>& lattice);
 
 private:
   const int _rank;
 
   const tarch::la::Vector<DIMENSIONS, double> _domainOffset;
-  const tarch::la::Vector<DIMENSIONS, double> _domainWidth;
+  const tarch::la::Vector<DIMENSIONS, double> _domainSize;
 
   const std::bitset<DIMENSIONS> _periodicBoundaries;
 
@@ -191,8 +180,8 @@ private:
 
   std::vector<peano4::grid::LatticeIndexMap> _planRefinedCellKeys{};
 
-  INLINE_METHOD static tarch::la::Vector<DIMENSIONS, int> deserialiseLatticeKey(std::int64_t latticeKey);
-  INLINE_METHOD int getTopologyNodeAt(int level, const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) const;
+  INLINE_METHOD static constexpr tarch::la::Vector<DIMENSIONS, int> deserialiseLatticeKey(std::int64_t latticeKey);
+  INLINE_METHOD int getTopologyNodeAt(int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const;
   INLINE_METHOD bool usesBlockLayout(int level) const;
   INLINE_METHOD int getCellsPerAxisOfBlock(int level) const;
   INLINE_METHOD int getBlockSlotAt(const tarch::la::Vector<DIMENSIONS, int>& blockLattice) const;
@@ -212,7 +201,7 @@ private:
   void derivePlanRefinedCellKeys(const RefinementPlan& refinementPlan);
   void deriveSurroundedVertices() const;
 
-  static int validateAndGetMaximumLevel(int depth, const RefinementPlan& refinementPlan);
+  static int validateAndGetMaxLevel(int depth, const RefinementPlan& refinementPlan);
 
   struct PlanLeafWeights final {
     std::vector<peano4::grid::LatticeIndexMap>                  refinedCellKeys{};
@@ -220,7 +209,7 @@ private:
     std::vector<std::int64_t>                                   regularLeafWeights{};
     int                                                         depth{0};
 
-    [[nodiscard]] std::int64_t getLeafWeight(int level, const tarch::la::Vector<DIMENSIONS, int>& latticeIndex) const;
+    [[nodiscard]] std::int64_t getLeafWeight(int level, const tarch::la::Vector<DIMENSIONS, int>& lattice) const;
   };
 
   PlanLeafWeights derivePlanLeafWeights(int depth, const RefinementPlan& refinementPlan) const;

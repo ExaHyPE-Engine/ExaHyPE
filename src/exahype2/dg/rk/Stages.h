@@ -32,56 +32,48 @@ namespace exahype2::dg::rk {
 } // namespace exahype2::dg::rk
 
 TARGET_DECLARE
-/**
- * The Butcher tableau of the explicit Runge-Kutta scheme of one order. Order one is the explicit
- * Euler scheme, two the midpoint scheme, three Kutta's scheme and four the three-eighths rule.
- */
 template <>
 struct exahype2::dg::rk::ButcherTableau<1> final {
-  static constexpr int                                            Stages = 1;
-  static constexpr std::array<double, Stages>                     Nodes{0.0};
-  static constexpr std::array<double, Stages>                     Weights{1.0};
-  static constexpr std::array<std::array<double, Stages>, Stages> Matrix{{{0.0}}};
+  static constexpr int                                                            NumberOfStages = 1;
+  static constexpr std::array<double, NumberOfStages>                             Nodes{0.0};
+  static constexpr std::array<double, NumberOfStages>                             Weights{1.0};
+  static constexpr std::array<std::array<double, NumberOfStages>, NumberOfStages> Matrix{{{0.0}}};
 };
 
 template <>
 struct exahype2::dg::rk::ButcherTableau<2> final {
-  static constexpr int                                            Stages = 2;
-  static constexpr std::array<double, Stages>                     Nodes{0.0, 0.5};
-  static constexpr std::array<double, Stages>                     Weights{0.0, 1.0};
-  static constexpr std::array<std::array<double, Stages>, Stages> Matrix{{{0.0, 0.0}, {0.5, 0.0}}};
+  static constexpr int                                                            NumberOfStages = 2;
+  static constexpr std::array<double, NumberOfStages>                             Nodes{0.0, 0.5};
+  static constexpr std::array<double, NumberOfStages>                             Weights{0.0, 1.0};
+  static constexpr std::array<std::array<double, NumberOfStages>, NumberOfStages> Matrix{{{0.0, 0.0}, {0.5, 0.0}}};
 };
 
 template <>
 struct exahype2::dg::rk::ButcherTableau<3> final {
-  static constexpr int                                            Stages = 3;
-  static constexpr std::array<double, Stages>                     Nodes{0.0, 0.5, 1.0};
-  static constexpr std::array<double, Stages>                     Weights{1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0};
-  static constexpr std::array<std::array<double, Stages>, Stages> Matrix{
+  static constexpr int                                NumberOfStages = 3;
+  static constexpr std::array<double, NumberOfStages> Nodes{0.0, 0.5, 1.0};
+  static constexpr std::array<double, NumberOfStages> Weights{1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0};
+  static constexpr std::array<std::array<double, NumberOfStages>, NumberOfStages> Matrix{
     {{0.0, 0.0, 0.0}, {0.5, 0.0, 0.0}, {-1.0, 2.0, 0.0}}
   };
 };
 
 template <>
 struct exahype2::dg::rk::ButcherTableau<4> final {
-  static constexpr int                                            Stages = 4;
-  static constexpr std::array<double, Stages>                     Nodes{0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0};
-  static constexpr std::array<double, Stages>                     Weights{1.0 / 8.0, 3.0 / 8.0, 3.0 / 8.0, 1.0 / 8.0};
-  static constexpr std::array<std::array<double, Stages>, Stages> Matrix{
+  static constexpr int                                NumberOfStages = 4;
+  static constexpr std::array<double, NumberOfStages> Nodes{0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0};
+  static constexpr std::array<double, NumberOfStages> Weights{1.0 / 8.0, 3.0 / 8.0, 3.0 / 8.0, 1.0 / 8.0};
+  static constexpr std::array<std::array<double, NumberOfStages>, NumberOfStages> Matrix{
     {{0.0, 0.0, 0.0, 0.0}, {1.0 / 3.0, 0.0, 0.0, 0.0}, {-1.0 / 3.0, 1.0, 0.0, 0.0}, {1.0, -1.0, 1.0, 0.0}}
   };
 };
 
-/**
- * One Runge-Kutta stage of one cell of Derived. The estimates of a cell store NumberOfUnknowns
- * values per node, one block per stage.
- */
 template <typename Derived, typename ComputePrecision>
 class exahype2::dg::rk::Stage final {
 public:
   using CellLayout = exahype2::dg::PaddedLayout<Derived>;
   using Tableau    = exahype2::dg::rk::ButcherTableau<Derived::RungeKuttaOrder>;
-  using Weights    = std::array<double, Tableau::Stages>;
+  using Weights    = std::array<double, Tableau::NumberOfStages>;
 
   static constexpr bool EvaluateDiffusiveFlux = exahype2::terms::HasDiffusiveFlux<Derived, ComputePrecision>;
   static constexpr bool EvaluateFlux   = exahype2::terms::HasFlux<Derived, ComputePrecision> or EvaluateDiffusiveFlux;
@@ -89,9 +81,10 @@ public:
   static constexpr bool EvaluateNonconservativeProduct =
     exahype2::terms::HasNonconservativeProduct<Derived, ComputePrecision>;
 
-  static constexpr int UnknownsPerStage      = CellLayout::NodesPerCell * CellLayout::NumberOfUnknowns;
-  static constexpr int EstimateValuesPerCell = Tableau::Stages * UnknownsPerStage;
-  static constexpr int StateValuesPerCell    = CellLayout::NodesPerCell * CellLayout::NumberOfData;
+  static constexpr int FluxValuesPerAxis      = CellLayout::NodesPerCell * CellLayout::NumberOfUnknowns;
+  static constexpr int EstimateValuesPerStage = CellLayout::NodesPerCell * CellLayout::NumberOfUnknowns;
+  static constexpr int EstimateValuesPerCell  = Tableau::NumberOfStages * EstimateValuesPerStage;
+  static constexpr int StateValuesPerCell     = CellLayout::NodesPerCell * CellLayout::NumberOfData;
 
   template <typename StoragePrecision>
   static INLINE_METHOD GPU_CALLABLE_METHOD void open(
@@ -100,9 +93,9 @@ public:
     ComputePrecision* NOALIAS                    estimates,
     ComputePrecision* NOALIAS                    stageState,
     int                                          stage,
-    ComputePrecision* const NOALIAS              faceStates[peano4::FacesPerCell],
-    ComputePrecision* const NOALIAS              faceFluxes[peano4::FacesPerCell],
-    const ComputePrecision* NOALIAS              quadratureNodes,
+    ComputePrecision* const NOALIAS              stateHalves[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS              fluxHalves[peano4::FacesPerCell],
+    const ComputePrecision* NOALIAS              quadraturePoints,
     const ComputePrecision* NOALIAS              derivativeOperator,
     const ComputePrecision* NOALIAS              leftFaceCoefficients,
     const ComputePrecision* NOALIAS              rightFaceCoefficients,
@@ -116,7 +109,7 @@ public:
   static INLINE_METHOD GPU_CALLABLE_METHOD void addFaceIntegrals(
     ComputePrecision* NOALIAS                    estimates,
     int                                          stage,
-    const ComputePrecision* const                faceFluxes[peano4::FacesPerCell],
+    const ComputePrecision* const                fluxHalves[peano4::FacesPerCell],
     const ComputePrecision* NOALIAS              faceQuadratureWeights,
     const ComputePrecision* NOALIAS              inverseCellQuadratureWeights,
     const ComputePrecision* NOALIAS              leftFaceCoefficients,
@@ -151,7 +144,7 @@ private:
     const ComputePrecision* NOALIAS              stageState,
     ComputePrecision* NOALIAS                    nodalFluxes,
     ComputePrecision* NOALIAS                    estimate,
-    const ComputePrecision* NOALIAS              quadratureNodes,
+    const ComputePrecision* NOALIAS              quadraturePoints,
     const ComputePrecision* NOALIAS              derivativeOperator,
     const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
     const tarch::la::Vector<DIMENSIONS, double>& cellSize,
@@ -163,18 +156,13 @@ private:
   static INLINE_METHOD GPU_CALLABLE_METHOD void projectOntoFaces(
     const ComputePrecision* NOALIAS stageState,
     const ComputePrecision* NOALIAS nodalFluxes,
-    ComputePrecision* const NOALIAS faceStates[peano4::FacesPerCell],
-    ComputePrecision* const NOALIAS faceFluxes[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS stateHalves[peano4::FacesPerCell],
+    ComputePrecision* const NOALIAS fluxHalves[peano4::FacesPerCell],
     const ComputePrecision* NOALIAS leftFaceCoefficients,
     const ComputePrecision* NOALIAS rightFaceCoefficients
   );
 };
 
-/**
- * Adds the face integrals of the stage before to its estimate and opens the stage on every listed
- * cell. The flux halves that one cell writes and those that the other cells read are disjoint.
- * scratch stores one stage state per scratch chunk of the dispatch.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::rk::OpenStage final {
   using Kernel     = exahype2::dg::rk::Stage<Derived, ComputePrecision>;
@@ -192,7 +180,7 @@ struct exahype2::dg::rk::OpenStage final {
   typename StatePool::View            faceStates{};
   typename FluxPool::View             faceFluxes{};
   typename Kernel::Weights            weights{};
-  const ComputePrecision*             quadratureNodes{nullptr};
+  const ComputePrecision*             quadraturePoints{nullptr};
   const ComputePrecision*             derivativeOperator{nullptr};
   const ComputePrecision*             faceQuadratureWeights{nullptr};
   const ComputePrecision*             inverseCellQuadratureWeights{nullptr};
@@ -207,11 +195,6 @@ struct exahype2::dg::rk::OpenStage final {
   INLINE_METHOD GPU_CALLABLE_METHOD void operator()(int entry) const;
 };
 
-/**
- * Adds the face integrals of the last stage to its estimate and the weighted estimates to the
- * solution of every listed cell. Postprocesses every cell and reduces the wave-speed maxima with an
- * adaptive rule.
- */
 template <typename Derived, typename StoragePrecision, typename ComputePrecision>
 struct exahype2::dg::rk::CombineStages final {
   using Kernel     = exahype2::dg::rk::Stage<Derived, ComputePrecision>;

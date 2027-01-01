@@ -1,8 +1,5 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
-"""Checks that the CMakeLists.txt of a project with Windows paths contains forward slashes only. A
-CMake string reads a backslash as the start of an escape sequence."""
-
 import os
 import sys
 import tempfile
@@ -11,8 +8,6 @@ from exahype2.codegen.makefile import Makefile
 
 
 def count_backslashes():
-    """Returns the backslashes in the CMakeLists.txt of a project whose paths use the separator of
-    Windows."""
     separator = os.sep
     os.sep = "\\"
     try:
@@ -36,13 +31,13 @@ def count_backslashes():
 
 
 def main():
-    backslashes = count_backslashes()
-    if backslashes:
+    number_of_backslashes = count_backslashes()
+    if number_of_backslashes:
         print(
-            f"The CMakeLists.txt of a Windows project contains {backslashes} backslashes"
+            f"Found {number_of_backslashes} backslashes in the CMakeLists.txt of a Windows project. Write every path with forward slashes, because CMake reads a backslash as the start of an escape sequence"
         )
         sys.exit(1)
-    print("The CMakeLists.txt of a Windows project contains forward slashes only")
+    print("Found only forward slashes in the CMakeLists.txt of a Windows project")
 
 
 if __name__ == "__main__":

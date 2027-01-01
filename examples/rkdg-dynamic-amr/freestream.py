@@ -43,20 +43,20 @@ boundary_conditions = """
 """
 
 refinement_criterion = """
-  const tarch::la::Vector<DIMENSIONS, double> centre(5.0);
+  static constexpr tarch::la::Vector<DIMENSIONS, double> Centre(5.0);
 #if DIMENSIONS == 3
   constexpr double MaxRadius = 7.5;
 #else
   constexpr double MaxRadius = 5.0;
 #endif
 
-  const double     startRadius = parameters.maxAdmissiblePatchSize;
+  const double     startRadius = parameters.maxAdmissibleCellSize;
   constexpr double GrowthRate  = 1.5;
   constexpr double BandWidth   = 0.05;
 
   const double frontRadius = std::min(MaxRadius, startRadius + GrowthRate * t);
   const double innerRadius = std::max(0.0, frontRadius - BandWidth);
-  const double radius      = tarch::la::norm2(x - centre);
+  const double radius      = tarch::la::norm2(x - Centre);
 
   const double cellReach = 0.5 * tarch::la::norm2(h);
 

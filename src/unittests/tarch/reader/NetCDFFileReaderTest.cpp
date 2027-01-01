@@ -5,6 +5,7 @@
 #ifdef PEANO_WITH_NETCDF
 
 #include "tarch/Assertions.h"
+#include "tarch/mpi/Rank.h"
 #include "tarch/reader/NetCDFFileReader.h"
 
 #include <netcdf.h>
@@ -19,14 +20,8 @@ namespace {
     const std::string&         xKey     = "x",
     const std::string&         yKey     = "y"
   ) {
-    // The file name contains a per-run identifier. Two processes never write the same fixture.
-    static const std::string testRunIdentifier =
-      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-"
-      + std::to_string(std::random_device{}());
-    static std::atomic<int> counter = 0;
-
-    const std::filesystem::path path = tarch::testing::getWritableTestDirectory()
-      / std::filesystem::path(stem + "-" + testRunIdentifier + "-" + std::to_string(counter++) + ".nc");
+    const std::string           rank = std::to_string(tarch::mpi::Rank::getInstance().getRank());
+    const std::filesystem::path path = tarch::testing::getWritableTestDirectory() / (stem + "-rank-" + rank + ".nc");
 
     const auto check = [&](const int status, const std::string& operation) {
       VALIDATE_EQUALS(status, NC_NOERR, operation);
@@ -66,10 +61,12 @@ namespace {
   public:
     explicit RemoveFileOnReturn(const std::string& path) :
       _path(path) {}
+
     RemoveFileOnReturn(const RemoveFileOnReturn& other)            = delete;
     RemoveFileOnReturn(RemoveFileOnReturn&& other)                 = delete;
     RemoveFileOnReturn& operator=(const RemoveFileOnReturn& other) = delete;
     RemoveFileOnReturn& operator=(RemoveFileOnReturn&& other)      = delete;
+
     ~RemoveFileOnReturn() {
       std::error_code errorCode;
       std::filesystem::remove(_path, errorCode);
@@ -82,8 +79,12 @@ namespace {
 
 UNIT_TEST("The reader opens a file, reads its dimensions and variables and closes it") {
   GIVEN("A reader and a file with the coordinates x = 1, 3, 5 and y = -2, 4 and a field z of six values") {
-    const std::string path =
-      writeTempNetCDFFile("peano-netcdf-reader", {1.0, 3.0, 5.0}, {-2.0, 4.0}, {10.0, 11.0, 12.0, 20.0, 21.0, 22.0});
+    const std::string path = writeTempNetCDFFile(
+      "NetCDFFileReaderTestField",
+      {1.0, 3.0, 5.0},
+      {-2.0, 4.0},
+      {10.0, 11.0, 12.0, 20.0, 21.0, 22.0}
+    );
     const RemoveFileOnReturn        removal(path);
     tarch::reader::NetCDFFileReader reader;
 
@@ -133,7 +134,8 @@ UNIT_TEST("The reader opens a file, reads its dimensions and variables and close
 UNIT_TEST("The reader fails to open a file that does not exist") {
   GIVEN("A reader and the path of a file that does not exist") {
     tarch::reader::NetCDFFileReader reader;
-    const std::string               missingPath = "/tmp/this-netcdf-fixture-should-not-exist.nc";
+    const std::string               missingPath =
+      (tarch::testing::getWritableTestDirectory() / "NetCDFFileReaderTestMissing.nc").string();
 
     WHEN("The reader opens the file") {
       const int fileId = reader.open(missingPath);

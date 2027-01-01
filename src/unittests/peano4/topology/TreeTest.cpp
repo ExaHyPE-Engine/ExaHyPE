@@ -19,7 +19,7 @@ namespace {
   constexpr int CellsPerAxis = peano4::power(SubdivisionFactor, Depth);
 
   /**
-   * The refinement-plan tests request the cell at this lattice position away from the boundary.
+   * Picks the centre cell, so the requests of the refinement plan tests stay away from the boundary.
    */
   constexpr int RequestedCell = CellsPerAxis / 2;
 
@@ -31,10 +31,6 @@ namespace {
     return key;
   }
 
-  /**
-   * Flags every vertex of the children of the cell with coordinate parentCell on every axis. All
-   * these children refine. The partition descends through the cell.
-   */
   void flagVerticesOfCellChildren(std::vector<tarch::la::Vector<DIMENSIONS, int>>& flags, const int parentCell) {
     constexpr int VerticesPerAxis  = SubdivisionFactor + 1;
     const int     firstCoordinate  = SubdivisionFactor * parentCell;
@@ -53,11 +49,8 @@ namespace {
     }
   }
 
-  /**
-   * Returns a plan that refines all children of one cell on each of three levels below the base depth.
-   */
   peano4::topology::Tree::RefinementPlan getThreeLevelPlan() {
-    // The flags of each level cover the children of a cell that the flags of the coarser level refine.
+    // Picks each cell among the children that the coarser level refines, so the plan refines three nested levels.
     constexpr int MiddleCell  = SubdivisionFactor - 1;
     constexpr int DeepestCell = SubdivisionFactor * MiddleCell + 1;
 
@@ -68,10 +61,6 @@ namespace {
     return deepPlan;
   }
 
-  /**
-   * Returns the number of vertices that a refine request from the cell at the position flags on the
-   * base depth of a regular grid with the periodic boundaries.
-   */
   std::size_t getNumberOfFlaggedVerticesOfRequestAt(
     const std::bitset<DIMENSIONS>& periodicBoundaries,
     const int                      firstCellPosition
@@ -86,8 +75,8 @@ namespace {
 
     peano4::RefinementRequest refineRequest;
     refineRequest.setRefinementControl(peano4::RefinementRequest::RefinementControl::Refine);
-    refineRequest.level        = Depth;
-    refineRequest.latticeIndex = tarch::la::Vector<DIMENSIONS, int>(firstCellPosition);
+    refineRequest.level   = Depth;
+    refineRequest.lattice = tarch::la::Vector<DIMENSIONS, int>(firstCellPosition);
 
     peano4::topology::Tree::RefinementPlan plan;
     tree.updateRefinementPlan({refineRequest}, plan);
@@ -104,10 +93,6 @@ namespace {
     }
   }
 
-  /**
-   * Checks that every cell, vertex and face lookup below the spawn level of a partitioned tree returns
-   * the index the cells point to and that distinct lattice positions return distinct indices.
-   */
   void validateTheLookupsOfAPartitionedTree(
     const peano4::topology::Tree&  tree,
     const std::bitset<DIMENSIONS>& periodicBoundaries,
@@ -128,13 +113,13 @@ namespace {
       }
       numberOfBlockLevelCells++;
       const int cellsPerAxisOnLevel = tree.getCellsPerAxisOfLevel(cell.level);
-      VALIDATE_EQUALS(tree.getCellAt(cell.level, cell.latticeIndex), cellIndex, periodic, rank, cell.level);
+      VALIDATE_EQUALS(tree.getCellAt(cell.level, cell.lattice), cellIndex, periodic, rank, cell.level);
       VALIDATE_EQUALS(tree.getCell(cell.parent).level, cell.level - 1, periodic, rank);
       VALIDATE(tree.isRefined(cellIndex) or cell.level == partitionedDepth, periodic, rank, cellIndex);
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         VALIDATE_EQUALS(
-          tree.getCell(cell.parent).latticeIndex(axis),
-          cell.latticeIndex(axis) / SubdivisionFactor,
+          tree.getCell(cell.parent).lattice(axis),
+          cell.lattice(axis) / SubdivisionFactor,
           periodic,
           rank,
           axis
@@ -153,7 +138,7 @@ namespace {
       }
       for (int vertexNumber = 0; vertexNumber < peano4::VerticesPerCell; vertexNumber++) {
         const auto vertexIndex   = cell.vertexIndices[vertexNumber];
-        auto       cornerLattice = cell.latticeIndex;
+        auto       cornerLattice = cell.lattice;
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           cornerLattice(axis) += (vertexNumber >> axis) & 1;
           if (periodicBoundaries[axis] and cornerLattice(axis) == cellsPerAxisOnLevel) {
@@ -164,7 +149,8 @@ namespace {
         VALIDATE_EQUALS(tree.getVertexAt(cell.level, cornerLattice), vertexIndex, periodic, rank, vertexNumber);
         VALIDATE_EQUALS(tree.getVertex(vertexIndex).level, cell.level, periodic, rank);
 #if PEANO_DEBUG
-        // A periodic boundary vertex has the position of the lower boundary in every block.
+        // Compares with the wrapped corner, because a periodic boundary vertex has the position of the lower boundary
+        // in every block.
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           VALIDATE_NUMERICAL_EQUALS(
             tree.getVertex(vertexIndex).getX(axis),
@@ -181,7 +167,7 @@ namespace {
       for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
         const auto faceIndex   = cell.faceIndices[faceNumber];
         const int  normal      = faceNumber % DIMENSIONS;
-        auto       faceLattice = cell.latticeIndex;
+        auto       faceLattice = cell.lattice;
         if (faceNumber >= DIMENSIONS) {
           faceLattice(normal) += 1;
         }
@@ -207,25 +193,25 @@ UNIT_TEST("A regular grid build creates the cells and the vertices of every leve
       tarch::la::Vector<DIMENSIONS, double>(1.0)
     );
 
-    std::size_t expectedCells    = 0;
-    std::size_t expectedVertices = 0;
+    std::size_t expectedNumberOfCells    = 0;
+    std::size_t expectedNumberOfVertices = 0;
     for (int level = 0; level <= Depth; level++) {
-      std::size_t cellsOnLevel    = 1;
-      std::size_t verticesOnLevel = 1;
+      std::size_t numberOfCellsOnLevel    = 1;
+      std::size_t numberOfVerticesOnLevel = 1;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        cellsOnLevel *= peano4::topology::getCellsPerAxis(level);
-        verticesOnLevel *= peano4::topology::getCellsPerAxis(level) + 1;
+        numberOfCellsOnLevel *= peano4::topology::getCellsPerAxis(level);
+        numberOfVerticesOnLevel *= peano4::topology::getCellsPerAxis(level) + 1;
       }
-      expectedCells += cellsOnLevel;
-      expectedVertices += verticesOnLevel;
+      expectedNumberOfCells += numberOfCellsOnLevel;
+      expectedNumberOfVertices += numberOfVerticesOnLevel;
     }
 
     WHEN("The tree builds the regular grid of the depth") {
       tree.buildRegularGrid(Depth);
 
       THEN("The tree counts these cells and vertices and reports the depth") {
-        VALIDATE_EQUALS(tree.getNumberOfCells(), expectedCells);
-        VALIDATE_EQUALS(tree.getNumberOfVertices(), expectedVertices);
+        VALIDATE_EQUALS(tree.getNumberOfCells(), expectedNumberOfCells);
+        VALIDATE_EQUALS(tree.getNumberOfVertices(), expectedNumberOfVertices);
         VALIDATE_EQUALS(tree.getDepth(), Depth);
       }
     }
@@ -264,8 +250,8 @@ UNIT_TEST("Every cell links its parent and its children and deep sparse faces ke
             int positionRemainder = childPosition;
             for (int axis = 0; axis < DIMENSIONS; axis++) {
               VALIDATE_EQUALS(
-                child.latticeIndex(axis),
-                SubdivisionFactor * cell.latticeIndex(axis) + positionRemainder % SubdivisionFactor
+                child.lattice(axis),
+                SubdivisionFactor * cell.lattice(axis) + positionRemainder % SubdivisionFactor
               );
               positionRemainder /= SubdivisionFactor;
             }
@@ -276,8 +262,8 @@ UNIT_TEST("Every cell links its parent and its children and deep sparse faces ke
   }
 
   GIVEN("A tree and a plan that refines one cell on each of the first 12 levels") {
-    // One sparse map per normal keeps every lattice bit at depths where a face key with the normal would
-    // need more than 64 bits in 3D.
+    // Refines down to level 12, because one sparse map per normal keeps every lattice bit at depths where a face key
+    // with the normal would need more than 64 bits in 3D.
     constexpr int                          DeepestSparseLevel = 12;
     peano4::topology::Tree::RefinementPlan deepRefinementPlan(DeepestSparseLevel);
     for (int level = 0; level < DeepestSparseLevel; level++) {
@@ -311,7 +297,7 @@ UNIT_TEST("Every cell links its parent and its children and deep sparse faces ke
   }
 }
 
-UNIT_TEST("getCellAt() returns the index of every dense cell on every level, also with a periodic axis") {
+UNIT_TEST("The cell lookup returns the index of every dense cell on every level, also with a periodic axis") {
   GIVEN("A tree, a tree with a periodic first axis and the depth four") {
     constexpr int LookupDepth = 4;
 
@@ -337,12 +323,7 @@ UNIT_TEST("getCellAt() returns the index of every dense cell on every level, als
         for (const peano4::topology::Tree* const builtTree : {&tree, &periodicTree}) {
           for (int cellIndex = 0; cellIndex < static_cast<int>(builtTree->getNumberOfCells()); cellIndex++) {
             const auto& cell = builtTree->getCell(cellIndex);
-            VALIDATE_EQUALS(
-              builtTree->getCellAt(cell.level, cell.latticeIndex),
-              cellIndex,
-              cell.level,
-              cell.latticeIndex
-            );
+            VALIDATE_EQUALS(builtTree->getCellAt(cell.level, cell.lattice), cellIndex, cell.level, cell.lattice);
           }
         }
       }
@@ -419,8 +400,8 @@ UNIT_TEST("A refine request flags every unrefined corner of the block of three c
 
     peano4::RefinementRequest refineRequest;
     refineRequest.setRefinementControl(peano4::RefinementRequest::RefinementControl::Refine);
-    refineRequest.level        = Depth;
-    refineRequest.latticeIndex = tarch::la::Vector<DIMENSIONS, int>(RequestedCell);
+    refineRequest.level   = Depth;
+    refineRequest.lattice = tarch::la::Vector<DIMENSIONS, int>(RequestedCell);
 
     WHEN("The tree updates the plan with the request and the plan covers one full cell of every neighbour") {
       const bool changed = tree.updateRefinementPlan({refineRequest}, plan);
@@ -454,14 +435,14 @@ UNIT_TEST("A request from a fine cell also flags the coarse vertices beside the 
     plan[0].emplace_back(RequestedCell);
     tree.buildRegularGrid(Depth, 0, 1, plan);
 
-    // The band of the fine cell covers the coarse cell below the requested one
-    // and its lower neighbour per axis.
+    // Picks the coarse cell below the requested one and its lower neighbour per axis, because the band of the fine
+    // cell covers both.
     constexpr int             CoarseCell = RequestedCell - 1;
     constexpr int             CoarseRing = RequestedCell - 2;
     peano4::RefinementRequest refineRequest;
     refineRequest.setRefinementControl(peano4::RefinementRequest::RefinementControl::Refine);
-    refineRequest.level        = Depth + 1;
-    refineRequest.latticeIndex = tarch::la::Vector<DIMENSIONS, int>(SubdivisionFactor * CoarseCell);
+    refineRequest.level   = Depth + 1;
+    refineRequest.lattice = tarch::la::Vector<DIMENSIONS, int>(SubdivisionFactor * CoarseCell);
 
     WHEN("The tree updates the plan with the request") {
       const bool changed = tree.updateRefinementPlan({refineRequest}, plan);
@@ -490,16 +471,16 @@ UNIT_TEST("A refine request next to the periodic boundary flags as many vertices
     periodicBoundaries.set();
 
     WHEN("Requests from the lattice centre and from the first and the last cell update a plan each") {
-      const auto interiorFlags =
+      const auto numberOfVerticesOfCentre =
         getNumberOfFlaggedVerticesOfRequestAt(periodicBoundaries, peano4::topology::getCellsPerAxis(Depth) / 2);
-      const auto firstCellFlags = getNumberOfFlaggedVerticesOfRequestAt(periodicBoundaries, 0);
-      const auto lastCellFlags =
+      const auto numberOfVerticesOfFirstCell = getNumberOfFlaggedVerticesOfRequestAt(periodicBoundaries, 0);
+      const auto numberOfVerticesOfLastCell =
         getNumberOfFlaggedVerticesOfRequestAt(periodicBoundaries, peano4::topology::getCellsPerAxis(Depth) - 1);
 
       THEN("The request from the centre flags vertices and the requests next to the boundary flag as many") {
-        VALIDATE(interiorFlags > 0);
-        VALIDATE_EQUALS(firstCellFlags, interiorFlags);
-        VALIDATE_EQUALS(lastCellFlags, interiorFlags);
+        VALIDATE(numberOfVerticesOfCentre > 0);
+        VALIDATE_EQUALS(numberOfVerticesOfFirstCell, numberOfVerticesOfCentre);
+        VALIDATE_EQUALS(numberOfVerticesOfLastCell, numberOfVerticesOfCentre);
       }
     }
   }
@@ -516,14 +497,14 @@ UNIT_TEST("Erase requests around a flagged vertex remove its flag unless a fine 
     plan[0].emplace_back(RequestedCell);
     tree.buildRegularGrid(Depth, 0, 1, plan);
 
-    // Each request selects a base-depth cell. A caller promotes an erase request to the parent cell.
+    // Requests the erases on the base depth, because a caller promotes an erase request to the parent cell.
     std::vector<peano4::RefinementRequest> eraseRequests;
     for (int adjacencyEntry = 0; adjacencyEntry < peano4::CellsPerVertex; adjacencyEntry++) {
       peano4::RefinementRequest eraseRequest;
       eraseRequest.setRefinementControl(peano4::RefinementRequest::RefinementControl::Erase);
       eraseRequest.level = Depth;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        eraseRequest.latticeIndex(axis) = RequestedCell - 1 + ((adjacencyEntry >> axis) & 1);
+        eraseRequest.lattice(axis) = RequestedCell - 1 + ((adjacencyEntry >> axis) & 1);
       }
       eraseRequests.push_back(eraseRequest);
     }
@@ -554,15 +535,15 @@ UNIT_TEST("Erase requests around a flagged vertex remove its flag unless a fine 
     periodicPlan[1].push_back(fineVertexAcrossWrap);
     periodicTree.buildRegularGrid(Depth, 0, 1, periodicPlan);
 
-    // The erase requests cover both cells around the coarse flag. One of them lies across the periodic
-    // boundary.
+    // Erases the first and the last cell along the first axis, because both touch the coarse flag across the
+    // periodic boundary.
     std::vector<peano4::RefinementRequest> periodicEraseRequests;
     for (const int firstAxisPosition : {0, peano4::topology::getCellsPerAxis(Depth) - 1}) {
       peano4::RefinementRequest eraseRequest;
       eraseRequest.setRefinementControl(peano4::RefinementRequest::RefinementControl::Erase);
-      eraseRequest.level           = Depth;
-      eraseRequest.latticeIndex    = tarch::la::Vector<DIMENSIONS, int>(0);
-      eraseRequest.latticeIndex(0) = firstAxisPosition;
+      eraseRequest.level      = Depth;
+      eraseRequest.lattice    = tarch::la::Vector<DIMENSIONS, int>(0);
+      eraseRequest.lattice(0) = firstAxisPosition;
       periodicEraseRequests.push_back(eraseRequest);
     }
 
@@ -581,14 +562,14 @@ UNIT_TEST("Erase requests around a flagged vertex remove its flag unless a fine 
 
 UNIT_TEST("A round changes only the levels its requests touch and keeps every level sorted without duplicates") {
   GIVEN("A tree whose plan flags a coarse vertex and a fine vertex where the children of the refined cells meet") {
-    // The lattice has room for the coarse flag, the band of the refine request and an unrefined cell
-    // between them. The depth therefore depends on the subdivision factor.
+    // Picks one level more for a subdivision factor below 3, so the lattice has room for the coarse flag, the band
+    // of the refine request and an unrefined cell between them.
     constexpr int RoundDepth          = SubdivisionFactor >= 3 ? Depth : Depth + 1;
     constexpr int RoundCellsPerAxis   = peano4::power(SubdivisionFactor, RoundDepth);
     constexpr int CoarseFlag          = RoundCellsPerAxis / 2;
     constexpr int FineFlag            = SubdivisionFactor * CoarseFlag;
     constexpr int RequestedCellOfBand = RoundCellsPerAxis - 2;
-    constexpr int BandVerticesPerAxis = peano4::NeighbourhoodWidth + 1;
+    constexpr int BandVerticesPerAxis = peano4::CellsPerAxisOfNeighbourhood + 1;
 
     peano4::topology::Tree tree(
       LocalRank,
@@ -604,9 +585,9 @@ UNIT_TEST("A round changes only the levels its requests touch and keeps every le
     WHEN("The tree updates the plan with a base-depth refine request whose band lies away from the coarse flag") {
       peano4::RefinementRequest refineRequest;
       refineRequest.setRefinementControl(peano4::RefinementRequest::RefinementControl::Refine);
-      refineRequest.level        = RoundDepth;
-      refineRequest.latticeIndex = tarch::la::Vector<DIMENSIONS, int>(RequestedCellOfBand);
-      const bool changed         = tree.updateRefinementPlan({refineRequest}, plan);
+      refineRequest.level   = RoundDepth;
+      refineRequest.lattice = tarch::la::Vector<DIMENSIONS, int>(RequestedCellOfBand);
+      const bool changed    = tree.updateRefinementPlan({refineRequest}, plan);
 
       THEN("The base level gains the band corners, the fine level stays as it stands and every level stays sorted") {
         VALIDATE(changed);
@@ -629,7 +610,7 @@ UNIT_TEST("A round changes only the levels its requests touch and keeps every le
           eraseRequest.setRefinementControl(peano4::RefinementRequest::RefinementControl::Erase);
           eraseRequest.level = RoundDepth + 1;
           for (int axis = 0; axis < DIMENSIONS; axis++) {
-            eraseRequest.latticeIndex(axis) = FineFlag - 1 + ((adjacencyEntry >> axis) & 1);
+            eraseRequest.lattice(axis) = FineFlag - 1 + ((adjacencyEntry >> axis) & 1);
           }
           eraseRequests.push_back(eraseRequest);
         }
@@ -648,11 +629,11 @@ UNIT_TEST("A round changes only the levels its requests touch and keeps every le
 
 UNIT_TEST("An erase block whose cells keep flagged rim corners keeps the plan and a whole block coarsens its centre") {
   GIVEN("A tree whose plan flags a vertex block one neighbourhood wide and erases of a partial and a whole block") {
-    // The flagged block, the cells it refines and one unrefined ring around them fit into the lattice.
-    // The depth therefore depends on the subdivision factor.
+    // Picks one level more for a subdivision factor below 3, so the flagged block, the cells it refines and one
+    // unrefined ring around them fit into the lattice.
     constexpr int  EraseDepth             = SubdivisionFactor >= 3 ? Depth : Depth + 1;
     constexpr int  EraseCellsPerAxis      = peano4::power(SubdivisionFactor, EraseDepth);
-    constexpr int  FlaggedVerticesPerAxis = peano4::NeighbourhoodWidth + 1;
+    constexpr int  FlaggedVerticesPerAxis = peano4::CellsPerAxisOfNeighbourhood + 1;
     constexpr int  FirstFlaggedCoordinate = EraseCellsPerAxis / 2 - 1;
     constexpr int  CentreCellOfBlock      = FirstFlaggedCoordinate + 1;
     constexpr auto NumberOfFlaggedVertices =
@@ -687,7 +668,7 @@ UNIT_TEST("An erase block whose cells keep flagged rim corners keeps the plan an
         eraseRequest.level   = EraseDepth;
         auto remainingNumber = cellNumber;
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          eraseRequest.latticeIndex(axis) = FirstFlaggedCoordinate + remainingNumber % blockCellsPerAxis(axis);
+          eraseRequest.lattice(axis) = FirstFlaggedCoordinate + remainingNumber % blockCellsPerAxis(axis);
           remainingNumber /= blockCellsPerAxis(axis);
         }
         eraseRequests.push_back(eraseRequest);
@@ -695,12 +676,11 @@ UNIT_TEST("An erase block whose cells keep flagged rim corners keeps the plan an
       return eraseRequests;
     };
 
-    // The partial block spans one neighbourhood along the first axis and one cell less along the other
-    // axes. The vertices between its cells are candidates. Every cell around them keeps a flagged
-    // corner on the rim.
-    tarch::la::Vector<DIMENSIONS, int> partialBlock(peano4::NeighbourhoodWidth - 1);
-    partialBlock(0) = peano4::NeighbourhoodWidth;
-    const tarch::la::Vector<DIMENSIONS, int> wholeBlock(peano4::NeighbourhoodWidth);
+    // Shortens the partial block by one cell along every axis but the first, so every cell around the vertices
+    // between its cells keeps a flagged corner on the rim.
+    tarch::la::Vector<DIMENSIONS, int> partialBlock(peano4::CellsPerAxisOfNeighbourhood - 1);
+    partialBlock(0) = peano4::CellsPerAxisOfNeighbourhood;
+    const tarch::la::Vector<DIMENSIONS, int> wholeBlock(peano4::CellsPerAxisOfNeighbourhood);
 
     WHEN("The tree updates the plan with the erases of the partial block") {
       const bool changedByThePartialBlock = tree.updateRefinementPlan(getEraseRequestsForBlock(partialBlock), plan);
@@ -735,7 +715,8 @@ UNIT_TEST("An erase block whose cells keep flagged rim corners keeps the plan an
 
 UNIT_TEST("A fine vertex between two refined cells persists and a fine vertex towards an unrefined cell hangs") {
   GIVEN("A tree whose plan refines two neighbouring cells, a fine vertex between them, one towards an unrefined cell") {
-    // The two cells, their flags and the unrefined cell beside them lie away from the boundary.
+    // Starts one cell below the centre, so the two cells, their flags and the unrefined cell beside them stay away
+    // from the boundary.
     constexpr int FirstCell = CellsPerAxis / 2 - 1;
     constexpr int FineLevel = Depth + 1;
 
@@ -744,8 +725,8 @@ UNIT_TEST("A fine vertex between two refined cells persists and a fine vertex to
       tarch::la::Vector<DIMENSIONS, double>(0.0),
       tarch::la::Vector<DIMENSIONS, double>(1.0)
     );
-    // The first cell refines through its lower corner and its neighbour along the first axis through
-    // its upper corner. The corners between them stay unflagged.
+    // Flags the lower corner of the first cell and the upper corner of its neighbour along the first axis, so the
+    // corners between the two cells stay unflagged.
     peano4::topology::Tree::RefinementPlan plan(1);
     plan[0].emplace_back(FirstCell);
     auto farCorner = tarch::la::Vector<DIMENSIONS, int>(FirstCell);
@@ -754,7 +735,7 @@ UNIT_TEST("A fine vertex between two refined cells persists and a fine vertex to
 
     auto sideBetweenCellsVertex = tarch::la::Vector<DIMENSIONS, int>(SubdivisionFactor * FirstCell + 1);
     sideBetweenCellsVertex(0)   = SubdivisionFactor * (FirstCell + 1);
-    // outerSideVertex lies on the side of the first cell towards the unrefined cell along the second axis.
+
     auto outerSideVertex = tarch::la::Vector<DIMENSIONS, int>(SubdivisionFactor * FirstCell + 1);
     outerSideVertex(1)   = SubdivisionFactor * (FirstCell + 1);
 
@@ -806,24 +787,24 @@ UNIT_TEST("The ownership plan is the same on every tree, nests the rank ranges o
       THEN("Both trees derive the same plan and loads and the loads of all ranks together cover the leaves") {
         VALIDATE(ownershipPlan == replicaOwnershipPlan);
 
-        // The leaves of the plan are the regular grid plus the children of the cells around the flagged
-        // vertex. These children replace their parent cells.
-        std::int64_t expectedLeaves = 1;
+        // Adds the children less their parent for every cell around the flagged vertex, because the children replace
+        // their parent.
+        std::int64_t expectedNumberOfLeaves = 1;
         for (int level = 0; level < Depth; level++) {
-          expectedLeaves *= ChildrenPerCell;
+          expectedNumberOfLeaves *= ChildrenPerCell;
         }
-        expectedLeaves += static_cast<std::int64_t>(peano4::CellsPerVertex) * (ChildrenPerCell - 1);
+        expectedNumberOfLeaves += static_cast<std::int64_t>(peano4::CellsPerVertex) * (ChildrenPerCell - 1);
         VALIDATE_EQUALS(static_cast<int>(loads.size()), NumberOfRanks);
         std::int64_t totalLoad = 0;
         for (const auto load : loads) {
           VALIDATE(load > 0);
           totalLoad += load;
         }
-        VALIDATE_EQUALS(totalLoad, expectedLeaves);
+        VALIDATE_EQUALS(totalLoad, expectedNumberOfLeaves);
         VALIDATE(loads == replicaLoads);
       }
 
-      THEN("Every topology node stores a rank range inside the rank count and a node with children covers theirs") {
+      THEN("Every topology node stores a range of the four ranks and a node with children covers their ranges") {
         VALIDATE(static_cast<int>(ownershipPlan.size()) > OwnershipPlanHeaderSize);
         VALIDATE_EQUALS(ownershipPlan[0], peano4::topology::Tree::OwnershipPlanMarker);
         const auto numberOfTopologyNodes = ownershipPlan[1];
@@ -842,8 +823,8 @@ UNIT_TEST("The ownership plan is the same on every tree, nests the rank ranges o
             VALIDATE_EQUALS(firstOwner, lastOwner);
             continue;
           }
-          // A node has children only where a rank boundary crosses it. Its range then spans several ranks
-          // and covers the ranges of its children.
+          // Expects a node with children to span several ranks and to cover their ranges, because a node has
+          // children where a rank boundary crosses it.
           VALIDATE(firstOwner < lastOwner);
           VALIDATE(childrenBlock > nodeIndex and childrenBlock + ChildrenPerCell <= numberOfTopologyNodes);
           for (int childPosition = 0; childPosition < ChildrenPerCell; childPosition++) {
@@ -856,10 +837,9 @@ UNIT_TEST("The ownership plan is the same on every tree, nests the rank ranges o
       AND_WHEN("The tree builds the grid of the plan with the ownership plan") {
         tree.buildRegularGrid(Depth, SpawnLevel, NumberOfRanks, refinementPlan, &ownershipPlan);
 
-        THEN("The subtree of every cell touches the owners of its leaves and its lattice position returns its owner") {
-          // The tree materialises a subset of the leaves of the domain. A parent precedes its children in
-          // the cell array. One backward pass therefore collects for every cell the owners of its
-          // materialised leaves.
+        THEN("Every subtree touches the owners of its leaves and the owner lookup of every cell returns its owner") {
+          // Walks the cell array backwards, so one pass collects the owners of the materialised leaves below every
+          // cell, because a parent precedes its children.
           std::vector<std::bitset<NumberOfRanks>> ranksBelowCell(tree.getNumberOfCells());
           for (int cellIndex = static_cast<int>(tree.getNumberOfCells()) - 1; cellIndex >= 0; cellIndex--) {
             if (tree.isRefined(cellIndex)) {
@@ -872,20 +852,18 @@ UNIT_TEST("The ownership plan is the same on every tree, nests the rank ranges o
             VALIDATE(owner >= 0 and owner < NumberOfRanks);
             ranksBelowCell[cellIndex].set(owner);
           }
-          // The tree's own leaves always materialise.
+          // Expects the local rank below the root, because the leaves of the own tree always materialise.
           VALIDATE(ranksBelowCell[peano4::topology::Tree::RootCell].test(LocalRank));
 
           for (int cellIndex = 0; cellIndex < static_cast<int>(tree.getNumberOfCells()); cellIndex++) {
             const auto& cell  = tree.getCell(cellIndex);
             const auto& ranks = ranksBelowCell[cellIndex];
-            // The owner of every materialised leaf lies in the owner interval of each ancestor. The owner
-            // of a cell is the first rank of its interval.
             for (int rank = 0; rank < NumberOfRanks; rank++) {
               if (ranks.test(rank)) {
                 VALIDATE(tree.subtreeTouchesRank(cellIndex, rank));
               }
             }
-            VALIDATE_EQUALS(tree.getOwnerOfCellAt(cell.level, cell.latticeIndex), cell.ownerRank);
+            VALIDATE_EQUALS(tree.getOwnerOfCellAt(cell.level, cell.lattice), cell.ownerRank);
           }
         }
       }
@@ -895,11 +873,11 @@ UNIT_TEST("The ownership plan is the same on every tree, nests the rank ranges o
 
 UNIT_TEST("The balanced partition of a regular grid never splits the children of one parent across ranks") {
   GIVEN("A tree, an empty plan, two and four ranks and a base depth with the leaf parents below the spawn level") {
-    // The spawn level grows with the rank count and shrinks with the children per cell. This depth puts
-    // the parents of the leaves below the spawn level.
+    // Picks one level more for a subdivision factor below 3, so the parents of the leaves lie below the spawn level,
+    // because the spawn level grows with the number of ranks and shrinks with the children per cell.
     constexpr int DeepDepth = SubdivisionFactor >= 3 ? 3 : 4;
 
-    const std::vector<int>                       rankCounts{2, 4};
+    const std::vector<int>                       numbersOfRanks{2, 4};
     const peano4::topology::Tree::RefinementPlan emptyPlan;
     const peano4::topology::Tree                 tree(
       LocalRank,
@@ -907,33 +885,31 @@ UNIT_TEST("The balanced partition of a regular grid never splits the children of
       tarch::la::Vector<DIMENSIONS, double>(1.0)
     );
 
-    WHEN("The tree derives the spawn level, the ownership plan and the rank loads for every rank count") {
-      std::vector<int>                       spawnLevelOfRankCount;
-      std::vector<bool>                      splitsParentOfLeafOfRankCount;
-      std::vector<std::vector<std::int64_t>> loadsOfRankCount;
-      for (const int numberOfRanks : rankCounts) {
+    WHEN("The tree derives the spawn level, the ownership plan and the rank loads for every number of ranks") {
+      std::vector<int>                       spawnLevels;
+      std::vector<bool>                      planSplitsParentOfLeaf;
+      std::vector<std::vector<std::int64_t>> loadsOfRanks;
+      for (const int numberOfRanks : numbersOfRanks) {
         const int  spawnLevel    = peano4::topology::Tree::deriveSpawnLevel(DeepDepth, numberOfRanks);
         const auto ownershipPlan = tree.deriveBalancedBlockOwners(DeepDepth, numberOfRanks, emptyPlan);
-        spawnLevelOfRankCount.push_back(spawnLevel);
-        splitsParentOfLeafOfRankCount.push_back(
+        spawnLevels.push_back(spawnLevel);
+        planSplitsParentOfLeaf.push_back(
           tree.ownershipPlanSplitsParentOfLeaf(DeepDepth, spawnLevel, emptyPlan, ownershipPlan)
         );
-        loadsOfRankCount.push_back(tree.deriveRankLoads(DeepDepth, numberOfRanks, emptyPlan, ownershipPlan));
+        loadsOfRanks.push_back(tree.deriveRankLoads(DeepDepth, numberOfRanks, emptyPlan, ownershipPlan));
       }
 
       THEN("The spawn level lies at least two levels above the base depth and every parent of a leaf stays whole") {
-        for (std::size_t rankCount = 0; rankCount < rankCounts.size(); rankCount++) {
-          const int numberOfRanks = rankCounts[rankCount];
-          const int spawnLevel    = spawnLevelOfRankCount[rankCount];
-          VALIDATE(spawnLevel <= DeepDepth - 2, numberOfRanks, spawnLevel);
-          VALIDATE(not splitsParentOfLeafOfRankCount[rankCount]);
+        for (std::size_t entry = 0; entry < numbersOfRanks.size(); entry++) {
+          VALIDATE(spawnLevels[entry] <= DeepDepth - 2, numbersOfRanks[entry], spawnLevels[entry]);
+          VALIDATE(not planSplitsParentOfLeaf[entry], numbersOfRanks[entry]);
         }
       }
 
       THEN("Every rank load is a multiple of the children per cell") {
-        for (std::size_t rankCount = 0; rankCount < rankCounts.size(); rankCount++) {
-          for (const auto load : loadsOfRankCount[rankCount]) {
-            VALIDATE_EQUALS(load % ChildrenPerCell, 0, rankCounts[rankCount]);
+        for (std::size_t entry = 0; entry < numbersOfRanks.size(); entry++) {
+          for (const auto load : loadsOfRanks[entry]) {
+            VALIDATE_EQUALS(load % ChildrenPerCell, 0, numbersOfRanks[entry]);
           }
         }
       }
@@ -956,33 +932,33 @@ UNIT_TEST("An ownership plan of a deeper plan counts a cell the shallower plan k
       const auto loads             = tree.deriveRankLoads(Depth, ManyRanks, shallowPlan, deepOwnershipPlan);
 
       THEN("The ownership plan splits the cells down to the base depth and two below and the loads cover the leaves") {
-        // Every cell up to the base depth splits. Below it the two cells split whose children are all
-        // refined.
-        int expectedTopologyNodes = 2 * ChildrenPerCell;
-        int nodesOnLevel          = 1;
+        // Counts every cell down to the base depth and the children of two cells below it, because the plan also
+        // splits the two cells whose children are all refined.
+        int expectedNumberOfTopologyNodes = 2 * ChildrenPerCell;
+        int numberOfNodesOnLevel          = 1;
         for (int level = 0; level <= Depth; level++) {
-          expectedTopologyNodes += nodesOnLevel;
-          nodesOnLevel *= ChildrenPerCell;
+          expectedNumberOfTopologyNodes += numberOfNodesOnLevel;
+          numberOfNodesOnLevel *= ChildrenPerCell;
         }
-        VALIDATE_EQUALS(deepOwnershipPlan[1], expectedTopologyNodes);
+        VALIDATE_EQUALS(deepOwnershipPlan[1], expectedNumberOfTopologyNodes);
 
-        // The flags of the shallow plan cover the corners of the children of one cell. They refine the
-        // subdivision factor plus one cells per axis.
-        std::int64_t shallowLeaves       = 1;
-        std::int64_t refinedShallowCells = 1;
+        // Counts the subdivision factor plus one refined cells per axis, because the flags of the shallow plan cover
+        // the corners of the children of one cell.
+        std::int64_t numberOfShallowLeaves       = 1;
+        std::int64_t numberOfRefinedShallowCells = 1;
         for (int level = 0; level < Depth; level++) {
-          shallowLeaves *= ChildrenPerCell;
+          numberOfShallowLeaves *= ChildrenPerCell;
         }
         for (int axis = 0; axis < DIMENSIONS; axis++) {
-          refinedShallowCells *= SubdivisionFactor + 1;
+          numberOfRefinedShallowCells *= SubdivisionFactor + 1;
         }
-        shallowLeaves += refinedShallowCells * (ChildrenPerCell - 1);
+        numberOfShallowLeaves += numberOfRefinedShallowCells * (ChildrenPerCell - 1);
         std::int64_t totalLoad = 0;
         for (const auto load : loads) {
           VALIDATE(load >= 0);
           totalLoad += load;
         }
-        VALIDATE_EQUALS(totalLoad, shallowLeaves);
+        VALIDATE_EQUALS(totalLoad, numberOfShallowLeaves);
       }
     }
   }
@@ -1032,27 +1008,26 @@ UNIT_TEST("A rank without a block in the ownership plan materialises only the le
       tarch::la::Vector<DIMENSIONS, double>(1.0)
     );
 
-    // Every rank stores the levels up to the spawn level densely. A rank without a block stores only
-    // these levels.
-    std::size_t cellsToTheSpawnLevel = 0;
+    // Counts the dense levels down to the spawn level, because a rank without a block stores these levels alone.
+    std::size_t numberOfCellsToTheSpawnLevel = 0;
     for (int level = 0; level <= SpawnLevel; level++) {
-      std::size_t cellsOnLevel = 1;
+      std::size_t numberOfCellsOnLevel = 1;
       for (int axis = 0; axis < DIMENSIONS; axis++) {
-        cellsOnLevel *= peano4::topology::getCellsPerAxis(level);
+        numberOfCellsOnLevel *= peano4::topology::getCellsPerAxis(level);
       }
-      cellsToTheSpawnLevel += cellsOnLevel;
+      numberOfCellsToTheSpawnLevel += numberOfCellsOnLevel;
     }
 
     WHEN("The ranks receive their blocks and the owning rank and the first rank above the highest owner build trees") {
       const auto ownershipPlan = planningTree.deriveBalancedBlockOwners(Depth, NumberOfRanks, refinementPlan);
 
-      // The plan has far fewer leaves than ranks.
-      int highestOwner = -1;
+      // Takes the rank above the highest owner, because the plan has far fewer leaves than ranks.
+      int maxOwner = -1;
       for (int nodeIndex = 0; nodeIndex < ownershipPlan[1]; nodeIndex++) {
         const auto planOffset = OwnershipPlanHeaderSize + nodeIndex * TopologyNodeStride;
-        highestOwner          = std::max(highestOwner, ownershipPlan[planOffset + 1]);
+        maxOwner              = std::max(maxOwner, ownershipPlan[planOffset + 1]);
       }
-      const int rankWithoutABlock = highestOwner + 1;
+      const int rankWithoutABlock = maxOwner + 1;
 
       const auto getNumberOfCellsOfRank = [&](const int rank) {
         peano4::topology::Tree tree(
@@ -1063,13 +1038,13 @@ UNIT_TEST("A rank without a block in the ownership plan materialises only the le
         tree.buildRegularGrid(Depth, SpawnLevel, NumberOfRanks, refinementPlan, &ownershipPlan);
         return tree.getNumberOfCells();
       };
-      const std::size_t cellsOfRankWithoutABlock = getNumberOfCellsOfRank(rankWithoutABlock);
-      const std::size_t cellsOfOwningRank        = getNumberOfCellsOfRank(OwningRankId);
+      const std::size_t numberOfCellsOfRankWithoutABlock = getNumberOfCellsOfRank(rankWithoutABlock);
+      const std::size_t numberOfCellsOfOwningRank        = getNumberOfCellsOfRank(OwningRankId);
 
-      THEN("A rank above the highest owner builds the dense levels only and the owning rank builds more cells") {
-        VALIDATE(highestOwner >= 0 and highestOwner < NumberOfRanks - 1);
-        VALIDATE_EQUALS(cellsOfRankWithoutABlock, cellsToTheSpawnLevel);
-        VALIDATE(cellsOfOwningRank > cellsToTheSpawnLevel);
+      THEN("A rank above the highest owner builds only the dense levels and the owning rank builds more cells") {
+        VALIDATE(maxOwner >= 0 and maxOwner < NumberOfRanks - 1);
+        VALIDATE_EQUALS(numberOfCellsOfRankWithoutABlock, numberOfCellsToTheSpawnLevel);
+        VALIDATE(numberOfCellsOfOwningRank > numberOfCellsToTheSpawnLevel);
       }
     }
   }
@@ -1106,7 +1081,7 @@ UNIT_TEST("Every cell, vertex and face lookup of a partitioned build returns the
         }
       }
 
-      THEN("Every lookup returns the index the cells point to and distinct lattice positions return distinct indices") {
+      THEN("Every lookup returns the index the cells point to and distinct lattice positions get distinct indices") {
         for (std::size_t treeNumber = 0; treeNumber < trees.size(); treeNumber++) {
           validateTheLookupsOfAPartitionedTree(
             *trees[treeNumber],
@@ -1123,11 +1098,11 @@ UNIT_TEST("Every cell, vertex and face lookup of a partitioned build returns the
 
 UNIT_TEST("The bytes of a tree cover at least its cells and vertices and grow with the depth") {
   GIVEN("A shallow tree and a deep tree") {
-    const tarch::la::Vector<DIMENSIONS, double> offset(0.0);
-    const tarch::la::Vector<DIMENSIONS, double> width(1.0);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> DomainSize(1.0);
 
-    peano4::topology::Tree shallow(0, offset, width);
-    peano4::topology::Tree deep(0, offset, width);
+    peano4::topology::Tree shallow(0, DomainOffset, DomainSize);
+    peano4::topology::Tree deep(0, DomainOffset, DomainSize);
 
     WHEN("The shallow tree builds the grid of depth one and the deep tree the grid of depth two") {
       shallow.buildRegularGrid(1);

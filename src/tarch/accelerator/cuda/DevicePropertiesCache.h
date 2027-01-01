@@ -10,13 +10,13 @@ namespace tarch::accelerator::cuda {
   class DevicePropertiesCache;
 } // namespace tarch::accelerator::cuda
 
-class tarch::accelerator::cuda::DevicePropertiesCache {
+class tarch::accelerator::cuda::DevicePropertiesCache final {
 public:
   static cudaDeviceProp& getProperties();
 
 private:
-  std::mutex                    _mtx;
-  std::map<int, cudaDeviceProp> _devicePropCache;
+  std::mutex                    _mutex{};
+  std::map<int, cudaDeviceProp> _propertiesOfDevice{};
 };
 
 #endif

@@ -11,7 +11,7 @@
 #include <sys/resource.h>
 
 namespace {
-  std::string formatMemorySize(unsigned long long bytes) {
+  std::string formatMemorySize(const unsigned long long bytes) {
     const auto         format = tarch::chooseMemoryUsageFormat(bytes);
     std::ostringstream result;
     result << tarch::convertMemorySize(bytes, format) << " " << tarch::toString(format);
@@ -49,16 +49,16 @@ tarch::StackSizeLimit::detect() {
 std::string
 tarch::detectStackSizeLimit() {
 #if defined(_WIN32)
-  LOG_WARNING("The stack size check cannot read the limit on Windows");
+  LOG_WARNING("Detected Windows. The run skips the check of the stack size limit");
   return "Unknown";
 #else
   const auto& stackSizeLimit = getCachedStackSizeLimit();
 
-  constexpr unsigned long long RecommendedMinimumStackLimitInKiB = 0x200'000ULL;
-  constexpr unsigned long long RecommendedMinimumStackLimit      = RecommendedMinimumStackLimitInKiB * tarch::KiB;
+  constexpr unsigned long long MinRecommendedStackLimitInKiB = 0x200'000ULL;
+  constexpr unsigned long long MinRecommendedStackLimit      = MinRecommendedStackLimitInKiB * tarch::KiB;
 
   if (not stackSizeLimit.detected) {
-    LOG_ERROR("The stack size check cannot read the limit");
+    LOG_ERROR("Cannot read the stack size limit");
     return "Unknown";
   }
 
@@ -67,12 +67,12 @@ tarch::detectStackSizeLimit() {
   }
 
   const auto currentLimitInKiB = stackSizeLimit.bytes / tarch::KiB;
-  if (stackSizeLimit.bytes < RecommendedMinimumStackLimit) {
+  if (stackSizeLimit.bytes < MinRecommendedStackLimit) {
     LOG_DEBUG(
-      "Stack size of " << currentLimitInKiB << " KiB (=" << formatMemorySize(stackSizeLimit.bytes)
-                       << ") is lower than recommended minimum of " << RecommendedMinimumStackLimitInKiB
-                       << " KiB (=" << formatMemorySize(RecommendedMinimumStackLimit)
-                       << "). You can increase the stack size by running: ulimit -Ss unlimited"
+      "Found a stack size of " << currentLimitInKiB << " KiB (=" << formatMemorySize(stackSizeLimit.bytes)
+                               << "), below the recommended minimum of " << MinRecommendedStackLimitInKiB
+                               << " KiB (=" << formatMemorySize(MinRecommendedStackLimit)
+                               << "). Increase the stack size with the command 'ulimit -Ss unlimited'"
     );
   }
   return std::to_string(currentLimitInKiB) + " KiB (=" + formatMemorySize(stackSizeLimit.bytes) + ")";

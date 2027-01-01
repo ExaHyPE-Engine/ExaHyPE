@@ -8,6 +8,22 @@
 #include "tarch/la/Vector.h"
 #include "tarch/testing/UnitTest.h"
 
+static_assert(sizeof(tarch::la::Matrix<1, 1, int>) == sizeof(int));
+static_assert(std::is_trivially_copyable_v<tarch::la::Matrix<1, 1, int>>);
+static_assert(sizeof(tarch::la::Matrix<2, 2, int>) == 16);
+static_assert(alignof(tarch::la::Matrix<2, 2, int>) == alignof(int));
+static_assert(std::is_standard_layout_v<tarch::la::Matrix<2, 2, int>>);
+static_assert(std::is_trivially_copyable_v<tarch::la::Matrix<2, 2, int>>);
+static_assert(sizeof(tarch::la::Matrix<3, 3, int>) == 36);
+static_assert(alignof(tarch::la::Matrix<3, 3, int>) == alignof(int));
+static_assert(sizeof(tarch::la::Matrix<3, 3, double>) == 72);
+static_assert(std::is_standard_layout_v<tarch::la::Matrix<3, 3, int>>);
+static_assert(std::is_trivially_copyable_v<tarch::la::Matrix<3, 3, int>>);
+static_assert(sizeof(tarch::la::Matrix<4, 4, int>) == 64);
+static_assert(alignof(tarch::la::Matrix<4, 4, int>) == alignof(int));
+static_assert(std::is_standard_layout_v<tarch::la::Matrix<4, 4, int>>);
+static_assert(std::is_trivially_copyable_v<tarch::la::Matrix<4, 4, int>>);
+
 UNIT_TEST("A matrix from one value stores it in every entry and its copy stores it too") {
   GIVEN("A matrix of one row and two columns constructed from the value one") {
     const tarch::la::Matrix<1, 2, int> matrix(1);
@@ -187,29 +203,13 @@ UNIT_TEST("The transpose swaps rows and columns and a second transpose returns t
   }
 }
 
-UNIT_TEST("The square matrices of one to four rows store their entries in compact layouts") {
+UNIT_TEST("The square matrices of two to four rows store their entries") {
   GIVEN("A two by two matrix of 1 to 4, a three by three matrix of ones and a four by four matrix of twos") {
     const tarch::la::Matrix<2, 2, int> matrix2 = {1, 2, 3, 4};
     const tarch::la::Matrix<3, 3, int> matrix3(1);
     const tarch::la::Matrix<4, 4, int> matrix4(2);
 
-    THEN("Every layout is trivially copyable with its size and alignment and every matrix stores its entries") {
-      static_assert(sizeof(tarch::la::Matrix<1, 1, int>) == sizeof(int));
-      static_assert(std::is_trivially_copyable<tarch::la::Matrix<1, 1, int>>::value);
-      static_assert(sizeof(tarch::la::Matrix<2, 2, int>) == 16);
-      static_assert(alignof(tarch::la::Matrix<2, 2, int>) == alignof(int));
-      static_assert(std::is_standard_layout<tarch::la::Matrix<2, 2, int>>::value);
-      static_assert(std::is_trivially_copyable<tarch::la::Matrix<2, 2, int>>::value);
-      static_assert(sizeof(tarch::la::Matrix<3, 3, int>) == 36);
-      static_assert(alignof(tarch::la::Matrix<3, 3, int>) == alignof(int));
-      static_assert(sizeof(tarch::la::Matrix<3, 3, double>) == 72);
-      static_assert(std::is_standard_layout<tarch::la::Matrix<3, 3, int>>::value);
-      static_assert(std::is_trivially_copyable<tarch::la::Matrix<3, 3, int>>::value);
-      static_assert(sizeof(tarch::la::Matrix<4, 4, int>) == 64);
-      static_assert(alignof(tarch::la::Matrix<4, 4, int>) == alignof(int));
-      static_assert(std::is_standard_layout<tarch::la::Matrix<4, 4, int>>::value);
-      static_assert(std::is_trivially_copyable<tarch::la::Matrix<4, 4, int>>::value);
-
+    THEN("Every matrix has its number of rows and columns and stores its entries") {
       VALIDATE_EQUALS(matrix2.getNumberOfRows(), 2);
       VALIDATE_EQUALS(matrix2.getNumberOfColumns(), 2);
       VALIDATE_EQUALS(matrix2.getData()[0], 1);
@@ -258,10 +258,10 @@ UNIT_TEST("The conversion of a matrix into another scalar type keeps its shape a
 
 UNIT_TEST("A matrix built from an array stores the entries of the array row by row") {
   GIVEN("An array of the integers 1 to 6") {
-    const int values[] = {1, 2, 3, 4, 5, 6};
+    static constexpr int Values[] = {1, 2, 3, 4, 5, 6};
 
     WHEN("The test builds a two by three matrix from the array") {
-      const auto built = tarch::la::buildMatrix<2, 3, int>(values);
+      const auto built = tarch::la::buildMatrix<2, 3, int>(Values);
 
       THEN("The first entry of the matrix is one and the last six") {
         VALIDATE_EQUALS(built(0, 0), 1);
@@ -288,14 +288,14 @@ UNIT_TEST("The reductions of a matrix return the sum, the Frobenius norm and the
     const tarch::la::Matrix<2, 2, double> mixedSigns = {-1.0, 2.5, -7.0, 4.0};
 
     WHEN("The test takes the sum and the Frobenius norm of the first and the largest magnitude of the second matrix") {
-      const double sum              = tarch::la::sum(matrix);
-      const double norm             = tarch::la::frobeniusNorm(matrix);
-      const double largestMagnitude = tarch::la::elementMax(mixedSigns);
+      const double sum          = tarch::la::sum(matrix);
+      const double norm         = tarch::la::frobeniusNorm(matrix);
+      const double maxMagnitude = tarch::la::elementMax(mixedSigns);
 
       THEN("The sum is 21, the norm is the root of 91 and the largest magnitude is seven") {
         VALIDATE_EQUALS(sum, 21.0);
         VALIDATE_NUMERICAL_EQUALS(norm, std::sqrt(91.0));
-        VALIDATE_EQUALS(largestMagnitude, 7.0);
+        VALIDATE_EQUALS(maxMagnitude, 7.0);
       }
     }
   }
@@ -462,12 +462,12 @@ UNIT_TEST("A four by four matrix returns its diagonal, its rows, its columns, it
     }
 
     WHEN("The test takes the sum of the first matrix and the largest magnitude of the second matrix") {
-      const int sum              = tarch::la::sum(matrix);
-      const int largestMagnitude = tarch::la::elementMax(alternating);
+      const int sum          = tarch::la::sum(matrix);
+      const int maxMagnitude = tarch::la::elementMax(alternating);
 
       THEN("The sum is 136 and the largest magnitude is 16") {
         VALIDATE_EQUALS(sum, 136);
-        VALIDATE_EQUALS(largestMagnitude, 16);
+        VALIDATE_EQUALS(maxMagnitude, 16);
       }
     }
   }
@@ -493,22 +493,14 @@ UNIT_TEST("A vector of matrices accesses the entries of every matrix and prints 
 
 UNIT_TEST("Every square matrix of two to four rows prints itself") {
   GIVEN("Square matrices of two, three and four rows") {
-    const tarch::la::Matrix<2, 2, int> matrix2 = {1, 2, 3, 4};
+    const tarch::la::Matrix<2, 2, int> matrix2 = {1, -2, 3, 4};
     const tarch::la::Matrix<3, 3, int> matrix3 = {1, 2, 3, 4, 5, 6, 7, 8, 9};
     const tarch::la::Matrix<4, 4, int> matrix4 = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 
-    WHEN("The matrices return their texts") {
-      const std::string prettyText2 = matrix2.toPrettyString();
-      const std::string text2       = matrix2.toString();
-      const std::string prettyText3 = matrix3.toPrettyString();
-      const std::string prettyText4 = matrix4.toPrettyString();
-
-      THEN("Every text contains characters") {
-        VALIDATE(not prettyText2.empty());
-        VALIDATE(not text2.empty());
-        VALIDATE(not prettyText3.empty());
-        VALIDATE(not prettyText4.empty());
-      }
+    THEN("Every text contains the rows of the matrix in brackets") {
+      VALIDATE_EQUALS(matrix2.toString(), "[[1,-2],[3,4]]");
+      VALIDATE_EQUALS(matrix3.toString(), "[[1,2,3],[4,5,6],[7,8,9]]");
+      VALIDATE_EQUALS(matrix4.toString(), "[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16]]");
     }
   }
 }
@@ -520,14 +512,14 @@ UNIT_TEST("A generic five by five matrix supports the operations of the square m
                                                       19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0};
 
     WHEN("The test takes the sum, the Frobenius norm and the largest magnitude of the matrix") {
-      const double sum              = tarch::la::sum(generic5);
-      const double norm             = tarch::la::frobeniusNorm(generic5);
-      const double largestMagnitude = tarch::la::elementMax(generic5);
+      const double sum          = tarch::la::sum(generic5);
+      const double norm         = tarch::la::frobeniusNorm(generic5);
+      const double maxMagnitude = tarch::la::elementMax(generic5);
 
       THEN("The sum is 325, the norm is the root of 5525 and the largest magnitude is 25") {
         VALIDATE_EQUALS(sum, 325.0);
         VALIDATE_NUMERICAL_EQUALS(norm, std::sqrt(5525.0));
-        VALIDATE_EQUALS(largestMagnitude, 25.0);
+        VALIDATE_EQUALS(maxMagnitude, 25.0);
       }
     }
 
@@ -560,7 +552,7 @@ UNIT_TEST("A generic five by five matrix supports the operations of the square m
     }
   }
 
-  GIVEN("A five by five matrix of 25 divisors of 100000 from 1 to 100000") {
+  GIVEN("A five by five matrix of 25 products of powers of two and five from 1 to 100000") {
     const tarch::la::Matrix<5, 5, double> divisors = {1.0,     2.0,     4.0,     5.0,     10.0,   20.0,    25.0,
                                                       50.0,    100.0,   125.0,   200.0,   250.0,  400.0,   500.0,
                                                       1000.0,  2000.0,  2500.0,  4000.0,  5000.0, 10000.0, 20000.0,

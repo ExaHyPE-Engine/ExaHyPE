@@ -15,8 +15,7 @@ INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::SymmetricMatrix<Size, Sca
 }
 
 /**
- * Returns the stored entry of the position in row rowIndex and column columnIndex. A matrix of up
- * to four rows reads the entry from getPackedEntries() with a shift and a mask.
+ * Returns the stored entry of a position, with a shift and a mask for matrices of up to four rows.
  */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr int
@@ -43,13 +42,12 @@ tarch::la::SymmetricMatrix<Size, Scalar>::computeEntryOf(const int rowIndex, con
 }
 
 /**
- * Returns the entry of every position in four bits. The position in row r and column c starts at
- * bit 4 (r Size + c).
+ * Returns the entry of every position in four bits, with the position in row r and column c at bit 4 (r Size + c).
  */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD constexpr std::uint64_t
 tarch::la::SymmetricMatrix<Size, Scalar>::getPackedEntries() {
-  static_assert(Size <= 4, "The packed entries of a symmetric matrix support up to four rows");
+  static_assert(Size <= 4, "Expected at most four rows for the packed entries of a symmetric matrix");
   std::uint64_t packedEntries = 0;
   for (int rowIndex = 0; rowIndex < Size; rowIndex++) {
     for (int columnIndex = 0; columnIndex < Size; columnIndex++) {
@@ -89,7 +87,7 @@ tarch::la::SymmetricMatrix<Size, Scalar>::getData() const {
 }
 
 /**
- * Returns every row of the full matrix in the format of tarch::la::Matrix::toString().
+ * Writes every row of the full matrix in the format of the general matrix.
  */
 template <int Size, typename Scalar>
 INLINE_METHOD std::string

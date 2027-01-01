@@ -11,8 +11,8 @@
 
 std::chrono::steady_clock::time_point tarch::instrumentation::Log::_startupTime{std::chrono::steady_clock::now()};
 
-// The default configuration and the snapshot store live until the process ends. Destructors of
-// other globals still write log messages.
+// Allocates the default configuration and the snapshot store without a destructor call, because destructors of other
+// globals still write log messages.
 const tarch::instrumentation::Log::Configuration* const tarch::instrumentation::Log::_defaultConfiguration{
   new tarch::instrumentation::Log::Configuration{}
 };
@@ -32,16 +32,6 @@ namespace {
   bool isGlobalMasterRankOrMPIUninitialised() {
     const tarch::mpi::Rank& rank = tarch::mpi::Rank::getInstance();
     return not rank.isInitialised() or rank.isGlobalMaster();
-  }
-
-  std::string_view trimRightView(std::string_view value) noexcept {
-    std::size_t last = value.size();
-    while (
-      last > 0
-      and (value[last - 1] == ' ' or value[last - 1] == '\t' or value[last - 1] == '\n' or value[last - 1] == '\r')) {
-      last--;
-    }
-    return value.substr(0, last);
   }
 
   std::mutex& getConfigurationMutex() {
@@ -77,12 +67,12 @@ tarch::instrumentation::Log::updateConfiguration(const std::function<void(Config
 }
 
 bool
-tarch::instrumentation::Log::isWhitespace(char value) noexcept {
+tarch::instrumentation::Log::isWhitespace(const char value) noexcept {
   return value == ' ' or value == '\t' or value == '\n' or value == '\r';
 }
 
 std::string_view
-tarch::instrumentation::Log::trimView(std::string_view value) noexcept {
+tarch::instrumentation::Log::trimView(const std::string_view value) noexcept {
   std::size_t first = 0;
   while (first < value.size() and isWhitespace(value[first])) {
     first++;
@@ -97,12 +87,12 @@ tarch::instrumentation::Log::trimView(std::string_view value) noexcept {
 }
 
 std::string
-tarch::instrumentation::Log::trim(std::string_view value) {
+tarch::instrumentation::Log::trim(const std::string_view value) {
   return std::string(trimView(value));
 }
 
 std::string_view
-tarch::instrumentation::Log::getFileNameStem(std::string_view fileName) noexcept {
+tarch::instrumentation::Log::getFileNameStem(const std::string_view fileName) noexcept {
   const std::size_t lastSeparator = fileName.find_last_of("/\\");
   const std::size_t begin         = lastSeparator == std::string_view::npos ? 0 : lastSeparator + 1;
   const std::size_t lastDot       = fileName.find_last_of('.');
@@ -186,15 +176,11 @@ tarch::instrumentation::Log::extractQualifiedFunctionName(std::string_view funct
   return std::string(beforeArguments);
 }
 
-/**
- * Returns a scope label such as namespace::Class::method() from the function signature of the call
- * site. A signature without a qualified name yields the file stem and the function name.
- */
 std::string
 tarch::instrumentation::Log::makeScopeName(
-  std::string_view functionSignature,
-  std::string_view functionName,
-  std::string_view fileName
+  const std::string_view functionSignature,
+  const std::string_view functionName,
+  const std::string_view fileName
 ) {
   std::string qualifiedFunctionName = extractQualifiedFunctionName(functionSignature);
 
@@ -214,10 +200,10 @@ tarch::instrumentation::Log::makeScopeName(
 
 void
 tarch::instrumentation::Log::appendColumn(
-  std::string&           result,
-  const std::string&     separator,
-  std::string::size_type width,
-  std::string_view       value
+  std::string&                 result,
+  const std::string&           separator,
+  const std::string::size_type width,
+  const std::string_view       value
 ) {
   if (value.empty()) {
     return;
@@ -230,36 +216,12 @@ tarch::instrumentation::Log::appendColumn(
   }
 }
 
-void
-tarch::instrumentation::Log::appendMessageColumn(
-  std::string&           result,
-  const std::string&     separator,
-  std::string::size_type width,
-  std::string::size_type indent,
-  std::string_view       message
-) {
-  result += separator;
-  result.append(indent, ' ');
-  result.append(message.data(), message.size());
-
-  const auto paddedSize = indent + message.size();
-  if (paddedSize < width) {
-    result.append(width - paddedSize, ' ');
-  }
-}
-
 std::string
-tarch::instrumentation::Log::getTimeStampHumanReadable(std::int64_t timestampNanoseconds) {
-  std::int64_t  timestampSeconds = timestampNanoseconds / 1000 / 1000 / 1000;
-  constexpr int SecondsPerHour   = 60 * 60;
-  std::int64_t  hours            = timestampSeconds / SecondsPerHour;
-  timestampSeconds               = timestampSeconds - SecondsPerHour * hours;
-
-  constexpr int SecondsPerMinute = 60;
-  std::int64_t  minutes          = timestampSeconds / SecondsPerMinute;
-  timestampSeconds               = timestampSeconds - SecondsPerMinute * minutes;
-
-  const std::int64_t seconds = timestampSeconds;
+tarch::instrumentation::Log::getTimeStampHumanReadable(const std::int64_t timeStampInNanoseconds) {
+  const std::int64_t timeStampInSeconds = timeStampInNanoseconds / 1000 / 1000 / 1000;
+  const std::int64_t hours              = timeStampInSeconds / 3600;
+  const std::int64_t minutes            = timeStampInSeconds / 60 % 60;
+  const std::int64_t seconds            = timeStampInSeconds % 60;
 
   std::string result;
   result.reserve(8);
@@ -282,13 +244,13 @@ tarch::instrumentation::Log::getTimeStampHumanReadable(std::int64_t timestampNan
 
 std::string
 tarch::instrumentation::Log::constructMessageString(
-  std::string_view     messageType,
-  std::int64_t         timestampNanoseconds,
-  int                  rank,
-  int                  threadId,
-  std::string_view     scopeName,
-  std::string_view     message,
-  const Configuration& configuration
+  const std::string_view messageType,
+  const std::int64_t     timeStampInNanoseconds,
+  const int              rank,
+  const int              threadId,
+  const std::string_view scopeName,
+  const std::string_view message,
+  const Configuration&   configuration
 ) {
   std::string result;
   result.reserve(
@@ -297,13 +259,13 @@ tarch::instrumentation::Log::constructMessageString(
   );
 
   if (configuration.logTimeStamp) {
-    const std::string timestamp = std::to_string(timestampNanoseconds);
-    appendColumn(result, configuration.logColumnSeparator, NumberOfStandardColumnSpaces, timestamp);
+    const std::string timeStamp = std::to_string(timeStampInNanoseconds);
+    appendColumn(result, configuration.logColumnSeparator, NumberOfStandardColumnSpaces, timeStamp);
   }
 
   if (configuration.logTimeStampHumanReadable) {
-    const std::string timestamp = getTimeStampHumanReadable(timestampNanoseconds);
-    appendColumn(result, configuration.logColumnSeparator, NumberOfStandardColumnSpaces, timestamp);
+    const std::string timeStamp = getTimeStampHumanReadable(timeStampInNanoseconds);
+    appendColumn(result, configuration.logColumnSeparator, NumberOfStandardColumnSpaces, timeStamp);
   }
 
   if (configuration.logMachineName) {
@@ -324,7 +286,8 @@ tarch::instrumentation::Log::constructMessageString(
     appendColumn(result, configuration.logColumnSeparator, NumberOfScopeColumnSpaces, scopeName);
   }
 
-  appendMessageColumn(result, configuration.logColumnSeparator, 0, 0, trimRightView(message));
+  result += configuration.logColumnSeparator;
+  result += message.substr(0, message.find_last_not_of(" \t\n\r") + 1);
   result += '\n';
 
   return result;
@@ -382,7 +345,7 @@ tarch::instrumentation::Log::debugMessagesAreConfigured() {
 }
 
 bool
-tarch::instrumentation::Log::debugMessagesAreEnabled(std::string_view scopeName) {
+tarch::instrumentation::Log::debugMessagesAreEnabled(const std::string_view scopeName) {
   if (not debugMessagesAreConfigured()) {
     return false;
   }
@@ -403,11 +366,11 @@ tarch::instrumentation::Log::debugMessagesAreEnabled(std::string_view scopeName)
 
 void
 tarch::instrumentation::Log::writeFormattedLine(
-  std::string_view     line,
-  ConsoleStream        consoleStream,
-  bool                 flushConsole,
-  std::string_view     messageType,
-  const Configuration& configuration
+  const std::string_view line,
+  const ConsoleStream    consoleStream,
+  const bool             flushConsole,
+  const std::string_view messageType,
+  const Configuration&   configuration
 ) {
   if (not configuration.outputFileName.empty()) {
     tarch::instrumentation::FileSink::getInstance().write(line, configuration.outputFileName);
@@ -435,14 +398,14 @@ tarch::instrumentation::Log::writeFormattedLine(
 
 void
 tarch::instrumentation::Log::writeMessage(
-  std::string_view messageType,
-  std::int64_t     timestampNanoseconds,
-  int              rank,
-  int              threadId,
-  std::string_view scopeName,
-  std::string_view message,
-  ConsoleStream    consoleStream,
-  bool             flushConsole
+  const std::string_view messageType,
+  const std::int64_t     timeStampInNanoseconds,
+  const int              rank,
+  const int              threadId,
+  const std::string_view scopeName,
+  const std::string_view message,
+  const ConsoleStream    consoleStream,
+  const bool             flushConsole
 ) {
   if (consoleStream == ConsoleStream::Cout and not isGlobalMasterRankOrMPIUninitialised()) {
     return;
@@ -450,7 +413,7 @@ tarch::instrumentation::Log::writeMessage(
 
   const Configuration& configuration = getConfiguration();
   const std::string    outputMessage =
-    constructMessageString(messageType, timestampNanoseconds, rank, threadId, scopeName, message, configuration);
+    constructMessageString(messageType, timeStampInNanoseconds, rank, threadId, scopeName, message, configuration);
   writeFormattedLine(outputMessage, consoleStream, flushConsole, messageType, configuration);
 }
 
@@ -471,56 +434,56 @@ tarch::instrumentation::Log::flushBeforeAssertion() {
 
 std::int64_t
 tarch::instrumentation::Log::getTimeStamp() {
-  const auto   now    = std::chrono::steady_clock::now();
-  std::int64_t result = std::chrono::duration_cast<std::chrono::nanoseconds>(now - _startupTime).count();
+  const auto         now    = std::chrono::steady_clock::now();
+  const std::int64_t result = std::chrono::duration_cast<std::chrono::nanoseconds>(now - _startupTime).count();
   ASSERTION(result >= 0, result);
   return result;
 }
 
 void
-tarch::instrumentation::Log::setLogTimeStamp(bool value) {
+tarch::instrumentation::Log::setLogTimeStamp(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.logTimeStamp = value; });
 }
 
 void
-tarch::instrumentation::Log::setLogTimeStampHumanReadable(bool value) {
+tarch::instrumentation::Log::setLogTimeStampHumanReadable(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.logTimeStampHumanReadable = value; });
 }
 
 void
-tarch::instrumentation::Log::setLogMachineName(bool value) {
+tarch::instrumentation::Log::setLogMachineName(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.logMachineName = value; });
 }
 
 void
-tarch::instrumentation::Log::setLogThreadName(bool value) {
+tarch::instrumentation::Log::setLogThreadName(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.logThreadName = value; });
 }
 
 void
-tarch::instrumentation::Log::setLogMessageType(bool value) {
+tarch::instrumentation::Log::setLogMessageType(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.logMessageType = value; });
 }
 
 void
-tarch::instrumentation::Log::setLogScopeName(bool value) {
+tarch::instrumentation::Log::setLogScopeName(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.logScopeName = value; });
 }
 
 void
-tarch::instrumentation::Log::setInfoOutputEnabled(bool value) {
+tarch::instrumentation::Log::setInfoOutputEnabled(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.infoOutputEnabled = value; });
 }
 
 void
-tarch::instrumentation::Log::setWarningOutputEnabled(bool value) {
+tarch::instrumentation::Log::setWarningOutputEnabled(const bool value) {
   updateConfiguration([&](Configuration& configuration) { configuration.warningOutputEnabled = value; });
 }
 
 void
-tarch::instrumentation::Log::setOutputFile(const std::string& outputLogFileName) {
-  updateConfiguration([&](Configuration& configuration) { configuration.outputFileName = outputLogFileName; });
-  tarch::instrumentation::FileSink::getInstance().setOutputFile(outputLogFileName);
+tarch::instrumentation::Log::setOutputFile(const std::string& outputFileName) {
+  updateConfiguration([&](Configuration& configuration) { configuration.outputFileName = outputFileName; });
+  tarch::instrumentation::FileSink::getInstance().setOutputFile(outputFileName);
 }
 
 void

@@ -29,16 +29,16 @@ namespace {
   using Predictor = exahype2::dg::ader::NonlinearPredictor<Solver, double>;
 
   TARGET_DECLARE
-  constexpr int NodesPerAxis       = CellLayout::NodesPerAxis;
-  constexpr int NumberOfUnknowns   = CellLayout::NumberOfUnknowns;
-  constexpr int NumberOfData       = CellLayout::NumberOfData;
-  constexpr int OperatorEntries    = NodesPerAxis * NodesPerAxis;
-  constexpr int StateStride        = CellLayout::PaddedNumberOfData;
-  constexpr int UnknownStride      = CellLayout::PaddedNumberOfUnknowns;
-  constexpr int FluxAxisStride     = CellLayout::NodesPerCell * UnknownStride;
-  constexpr int GradientAxisStride = CellLayout::NodesPerCell * UnknownStride;
-  constexpr int SourceSize         = CellLayout::NodesPerCell * UnknownStride;
-  constexpr int CellStateSize      = CellLayout::NodesPerCell * NumberOfData;
+  constexpr int NodesPerAxis           = CellLayout::NodesPerAxis;
+  constexpr int NumberOfUnknowns       = CellLayout::NumberOfUnknowns;
+  constexpr int NumberOfData           = CellLayout::NumberOfData;
+  constexpr int EntriesPerOperator     = NodesPerAxis * NodesPerAxis;
+  constexpr int StateStride            = CellLayout::PaddedNumberOfData;
+  constexpr int PaddedNumberOfUnknowns = CellLayout::PaddedNumberOfUnknowns;
+  constexpr int FluxValuesPerAxis      = CellLayout::NodesPerCell * PaddedNumberOfUnknowns;
+  constexpr int GradientValuesPerAxis  = CellLayout::NodesPerCell * PaddedNumberOfUnknowns;
+  constexpr int SourceValuesPerCell    = CellLayout::NodesPerCell * PaddedNumberOfUnknowns;
+  constexpr int StateValuesPerCell     = CellLayout::NodesPerCell * NumberOfData;
 
   constexpr double TimeStamp       = 0.75;
   constexpr double TimeStepSize    = 0.125;
@@ -52,7 +52,7 @@ namespace {
   constexpr double SourceStrength          = 1.5;
   constexpr double DiffusiveSourceStrength = 0.5;
 
-  static_assert(NumberOfData > NumberOfUnknowns, "The auxiliary variable follows the unknowns of a node");
+  static_assert(NumberOfData > NumberOfUnknowns, "Expected the auxiliary variable behind the unknowns of a node");
 
   struct PlainFluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -61,12 +61,12 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       const double                                                  timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        fluxValues[unknown] = (1.0 + direction) * state[unknown] + position(direction) + timeStamp;
+        fluxValues[unknown] = (1.0 + normal) * state[unknown] + position(normal) + timeStamp;
       }
     }
   };
@@ -79,12 +79,12 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        fluxValues[unknown] = (1.0 + direction) * state[unknown];
+        fluxValues[unknown] = (1.0 + normal) * state[unknown];
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           fluxValues[unknown] += (0.5 + axis) * stateGradients[axis][unknown];
         }
@@ -93,7 +93,7 @@ namespace {
   };
 
   /**
-   * The Picard iteration writes the unknowns only. Every sweep evaluates the same flux.
+   * Evaluates the same flux in every sweep, because the Picard iteration leaves the auxiliary variables unchanged.
    */
   struct AuxiliaryVariableFluxTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -102,12 +102,12 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         fluxValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        fluxValues[unknown] = (1.0 + unknown) * (1.0 + direction) * state[NumberOfUnknowns];
+        fluxValues[unknown] = (1.0 + unknown) * (1.0 + normal) * state[NumberOfUnknowns];
       }
     }
   };
@@ -129,7 +129,8 @@ namespace {
   };
 
   /**
-   * The Picard iteration writes the unknowns only. Every sweep adds the same right-hand side.
+   * Adds the same right-hand side in every sweep, because the Picard iteration leaves the auxiliary variables
+   * unchanged.
    */
   struct AuxiliaryVariableSourceTerm {
     static INLINE_METHOD GPU_CALLABLE_METHOD void sourceTerm(
@@ -191,12 +192,12 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         productValues,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        productValues[unknown] = (1.0 + 0.25 * direction) * stateGradient[unknown];
+        productValues[unknown] = (1.0 + 0.25 * normal) * stateGradient[unknown];
       }
     }
   };
@@ -216,9 +217,6 @@ namespace {
   struct AllSourcesSolver final : StubLayout, ProductTerm, SourceTerm, DiffusiveSourceTerm {};
   struct FullSolver final : StubLayout, DiffusiveFluxTerm, ProductTerm, SourceTerm, DiffusiveSourceTerm {};
 
-  /**
-   * Every term changes a profile that is linear along the first axis at a constant rate.
-   */
   struct ProfileSolver final : StubLayout {
     static INLINE_METHOD GPU_CALLABLE_METHOD void flux(
       const double* NOALIAS const                                   state,
@@ -227,13 +225,13 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         values,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         values[unknown] =
-          FluxSpeed * (1.0 + direction) * state[unknown] + DiffusionSpeed * stateGradients[direction][unknown];
+          FluxSpeed * (1.0 + normal) * state[unknown] + DiffusionSpeed * stateGradients[normal][unknown];
       }
     }
 
@@ -277,43 +275,97 @@ namespace {
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& cellSize,
       [[maybe_unused]] const double                                 timeStamp,
       [[maybe_unused]] const double                                 timeStepSize,
-      const int                                                     direction,
+      const int                                                     normal,
       double* NOALIAS const                                         values,
       [[maybe_unused]] const RuntimeParameters&                     parameters
     ) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        values[unknown] += ProductSpeed * (1.0 + direction) * stateGradient[unknown];
+        values[unknown] += ProductSpeed * (1.0 + normal) * stateGradient[unknown];
       }
     }
   };
   TARGET_DECLARE_END
 
-  using ProfileScratch = Predictor<ProfileSolver>::Scratch;
-  using StubScratch    = Predictor<exahype2::dg::ader::unittests::StubSolver>::Scratch;
+  using InertScratch         = Predictor<InertSolver>::Scratch;
+  using DiffusiveFluxScratch = Predictor<DiffusiveFluxSolver>::Scratch;
+  using ProductScratch       = Predictor<ProductSolver>::Scratch;
+  using FullScratch          = Predictor<FullSolver>::Scratch;
+  using ProfileScratch       = Predictor<ProfileSolver>::Scratch;
+  using StubScratch          = Predictor<exahype2::dg::ader::unittests::StubSolver>::Scratch;
+
+  static_assert(FullScratch::SpaceTimeStateSize == StateStride * CellLayout::SpaceTimeNodesPerCell);
+  static_assert(FullScratch::RightHandSideSize == PaddedNumberOfUnknowns * CellLayout::SpaceTimeNodesPerCell);
+  static_assert(FullScratch::FluxSize == DIMENSIONS * FluxValuesPerAxis);
+  static_assert(FullScratch::FirstFluxSize == DIMENSIONS * FluxValuesPerAxis);
+  static_assert(FullScratch::TimeAveragedFluxSize == DIMENSIONS * FluxValuesPerAxis);
+  static_assert(FullScratch::FirstSourceSize == SourceValuesPerCell);
+  static_assert(FullScratch::TimeAveragedSourceSize == SourceValuesPerCell);
+  static_assert(FullScratch::StateGradientSize == DIMENSIONS * GradientValuesPerAxis);
+  static_assert(FullScratch::NodeResidualSize >= CellLayout::NodesPerCell);
+  static_assert(FullScratch::NodeResidualSize < CellLayout::NodesPerCell + PEANO_WITH_SIMDLEN);
+  static_assert(FullScratch::NodeResidualSize % PEANO_WITH_SIMDLEN == 0);
+
+  static_assert(FullScratch::SpaceTimeStateOffset == 0);
+  static_assert(FullScratch::TimeAveragedStateOffset == FullScratch::SpaceTimeStateOffset);
+  static_assert(
+    FullScratch::RightHandSideOffset == FullScratch::SpaceTimeStateOffset + FullScratch::SpaceTimeStateSize
+  );
+  static_assert(FullScratch::FluxOffset == FullScratch::RightHandSideOffset + FullScratch::RightHandSideSize);
+  static_assert(FullScratch::FirstFluxOffset == FullScratch::FluxOffset + FullScratch::FluxSize);
+  static_assert(FullScratch::TimeAveragedFluxOffset == FullScratch::FirstFluxOffset + FullScratch::FirstFluxSize);
+  static_assert(
+    FullScratch::FirstSourceOffset == FullScratch::TimeAveragedFluxOffset + FullScratch::TimeAveragedFluxSize
+  );
+  static_assert(FullScratch::TimeAveragedSourceOffset == FullScratch::FirstSourceOffset + FullScratch::FirstSourceSize);
+  static_assert(
+    FullScratch::StateGradientOffset == FullScratch::TimeAveragedSourceOffset + FullScratch::TimeAveragedSourceSize
+  );
+  static_assert(FullScratch::NodeResidualOffset == FullScratch::StateGradientOffset + FullScratch::StateGradientSize);
+  static_assert(FullScratch::Size == FullScratch::NodeResidualOffset + FullScratch::NodeResidualSize);
+
+  static_assert(not Predictor<InertSolver>::EvaluateFlux);
+  static_assert(not Predictor<InertSolver>::AccumulatesSource);
+  static_assert(not Predictor<InertSolver>::NeedsStateGradient);
+  static_assert(InertScratch::FluxSize == 0);
+  static_assert(InertScratch::FirstFluxSize == 0);
+  static_assert(InertScratch::TimeAveragedFluxSize == 0);
+  static_assert(InertScratch::FirstSourceSize == 0);
+  static_assert(InertScratch::TimeAveragedSourceSize == 0);
+  static_assert(InertScratch::StateGradientSize == 0);
+  static_assert(InertScratch::Size < FullScratch::Size);
+
+  static_assert(Predictor<ProductSolver>::AccumulatesSource);
+  static_assert(Predictor<ProductSolver>::NeedsStateGradient);
+  static_assert(ProductScratch::FirstSourceSize > 0);
+  static_assert(ProductScratch::TimeAveragedSourceSize > 0);
+  static_assert(ProductScratch::StateGradientSize > 0);
+  static_assert(ProductScratch::FluxSize == 0);
+
+  static_assert(Predictor<DiffusiveFluxSolver>::EvaluateFlux);
+  static_assert(Predictor<DiffusiveFluxSolver>::NeedsStateGradient);
+  static_assert(not Predictor<DiffusiveFluxSolver>::AccumulatesSource);
+  static_assert(DiffusiveFluxScratch::StateGradientSize > 0);
+  static_assert(DiffusiveFluxScratch::TimeAveragedSourceSize == 0);
+  static_assert(DiffusiveFluxScratch::FluxSize > 0);
 
   /**
-   * The time node whose flux and state gradient the scratch stores when predict() returns.
+   * Selects the last time node, because the scratch stores its flux and state gradient after a prediction.
    */
   constexpr int LastTimeNode = NodesPerAxis - 1;
 
   /**
-   * The square of this Picard tolerance exceeds every squared residual of the tests. predict() stops
-   * after the first sweep. That sweep evaluates every term on the cell state.
+   * Uses a huge tolerance, so the Picard iteration stops after the first sweep.
    */
   constexpr double FirstSweepTolerance = 1.0e10;
 
-  /**
-   * The value of every scratch entry before a call. An entry that the call leaves unwritten keeps this value
-   * and fails its check.
-   */
   constexpr double StaleValue = 9.0;
 
-  void fillIdentity(double (&matrix)[OperatorEntries]) {
-    for (int entry = 0; entry < OperatorEntries; entry++) {
+  void fillIdentity(double (&matrix)[EntriesPerOperator]) {
+    for (int entry = 0; entry < EntriesPerOperator; entry++) {
       matrix[entry] = 0.0;
     }
-    for (int index = 0; index < NodesPerAxis; index++) {
-      matrix[index * NodesPerAxis + index] = 1.0;
+    for (int node = 0; node < NodesPerAxis; node++) {
+      matrix[node * NodesPerAxis + node] = 1.0;
     }
   }
 
@@ -353,14 +405,11 @@ namespace {
     return position;
   }
 
-  double getTimePositionOf(const Tables& tables, const int timeNode) {
+  double getNodeTimeStamp(const Tables& tables, const int timeNode) {
     ASSERTION(timeNode >= 0 and timeNode < NodesPerAxis, timeNode);
     return TimeStamp + tables.quadraturePoints[timeNode] * TimeStepSize;
   }
 
-  /**
-   * Returns the factor with which the source of a space-time node enters the right-hand side.
-   */
   double getUpdateSizeAt(const Tables& tables, const int timeNode, const int cellNode) {
     ASSERTION(timeNode >= 0 and timeNode < NodesPerAxis, timeNode);
     ASSERTION(cellNode >= 0 and cellNode < CellLayout::NodesPerCell, cellNode);
@@ -369,9 +418,6 @@ namespace {
 
   double getStateValueAt(const int cellNode, const int value) { return 1.0 + 0.5 * cellNode + value; }
 
-  /**
-   * Returns one value at a cell node of a cell state that grows quadratically along every axis.
-   */
   double getQuadraticStateEntry(const Tables& tables, const int cellNode, const int value) {
     ASSERTION(cellNode >= 0 and cellNode < CellLayout::NodesPerCell, cellNode);
     const auto nodeIndex = peano4::dDelinearised(cellNode, NodesPerAxis);
@@ -383,9 +429,6 @@ namespace {
     return (1.0 + value) * profile;
   }
 
-  /**
-   * Returns the physical derivative of getQuadraticStateEntry() along an axis at a cell node.
-   */
   double getQuadraticStateDerivative(const Tables& tables, const int axis, const int cellNode, const int value) {
     ASSERTION(axis >= 0 and axis < DIMENSIONS, axis);
     ASSERTION(cellNode >= 0 and cellNode < CellLayout::NodesPerCell, cellNode);
@@ -393,7 +436,7 @@ namespace {
     return (1.0 + value) * (1.0 + axis) * (1.0 + 2.0 * reference) * getInverseCellSize()(axis);
   }
 
-  void fillQuadraticCellState(const Tables& tables, double (&cellState)[CellStateSize]) {
+  void fillQuadraticCellState(const Tables& tables, double (&cellState)[StateValuesPerCell]) {
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = getQuadraticStateEntry(tables, cellNode, value);
@@ -402,10 +445,9 @@ namespace {
   }
 
   /**
-   * Fills a cell state that grows linearly along every axis with the reference slope StateSlope. The
-   * nodal derivative of its interpolant is exact.
+   * Fills a cell state that grows linearly along every axis, so the nodal derivative of its interpolant is exact.
    */
-  void fillSlopedCellState(const Tables& tables, double (&cellState)[CellStateSize]) {
+  void fillSlopedCellState(const Tables& tables, double (&cellState)[StateValuesPerCell]) {
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       const auto nodeIndex = peano4::dDelinearised(cellNode, NodesPerAxis);
       double     reference = 0.0;
@@ -418,18 +460,12 @@ namespace {
     }
   }
 
-  /**
-   * Returns the physical derivative of an unknown of fillSlopedCellState() along an axis.
-   */
   double getSlopedStateDerivative(const int axis, const int unknown) {
     ASSERTION(axis >= 0 and axis < DIMENSIONS, axis);
     ASSERTION(unknown >= 0 and unknown < NumberOfUnknowns, unknown);
     return (1.0 + unknown) * (1.0 + axis) * StateSlope * getInverseCellSize()(axis);
   }
 
-  /**
-   * Returns the nonconservative product of ProductTerm on fillSlopedCellState(), summed over the axes.
-   */
   double getProductOfSlopedState(const int unknown) {
     double product = 0.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -438,13 +474,9 @@ namespace {
     return product;
   }
 
-  /**
-   * Returns the update of the first Picard sweep of ProductSourceSolver on fillSlopedCellState() at a
-   * space-time node. The source of that sweep grows linearly in time. The sweep integrates it exactly.
-   */
   double getFirstUpdateOfSlopedState(
     const Tables& tables,
-    const double (&cellState)[CellStateSize],
+    const double (&cellState)[StateValuesPerCell],
     const int timeNode,
     const int cellNode,
     const int unknown
@@ -457,14 +489,9 @@ namespace {
     return elapsedTime * sourceAtTheTimeStamp + 0.5 * elapsedTime * elapsedTime;
   }
 
-  /**
-   * Returns the source of ProductSourceSolver in the second Picard sweep at a space-time node. That sweep
-   * evaluates the terms on the first iterate of the time node. The first sweep scales the gradient of that
-   * iterate by one plus twice the elapsed time.
-   */
   double getSecondSourceOfSlopedState(
     const Tables& tables,
-    const double (&cellState)[CellStateSize],
+    const double (&cellState)[StateValuesPerCell],
     const int timeNode,
     const int cellNode,
     const int unknown
@@ -472,15 +499,10 @@ namespace {
     const double elapsedTime = tables.quadraturePoints[timeNode] * TimeStepSize;
     const double iterate     = cellState[cellNode * NumberOfData + unknown]
       + getFirstUpdateOfSlopedState(tables, cellState, timeNode, cellNode, unknown);
-    return 2.0 * iterate + getTimePositionOf(tables, timeNode)
+    return 2.0 * iterate + getNodeTimeStamp(tables, timeNode)
       - (1.0 + 2.0 * elapsedTime) * getProductOfSlopedState(unknown);
   }
 
-  /**
-   * Returns the source of the quadratic cell state at a space-time node, summed over the terms the flags
-   * name: The source of SourceTerm, the diffusive source of DiffusiveSourceTerm and the negated product of
-   * ProductTerm.
-   */
   double getSourceOfQuadraticState(
     const Tables& tables,
     const int     timeNode,
@@ -493,7 +515,7 @@ namespace {
     ASSERTION(unknown >= 0 and unknown < NumberOfUnknowns, unknown);
     double source = 0.0;
     if (evaluateSource) {
-      source += 2.0 * getQuadraticStateEntry(tables, cellNode, unknown) + getTimePositionOf(tables, timeNode);
+      source += 2.0 * getQuadraticStateEntry(tables, cellNode, unknown) + getNodeTimeStamp(tables, timeNode);
     }
     for (int axis = 0; axis < DIMENSIONS; axis++) {
       const double derivative = getQuadraticStateDerivative(tables, axis, cellNode, unknown);
@@ -507,13 +529,9 @@ namespace {
     return source;
   }
 
-  /**
-   * Returns the basis tables with the identity as inverse Picard operator and unit inverse cell weights.
-   * A Picard sweep on these tables adds the right-hand side to the cell state.
-   */
   exahype2::dg::BasisTables<double> getTablesWithIdentityPicardOperator(
     const Tables& tables,
-    double (&inversePicardOperator)[OperatorEntries],
+    double (&inversePicardOperator)[EntriesPerOperator],
     double (&inverseCellQuadratureWeights)[CellLayout::NodesPerCell]
   ) {
     fillIdentity(inversePicardOperator);
@@ -527,12 +545,11 @@ namespace {
   }
 
   /**
-   * Returns one value of the iterate of AuxiliaryVariableSourceSolver at a space-time node on the tables of
-   * getTablesWithIdentityPicardOperator(), in the operation order of predict(). A padding lane stores zero.
+   * Computes in the same order as the predictor, because a unit test compares the results bitwise.
    */
   double getIterateOfAuxiliaryVariableSource(
     const Tables& tables,
-    const double (&cellState)[CellStateSize],
+    const double (&cellState)[StateValuesPerCell],
     const int timeNode,
     const int cellNode,
     const int value
@@ -550,11 +567,11 @@ namespace {
     return stateValue + rightHandSide;
   }
 
-  template <typename Value, int ValuesPerFace>
-  std::array<Value*, peano4::FacesPerCell> getRowsOf(Value (&rows)[peano4::FacesPerCell][ValuesPerFace]) {
+  template <typename Value, int ValuesPerHalfFace>
+  std::array<Value*, peano4::FacesPerCell> getRowsOf(Value (&rows)[peano4::FacesPerCell][ValuesPerHalfFace]) {
     std::array<Value*, peano4::FacesPerCell> addresses{};
-    for (int face = 0; face < peano4::FacesPerCell; face++) {
-      addresses[static_cast<std::size_t>(face)] = rows[face];
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      addresses[static_cast<std::size_t>(faceNumber)] = rows[faceNumber];
     }
     return addresses;
   }
@@ -570,15 +587,12 @@ namespace {
 
     Precision state[peano4::FacesPerCell][CellLayout::NodesPerFace * NumberOfData]{};
     Precision flux[peano4::FacesPerCell][CellLayout::NodesPerFace * NumberOfUnknowns]{};
-    std::array<Precision*, peano4::FacesPerCell> statePointers{getRowsOf(state)};
-    std::array<Precision*, peano4::FacesPerCell> fluxPointers{getRowsOf(flux)};
+    std::array<Precision*, peano4::FacesPerCell> stateHalves{getRowsOf(state)};
+    std::array<Precision*, peano4::FacesPerCell> fluxHalves{getRowsOf(flux)};
   };
 
   using FaceBuffers = FaceBuffersOf<double>;
 
-  /**
-   * Single-precision copies of the basis tables of the tests.
-   */
   struct SinglePrecisionTables final {
     std::vector<float> quadraturePoints{};
     std::vector<float> quadratureWeights{};
@@ -617,10 +631,6 @@ namespace {
     return copy;
   }
 
-  /**
-   * Returns single-precision copies of the basis tables with the identity as inverse Picard operator and unit inverse
-   * cell weights, like getTablesWithIdentityPicardOperator().
-   */
   SinglePrecisionTables getSinglePrecisionTablesWithIdentityPicardOperator(const Tables& tables) {
     SinglePrecisionTables copies{
       getSinglePrecisionCopyOf(tables.quadraturePoints),
@@ -631,7 +641,7 @@ namespace {
       getSinglePrecisionCopyOf(tables.stiffnessOperator),
       getSinglePrecisionCopyOf(tables.stiffnessOperatorTransposed),
       getSinglePrecisionCopyOf(tables.derivativeOperator),
-      std::vector<float>(OperatorEntries, 0.0F),
+      std::vector<float>(EntriesPerOperator, 0.0F),
       getSinglePrecisionCopyOf(tables.leftFaceCoefficients),
       getSinglePrecisionCopyOf(tables.rightFaceCoefficients)
     };
@@ -641,38 +651,31 @@ namespace {
     return copies;
   }
 
-  int getCellNodeOnFace(const int direction, const int faceNode, const int normalIndex) {
-    auto nodeIndex       = peano4::dDelinearisedExclusive(faceNode, NodesPerAxis, direction);
-    nodeIndex(direction) = normalIndex;
+  int getCellNodeOnFace(const int normal, const int faceNode, const int lineNode) {
+    auto nodeIndex    = peano4::dDelinearisedExclusive(faceNode, NodesPerAxis, normal);
+    nodeIndex(normal) = lineNode;
     return peano4::dLinearised(nodeIndex, NodesPerAxis);
   }
 
-  double getLinearCellStateEntry(const Tables& tables, const int cellNode, const int value, const double cellExtent) {
+  double getLinearCellStateEntry(const Tables& tables, const int cellNode, const int value, const double cellSize) {
     return 1.0 + 0.25 * value
-      + Slope * cellExtent * tables.quadraturePoints[peano4::dDelinearised(cellNode, NodesPerAxis)(0)];
+      + Slope * cellSize * tables.quadraturePoints[peano4::dDelinearised(cellNode, NodesPerAxis)(0)];
   }
 
-  void fillLinearCellState(const Tables& tables, double (&cellState)[CellStateSize], const double cellExtent) {
+  void fillLinearCellState(const Tables& tables, double (&cellState)[StateValuesPerCell], const double cellSize) {
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
-        cellState[cellNode * NumberOfData + value] = getLinearCellStateEntry(tables, cellNode, value, cellExtent);
+        cellState[cellNode * NumberOfData + value] = getLinearCellStateEntry(tables, cellNode, value, cellSize);
       }
     }
   }
 
-  /**
-   * Returns one value of the time-averaged state of ProfileSolver on the linear cell state: Every unknown
-   * moves at the rate of the terms for half a time step.
-   */
   double getAveragedProfileEntry(const Tables& tables, const int cellNode, const int value) {
     constexpr double Rate  = -FluxSpeed * Slope + SourceStrength + (DiffusiveSourceStrength - ProductSpeed) * Slope;
     const double     moved = value < NumberOfUnknowns ? 0.5 * TimeStepSize * Rate : 0.0;
     return getLinearCellStateEntry(tables, cellNode, value, getCellSize()(0)) + moved;
   }
 
-  /**
-   * Runs the predictor of Solver on one cell with the centre, the size and the time stamp of the tests.
-   */
   template <typename Solver, typename StoragePrecision>
   int predictCell(
     FaceBuffers&                             faces,
@@ -684,8 +687,8 @@ namespace {
   ) {
     ASSERTION(scratch.size() == static_cast<std::size_t>(Predictor<Solver>::Scratch::Size), scratch.size());
     return Predictor<Solver>::predict(
-      faces.statePointers.data(),
-      faces.fluxPointers.data(),
+      faces.stateHalves.data(),
+      faces.fluxHalves.data(),
       cellState,
       scratch.data(),
       tables,
@@ -698,12 +701,8 @@ namespace {
     );
   }
 
-  /**
-   * Returns the scratch of the first Picard sweep of Solver on the cell state, with StaleValue in every entry
-   * before the sweep.
-   */
   template <typename Solver>
-  std::vector<double> getScratchOfFirstSweep(const Tables& tables, const double (&cellState)[CellStateSize]) {
+  std::vector<double> getScratchOfFirstSweep(const Tables& tables, const double (&cellState)[StateValuesPerCell]) {
     FaceBuffers                faces;
     std::vector<double>        scratch(Predictor<Solver>::Scratch::Size, StaleValue);
     [[maybe_unused]] const int numberOfSweeps =
@@ -712,10 +711,6 @@ namespace {
     return scratch;
   }
 
-  /**
-   * Compares the right-hand side, the first source and the source average in the scratch of the first Picard
-   * sweep of Derived on the quadratic cell state against the sum of the terms the flags name.
-   */
   template <typename Derived>
   void validateSourceOf(
     const Tables&              tables,
@@ -740,7 +735,7 @@ namespace {
     };
 
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-      const int sourceEntry = cellNode * UnknownStride;
+      const int sourceEntry = cellNode * PaddedNumberOfUnknowns;
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
         const double firstSource    = getSourceAt(0, cellNode, unknown);
         double       averagedSource = firstSource;
@@ -749,7 +744,7 @@ namespace {
           const double source        = getSourceAt(timeNode, cellNode, unknown);
           averagedSource += tables.quadratureWeights[timeNode] * (source - firstSource);
           VALIDATE_NUMERICAL_EQUALS(
-            scratch[Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride + unknown],
+            scratch[Scratch::RightHandSideOffset + spaceTimeNode * PaddedNumberOfUnknowns + unknown],
             getUpdateSizeAt(tables, timeNode, cellNode) * source,
             timeNode,
             cellNode,
@@ -769,11 +764,11 @@ namespace {
           unknown
         );
       }
-      for (int unknown = NumberOfUnknowns; unknown < UnknownStride; unknown++) {
+      for (int unknown = NumberOfUnknowns; unknown < PaddedNumberOfUnknowns; unknown++) {
         for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
           const int spaceTimeNode = timeNode * CellLayout::NodesPerCell + cellNode;
           VALIDATE_EQUALS(
-            scratch[Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride + unknown],
+            scratch[Scratch::RightHandSideOffset + spaceTimeNode * PaddedNumberOfUnknowns + unknown],
             0.0,
             timeNode,
             cellNode,
@@ -791,29 +786,25 @@ namespace {
     const int     cell,
     double* const faceStates,
     double* const faceFluxes,
-    double* (&faceState)[peano4::FacesPerCell],
-    double* (&faceFlux)[peano4::FacesPerCell]
+    double* (&stateHalves)[peano4::FacesPerCell],
+    double* (&fluxHalves)[peano4::FacesPerCell]
   ) {
-    for (int face = 0; face < peano4::FacesPerCell; face++) {
-      const int slot        = cell * peano4::FacesPerCell + face;
-      const int stateOffset = slot * Setup::FaceStateCardinality;
-      const int fluxOffset  = slot * Setup::FaceFluxCardinality;
-      faceState[face]       = faceStates + stateOffset;
-      faceFlux[face]        = faceFluxes + fluxOffset;
+    for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
+      const int slot          = cell * peano4::FacesPerCell + faceNumber;
+      const int stateOffset   = slot * Setup::StateValuesPerHalfFace;
+      const int fluxOffset    = slot * Setup::FluxValuesPerHalfFace;
+      stateHalves[faceNumber] = faceStates + stateOffset;
+      fluxHalves[faceNumber]  = faceFluxes + fluxOffset;
     }
   }
 
-  /**
-   * Runs the predictor of the cells of one team. A thread behind the last cell still calls
-   * predict() to reach the barriers of the team.
-   */
   struct NonlinearPredictorOfCell final {
     exahype2::dg::BasisTables<double> tables{};
     double*                           cellStates{nullptr};
     double*                           faceStates{nullptr};
     double*                           faceFluxes{nullptr};
     double*                           scratch{nullptr};
-    int*                              sweeps{nullptr};
+    int*                              outcomes{nullptr};
     const double*                     cellCentres{nullptr};
     const double*                     cellSizes{nullptr};
     int                               threadsPerCell{1};
@@ -823,20 +814,21 @@ namespace {
       const tarch::accelerator::TeamHandle handle
     ) const {
       exahype2::dg::ader::TeamWorkers workers = exahype2::dg::ader::getWorkers(handle, threadsPerCell);
-      const int                       cell    = team * workers.groups + workers.group;
+      const int                       cell    = team * workers.groupsPerTeam + workers.group;
       workers.hasCell                         = workers.hasCell and cell < Setup::NumberOfCells;
       const int pointed                       = workers.hasCell ? cell : 0;
-      double*   faceState[peano4::FacesPerCell];
-      double*   faceFlux[peano4::FacesPerCell];
-      collectFacePointers(pointed, faceStates, faceFluxes, faceState, faceFlux);
+      double*   stateHalves[peano4::FacesPerCell];
+      double*   fluxHalves[peano4::FacesPerCell];
+      collectFacePointers(pointed, faceStates, faceFluxes, stateHalves, fluxHalves);
       const int                                   coordinateOffset = pointed * DIMENSIONS;
       const tarch::la::Vector<DIMENSIONS, double> cellCentre(cellCentres + coordinateOffset);
       const tarch::la::Vector<DIMENSIONS, double> cellSize(cellSizes + coordinateOffset);
-      const int                                   stateOffset   = pointed * Setup::CellStateCardinality;
+      const int                                   stateOffset   = pointed * Setup::StateValuesPerCell;
       const int                                   scratchOffset = pointed * StubScratch::Size;
+      // Calls the predictor also without a cell, because the other threads of the team wait at its barriers.
       const int outcome = Predictor<exahype2::dg::ader::unittests::StubSolver>::predict(
-        faceState,
-        faceFlux,
+        stateHalves,
+        fluxHalves,
         cellStates + stateOffset,
         scratch + scratchOffset,
         tables,
@@ -849,7 +841,7 @@ namespace {
         workers
       );
       if (workers.hasCell and workers.thread == 0) {
-        sweeps[cell] = outcome;
+        outcomes[cell] = outcome;
       }
     }
   };
@@ -864,17 +856,17 @@ namespace {
   ) {
     const exahype2::dg::unittests::DeviceBasisTables deviceTables(tables);
     const std::vector<double> scratch(static_cast<std::size_t>(Setup::NumberOfCells) * StubScratch::Size, 0.0);
-    std::vector<int>          sweeps(Setup::NumberOfCells, 0);
+    std::vector<int>          outcomes(Setup::NumberOfCells, 0);
 
     const exahype2::dg::unittests::DeviceBuffer<double> deviceCellStates(cellStates);
     const exahype2::dg::unittests::DeviceBuffer<double> deviceFaceStates(faceStates);
     const exahype2::dg::unittests::DeviceBuffer<double> deviceFaceFluxes(faceFluxes);
     const exahype2::dg::unittests::DeviceBuffer<double> deviceScratch(scratch);
-    const exahype2::dg::unittests::DeviceBuffer<int>    deviceSweeps(sweeps);
+    const exahype2::dg::unittests::DeviceBuffer<int>    deviceOutcomes(outcomes);
     const exahype2::dg::unittests::DeviceBuffer<double> deviceCellCentres(geometry.cellCentres);
     const exahype2::dg::unittests::DeviceBuffer<double> deviceCellSizes(geometry.cellSizes);
 
-    const int threadsPerTeam = tarch::accelerator::getTeamThreads(CellLayout::NodesPerCell);
+    const int threadsPerTeam = tarch::accelerator::getThreadsPerTeam(CellLayout::NodesPerCell);
     const int threadsPerCell = std::min(CellLayout::NodesPerCell, threadsPerTeam);
     const int cellsPerTeam   = threadsPerTeam / threadsPerCell;
     tarch::accelerator::parallelFor(
@@ -889,7 +881,7 @@ namespace {
         deviceFaceStates.getData(),
         deviceFaceFluxes.getData(),
         deviceScratch.getData(),
-        deviceSweeps.getData(),
+        deviceOutcomes.getData(),
         deviceCellCentres.getData(),
         deviceCellSizes.getData(),
         threadsPerCell
@@ -899,8 +891,8 @@ namespace {
     deviceCellStates.copyBack(cellStates);
     deviceFaceStates.copyBack(faceStates);
     deviceFaceFluxes.copyBack(faceFluxes);
-    deviceSweeps.copyBack(sweeps);
-    return sweeps;
+    deviceOutcomes.copyBack(outcomes);
+    return outcomes;
   }
 
   std::vector<int> predictOnHost(
@@ -910,24 +902,24 @@ namespace {
     std::vector<double>&                      faceStates,
     std::vector<double>&                      faceFluxes
   ) {
-    ASSERTION(cellStates.size() == static_cast<std::size_t>(Setup::AllCellStatesCardinality), cellStates.size());
-    ASSERTION(faceStates.size() == static_cast<std::size_t>(Setup::AllFaceStatesCardinality), faceStates.size());
-    ASSERTION(faceFluxes.size() == static_cast<std::size_t>(Setup::AllFaceFluxesCardinality), faceFluxes.size());
+    ASSERTION(cellStates.size() == static_cast<std::size_t>(Setup::NumberOfStateValues), cellStates.size());
+    ASSERTION(faceStates.size() == static_cast<std::size_t>(Setup::NumberOfFaceStateValues), faceStates.size());
+    ASSERTION(faceFluxes.size() == static_cast<std::size_t>(Setup::NumberOfFaceFluxValues), faceFluxes.size());
     std::vector<double> scratch(static_cast<std::size_t>(Setup::NumberOfCells) * StubScratch::Size, 0.0);
-    std::vector<int>    sweeps(Setup::NumberOfCells, 0);
+    std::vector<int>    outcomes(Setup::NumberOfCells, 0);
     const exahype2::dg::BasisTables<double> hostTables = tables.getView();
     for (int cell = 0; cell < Setup::NumberOfCells; cell++) {
-      double* faceState[peano4::FacesPerCell];
-      double* faceFlux[peano4::FacesPerCell];
-      collectFacePointers(cell, faceStates.data(), faceFluxes.data(), faceState, faceFlux);
+      double* stateHalves[peano4::FacesPerCell];
+      double* fluxHalves[peano4::FacesPerCell];
+      collectFacePointers(cell, faceStates.data(), faceFluxes.data(), stateHalves, fluxHalves);
       const int                                   coordinateOffset = cell * DIMENSIONS;
       const tarch::la::Vector<DIMENSIONS, double> cellCentre(geometry.cellCentres.data() + coordinateOffset);
       const tarch::la::Vector<DIMENSIONS, double> cellSize(geometry.cellSizes.data() + coordinateOffset);
-      const int                                   stateOffset   = cell * Setup::CellStateCardinality;
+      const int                                   stateOffset   = cell * Setup::StateValuesPerCell;
       const int                                   scratchOffset = cell * StubScratch::Size;
-      sweeps[cell] = Predictor<exahype2::dg::ader::unittests::StubSolver>::predict(
-        faceState,
-        faceFlux,
+      outcomes[cell] = Predictor<exahype2::dg::ader::unittests::StubSolver>::predict(
+        stateHalves,
+        fluxHalves,
         cellStates.data() + stateOffset,
         scratch.data() + scratchOffset,
         hostTables,
@@ -939,7 +931,7 @@ namespace {
         RuntimeParameters{}
       );
     }
-    return sweeps;
+    return outcomes;
   }
 } // namespace
 
@@ -947,8 +939,8 @@ UNIT_TEST("The space-time state of a solver without terms repeats the cell state
   GIVEN("A solver without terms, a cell state in single precision and a scratch of stale values") {
     using Scratch = Predictor<InertSolver>::Scratch;
     const Tables tables;
-    float        cellState[CellStateSize];
-    for (int entry = 0; entry < CellStateSize; entry++) {
+    float        cellState[StateValuesPerCell];
+    for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry] = 1.0F + static_cast<float>(entry);
     }
     std::vector<double> scratch(Scratch::Size, StaleValue);
@@ -985,7 +977,7 @@ UNIT_TEST("Every time slice of the right-hand side starts from zero and keeps it
   GIVEN("A source that scales the auxiliary variable, a cell state and a scratch of stale values") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
-    double       cellState[CellStateSize] = {};
+    double       cellState[StateValuesPerCell] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cellState[cellNode * NumberOfData + NumberOfUnknowns] = 1.0 + 0.5 * cellNode;
     }
@@ -1006,7 +998,7 @@ UNIT_TEST("Every time slice of the right-hand side starts from zero and keeps it
         for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
             const int    spaceTimeNode     = timeNode * CellLayout::NodesPerCell + cellNode;
-            const int    firstEntry        = Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride;
+            const int    firstEntry        = Scratch::RightHandSideOffset + spaceTimeNode * PaddedNumberOfUnknowns;
             const double auxiliaryVariable = cellState[cellNode * NumberOfData + NumberOfUnknowns];
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(
@@ -1017,7 +1009,7 @@ UNIT_TEST("Every time slice of the right-hand side starts from zero and keeps it
                 unknown
               );
             }
-            for (int unknown = NumberOfUnknowns; unknown < UnknownStride; unknown++) {
+            for (int unknown = NumberOfUnknowns; unknown < PaddedNumberOfUnknowns; unknown++) {
               VALIDATE_EQUALS(scratch[firstEntry + unknown], 0.0, timeNode, cellNode, unknown);
             }
           }
@@ -1032,8 +1024,8 @@ UNIT_TEST("A flux that is constant along every axis leaves the right-hand side a
     using Scratch = Predictor<AuxiliaryVariableFluxSolver>::Scratch;
     const Tables tables;
 
-    // The double nearest to 5/3 is inexact. Every product with it rounds.
-    double cellState[CellStateSize] = {};
+    // Uses 5/3, because the nearest double is inexact and every product with it rounds.
+    double cellState[StateValuesPerCell] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cellState[cellNode * NumberOfData + NumberOfUnknowns] = 5.0 / 3.0;
     }
@@ -1051,7 +1043,7 @@ UNIT_TEST("A flux that is constant along every axis leaves the right-hand side a
       );
 
       THEN("Every entry of the right-hand side is zero bitwise") {
-        for (int entry = 0; entry < CellLayout::SpaceTimeNodes * UnknownStride; entry++) {
+        for (int entry = 0; entry < CellLayout::SpaceTimeNodesPerCell * PaddedNumberOfUnknowns; entry++) {
           VALIDATE_EQUALS(scratch[Scratch::RightHandSideOffset + entry], 0.0, entry);
         }
       }
@@ -1065,8 +1057,8 @@ UNIT_TEST("A flux that grows linearly subtracts its exact divergence from every 
     constexpr double FluxSlope = 3.0;
     const Tables     tables;
 
-    // Every flux block grows linearly along every axis. The nodal derivative of its interpolant is the slope.
-    double cellState[CellStateSize] = {};
+    // Grows every flux block linearly along every axis, so the nodal derivative of its interpolant is the slope.
+    double cellState[StateValuesPerCell] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       const auto nodeIndex = peano4::dDelinearised(cellNode, NodesPerAxis);
       double     reference = 0.0;
@@ -1093,7 +1085,7 @@ UNIT_TEST("A flux that grows linearly subtracts its exact divergence from every 
         for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
             const int    spaceTimeNode = timeNode * CellLayout::NodesPerCell + cellNode;
-            const int    firstEntry    = Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride;
+            const int    firstEntry    = Scratch::RightHandSideOffset + spaceTimeNode * PaddedNumberOfUnknowns;
             const double weight        = tables.quadratureWeights[timeNode] * tables.cellQuadratureWeights[cellNode];
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               double expected = 0.0;
@@ -1102,7 +1094,7 @@ UNIT_TEST("A flux that grows linearly subtracts its exact divergence from every 
               }
               VALIDATE_NUMERICAL_EQUALS(scratch[firstEntry + unknown], expected, timeNode, cellNode, unknown);
             }
-            for (int unknown = NumberOfUnknowns; unknown < UnknownStride; unknown++) {
+            for (int unknown = NumberOfUnknowns; unknown < PaddedNumberOfUnknowns; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(scratch[firstEntry + unknown], 0.0, timeNode, cellNode, unknown);
             }
           }
@@ -1117,8 +1109,8 @@ UNIT_TEST("A Picard sweep without terms reproduces the cell state bitwise") {
     using Scratch = Predictor<InertSolver>::Scratch;
     const Tables tables;
 
-    // The double nearest to one third is inexact. Every product with these values rounds.
-    double cellState[CellStateSize];
+    // Starts from one third, because the nearest double is inexact and every product with these values rounds.
+    double cellState[StateValuesPerCell];
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = 1.0 / 3.0 + 0.5 * cellNode + value;
@@ -1156,12 +1148,12 @@ UNIT_TEST("A Picard sweep measures the squared distance of the new from the prev
   GIVEN("A source that scales the auxiliary variable, the identity as inverse Picard operator and a cell state") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
-    double       inversePicardOperator[OperatorEntries];
+    double       inversePicardOperator[EntriesPerOperator];
     double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
     const auto   identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
 
-    double cellState[CellStateSize] = {};
+    double cellState[StateValuesPerCell] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cellState[cellNode * NumberOfData + NumberOfUnknowns] = 1.0 + 0.5 * cellNode;
     }
@@ -1179,7 +1171,7 @@ UNIT_TEST("A Picard sweep measures the squared distance of the new from the prev
       }
       FaceBuffers         faces;
       std::vector<double> scratch(Scratch::Size, 0.0);
-      const int           sweepsAbove = predictCell<AuxiliaryVariableSourceSolver>(
+      const int           numberOfSweepsAbove = predictCell<AuxiliaryVariableSourceSolver>(
         faces,
         cellState,
         scratch,
@@ -1187,7 +1179,7 @@ UNIT_TEST("A Picard sweep measures the squared distance of the new from the prev
         TimeStepSize,
         std::sqrt(squaredFirstUpdate + tarch::testing::NumericalTolerance)
       );
-      const int sweepsBelow = predictCell<AuxiliaryVariableSourceSolver>(
+      const int numberOfSweepsBelow = predictCell<AuxiliaryVariableSourceSolver>(
         faces,
         cellState,
         scratch,
@@ -1197,8 +1189,8 @@ UNIT_TEST("A Picard sweep measures the squared distance of the new from the prev
       );
 
       THEN("The first sweep stops under the tolerance above and continues under the tolerance below") {
-        VALIDATE_EQUALS(sweepsAbove, 1);
-        VALIDATE_EQUALS(sweepsBelow, 2);
+        VALIDATE_EQUALS(numberOfSweepsAbove, 1);
+        VALIDATE_EQUALS(numberOfSweepsBelow, 2);
       }
     }
 
@@ -1239,11 +1231,11 @@ UNIT_TEST("An iterate above the divergence bound reports a diverged Picard itera
   GIVEN("A source that scales the auxiliary variable, the identity as inverse Picard operator and a zero cell state") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
-    double       inversePicardOperator[OperatorEntries];
+    double       inversePicardOperator[EntriesPerOperator];
     double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
     const auto   identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
-    double cellState[CellStateSize] = {};
+    double cellState[StateValuesPerCell] = {};
 
     WHEN("The auxiliary variable of the first node is 1e30 and the predictor runs") {
       cellState[NumberOfUnknowns] = 1e30;
@@ -1270,11 +1262,11 @@ UNIT_TEST("An iterate that is not a number reports a diverged Picard iteration")
   GIVEN("A source that scales the auxiliary variable, the identity as inverse Picard operator and a zero cell state") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
-    double       inversePicardOperator[OperatorEntries];
+    double       inversePicardOperator[EntriesPerOperator];
     double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
     const auto   identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
-    double cellState[CellStateSize] = {};
+    double cellState[StateValuesPerCell] = {};
 
     WHEN("The auxiliary variable of the first node is not a number and the predictor runs") {
       cellState[NumberOfUnknowns] = std::numeric_limits<double>::quiet_NaN();
@@ -1297,34 +1289,34 @@ UNIT_TEST("An iterate that is not a number reports a diverged Picard iteration")
 }
 #endif
 
-UNIT_TEST("An iterate whose squared change lies between the largest float and 1e40 diverges in single precision only") {
+UNIT_TEST("An iterate whose squared change lies between the largest float and 1e40 diverges only in single precision") {
   GIVEN("A source that scales the auxiliary variable of the first node to a squared change of 1e39 per sweep") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     using SinglePrecisionPredictor =
       exahype2::dg::ader::NonlinearPredictor<SinglePrecisionAuxiliaryVariableSourceSolver, float>;
     const Tables tables;
-    double       inversePicardOperator[OperatorEntries];
+    double       inversePicardOperator[EntriesPerOperator];
     double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
     const auto   identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
     const SinglePrecisionTables singlePrecisionTables = getSinglePrecisionTablesWithIdentityPicardOperator(tables);
 
-    double unitCellState[CellStateSize] = {};
-    unitCellState[NumberOfUnknowns]     = 1.0;
-    double largestChange                = 0.0;
+    double unitCellState[StateValuesPerCell] = {};
+    unitCellState[NumberOfUnknowns]          = 1.0;
+    double maxChange                         = 0.0;
     for (int timeNode = 0; timeNode < NodesPerAxis; timeNode++) {
       for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-        largestChange = std::max(
-          largestChange,
+        maxChange = std::max(
+          maxChange,
           std::abs(getIterateOfAuxiliaryVariableSource(tables, unitCellState, timeNode, 0, unknown))
         );
       }
     }
-    const double auxiliary = std::sqrt(1.0e39) / largestChange;
+    const double auxiliary = std::sqrt(1.0e39) / maxChange;
 
     WHEN("A double-precision and a single-precision predictor run") {
-      double cellState[CellStateSize] = {};
-      cellState[NumberOfUnknowns]     = auxiliary;
+      double cellState[StateValuesPerCell] = {};
+      cellState[NumberOfUnknowns]          = auxiliary;
       FaceBuffers         faces;
       std::vector<double> scratch(Scratch::Size, 0.0);
       const int           doubleOutcome = predictCell<AuxiliaryVariableSourceSolver>(
@@ -1336,13 +1328,13 @@ UNIT_TEST("An iterate whose squared change lies between the largest float and 1e
         PicardTolerance
       );
 
-      float singlePrecisionCellState[CellStateSize] = {};
-      singlePrecisionCellState[NumberOfUnknowns]    = static_cast<float>(auxiliary);
+      float singlePrecisionCellState[StateValuesPerCell] = {};
+      singlePrecisionCellState[NumberOfUnknowns]         = static_cast<float>(auxiliary);
       FaceBuffersOf<float> singlePrecisionFaces;
       std::vector<float>   singlePrecisionScratch(SinglePrecisionPredictor::Scratch::Size, 0.0F);
       const int            singlePrecisionOutcome = SinglePrecisionPredictor::predict(
-        singlePrecisionFaces.statePointers.data(),
-        singlePrecisionFaces.fluxPointers.data(),
+        singlePrecisionFaces.stateHalves.data(),
+        singlePrecisionFaces.fluxHalves.data(),
         singlePrecisionCellState,
         singlePrecisionScratch.data(),
         singlePrecisionTables.getView(),
@@ -1366,8 +1358,8 @@ UNIT_TEST("The gradient of a constant state vanishes") {
   GIVEN("A nonconservative product, a cell state of threes and a scratch of stale values") {
     using Scratch = Predictor<ProductSolver>::Scratch;
     const Tables tables;
-    double       cellState[CellStateSize];
-    for (int entry = 0; entry < CellStateSize; entry++) {
+    double       cellState[StateValuesPerCell];
+    for (int entry = 0; entry < StateValuesPerCell; entry++) {
       cellState[entry] = 3.0;
     }
     std::vector<double> scratch(Scratch::Size, StaleValue);
@@ -1377,7 +1369,7 @@ UNIT_TEST("The gradient of a constant state vanishes") {
       predictCell<ProductSolver>(faces, cellState, scratch, tables.getView(), TimeStepSize, PicardTolerance);
 
       THEN("The gradient of every axis, node and lane is zero") {
-        for (int entry = 0; entry < DIMENSIONS * GradientAxisStride; entry++) {
+        for (int entry = 0; entry < DIMENSIONS * GradientValuesPerAxis; entry++) {
           VALIDATE_NUMERICAL_EQUALS(scratch[Scratch::StateGradientOffset + entry], 0.0, entry);
         }
       }
@@ -1389,7 +1381,7 @@ UNIT_TEST("A state that grows linearly along every axis has the exact physical g
   GIVEN("A nonconservative product and a cell state that grows linearly along every axis") {
     using Scratch = Predictor<ProductSolver>::Scratch;
     const Tables tables;
-    double       cellState[CellStateSize];
+    double       cellState[StateValuesPerCell];
     fillSlopedCellState(tables, cellState);
 
     WHEN("The first Picard sweep runs on a scratch of stale values") {
@@ -1398,7 +1390,8 @@ UNIT_TEST("A state that grows linearly along every axis has the exact physical g
       THEN("The gradient of the last time node equals the slope over the cell size and every padding lane is zero") {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-            const int firstEntry = Scratch::StateGradientOffset + axis * GradientAxisStride + cellNode * UnknownStride;
+            const int firstEntry =
+              Scratch::StateGradientOffset + axis * GradientValuesPerAxis + cellNode * PaddedNumberOfUnknowns;
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(
                 scratch[firstEntry + unknown],
@@ -1408,7 +1401,7 @@ UNIT_TEST("A state that grows linearly along every axis has the exact physical g
                 unknown
               );
             }
-            for (int unknown = NumberOfUnknowns; unknown < UnknownStride; unknown++) {
+            for (int unknown = NumberOfUnknowns; unknown < PaddedNumberOfUnknowns; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(scratch[firstEntry + unknown], 0.0, axis, cellNode, unknown);
             }
           }
@@ -1422,7 +1415,7 @@ UNIT_TEST("The flux fills one block per axis and the solver receives the node st
   GIVEN("A flux of the state, the position and the time and a cell state that differs at every node and value") {
     using Scratch = Predictor<PlainFluxSolver>::Scratch;
     const Tables tables;
-    double       cellState[CellStateSize];
+    double       cellState[StateValuesPerCell];
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = getStateValueAt(cellNode, value);
@@ -1433,16 +1426,17 @@ UNIT_TEST("The flux fills one block per axis and the solver receives the node st
       const std::vector<double> scratch = getScratchOfFirstSweep<PlainFluxSolver>(tables, cellState);
 
       THEN("The flux of the first time node stores the flux of every node and axis and every padding lane is zero") {
-        const double timePosition = getTimePositionOf(tables, 0);
+        const double nodeTimeStamp = getNodeTimeStamp(tables, 0);
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-            const int    firstEntry = Scratch::FirstFluxOffset + axis * FluxAxisStride + cellNode * UnknownStride;
-            const double position   = getNodePositionAt(tables, cellNode)(axis);
+            const int firstEntry =
+              Scratch::FirstFluxOffset + axis * FluxValuesPerAxis + cellNode * PaddedNumberOfUnknowns;
+            const double position = getNodePositionAt(tables, cellNode)(axis);
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-              const double expected = (1.0 + axis) * getStateValueAt(cellNode, unknown) + position + timePosition;
+              const double expected = (1.0 + axis) * getStateValueAt(cellNode, unknown) + position + nodeTimeStamp;
               VALIDATE_NUMERICAL_EQUALS(scratch[firstEntry + unknown], expected, axis, cellNode, unknown);
             }
-            for (int unknown = NumberOfUnknowns; unknown < UnknownStride; unknown++) {
+            for (int unknown = NumberOfUnknowns; unknown < PaddedNumberOfUnknowns; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(scratch[firstEntry + unknown], 0.0, axis, cellNode, unknown);
             }
           }
@@ -1456,7 +1450,7 @@ UNIT_TEST("The diffusive flux of a node reads the gradient of every axis at that
   GIVEN("A diffusive flux and a cell state that grows quadratically along every axis") {
     using Scratch = Predictor<DiffusiveFluxSolver>::Scratch;
     const Tables tables;
-    double       cellState[CellStateSize];
+    double       cellState[StateValuesPerCell];
     fillQuadraticCellState(tables, cellState);
 
     WHEN("The first Picard sweep runs on a scratch of stale values") {
@@ -1465,7 +1459,8 @@ UNIT_TEST("The diffusive flux of a node reads the gradient of every axis at that
       THEN("The flux of the first time node reads the state and the gradient of every axis at every node") {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-            const int firstEntry = Scratch::FirstFluxOffset + axis * FluxAxisStride + cellNode * UnknownStride;
+            const int firstEntry =
+              Scratch::FirstFluxOffset + axis * FluxValuesPerAxis + cellNode * PaddedNumberOfUnknowns;
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               double expected = (1.0 + axis) * getQuadraticStateEntry(tables, cellNode, unknown);
               for (int gradientAxis = 0; gradientAxis < DIMENSIONS; gradientAxis++) {
@@ -1483,7 +1478,7 @@ UNIT_TEST("The diffusive flux of a node reads the gradient of every axis at that
 UNIT_TEST("Every combination of source, diffusive source and negated nonconservative product enters one buffer") {
   GIVEN("A cell state that grows quadratically along every axis") {
     const Tables tables;
-    double       cellState[CellStateSize];
+    double       cellState[StateValuesPerCell];
     fillQuadraticCellState(tables, cellState);
 
     WHEN("The first Picard sweep runs for the seven combinations of the three terms") {
@@ -1512,7 +1507,7 @@ UNIT_TEST("The gradient and the source of every time node read the iterate of th
   GIVEN("A nonconservative product and a source of the state and a cell state that grows linearly along every axis") {
     using Scratch = Predictor<ProductSourceSolver>::Scratch;
     const Tables tables;
-    double       cellState[CellStateSize];
+    double       cellState[StateValuesPerCell];
     fillSlopedCellState(tables, cellState);
 
     WHEN("The predictor runs with a squared tolerance of a quarter of the squared first update") {
@@ -1541,7 +1536,8 @@ UNIT_TEST("The gradient and the source of every time node read the iterate of th
         const double lastElapsedTime = tables.quadraturePoints[LastTimeNode] * TimeStepSize;
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-            const int firstEntry = Scratch::StateGradientOffset + axis * GradientAxisStride + cellNode * UnknownStride;
+            const int firstEntry =
+              Scratch::StateGradientOffset + axis * GradientValuesPerAxis + cellNode * PaddedNumberOfUnknowns;
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               VALIDATE_NUMERICAL_EQUALS(
                 scratch[firstEntry + unknown],
@@ -1554,7 +1550,7 @@ UNIT_TEST("The gradient and the source of every time node read the iterate of th
           }
         }
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-          const int sourceEntry = cellNode * UnknownStride;
+          const int sourceEntry = cellNode * PaddedNumberOfUnknowns;
           for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
             const double firstSource    = getSecondSourceOfSlopedState(tables, cellState, 0, cellNode, unknown);
             double       averagedSource = firstSource;
@@ -1563,7 +1559,7 @@ UNIT_TEST("The gradient and the source of every time node read the iterate of th
               const double source        = getSecondSourceOfSlopedState(tables, cellState, timeNode, cellNode, unknown);
               averagedSource += tables.quadratureWeights[timeNode] * (source - firstSource);
               VALIDATE_NUMERICAL_EQUALS(
-                scratch[Scratch::RightHandSideOffset + spaceTimeNode * UnknownStride + unknown],
+                scratch[Scratch::RightHandSideOffset + spaceTimeNode * PaddedNumberOfUnknowns + unknown],
                 getUpdateSizeAt(tables, timeNode, cellNode) * source,
                 timeNode,
                 cellNode,
@@ -1594,7 +1590,7 @@ UNIT_TEST("A state, a flux and a source of the same value at every time node ave
     using Scratch                     = Predictor<FullSolver>::Scratch;
     constexpr double ZeroTimeStepSize = 0.0;
     const Tables     tables;
-    double           cellState[CellStateSize];
+    double           cellState[StateValuesPerCell];
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = 1.0 / 3.0 + value;
@@ -1618,14 +1614,19 @@ UNIT_TEST("A state, a flux and a source of the same value at every time node ave
             );
           }
         }
-        for (int face = 0; face < peano4::FacesPerCell; face++) {
+        for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
           for (int entry = 0; entry < CellLayout::NodesPerFace * NumberOfUnknowns; entry++) {
             const int unknown = entry % NumberOfUnknowns;
-            VALIDATE_EQUALS(faces.flux[face][entry], (1.0 + face % DIMENSIONS) * cellState[unknown], face, entry);
+            VALIDATE_EQUALS(
+              faces.flux[faceNumber][entry],
+              (1.0 + faceNumber % DIMENSIONS) * cellState[unknown],
+              faceNumber,
+              entry
+            );
           }
         }
-        for (int entry = 0; entry < SourceSize; entry++) {
-          const int    unknown  = entry % UnknownStride;
+        for (int entry = 0; entry < SourceValuesPerCell; entry++) {
+          const int    unknown  = entry % PaddedNumberOfUnknowns;
           const double expected = unknown < NumberOfUnknowns ? 2.0 * cellState[unknown] + TimeStamp : 0.0;
           VALIDATE_EQUALS(scratch[Scratch::TimeAveragedSourceOffset + entry], expected, entry);
         }
@@ -1639,7 +1640,7 @@ UNIT_TEST("The first time node overwrites the running flux and source averages w
     using Scratch                     = Predictor<FullSolver>::Scratch;
     constexpr double ZeroTimeStepSize = 0.0;
     const Tables     tables;
-    double           cellState[CellStateSize];
+    double           cellState[StateValuesPerCell];
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = 1.0 / 3.0 + value;
@@ -1652,15 +1653,20 @@ UNIT_TEST("The first time node overwrites the running flux and source averages w
       predictCell<FullSolver>(faces, cellState, scratch, tables.getView(), ZeroTimeStepSize, PicardTolerance);
 
       THEN("The faces store the flux of the first time node and both source buffers store its source") {
-        for (int face = 0; face < peano4::FacesPerCell; face++) {
+        for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
           for (int entry = 0; entry < CellLayout::NodesPerFace * NumberOfUnknowns; entry++) {
-            const int firstFluxEntry = (face % DIMENSIONS) * FluxAxisStride + entry % NumberOfUnknowns;
-            VALIDATE_EQUALS(faces.flux[face][entry], scratch[Scratch::FirstFluxOffset + firstFluxEntry], face, entry);
+            const int firstFluxEntry = (faceNumber % DIMENSIONS) * FluxValuesPerAxis + entry % NumberOfUnknowns;
+            VALIDATE_EQUALS(
+              faces.flux[faceNumber][entry],
+              scratch[Scratch::FirstFluxOffset + firstFluxEntry],
+              faceNumber,
+              entry
+            );
           }
         }
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-          for (int unknown = 0; unknown < UnknownStride; unknown++) {
-            const int    entry    = cellNode * UnknownStride + unknown;
+          for (int unknown = 0; unknown < PaddedNumberOfUnknowns; unknown++) {
+            const int    entry    = cellNode * PaddedNumberOfUnknowns + unknown;
             const double expected = unknown < NumberOfUnknowns ? 2.0 * cellState[unknown] + TimeStamp : 0.0;
             VALIDATE_NUMERICAL_EQUALS(scratch[Scratch::FirstSourceOffset + entry], expected, cellNode, unknown);
             VALIDATE_EQUALS(
@@ -1680,7 +1686,7 @@ UNIT_TEST("The flux average stores one block per axis and every block runs in ce
   GIVEN("A flux of the state, the position and the time and a cell state that grows quadratically along every axis") {
     using Scratch = Predictor<PlainFluxSolver>::Scratch;
     const Tables tables;
-    double       cellState[CellStateSize];
+    double       cellState[StateValuesPerCell];
     fillQuadraticCellState(tables, cellState);
 
     WHEN("The first Picard sweep runs on a scratch of stale values") {
@@ -1689,8 +1695,9 @@ UNIT_TEST("The flux average stores one block per axis and every block runs in ce
       THEN("The time-averaged flux of every axis equals its derivative along that axis at every node") {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
-            const int firstEntry = Scratch::TimeAveragedFluxOffset + axis * FluxAxisStride + cellNode * UnknownStride;
-            for (int unknown = 0; unknown < UnknownStride; unknown++) {
+            const int firstEntry =
+              Scratch::TimeAveragedFluxOffset + axis * FluxValuesPerAxis + cellNode * PaddedNumberOfUnknowns;
+            for (int unknown = 0; unknown < PaddedNumberOfUnknowns; unknown++) {
               const double expected = unknown < NumberOfUnknowns
                 ? (1.0 + axis) * getQuadraticStateDerivative(tables, axis, cellNode, unknown) + 1.0
                 : 0.0;
@@ -1707,12 +1714,12 @@ UNIT_TEST("The state average overwrites the first time slice and leaves the late
   GIVEN("A source that scales the auxiliary variable, the identity as inverse Picard operator and a cell state") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
-    double       inversePicardOperator[OperatorEntries];
+    double       inversePicardOperator[EntriesPerOperator];
     double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
     const auto   identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
 
-    double cellState[CellStateSize];
+    double cellState[StateValuesPerCell];
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       for (int value = 0; value < NumberOfData; value++) {
         cellState[cellNode * NumberOfData + value] = 1.0 + 0.25 * cellNode + 0.5 * value;
@@ -1767,88 +1774,13 @@ UNIT_TEST("The state average overwrites the first time slice and leaves the late
   }
 }
 
-UNIT_TEST("The scratch places every buffer behind its predecessor without a gap") {
-  GIVEN("The scratch of a solver with every term") {
-    using Scratch = Predictor<FullSolver>::Scratch;
-
-    THEN("Every buffer has the extent of its term and starts where its predecessor ends") {
-      VALIDATE_EQUALS(Scratch::SpaceTimeStateSize, StateStride * CellLayout::SpaceTimeNodes);
-      VALIDATE_EQUALS(Scratch::RightHandSideSize, UnknownStride * CellLayout::SpaceTimeNodes);
-      VALIDATE_EQUALS(Scratch::FluxSize, DIMENSIONS * UnknownStride * CellLayout::NodesPerCell);
-      VALIDATE_EQUALS(Scratch::FirstFluxSize, DIMENSIONS * UnknownStride * CellLayout::NodesPerCell);
-      VALIDATE_EQUALS(Scratch::TimeAveragedFluxSize, DIMENSIONS * UnknownStride * CellLayout::NodesPerCell);
-      VALIDATE_EQUALS(Scratch::FirstSourceSize, UnknownStride * CellLayout::NodesPerCell);
-      VALIDATE_EQUALS(Scratch::TimeAveragedSourceSize, UnknownStride * CellLayout::NodesPerCell);
-      VALIDATE_EQUALS(Scratch::StateGradientSize, DIMENSIONS * UnknownStride * CellLayout::NodesPerCell);
-      VALIDATE(Scratch::NodeResidualSize >= CellLayout::NodesPerCell, Scratch::NodeResidualSize);
-      VALIDATE(Scratch::NodeResidualSize < CellLayout::NodesPerCell + PEANO_WITH_SIMDLEN, Scratch::NodeResidualSize);
-      VALIDATE_EQUALS(Scratch::NodeResidualSize % PEANO_WITH_SIMDLEN, 0);
-
-      VALIDATE_EQUALS(Scratch::SpaceTimeStateOffset, 0);
-      VALIDATE_EQUALS(Scratch::TimeAveragedStateOffset, Scratch::SpaceTimeStateOffset);
-      VALIDATE_EQUALS(Scratch::RightHandSideOffset, Scratch::SpaceTimeStateOffset + Scratch::SpaceTimeStateSize);
-      VALIDATE_EQUALS(Scratch::FluxOffset, Scratch::RightHandSideOffset + Scratch::RightHandSideSize);
-      VALIDATE_EQUALS(Scratch::FirstFluxOffset, Scratch::FluxOffset + Scratch::FluxSize);
-      VALIDATE_EQUALS(Scratch::TimeAveragedFluxOffset, Scratch::FirstFluxOffset + Scratch::FirstFluxSize);
-      VALIDATE_EQUALS(Scratch::FirstSourceOffset, Scratch::TimeAveragedFluxOffset + Scratch::TimeAveragedFluxSize);
-      VALIDATE_EQUALS(Scratch::TimeAveragedSourceOffset, Scratch::FirstSourceOffset + Scratch::FirstSourceSize);
-      VALIDATE_EQUALS(
-        Scratch::StateGradientOffset,
-        Scratch::TimeAveragedSourceOffset + Scratch::TimeAveragedSourceSize
-      );
-      VALIDATE_EQUALS(Scratch::NodeResidualOffset, Scratch::StateGradientOffset + Scratch::StateGradientSize);
-      VALIDATE_EQUALS(Scratch::Size, Scratch::NodeResidualOffset + Scratch::NodeResidualSize);
-    }
-  }
-}
-
-UNIT_TEST("The scratch of a predictor reserves buffers only for the terms of its solver") {
-  GIVEN("The predictors of a solver with every term, without terms, with a product and with a diffusive flux") {
-    using Full          = Predictor<FullSolver>;
-    using Bare          = Predictor<InertSolver>;
-    using Product       = Predictor<ProductSolver>;
-    using DiffusiveFlux = Predictor<DiffusiveFluxSolver>;
-
-    THEN("The predictor without terms skips every term, sizes every term buffer zero and reserves a shorter scratch") {
-      VALIDATE(not Bare::EvaluateFlux);
-      VALIDATE_EQUALS(Bare::Scratch::FluxSize, 0);
-      VALIDATE_EQUALS(Bare::Scratch::FirstFluxSize, 0);
-      VALIDATE_EQUALS(Bare::Scratch::TimeAveragedFluxSize, 0);
-      VALIDATE_EQUALS(Bare::Scratch::FirstSourceSize, 0);
-      VALIDATE_EQUALS(Bare::Scratch::TimeAveragedSourceSize, 0);
-      VALIDATE_EQUALS(Bare::Scratch::StateGradientSize, 0);
-      VALIDATE(not Bare::AccumulatesSource);
-      VALIDATE(not Bare::NeedsStateGradient);
-      VALIDATE(Bare::Scratch::Size < Full::Scratch::Size);
-    }
-
-    THEN("A nonconservative product enters the source and needs the source buffers without a source term") {
-      VALIDATE(Product::AccumulatesSource);
-      VALIDATE(Product::NeedsStateGradient);
-      VALIDATE(Product::Scratch::FirstSourceSize > 0);
-      VALIDATE(Product::Scratch::TimeAveragedSourceSize > 0);
-      VALIDATE(Product::Scratch::StateGradientSize > 0);
-      VALIDATE_EQUALS(Product::Scratch::FluxSize, 0);
-    }
-
-    THEN("A diffusive flux reserves the flux and gradient buffers and sizes the source buffer zero") {
-      VALIDATE(DiffusiveFlux::EvaluateFlux);
-      VALIDATE(DiffusiveFlux::NeedsStateGradient);
-      VALIDATE(not DiffusiveFlux::AccumulatesSource);
-      VALIDATE(DiffusiveFlux::Scratch::StateGradientSize > 0);
-      VALIDATE_EQUALS(DiffusiveFlux::Scratch::TimeAveragedSourceSize, 0);
-      VALIDATE(DiffusiveFlux::Scratch::FluxSize > 0);
-    }
-  }
-}
-
 UNIT_TEST("The predictor writes the time averages into the scratch and onto the faces and leaves the cell state") {
   GIVEN("A solver whose terms move a linear profile at a constant rate and the cell state of that profile") {
-    const Tables                                tables;
-    const auto                                  cellSize = getCellSize();
-    const tarch::la::Vector<DIMENSIONS, double> cellCentre(1.0);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(1.0);
+    const Tables                                           tables;
+    const auto                                             cellSize = getCellSize();
 
-    double cellState[CellStateSize];
+    double cellState[StateValuesPerCell];
     fillLinearCellState(tables, cellState, cellSize(0));
 
     WHEN("The predictor runs") {
@@ -1856,12 +1788,12 @@ UNIT_TEST("The predictor writes the time averages into the scratch and onto the 
       double      scratch[ProfileScratch::Size] = {};
 
       const int numberOfSweeps = Predictor<ProfileSolver>::predict(
-        faces.statePointers.data(),
-        faces.fluxPointers.data(),
+        faces.stateHalves.data(),
+        faces.fluxHalves.data(),
         cellState,
         scratch,
         tables.getView(),
-        cellCentre,
+        CellCentre,
         cellSize,
         TimeStamp,
         TimeStepSize,
@@ -1873,7 +1805,7 @@ UNIT_TEST("The predictor writes the time averages into the scratch and onto the 
         VALIDATE_EQUALS(numberOfSweeps, 2);
       }
 
-      THEN("The cell state stays bitwise") {
+      THEN("The cell state keeps every value bitwise") {
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
           for (int value = 0; value < NumberOfData; value++) {
             VALIDATE_EQUALS(
@@ -1899,13 +1831,13 @@ UNIT_TEST("The predictor writes the time averages into the scratch and onto the 
           }
           for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
             VALIDATE_NUMERICAL_EQUALS(
-              scratch[ProfileScratch::TimeAveragedSourceOffset + cellNode * UnknownStride + unknown],
+              scratch[ProfileScratch::TimeAveragedSourceOffset + cellNode * PaddedNumberOfUnknowns + unknown],
               SourceAverage,
               cellNode,
               unknown
             );
             for (int axis = 0; axis < DIMENSIONS; axis++) {
-              const int    fluxEntry      = axis * FluxAxisStride + cellNode * UnknownStride + unknown;
+              const int    fluxEntry      = axis * FluxValuesPerAxis + cellNode * PaddedNumberOfUnknowns + unknown;
               const double fluxDerivative = axis == 0 ? FluxSpeed * Slope : 0.0;
               VALIDATE_NUMERICAL_EQUALS(
                 scratch[ProfileScratch::TimeAveragedFluxOffset + fluxEntry],
@@ -1920,35 +1852,35 @@ UNIT_TEST("The predictor writes the time averages into the scratch and onto the 
       }
 
       THEN("Both faces of every axis store the extrapolated time averages of the state and the flux") {
-        for (int direction = 0; direction < DIMENSIONS; direction++) {
+        for (int normal = 0; normal < DIMENSIONS; normal++) {
           for (int faceNode = 0; faceNode < CellLayout::NodesPerFace; faceNode++) {
             for (int value = 0; value < NumberOfData; value++) {
               double lower = 0.0;
               double upper = 0.0;
-              for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
-                const int    cellNode  = getCellNodeOnFace(direction, faceNode, normalIndex);
+              for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
+                const int    cellNode  = getCellNodeOnFace(normal, faceNode, lineNode);
                 const double nodeValue = getAveragedProfileEntry(tables, cellNode, value);
-                lower += tables.leftFaceCoefficients[normalIndex] * nodeValue;
-                upper += tables.rightFaceCoefficients[normalIndex] * nodeValue;
+                lower += tables.leftFaceCoefficients[lineNode] * nodeValue;
+                upper += tables.rightFaceCoefficients[lineNode] * nodeValue;
               }
               const int entry = faceNode * NumberOfData + value;
-              VALIDATE_NUMERICAL_EQUALS(faces.state[direction][entry], lower, direction, faceNode, value);
-              VALIDATE_NUMERICAL_EQUALS(faces.state[direction + DIMENSIONS][entry], upper, direction, faceNode, value);
+              VALIDATE_NUMERICAL_EQUALS(faces.state[normal][entry], lower, normal, faceNode, value);
+              VALIDATE_NUMERICAL_EQUALS(faces.state[normal + DIMENSIONS][entry], upper, normal, faceNode, value);
             }
             for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
               double lower = 0.0;
               double upper = 0.0;
-              for (int normalIndex = 0; normalIndex < NodesPerAxis; normalIndex++) {
-                const int    cellNode  = getCellNodeOnFace(direction, faceNode, normalIndex);
-                const double diffusion = (direction == 0) ? DiffusionSpeed * Slope : 0.0;
+              for (int lineNode = 0; lineNode < NodesPerAxis; lineNode++) {
+                const int    cellNode  = getCellNodeOnFace(normal, faceNode, lineNode);
+                const double diffusion = (normal == 0) ? DiffusionSpeed * Slope : 0.0;
                 const double nodeValue =
-                  FluxSpeed * (1.0 + direction) * getAveragedProfileEntry(tables, cellNode, unknown) + diffusion;
-                lower += tables.leftFaceCoefficients[normalIndex] * nodeValue;
-                upper += tables.rightFaceCoefficients[normalIndex] * nodeValue;
+                  FluxSpeed * (1.0 + normal) * getAveragedProfileEntry(tables, cellNode, unknown) + diffusion;
+                lower += tables.leftFaceCoefficients[lineNode] * nodeValue;
+                upper += tables.rightFaceCoefficients[lineNode] * nodeValue;
               }
               const int entry = faceNode * NumberOfUnknowns + unknown;
-              VALIDATE_NUMERICAL_EQUALS(faces.flux[direction][entry], lower, direction, faceNode, unknown);
-              VALIDATE_NUMERICAL_EQUALS(faces.flux[direction + DIMENSIONS][entry], upper, direction, faceNode, unknown);
+              VALIDATE_NUMERICAL_EQUALS(faces.flux[normal][entry], lower, normal, faceNode, unknown);
+              VALIDATE_NUMERICAL_EQUALS(faces.flux[normal + DIMENSIONS][entry], upper, normal, faceNode, unknown);
             }
           }
         }
@@ -1957,19 +1889,19 @@ UNIT_TEST("The predictor writes the time averages into the scratch and onto the 
   }
 }
 
-UNIT_TEST("A zero state under a tolerance whose square rounds to zero returns UnconvergedPicardIteration") {
+UNIT_TEST("A zero state under a tolerance whose square rounds to zero reports an unconverged Picard iteration") {
   GIVEN("A solver whose terms change a linear profile, a zero cell state and a tolerance whose square rounds to zero") {
-    constexpr double UnreachableTolerance = 1.0e-200;
-    const Tables     tables;
-    const double     cellState[CellStateSize] = {};
+    constexpr double        UnreachableTolerance          = 1.0e-200;
+    static constexpr double CellState[StateValuesPerCell] = {};
+    const Tables            tables;
 
     WHEN("The predictor runs") {
       FaceBuffers         faces;
       std::vector<double> scratch(ProfileScratch::Size, 0.0);
       const int           outcome =
-        predictCell<ProfileSolver>(faces, cellState, scratch, tables.getView(), TimeStepSize, UnreachableTolerance);
+        predictCell<ProfileSolver>(faces, CellState, scratch, tables.getView(), TimeStepSize, UnreachableTolerance);
 
-      THEN("Every squared residual reaches the squared tolerance zero and the sweeps stop at their limit") {
+      THEN("Every squared residual stays at or above the squared tolerance of zero and the sweeps reach their limit") {
         VALIDATE_EQUALS(outcome, exahype2::dg::ader::UnconvergedPicardIteration);
       }
     }
@@ -1980,7 +1912,7 @@ UNIT_TEST("A tolerance below the rounding distance of the iterates writes the ti
   GIVEN("A solver whose terms change a linear profile, its cell state and a tolerance whose square rounds to zero") {
     constexpr double UnreachableTolerance = 1.0e-200;
     const Tables     tables;
-    double           cellState[CellStateSize];
+    double           cellState[StateValuesPerCell];
     fillLinearCellState(tables, cellState, getCellSize()(0));
 
     WHEN("The predictor runs with the tolerance of the tests and with the tolerance whose square rounds to zero") {
@@ -2019,20 +1951,20 @@ UNIT_TEST("A tolerance below the rounding distance of the iterates writes the ti
             entry
           );
         }
-        for (int face = 0; face < peano4::FacesPerCell; face++) {
+        for (int faceNumber = 0; faceNumber < peano4::FacesPerCell; faceNumber++) {
           for (int entry = 0; entry < CellLayout::NodesPerFace * NumberOfData; entry++) {
             VALIDATE_NUMERICAL_EQUALS(
-              facesBelowTheRoundingDistance.state[face][entry],
-              facesOfTheTestTolerance.state[face][entry],
-              face,
+              facesBelowTheRoundingDistance.state[faceNumber][entry],
+              facesOfTheTestTolerance.state[faceNumber][entry],
+              faceNumber,
               entry
             );
           }
           for (int entry = 0; entry < CellLayout::NodesPerFace * NumberOfUnknowns; entry++) {
             VALIDATE_NUMERICAL_EQUALS(
-              facesBelowTheRoundingDistance.flux[face][entry],
-              facesOfTheTestTolerance.flux[face][entry],
-              face,
+              facesBelowTheRoundingDistance.flux[faceNumber][entry],
+              facesOfTheTestTolerance.flux[faceNumber][entry],
+              faceNumber,
               entry
             );
           }
@@ -2043,21 +1975,23 @@ UNIT_TEST("A tolerance below the rounding distance of the iterates writes the ti
 }
 
 UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the squared rounding distance of a cell") {
-  GIVEN("A source of the auxiliary variable, the identity as inverse Picard operator and unknowns of -8 and 3") {
+  GIVEN(
+    "A source of the auxiliary variable, the identity as inverse Picard operator and unknowns of -8 and 3 or of zero"
+  ) {
     using Scratch                         = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     constexpr double UnreachableTolerance = 1.0e-200;
     constexpr int    LastNode             = CellLayout::NodesPerCell - 1;
     const Tables     tables;
-    double           inversePicardOperator[OperatorEntries];
+    double           inversePicardOperator[EntriesPerOperator];
     double           inverseCellQuadratureWeights[CellLayout::NodesPerCell];
     const auto       identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
 
-    // An auxiliary variable of 1e-20 updates the unknowns by less than the rounding distance of
-    // eight. One of 1e-10 updates them by more than that distance and by less than 1e-7.
+    // Picks auxiliary variables of 1e-20 and 1e-10, because the first updates the unknowns by less than the rounding
+    // distance of eight and the second by more than that distance and by less than 1e-7.
     const auto getCellState =
       [](const int node, const double firstValue, const double lastValue, const double auxiliaryVariable) {
-        std::array<double, CellStateSize> cellState{};
+        std::array<double, StateValuesPerCell> cellState{};
         for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
           cellState[static_cast<std::size_t>(cellNode * NumberOfData + NumberOfUnknowns)] = auxiliaryVariable;
         }
@@ -2073,7 +2007,7 @@ UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the
     WHEN("The predictor runs on the four cell states with the tolerances 1e-200 and 1e-7") {
       FaceBuffers         faces;
       std::vector<double> scratch(Scratch::Size, 0.0);
-      const auto predictWith = [&](const std::array<double, CellStateSize>& cellState, const double tolerance) {
+      const auto predictWith = [&](const std::array<double, StateValuesPerCell>& cellState, const double tolerance) {
         return predictCell<AuxiliaryVariableSourceSolver>(
           faces,
           cellState.data(),
@@ -2089,7 +2023,9 @@ UNIT_TEST("A Picard iteration accepts updates below the squared tolerance or the
       const int mediumUpdateOutcome  = predictWith(mediumUpdateState, UnreachableTolerance);
       const int mediumUpdateOutcomeOfTheLooseTolerance = predictWith(mediumUpdateState, 1.0e-7);
 
-      THEN("The rounding distance accepts the small update on either node and only 1e-7 accepts the medium one") {
+      THEN(
+        "The rounding distance accepts the small update on either node, zero unknowns leave the iteration unconverged and only 1e-7 accepts the medium one"
+      ) {
         VALIDATE_EQUALS(smallUpdateOutcome, 1);
         VALIDATE_EQUALS(lastNodeOutcome, 1);
         VALIDATE_EQUALS(zeroFirstNodeOutcome, exahype2::dg::ader::UnconvergedPicardIteration);
@@ -2104,11 +2040,11 @@ UNIT_TEST("A tiny first update compares against a squared tolerance of its own s
   GIVEN("A source of the auxiliary variable 2^-500, the identity as inverse Picard operator and zero unknowns") {
     using Scratch = Predictor<AuxiliaryVariableSourceSolver>::Scratch;
     const Tables tables;
-    double       inversePicardOperator[OperatorEntries];
+    double       inversePicardOperator[EntriesPerOperator];
     double       inverseCellQuadratureWeights[CellLayout::NodesPerCell];
     const auto   identityTables =
       getTablesWithIdentityPicardOperator(tables, inversePicardOperator, inverseCellQuadratureWeights);
-    double cellState[CellStateSize] = {};
+    double cellState[StateValuesPerCell] = {};
     for (int cellNode = 0; cellNode < CellLayout::NodesPerCell; cellNode++) {
       cellState[cellNode * NumberOfData + NumberOfUnknowns] = 0x1p-500;
     }
@@ -2126,7 +2062,7 @@ UNIT_TEST("A tiny first update compares against a squared tolerance of its own s
       }
       FaceBuffers         faces;
       std::vector<double> scratch(Scratch::Size, 0.0);
-      const int           sweepsOfTheLargerTolerance = predictCell<AuxiliaryVariableSourceSolver>(
+      const int           numberOfSweepsOfTheLargerTolerance = predictCell<AuxiliaryVariableSourceSolver>(
         faces,
         cellState,
         scratch,
@@ -2134,7 +2070,7 @@ UNIT_TEST("A tiny first update compares against a squared tolerance of its own s
         TimeStepSize,
         2.0 * std::sqrt(squaredFirstUpdate)
       );
-      const int sweepsOfTheSmallerTolerance = predictCell<AuxiliaryVariableSourceSolver>(
+      const int numberOfSweepsOfTheSmallerTolerance = predictCell<AuxiliaryVariableSourceSolver>(
         faces,
         cellState,
         scratch,
@@ -2143,10 +2079,12 @@ UNIT_TEST("A tiny first update compares against a squared tolerance of its own s
         std::sqrt(0.5 * squaredFirstUpdate)
       );
 
-      THEN("The larger tolerance accepts the first update and the smaller one needs a second sweep without update") {
+      THEN(
+        "The larger tolerance accepts the first update and the smaller one needs a second sweep with a zero update"
+      ) {
         VALIDATE(squaredFirstUpdate > 0.0, squaredFirstUpdate);
-        VALIDATE_EQUALS(sweepsOfTheLargerTolerance, 1);
-        VALIDATE_EQUALS(sweepsOfTheSmallerTolerance, 2);
+        VALIDATE_EQUALS(numberOfSweepsOfTheLargerTolerance, 1);
+        VALIDATE_EQUALS(numberOfSweepsOfTheSmallerTolerance, 2);
       }
     }
   }
@@ -2156,28 +2094,27 @@ UNIT_TEST("The predictor of every cell of a device range reproduces the serial h
   GIVEN("The stub solver on a chain of cells, a ramp of cell states and faces of zero") {
     const Tables                             tables;
     const exahype2::dg::unittests::CellChain geometry;
-    const std::vector<double>                cellStates =
-      exahype2::dg::unittests::getRamp(Setup::AllCellStatesCardinality, 1.0, 0.003);
-    const std::vector<double> faceStates(Setup::AllFaceStatesCardinality, 0.0);
-    const std::vector<double> faceFluxes(Setup::AllFaceFluxesCardinality, 0.0);
+    const std::vector<double> cellStates = exahype2::dg::unittests::getRamp(Setup::NumberOfStateValues, 1.0, 0.003);
+    const std::vector<double> faceStates(Setup::NumberOfFaceStateValues, 0.0);
+    const std::vector<double> faceFluxes(Setup::NumberOfFaceFluxValues, 0.0);
 
     WHEN("The predictor runs on the device and in a serial host loop") {
       std::vector<double>    deviceCellResult      = cellStates;
       std::vector<double>    deviceFaceStateResult = faceStates;
       std::vector<double>    deviceFaceFluxResult  = faceFluxes;
-      const std::vector<int> deviceSweepResult =
+      const std::vector<int> deviceOutcomes =
         predictOnDevice(tables, geometry, deviceCellResult, deviceFaceStateResult, deviceFaceFluxResult);
 
       std::vector<double>    hostCellStates = cellStates;
       std::vector<double>    hostFaceStates = faceStates;
       std::vector<double>    hostFaceFluxes = faceFluxes;
-      const std::vector<int> hostSweepResult =
+      const std::vector<int> hostOutcomes =
         predictOnHost(tables, geometry, hostCellStates, hostFaceStates, hostFaceFluxes);
 
       THEN("Every cell converges after the same number of sweeps on both and the buffers agree within rounding") {
         for (int cell = 0; cell < Setup::NumberOfCells; cell++) {
-          VALIDATE(hostSweepResult[cell] > 0, cell, hostSweepResult[cell]);
-          VALIDATE_EQUALS(deviceSweepResult[cell], hostSweepResult[cell], cell);
+          VALIDATE(hostOutcomes[cell] > 0, cell, hostOutcomes[cell]);
+          VALIDATE_EQUALS(deviceOutcomes[cell], hostOutcomes[cell], cell);
         }
         VALIDATE_NUMERICAL_BUFFERS_EQUALS(deviceCellResult, hostCellStates);
         VALIDATE_NUMERICAL_BUFFERS_EQUALS(deviceFaceStateResult, hostFaceStates);

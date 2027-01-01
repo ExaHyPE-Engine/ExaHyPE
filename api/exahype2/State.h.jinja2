@@ -42,8 +42,7 @@ namespace {{FULL_QUALIFIED_NAMESPACE}} {
 } // namespace {{FULL_QUALIFIED_NAMESPACE}}
 
 /**
- * Stores the unknowns of one point of the solution array. The pointer overloads of the PDE terms
- * access the solution array through this struct.
+ * Stores the unknowns of one point of the solution array, through which the pointer overloads of the PDE terms access it.
  */
 template <typename Value>
 struct __attribute__((may_alias)) {{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}Unknowns {
@@ -67,13 +66,13 @@ TARGET_DECLARE_END
 static_assert(
   sizeof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}Unknowns<double>) == {{NUMBER_OF_UNKNOWNS}} * sizeof(double)
     and alignof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}Unknowns<double>) == alignof(double),
-  "The unknowns of one point occupy consecutive values of the solution array"
+  "Expected the unknowns of one point to occupy consecutive values of the solution array"
 );
 
 static_assert(
   sizeof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}State<double>) == {{NUMBER_OF_DATA}} * sizeof(double)
     and alignof({{FULL_QUALIFIED_NAMESPACE}}::{{SOLVER_NAME}}State<double>) == alignof(double),
-  "The state of one point occupies consecutive values of the solution array"
+  "Expected the state of one point to occupy consecutive values of the solution array"
 );
 
 #include "{{CLASSNAME}}.cpph"

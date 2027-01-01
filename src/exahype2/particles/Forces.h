@@ -15,14 +15,8 @@ namespace exahype2::particles {
   struct State;
 } // namespace exahype2::particles
 
-/**
- * How a particle reads the fluid state at its position.
- */
 enum class exahype2::particles::InterpolationScheme : int { None = 0, PiecewiseConstant = 1, PiecewiseLinear = 2 };
 
-/**
- * How a particle advances over one time step.
- */
 enum class exahype2::particles::IntegrationScheme : int {
   Static            = 0,
   ExplicitEuler     = 1,
@@ -34,7 +28,7 @@ enum class exahype2::particles::IntegrationScheme : int {
 };
 
 /**
- * One bit per force. A set of forces is the sum of its members.
+ * Assigns one bit per force, so the sum of its members stores a set of forces.
  */
 enum class exahype2::particles::ForceType : int {
   None            = 0,
@@ -45,9 +39,6 @@ enum class exahype2::particles::ForceType : int {
 };
 
 TARGET_DECLARE
-/**
- * Motion parameters of a tracer set. forceMethod is the sum of the enabled ForceType values.
- */
 struct exahype2::particles::Forces final {
   exahype2::particles::InterpolationScheme interpolationScheme{exahype2::particles::InterpolationScheme::None};
   exahype2::particles::IntegrationScheme   integrationScheme{exahype2::particles::IntegrationScheme::Static};
@@ -56,7 +47,7 @@ struct exahype2::particles::Forces final {
   double                                   gravityMagnitude{1.0};
   double                                   dynamicViscosity{1.0};
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD bool enables(exahype2::particles::ForceType force) const;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool enables(exahype2::particles::ForceType force) const;
 };
 
 struct exahype2::particles::State final {
@@ -73,19 +64,27 @@ namespace exahype2::particles {
   constexpr int ParticleMassAttribute         = 1 + 3 * DIMENSIONS;
   constexpr int ParticleRadiusAttribute       = 2 + 3 * DIMENSIONS;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getMass(const exahype2::particles::Particle& particle);
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getRadius(const exahype2::particles::Particle& particle);
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getFluidDensity(const exahype2::particles::Particle& particle);
-
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getFluidVelocity(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getMass(
     const exahype2::particles::Particle& particle
   );
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getVelocity(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getRadius(
     const exahype2::particles::Particle& particle
   );
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getAcceleration(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getFluidDensity(
+    const exahype2::particles::Particle& particle
+  );
+
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double> getFluidVelocity(
+    const exahype2::particles::Particle& particle
+  );
+
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double> getVelocity(
+    const exahype2::particles::Particle& particle
+  );
+
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double> getAcceleration(
     const exahype2::particles::Particle& particle
   );
 
@@ -99,7 +98,7 @@ namespace exahype2::particles {
     const tarch::la::Vector<DIMENSIONS, double>& acceleration
   );
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD exahype2::particles::State getState(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr exahype2::particles::State getState(
     const exahype2::particles::Particle& particle
   );
 
@@ -113,7 +112,7 @@ namespace exahype2::particles {
     const tarch::la::Vector<DIMENSIONS, double>& position,
     const exahype2::particles::Forces&           forces,
     const tarch::la::Vector<DIMENSIONS, double>& domainOffset,
-    const tarch::la::Vector<DIMENSIONS, double>& domainWidth
+    const tarch::la::Vector<DIMENSIONS, double>& domainSize
   );
 } // namespace exahype2::particles
 TARGET_DECLARE_END

@@ -29,10 +29,10 @@ namespace {
   constexpr int NumberOfParticleData = exahype2::particles::ParticleMassAttribute + 1;
   TARGET_DECLARE_END
 
-  constexpr double QuadratureNodes1D[NodesPerAxis] = {0.21132486540518713, 0.7886751345948129};
+  constexpr double QuadraturePoints[NodesPerAxis] = {0.21132486540518713, 0.7886751345948129};
 
-  const tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
-  const tarch::la::Vector<DIMENSIONS, double> DomainWidth(1.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainOffset(0.0);
+  constexpr tarch::la::Vector<DIMENSIONS, double> DomainSize(1.0);
 
   using CellPool = tarch::accelerator::ChunkedMemoryPool<double>;
   using Set      = exahype2::particles::ParticleSet<NumberOfParticleData>;
@@ -46,12 +46,12 @@ namespace {
   }
 
   std::vector<double> getLinearCell(
-    const tarch::la::Vector<DIMENSIONS, double>& centre,
-    const tarch::la::Vector<DIMENSIONS, double>& width
+    const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
+    const tarch::la::Vector<DIMENSIONS, double>& cellSize
   ) {
     std::vector<double> Q(ValuesPerCell, 0.0);
     peano4::dForEach(NodesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& node) {
-      const auto position = exahype2::dg::getQuadraturePoint(centre, width, node, QuadratureNodes1D);
+      const auto position = exahype2::dg::getQuadraturePoint(cellCentre, cellSize, node, QuadraturePoints);
       for (int unknown = 0; unknown < NumberOfData; unknown++) {
         Q[static_cast<std::size_t>(peano4::dLinearised(node, NodesPerAxis)) * NumberOfData + unknown] =
           getLinearField(unknown, position);
@@ -82,18 +82,15 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * A regular grid with a solution of constant velocity along the first axis.
-   */
   struct Grid final {
     const peano4::CellConnectivity&    cellConnectivity;
     CellPool                           solution{ValuesPerCell};
-    tarch::accelerator::Buffer<double> quadratureNodes{tarch::MemoryLocation::Device};
+    tarch::accelerator::Buffer<double> quadraturePoints{tarch::MemoryLocation::Device};
 
     explicit Grid(const double velocity) :
       cellConnectivity(buildGrid()) {
       solution.reserve(cellConnectivity.getNumberOfSlots());
-      quadratureNodes.setValues(std::vector<double>(QuadratureNodes1D, QuadratureNodes1D + NodesPerAxis));
+      quadraturePoints.setValues(std::vector<double>(QuadraturePoints, QuadraturePoints + NodesPerAxis));
       tarch::accelerator::parallelFor(
         tarch::accelerator::Range(cellConnectivity.getCells().size),
         FillNodeVelocity{cellConnectivity.onDevice(), solution.getView(), velocity}
@@ -109,14 +106,10 @@ namespace {
   using FacePool = tarch::accelerator::ChunkedMemoryPool<double>;
 
   TARGET_DECLARE
-  /**
-   * Writes the linear field into the lower half of the nodes of one face and the field plus
-   * upperShift into its upper half.
-   */
   struct FillFaceStates final {
     peano4::CellConnectivity cellConnectivity{};
     FacePool::View           faceStates{};
-    const double*            quadratureNodes{nullptr};
+    const double*            quadraturePoints{nullptr};
     double                   upperShift{0.0};
 
     INLINE_METHOD GPU_CALLABLE_METHOD void operator()(const int face) const {
@@ -129,7 +122,7 @@ namespace {
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           position(axis) = cellConnectivity.getFaceCentre(face, axis);
           if (axis != normal) {
-            position(axis) += (quadratureNodes[nodeIndex(axis)] - 0.5) * cellConnectivity.getFaceWidth(face, axis);
+            position(axis) += (quadraturePoints[nodeIndex(axis)] - 0.5) * cellConnectivity.getFaceSize(face, axis);
           }
         }
         for (int unknown = 0; unknown < NumberOfData; unknown++) {
@@ -144,13 +137,15 @@ namespace {
   void fillFaceStates(const Grid& grid, FacePool& faceStates, const double upperShift) {
     tarch::accelerator::parallelFor(
       tarch::accelerator::Range(grid.cellConnectivity.getNumberOfFaces()),
-      FillFaceStates{grid.cellConnectivity.onDevice(), faceStates.getView(), grid.quadratureNodes.getData(), upperShift}
+      FillFaceStates{
+        grid.cellConnectivity.onDevice(),
+        faceStates.getView(),
+        grid.quadraturePoints.getData(),
+        upperShift
+      }
     );
   }
 
-  /**
-   * Returns the forces of a tracer that moves with the fluid velocity.
-   */
   exahype2::particles::Forces getFluidTracer() {
     exahype2::particles::Forces forces;
     forces.interpolationScheme = exahype2::particles::InterpolationScheme::PiecewiseLinear;
@@ -168,9 +163,6 @@ namespace {
     return values;
   }
 
-  /**
-   * Inserts into the set one particle at 0.1 along every axis whose attributes all equal 42.
-   */
   template <typename SampleSet>
   void insertParticleWithAttributes42(const Grid& grid, SampleSet& particles) {
     std::vector<double> values(SampleSet::ValuesPerParticle, 42.0);
@@ -178,39 +170,31 @@ namespace {
     particles.insert(grid.cellConnectivity, values);
   }
 
-  /**
-   * Samples the first unknown of the fluid into the first attribute of every particle of the set.
-   * The particles keep their positions.
-   */
   template <typename SampleSet>
   void sampleIntoTheFirstAttribute(const Grid& grid, SampleSet& particles) {
-    constexpr int               Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
+    constexpr int               NumberOfAttributes = SampleSet::ValuesPerParticle - DIMENSIONS;
     exahype2::particles::Forces forces;
     forces.interpolationScheme = exahype2::particles::InterpolationScheme::PiecewiseLinear;
-    exahype2::dg::traceParticles<NodesPerAxis, NumberOfData, Attributes, 0>(
+    exahype2::dg::traceParticles<NodesPerAxis, NumberOfData, NumberOfAttributes, 0>(
       grid.cellConnectivity,
       grid.solution,
-      grid.quadratureNodes.getData(),
+      grid.quadraturePoints.getData(),
       0.25,
       particles,
       forces,
       DomainOffset,
-      DomainWidth,
+      DomainSize,
       0
     );
     particles.download();
   }
 
-  /**
-   * Checks that every particle of the set stores the velocity two in its first attribute and keeps its other attributes
-   * and its position.
-   */
   template <typename SampleSet>
   void validateSampledParticles(const SampleSet& particles) {
-    constexpr int Attributes = SampleSet::ValuesPerParticle - DIMENSIONS;
+    constexpr int NumberOfAttributes = SampleSet::ValuesPerParticle - DIMENSIONS;
     for (int index = 0; index < particles.getSize(); index++) {
       VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[0], 2.0);
-      for (int attribute = 1; attribute < Attributes; attribute++) {
+      for (int attribute = 1; attribute < NumberOfAttributes; attribute++) {
         VALIDATE_EQUALS(particles.getData(index)[attribute], 42.0);
       }
       for (int axis = 0; axis < DIMENSIONS; axis++) {
@@ -221,11 +205,11 @@ namespace {
 } // namespace
 
 UNIT_TEST("The interpolation writes unknown k into the k-th named entry and leaves the other entries unchanged") {
-  GIVEN("A cell of the linear field around 0.5 of width 0.4, the position 0.37 and a particle with zero entries") {
-    const tarch::la::Vector<DIMENSIONS, double> centre(0.5);
-    const tarch::la::Vector<DIMENSIONS, double> width(0.4);
-    const tarch::la::Vector<DIMENSIONS, double> position(0.37);
-    const std::vector<double>                   Q = getLinearCell(centre, width);
+  GIVEN("A cell of the linear field around 0.5 of size 0.4, the position 0.37 and a particle with zero entries") {
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellCentre(0.5);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> CellSize(0.4);
+    static constexpr tarch::la::Vector<DIMENSIONS, double> Position(0.37);
+    const std::vector<double>                              Q = getLinearCell(CellCentre, CellSize);
 
     double                        values[Set::ValuesPerParticle] = {};
     exahype2::particles::Particle particle;
@@ -236,44 +220,44 @@ UNIT_TEST("The interpolation writes unknown k into the k-th named entry and leav
     WHEN("The piecewise linear interpolation writes the unknowns zero and one into the entries three and one") {
       exahype2::dg::interpolateFields<NodesPerAxis, NumberOfData, double, 3, 1>(
         exahype2::particles::InterpolationScheme::PiecewiseLinear,
-        centre,
-        width,
-        QuadratureNodes1D,
+        CellCentre,
+        CellSize,
+        QuadraturePoints,
         Q.data(),
-        position,
+        Position,
         particle
       );
 
       THEN("The entries three and one store their unknown at the position and the entries zero and two stay zero") {
-        VALIDATE_NUMERICAL_EQUALS(data[3], getLinearField(0, position));
-        VALIDATE_NUMERICAL_EQUALS(data[1], getLinearField(1, position));
+        VALIDATE_NUMERICAL_EQUALS(data[3], getLinearField(0, Position));
+        VALIDATE_NUMERICAL_EQUALS(data[1], getLinearField(1, Position));
         VALIDATE_NUMERICAL_EQUALS(data[0], 0.0);
         VALIDATE_NUMERICAL_EQUALS(data[2], 0.0);
       }
     }
 
-    WHEN("The test calls interpolateFields() for the entry zero with the scheme None") {
+    WHEN("The test interpolates into the entry zero with the interpolation switched off") {
       exahype2::dg::interpolateFields<NodesPerAxis, NumberOfData, double, 0>(
         exahype2::particles::InterpolationScheme::None,
-        centre,
-        width,
-        QuadratureNodes1D,
+        CellCentre,
+        CellSize,
+        QuadraturePoints,
         Q.data(),
-        position,
+        Position,
         particle
       );
 
       THEN("The entry zero stays zero") { VALIDATE_NUMERICAL_EQUALS(data[0], 0.0); }
     }
 
-    WHEN("The test calls interpolateFields() with an empty field list and the piecewise linear scheme") {
+    WHEN("The test interpolates with an empty field list and the piecewise linear scheme") {
       exahype2::dg::interpolateFields<NodesPerAxis, NumberOfData, double>(
         exahype2::particles::InterpolationScheme::PiecewiseLinear,
-        centre,
-        width,
-        QuadratureNodes1D,
+        CellCentre,
+        CellSize,
+        QuadraturePoints,
         Q.data(),
-        position,
+        Position,
         particle
       );
 
@@ -298,7 +282,7 @@ UNIT_TEST("A tracer takes and follows the fluid velocity, wraps through a period
     particles.insert(grid.cellConnectivity, getTracerAt(0.1));
     wrapped.insert(grid.cellConnectivity, getTracerAt(0.9));
     reflected.insert(grid.cellConnectivity, getTracerAt(0.9));
-    const int insertedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
+    const int numberOfInsertedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
 
     WHEN("One step traces the tracers, one of those at 0.9 through the periodic first axis") {
       exahype2::dg::traceParticles<
@@ -309,14 +293,14 @@ UNIT_TEST("A tracer takes and follows the fluid velocity, wraps through a period
         exahype2::particles::ParticleVelocityAttribute + DIMENSIONS - 1
       >(grid.cellConnectivity,
         grid.solution,
-        grid.quadratureNodes.getData(),
+        grid.quadraturePoints.getData(),
         TimeStepSize,
         particles,
         getFluidTracer(),
         DomainOffset,
-        DomainWidth,
+        DomainSize,
         0);
-      const int tracedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
+      const int numberOfTracedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
       exahype2::dg::traceParticles<
         NodesPerAxis,
         NumberOfData,
@@ -325,14 +309,14 @@ UNIT_TEST("A tracer takes and follows the fluid velocity, wraps through a period
         exahype2::particles::ParticleVelocityAttribute + DIMENSIONS - 1
       >(grid.cellConnectivity,
         grid.solution,
-        grid.quadratureNodes.getData(),
+        grid.quadraturePoints.getData(),
         TimeStepSize,
         wrapped,
         getFluidTracer(),
         DomainOffset,
-        DomainWidth,
+        DomainSize,
         FirstAxisPeriodic);
-      const int wrappedParticles = peano4::unittests::getGlobalSumOf(wrapped.getSize());
+      const int numberOfWrappedParticles = peano4::unittests::getGlobalSumOf(wrapped.getSize());
       exahype2::dg::traceParticles<
         NodesPerAxis,
         NumberOfData,
@@ -341,23 +325,23 @@ UNIT_TEST("A tracer takes and follows the fluid velocity, wraps through a period
         exahype2::particles::ParticleVelocityAttribute + DIMENSIONS - 1
       >(grid.cellConnectivity,
         grid.solution,
-        grid.quadratureNodes.getData(),
+        grid.quadraturePoints.getData(),
         TimeStepSize,
         reflected,
         getFluidTracer(),
         DomainOffset,
-        DomainWidth,
+        DomainSize,
         0);
-      const int reflectedParticles = peano4::unittests::getGlobalSumOf(reflected.getSize());
+      const int numberOfReflectedParticles = peano4::unittests::getGlobalSumOf(reflected.getSize());
       particles.download();
       wrapped.download();
       reflected.download();
 
       THEN("Every set keeps its tracer and every tracer moves, wraps or reflects and samples the fluid velocity") {
-        VALIDATE_EQUALS(insertedParticles, 1);
-        VALIDATE_EQUALS(tracedParticles, 1);
-        VALIDATE_EQUALS(wrappedParticles, 1);
-        VALIDATE_EQUALS(reflectedParticles, 1);
+        VALIDATE_EQUALS(numberOfInsertedParticles, 1);
+        VALIDATE_EQUALS(numberOfTracedParticles, 1);
+        VALIDATE_EQUALS(numberOfWrappedParticles, 1);
+        VALIDATE_EQUALS(numberOfReflectedParticles, 1);
         for (int index = 0; index < particles.getSize(); index++) {
           VALIDATE_NUMERICAL_EQUALS(particles.getPosition(index)(0), 0.1 + Velocity * TimeStepSize);
           VALIDATE_NUMERICAL_EQUALS(particles.getPosition(index)(DIMENSIONS - 1), 0.5);
@@ -390,13 +374,13 @@ UNIT_TEST("Static sampling writes only its named attributes, also into a set wit
     WHEN("The static sampling interpolates the fluid into the first attribute of both sets") {
       sampleIntoTheFirstAttribute(grid, small);
       sampleIntoTheFirstAttribute(grid, full);
-      const int smallParticles = peano4::unittests::getGlobalSumOf(small.getSize());
-      const int fullParticles  = peano4::unittests::getGlobalSumOf(full.getSize());
+      const int numberOfParticlesInTheSmallSet = peano4::unittests::getGlobalSumOf(small.getSize());
+      const int numberOfParticlesInTheFullSet  = peano4::unittests::getGlobalSumOf(full.getSize());
 
       THEN("Both sets contain one particle with velocity two in its first attribute and every other value unchanged") {
-        VALIDATE_EQUALS(smallParticles, 1);
+        VALIDATE_EQUALS(numberOfParticlesInTheSmallSet, 1);
         validateSampledParticles(small);
-        VALIDATE_EQUALS(fullParticles, 1);
+        VALIDATE_EQUALS(numberOfParticlesInTheFullSet, 1);
         validateSampledParticles(full);
       }
     }
@@ -405,8 +389,7 @@ UNIT_TEST("Static sampling writes only its named attributes, also into a set wit
 
 UNIT_TEST("A particle on a face plane takes the mean of the two traces and, for the named field, their jump") {
   GIVEN(
-    "A grid whose face states store the linear field below and the field plus ten above every face and one "
-    "particle on and one off the first cell boundary"
+    "A grid whose face states store the linear field below and the field plus ten above every face and one particle on and one off the first cell boundary"
   ) {
     constexpr double UpperShift = 10.0;
     constexpr double Plane      = 1.0 / peano4::SubdivisionFactor;
@@ -418,13 +401,13 @@ UNIT_TEST("A particle on a face plane takes the mean of the two traces and, for 
     Set away;
     particles.insert(grid.cellConnectivity, getTracerAt(Plane));
     away.insert(grid.cellConnectivity, getTracerAt(0.5 * Plane));
-    const int insertedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
+    const int numberOfInsertedParticles = peano4::unittests::getGlobalSumOf(particles.getSize());
 
     WHEN("The faces along the first axis trace into both particles") {
       exahype2::dg::traceFaceValues<NodesPerAxis, NumberOfData, NumberOfParticleData, 1>(
         grid.cellConnectivity,
         faceStates,
-        grid.quadratureNodes.getData(),
+        grid.quadraturePoints.getData(),
         particles,
         0,
         Plane
@@ -433,7 +416,7 @@ UNIT_TEST("A particle on a face plane takes the mean of the two traces and, for 
       exahype2::dg::traceFaceValues<NodesPerAxis, NumberOfData, NumberOfParticleData, 1>(
         grid.cellConnectivity,
         faceStates,
-        grid.quadratureNodes.getData(),
+        grid.quadraturePoints.getData(),
         away,
         0,
         Plane
@@ -441,7 +424,7 @@ UNIT_TEST("A particle on a face plane takes the mean of the two traces and, for 
       away.download();
 
       THEN("The particle on the boundary stores the mean and the jump ten and the particle off it stays zero") {
-        VALIDATE_EQUALS(insertedParticles, 1);
+        VALIDATE_EQUALS(numberOfInsertedParticles, 1);
         for (int index = 0; index < particles.getSize(); index++) {
           const auto position = particles.getPosition(index);
           VALIDATE_NUMERICAL_EQUALS(particles.getData(index)[0], getLinearField(0, position) + 0.5 * UpperShift);

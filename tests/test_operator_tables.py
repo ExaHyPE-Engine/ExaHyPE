@@ -17,25 +17,25 @@ WEIGHTS = [
 
 
 def count_order_dependent_products():
-    nodes = len(WEIGHTS)
+    nodes_per_axis = len(WEIGHTS)
     products = tensor_product(WEIGHTS, 3)
-    failures = 0
-    for indices in itertools.product(range(nodes), repeat=3):
-        index = (indices[0] * nodes + indices[1]) * nodes + indices[2]
+    number_of_failures = 0
+    for indices in itertools.product(range(nodes_per_axis), repeat=3):
+        index = (indices[0] * nodes_per_axis + indices[1]) * nodes_per_axis + indices[2]
         for permutation in itertools.permutations(indices):
-            permuted = (permutation[0] * nodes + permutation[1]) * nodes + permutation[
-                2
-            ]
+            permuted = (
+                permutation[0] * nodes_per_axis + permutation[1]
+            ) * nodes_per_axis + permutation[2]
             if products[permuted] != products[index]:
-                failures += 1
+                number_of_failures += 1
         expected = WEIGHTS[indices[0]] * WEIGHTS[indices[1]] * WEIGHTS[indices[2]]
         if abs(products[index] - expected) > 1.0e-15 * abs(expected):
-            failures += 1
-    return failures
+            number_of_failures += 1
+    return number_of_failures
 
 
 def count_asymmetric_points():
-    failures = 0
+    number_of_failures = 0
     for basis_type in (GaussLegendreBasis, GaussLobattoBasis):
         for number_of_points in range(2, 9):
             basis = basis_type(number_of_points)
@@ -43,10 +43,10 @@ def count_asymmetric_points():
             last = len(points) - 1
             for node, point in enumerate(points):
                 if point - 0.5 != -(points[last - node] - 0.5):
-                    failures += 1
+                    number_of_failures += 1
                 if abs(point - float(basis.quadrature_points[node])) > 2.0e-16:
-                    failures += 1
-    return failures
+                    number_of_failures += 1
+    return number_of_failures
 
 
 def accepts_single_lobatto_point():
@@ -58,20 +58,20 @@ def accepts_single_lobatto_point():
 
 
 def main():
-    products = count_order_dependent_products()
-    if products:
+    number_of_products = count_order_dependent_products()
+    if number_of_products:
         print(
-            f"Detected {products} tensor products that depend on the order of the axes or miss their weights"
+            f"Detected {number_of_products} tensor products that depend on the order of the axes or miss their weights"
         )
-    points = count_asymmetric_points()
-    if points:
+    number_of_points = count_asymmetric_points()
+    if number_of_points:
         print(
-            f"Detected {points} rounded quadrature points that mirror inexactly or miss their exact point"
+            f"Detected {number_of_points} rounded quadrature points that mirror inexactly or miss their exact point"
         )
     single_point = accepts_single_lobatto_point()
     if single_point:
         print("Detected a Gauss-Lobatto quadrature that accepts a single point")
-    if products or points or single_point:
+    if number_of_products or number_of_points or single_point:
         sys.exit(1)
     print(
         "Checked that every tensor product returns the same bits for every order of the axes"

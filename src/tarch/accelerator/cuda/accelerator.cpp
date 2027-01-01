@@ -8,7 +8,7 @@
 #include "tarch/accelerator/cuda/Device.h"
 
 namespace {
-  void activateDevice(int device) {
+  void activateDevice(const int device) {
     int currentDevice = -1;
     CHECK_CUDA_ERROR(cudaGetDevice(&currentDevice));
     if (currentDevice != device) {
@@ -18,7 +18,7 @@ namespace {
 } // namespace
 
 void*
-tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
+tarch::accelerator::allocateDeviceMemory(const std::size_t sizeInBytes, const int device) {
   void* data = nullptr;
   ASSERTION(device >= 0, device);
   activateDevice(device);
@@ -28,7 +28,7 @@ tarch::accelerator::allocateDeviceMemory(std::size_t sizeInBytes, int device) {
 }
 
 void*
-tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
+tarch::accelerator::allocatePinnedMemory(const std::size_t sizeInBytes, const int device) {
   void* data = nullptr;
   ASSERTION(device >= 0, device);
   CHECK_CUDA_ERROR(cudaMallocHost(&data, sizeInBytes));
@@ -37,65 +37,72 @@ tarch::accelerator::allocatePinnedMemory(std::size_t sizeInBytes, int device) {
 }
 
 void
-tarch::accelerator::freeDeviceMemory(void* data, int device) {
+tarch::accelerator::freeDeviceMemory(void* const data, const int device) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
   CHECK_CUDA_ERROR(cudaFree(data));
 }
 
 void
-tarch::accelerator::freePinnedMemory(void* data, int device) {
+tarch::accelerator::freePinnedMemory(void* const data, const int device) {
   ASSERTION(device >= 0, device);
   CHECK_CUDA_ERROR(cudaFreeHost(data));
 }
 
 void
-tarch::accelerator::copyToDeviceMemory(void* target, const void* source, std::size_t sizeInBytes, int device) {
+tarch::accelerator::copyToDeviceMemory(
+  void* const       target,
+  const void* const source,
+  const std::size_t sizeInBytes,
+  const int         device
+) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
   CHECK_CUDA_ERROR(
     cudaMemcpyAsync(target, source, sizeInBytes, cudaMemcpyHostToDevice, tarch::accelerator::getDeviceStream())
   );
-  // A copy from pinned host memory returns before the transfer ends. The caller could then overwrite its source.
+  // Waits for the copy, because a copy from pinned host memory returns before the transfer ends and the caller could
+  // overwrite its source.
   CHECK_CUDA_ERROR(cudaStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 void
 tarch::accelerator::copyToPinnedMemory(
-  void*                target,
-  const void*          source,
-  std::size_t          sizeInBytes,
-  [[maybe_unused]] int device
+  void* const                target,
+  const void* const          source,
+  const std::size_t          sizeInBytes,
+  [[maybe_unused]] const int device
 ) {
   std::memcpy(target, source, sizeInBytes);
 }
 
 void
-tarch::accelerator::copyFromDeviceMemory(const void* source, void* target, std::size_t sizeInBytes, int device) {
+tarch::accelerator::copyFromDeviceMemory(
+  const void* const source,
+  void* const       target,
+  const std::size_t sizeInBytes,
+  const int         device
+) {
   ASSERTION(device >= 0, device);
   activateDevice(device);
   CHECK_CUDA_ERROR(
     cudaMemcpyAsync(target, source, sizeInBytes, cudaMemcpyDeviceToHost, tarch::accelerator::getDeviceStream())
   );
-  // A copy into pinned host memory returns before the transfer ends. The caller could then read stale values.
+  // Waits for the copy, because a copy into pinned host memory returns before the transfer ends and the caller could
+  // read stale values.
   CHECK_CUDA_ERROR(cudaStreamSynchronize(tarch::accelerator::getDeviceStream()));
 }
 
 void
 tarch::accelerator::copyFromPinnedMemory(
-  const void*          source,
-  void*                target,
-  std::size_t          sizeInBytes,
-  [[maybe_unused]] int device
+  const void* const          source,
+  void* const                target,
+  const std::size_t          sizeInBytes,
+  [[maybe_unused]] const int device
 ) {
   std::memcpy(target, source, sizeInBytes);
 }
 
-/**
- * Blocks until every launch and copy on the stream of the current device has completed. copyFrom()
- * and every reduction wait for the stream themselves. A caller waits here before it reads device
- * memory in another way, such as through MPI.
- */
 void
 tarch::accelerator::waitForDevice() {
   CHECK_CUDA_ERROR(cudaStreamSynchronize(tarch::accelerator::getDeviceStream()));

@@ -20,38 +20,37 @@ void
 tarch::plotter::VTKHDFFileWriter::write(
   const tarch::plotter::Mesh& mesh,
   const std::string&          outputDirectory,
-  const std::string&          filename,
-  const double                time
+  const std::string&          fileName,
+  const double                timeStamp
 ) {
   validateMesh(mesh);
   createOutputDirectory(outputDirectory);
 
-  const std::string filePath   = (std::filesystem::path(outputDirectory) / (filename + ".vtkhdf")).string();
+  const std::string filePath   = (std::filesystem::path(outputDirectory) / (fileName + ".vtkhdf")).string();
   const bool        firstWrite = _createdFiles.insert(filePath).second;
 
   const auto check = [&filePath](const herr_t status) {
     if (status < 0) {
-      tarch::terminateWithError("The plotter cannot write the file '" + filePath + "'");
+      tarch::terminateWithError("Terminated because the file '" + filePath + "' cannot be written");
     }
   };
 
-  // The meshes of all ranks form one VTKHDF part per step.
-  const unsigned long long localPoints        = mesh.pointsXYZ.size() / 3;
-  const unsigned long long localCells         = mesh.types.size();
-  const unsigned long long localConnectivity  = mesh.connectivity.size();
-  unsigned long long       offsetPoints       = 0;
-  unsigned long long       offsetCells        = 0;
-  unsigned long long       offsetConnectivity = 0;
-  unsigned long long       totalPoints        = localPoints;
-  unsigned long long       totalCells         = localCells;
-  unsigned long long       totalConnectivity  = localConnectivity;
+  const unsigned long long localNumberOfPoints          = mesh.pointsXYZ.size() / 3;
+  const unsigned long long localNumberOfCells           = mesh.types.size();
+  const unsigned long long localNumberOfConnectivityIds = mesh.connectivity.size();
+  unsigned long long       offsetPoints                 = 0;
+  unsigned long long       offsetCells                  = 0;
+  unsigned long long       offsetConnectivity           = 0;
+  unsigned long long       totalNumberOfPoints          = localNumberOfPoints;
+  unsigned long long       totalNumberOfCells           = localNumberOfCells;
+  unsigned long long       totalNumberOfConnectivityIds = localNumberOfConnectivityIds;
 
   const auto&    rank          = tarch::mpi::Rank::getInstance();
   const MPI_Comm comm          = rank.getCommunicator();
   const bool     useParallelIO = rank.getNumberOfRanks() > 1;
   const bool     isMaster      = rank.isGlobalMaster();
   if (useParallelIO) {
-    const unsigned long long local[3]  = {localPoints, localCells, localConnectivity};
+    const unsigned long long local[3]  = {localNumberOfPoints, localNumberOfCells, localNumberOfConnectivityIds};
     unsigned long long       prefix[3] = {0, 0, 0};
     unsigned long long       totals[3] = {0, 0, 0};
     tarch::mpi::scan(local, prefix, 3, MPI_UNSIGNED_LONG_LONG, MPI_SUM, comm);
@@ -59,9 +58,9 @@ tarch::plotter::VTKHDFFileWriter::write(
     offsetCells        = prefix[1] - local[1];
     offsetConnectivity = prefix[2] - local[2];
     tarch::mpi::allreduce(local, totals, 3, MPI_UNSIGNED_LONG_LONG, MPI_SUM, comm);
-    totalPoints       = totals[0];
-    totalCells        = totals[1];
-    totalConnectivity = totals[2];
+    totalNumberOfPoints          = totals[0];
+    totalNumberOfCells           = totals[1];
+    totalNumberOfConnectivityIds = totals[2];
   }
 
   hid_t fileAccessProperties   = H5P_DEFAULT;
@@ -76,7 +75,7 @@ tarch::plotter::VTKHDFFileWriter::write(
     H5Pset_coll_metadata_write(fileAccessProperties, 1);
 #endif
     dataTransferProperties = H5Pcreate(H5P_DATASET_XFER);
-    // Parallel HDF5 writes a deflated dataset collectively.
+    // Selects collective transfers, because parallel HDF5 writes a deflated dataset collectively.
     H5Pset_dxpl_mpio(dataTransferProperties, H5FD_MPIO_COLLECTIVE);
   }
 
@@ -86,7 +85,7 @@ tarch::plotter::VTKHDFFileWriter::write(
     H5Pclose(fileAccessProperties);
   }
   if (fileId < 0) {
-    tarch::terminateWithError("The plotter cannot open the file '" + filePath + "'");
+    tarch::terminateWithError("Terminated because the file '" + filePath + "' cannot be opened");
   }
   const hid_t linkCreationProperties = H5Pcreate(H5P_LINK_CREATE);
   H5Pset_create_intermediate_group(linkCreationProperties, 1);
@@ -116,8 +115,7 @@ tarch::plotter::VTKHDFFileWriter::write(
     const hid_t   datasetCreationProperties = H5Pcreate(H5P_DATASET_CREATE);
     H5Pset_chunk(datasetCreationProperties, numberOfDimensions, chunkDimensions);
     if (compress) {
-      // The slabs of the ranks write every element of a compressed dataset. HDF5 skips the fill
-      // value of its chunks.
+      // Skips the fill value of the chunks, because the slabs of the ranks cover every element of a compressed dataset.
       H5Pset_fill_time(datasetCreationProperties, H5D_FILL_TIME_NEVER);
       H5Pset_shuffle(datasetCreationProperties);
       H5Pset_deflate(datasetCreationProperties, 1);
@@ -127,11 +125,13 @@ tarch::plotter::VTKHDFFileWriter::write(
     H5Pclose(datasetCreationProperties);
     H5Sclose(dataSpace);
     if (dataset < 0) {
-      tarch::terminateWithError("The plotter cannot create the dataset '" + name + "' in the file '" + filePath + "'");
+      tarch::terminateWithError(
+        "Terminated because the dataset '" + name + "' cannot be created in the file '" + filePath + "'"
+      );
     }
     H5Dclose(dataset);
   };
-  const auto rowsOf = [&](const std::string& name) -> hsize_t {
+  const auto getNumberOfRows = [&](const std::string& name) -> hsize_t {
     const hid_t dataSpace     = H5Dget_space(openDataset(name));
     hsize_t     dimensions[2] = {0, 0};
     H5Sget_simple_extent_dims(dataSpace, dimensions, nullptr);
@@ -143,40 +143,38 @@ tarch::plotter::VTKHDFFileWriter::write(
                             const int          numberOfDimensions,
                             const hsize_t      numberOfComponents,
                             const hid_t        type,
-                            const hsize_t      currentRows,
-                            const hsize_t      globalAdd,
-                            const hsize_t      localRows,
+                            const hsize_t      currentNumberOfRows,
+                            const hsize_t      totalNumberOfNewRows,
+                            const hsize_t      localNumberOfNewRows,
                             const hsize_t      localOffset,
                             const void* const  data
                           ) {
     const hid_t   dataset          = openDataset(name);
-    const hsize_t newDimensions[2] = {currentRows + globalAdd, numberOfComponents};
+    const hsize_t newDimensions[2] = {currentNumberOfRows + totalNumberOfNewRows, numberOfComponents};
     H5Dset_extent(dataset, newDimensions);
     const hid_t fileSpace = H5Dget_space(dataset);
-    if (localRows > 0) {
-      const hsize_t start[2] = {currentRows + localOffset, 0};
-      const hsize_t count[2] = {localRows, numberOfComponents};
+    if (localNumberOfNewRows > 0) {
+      const hsize_t start[2] = {currentNumberOfRows + localOffset, 0};
+      const hsize_t count[2] = {localNumberOfNewRows, numberOfComponents};
       H5Sselect_hyperslab(fileSpace, H5S_SELECT_SET, start, nullptr, count, nullptr);
       const hid_t memorySpace = H5Screate_simple(numberOfDimensions, count, nullptr);
       check(H5Dwrite(dataset, type, memorySpace, fileSpace, dataTransferProperties, data));
       H5Sclose(memorySpace);
     } else if (useParallelIO) {
-      // An empty rank joins the collective write with an empty selection. Every rank issues the
-      // same number of collective writes.
+      // Joins the collective write with an empty selection, so every rank issues the same number of collective writes.
       H5Sselect_none(fileSpace);
       check(H5Dwrite(dataset, type, H5S_ALL, fileSpace, dataTransferProperties, nullptr));
     }
     H5Sclose(fileSpace);
   };
-  // The master writes value into the entry position of a one-dimensional dataset.
   const auto writeAt = [&](const std::string& name, const hid_t type, const void* const value, const hsize_t position) {
     const hid_t dataset   = openDataset(name);
     const hid_t fileSpace = H5Dget_space(dataset);
     if (isMaster) {
-      const hsize_t start[1] = {position};
-      const hsize_t count[1] = {1};
-      H5Sselect_hyperslab(fileSpace, H5S_SELECT_SET, start, nullptr, count, nullptr);
-      const hid_t memorySpace = H5Screate_simple(1, count, nullptr);
+      const hsize_t            start[1] = {position};
+      static constexpr hsize_t Count[1] = {1};
+      H5Sselect_hyperslab(fileSpace, H5S_SELECT_SET, start, nullptr, Count, nullptr);
+      const hid_t memorySpace = H5Screate_simple(1, Count, nullptr);
       check(H5Dwrite(dataset, type, memorySpace, fileSpace, dataTransferProperties, value));
       H5Sclose(memorySpace);
     } else if (useParallelIO) {
@@ -195,23 +193,24 @@ tarch::plotter::VTKHDFFileWriter::write(
   if (firstWrite) {
     const hid_t group = H5Gcreate(fileId, "/VTKHDF", linkCreationProperties, H5P_DEFAULT, H5P_DEFAULT);
     {
-      // A reader rejects a file whose declared version is newer than the version it supports.
-      // Version 2.0 is the lowest version that covers a temporal unstructured grid.
-      const hsize_t   dimensions[1] = {2};
-      const long long version[2]    = {2, 0};
-      const hid_t     dataSpace     = H5Screate_simple(1, dimensions, nullptr);
-      const hid_t     attribute     = H5Acreate(group, "Version", H5T_STD_I64LE, dataSpace, H5P_DEFAULT, H5P_DEFAULT);
-      check(H5Awrite(attribute, H5T_NATIVE_LLONG, version));
+      // Declares version 2.0, because it is the lowest version that covers a temporal unstructured grid and a reader
+      // rejects a file whose declared version is newer than the version it supports.
+      static constexpr hsize_t   Dimensions[1] = {2};
+      static constexpr long long Version[2]    = {2, 0};
+
+      const hid_t dataSpace = H5Screate_simple(1, Dimensions, nullptr);
+      const hid_t attribute = H5Acreate(group, "Version", H5T_STD_I64LE, dataSpace, H5P_DEFAULT, H5P_DEFAULT);
+      check(H5Awrite(attribute, H5T_NATIVE_LLONG, Version));
       H5Aclose(attribute);
       H5Sclose(dataSpace);
     }
     {
-      const char* const type       = "UnstructuredGrid";
-      const hid_t       stringType = H5Tcopy(H5T_C_S1);
-      H5Tset_size(stringType, std::strlen(type));
+      constexpr const char* Type       = "UnstructuredGrid";
+      const hid_t           stringType = H5Tcopy(H5T_C_S1);
+      H5Tset_size(stringType, std::strlen(Type));
       const hid_t dataSpace = H5Screate(H5S_SCALAR);
       const hid_t attribute = H5Acreate(group, "Type", stringType, dataSpace, H5P_DEFAULT, H5P_DEFAULT);
-      check(H5Awrite(attribute, stringType, type));
+      check(H5Awrite(attribute, stringType, Type));
       H5Aclose(attribute);
       H5Sclose(dataSpace);
       H5Tclose(stringType);
@@ -226,14 +225,14 @@ tarch::plotter::VTKHDFFileWriter::write(
     createExtendible("/VTKHDF/NumberOfPoints", 1, 1, H5T_STD_I64LE, false);
     createExtendible("/VTKHDF/NumberOfCells", 1, 1, H5T_STD_I64LE, false);
     createExtendible("/VTKHDF/NumberOfConnectivityIds", 1, 1, H5T_STD_I64LE, false);
-    // ParaView reads three components as a vector and nine as a tensor.
+    // Writes two components as three, because ParaView reads three components as a vector and nine as a tensor.
     for (const auto& field : mesh.pointFields) {
-      const int written = classifyField(field.components).writtenComponents;
-      createExtendible("/VTKHDF/PointData/" + field.name, 2, written, realStorageType, true);
+      const int numberOfWrittenComponents = classifyField(field.numberOfComponents).numberOfWrittenComponents;
+      createExtendible("/VTKHDF/PointData/" + field.name, 2, numberOfWrittenComponents, realStorageType, true);
     }
     for (const auto& field : mesh.cellFields) {
-      const int written = classifyField(field.components).writtenComponents;
-      createExtendible("/VTKHDF/CellData/" + field.name, 2, written, realStorageType, true);
+      const int numberOfWrittenComponents = classifyField(field.numberOfComponents).numberOfWrittenComponents;
+      createExtendible("/VTKHDF/CellData/" + field.name, 2, numberOfWrittenComponents, realStorageType, true);
     }
 
     H5Gclose(H5Gcreate(fileId, "/VTKHDF/Steps", linkCreationProperties, H5P_DEFAULT, H5P_DEFAULT));
@@ -248,72 +247,96 @@ tarch::plotter::VTKHDFFileWriter::write(
     for (const auto& field : mesh.cellFields) {
       createExtendible("/VTKHDF/Steps/CellDataOffsets/" + field.name, 1, 1, H5T_STD_I64LE, false);
     }
-    const hid_t     stepsGroup = H5Gopen(fileId, "/VTKHDF/Steps", H5P_DEFAULT);
-    const hid_t     dataSpace  = H5Screate(H5S_SCALAR);
-    const long long zero       = 0;
-    const hid_t     attribute  = H5Acreate(stepsGroup, "NSteps", H5T_STD_I64LE, dataSpace, H5P_DEFAULT, H5P_DEFAULT);
-    check(H5Awrite(attribute, H5T_NATIVE_LLONG, &zero));
+    constexpr long long NumberOfSteps = 0;
+    const hid_t         stepsGroup    = H5Gopen(fileId, "/VTKHDF/Steps", H5P_DEFAULT);
+    const hid_t         dataSpace     = H5Screate(H5S_SCALAR);
+    const hid_t         attribute = H5Acreate(stepsGroup, "NSteps", H5T_STD_I64LE, dataSpace, H5P_DEFAULT, H5P_DEFAULT);
+    check(H5Awrite(attribute, H5T_NATIVE_LLONG, &NumberOfSteps));
     H5Aclose(attribute);
     H5Sclose(dataSpace);
     H5Gclose(stepsGroup);
   }
 
-  // The extents of the datasets before this step give the offsets of the step in /VTKHDF/Steps.
-  const long long currentPoints       = static_cast<long long>(rowsOf("/VTKHDF/Points"));
-  const long long currentConnectivity = static_cast<long long>(rowsOf("/VTKHDF/Connectivity"));
-  const long long currentCells        = static_cast<long long>(rowsOf("/VTKHDF/Types"));
-  const hsize_t   currentOffsets      = rowsOf("/VTKHDF/Offsets");
-  const long long currentStep         = static_cast<long long>(rowsOf("/VTKHDF/Steps/Values"));
+  // Reads the extents of the datasets before this step, because they give the offsets of the step in /VTKHDF/Steps.
+  const long long currentNumberOfPoints          = static_cast<long long>(getNumberOfRows("/VTKHDF/Points"));
+  const long long currentNumberOfConnectivityIds = static_cast<long long>(getNumberOfRows("/VTKHDF/Connectivity"));
+  const long long currentNumberOfCells           = static_cast<long long>(getNumberOfRows("/VTKHDF/Types"));
+  const hsize_t   currentNumberOfOffsets         = getNumberOfRows("/VTKHDF/Offsets");
+  const long long currentStep                    = static_cast<long long>(getNumberOfRows("/VTKHDF/Steps/Values"));
 
   const bool        writeDouble  = getDoublePrecisionOutput();
   const hid_t       realType     = writeDouble ? H5T_NATIVE_DOUBLE : H5T_NATIVE_FLOAT;
-  const std::size_t realBytes    = writeDouble ? sizeof(double) : sizeof(float);
+  const std::size_t bytesPerReal = writeDouble ? sizeof(double) : sizeof(float);
   std::size_t       scratchBytes = std::max<std::size_t>(
-    localPoints * 3 * realBytes,
-    std::max<std::size_t>(localConnectivity, localCells) * sizeof(std::int64_t)
+    localNumberOfPoints * 3 * bytesPerReal,
+    std::max<std::size_t>(localNumberOfConnectivityIds, localNumberOfCells) * sizeof(std::int64_t)
   );
   for (const auto& field : mesh.pointFields) {
-    scratchBytes =
-      std::max<std::size_t>(scratchBytes, localPoints * classifyField(field.components).writtenComponents * realBytes);
+    scratchBytes = std::max<std::size_t>(
+      scratchBytes,
+      localNumberOfPoints * classifyField(field.numberOfComponents).numberOfWrittenComponents * bytesPerReal
+    );
   }
   for (const auto& field : mesh.cellFields) {
-    scratchBytes =
-      std::max<std::size_t>(scratchBytes, localCells * classifyField(field.components).writtenComponents * realBytes);
+    scratchBytes = std::max<std::size_t>(
+      scratchBytes,
+      localNumberOfCells * classifyField(field.numberOfComponents).numberOfWrittenComponents * bytesPerReal
+    );
   }
   tarch::plotter::MeshArray<std::byte> scratch(scratchBytes);
 
-  // Returns values in the stored precision with written components per tuple. The lambda returns the
-  // array values itself if the file stores doubles and written equals components.
-  const auto getStoredValues =
-    [&](const tarch::plotter::MeshArray<double>& values, const int components, const int written) {
-      const std::size_t tuples = values.size() / static_cast<std::size_t>(components);
-      ASSERTION(tuples * static_cast<std::size_t>(written) * realBytes <= scratch.size(), tuples, written);
-      if (writeDouble and components == written) {
-        return static_cast<const void*>(values.data());
-      }
-      if (writeDouble) {
-        copyTuples(values.data(), components, components, written, tuples, reinterpret_cast<double*>(scratch.data()));
-      } else {
-        copyTuples(values.data(), components, components, written, tuples, reinterpret_cast<float*>(scratch.data()));
-      }
-      return static_cast<const void*>(scratch.data());
-    };
+  const auto getStoredValues = [&](
+                                 const tarch::plotter::MeshArray<double>& values,
+                                 const int                                numberOfComponents,
+                                 const int                                numberOfWrittenComponents
+                               ) {
+    const std::size_t numberOfTuples = values.size() / static_cast<std::size_t>(numberOfComponents);
+    ASSERTION(
+      numberOfTuples * static_cast<std::size_t>(numberOfWrittenComponents) * bytesPerReal <= scratch.size(),
+      numberOfTuples,
+      numberOfWrittenComponents
+    );
+    if (writeDouble and numberOfComponents == numberOfWrittenComponents) {
+      return static_cast<const void*>(values.data());
+    }
+    if (writeDouble) {
+      copyTuples(
+        values.data(),
+        numberOfComponents,
+        numberOfComponents,
+        numberOfWrittenComponents,
+        numberOfTuples,
+        reinterpret_cast<double*>(scratch.data())
+      );
+    } else {
+      copyTuples(
+        values.data(),
+        numberOfComponents,
+        numberOfComponents,
+        numberOfWrittenComponents,
+        numberOfTuples,
+        reinterpret_cast<float*>(scratch.data())
+      );
+    }
+    return static_cast<const void*>(scratch.data());
+  };
 
   appendSlab(
     "/VTKHDF/Points",
     2,
     3,
     realType,
-    currentPoints,
-    totalPoints,
-    localPoints,
+    currentNumberOfPoints,
+    totalNumberOfPoints,
+    localNumberOfPoints,
     offsetPoints,
     getStoredValues(mesh.pointsXYZ, 3, 3)
   );
 
-  // The point indices in Connectivity count from the first point of the step.
+  // Adds the point offset of the rank, because the point indices in Connectivity count from the first point of the
+  // step.
   auto* const integers = reinterpret_cast<std::int64_t*>(scratch.data());
-  forEachRangeInParallel(localConnectivity, [&](const std::size_t firstEntry, const std::size_t endEntry) {
+  forEachRangeInParallel(localNumberOfConnectivityIds, [&](const std::size_t firstEntry, const std::size_t endEntry) {
     for (std::size_t entry = firstEntry; entry < endEntry; entry++) {
       integers[entry] = static_cast<std::int64_t>(mesh.connectivity[entry]) + static_cast<std::int64_t>(offsetPoints);
     }
@@ -323,9 +346,9 @@ tarch::plotter::VTKHDFFileWriter::write(
     1,
     1,
     H5T_NATIVE_INT64,
-    currentConnectivity,
-    totalConnectivity,
-    localConnectivity,
+    currentNumberOfConnectivityIds,
+    totalNumberOfConnectivityIds,
+    localNumberOfConnectivityIds,
     offsetConnectivity,
     integers
   );
@@ -335,16 +358,16 @@ tarch::plotter::VTKHDFFileWriter::write(
     1,
     1,
     H5T_NATIVE_UINT8,
-    currentCells,
-    totalCells,
-    localCells,
+    currentNumberOfCells,
+    totalNumberOfCells,
+    localNumberOfCells,
     offsetCells,
     mesh.types.data()
   );
 
-  // The Offsets block of a step stores the first connectivity entry of every cell. Its last entry
-  // counts the connectivity entries of the step.
-  forEachRangeInParallel(localCells, [&](const std::size_t firstCell, const std::size_t endCell) {
+  // Shifts the cell offsets by the connectivity offset of the rank, because the Offsets block of a step stores the
+  // first connectivity entry of every cell.
+  forEachRangeInParallel(localNumberOfCells, [&](const std::size_t firstCell, const std::size_t endCell) {
     for (std::size_t cell = firstCell; cell < endCell; cell++) {
       integers[cell] = static_cast<std::int64_t>(offsetConnectivity) + (cell == 0 ? 0 : mesh.offsets[cell - 1]);
     }
@@ -354,76 +377,81 @@ tarch::plotter::VTKHDFFileWriter::write(
     1,
     1,
     H5T_NATIVE_INT64,
-    currentOffsets,
-    totalCells + 1,
-    localCells,
+    currentNumberOfOffsets,
+    totalNumberOfCells + 1,
+    localNumberOfCells,
     offsetCells,
     integers
   );
-  const long long numberOfConnectivityIds = static_cast<long long>(totalConnectivity);
-  writeAt("/VTKHDF/Offsets", H5T_NATIVE_LLONG, &numberOfConnectivityIds, currentOffsets + totalCells);
+  const long long lastOffset = static_cast<long long>(totalNumberOfConnectivityIds);
+  writeAt("/VTKHDF/Offsets", H5T_NATIVE_LLONG, &lastOffset, currentNumberOfOffsets + totalNumberOfCells);
 
   const auto appendFields = [&](
                               const std::vector<tarch::plotter::Mesh::Field>& fields,
                               const std::string&                              dataGroup,
                               const std::string&                              offsetsGroup,
-                              const long long&                                currentEntities,
-                              const unsigned long long                        totalEntities,
-                              const unsigned long long                        localEntities,
+                              const long long&                                currentNumberOfEntities,
+                              const unsigned long long                        totalNumberOfEntities,
+                              const unsigned long long                        localNumberOfEntities,
                               const unsigned long long                        offsetEntities
                             ) {
     for (const auto& field : fields) {
-      const int written = classifyField(field.components).writtenComponents;
+      const int numberOfWrittenComponents = classifyField(field.numberOfComponents).numberOfWrittenComponents;
       appendSlab(
         dataGroup + field.name,
         2,
-        written,
+        numberOfWrittenComponents,
         realType,
-        static_cast<hsize_t>(currentEntities),
-        totalEntities,
-        localEntities,
+        static_cast<hsize_t>(currentNumberOfEntities),
+        totalNumberOfEntities,
+        localNumberOfEntities,
         offsetEntities,
-        getStoredValues(field.values, field.components, written)
+        getStoredValues(field.values, field.numberOfComponents, numberOfWrittenComponents)
       );
-      appendStepRow(offsetsGroup + field.name, H5T_NATIVE_LLONG, &currentEntities, static_cast<hsize_t>(currentStep));
+      appendStepRow(
+        offsetsGroup + field.name,
+        H5T_NATIVE_LLONG,
+        &currentNumberOfEntities,
+        static_cast<hsize_t>(currentStep)
+      );
     }
   };
   appendFields(
     mesh.pointFields,
     "/VTKHDF/PointData/",
     "/VTKHDF/Steps/PointDataOffsets/",
-    currentPoints,
-    totalPoints,
-    localPoints,
+    currentNumberOfPoints,
+    totalNumberOfPoints,
+    localNumberOfPoints,
     offsetPoints
   );
   appendFields(
     mesh.cellFields,
     "/VTKHDF/CellData/",
     "/VTKHDF/Steps/CellDataOffsets/",
-    currentCells,
-    totalCells,
-    localCells,
+    currentNumberOfCells,
+    totalNumberOfCells,
+    localNumberOfCells,
     offsetCells
   );
 
-  const long long totalPointsSigned       = static_cast<long long>(totalPoints);
-  const long long totalCellsSigned        = static_cast<long long>(totalCells);
-  const long long totalConnectivitySigned = static_cast<long long>(totalConnectivity);
-  const float     timeAsFloat             = static_cast<float>(time);
+  const long long numberOfPoints          = static_cast<long long>(totalNumberOfPoints);
+  const long long numberOfCells           = static_cast<long long>(totalNumberOfCells);
+  const long long numberOfConnectivityIds = static_cast<long long>(totalNumberOfConnectivityIds);
+  const float     timeStampAsFloat        = static_cast<float>(timeStamp);
   const hsize_t   stepRow                 = static_cast<hsize_t>(currentStep);
-  appendStepRow("/VTKHDF/NumberOfPoints", H5T_NATIVE_LLONG, &totalPointsSigned, stepRow);
-  appendStepRow("/VTKHDF/NumberOfCells", H5T_NATIVE_LLONG, &totalCellsSigned, stepRow);
-  appendStepRow("/VTKHDF/NumberOfConnectivityIds", H5T_NATIVE_LLONG, &totalConnectivitySigned, stepRow);
+  appendStepRow("/VTKHDF/NumberOfPoints", H5T_NATIVE_LLONG, &numberOfPoints, stepRow);
+  appendStepRow("/VTKHDF/NumberOfCells", H5T_NATIVE_LLONG, &numberOfCells, stepRow);
+  appendStepRow("/VTKHDF/NumberOfConnectivityIds", H5T_NATIVE_LLONG, &numberOfConnectivityIds, stepRow);
   if (writeDouble) {
-    appendStepRow("/VTKHDF/Steps/Values", H5T_NATIVE_DOUBLE, &time, stepRow);
+    appendStepRow("/VTKHDF/Steps/Values", H5T_NATIVE_DOUBLE, &timeStamp, stepRow);
   } else {
-    appendStepRow("/VTKHDF/Steps/Values", H5T_NATIVE_FLOAT, &timeAsFloat, stepRow);
+    appendStepRow("/VTKHDF/Steps/Values", H5T_NATIVE_FLOAT, &timeStampAsFloat, stepRow);
   }
   appendStepRow("/VTKHDF/Steps/PartOffsets", H5T_NATIVE_LLONG, &currentStep, stepRow);
-  appendStepRow("/VTKHDF/Steps/PointOffsets", H5T_NATIVE_LLONG, &currentPoints, stepRow);
-  appendStepRow("/VTKHDF/Steps/CellOffsets", H5T_NATIVE_LLONG, &currentCells, stepRow);
-  appendStepRow("/VTKHDF/Steps/ConnectivityIdOffsets", H5T_NATIVE_LLONG, &currentConnectivity, stepRow);
+  appendStepRow("/VTKHDF/Steps/PointOffsets", H5T_NATIVE_LLONG, &currentNumberOfPoints, stepRow);
+  appendStepRow("/VTKHDF/Steps/CellOffsets", H5T_NATIVE_LLONG, &currentNumberOfCells, stepRow);
+  appendStepRow("/VTKHDF/Steps/ConnectivityIdOffsets", H5T_NATIVE_LLONG, &currentNumberOfConnectivityIds, stepRow);
 
   const hid_t     stepsGroup    = H5Gopen(fileId, "/VTKHDF/Steps", H5P_DEFAULT);
   const hid_t     attribute     = H5Aopen(stepsGroup, "NSteps", H5P_DEFAULT);

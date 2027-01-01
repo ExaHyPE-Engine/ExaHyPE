@@ -33,26 +33,22 @@
 
 namespace {
   TARGET_DECLARE
-  constexpr int    Depth          = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
-  constexpr int    CellsPerAxis   = peano4::power(peano4::SubdivisionFactor, Depth);
-  constexpr int    RegularCells   = peano4::power(CellsPerAxis, DIMENSIONS);
-  constexpr double CoarseWidth    = 1.0 / CellsPerAxis;
-  constexpr int    PatchSize      = 2;
-  constexpr int    ValuesPerPatch = peano4::power(PatchSize, DIMENSIONS);
-  constexpr double TimeStepFactor = 0.5;
+  constexpr int    Depth                = peano4::unittests::DepthWithCoarseCellsBesideTheCentreBlock;
+  constexpr int    CellsPerAxis         = peano4::power(peano4::SubdivisionFactor, Depth);
+  constexpr int    NumberOfRegularCells = peano4::power(CellsPerAxis, DIMENSIONS);
+  constexpr double CoarseCellSize       = 1.0 / CellsPerAxis;
+  constexpr int    VolumesPerAxis       = 2;
+  constexpr int    ValuesPerPatch       = peano4::power(VolumesPerAxis, DIMENSIONS);
+  constexpr double TimeStepFactor       = 0.5;
   TARGET_DECLARE_END
 
   struct RuntimeParameters final {};
 
-  /**
-   * LinearSolverFor evolves one unknown on constant subcells from a linear initial condition without
-   * flux. Under the fixed rule it reports the wave speed zero.
-   */
   template <exahype2::TimeStepping::Rule Rule, bool PlotsFaces = false>
   struct LinearSolverFor final : exahype2::fv::Solver<LinearSolverFor<Rule, PlotsFaces>, double, double> {
     using Base = exahype2::fv::Solver<LinearSolverFor<Rule, PlotsFaces>, double, double>;
 
-    static constexpr int PatchSize                  = ::PatchSize;
+    static constexpr int VolumesPerAxis             = ::VolumesPerAxis;
     static constexpr int NumberOfUnknowns           = 1;
     static constexpr int NumberOfAuxiliaryVariables = 0;
 
@@ -160,14 +156,10 @@ namespace {
   constexpr double PostprocessedWaveSpeed = 2.0;
   TARGET_DECLARE_END
 
-  /**
-   * PostprocessingSolver works like LinearSolverFor and writes PostprocessedValue into every updated
-   * volume in its patch postprocessing. Its wave speed on such a volume is PostprocessedWaveSpeed.
-   */
   struct PostprocessingSolver final : exahype2::fv::Solver<PostprocessingSolver, double, double> {
     using Base = exahype2::fv::Solver<PostprocessingSolver, double, double>;
 
-    static constexpr int PatchSize                  = ::PatchSize;
+    static constexpr int VolumesPerAxis             = ::VolumesPerAxis;
     static constexpr int NumberOfUnknowns           = 1;
     static constexpr int NumberOfAuxiliaryVariables = 0;
 
@@ -236,7 +228,7 @@ namespace {
       F[0] = 0.0;
     }
 
-    static INLINE_METHOD GPU_CALLABLE_METHOD void postprocessUpdatedPatch(
+    static INLINE_METHOD GPU_CALLABLE_METHOD void postprocessUpdatedCell(
       double* const                                                 Q,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
       [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& h,
@@ -255,9 +247,6 @@ namespace {
     return peano4::Spacetree::getInstance().getCellConnectivity();
   }
 
-  /**
-   * Reduces the values of solver over all ranks in the one allreduce that ends a step of a run.
-   */
   template <typename Solver>
   void finishStep(Solver& solver) {
     tarch::mpi::ReductionRecord record;
@@ -266,10 +255,6 @@ namespace {
     solver.readValuesFromGlobalReduction(record);
   }
 
-  /**
-   * Applies the refinement requests to the standing grid and moves the solver data through the
-   * regrid. Every slot the regrid keeps then contains its data. The reduction of the step follows.
-   */
   template <typename Solver>
   void regridWithLiveData(
     Solver&                                       solver,
@@ -279,7 +264,7 @@ namespace {
     auto&          spacetree = peano4::Spacetree::getInstance();
     peano4::Regrid regrid;
     if (not spacetree.regrid(refinementRequests, regrid)) {
-      tarch::terminateWithError("The regrid of the test grid must change the grid");
+      tarch::terminateWithError("Terminated because the regrid of the test grid left the grid unchanged");
     }
     const auto& cellConnectivity = spacetree.getCellConnectivity();
     requests.clear(cellConnectivity.getNumberOfSlots());
@@ -295,10 +280,10 @@ namespace {
 
   exahype2::Limits getLimitsOfTheDomain() {
     exahype2::Limits limits;
-    limits.terminalTime           = 1.0;
-    limits.minAdmissiblePatchSize = 0.0;
-    limits.maxAdmissiblePatchSize = 1.0;
-    limits.maxAdmissibleMeshWidth = CoarseWidth / PatchSize;
+    limits.endTime               = 1.0;
+    limits.minAdmissibleCellSize = 0.0;
+    limits.maxAdmissibleCellSize = 1.0;
+    limits.maxAdmissibleMeshSize = CoarseCellSize / VolumesPerAxis;
     return limits;
   }
 
@@ -313,10 +298,6 @@ namespace {
   }
 
   TARGET_DECLARE
-  /**
-   * Adds one to the accumulator for every volume of one cell whose value differs from the profile
-   * at the centre of the volume of level that covers it.
-   */
   struct CountMismatchesAgainstTheProfile final {
     peano4::CellConnectivity         cellConnectivity{};
     LinearSolver::Patches::ConstView solution{};
@@ -326,40 +307,39 @@ namespace {
       const int                             cell      = cellConnectivity.getCells()[entry];
       const int                             cellLevel = cellConnectivity.getCellLevel(cell);
       const auto                            lattice   = cellConnectivity.getCellLattice(cell);
-      tarch::la::Vector<DIMENSIONS, double> coarseCentre;
-      tarch::la::Vector<DIMENSIONS, double> coarseWidth;
+      tarch::la::Vector<DIMENSIONS, double> coarseCellCentre;
+      tarch::la::Vector<DIMENSIONS, double> coarseCellSize;
       tarch::la::Vector<DIMENSIONS, int>    childPosition(0);
       for (int axis = 0; axis < DIMENSIONS; axis++) {
         if (cellLevel == level) {
-          coarseCentre(axis) = cellConnectivity.getCellCentre(cell, axis);
-          coarseWidth(axis)  = cellConnectivity.getCellWidth(cell, axis);
+          coarseCellCentre(axis) = cellConnectivity.getCellCentre(cell, axis);
+          coarseCellSize(axis)   = cellConnectivity.getCellSize(cell, axis);
         } else {
           const int parentLattice = lattice(axis) / peano4::SubdivisionFactor;
-          coarseWidth(axis)       = cellConnectivity.getWidthOfLevel(level, axis);
-          coarseCentre(axis)  = cellConnectivity.getDomainOffset()(axis) + (parentLattice + 0.5) * coarseWidth(axis);
+          coarseCellSize(axis)    = cellConnectivity.getCellSizeOfLevel(level, axis);
+          coarseCellCentre(axis) =
+            cellConnectivity.getDomainOffset()(axis) + (parentLattice + 0.5) * coarseCellSize(axis);
           childPosition(axis) = lattice(axis) % peano4::SubdivisionFactor;
         }
       }
       const double* const values = solution.getChunk(cell);
-      peano4::dForEach(PatchSize, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
+      peano4::dForEach(VolumesPerAxis, [&](const tarch::la::Vector<DIMENSIONS, int>& fineVolume) {
         tarch::la::Vector<DIMENSIONS, int> coarseVolume;
         for (int axis = 0; axis < DIMENSIONS; axis++) {
           coarseVolume(axis) = cellLevel == level
             ? fineVolume(axis)
-            : (fineVolume(axis) + PatchSize * childPosition(axis)) / peano4::SubdivisionFactor;
+            : (fineVolume(axis) + VolumesPerAxis * childPosition(axis)) / peano4::SubdivisionFactor;
         }
-        const auto   centre = exahype2::fv::getVolumeCentre(coarseCentre, coarseWidth, PatchSize, coarseVolume);
-        const double value  = values[peano4::dLinearised(fineVolume, PatchSize)];
-        if (std::abs(value - LinearSolver::getProfile(centre)) > tarch::testing::NumericalTolerance) {
+        const auto volumeCentre =
+          exahype2::fv::getVolumeCentre(coarseCellCentre, coarseCellSize, VolumesPerAxis, coarseVolume);
+        const double value = values[peano4::dLinearised(fineVolume, VolumesPerAxis)];
+        if (std::abs(value - LinearSolver::getProfile(volumeCentre)) > tarch::testing::NumericalTolerance) {
           accumulator++;
         }
       });
     }
   };
 
-  /**
-   * Adds one to the accumulator for every value of one cell that differs from PostprocessedValue.
-   */
   struct CountValuesWithoutPostprocessing final {
     peano4::CellConnectivity                 cellConnectivity{};
     PostprocessingSolver::Patches::ConstView solution{};
@@ -375,39 +355,32 @@ namespace {
   };
   TARGET_DECLARE_END
 
-  /**
-   * Returns the number of volumes whose value differs from the profile at the centre of the
-   * covering volume of level.
-   */
   template <typename SolverType>
   int getNumberOfMismatchesAgainstTheProfileOfLevel(
     const SolverType&               solver,
     const peano4::CellConnectivity& cellConnectivity,
     const int                       level
   ) {
-    int mismatches = 0;
+    int numberOfMismatches = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getCells().size),
       CountMismatchesAgainstTheProfile{cellConnectivity.onDevice(), solver.getSolution().getView(), level},
-      tarch::accelerator::Sum<int>{mismatches}
+      tarch::accelerator::Sum<int>{numberOfMismatches}
     );
-    return mismatches;
+    return numberOfMismatches;
   }
 
-  /**
-   * Counts the values of every cell that the patch postprocessing has not overwritten.
-   */
   int getNumberOfValuesWithoutPostprocessing(
     const PostprocessingSolver&     solver,
     const peano4::CellConnectivity& cellConnectivity
   ) {
-    int values = 0;
+    int numberOfValues = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(cellConnectivity.getCells().size),
       CountValuesWithoutPostprocessing{cellConnectivity.onDevice(), solver.getSolution().getView()},
-      tarch::accelerator::Sum<int>{values}
+      tarch::accelerator::Sum<int>{numberOfValues}
     );
-    return values;
+    return numberOfValues;
   }
 } // namespace
 
@@ -418,24 +391,24 @@ UNIT_TEST("The initialisation writes the initial condition into every volume") {
     solver.setLimits(getLimitsOfTheDomain());
     solver.allocate(cellConnectivity, RuntimeParameters{});
 
-    WHEN("The solver initialises every cell with an erase request") {
+    WHEN("The solver initialises the grid while every cell has an erase request") {
       exahype2::RefinementRequests requests;
       requests.clear(cellConnectivity.getNumberOfSlots());
       requests.merge(exahype2::RefinementCommand::Erase, cellConnectivity.getCells());
       solver.initialise(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
-      const int cells      = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
-      const int mismatches = peano4::unittests::getGlobalSumOf(
+      const int numberOfCells      = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+      const int numberOfMismatches = peano4::unittests::getGlobalSumOf(
         getNumberOfMismatchesAgainstTheProfileOfLevel(solver, cellConnectivity, Depth)
       );
       const std::vector<peano4::RefinementRequest> remainingRequests = requests.getRefinementRequests(cellConnectivity);
 
-      THEN("Every volume stores the profile, the grid stays regular and the refinement requests stay empty") {
-        VALIDATE_EQUALS(mismatches, 0);
-        VALIDATE_EQUALS(cells, RegularCells);
+      THEN("Every volume stores the profile, the grid stays regular and the solver overrules every erase request") {
+        VALIDATE_EQUALS(numberOfMismatches, 0);
+        VALIDATE_EQUALS(numberOfCells, NumberOfRegularCells);
         VALIDATE_EQUALS(solver.getNumberOfDOFs(), ValuesPerPatch);
-        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshWidth(), CoarseWidth / PatchSize);
-        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth / PatchSize);
+        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMinMeshSize(), CoarseCellSize / VolumesPerAxis);
+        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshSize(), CoarseCellSize / VolumesPerAxis);
         VALIDATE(remainingRequests.empty());
         VALIDATE(solver.getAllocatedBytes().getTotal() > 0);
       }
@@ -444,8 +417,8 @@ UNIT_TEST("The initialisation writes the initial condition into every volume") {
   }
 }
 
-UNIT_TEST("A time step without flux keeps the solution and advances the time stamp") {
-  GIVEN("A solver without flux initialised on a regular grid") {
+UNIT_TEST("A time step with zero flux keeps the solution and advances the time stamp") {
+  GIVEN("A solver with zero flux initialised on a regular grid") {
     const auto&  cellConnectivity = buildGrid();
     LinearSolver solver;
     solver.setLimits(getLimitsOfTheDomain());
@@ -457,7 +430,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
 
     WHEN("The solver performs three time steps") {
       const double        firstStepSize = solver.getTimeStepping().getTimeStepSize();
-      std::vector<int>    mismatchesOfStep;
+      std::vector<int>    numberOfMismatchesOfStep;
       std::vector<double> timeStampOfStep;
       std::vector<double> sizeOfStep;
       std::vector<double> sizeOfNextStep;
@@ -465,7 +438,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
         requests.clear(cellConnectivity.getNumberOfSlots());
         solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        mismatchesOfStep.push_back(
+        numberOfMismatchesOfStep.push_back(
           peano4::unittests::getGlobalSumOf(
             getNumberOfMismatchesAgainstTheProfileOfLevel(solver, cellConnectivity, Depth)
           )
@@ -477,8 +450,8 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
       const std::vector<peano4::RefinementRequest> remainingRequests = requests.getRefinementRequests(cellConnectivity);
 
       THEN("Every volume keeps its value and the refinement requests stay empty") {
-        for (std::size_t step = 0; step < mismatchesOfStep.size(); step++) {
-          VALIDATE_EQUALS(mismatchesOfStep[step], 0, step);
+        for (std::size_t step = 0; step < numberOfMismatchesOfStep.size(); step++) {
+          VALIDATE_EQUALS(numberOfMismatchesOfStep[step], 0, step);
         }
         VALIDATE(remainingRequests.empty());
       }
@@ -497,7 +470,7 @@ UNIT_TEST("A time step without flux keeps the solution and advances the time sta
 }
 
 UNIT_TEST("Recording the last time stamp appends the row of that time stamp to the error file once") {
-  GIVEN("A solver without flux that measures its error into a file, after its initialisation and three time steps") {
+  GIVEN("A solver with zero flux that measures its error into a file, after its initialisation and three time steps") {
     constexpr double  TimeBetweenTwoRecords = 100.0;
     const auto&       cellConnectivity      = buildGrid();
     const std::string fileName       = (tarch::testing::getWritableTestDirectory() / "FVSolverTestError").string();
@@ -515,8 +488,8 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
     }
-    // Only the global master writes the error file.
-    const std::size_t linesBeforeTheRecord = isGlobalMaster ? readLinesOf(fileName + ".csv").size() : 0;
+    // Reads the error file on the global master alone, because that rank writes it.
+    const std::size_t numberOfLinesBeforeTheRecord = isGlobalMaster ? readLinesOf(fileName + ".csv").size() : 0;
 
     WHEN("The solver records the last time stamp twice") {
       solver.recordLastTimeStamp(cellConnectivity, RuntimeParameters{});
@@ -528,7 +501,7 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
 
       THEN("The file grows from the header and the initial row by the one row of the last time stamp") {
         if (isGlobalMaster) {
-          VALIDATE_EQUALS(linesBeforeTheRecord, std::size_t{2});
+          VALIDATE_EQUALS(numberOfLinesBeforeTheRecord, std::size_t{2});
           VALIDATE_EQUALS(lines.size(), std::size_t{3});
           VALIDATE_NUMERICAL_EQUALS(std::stod(lines.back()), solver.getTimeStepping().getTimeStamp());
         }
@@ -539,7 +512,7 @@ UNIT_TEST("Recording the last time stamp appends the row of that time stamp to t
 }
 
 UNIT_TEST("A refinement and the erase back keep the solution") {
-  GIVEN("A solver without flux on a regular grid after one time step, with live solver data") {
+  GIVEN("A solver with zero flux on a regular grid after one time step, with live solver data") {
     const auto&  cellConnectivity = buildGrid();
     LinearSolver solver;
     solver.setLimits(getLimitsOfTheDomain());
@@ -555,30 +528,31 @@ UNIT_TEST("A refinement and the erase back keep the solution") {
 
     WHEN("The cell in the centre refines") {
       regridWithLiveData(solver, {peano4::unittests::getRefinementOfCentreCell(Depth)}, requests);
-      const int fineCells  = peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
-      const int mismatches = peano4::unittests::getGlobalSumOf(
+      const int numberOfFineCells =
+        peano4::unittests::getGlobalSumOf(getNumberOfCellsOfLevel(cellConnectivity, Depth + 1));
+      const int numberOfMismatches = peano4::unittests::getGlobalSumOf(
         getNumberOfMismatchesAgainstTheProfileOfLevel(solver, cellConnectivity, Depth)
       );
 
       THEN("Every fine volume copies its coarse volume and the step size shrinks by the subdivision factor") {
-        VALIDATE(fineCells > 0);
-        VALIDATE_EQUALS(mismatches, 0);
+        VALIDATE(numberOfFineCells > 0);
+        VALIDATE_EQUALS(numberOfMismatches, 0);
         VALIDATE_NUMERICAL_EQUALS(
           solver.getTimeStepping().getTimeStepSize(),
           coarseTimeStepSize / peano4::SubdivisionFactor
         );
         VALIDATE_NUMERICAL_EQUALS(
-          solver.getTimeStepping().getMinMeshWidth(),
-          CoarseWidth / (peano4::SubdivisionFactor * PatchSize)
+          solver.getTimeStepping().getMinMeshSize(),
+          CoarseCellSize / (peano4::SubdivisionFactor * VolumesPerAxis)
         );
-        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshWidth(), CoarseWidth / PatchSize);
+        VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getMaxMeshSize(), CoarseCellSize / VolumesPerAxis);
       }
 
       AND_WHEN("The solver performs a time step") {
         requests.clear(cellConnectivity.getNumberOfSlots());
         solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
         finishStep(solver);
-        const int mismatchesAfterTheTimeStep = peano4::unittests::getGlobalSumOf(
+        const int numberOfMismatchesAfterTheStep = peano4::unittests::getGlobalSumOf(
           getNumberOfMismatchesAgainstTheProfileOfLevel(solver, cellConnectivity, Depth)
         );
 
@@ -587,21 +561,21 @@ UNIT_TEST("A refinement and the erase back keep the solution") {
             solver.getTimeStepping().getTimeStepSizeOfLastStep(),
             coarseTimeStepSize / peano4::SubdivisionFactor
           );
-          VALIDATE_EQUALS(mismatchesAfterTheTimeStep, 0);
+          VALIDATE_EQUALS(numberOfMismatchesAfterTheStep, 0);
         }
 
         AND_WHEN("Every fine cell erases back") {
           regridWithLiveData(solver, peano4::unittests::getErasureOfEveryCell(Depth), requests);
-          const int cells                   = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
-          const int mismatchesAfterTheErase = peano4::unittests::getGlobalSumOf(
+          const int numberOfCells = peano4::unittests::getGlobalSumOf(cellConnectivity.getCells().size);
+          const int numberOfMismatchesAfterTheErase = peano4::unittests::getGlobalSumOf(
             getNumberOfMismatchesAgainstTheProfileOfLevel(solver, cellConnectivity, Depth)
           );
 
           THEN("The restriction returns the coarse profile within rounding and the coarse step size") {
-            VALIDATE_EQUALS(cells, RegularCells);
-            VALIDATE_EQUALS(mismatchesAfterTheErase, 0);
+            VALIDATE_EQUALS(numberOfCells, NumberOfRegularCells);
+            VALIDATE_EQUALS(numberOfMismatchesAfterTheErase, 0);
             VALIDATE_NUMERICAL_EQUALS(solver.getTimeStepping().getTimeStepSize(), coarseTimeStepSize);
-            VALIDATE_EQUALS(cellConnectivity.getMaximumLevel(), Depth);
+            VALIDATE_EQUALS(cellConnectivity.getMaxLevel(), Depth);
           }
         }
       }
@@ -630,10 +604,10 @@ UNIT_TEST("A refinement reduces the next adaptive time step to the bound of the 
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
 
-      THEN("The step size is the time step factor times the fine volume width over the number of dimensions") {
+      THEN("The step size is the time step factor times the fine volume size over the number of dimensions") {
         VALIDATE_NUMERICAL_EQUALS(
           solver.getTimeStepping().getTimeStepSizeOfLastStep(),
-          TimeStepFactor * CoarseWidth / (PatchSize * peano4::SubdivisionFactor * DIMENSIONS)
+          TimeStepFactor * CoarseCellSize / (VolumesPerAxis * peano4::SubdivisionFactor * DIMENSIONS)
         );
       }
     }
@@ -641,7 +615,7 @@ UNIT_TEST("A refinement reduces the next adaptive time step to the bound of the 
   }
 }
 
-UNIT_TEST("The postprocessing of the updated patch writes every volume and sets the size of the next time step") {
+UNIT_TEST("The postprocessing of the updated cell writes every volume and sets the size of the next time step") {
   GIVEN("A solver whose postprocessing writes twenty with the wave speed two, initialised on a regular grid") {
     const auto&          cellConnectivity = buildGrid();
     PostprocessingSolver solver;
@@ -651,22 +625,22 @@ UNIT_TEST("The postprocessing of the updated patch writes every volume and sets 
     requests.clear(cellConnectivity.getNumberOfSlots());
     solver.initialise(cellConnectivity, requests, RuntimeParameters{});
     finishStep(solver);
-    const int initialValuesWithoutPostprocessing =
+    const int initialNumberOfValuesWithoutPostprocessing =
       peano4::unittests::getGlobalSumOf(getNumberOfValuesWithoutPostprocessing(solver, cellConnectivity));
 
     WHEN("The solver performs one time step") {
       requests.clear(cellConnectivity.getNumberOfSlots());
       solver.performTimeStep(cellConnectivity, requests, RuntimeParameters{});
       finishStep(solver);
-      const int valuesWithoutPostprocessing =
+      const int numberOfValuesWithoutPostprocessing =
         peano4::unittests::getGlobalSumOf(getNumberOfValuesWithoutPostprocessing(solver, cellConnectivity));
 
       THEN("Every volume stores the postprocessed value and its wave speed sets the size of the next step") {
-        VALIDATE(initialValuesWithoutPostprocessing > 0, initialValuesWithoutPostprocessing);
-        VALIDATE_EQUALS(valuesWithoutPostprocessing, 0);
+        VALIDATE(initialNumberOfValuesWithoutPostprocessing > 0, initialNumberOfValuesWithoutPostprocessing);
+        VALIDATE_EQUALS(numberOfValuesWithoutPostprocessing, 0);
         VALIDATE_NUMERICAL_EQUALS(
           solver.getTimeStepping().getTimeStepSizeOfNextStep(),
-          TimeStepFactor * CoarseWidth / (PatchSize * DIMENSIONS * PostprocessedWaveSpeed)
+          TimeStepFactor * CoarseCellSize / (VolumesPerAxis * DIMENSIONS * PostprocessedWaveSpeed)
         );
       }
     }
@@ -686,7 +660,7 @@ UNIT_TEST("A plot writes the file of every rank and allocates a host copy of the
     solver.initialise(cellConnectivity, requests, RuntimeParameters{});
     finishStep(solver);
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "FiniteVolumeSolverPlotTest").string() + "/";
+      (tarch::testing::getWritableTestDirectory() / "FVSolverTestVolumes").string() + "/";
     const std::string           vtuName = "LinearSolver-0_000000-rank-" + std::to_string(rank.getRank()) + ".vtu";
     const std::filesystem::path vtuPath = std::filesystem::path(outputDirectory) / "volume" / vtuName;
     std::filesystem::create_directories(outputDirectory + "volume/");
@@ -727,7 +701,7 @@ UNIT_TEST("A face plot writes the volumes on both sides of every selected face, 
     solver.initialise(cellConnectivity, requests, RuntimeParameters{});
     finishStep(solver);
     const std::string outputDirectory =
-      (tarch::testing::getWritableTestDirectory() / "FiniteVolumeSolverFacePlotTest").string() + "/";
+      (tarch::testing::getWritableTestDirectory() / "FVSolverTestFaces").string() + "/";
 
     WHEN("The solver plots its faces and the global master reads the file back") {
       solver.plotFaces(cellConnectivity, tarch::plotter::Format::VTKHDF, outputDirectory, RuntimeParameters{});
@@ -745,19 +719,19 @@ UNIT_TEST("A face plot writes the volumes on both sides of every selected face, 
 
       THEN("The sides differ by the slope of the profile inside the domain and agree on its boundary") {
         if (rank.isGlobalMaster()) {
-          constexpr int    VolumesPerPlane = peano4::power(CellsPerAxis * PatchSize, DIMENSIONS - 1);
-          constexpr double Tolerance       = 1.0e-5;
-          constexpr double Difference      = 2.0 * CoarseWidth / PatchSize;
-          int              interiorVolumes = 0;
-          int              boundaryVolumes = 0;
+          constexpr int    VolumesPerPlane         = peano4::power(CellsPerAxis * VolumesPerAxis, DIMENSIONS - 1);
+          constexpr double Tolerance               = 1.0e-5;
+          constexpr double Difference              = 2.0 * CoarseCellSize / VolumesPerAxis;
+          int              numberOfInteriorVolumes = 0;
+          int              numberOfBoundaryVolumes = 0;
           VALIDATE_EQUALS(lower.size(), upper.size());
           for (std::size_t volume = 0; volume < lower.size(); volume++) {
             const double difference = upper[volume] - lower[volume];
-            interiorVolumes += std::abs(difference - Difference) < Tolerance ? 1 : 0;
-            boundaryVolumes += std::abs(difference) < Tolerance ? 1 : 0;
+            numberOfInteriorVolumes += std::abs(difference - Difference) < Tolerance ? 1 : 0;
+            numberOfBoundaryVolumes += std::abs(difference) < Tolerance ? 1 : 0;
           }
-          VALIDATE_EQUALS(interiorVolumes, (CellsPerAxis - 1) * VolumesPerPlane);
-          VALIDATE_EQUALS(boundaryVolumes, 2 * VolumesPerPlane);
+          VALIDATE_EQUALS(numberOfInteriorVolumes, (CellsPerAxis - 1) * VolumesPerPlane);
+          VALIDATE_EQUALS(numberOfBoundaryVolumes, 2 * VolumesPerPlane);
         }
       }
     }
@@ -779,7 +753,7 @@ UNIT_TEST("A release frees every pool that the allocation reserved") {
       const tarch::AllocatedBytes solutionBytes           = solver.getSolution().getAllocatedBytes();
       solver.release();
 
-      THEN("The pools occupy the bytes of the solution and more between the allocation and the release only") {
+      THEN("The pools occupy the bytes of the solution and more only between the allocation and the release") {
         VALIDATE_EQUALS(bytesBeforeTheAllocation, std::size_t{0});
         VALIDATE(solutionBytes.getTotal() > 0);
         VALIDATE(bytesAfterTheAllocation.host >= solutionBytes.host);

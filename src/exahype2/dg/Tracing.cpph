@@ -11,23 +11,19 @@
 #include "tarch/accelerator/Reducer.h"
 
 TARGET_DECLARE
-/**
- * Writes unknown k of the cell polynomial at position into the particle data entry that is the
- * k-th index of FieldIndices. The scheme None leaves the particle data unchanged.
- */
 template <int NodesPerAxis, int NumberOfData, typename Storage, int... FieldIndices>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::interpolateFields(
   const exahype2::particles::InterpolationScheme scheme,
-  const tarch::la::Vector<DIMENSIONS, double>&   centre,
-  const tarch::la::Vector<DIMENSIONS, double>&   width,
-  const double* NOALIAS const                    quadratureNodes,
+  const tarch::la::Vector<DIMENSIONS, double>&   cellCentre,
+  const tarch::la::Vector<DIMENSIONS, double>&   cellSize,
+  const double* NOALIAS const                    quadraturePoints,
   const Storage* NOALIAS const                   Q,
   const tarch::la::Vector<DIMENSIONS, double>&   position,
   exahype2::particles::Particle&                 particle
 ) {
   static_assert(NodesPerAxis > 0);
-  static_assert(sizeof...(FieldIndices) <= NumberOfData, "A tracer interpolates the fields of the solver only");
+  static_assert(sizeof...(FieldIndices) <= NumberOfData, "Expected a tracer to interpolate only fields of its solver");
   if (scheme == exahype2::particles::InterpolationScheme::None) {
     return;
   }
@@ -37,10 +33,10 @@ exahype2::dg::interpolateFields(
       particle.setData(
         FieldIndexList[unknown],
         static_cast<double>(exahype2::dg::evaluatePolynomial(
-          centre,
-          width,
+          cellCentre,
+          cellSize,
           NodesPerAxis - 1,
-          quadratureNodes,
+          quadraturePoints,
           NumberOfData,
           Q,
           position,
@@ -56,18 +52,18 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::interpolateFields(
   [[maybe_unused]] const exahype2::particles::FieldList<FieldIndices...> fields,
   const exahype2::particles::InterpolationScheme                         scheme,
-  const tarch::la::Vector<DIMENSIONS, double>&                           centre,
-  const tarch::la::Vector<DIMENSIONS, double>&                           width,
-  const double* NOALIAS const                                            quadratureNodes,
+  const tarch::la::Vector<DIMENSIONS, double>&                           cellCentre,
+  const tarch::la::Vector<DIMENSIONS, double>&                           cellSize,
+  const double* NOALIAS const                                            quadraturePoints,
   const Storage* NOALIAS const                                           Q,
   const tarch::la::Vector<DIMENSIONS, double>&                           position,
   exahype2::particles::Particle&                                         particle
 ) {
   exahype2::dg::interpolateFields<NodesPerAxis, NumberOfData, Storage, FieldIndices...>(
     scheme,
-    centre,
-    width,
-    quadratureNodes,
+    cellCentre,
+    cellSize,
+    quadraturePoints,
     Q,
     position,
     particle
@@ -75,22 +71,18 @@ exahype2::dg::interpolateFields(
 }
 
 template <int... Fields>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 exahype2::dg::listsValue([[maybe_unused]] const exahype2::particles::FieldList<Fields...> fields, const int value) {
   return ((value == Fields) or ... or false);
 }
 
-/**
- * Returns entry value of the nodal face polynomial at position. values stores valuesPerNode
- * entries per face node, the lower tangential axis fastest.
- */
 template <int NodesPerAxis, typename Storage>
-INLINE_METHOD GPU_CALLABLE_METHOD double
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr double
 exahype2::dg::evaluateFacePolynomial(
   const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellWidth,
+  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
   const int                                    normal,
-  const double* NOALIAS const                  quadratureNodes,
+  const double* NOALIAS const                  quadraturePoints,
   const int                                    valuesPerNode,
   const Storage* NOALIAS const                 values,
   const tarch::la::Vector<DIMENSIONS, double>& position,
@@ -108,11 +100,11 @@ exahype2::dg::evaluateFacePolynomial(
         continue;
       }
       const int    node   = faceNodeIndex(axis);
-      const double offset = faceCentre(axis) - 0.5 * cellWidth(axis);
-      for (int other = 0; other < NodesPerAxis; other++) {
-        if (other != node) {
-          weight *= (position(axis) - (offset + quadratureNodes[other] * cellWidth(axis)))
-            / ((quadratureNodes[node] - quadratureNodes[other]) * cellWidth(axis));
+      const double offset = faceCentre(axis) - 0.5 * cellSize(axis);
+      for (int otherNode = 0; otherNode < NodesPerAxis; otherNode++) {
+        if (otherNode != node) {
+          weight *= (position(axis) - (offset + quadraturePoints[otherNode] * cellSize(axis)))
+            / ((quadraturePoints[node] - quadraturePoints[otherNode]) * cellSize(axis));
         }
       }
     }
@@ -122,26 +114,22 @@ exahype2::dg::evaluateFacePolynomial(
 }
 TARGET_DECLARE_END
 
-/**
- * Writes the face values into every particle on the plane at position along normal. The fields
- * DifferenceFields receive the jump across the face.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, int... DifferenceFields, typename Pool>
 INLINE_METHOD void
 exahype2::dg::traceFaceValues(
   const peano4::CellConnectivity&                         cellConnectivity,
   const Pool&                                             faceStates,
-  const double* NOALIAS const                             quadratureNodes,
+  const double* NOALIAS const                             quadraturePoints,
   exahype2::particles::ParticleSet<NumberOfParticleData>& particles,
   const int                                               normal,
   const double                                            position
 ) {
   static_assert(
     ((DifferenceFields >= 0 and DifferenceFields < NumberOfData) and ...),
-    "A face trace takes its difference fields from the values of the solver only"
+    "Expected the difference fields of a face trace to be fields of the solver"
   );
   ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
-  ASSERTION(quadratureNodes != nullptr);
+  ASSERTION(quadraturePoints != nullptr);
   if (particles.getSize() == 0) {
     return;
   }
@@ -155,7 +143,7 @@ exahype2::dg::traceFaceValues(
       NumberOfParticleData,
       exahype2::particles::FieldList<DifferenceFields...>,
       Pool
-    >{cellConnectivity.onDevice(), faceStates.getView(), quadratureNodes, set, normal, position}
+    >{cellConnectivity.onDevice(), faceStates.getView(), quadraturePoints, set, normal, position}
   );
 }
 
@@ -164,10 +152,10 @@ INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::TraceFaceValues<NodesPerAxis, NumberOfData, NumberOfParticleData, Fields, Pool>::operator()(
   const int index
 ) const {
-  constexpr int    NodesPerFace   = exahype2::dg::getNodesPerFace(NodesPerAxis);
-  constexpr int    StoredValues   = NumberOfParticleData < NumberOfData ? NumberOfParticleData : NumberOfData;
-  constexpr double PlaneTolerance = 1.0e-8;
-  const int        slot           = particles.getSlot(index);
+  constexpr int    NodesPerFace         = exahype2::dg::getNodesPerFace(NodesPerAxis);
+  constexpr int    NumberOfStoredValues = NumberOfParticleData < NumberOfData ? NumberOfParticleData : NumberOfData;
+  constexpr double PlaneTolerance       = 1.0e-8;
+  const int        slot                 = particles.getSlot(index);
   if (slot < 0) {
     return;
   }
@@ -176,22 +164,22 @@ exahype2::dg::TraceFaceValues<NodesPerAxis, NumberOfData, NumberOfParticleData, 
   const int faceNumber = location(normal) > cellConnectivity.getCellCentre(slot, normal) ? normal + DIMENSIONS : normal;
   const int face       = cellConnectivity.getCellFace(slot, faceNumber);
   tarch::la::Vector<DIMENSIONS, double> faceCentre;
-  tarch::la::Vector<DIMENSIONS, double> cellWidth;
+  tarch::la::Vector<DIMENSIONS, double> cellSize;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
     faceCentre(axis) = cellConnectivity.getFaceCentre(face, axis);
-    cellWidth(axis)  = cellConnectivity.getFaceWidth(face, axis);
+    cellSize(axis)   = cellConnectivity.getFaceSize(face, axis);
   }
-  if (std::abs(faceCentre(normal) - position) > PlaneTolerance * cellWidth(normal)) {
+  if (std::abs(faceCentre(normal) - position) > PlaneTolerance * cellSize(normal)) {
     return;
   }
   const auto* const lower = faceStates.getChunk(face);
   const auto* const upper = lower + NodesPerFace * NumberOfData;
-  for (int value = 0; value < StoredValues; value++) {
+  for (int value = 0; value < NumberOfStoredValues; value++) {
     const double lowerValue = exahype2::dg::evaluateFacePolynomial<NodesPerAxis>(
       faceCentre,
-      cellWidth,
+      cellSize,
       normal,
-      quadratureNodes,
+      quadraturePoints,
       NumberOfData,
       lower,
       location,
@@ -199,9 +187,9 @@ exahype2::dg::TraceFaceValues<NodesPerAxis, NumberOfData, NumberOfParticleData, 
     );
     const double upperValue = exahype2::dg::evaluateFacePolynomial<NodesPerAxis>(
       faceCentre,
-      cellWidth,
+      cellSize,
       normal,
-      quadratureNodes,
+      quadraturePoints,
       NumberOfData,
       upper,
       location,
@@ -212,27 +200,21 @@ exahype2::dg::TraceFaceValues<NodesPerAxis, NumberOfData, NumberOfParticleData, 
   }
 }
 
-/**
- * Moves every particle through the solution of its cell, relocates every particle that left its
- * cell and then samples the fields of every moved particle in its new cell. An integration stage
- * outside the cell evaluates the cell polynomial beyond the cell. Only the particles that the
- * kernel marks as having left their cell leave the device.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, int... FieldIndices, typename Pool>
 INLINE_METHOD void
 exahype2::dg::traceParticles(
   const peano4::CellConnectivity&                         cellConnectivity,
   const Pool&                                             solution,
-  const double* NOALIAS const                             quadratureNodes,
+  const double* NOALIAS const                             quadraturePoints,
   const double                                            timeStepSize,
   exahype2::particles::ParticleSet<NumberOfParticleData>& particles,
   const exahype2::particles::Forces&                      forces,
   const tarch::la::Vector<DIMENSIONS, double>&            domainOffset,
-  const tarch::la::Vector<DIMENSIONS, double>&            domainWidth,
+  const tarch::la::Vector<DIMENSIONS, double>&            domainSize,
   const int                                               periodicAxes
 ) {
   ASSERTION(timeStepSize >= 0.0, timeStepSize);
-  ASSERTION(quadratureNodes != nullptr);
+  ASSERTION(quadraturePoints != nullptr);
   int numberOfMovedParticles = 0;
   if (particles.getSize() > 0) {
     particles.upload();
@@ -247,12 +229,12 @@ exahype2::dg::traceParticles(
         Pool
       >{cellConnectivity.onDevice(),
         solution.getView(),
-        quadratureNodes,
+        quadraturePoints,
         timeStepSize,
         set,
         forces,
         domainOffset,
-        domainWidth,
+        domainSize,
         periodicAxes},
       tarch::accelerator::Sum<int>{numberOfMovedParticles}
     );
@@ -261,11 +243,11 @@ exahype2::dg::traceParticles(
     return;
   }
   particles.relocateParticlesMovedOutOfCells(cellConnectivity, numberOfMovedParticles);
-  // Every moved particle samples the fields of the cell that contains it after the move.
+  // Samples the fields after the relocation, so every moved particle reads the cell that contains it.
   if (timeStepSize > 0.0 and particles.getSize() > 0) {
     particles.upload();
-    const auto set                         = particles.getView();
-    int        movedParticlesAfterSampling = 0;
+    const auto set                                 = particles.getView();
+    int        numberOfMovedParticlesAfterSampling = 0;
     tarch::accelerator::parallelReduce(
       tarch::accelerator::Range(set.numberOfParticles),
       exahype2::dg::TraceParticles<
@@ -276,23 +258,20 @@ exahype2::dg::traceParticles(
         Pool
       >{cellConnectivity.onDevice(),
         solution.getView(),
-        quadratureNodes,
+        quadraturePoints,
         0.0,
         set,
         forces,
         domainOffset,
-        domainWidth,
+        domainSize,
         periodicAxes,
         true},
-      tarch::accelerator::Sum<int>{movedParticlesAfterSampling}
+      tarch::accelerator::Sum<int>{numberOfMovedParticlesAfterSampling}
     );
-    ASSERTION(movedParticlesAfterSampling == 0, movedParticlesAfterSampling);
+    ASSERTION(numberOfMovedParticlesAfterSampling == 0, numberOfMovedParticlesAfterSampling);
   }
 }
 
-/**
- * Raises numberOfMovedParticles by one for a particle whose new position lies outside its cell.
- */
 template <int NodesPerAxis, int NumberOfData, int NumberOfParticleData, typename Fields, typename Pool>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 exahype2::dg::TraceParticles<NodesPerAxis, NumberOfData, NumberOfParticleData, Fields, Pool>::operator()(
@@ -303,11 +282,11 @@ exahype2::dg::TraceParticles<NodesPerAxis, NumberOfData, NumberOfParticleData, F
   exahype2::particles::Particle particle    = particles.getParticle(index);
   const int                     slot        = particles.getSlot(index);
   ASSERTION(slot >= 0, slot, index);
-  tarch::la::Vector<DIMENSIONS, double> centre;
-  tarch::la::Vector<DIMENSIONS, double> width;
+  tarch::la::Vector<DIMENSIONS, double> cellCentre;
+  tarch::la::Vector<DIMENSIONS, double> cellSize;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    centre(axis) = cellConnectivity.getCellCentre(slot, axis);
-    width(axis)  = cellConnectivity.getCellWidth(slot, axis);
+    cellCentre(axis) = cellConnectivity.getCellCentre(slot, axis);
+    cellSize(axis)   = cellConnectivity.getCellSize(slot, axis);
   }
   const auto* const Q = solution.getChunk(slot);
   const auto        interpolateAt =
@@ -315,9 +294,9 @@ exahype2::dg::TraceParticles<NodesPerAxis, NumberOfData, NumberOfParticleData, F
       exahype2::dg::interpolateFields<NodesPerAxis, NumberOfData, std::remove_cv_t<std::remove_pointer_t<decltype(Q)>>>(
         Fields{},
         forces.interpolationScheme,
-        centre,
-        width,
-        quadratureNodes,
+        cellCentre,
+        cellSize,
+        quadraturePoints,
         Q,
         position,
         target
@@ -327,11 +306,11 @@ exahype2::dg::TraceParticles<NodesPerAxis, NumberOfData, NumberOfParticleData, F
   if (samplesOnly or forces.integrationScheme == exahype2::particles::IntegrationScheme::Static) {
     return;
   }
-  exahype2::particles::applyForces(particle, particle.getX(), forces, domainOffset, domainWidth);
+  exahype2::particles::applyForces(particle, particle.getX(), forces, domainOffset, domainSize);
   auto newPosition =
-    exahype2::particles::advance(particle, forces, timeStepSize, interpolateAt, domainOffset, domainWidth);
-  exahype2::particles::reflectAtWalls(particle, newPosition, WallDamping, domainOffset, domainWidth, periodicAxes);
-  exahype2::particles::wrapIntoDomain(newPosition, domainOffset, domainWidth, periodicAxes);
+    exahype2::particles::advance(particle, forces, timeStepSize, interpolateAt, domainOffset, domainSize);
+  exahype2::particles::reflectAtWalls(particle, newPosition, WallDamping, domainOffset, domainSize, periodicAxes);
+  exahype2::particles::wrapIntoDomain(newPosition, domainOffset, domainSize, periodicAxes);
   particle.setX(newPosition);
   if (not particles.isInsideCell(cellConnectivity, index, newPosition, domainOffset)) {
     particles.markAsMovedOutOfCell(index);

@@ -15,14 +15,12 @@ tarch::accelerator::cuda::DevicePropertiesCache::getProperties() {
   CHECK_CUDA_ERROR(cudaGetDevice(&deviceId));
   ASSERTION(deviceId >= 0);
 
-  std::lock_guard<std::mutex> guard(instance._mtx);
-
-  if (instance._devicePropCache.find(deviceId) == instance._devicePropCache.end()) {
-    instance._devicePropCache[deviceId] = cudaDeviceProp();
-    CHECK_CUDA_ERROR(cudaGetDeviceProperties(&instance._devicePropCache[deviceId], deviceId));
+  const std::scoped_lock lock(instance._mutex);
+  const auto [entry, inserted] = instance._propertiesOfDevice.try_emplace(deviceId);
+  if (inserted) {
+    CHECK_CUDA_ERROR(cudaGetDeviceProperties(&entry->second, deviceId));
   }
-
-  return instance._devicePropCache[deviceId];
+  return entry->second;
 }
 
 #endif

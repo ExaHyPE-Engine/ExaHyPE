@@ -1,13 +1,10 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "Constants.h"
 
 #include "tarch/Assertions.h"
 
-/**
- * Writes B(Q) deltaQ for the first-order CCZ4 system. deltaQ is the difference along the axis normal.
- * The conformal metric must be positive definite.
- */
 template <typename State, typename Difference, typename NonconservativeProduct>
 INLINE_METHOD GPU_CALLABLE_METHOD void
 applications::exahype2::exagrype::nonconservativeProduct(
@@ -276,7 +273,8 @@ applications::exahype2::exagrype::nonconservativeProduct(
     }
   }
 
-  // The source term computes advection of the metric, lapse, shift and conformal factor.
+  // Sets the advection of the metric, the lapse, the shift and the conformal factor to zero, because the source
+  // term computes it.
   BTimesDeltaQ       = {};
   BTimesDeltaQ.theta = -dtTheta;
   BTimesDeltaQ.K     = -dtTraceK;

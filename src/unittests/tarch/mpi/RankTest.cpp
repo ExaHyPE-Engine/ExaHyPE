@@ -20,15 +20,15 @@ UNIT_TEST("The rank on the node and the number of ranks on the node match a spli
         MPI_INFO_NULL,
         &nodeCommunicator
       );
-      int nodeRank{-1};
-      int ranksOnNode{-1};
-      tarch::mpi::getRank(nodeCommunicator, &nodeRank);
-      tarch::mpi::getNumberOfRanks(nodeCommunicator, &ranksOnNode);
+      int rankOnNode{-1};
+      int numberOfRanksOnNode{-1};
+      tarch::mpi::getRank(nodeCommunicator, &rankOnNode);
+      tarch::mpi::getNumberOfRanks(nodeCommunicator, &numberOfRanksOnNode);
       tarch::mpi::freeCommunicator(&nodeCommunicator);
 
       THEN("The node rank equals the rank in the node communicator and the ranks on the node equal its size") {
-        VALIDATE_EQUALS(rank.getRankOnNode(), nodeRank);
-        VALIDATE_EQUALS(rank.getNumberOfRanksOnNode(), ranksOnNode);
+        VALIDATE_EQUALS(rank.getRankOnNode(), rankOnNode);
+        VALIDATE_EQUALS(rank.getNumberOfRanksOnNode(), numberOfRanksOnNode);
       }
     }
   }
@@ -40,14 +40,14 @@ UNIT_TEST("The node master is the rank with node rank zero and every node rank l
 
     WHEN("The rank reports its node rank, the number of ranks on its node and whether it is the node master") {
       const int  rankOnNode              = rank.getRankOnNode();
-      const int  ranksOnNode             = rank.getNumberOfRanksOnNode();
+      const int  numberOfRanksOnNode     = rank.getNumberOfRanksOnNode();
       const bool isNodeMaster            = rank.isNodeMaster();
       const bool isTheFirstRankOfItsNode = rankOnNode == 0;
 
       THEN("Only node rank zero is the node master and node ranks are not negative and below the ranks on the node") {
         VALIDATE_EQUALS(isNodeMaster, isTheFirstRankOfItsNode);
         VALIDATE(rankOnNode >= 0, rankOnNode);
-        VALIDATE(rankOnNode < ranksOnNode, rankOnNode, ranksOnNode);
+        VALIDATE(rankOnNode < numberOfRanksOnNode, rankOnNode, numberOfRanksOnNode);
       }
     }
   }

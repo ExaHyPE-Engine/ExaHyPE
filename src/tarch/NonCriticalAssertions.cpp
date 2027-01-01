@@ -8,15 +8,14 @@
 #include "tarch/mpi/Rank.h"
 
 namespace {
-  std::atomic<int> rankWhichHasSetNonCriticalAssertion{-1};
+  std::atomic<int> nonCriticalAssertionRank{-1};
 } // namespace
 
 void
 tarch::triggerNonCriticalAssertion(const std::string& requirement, const std::string& values) {
   ASSERTION(not requirement.empty());
   int expected = -1;
-  if (not rankWhichHasSetNonCriticalAssertion
-            .compare_exchange_strong(expected, tarch::mpi::Rank::getInstance().getRank())) {
+  if (not nonCriticalAssertionRank.compare_exchange_strong(expected, tarch::mpi::Rank::getInstance().getRank())) {
     LOG_DEBUG(requirement);
     LOG_DEBUG("Ignored this non-critical assertion because an earlier one already stops the run");
     return;
@@ -28,18 +27,18 @@ tarch::triggerNonCriticalAssertion(const std::string& requirement, const std::st
 
 bool
 tarch::hasNonCriticalAssertionBeenViolated() {
-  return rankWhichHasSetNonCriticalAssertion.load() >= 0;
+  return nonCriticalAssertionRank.load() >= 0;
 }
 
 int
 tarch::getNonCriticalAssertionRank() {
-  return rankWhichHasSetNonCriticalAssertion.load();
+  return nonCriticalAssertionRank.load();
 }
 
 void
 tarch::adoptNonCriticalAssertionRank(const int rank) {
   int expected = -1;
-  rankWhichHasSetNonCriticalAssertion.compare_exchange_strong(expected, rank);
+  nonCriticalAssertionRank.compare_exchange_strong(expected, rank);
 }
 
 /**
@@ -47,5 +46,5 @@ tarch::adoptNonCriticalAssertionRank(const int rank) {
  */
 void
 tarch::resetNonCriticalAssertion() {
-  rankWhichHasSetNonCriticalAssertion.store(-1);
+  nonCriticalAssertionRank.store(-1);
 }

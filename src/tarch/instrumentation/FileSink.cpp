@@ -6,7 +6,7 @@ tarch::instrumentation::FileSink::~FileSink() { close(); }
 
 tarch::instrumentation::FileSink&
 tarch::instrumentation::FileSink::getInstance() {
-  // The sink lives until the process ends. Logging works during static destruction.
+  // Never frees the sink, because static objects can still log while they are destroyed.
   static FileSink& singleton = *new FileSink();
   return singleton;
 }
@@ -24,16 +24,15 @@ tarch::instrumentation::FileSink::reopenOutputStream() {
 }
 
 void
-tarch::instrumentation::FileSink::setOutputFile(const std::string& outputLogFileName) {
+tarch::instrumentation::FileSink::setOutputFile(const std::string& outputFileName) {
   const std::scoped_lock lock(_mutex);
-  _outputFileName = outputLogFileName;
+  _outputFileName = outputFileName;
 
   reopenOutputStream();
 }
 
 /**
- * Writes the message and flushes the stream at most once per FlushInterval. A process that dies
- * loses at most one interval of lines.
+ * Flushes the stream at fixed intervals, so a dying process loses at most one interval of lines.
  */
 void
 tarch::instrumentation::FileSink::writeAndFlushPeriodically(const std::string_view message) {
@@ -55,11 +54,11 @@ tarch::instrumentation::FileSink::write(const std::string_view message) {
 }
 
 void
-tarch::instrumentation::FileSink::write(const std::string_view message, const std::string_view outputLogFileName) {
+tarch::instrumentation::FileSink::write(const std::string_view message, const std::string_view outputFileName) {
   const std::scoped_lock lock(_mutex);
 
-  if (_outputFileName != outputLogFileName) {
-    _outputFileName.assign(outputLogFileName.data(), outputLogFileName.size());
+  if (_outputFileName != outputFileName) {
+    _outputFileName.assign(outputFileName.data(), outputFileName.size());
     reopenOutputStream();
   }
   writeAndFlushPeriodically(message);

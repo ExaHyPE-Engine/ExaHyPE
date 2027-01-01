@@ -7,7 +7,7 @@
 
 namespace applications::exahype2::exaskred::shallowwater {
   template <typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD T regularisedVelocity(T waterHeight, T momentum, double minimumWaterHeight);
+  INLINE_METHOD GPU_CALLABLE_METHOD T regularisedVelocity(T waterHeight, T momentum, double minWaterHeight);
 
   template <typename State, typename Flux>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
@@ -17,7 +17,7 @@ namespace applications::exahype2::exaskred::shallowwater {
     double                                       t,
     double                                       dt,
     int                                          normal,
-    double                                       minimumWaterHeight,
+    double                                       minWaterHeight,
     Flux&                                        F
   );
 
@@ -30,7 +30,7 @@ namespace applications::exahype2::exaskred::shallowwater {
     double                                       dt,
     int                                          normal,
     double                                       gravity,
-    double                                       minimumWaterHeight
+    double                                       minWaterHeight
   );
 
   template <typename State, typename Difference, typename NonconservativeProduct>
@@ -43,7 +43,7 @@ namespace applications::exahype2::exaskred::shallowwater {
     double                                       dt,
     int                                          normal,
     double                                       gravity,
-    double                                       minimumWaterHeight,
+    double                                       minWaterHeight,
     NonconservativeProduct&                      BTimesDeltaQ
   );
 } // namespace applications::exahype2::exaskred::shallowwater

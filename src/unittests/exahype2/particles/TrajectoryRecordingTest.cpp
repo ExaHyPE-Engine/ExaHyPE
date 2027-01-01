@@ -16,13 +16,13 @@ namespace {
   int getNumberOfRowsOf(const std::filesystem::path& path) {
     std::ifstream stream(path);
     std::string   line;
-    int           rows = 0;
+    int           numberOfRows = 0;
     while (std::getline(stream, line)) {
       if (line.find("number(0)") == std::string::npos and not line.empty()) {
-        rows++;
+        numberOfRows++;
       }
     }
-    return rows;
+    return numberOfRows;
   }
 } // namespace
 
@@ -43,7 +43,7 @@ UNIT_TEST("A recording writes one row per particle of the rank and per time stam
     }
     particles.insert(cellConnectivity, candidates);
 
-    const std::string fileName = (tarch::testing::getWritableTestDirectory() / "TrajectoryRecordingTest").string();
+    const std::string fileName = (tarch::testing::getWritableTestDirectory() / "TrajectoryRecordingTestRows").string();
     const std::string writtenFile =
       numberOfRanks > 1 ? fileName + "-rank-" + std::to_string(rank) + ".csv" : fileName + ".csv";
     std::filesystem::remove(writtenFile);
@@ -83,7 +83,7 @@ UNIT_TEST("A snapshot due on the rank that owns the particle is due on every ran
     particles.insert(cellConnectivity, candidate);
     const bool ownsTheParticle = particles.getSize() > 0;
 
-    const std::string fileName = (tarch::testing::getWritableTestDirectory() / "TrajectoryRecordingDueTest").string();
+    const std::string fileName = (tarch::testing::getWritableTestDirectory() / "TrajectoryRecordingTestDue").string();
     const std::string writtenFile =
       numberOfRanks > 1 ? fileName + "-rank-" + std::to_string(rank) + ".csv" : fileName + ".csv";
     exahype2::particles::TrajectoryDatabase database(1.0e-8, 0.1);
@@ -101,7 +101,7 @@ UNIT_TEST("A snapshot due on the rank that owns the particle is due on every ran
       const bool isDueAfterTheTimeDelta =
         exahype2::particles::isSnapshotDueOnSomeRank(particles, 0.65, 0.0, 1.0, database);
 
-      THEN("The ranks own one particle and a snapshot is due at 0.5 and 0.65 only and locally on its rank") {
+      THEN("The ranks own one particle and a snapshot is due only at 0.5 and 0.65 and locally on its rank") {
         VALIDATE_EQUALS(particles.getGlobalNumberOfParticles(), 1);
         VALIDATE_EQUALS(isDueOutsideTheWindow, false);
         VALIDATE_EQUALS(isDueInsideTheWindow, true);

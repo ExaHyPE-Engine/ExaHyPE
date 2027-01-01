@@ -25,6 +25,6 @@
     -499000.0,
     -2490000.0
   ],
-  "bathymetryFile": "bathymetry/TohokuBathymetry.nc",
-  "displacementFile": "bathymetry/TohokuDisplacement.nc"
+  "bathymetryFile": "bathymetry/tohoku-bathymetry.nc",
+  "displacementFile": "bathymetry/tohoku-displacement.nc"
 }

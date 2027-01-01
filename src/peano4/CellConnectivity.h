@@ -27,23 +27,12 @@ namespace peano4 {
 } // namespace peano4
 
 /**
- * What lies on the two sides of a face: Cells on both sides, a cell and the domain boundary, a cell
- * and a coarser cell, a cell and finer cells, or the levels strictly between the coarse and the fine
- * level of a level jump of more than one level.
+ * Lists the kinds in this order, because the solvers loop over ranges of consecutive kinds.
  */
 enum class peano4::FaceKind : std::uint8_t { Interior, Boundary, Hanging, Coarse, Intermediate };
 
-/**
- * Tells whether a cell, a face or a level jump reads data that a neighbour rank sends. A remote
- * one waits for the halo exchange.
- */
 enum class peano4::Adjacency : std::uint8_t { Local, Remote };
 
-/**
- * One level jump of the cell connectivity: A coarse face and the fine faces one level below it. The
- * coarse cell lies on side coarseSide of the coarse face. The cell of a hanging fine face lies on the
- * other side.
- */
 struct peano4::LevelJump final {
   int coarseFace{-1};
   int coarseSide{0};
@@ -51,18 +40,11 @@ struct peano4::LevelJump final {
   int fineFaces[peano4::SubfacesPerFace]{};
 };
 
-/**
- * One face that this rank and a neighbour rank both store. The member side is the side of the cell
- * this rank owns.
- */
 struct peano4::ExchangedFace final {
   int face{-1};
   int side{0};
 };
 
-/**
- * One neighbour rank and its range of exchanged faces. Both ranks sort these faces the same way.
- */
 struct peano4::Neighbour final {
   int rank{-1};
   int firstFace{0};
@@ -70,117 +52,120 @@ struct peano4::Neighbour final {
 };
 
 /**
- * Stores the cells one rank owns, numbered by slots, with their faces, their level jumps and the
- * faces the rank exchanges with neighbour ranks. A regrid keeps the slot of every surviving cell and
- * renumbers the faces. The lists are sorted by adjacency and then by level or kind and a caller
- * loops over one span per group.
+ * Lists the cells and faces of a rank with their positions, levels and neighbours for the kernels.
  */
 class peano4::CellConnectivity final {
 public:
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfSlots() const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getNumberOfFaces() const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getMinimumLevel() const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getMaximumLevel() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getNumberOfSlots() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getNumberOfFaces() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getMinLevel() const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getMaxLevel() const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::Span<const int> getCells() const noexcept;
-  [[nodiscard]] INLINE_METHOD tarch::Span<const int> getCells(peano4::Adjacency adjacency) const noexcept;
-  [[nodiscard]] INLINE_METHOD tarch::Span<const int> getCells(peano4::Adjacency adjacency, int level) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::Span<const int> getCells() const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const int> getCells(peano4::Adjacency adjacency) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD tarch::Span<const int> getFaces(
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const int> getCells(
+    peano4::Adjacency adjacency,
+    int               level
+  ) const noexcept;
+
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const int> getFaces(
     peano4::Adjacency adjacency,
     peano4::FaceKind  kind
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD tarch::Span<const int> getFaces(
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const int> getFaces(
     peano4::Adjacency adjacency,
     peano4::FaceKind  firstKind,
     peano4::FaceKind  lastKind
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD tarch::Span<const peano4::LevelJump> getLevelJumps(
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const peano4::LevelJump> getLevelJumps(
     peano4::Adjacency adjacency
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD tarch::Span<const peano4::LevelJump> getLevelJumps(
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const peano4::LevelJump> getLevelJumps(
     peano4::Adjacency adjacency,
     int               level
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD tarch::Span<const peano4::LevelJump> getLevelJumps(
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const peano4::LevelJump> getLevelJumps(
     peano4::Adjacency adjacency,
     int               firstLevel,
     int               lastLevel
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD tarch::Span<const peano4::Neighbour> getNeighbours() const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const peano4::Neighbour> getNeighbours() const noexcept;
 
-  [[nodiscard]] INLINE_METHOD tarch::Span<const peano4::ExchangedFace> getExchangedFaces(
+  [[nodiscard]] INLINE_METHOD constexpr tarch::Span<const peano4::ExchangedFace> getExchangedFaces(
     const peano4::Neighbour& neighbour
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getCellLevel(int cell) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getCellLevel(int cell) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int> getCellLattice(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, int> getCellLattice(
     int cell
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getCellCentre(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double> getCellCentre(
     int cell
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getCellCentre(int cell, int axis) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getCellCentre(int cell, int axis) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getCellWidth(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double> getCellSize(
     int cell
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getCellWidth(int cell, int axis) const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getCellFace(int cell, int faceNumber) const noexcept;
-  [[nodiscard]] INLINE_METHOD int getCellCurveIndex(int cell) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getCellSize(int cell, int axis) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getCellFace(int cell, int faceNumber) const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr int getCellCurveIndex(int cell) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD peano4::FaceKind getFaceKind(int face) const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getFaceNormal(int face) const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getFaceLevel(int face) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr peano4::FaceKind getFaceKind(int face) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getFaceNormal(int face) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getFaceLevel(int face) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, int> getFaceLattice(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, int> getFaceLattice(
     int face
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getFaceCentre(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double> getFaceCentre(
     int face
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getFaceCentre(int face, int axis) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getFaceCentre(int face, int axis) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getFaceWidth(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double> getFaceSize(
     int face
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getFaceWidth(int face, int axis) const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD int getFaceCell(int face, int side) const noexcept;
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double> getCellCentreBesideFace(
-    int face,
-    int side
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getFaceSize(int face, int axis) const noexcept;
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr int getFaceCell(int face, int side) const noexcept;
+
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double>
+  getCellCentreBesideFace(int face, int side) const noexcept;
+
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getCellSizeOfLevel(
+    int level,
+    int axis
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getWidthOfLevel(int level, int axis) const noexcept;
-
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<DIMENSIONS, double>
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<DIMENSIONS, double>
   getDomainOffset() const noexcept;
 
-  [[nodiscard]] INLINE_METHOD const CellConnectivity& onDevice() const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr const CellConnectivity& onDevice() const noexcept;
 
 private:
   friend class peano4::Spacetree;
 
-  [[nodiscard]] INLINE_METHOD int getRangeIndexOfLevel(peano4::Adjacency adjacency, int level) const noexcept;
+  [[nodiscard]] INLINE_METHOD constexpr int getRangeIndexOfLevel(peano4::Adjacency adjacency, int level) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD int getRangeIndexOfKind(
+  [[nodiscard]] INLINE_METHOD constexpr int getRangeIndexOfKind(
     peano4::Adjacency adjacency,
     peano4::FaceKind  kind
   ) const noexcept;
 
-  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD double getPositionOfLatticeCoordinate(
+  [[nodiscard]] INLINE_METHOD GPU_CALLABLE_METHOD constexpr double getPositionOfLatticeCoordinate(
     double latticeCoordinate,
     int    level,
     int    axis
@@ -191,8 +176,8 @@ private:
   int _numberOfCells{0};
   int _numberOfLevelJumps{0};
   int _numberOfNeighbours{0};
-  int _minimumLevel{0};
-  int _maximumLevel{0};
+  int _minLevel{0};
+  int _maxLevel{0};
 
   const int* _cells{nullptr};
   const int* _cellRanges{nullptr};
@@ -215,7 +200,7 @@ private:
   const peano4::Neighbour*     _neighbours{nullptr};
   const peano4::ExchangedFace* _exchangedFaces{nullptr};
 
-  const double* _widthOfLevel{nullptr};
+  const double* _cellSizeOfLevel{nullptr};
   double        _domainOffset[DIMENSIONS]{};
   double        _domainCentre[DIMENSIONS]{};
 

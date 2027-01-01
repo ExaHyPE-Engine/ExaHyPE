@@ -1,13 +1,10 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
+
 #include "Constants.h"
 
 #include "tarch/Assertions.h"
 
-/**
- * Returns an upper bound on the coordinate signal speed along the axis normal.
- * The conformal metric must be positive definite.
- */
 template <typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exagrype::maxEigenvalue(const State& Q, const int normal) {

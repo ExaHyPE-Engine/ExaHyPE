@@ -10,7 +10,33 @@
 
 #if defined(PEANO_WITH_GPU_BACKEND_SYCL)
 #include <sycl/sycl.hpp>
+
+static_assert(sycl::is_device_copyable_v<tarch::la::Vector<1, int>>);
+static_assert(sycl::is_device_copyable_v<tarch::la::Vector<2, int>>);
+static_assert(sycl::is_device_copyable_v<tarch::la::Vector<1, double>>);
+static_assert(sycl::is_device_copyable_v<tarch::la::Vector<2, double>>);
 #endif
+
+static_assert(std::is_trivially_copyable_v<tarch::la::Vector<1, int>>);
+static_assert(std::is_trivially_copyable_v<tarch::la::Vector<1, double>>);
+static_assert(sizeof(tarch::la::Vector<2, int>) == 8);
+static_assert(alignof(tarch::la::Vector<2, int>) == alignof(int));
+static_assert(alignof(tarch::la::Vector<2, float>) == alignof(float));
+static_assert(std::is_standard_layout_v<tarch::la::Vector<2, int>>);
+static_assert(std::is_trivially_copyable_v<tarch::la::Vector<2, int>>);
+static_assert(sizeof(tarch::la::Vector<2, double>) == 16);
+static_assert(std::is_trivially_copyable_v<tarch::la::Vector<2, double>>);
+static_assert(sizeof(tarch::la::Vector<3, int>) == 12);
+static_assert(alignof(tarch::la::Vector<3, int>) == alignof(int));
+static_assert(std::is_standard_layout_v<tarch::la::Vector<3, int>>);
+static_assert(sizeof(tarch::la::Vector<3, double>) == 24);
+static_assert(std::is_trivially_copyable_v<tarch::la::Vector<3, double>>);
+static_assert(sizeof(tarch::la::Vector<4, int>) == 16);
+static_assert(alignof(tarch::la::Vector<4, int>) == alignof(int));
+static_assert(alignof(tarch::la::Vector<4, double>) == alignof(double));
+static_assert(std::is_standard_layout_v<tarch::la::Vector<4, int>>);
+static_assert(sizeof(tarch::la::Vector<4, double>) == 32);
+static_assert(sizeof(tarch::la::VectorCompare<2>) == sizeof(double));
 
 UNIT_TEST("A vector stores the value, the list or the vector that its constructor receives") {
   GIVEN("Two vectors constructed from the value one and two vectors initialised from the lists 1, 2 and 1, 2, 3") {
@@ -167,14 +193,14 @@ UNIT_TEST("The reductions and the predicates of a vector of two entries cover ev
 
     THEN("Both entries of the second vector are the same") { VALIDATE(tarch::la::allEntriesAreTheSame(fours)); }
 
-    WHEN("The test takes the squared 2-norm and the maximum norm of the first vector and the fours in the second") {
+    WHEN("The test takes the squared norm and the largest magnitude of the first vector and the fours in the second") {
       const double squaredNorm   = tarch::la::norm2Squared(mixedSigns);
-      const double maximumNorm   = tarch::la::normMax(mixedSigns);
+      const double maxMagnitude  = tarch::la::maxAbs(mixedSigns);
       const int    numberOfFours = tarch::la::count(fours, 4);
 
-      THEN("The squared norm is 11.25, the maximum norm three and the second vector stores two fours") {
+      THEN("The squared norm is 11.25, the largest magnitude three and the second vector stores two fours") {
         VALIDATE_NUMERICAL_EQUALS(squaredNorm, 11.25);
-        VALIDATE_NUMERICAL_EQUALS(maximumNorm, 3.0);
+        VALIDATE_NUMERICAL_EQUALS(maxMagnitude, 3.0);
         VALIDATE_EQUALS(numberOfFours, 2);
       }
     }
@@ -194,13 +220,13 @@ UNIT_TEST("The reductions and the predicates of a vector of four entries cover e
     }
 
     WHEN("The test takes the sum and the extremes of the first vector and the volume of the second vector") {
-      const int sum              = tarch::la::sum(mixedSigns);
-      const int volume           = tarch::la::volume(ascending);
-      const int indexOfMinimum   = tarch::la::indexMin(mixedSigns);
-      const int indexOfMaximum   = tarch::la::indexMax(mixedSigns);
-      const int minimum          = tarch::la::min(mixedSigns);
-      const int maximum          = tarch::la::max(mixedSigns);
-      const int largestMagnitude = tarch::la::maxAbs(mixedSigns);
+      const int sum            = tarch::la::sum(mixedSigns);
+      const int volume         = tarch::la::volume(ascending);
+      const int indexOfMinimum = tarch::la::indexMin(mixedSigns);
+      const int indexOfMaximum = tarch::la::indexMax(mixedSigns);
+      const int minimum        = tarch::la::min(mixedSigns);
+      const int maximum        = tarch::la::max(mixedSigns);
+      const int maxMagnitude   = tarch::la::maxAbs(mixedSigns);
 
       THEN("The sum is nine and the volume of the second vector is 120") {
         VALIDATE_EQUALS(sum, 9);
@@ -212,7 +238,7 @@ UNIT_TEST("The reductions and the predicates of a vector of four entries cover e
         VALIDATE_EQUALS(indexOfMaximum, 2);
         VALIDATE_EQUALS(minimum, -1);
         VALIDATE_EQUALS(maximum, 5);
-        VALIDATE_EQUALS(largestMagnitude, 5);
+        VALIDATE_EQUALS(maxMagnitude, 5);
       }
     }
   }
@@ -296,23 +322,21 @@ UNIT_TEST("The reductions and the predicates of a generic vector of five entries
     }
 
     WHEN("The test takes the sum, the norms and the extremes of the first vector and the ones in the second vector") {
-      const int sum              = tarch::la::sum(generic5);
-      const int sumOfMagnitudes  = tarch::la::norm1(generic5);
-      const int squaredNorm      = tarch::la::norm2Squared(generic5);
-      const int maximumNorm      = tarch::la::normMax(generic5);
-      const int indexOfMinimum   = tarch::la::indexMin(generic5);
-      const int indexOfMaximum   = tarch::la::indexMax(generic5);
-      const int minimum          = tarch::la::min(generic5);
-      const int maximum          = tarch::la::max(generic5);
-      const int largestMagnitude = tarch::la::maxAbs(generic5);
-      const int numberOfOnes     = tarch::la::count(withOnes, 1);
+      const int sum             = tarch::la::sum(generic5);
+      const int sumOfMagnitudes = tarch::la::norm1(generic5);
+      const int squaredNorm     = tarch::la::norm2Squared(generic5);
+      const int indexOfMinimum  = tarch::la::indexMin(generic5);
+      const int indexOfMaximum  = tarch::la::indexMax(generic5);
+      const int minimum         = tarch::la::min(generic5);
+      const int maximum         = tarch::la::max(generic5);
+      const int maxMagnitude    = tarch::la::maxAbs(generic5);
+      const int numberOfOnes    = tarch::la::count(withOnes, 1);
 
-      THEN("The sum is 3, the 1-norm 15, the squared 2-norm 55 and the maximum norm and the largest magnitude 5") {
+      THEN("The sum is 3, the 1-norm 15, the squared 2-norm 55 and the largest magnitude 5") {
         VALIDATE_EQUALS(sum, 3);
         VALIDATE_EQUALS(sumOfMagnitudes, 15);
         VALIDATE_EQUALS(squaredNorm, 55);
-        VALIDATE_EQUALS(maximumNorm, 5);
-        VALIDATE_EQUALS(largestMagnitude, 5);
+        VALIDATE_EQUALS(maxMagnitude, 5);
       }
 
       THEN("The minimum -4 lies at index 3, the maximum 5 at index 4 and the second vector stores three ones") {
@@ -623,7 +647,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     const tarch::la::Vector<3, double> first = {1.0, 2.0, 3.0};
     const tarch::la::Vector<3, double> second(first);
 
-    THEN("The vectors are equal and of the greater comparisons only oneGreaterEquals() is true") {
+    THEN("The vectors are equal and of the greater comparisons only greater-or-equal is true") {
       VALIDATE(tarch::la::equals(first, second));
       VALIDATE(not tarch::la::oneGreater(first, second));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -636,7 +660,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     const tarch::la::Vector<3, double> first  = {2.0, 2.0, 3.0};
     const tarch::la::Vector<3, double> second = {1.0, 2.0, 3.0};
 
-    THEN("The first vector is greater in its first entry only") {
+    THEN("The first vector is greater only in its first entry") {
       VALIDATE(not tarch::la::equals(first, second));
       VALIDATE(tarch::la::oneGreater(first, second));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -665,7 +689,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     first(1) = second(1);
     first(2) = second(2) + 0.99 * Tolerance;
 
-    THEN("The vectors are equal within the tolerance and of the greater comparisons only oneGreaterEquals() is true") {
+    THEN("The vectors are equal within the tolerance and of the greater comparisons only greater-or-equal is true") {
       VALIDATE(tarch::la::equals(first, second, Tolerance), first, second, first(2) - second(2));
       VALIDATE(not tarch::la::oneGreater(first, second, Tolerance));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -680,7 +704,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     tarch::la::Vector<3, double>       first     = second;
     first(2)                                     = second(2) + 10.0 * Tolerance;
 
-    THEN("The copy is greater in its last entry only") {
+    THEN("The copy is greater only in its last entry") {
       VALIDATE(not tarch::la::equals(first, second, Tolerance));
       VALIDATE(tarch::la::oneGreater(first, second, Tolerance));
       VALIDATE(tarch::la::oneGreaterEquals(first, second));
@@ -737,7 +761,7 @@ UNIT_TEST("The comparisons of two vectors test one entry, every entry or the fir
     WHEN("The test takes the index of the first entry in which the vectors differ") {
       const int index = tarch::la::equalsReturnIndex(first, second, Tolerance);
 
-      THEN("equalsReturnIndex() returns the index -1") { VALIDATE_EQUALS(index, -1); }
+      THEN("The index is -1 for vectors that are equal within the tolerance") { VALIDATE_EQUALS(index, -1); }
     }
   }
 }
@@ -785,41 +809,13 @@ UNIT_TEST("The vector comparison orders the keys of a map") {
   }
 }
 
-UNIT_TEST("The vectors of one to four entries store their entries in compact layouts") {
+UNIT_TEST("The vectors of two to four entries store their entries") {
   GIVEN("The vectors 1.5, 2.5 and 4, 5, 6 and a vector of four sevens") {
     const tarch::la::Vector<2, double> vector2 = {1.5, 2.5};
     const tarch::la::Vector<3, int>    vector3 = {4, 5, 6};
     const tarch::la::Vector<4, int>    vector4(7);
 
-    THEN("Every layout is trivially copyable with its size and alignment and every vector stores its entries") {
-      static_assert(std::is_trivially_copyable_v<tarch::la::Vector<1, int>>);
-      static_assert(std::is_trivially_copyable_v<tarch::la::Vector<2, int>>);
-      static_assert(std::is_trivially_copyable_v<tarch::la::Vector<1, double>>);
-      static_assert(std::is_trivially_copyable_v<tarch::la::Vector<2, double>>);
-      static_assert(sizeof(tarch::la::Vector<2, int>) == 8);
-      static_assert(alignof(tarch::la::Vector<2, int>) == alignof(int));
-      static_assert(alignof(tarch::la::Vector<2, float>) == alignof(float));
-      static_assert(std::is_standard_layout_v<tarch::la::Vector<2, int>>);
-      static_assert(sizeof(tarch::la::Vector<2, double>) == 16);
-      static_assert(sizeof(tarch::la::Vector<3, int>) == 12);
-      static_assert(alignof(tarch::la::Vector<3, int>) == alignof(int));
-      static_assert(std::is_standard_layout_v<tarch::la::Vector<3, int>>);
-      static_assert(sizeof(tarch::la::Vector<3, double>) == 24);
-      static_assert(sizeof(tarch::la::Vector<4, int>) == 16);
-      static_assert(alignof(tarch::la::Vector<4, int>) == alignof(int));
-      static_assert(alignof(tarch::la::Vector<4, double>) == alignof(double));
-      static_assert(std::is_standard_layout_v<tarch::la::Vector<4, int>>);
-      static_assert(sizeof(tarch::la::Vector<4, double>) == 32);
-      static_assert(std::is_trivially_copyable_v<tarch::la::Vector<3, double>>);
-      static_assert(sizeof(tarch::la::VectorCompare<2>) == sizeof(double));
-
-#if defined(PEANO_WITH_GPU_BACKEND_SYCL)
-      static_assert(sycl::is_device_copyable_v<tarch::la::Vector<1, int>>);
-      static_assert(sycl::is_device_copyable_v<tarch::la::Vector<2, int>>);
-      static_assert(sycl::is_device_copyable_v<tarch::la::Vector<1, double>>);
-      static_assert(sycl::is_device_copyable_v<tarch::la::Vector<2, double>>);
-#endif
-
+    THEN("Every vector has its size and stores its entries") {
       VALIDATE_EQUALS(vector2.getSize(), 2);
       VALIDATE_EQUALS(vector2.getData()[0], 1.5);
       VALIDATE_EQUALS(vector2.getData()[1], 2.5);
@@ -844,18 +840,16 @@ UNIT_TEST("The norms, the volume, the average and the largest magnitude of a vec
     const tarch::la::Vector<3, double> vector = {-1.2, 2.0, 3.0};
 
     WHEN("The test takes the reductions of the vector") {
-      const double squaredNorm      = tarch::la::norm2Squared(vector);
-      const double norm             = tarch::la::norm2(vector);
-      const double maximumNorm      = tarch::la::normMax(vector);
-      const double volume           = tarch::la::volume(vector);
-      const double average          = tarch::la::average(vector);
-      const double largestMagnitude = tarch::la::maxAbs(vector);
+      const double squaredNorm  = tarch::la::norm2Squared(vector);
+      const double norm         = tarch::la::norm2(vector);
+      const double volume       = tarch::la::volume(vector);
+      const double average      = tarch::la::average(vector);
+      const double maxMagnitude = tarch::la::maxAbs(vector);
 
-      THEN("The squared 2-norm is 14.44, the 2-norm its root and the maximum norm and largest magnitude three") {
+      THEN("The squared 2-norm is 14.44, the 2-norm its root and the largest magnitude three") {
         VALIDATE_NUMERICAL_EQUALS(squaredNorm, 14.44);
         VALIDATE_NUMERICAL_EQUALS(norm, std::sqrt(14.44));
-        VALIDATE_NUMERICAL_EQUALS(maximumNorm, 3.0);
-        VALIDATE_NUMERICAL_EQUALS(largestMagnitude, 3.0);
+        VALIDATE_NUMERICAL_EQUALS(maxMagnitude, 3.0);
       }
 
       THEN("The volume is -7.2 and the average 1.2666666666666666") {
@@ -907,8 +901,8 @@ UNIT_TEST("The predicates of a vector test its entries for a value, for equality
       VALIDATE(tarch::la::contains(ascending, 2));
       VALIDATE(tarch::la::allEntriesAreTheSame(fives));
       VALIDATE(not tarch::la::allEntriesAreTheSame(oneSix));
-      VALIDATE_EQUALS(tarch::la::isEntryFinite(finite), 1);
-      VALIDATE_EQUALS(tarch::la::isEntryNaN(withNaN), 1);
+      VALIDATE(tarch::la::isEntryFinite(finite));
+      VALIDATE(tarch::la::isEntryNaN(withNaN));
     }
 
     WHEN("The test counts the twos in the second vector") {
@@ -1109,7 +1103,7 @@ UNIT_TEST("An entry below a value by less than the tolerance is smaller or equal
     const tarch::la::Vector<4, double> vector4 = {1.0, 2.0, 3.0, 4.0};
     const tarch::la::Vector<5, double> vector5 = {1.0, 2.0, 3.0, 4.0, 5.0};
 
-    THEN("The first entry one is smaller than the value beyond the tolerance above one only") {
+    THEN("The first entry one is smaller only than the value beyond the tolerance above one") {
       VALIDATE(not tarch::la::oneSmaller(vector2, InsideAbove, Tolerance));
       VALIDATE(not tarch::la::oneSmaller(vector3, InsideAbove, Tolerance));
       VALIDATE(not tarch::la::oneSmaller(vector4, InsideAbove, Tolerance));
@@ -1120,7 +1114,7 @@ UNIT_TEST("An entry below a value by less than the tolerance is smaller or equal
       VALIDATE(tarch::la::oneSmaller(vector5, BeyondAbove, Tolerance));
     }
 
-    THEN("The first entry one is smaller than or equal to the value within the tolerance below one only") {
+    THEN("The first entry one is smaller than or equal only to the value within the tolerance below one") {
       VALIDATE(tarch::la::oneSmallerEquals(vector2, InsideBelow, Tolerance));
       VALIDATE(tarch::la::oneSmallerEquals(vector3, InsideBelow, Tolerance));
       VALIDATE(tarch::la::oneSmallerEquals(vector4, InsideBelow, Tolerance));
@@ -1181,7 +1175,8 @@ UNIT_TEST("Every order of the components of a 2D or a 3D vector keeps its square
 
 UNIT_TEST("The squared norm adds the squares in the order of ascending magnitude") {
   GIVEN("A spatial vector with the components 1e8, 1 and 1") {
-    // The squares 1, 1 and 1e16 sum to 1e16 + 2 only in the order of ascending magnitude.
+    // Picks the components 1e8, 1 and 1, because their squares sum to 1e16 + 2 only in the order of ascending
+    // magnitude.
     tarch::la::Vector<3, double> unbalanced;
     unbalanced(0) = 1.0e8;
     unbalanced(1) = 1.0;

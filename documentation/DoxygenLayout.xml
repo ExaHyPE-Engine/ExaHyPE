@@ -34,8 +34,8 @@
       <tab type="exceptionindex" visible="no" title=""/>
       <tab type="exceptionhierarchy" visible="no" title="" intro=""/>
     </tab>
-    <tab type="files" visible="no" title="">
-      <tab type="filelist" visible="no" title="" intro=""/>
+    <tab type="files" visible="yes" title="Files">
+      <tab type="filelist" visible="yes" title="File List" intro="The files of all three layers, sorted by folder."/>
       <tab type="globals" visible="no" title="" intro=""/>
     </tab>
     <tab type="examples" visible="no" title="" intro=""/>

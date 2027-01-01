@@ -4,6 +4,11 @@
 
 #include "tarch/CompilerSpecificSettings.h"
 
+/**
+ * @namespace tarch::instrumentation
+ *
+ * Contains the log messages and their sinks, the time measurements and the Score-P regions.
+ */
 namespace tarch::instrumentation {
   class Log;
 } // namespace tarch::instrumentation
@@ -22,11 +27,12 @@ namespace tarch::instrumentation {
 #define TARCH_INSTRUMENTATION_SCOPE_NAME \
   tarch::instrumentation::Log::makeScopeName(TARCH_LOGGING_FUNCTION_SIGNATURE, TARCH_LOGGING_FUNCTION_NAME, __FILE__)
 
+/**
+ * Writes the messages of the logging macros to the terminal and to the log file.
+ */
 class tarch::instrumentation::Log final {
 public:
-  Log()                      = delete;
-  Log(const Log&)            = delete;
-  Log& operator=(const Log&) = delete;
+  Log() = delete;
 
   static std::string makeScopeName(
     std::string_view functionSignature,
@@ -36,10 +42,10 @@ public:
 
   template <typename MessageFactory>
   static void debugIfEnabled(
-    std::string_view functionSignature,
-    std::string_view functionName,
-    std::string_view fileName,
-    MessageFactory   messageFactory
+    const std::string_view functionSignature,
+    const std::string_view functionName,
+    const std::string_view fileName,
+    const MessageFactory   messageFactory
   ) {
     if (debugMessagesAreConfigured()) {
       const std::string scopeName = makeScopeName(functionSignature, functionName, fileName);
@@ -65,7 +71,7 @@ public:
   static void setInfoOutputEnabled(bool value = true);
   static void setWarningOutputEnabled(bool value = true);
 
-  static void setOutputFile(const std::string& outputLogFileName);
+  static void setOutputFile(const std::string& outputFileName);
   static void close();
   static void flushBeforeAssertion();
 
@@ -75,7 +81,7 @@ private:
   static constexpr std::string::size_type NumberOfStandardColumnSpaces{12};
   static constexpr std::string::size_type NumberOfScopeColumnSpaces{55};
 
-  struct Configuration {
+  struct Configuration final {
     std::string              logColumnSeparator{" "};
     bool                     logTimeStamp{true};
     bool                     logTimeStampHumanReadable{true};
@@ -91,8 +97,8 @@ private:
     std::vector<std::string> debugScopePrefixes{};
   };
 
-  struct Context {
-    std::int64_t timestampNanoseconds{0};
+  struct Context final {
+    std::int64_t timeStampInNanoseconds{0};
     int          rank{-1};
     int          threadId{-1};
   };
@@ -113,19 +119,11 @@ private:
     std::string_view       value
   );
 
-  static void appendMessageColumn(
-    std::string&           result,
-    const std::string&     separator,
-    std::string::size_type width,
-    std::string::size_type indent,
-    std::string_view       message
-  );
-
-  static std::string getTimeStampHumanReadable(std::int64_t timestampNanoseconds);
+  static std::string getTimeStampHumanReadable(std::int64_t timeStampInNanoseconds);
 
   static std::string constructMessageString(
     std::string_view     messageType,
-    std::int64_t         timestampNanoseconds,
+    std::int64_t         timeStampInNanoseconds,
     int                  rank,
     int                  threadId,
     std::string_view     scopeName,
@@ -150,7 +148,7 @@ private:
 
   static void writeMessage(
     std::string_view messageType,
-    std::int64_t     timestampNanoseconds,
+    std::int64_t     timeStampInNanoseconds,
     int              rank,
     int              threadId,
     std::string_view scopeName,

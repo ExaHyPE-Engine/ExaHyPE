@@ -14,10 +14,10 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 - Start getters with `get` and setters with `set`. Keep a suffix that states a relation, as in
   `getGlobalSumOf()`.
 - State the relation of the nouns in a name: `facesOfCell`, not `cellFaces`. Call a file or a class
-  after the solver quantity or mesh object it serves, such as a wave speed or a level jump. Do not
+  after the solver quantity or grid object it serves, such as a wave speed or a level jump. Do not
   call it after its mechanism.
-- Give one thing one name. Use that name in its definition, its callers, its tests and the
-  documentation.
+- Choose the words of a name, such as `numberOfCells` or `nodesPerAxis`, from the
+  [General Conventions](general-conventions.md#names).
 - Give every formal parameter a name, also in declarations, lambdas, function-pointer types and
   template parameter lists.
 - Write dimensions as `2D` and `3D` in identifiers and targets as well, as in `ExaHyPERelease3D`.
@@ -30,13 +30,22 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 - Put every body of an `if`, an `else` and a loop in braces. Open the brace on the line of the
   statement. Put a space after `if`, `for`, `while` and `switch`.
 - Write `not`, `and` and `or` in place of `!`, `&&` and `||`, also in preprocessor lines.
-- End a file with one newline. Indent with spaces, and end a line without trailing white space.
-  Separate two lines by at most one blank line. Start the code directly after an opening brace and
-  end it directly before a closing one, also in a namespace.
-- Group consecutive one-line declarations of trivial functions, such as getters, `init()` or
-  defaulted constructors, without blank lines. Separate two groups with one blank line. Set a
-  declaration whose parameters span several lines apart with a blank line above and below.
+- Indent with spaces, and end a line without trailing white space.
 - Write the same construct in the same way in every file: Same name, same layout, same comment.
+
+## Blank Lines
+
+These rules come on top of the [rules for every file](general-conventions.md#blank-lines):
+
+- Start the code directly after an opening brace and end it directly before a closing one, also in a
+  namespace.
+- Put one blank line above `public:`, `protected:` and `private:`, unless an opening brace comes
+  directly before.
+- Group consecutive one-line declarations and definitions of trivial functions, such as getters,
+  `init()` or defaulted constructors, without blank lines. Separate two groups with one blank line.
+- Set a definition that spans several lines, and a declaration whose parameters span several lines,
+  apart with a blank line above and below.
+- Put `TARGET_DECLARE` directly above a declaration and `TARGET_DECLARE_END` directly below.
 
 ## Namespaces, Files and Includes
 
@@ -64,7 +73,9 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 - List `public`, `protected` and `private` once each and in this order.
 - Mark a leaf class `final`. Mark an override `override` or `override final`, and never `virtual` as
   well.
-- Keep the constructors, assignments and the destructor in one block.
+- Keep the constructors, assignments and the destructor next to each other.
+- Let the compiler add the destructor, the copies and the moves. If a class has to write or delete one
+  of them, declare all five.
 - Write a default constructor as `= default`. `T t{};` then zeroes the padding of an object that
   travels over MPI as raw bytes.
 - Give every data member its default value once, as a brace initialiser at its declaration. In the
@@ -78,12 +89,29 @@ and folders, see [General Conventions](general-conventions.md). For comments and
 
 - Write `const` wherever it has an effect: On locals, on both sides of references and pointers, on
   methods and on the by-value parameters of a definition. Leave it out in a declaration.
-- Write `constexpr`, `consteval` or `constinit` wherever a value is known at compile time.
+- Write `constexpr` in front of a variable if its initialiser contains only literals, other
+  `constexpr` values and calls of `constexpr` functions with such arguments.
+- Write `constexpr` in front of a function in a header if it returns a value and computes it only from
+  its object, its arguments, constants and other `constexpr` functions. A constructor follows the same
+  rule. Decide by the body of the function, never by its callers. Treat all overloads, all policies
+  with the same function and all GPU backends alike: If one of them cannot be `constexpr`, none of them
+  is.
+- Write `constexpr` and leave out `GPU_CALLABLE_METHOD` in front of a loop that calls a function passed
+  to it. Otherwise, the loop accepts only functions that can also run on the GPU.
+- Leave `constexpr` out of these functions:
+  - Other `void` functions, except the helpers that a `constexpr` function calls
+  - Functions that return a reference to their own `static` table
+  - Functions that work on an object that exists only at run time, because its class allocates memory,
+    such as `std::string`, or lacks a `constexpr` constructor
+  - Functions that call the maths library, such as `std::sqrt` or `std::abs`
+  - Functions with a `SIMD` loop, or with separate code for the host and the device
+- Never add a second branch for compile time with `std::is_constant_evaluated()`.
+- Never write `consteval` or `constinit`. `constexpr` covers every compile-time value.
 - Write `static constexpr` for arrays and objects inside a function, such as `double Weights[]`,
   `std::array` or `tarch::la::Vector`. Otherwise, they are built again on every call. For scalars and
   outside of functions, `constexpr` is enough.
-- C++20 forbids `static` inside a `constexpr` or `consteval` function. Write `/*static*/ constexpr`
-  there. We remove the comment markers once we move to C++23.
+- C++20 forbids `static` inside a `constexpr` function. Write `/*static*/ constexpr` there. We
+  remove the comment markers once we move to C++23.
 - Use `auto` where the initialiser shows the type. Keep the explicit type for MPI handles such as
   `MPI_Comm` and `MPI_Request`, since their type depends on the MPI library.
 - Use C++20 and efficient data structures. Look a value up once. Allocate only arrays that some code
@@ -136,11 +164,11 @@ peano4::dForEach(20, [&](const tarch::la::Vector<DIMENSIONS, int>& k) {
 
 | Function | Use it to |
 |---|---|
-| `peano4::dForEach` | Visit every index of a d-dimensional range. It also takes a vector of per-axis ranges. |
+| `peano4::dForEach` | Visit every index of a d-dimensional range. It also takes a vector of per-axis ranges |
 | `peano4::dForEachCorner` | Visit the 2^d corners of a cube together with their linearised index |
 | `peano4::dLinearised()` | Convert a d-dimensional index into one integer |
 | `peano4::dDelinearised()` | Convert the integer back |
-| `peano4::dLinearisedExclusive()`, `peano4::dDelinearisedExclusive()` | Do the same for the indices of a face. These indices skip one dimension. |
+| `peano4::dLinearisedExclusive()`, `peano4::dDelinearisedExclusive()` | Do the same for the indices of a face. These indices skip one axis |
 
 Both loops run where you call them, so pass a host lambda in host code and a device lambda in a kernel.
 

@@ -19,21 +19,21 @@ peano4::grid::AutomatonState::toString() const {
 
   out << "Level=" << level;
 
-  out << ", x=[";
-  for (auto i = 0; i < x.getSize(); i++) {
-    if (i > 0) {
+  out << ", CellOffset=[";
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    if (axis > 0) {
       out << ",";
     }
-    out << std::setprecision(6) << x[i];
+    out << std::setprecision(6) << cellOffset[axis];
   }
   out << "]";
 
-  out << ", h=[";
-  for (auto i = 0; i < h.getSize(); i++) {
-    if (i > 0) {
+  out << ", CellSize=[";
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    if (axis > 0) {
       out << ",";
     }
-    out << std::setprecision(6) << h[i];
+    out << std::setprecision(6) << cellSize[axis];
   }
   out << "]";
 
@@ -44,10 +44,6 @@ peano4::grid::AutomatonState::toString() const {
   return out.str();
 }
 
-/**
- * Derives the states of the children of a cell. The array fineGridStates stores the children by
- * their linearised position in the parent, with the first axis running fastest.
- */
 void
 peano4::grid::AutomatonState::refineState(
   const peano4::grid::AutomatonState& coarseGrid,
@@ -65,9 +61,10 @@ peano4::grid::AutomatonState::refineState(
     fineGridState.level      = coarseGrid.level + 1;
     fineGridState.curveState = child.state;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      ASSERTION(coarseGrid.h(axis) > 0.0, coarseGrid.toString(), axis);
-      fineGridState.h(axis) = coarseGrid.h(axis) / SubdivisionFactor;
-      fineGridState.x(axis) = coarseGrid.x(axis) + child.position[axis] * coarseGrid.h(axis) / SubdivisionFactor;
+      ASSERTION(coarseGrid.cellSize(axis) > 0.0, coarseGrid.toString(), axis);
+      fineGridState.cellSize(axis) = coarseGrid.cellSize(axis) / SubdivisionFactor;
+      fineGridState.cellOffset(axis) =
+        coarseGrid.cellOffset(axis) + child.position[axis] * coarseGrid.cellSize(axis) / SubdivisionFactor;
     }
   }
 }

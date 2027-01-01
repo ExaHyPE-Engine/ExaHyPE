@@ -6,7 +6,7 @@
 
 TARGET_DECLARE
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>&
 tarch::la::operator+=(tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   for (int i = 0; i < Size; i++) {
     lhs(i) += rhs(i);
@@ -15,7 +15,7 @@ tarch::la::operator+=(tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vec
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<2, Scalar>&
 tarch::la::operator+=(tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   lhs._values[0] += rhs._values[0];
   lhs._values[1] += rhs._values[1];
@@ -23,7 +23,7 @@ tarch::la::operator+=(tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar>&
 tarch::la::operator+=(tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   lhs._values[0] += rhs._values[0];
   lhs._values[1] += rhs._values[1];
@@ -32,7 +32,7 @@ tarch::la::operator+=(tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<4, Scalar>&
 tarch::la::operator+=(tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   lhs._values[0] += rhs._values[0];
   lhs._values[1] += rhs._values[1];
@@ -42,7 +42,7 @@ tarch::la::operator+=(tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>&
 tarch::la::operator-=(tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   for (int i = 0; i < Size; i++) {
     lhs(i) -= rhs(i);
@@ -51,7 +51,7 @@ tarch::la::operator-=(tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vec
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<2, Scalar>&
 tarch::la::operator-=(tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   lhs._values[0] -= rhs._values[0];
   lhs._values[1] -= rhs._values[1];
@@ -59,7 +59,7 @@ tarch::la::operator-=(tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar>&
 tarch::la::operator-=(tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   lhs._values[0] -= rhs._values[0];
   lhs._values[1] -= rhs._values[1];
@@ -68,7 +68,7 @@ tarch::la::operator-=(tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>&
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<4, Scalar>&
 tarch::la::operator-=(tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   lhs._values[0] -= rhs._values[0];
   lhs._values[1] -= rhs._values[1];
@@ -78,7 +78,7 @@ tarch::la::operator-=(tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>
 tarch::la::operator+(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   tarch::la::Vector<Size, Scalar> result;
   for (int i = 0; i < Size; i++) {
@@ -88,13 +88,13 @@ tarch::la::operator+(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<2, Scalar>
 tarch::la::operator+(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(lhs._values[0] + rhs._values[0], lhs._values[1] + rhs._values[1]);
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar>
 tarch::la::operator+(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(
     lhs._values[0] + rhs._values[0],
@@ -104,7 +104,7 @@ tarch::la::operator+(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::V
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<4, Scalar>
 tarch::la::operator+(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(
     lhs._values[0] + rhs._values[0],
@@ -115,7 +115,7 @@ tarch::la::operator+(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::V
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>
 tarch::la::operator-(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   tarch::la::Vector<Size, Scalar> result;
   for (int i = 0; i < Size; i++) {
@@ -125,13 +125,13 @@ tarch::la::operator-(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<2, Scalar>
 tarch::la::operator-(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(lhs._values[0] - rhs._values[0], lhs._values[1] - rhs._values[1]);
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar>
 tarch::la::operator-(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(
     lhs._values[0] - rhs._values[0],
@@ -141,7 +141,7 @@ tarch::la::operator-(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::V
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<4, Scalar>
 tarch::la::operator-(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(
     lhs._values[0] - rhs._values[0],
@@ -152,7 +152,7 @@ tarch::la::operator-(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::V
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>
 tarch::la::multiplyComponents(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   tarch::la::Vector<Size, Scalar> result;
   for (int i = 0; i < Size; i++) {
@@ -162,13 +162,13 @@ tarch::la::multiplyComponents(const tarch::la::Vector<Size, Scalar>& lhs, const 
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<2, Scalar>
 tarch::la::multiplyComponents(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(lhs._values[0] * rhs._values[0], lhs._values[1] * rhs._values[1]);
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar>
 tarch::la::multiplyComponents(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(
     lhs._values[0] * rhs._values[0],
@@ -178,7 +178,7 @@ tarch::la::multiplyComponents(const tarch::la::Vector<3, Scalar>& lhs, const tar
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<4, Scalar>
 tarch::la::multiplyComponents(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   return tarch::la::makeVector<Scalar>(
     lhs._values[0] * rhs._values[0],
@@ -189,7 +189,7 @@ tarch::la::multiplyComponents(const tarch::la::Vector<4, Scalar>& lhs, const tar
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>
 tarch::la::divideComponents(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   tarch::la::Vector<Size, Scalar> result;
   for (int i = 0; i < Size; i++) {
@@ -200,14 +200,14 @@ tarch::la::divideComponents(const tarch::la::Vector<Size, Scalar>& lhs, const ta
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<2, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<2, Scalar>
 tarch::la::divideComponents(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   ASSERTION(rhs._values[0] != Scalar{0} and rhs._values[1] != Scalar{0});
   return tarch::la::makeVector<Scalar>(lhs._values[0] / rhs._values[0], lhs._values[1] / rhs._values[1]);
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar>
 tarch::la::divideComponents(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   ASSERTION(rhs._values[0] != Scalar{0} and rhs._values[1] != Scalar{0} and rhs._values[2] != Scalar{0});
   return tarch::la::makeVector<Scalar>(
@@ -218,7 +218,7 @@ tarch::la::divideComponents(const tarch::la::Vector<3, Scalar>& lhs, const tarch
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<4, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<4, Scalar>
 tarch::la::divideComponents(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   ASSERTION(
     rhs._values[0] != Scalar{0} and rhs._values[1] != Scalar{0} and rhs._values[2] != Scalar{0}
@@ -233,7 +233,7 @@ tarch::la::divideComponents(const tarch::la::Vector<4, Scalar>& lhs, const tarch
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>
 tarch::la::max(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   tarch::la::Vector<Size, Scalar> result;
   for (int i = 0; i < Size; i++) {
@@ -243,7 +243,7 @@ tarch::la::max(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vect
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<Size, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<Size, Scalar>
 tarch::la::min(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   tarch::la::Vector<Size, Scalar> result;
   for (int i = 0; i < Size; i++) {
@@ -253,33 +253,33 @@ tarch::la::min(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vect
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
 tarch::la::operator*(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
-  return tarch::la::innerDot(lhs, rhs);
+  return tarch::la::dot(lhs, rhs);
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
 tarch::la::operator*(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   return lhs._values[0] * rhs._values[0] + lhs._values[1] * rhs._values[1];
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
 tarch::la::operator*(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   return lhs._values[0] * rhs._values[0] + lhs._values[1] * rhs._values[1] + lhs._values[2] * rhs._values[2];
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
 tarch::la::operator*(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   return lhs._values[0] * rhs._values[0] + lhs._values[1] * rhs._values[1] + lhs._values[2] * rhs._values[2]
     + lhs._values[3] * rhs._values[3];
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::innerDot(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
+tarch::la::dot(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   Scalar result = lhs(0) * rhs(0);
   for (int i = 1; i < Size; i++) {
     result += lhs(i) * rhs(i);
@@ -288,50 +288,26 @@ tarch::la::innerDot(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la:
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::innerDot(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
+tarch::la::dot(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
   return lhs._values[0] * rhs._values[0] + lhs._values[1] * rhs._values[1];
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::innerDot(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
+tarch::la::dot(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   return lhs._values[0] * rhs._values[0] + lhs._values[1] * rhs._values[1] + lhs._values[2] * rhs._values[2];
 }
 
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::innerDot(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr Scalar
+tarch::la::dot(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
   return lhs._values[0] * rhs._values[0] + lhs._values[1] * rhs._values[1] + lhs._values[2] * rhs._values[2]
     + lhs._values[3] * rhs._values[3];
 }
 
-template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::dot(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
-  return tarch::la::innerDot(lhs, rhs);
-}
-
 template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::dot(const tarch::la::Vector<2, Scalar>& lhs, const tarch::la::Vector<2, Scalar>& rhs) {
-  return tarch::la::innerDot(lhs, rhs);
-}
-
-template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::dot(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
-  return tarch::la::innerDot(lhs, rhs);
-}
-
-template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD Scalar
-tarch::la::dot(const tarch::la::Vector<4, Scalar>& lhs, const tarch::la::Vector<4, Scalar>& rhs) {
-  return tarch::la::innerDot(lhs, rhs);
-}
-
-template <typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD tarch::la::Vector<3, Scalar>
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr tarch::la::Vector<3, Scalar>
 tarch::la::cross(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vector<3, Scalar>& rhs) {
   tarch::la::Vector<3, Scalar> result;
 
@@ -342,10 +318,6 @@ tarch::la::cross(const tarch::la::Vector<3, Scalar>& lhs, const tarch::la::Vecto
   return result;
 }
 
-/**
- * Returns whether every component of lhs lies within the absolute tolerance of its component of rhs.
- * A NaN component never does.
- */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 tarch::la::equals(
@@ -362,11 +334,8 @@ tarch::la::equals(
   return true;
 }
 
-/**
- * Returns whether lhs is greater than rhs in the first component pair that differs by more than tolerance.
- */
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::firstGreater(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -383,7 +352,7 @@ tarch::la::firstGreater(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::oneGreater(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -398,7 +367,7 @@ tarch::la::oneGreater(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::oneGreaterEquals(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -413,7 +382,7 @@ tarch::la::oneGreaterEquals(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::allGreater(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -427,7 +396,7 @@ tarch::la::allGreater(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::allGreaterEquals(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -441,7 +410,7 @@ tarch::la::allGreaterEquals(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::allSmaller(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -455,7 +424,7 @@ tarch::la::allSmaller(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::allSmallerEquals(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -469,7 +438,7 @@ tarch::la::allSmallerEquals(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::oneSmaller(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -484,7 +453,7 @@ tarch::la::oneSmaller(
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::oneSmallerEquals(
   const tarch::la::Vector<Size, Scalar>& lhs,
   const tarch::la::Vector<Size, Scalar>& rhs,
@@ -498,11 +467,8 @@ tarch::la::oneSmallerEquals(
   return false;
 }
 
-/**
- * Compares the components exactly. A floating-point vector compares within a tolerance through equals().
- */
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::operator==(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   for (int i = 0; i < Size; i++) {
     if (lhs(i) != rhs(i)) {
@@ -513,15 +479,11 @@ tarch::la::operator==(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::l
 }
 
 template <int Size, typename Scalar>
-INLINE_METHOD GPU_CALLABLE_METHOD bool
+INLINE_METHOD GPU_CALLABLE_METHOD constexpr bool
 tarch::la::operator!=(const tarch::la::Vector<Size, Scalar>& lhs, const tarch::la::Vector<Size, Scalar>& rhs) {
   return not(lhs == rhs);
 }
 
-/**
- * Returns the index of the first component pair that differs by more than tolerance, or -1. A NaN
- * component always differs.
- */
 template <int Size, typename Scalar>
 INLINE_METHOD GPU_CALLABLE_METHOD int
 tarch::la::equalsReturnIndex(

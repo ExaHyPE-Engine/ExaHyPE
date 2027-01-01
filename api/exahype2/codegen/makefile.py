@@ -1,5 +1,7 @@
-# This file is part of the Peano project. For conditions of distribution and
+# This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
+"""Contains the build configuration of a project with its source files and compiler settings."""
+
 import os
 import re
 
@@ -11,21 +13,16 @@ from exahype2.log import log
 from .helper import get_jinja2_template
 
 
-class Makefile(object):
+class Makefile:
     """Collects the sources and settings of a project and writes its build files."""
 
     class Mode(Enum):
-        """Build type of a project. The value of --build-mode is a member name."""
-
         Release = 0
         Asserts = 1
         Debug = 2
 
     def protected_files(self):
-        """
-        Returns the normalised relative paths of the files the user adds. The code generation
-        never overwrites these files.
-        """
+        """Returns the normalised relative paths of the files the user adds."""
         return set(
             os.path.normpath(filename) for filename in (self.hfiles + self.cppfiles)
         )
@@ -62,7 +59,7 @@ class Makefile(object):
     def _append_unique(self, key, value, force=False):
         if value in self.d[key] and not force:
             log.warning(
-                "The Makefile skips the duplicate %s entry %s",
+                "Detected the duplicate %s entry '%s'. The build files keep one copy",
                 key,
                 value,
             )
@@ -95,22 +92,19 @@ class Makefile(object):
             if filename in self.generated_cppfiles
         ]
 
-    def set_dimension(self, dimension):
-        self.d["DIMENSIONS"] = str(dimension)
+    def set_dimensions(self, dimensions):
+        self.d["DIMENSIONS"] = str(dimensions)
 
     def set_mode(self, mode):
-        """Sets the build type, a :class:`Makefile.Mode`."""
         if not isinstance(mode, Makefile.Mode):
             raise TypeError(
-                "The build mode expects a Makefile.Mode value (got {!r})".format(mode)
+                f"Terminated because the build mode is {mode!r}. Choose Release, Debug or Asserts"
             )
         self.d["MODE"] = mode.name
 
     def add_compile_definition(self, name, value=None, force=False):
-        if value is None:
-            self._append_unique("COMPILE_DEFINITIONS", name, force)
-        else:
-            self._append_unique("COMPILE_DEFINITIONS", name + "=" + str(value), force)
+        definition = name if value is None else f"{name}={value}"
+        self._append_unique("COMPILE_DEFINITIONS", definition, force)
 
     def add_compile_option(self, value, force=False):
         self._append_unique("COMPILE_OPTIONS", value, force)
@@ -125,23 +119,11 @@ class Makefile(object):
         self._append_unique("LINK_OPTIONS", value, force)
 
     def parse_configuration_outcome(self):
-        """
-        Finds the Peano build directory and reads the settings of its PeanoConfig.cmake.
-        """
-        if "PEANO_SRC_ROOT_DIR" in os.environ:
-            search_start = os.environ["PEANO_SRC_ROOT_DIR"]
-        else:
-            search_start = os.getcwd()
-
-        self.d["CMAKE_BUILD_DIR"] = ""
-
-        if "PEANO_BUILD_DIR" in os.environ:
-            self.d["CMAKE_BUILD_DIR"] = os.environ["PEANO_BUILD_DIR"]
-        elif "PEANO_CMAKE_BUILD_DIR" in os.environ:
-            self.d["CMAKE_BUILD_DIR"] = os.environ["PEANO_CMAKE_BUILD_DIR"]
+        """Finds the build directory of the libraries and reads the settings of its CMake configuration."""
+        self.d["CMAKE_BUILD_DIR"] = os.environ.get("PEANO_BUILD_DIR", "")
 
         if self.d["CMAKE_BUILD_DIR"] == "":
-            curr = os.path.abspath(search_start)
+            curr = os.getcwd()
             while True:
                 if os.path.isfile(os.path.join(curr, "PeanoConfig.cmake")):
                     self.d["CMAKE_BUILD_DIR"] = curr
@@ -169,14 +151,12 @@ class Makefile(object):
             )
             if not os.path.isfile(peano_config_file):
                 raise FileNotFoundError(
-                    f"Terminated because the file '{peano_config_file}' cannot be found. "
-                    "Set the environment variable PEANO_BUILD_DIR to a build directory that "
-                    "CMake has configured"
+                    f"Terminated because the file '{peano_config_file}' cannot be found. Set the environment variable PEANO_BUILD_DIR to a build directory that CMake has configured"
                 )
 
             with open(peano_config_file, "r", encoding="utf-8") as input:
                 for line in input:
-                    # Quoted CMake values can contain spaces and closing parentheses.
+                    # Matches a quoted value separately, because it can contain spaces and closing parentheses.
                     match = re.match(
                         r'\s*set\(\s*(PEANO_[A-Za-z0-9_]+)\s+(?:"(.*)"|([^)"\s]+))\s*\)',
                         line,
@@ -205,8 +185,7 @@ class Makefile(object):
                         elif key == "PEANO_WITH_NETCDF":
                             self.d["WITH_NETCDF"] = value
 
-            # A format that needs HDF5 or NetCDF is available unless the build switched that
-            # library off.
+            # Offers a format that needs HDF5 or NetCDF unless the build switched that library off.
             self.available_plot_formats = {"vtu"}
             for plot_format, config_key in (
                 ("hdf5", "WITH_HDF5"),
@@ -219,9 +198,7 @@ class Makefile(object):
 
         else:
             raise FileNotFoundError(
-                "Terminated because a CMake build directory with the file 'PeanoConfig.cmake' "
-                f"cannot be found in '{search_start}' or its parent directories. Run CMake "
-                "first or set the environment variable PEANO_BUILD_DIR"
+                f"Terminated because a CMake build directory with the file 'PeanoConfig.cmake' cannot be found in '{os.getcwd()}' or its parent directories. Run CMake first or set the environment variable PEANO_BUILD_DIR"
             )
 
     def add_h_file(self, filename, generated=False):
@@ -253,7 +230,7 @@ class Makefile(object):
         else:
             if self.cppfiles.count(filename) == 0:
                 self.cppfiles.append(filename)
-                # A translation unit listed twice defines every symbol twice.
+                # Listing the same source file twice would define every symbol twice.
                 if self.generated_cppfiles.count(filename) > 0:
                     self.generated_cppfiles.remove(filename)
 
@@ -269,12 +246,7 @@ class Makefile(object):
             self.generated_gpu_cppfiles.remove(filename)
 
     def generate(self, directory, generated_subdir=None):
-        """
-        Overwrites the files .gitignore, CMakeLists.txt and Makefile in directory.
-
-        :param generated_subdir: Folder of the generated C++ sources, relative to directory.
-            None puts them into directory.
-        """
+        """Overwrites the Git ignore file and the build files of the project directory."""
         prefix = generated_subdir + "/" if generated_subdir else ""
         self.d["GENERATED_SUBDIR"] = generated_subdir or ""
         self.d["H_HEADERS"] = self.hfiles
@@ -309,7 +281,7 @@ class Makefile(object):
             self.d[key] = [path.replace(os.sep, "/") for path in self.d[key]]
 
         def generate_output_file(input_file_path, output_file_path):
-            log.debug("Write " + output_file_path)
+            log.debug("Writing the file '%s'", output_file_path)
             template = get_jinja2_template(input_file_path)
             with open(output_file_path, "w", encoding="utf-8") as output:
                 output.write(template.render(self.d))

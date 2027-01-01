@@ -23,11 +23,11 @@ UNIT_TEST("Consecutive tag reservations return rising tags and every rank reserv
       for (int reservation = 0; reservation < NumberOfProbedTags; reservation++) {
         localTags.push_back(manager.reserveTag());
       }
-      std::vector<int> minimumTags(localTags.size(), 0);
-      std::vector<int> maximumTags(localTags.size(), 0);
+      std::vector<int> minTags(localTags.size(), 0);
+      std::vector<int> maxTags(localTags.size(), 0);
       tarch::mpi::allreduce(
         localTags.data(),
-        minimumTags.data(),
+        minTags.data(),
         static_cast<int>(localTags.size()),
         MPI_INT,
         MPI_MIN,
@@ -35,7 +35,7 @@ UNIT_TEST("Consecutive tag reservations return rising tags and every rank reserv
       );
       tarch::mpi::allreduce(
         localTags.data(),
-        maximumTags.data(),
+        maxTags.data(),
         static_cast<int>(localTags.size()),
         MPI_INT,
         MPI_MAX,
@@ -50,8 +50,8 @@ UNIT_TEST("Consecutive tag reservations return rising tags and every rank reserv
           }
         }
         for (std::size_t entry = 0; entry < localTags.size(); entry++) {
-          VALIDATE_EQUALS(minimumTags[entry], maximumTags[entry]);
-          VALIDATE_EQUALS(localTags[entry], minimumTags[entry]);
+          VALIDATE_EQUALS(minTags[entry], maxTags[entry]);
+          VALIDATE_EQUALS(localTags[entry], minTags[entry]);
         }
       }
     }

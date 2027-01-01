@@ -12,8 +12,7 @@ namespace {{NAMESPACE | join("::")}} {
 } // namespace {{NAMESPACE | join("::")}}
 
 /**
- * The kernels call the PDE terms of {{SOLVER_NAME}} through the overloads of this class. Each
- * overload takes pointers into the solution arrays.
+ * Lets the kernels call the PDE terms with pointers into the solution arrays.
  */
 class {{NAMESPACE | join("::")}}::{{CLASSNAME}} final : public {{NAMESPACE | join("::")}}::{{SOLVER_NAME}} {
 public:

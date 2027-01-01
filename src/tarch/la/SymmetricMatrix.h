@@ -47,8 +47,7 @@ namespace tarch::la {
 } // namespace tarch::la
 
 /**
- * Stores the diagonal and then the upper triangle row by row of a symmetric matrix. A 3D matrix
- * stores the entries xx, yy, zz, xy, xz and yz.
+ * Stores the diagonal and then the upper triangle row by row of a symmetric matrix, in 3D as xx, yy, zz, xy, xz and yz.
  */
 template <int Size, typename Scalar>
 struct tarch::la::SymmetricMatrix final {
