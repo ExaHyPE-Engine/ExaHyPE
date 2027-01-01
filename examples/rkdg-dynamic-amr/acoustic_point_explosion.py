@@ -48,30 +48,23 @@ solver.set_pde_terms(
   static constexpr tarch::la::Vector<DIMENSIONS, double> SourceCentre(-0.7);
   const double distanceSquared = tarch::la::norm2Squared(x - SourceCentre);
   constexpr double Sigma = 0.1;
-  Q[Shortcuts::p] = std::exp(-distanceSquared / (2.0 * Sigma * Sigma));
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Q[Shortcuts::u + axis] = 0.0;
-  }
+  Q.p = std::exp(-distanceSquared / (2.0 * Sigma * Sigma));
+  Q.u = 0.0;
 """,
     boundary_conditions="""
-  Qoutside[Shortcuts::p] = Qinside[Shortcuts::p];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Qoutside[Shortcuts::u + axis] = Qinside[Shortcuts::u + axis];
-  }
-  Qoutside[Shortcuts::u + normal] = -Qinside[Shortcuts::u + normal];
+  Qoutside           = Qinside;
+  Qoutside.u(normal) = -Qinside.u(normal);
 """,
     # Adds one to each indicator, because the relative detail would otherwise become huge near the zero background.
     refinement_criterion="""
   return ::exahype2::refineOnDetail(
     Q,
     Quadrature<double>::getQuadraturePoints(),
-    NumberOfUnknowns + NumberOfAuxiliaryVariables,
     1.0e-2,
     ::exahype2::DefaultCoarsenSafetyFactor,
-    [](const double* const values) { return 1.0 + values[Shortcuts::p]; },
-    [](const double* const values) {
-      const double velocitySquared =
-        tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(values + Shortcuts::u));
+    [](const auto& state) { return 1.0 + state.p; },
+    [](const auto& state) {
+      const double velocitySquared = tarch::la::norm2Squared(state.u);
       return 1.0 + RHO * WAVE_SPEED * std::sqrt(velocitySquared);
     }
   );
@@ -80,11 +73,9 @@ solver.set_pde_terms(
     flux="""
   constexpr double K0 = RHO * WAVE_SPEED * WAVE_SPEED;
 
-  F[Shortcuts::p] = K0 * Q[Shortcuts::u + normal];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    F[Shortcuts::u + axis] = 0.0;
-  }
-  F[Shortcuts::u + normal] = (1.0 / RHO) * Q[Shortcuts::p];
+  F.p         = K0 * Q.u(normal);
+  F.u         = 0.0;
+  F.u(normal) = (1.0 / RHO) * Q.p;
 """,
 )
 

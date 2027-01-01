@@ -117,10 +117,10 @@ namespace applications::exahype2::exaskred::riemann {
    * Follows the augmented solver of George (https://doi.org/10.1016/j.jcp.2007.10.027), except for the wave speeds of
    * the middle state.
    */
-  template <class Shortcuts, int BathymetryIndex, bool BathymetryIsUnknown, class T>
-  INLINE_METHOD GPU_CALLABLE_METHOD T augmentedState(
-    const T* NOALIAS                             QL,
-    const T* NOALIAS                             QR,
+  template <auto Bathymetry, typename State, typename Flux>
+  INLINE_METHOD GPU_CALLABLE_METHOD double augmentedState(
+    const State&                                 QL,
+    const State&                                 QR,
     const tarch::la::Vector<DIMENSIONS, double>& x,
     const tarch::la::Vector<DIMENSIONS, double>& h,
     double                                       t,
@@ -128,8 +128,8 @@ namespace applications::exahype2::exaskred::riemann {
     int                                          normal,
     double                                       gravity,
     double                                       minWaterHeight,
-    T* NOALIAS                                   FL,
-    T* NOALIAS                                   FR
+    Flux&                                        FL,
+    Flux&                                        FR
   );
 } // namespace applications::exahype2::exaskred::riemann
 

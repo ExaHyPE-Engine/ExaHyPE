@@ -24,7 +24,7 @@ class EulerGaussianBell3D(Scenario):
     def initial_conditions(self):
         return """
   const double t = 0;
-  auto* const solution = Q;
+  auto& solution = Q;
 """ + self.analytical_solution()
 
     def analytical_solution(self):
@@ -36,15 +36,13 @@ class EulerGaussianBell3D(Scenario):
     (x[2] - t) + static_cast<int>(t + .5 - x[2])
   };
 
-  solution[Shortcuts::rho] = 0.02*(1+std::exp(-0.5*tarch::la::norm2(position)*tarch::la::norm2(position)/0.01));
+  solution.rho = 0.02*(1+std::exp(-0.5*tarch::la::norm2(position)*tarch::la::norm2(position)/0.01));
 
-  solution[Shortcuts::v+0] = solution[Shortcuts::rho];
-  solution[Shortcuts::v+1] = solution[Shortcuts::rho];
-  solution[Shortcuts::v+2] = solution[Shortcuts::rho];
+  solution.v = solution.rho;
 
   constexpr auto Gamma    = 1.4;
   constexpr auto Pressure = 1;
 
   // Sets the energy that gives the same pressure everywhere in the domain.
-  solution[Shortcuts::E] = Pressure/(Gamma-1) + 0.5*(solution[Shortcuts::v+0]*solution[Shortcuts::v+0]+solution[Shortcuts::v+1]*solution[Shortcuts::v+1]+solution[Shortcuts::v+2]*solution[Shortcuts::v+2]) / solution[Shortcuts::rho];
+  solution.E = Pressure/(Gamma-1) + 0.5*(solution.v(0)*solution.v(0)+solution.v(1)*solution.v(1)+solution.v(2)*solution.v(2)) / solution.rho;
 """

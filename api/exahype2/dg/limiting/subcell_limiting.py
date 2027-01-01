@@ -97,6 +97,13 @@ class SubcellLimiting:
             return "void"
         return f"::exahype2::dg::limiting::SubcellLimiter<{self._solver_type()}, {self.precision.storage}, {self.precision.compute}>"
 
+    def _subcell_limiter_state_aliases(self, prefix, precision):
+        if not self.subcell_limiter_is_enabled or not self._subcell_limiter_uses_dmp:
+            return []
+        return [
+            f"using {prefix}Observables = tarch::la::Vector<NumberOfObservables, {precision}>;"
+        ]
+
     def _subcell_limiter_constants(self):
         """Returns the C++ constants and type aliases of the subcell layout and the scheme, or an empty list for an unlimited solver."""
         if not self.subcell_limiter_is_enabled:

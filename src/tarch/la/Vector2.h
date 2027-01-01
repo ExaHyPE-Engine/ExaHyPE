@@ -4,7 +4,7 @@
 
 TARGET_DECLARE
 template <typename Scalar>
-struct alignas(8) tarch::la::Vector<2, Scalar> final {
+struct tarch::la::Vector<2, Scalar> final {
   Scalar _values[2]{};
 
   Vector() = default;

@@ -1,11 +1,11 @@
 # This file is part of the ExaHyPE2 project. For conditions of distribution and
 # use, please see the copyright notice at www.peano-framework.org
 compute_primitive_variables = r"""
-  const auto inverseDensity = 1.0 / Q[Shortcuts::rho];
-  const auto u0 = Q[Shortcuts::rhoU + 0] * inverseDensity;
-  const auto u1 = Q[Shortcuts::rhoU + 1] * inverseDensity;
+  const auto inverseDensity = 1.0 / Q.rho;
+  const auto u0 = Q.rhoU[0] * inverseDensity;
+  const auto u1 = Q.rhoU[1] * inverseDensity;
 #if DIMENSIONS == 3
-  const auto u2 = Q[Shortcuts::rhoU + 2] * inverseDensity;
+  const auto u2 = Q.rhoU[2] * inverseDensity;
 #endif
 
 #if DIMENSIONS == 3
@@ -16,8 +16,8 @@ compute_primitive_variables = r"""
   const auto velocitySquared = squareOfU0 + squareOfU1;
 #endif
 
-  const auto normalVelocity = Q[Shortcuts::rhoU + normal] * inverseDensity;
-  const auto internalEnergy = Q[Shortcuts::rhoE] - 0.5 * Q[Shortcuts::rho] * velocitySquared;
+  const auto normalVelocity = Q.rhoU[normal] * inverseDensity;
+  const auto internalEnergy = Q.rhoE - 0.5 * Q.rho * velocitySquared;
   const auto p = (GAMMA - 1.0) * internalEnergy;
 """
 
@@ -32,25 +32,14 @@ max_eigenvalue = rf"""
 flux = rf"""
   {compute_primitive_variables}
 
-  F[Shortcuts::rho] = Q[Shortcuts::rhoU + normal];
-
-  F[Shortcuts::rhoU + 0] = Q[Shortcuts::rhoU + 0] * normalVelocity;
-  F[Shortcuts::rhoU + 1] = Q[Shortcuts::rhoU + 1] * normalVelocity;
-#if DIMENSIONS == 3
-  F[Shortcuts::rhoU + 2] = Q[Shortcuts::rhoU + 2] * normalVelocity;
-#endif
-
-  F[Shortcuts::rhoU + normal] += p;
-
-  F[Shortcuts::rhoE] = (Q[Shortcuts::rhoE] + p) * normalVelocity;
+  F.rho  = Q.rhoU[normal];
+  F.rhoU = Q.rhoU * normalVelocity;
+  F.rhoU[normal] += p;
+  F.rhoE = (Q.rhoE + p) * normalVelocity;
 """
 
 source_term = r"""
-  S[Shortcuts::rho]       = 0.0;
-  S[Shortcuts::rhoU + 0]  = 0.0;
-  S[Shortcuts::rhoU + 1]  = -Q[Shortcuts::rho] * GRAVITY;
-#if DIMENSIONS == 3
-  S[Shortcuts::rhoU + 2]  = 0.0;
-#endif
-  S[Shortcuts::rhoE]      = -Q[Shortcuts::rhoU + 1] * GRAVITY;
+  S         = {};
+  S.rhoU[1] = -Q.rho * GRAVITY;
+  S.rhoE    = -Q.rhoU[1] * GRAVITY;
 """

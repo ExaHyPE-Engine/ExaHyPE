@@ -59,21 +59,15 @@ if project.dimensions != 2:
     )
 
 initial_conditions = """
-  for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
-    Q[i] = 0.0;
-  }
+  Q = {};
 """
 
 boundary_conditions = """
-  for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
-    Qoutside[i] = Qinside[i];
-  }
+  Qoutside = Qinside;
 """
 
 flux = """
-  for (int i = 0; i < NumberOfUnknowns; i++) {
-    F[i] = 0.0;
-  }
+  F = {};
 """
 
 max_eigenvalue = """
@@ -95,19 +89,18 @@ analytical_solution = """
 
   const double angle = std::atan2(StartY - CentreY, StartX - CentreX) + omega * t;
 
-  solution[0] = CentreX + r * std::cos(angle); // x
-  solution[1] = CentreY + r * std::sin(angle); // y
+  solution.position = {CentreX + r * std::cos(angle), CentreY + r * std::sin(angle)};
 
-  solution[5] = -r * omega * std::sin(angle); // vx
-  solution[6] =  r * omega * std::cos(angle); // vy
+  solution.u = -r * omega * std::sin(angle);
+  solution.v =  r * omega * std::cos(angle);
 
-  solution[7] = -GravitationalParameter / (r * r * r) * (solution[0] - CentreX); // ax
-  solution[8] = -GravitationalParameter / (r * r * r) * (solution[1] - CentreY); // ay
+  solution.a_x = -GravitationalParameter / (r * r * r) * (solution.position(0) - CentreX);
+  solution.a_y = -GravitationalParameter / (r * r * r) * (solution.position(1) - CentreY);
 
-  solution[2] = 0.0;  // rho
-  solution[3] = 0.0;  // fluid_u
-  solution[4] = 0.0;  // fluid_v
-  solution[9] = Mass; // m
+  solution.rho     = 0.0;
+  solution.fluid_u = 0.0;
+  solution.fluid_v = 0.0;
+  solution.m       = Mass;
 """
 
 fv_solver = exahype2.fv.Solver(

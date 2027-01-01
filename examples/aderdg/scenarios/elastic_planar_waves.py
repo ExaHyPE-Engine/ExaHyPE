@@ -24,12 +24,12 @@ class ElasticPlanarWaves(Scenario):
     def initial_conditions(self):
         return """
   // Matches the density and the two wave speeds to the Lamé parameters below.
-  Q[Shortcuts::rho] = 1;
-  Q[Shortcuts::cp]  = 2;
-  Q[Shortcuts::cs]  = 1;
+  Q.rho = 1;
+  Q.cp  = 2;
+  Q.cs  = 1;
 
   const double t = 0;
-  auto* const solution = Q;
+  auto& solution = Q;
 """ + self.analytical_solution()
 
     def analytical_solution(self):
@@ -46,26 +46,22 @@ class ElasticPlanarWaves(Scenario):
             """
   const double waveZ = std::cos(AngularFrequency*t - std::numbers::pi*x[2]);
 
-  // Orders the six stress entries as xx, yy, zz, xy, xz and yz.
-  solution[Shortcuts::sigma+0] = waveX*(FirstLameParameter+2*ShearModulus) + waveY*FirstLameParameter + waveZ*FirstLameParameter;
-  solution[Shortcuts::sigma+1] = waveX*FirstLameParameter + waveY*(FirstLameParameter+2*ShearModulus) + waveZ*FirstLameParameter;
-  solution[Shortcuts::sigma+2] = waveX*FirstLameParameter + waveY*FirstLameParameter + waveZ*(FirstLameParameter+2*ShearModulus);
-  solution[Shortcuts::sigma+3] = 0;
-  solution[Shortcuts::sigma+4] = 0;
-  solution[Shortcuts::sigma+5] = 0;
+  solution.sigma       = {};
+  solution.sigma(0, 0) = waveX*(FirstLameParameter+2*ShearModulus) + waveY*FirstLameParameter + waveZ*FirstLameParameter;
+  solution.sigma(1, 1) = waveX*FirstLameParameter + waveY*(FirstLameParameter+2*ShearModulus) + waveZ*FirstLameParameter;
+  solution.sigma(2, 2) = waveX*FirstLameParameter + waveY*FirstLameParameter + waveZ*(FirstLameParameter+2*ShearModulus);
 
-  solution[Shortcuts::v+0] = waveX*PWaveSpeed;
-  solution[Shortcuts::v+1] = waveY*PWaveSpeed;
-  solution[Shortcuts::v+2] = waveZ*PWaveSpeed;
+  solution.v(0) = waveX*PWaveSpeed;
+  solution.v(1) = waveY*PWaveSpeed;
+  solution.v(2) = waveZ*PWaveSpeed;
 """
             if self._dimensions == 3
             else """
-  // Orders the three stress entries as xx, yy and xy.
-  solution[Shortcuts::sigma+0] = waveX*(FirstLameParameter+2*ShearModulus) + waveY*FirstLameParameter;
-  solution[Shortcuts::sigma+1] = waveX*FirstLameParameter + waveY*(FirstLameParameter+2*ShearModulus);
-  solution[Shortcuts::sigma+2] = 0;
+  solution.sigma       = {};
+  solution.sigma(0, 0) = waveX*(FirstLameParameter+2*ShearModulus) + waveY*FirstLameParameter;
+  solution.sigma(1, 1) = waveX*FirstLameParameter + waveY*(FirstLameParameter+2*ShearModulus);
 
-  solution[Shortcuts::v+0] = waveX*PWaveSpeed;
-  solution[Shortcuts::v+1] = waveY*PWaveSpeed;
+  solution.v(0) = waveX*PWaveSpeed;
+  solution.v(1) = waveY*PWaveSpeed;
 """
         )

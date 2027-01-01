@@ -37,27 +37,25 @@ initial_conditions = """
   constexpr double BumpRadius = 0.3;
   const auto scaledRadiusSquared =
     tarch::la::norm2Squared(x - Centre) / (BumpRadius * BumpRadius);
-  Q[Shortcuts::rho] = 0.0;
+  Q.rho = 0.0;
   if (scaledRadiusSquared < 1.0) {
     const auto exponent = 1.0 - 1.0 / (1.0 - scaledRadiusSquared);
     const auto minNormalExponent = std::log(std::numeric_limits<double>::min());
     if (exponent >= minNormalExponent) {
-      Q[Shortcuts::rho] = std::exp(exponent);
+      Q.rho = std::exp(exponent);
     }
   }
 """
 
 boundary_conditions = """
-  for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
-    Qoutside[i] = Qinside[i];
-  }
+  Qoutside = Qinside;
 """
 
 flux = """
   static constexpr tarch::la::Vector<DIMENSIONS, double> Centre(0.0);
   const tarch::la::Vector<DIMENSIONS, double> radialOffset = x - Centre;
   const double radius = tarch::la::norm2(radialOffset);
-  F[Shortcuts::rho] = (radius > 0.0 ? radialOffset(normal) / radius : 0.0) * Q[Shortcuts::rho];
+  F.rho = (radius > 0.0 ? radialOffset(normal) / radius : 0.0) * Q.rho;
 """
 
 # Adds one to the indicator, because the relative detail would otherwise become huge near the zero background.
@@ -65,10 +63,9 @@ refinement_criterion = """
   return ::exahype2::refineOnDetail(
     Q,
     Quadrature<double>::getQuadraturePoints(),
-    NumberOfUnknowns + NumberOfAuxiliaryVariables,
     1.0e-2,
     ::exahype2::DefaultCoarsenSafetyFactor,
-    [](const double* const values) { return 1.0 + values[Shortcuts::rho]; }
+    [](const auto& state) { return 1.0 + state.rho; }
   );
 """
 

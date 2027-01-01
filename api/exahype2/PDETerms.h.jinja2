@@ -7,8 +7,50 @@
 #include "{{include}}"
 {%- endfor %}
 
+namespace {{NAMESPACE | join("::")}} {
+  class {{CLASSNAME}};
+} // namespace {{NAMESPACE | join("::")}}
+
+/**
+ * Lets the kernels call the PDE terms with pointers into the solution arrays.
+ */
+class {{NAMESPACE | join("::")}}::{{CLASSNAME}} final : public {{NAMESPACE | join("::")}}::{{SOLVER_NAME}} {
+public:
+{%- if SOLVER_PDE_TERM_POINTER_OVERLOADS %}
+  TARGET_DECLARE
+  {{SOLVER_PDE_TERM_POINTER_OVERLOADS | indent(2)}}
+  TARGET_DECLARE_END
+{%- endif %}
+{%- if SOLVER_HOST_PDE_TERM_POINTER_OVERLOADS %}
+{%- if SOLVER_PDE_TERM_POINTER_OVERLOADS %}
+{% endif %}
+  {{SOLVER_HOST_PDE_TERM_POINTER_OVERLOADS | indent(2)}}
+{%- endif %}
+};
+
 {{SOLVER_CONCEPT_ASSERTION}}
 {%- if SOLVER_PDE_TERM_ASSERTIONS %}
 
 {{SOLVER_PDE_TERM_ASSERTIONS}}
+{%- endif %}
+{%- if USER_TERMS_INLINE %}
+{%- if SOLVER_INLINE_DEFINITIONS %}
+
+TARGET_DECLARE
+{{SOLVER_INLINE_DEFINITIONS}}
+TARGET_DECLARE_END
+{%- endif %}
+{%- if SOLVER_HOST_INLINE_DEFINITIONS %}
+
+{{SOLVER_HOST_INLINE_DEFINITIONS}}
+{%- endif %}
+
+#include "{{SOLVER_NAME}}.cpph"
+{%- elif SOLVER_INLINE_DEFINITIONS or SOLVER_HOST_INLINE_DEFINITIONS %}
+
+#include "{{SOLVER_NAME}}.cpph"
+{%- endif %}
+{%- if FURTHER_USER_TERM_FILES %}
+
+#include "UserTerms.h"
 {%- endif %}

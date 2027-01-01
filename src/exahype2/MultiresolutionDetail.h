@@ -34,11 +34,10 @@ namespace exahype2 {
     double                                  floor = 1.0e-12
   );
 
-  template <std::size_t NodesPerAxis, typename Value, typename... Indicators>
+  template <std::size_t NodesPerAxis, typename State, std::size_t NumberOfStates, typename... Indicators>
   INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand refineOnDetail(
-    const Value*                            Q,
+    const State (*Q)[NumberOfStates],
     const std::array<double, NodesPerAxis>& nodesInUnitInterval,
-    int                                     numberOfData,
     double                                  eps,
     double                                  coarsenSafetyFactor,
     const Indicators&... indicators

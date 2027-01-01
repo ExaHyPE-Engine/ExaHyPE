@@ -18,11 +18,6 @@ class Advection(Equation):
 
     def flux(self):
         return f"""
-    F[Shortcuts::v + 0] = 0;
-    F[Shortcuts::v + 1] = 0;
-#if DIMENSIONS == 3
-    F[Shortcuts::v + 2] = 0;
-#endif
-
-    F[Shortcuts::v + normal] = {self.adv_speed} * Q[normal];
+  F.v         = 0.0;
+  F.v(normal) = {self.adv_speed} * Q.v(normal);
 """

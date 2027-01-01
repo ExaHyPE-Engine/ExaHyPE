@@ -7,34 +7,30 @@
 #include "tarch/la/Vector.h"
 
 namespace applications::exahype2::exaskred::landslide {
-  template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+  template <auto Height, auto Momentum, typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleGranularLayerState(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+  template <auto Height, auto Momentum, typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isAdmissibleGranularLayerCell(
-    const T* NOALIAS                                            Q,
-    int                                                         numberOfStates,
+    std::span<const State>                                      Q,
     const tarch::la::Vector<DIMENSIONS, double>&                cellSize,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     double                                                      maxFrictionToWaveSpeedRatio
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+  template <auto Height, typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD bool hasAdmissibleGranularLayerHeightCurvature2D(
-    const T* NOALIAS                                            Q,
+    std::span<const State>                                      Q,
     int                                                         nodesPerAxis,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     double                                                      maxHeightCurvatureRatio
   );
 
-  template <class Shortcuts, typename ObservableT, typename T>
-  INLINE_METHOD GPU_CALLABLE_METHOD void mapGranularLayerDMPObservables(
-    ObservableT* NOALIAS observables,
-    const T* NOALIAS     Q
-  );
+  template <typename State, typename Observables>
+  INLINE_METHOD GPU_CALLABLE_METHOD void mapGranularLayerDMPObservables(Observables& observables, const State& Q);
 
   INLINE_METHOD GPU_CALLABLE_METHOD double getGranularLayerDMPRelaxationParameter(
     int                                                         observable,

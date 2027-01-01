@@ -40,25 +40,21 @@ project = exahype2.Project(
 )
 
 initial_conditions = """
-  Q[Shortcuts::rho]       = 1.0;
-  Q[Shortcuts::rhoU + 0]  = 0.0;
-  Q[Shortcuts::rhoU + 1]  = 0.0;
+  Q.rho  = 1.0;
+  Q.rhoU = 0.0;
 #if DIMENSIONS == 2
-  Q[Shortcuts::rhoE]      = ((std::sqrt(std::pow(x(0), 2) + std::pow(x(1), 2)) < 0.2) ? (1.0) : (1.01));
+  Q.rhoE = ((std::sqrt(std::pow(x(0), 2) + std::pow(x(1), 2)) < 0.2) ? (1.0) : (1.01));
 #else
-  Q[Shortcuts::rhoU + 2]  = 0.0;
-  Q[Shortcuts::rhoE]      = ((std::sqrt(std::pow(x(0), 2) + std::pow(x(1), 2) + std::pow(x(2), 2)) < 0.2) ? (1.0) : (1.01));
+  Q.rhoE = ((std::sqrt(std::pow(x(0), 2) + std::pow(x(1), 2) + std::pow(x(2), 2)) < 0.2) ? (1.0) : (1.01));
 #endif
 """
 
 boundary_conditions = """
-  Qoutside[Shortcuts::rho]      = Qinside[Shortcuts::rho];
-  Qoutside[Shortcuts::rhoU + 0] = -Qinside[Shortcuts::rhoU + 0];
-  Qoutside[Shortcuts::rhoU + 1] = -Qinside[Shortcuts::rhoU + 1];
-#if DIMENSIONS == 3
-  Qoutside[Shortcuts::rhoU + 2] = -Qinside[Shortcuts::rhoU + 2];
-#endif
-  Qoutside[Shortcuts::rhoE]     = Qinside[Shortcuts::rhoE];
+  // The solver calls these reflecting walls only with --periodic-bc off.
+  Qoutside = Qinside;
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    Qoutside.rhoU(axis) = -Qinside.rhoU(axis);
+  }
 """
 
 refinement_criterion = """
@@ -77,11 +73,11 @@ refinement_criterion = """
 """
 
 compute_primitive_variables = r"""
-  const auto inverseDensity = 1.0 / Q[Shortcuts::rho];
-  const auto u0 = Q[Shortcuts::rhoU + 0] * inverseDensity;
-  const auto u1 = Q[Shortcuts::rhoU + 1] * inverseDensity;
+  const auto inverseDensity = 1.0 / Q.rho;
+  const auto u0 = Q.rhoU(0) * inverseDensity;
+  const auto u1 = Q.rhoU(1) * inverseDensity;
 #if DIMENSIONS == 3
-  const auto u2 = Q[Shortcuts::rhoU + 2] * inverseDensity;
+  const auto u2 = Q.rhoU(2) * inverseDensity;
 #endif
 
 #if DIMENSIONS == 3
@@ -92,8 +88,8 @@ compute_primitive_variables = r"""
   const auto velocitySquared = squareOfU0 + squareOfU1;
 #endif
 
-  const auto normalVelocity = Q[Shortcuts::rhoU + normal] * inverseDensity;
-  const auto internalEnergy = Q[Shortcuts::rhoE] - 0.5 * Q[Shortcuts::rho] * velocitySquared;
+  const auto normalVelocity = Q.rhoU(normal) * inverseDensity;
+  const auto internalEnergy = Q.rhoE - 0.5 * Q.rho * velocitySquared;
   const auto p = (GAMMA - 1.0) * internalEnergy;
 """
 
@@ -108,17 +104,12 @@ max_eigenvalue = rf"""
 flux = rf"""
   {compute_primitive_variables}
 
-  F[Shortcuts::rho] = Q[Shortcuts::rhoU + normal];
-
-  F[Shortcuts::rhoU + 0] = Q[Shortcuts::rhoU + 0] * normalVelocity;
-  F[Shortcuts::rhoU + 1] = Q[Shortcuts::rhoU + 1] * normalVelocity;
-#if DIMENSIONS == 3
-  F[Shortcuts::rhoU + 2] = Q[Shortcuts::rhoU + 2] * normalVelocity;
-#endif
-
-  F[Shortcuts::rhoU + normal] += p;
-
-  F[Shortcuts::rhoE] = (Q[Shortcuts::rhoE] + p) * normalVelocity;
+  F.rho = Q.rhoU(normal);
+  for (int axis = 0; axis < DIMENSIONS; axis++) {{
+    F.rhoU(axis) = Q.rhoU(axis) * normalVelocity;
+  }}
+  F.rhoU(normal) += p;
+  F.rhoE = (Q.rhoE + p) * normalVelocity;
 """
 
 fv_solver = exahype2.fv.Solver(

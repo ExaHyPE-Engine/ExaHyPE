@@ -44,17 +44,11 @@ solver = exahype2.dg.ader.Solver(
 
 solver.set_pde_terms(
     initial_condition="""
-  Q[Shortcuts::p] = 0.0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Q[Shortcuts::u + axis] = 0.0;
-  }
+  Q = {};
 """,
     boundary_conditions="""
-  Qoutside[Shortcuts::p] = Qinside[Shortcuts::p];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Qoutside[Shortcuts::u + axis] = Qinside[Shortcuts::u + axis];
-  }
-  Qoutside[Shortcuts::u + normal] = -Qinside[Shortcuts::u + normal];
+  Qoutside           = Qinside;
+  Qoutside.u(normal) = -Qinside.u(normal);
 """,
     refinement_criterion="""
   // Refines around the source during its pulse, because the solution is still zero when the pulse starts.
@@ -68,13 +62,11 @@ solver.set_pde_terms(
   return ::exahype2::refineOnDetail(
     Q,
     Quadrature<double>::getQuadraturePoints(),
-    NumberOfUnknowns + NumberOfAuxiliaryVariables,
     1.0e-2,
     ::exahype2::DefaultCoarsenSafetyFactor,
-    [](const double* const values) { return 1.0 + values[Shortcuts::p]; },
-    [](const double* const values) {
-      const double velocitySquared =
-        tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(values + Shortcuts::u));
+    [](const auto& state) { return 1.0 + state.p; },
+    [](const auto& state) {
+      const double velocitySquared = tarch::la::norm2Squared(state.u);
       return 1.0 + RHO * WAVE_SPEED * std::sqrt(velocitySquared);
     }
   );
@@ -83,29 +75,21 @@ solver.set_pde_terms(
     flux="""
   constexpr double K0 = RHO * WAVE_SPEED * WAVE_SPEED;
 
-  F[Shortcuts::p] = K0 * Q[Shortcuts::u + normal];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    F[Shortcuts::u + axis] = 0.0;
-  }
-  F[Shortcuts::u + normal] = (1.0 / RHO) * Q[Shortcuts::p];
+  F.p         = K0 * Q.u(normal);
+  F.u         = 0.0;
+  F.u(normal) = (1.0 / RHO) * Q.p;
 """,
     point_source="""
-  forceVector[Shortcuts::p] = 0.0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    forceVector[Shortcuts::u + axis] = 0.0;
-  }
-
   constexpr double SourcePeakTime   = 0.1;
   constexpr double SourcePulseWidth = 0.03;
-  forceVector[Shortcuts::p] = std::exp(
+  forceVector   = {};
+  forceVector.p = std::exp(
     -(t - SourcePeakTime) * (t - SourcePeakTime) / (2.0 * SourcePulseWidth * SourcePulseWidth)
   );
 """,
     # Places the source on the diagonal of the domain, because the reflections at the walls would otherwise break the symmetry between the axes.
     point_source_locations="""
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    location[0][axis] = -0.7;
-  }
+  location[0] = -0.7;
 """,
 )
 

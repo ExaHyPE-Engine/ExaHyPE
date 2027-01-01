@@ -30,10 +30,9 @@ class SWERestingLake(Scenario):
 
     def _state(self, variable):
         return f"""
-    {variable}[Shortcuts::hv+0] = 0;
-    {variable}[Shortcuts::hv+1] = 0;
-    {variable}[Shortcuts::b]    = {self._bathymetry};
-    {variable}[Shortcuts::h]    = 2 - {variable}[Shortcuts::b];
+    {variable}.hv = 0.0;
+    {variable}.b  = {self._bathymetry};
+    {variable}.h  = 2 - {variable}.b;
 """
 
     def initial_conditions(self):

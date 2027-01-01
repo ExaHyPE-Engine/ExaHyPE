@@ -1,6 +1,8 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
+#include "tarch/Assertions.h"
+
 template <class T>
 INLINE_METHOD GPU_CALLABLE_METHOD applications::exahype2::exaskred::riemann::RiemannStructure
 applications::exahype2::exaskred::riemann::determineRiemannStructure(
@@ -634,11 +636,11 @@ applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
   incomingMomentumTransverse *= factor;
 }
 
-template <class Shortcuts, int BathymetryIndex, bool BathymetryIsUnknown, class T>
-INLINE_METHOD GPU_CALLABLE_METHOD T
+template <auto Bathymetry, typename State, typename Flux>
+INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::riemann::augmentedState(
-  const T* const NOALIAS                                        QL,
-  const T* const NOALIAS                                        QR,
+  const State&                                                  QL,
+  const State&                                                  QR,
   [[maybe_unused]] const tarch::la::Vector<DIMENSIONS, double>& x,
   const tarch::la::Vector<DIMENSIONS, double>&                  h,
   [[maybe_unused]] const double                                 t,
@@ -646,54 +648,52 @@ applications::exahype2::exaskred::riemann::augmentedState(
   const int                                                     normal,
   const double                                                  gravity,
   const double                                                  minWaterHeight,
-  T* const NOALIAS                                              FL,
-  T* const NOALIAS                                              FR
+  Flux&                                                         FL,
+  Flux&                                                         FR
 ) {
-  const auto nonNegativeGravity = static_cast<T>(std::fmax(gravity, 0.0));
-  const auto hThreshold         = static_cast<T>(std::fmax(minWaterHeight, 0.0));
+  static_assert(DIMENSIONS == 2, "Expected a build in 2D for the augmented-state Riemann solver");
+  using Value = decltype(QL.h);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
-  T hLeft  = QL[Shortcuts::h];
-  T hRight = QR[Shortcuts::h];
+  const auto nonNegativeGravity = static_cast<Value>(std::fmax(gravity, 0.0));
+  const auto hThreshold         = static_cast<Value>(std::fmax(minWaterHeight, 0.0));
 
-  T       huLeft         = QL[Shortcuts::hu + normal];
-  T       huRight        = QR[Shortcuts::hu + normal];
-  T       bLeft          = QL[BathymetryIndex];
-  T       bRight         = QR[BathymetryIndex];
-  const T originalHLeft  = hLeft;
-  const T originalHRight = hRight;
-  T       uLeft          = 0;
-  T       uRight         = 0;
-  T       vLeft          = 0;
-  T       vRight         = 0;
+  Value hLeft  = QL.h;
+  Value hRight = QR.h;
 
-  T hMiddle = 0;
+  Value       huLeft         = QL.hu(normal);
+  Value       huRight        = QR.hu(normal);
+  Value       bLeft          = QL.*Bathymetry;
+  Value       bRight         = QR.*Bathymetry;
+  const Value originalHLeft  = hLeft;
+  const Value originalHRight = hRight;
+  Value       uLeft          = 0;
+  Value       uRight         = 0;
+  Value       vLeft          = 0;
+  Value       vRight         = 0;
+
+  Value hMiddle = 0;
 
   applications::exahype2::exaskred::riemann::RiemannStructure riemannStructure;
 
-  T middleSpeeds[2];
+  Value middleSpeeds[2];
 
-  for (int unknown = 0; unknown < 3; unknown++) {
-    FL[unknown] = 0;
-    FR[unknown] = 0;
-  }
-  if constexpr (BathymetryIsUnknown) {
-    FL[BathymetryIndex] = T{};
-    FR[BathymetryIndex] = T{};
-  }
+  FL = {};
+  FR = {};
 
   if (hLeft > hThreshold) {
     uLeft = huLeft / hLeft;
-    vLeft = QL[Shortcuts::hu + 1 - normal] / hLeft;
+    vLeft = QL.hu(1 - normal) / hLeft;
   } else {
-    bLeft += std::fmax(hLeft, T{});
+    bLeft += std::fmax(hLeft, Value{});
     hLeft = huLeft = 0;
   }
 
   if (hRight > hThreshold) {
     uRight = huRight / hRight;
-    vRight = QR[Shortcuts::hu + 1 - normal] / hRight;
+    vRight = QR.hu(1 - normal) / hRight;
   } else {
-    bRight += std::fmax(hRight, T{});
+    bRight += std::fmax(hRight, Value{});
     hRight = huRight = 0;
   }
 
@@ -716,18 +716,18 @@ applications::exahype2::exaskred::riemann::augmentedState(
   );
 
   if (wetDryState == applications::exahype2::exaskred::riemann::WetDryState::DryDry) {
-    return 0;
+    return 0.0;
   }
 
-  const T sqrtG      = std::sqrt(nonNegativeGravity);
-  const T sqrthLeft  = std::sqrt(hLeft);
-  const T sqrthRight = std::sqrt(hRight);
+  const Value sqrtG      = std::sqrt(nonNegativeGravity);
+  const Value sqrthLeft  = std::sqrt(hLeft);
+  const Value sqrthRight = std::sqrt(hRight);
 
-  const T sqrtGhLeft  = sqrtG * sqrthLeft;
-  const T sqrtGhRight = sqrtG * sqrthRight;
+  const Value sqrtGhLeft  = sqrtG * sqrthLeft;
+  const Value sqrtGhRight = sqrtG * sqrthRight;
 
-  T fWaves[3][3];
-  T waveSpeeds[3];
+  Value fWaves[3][3];
+  Value waveSpeeds[3];
 
   applications::exahype2::exaskred::riemann::computeWaveDecomposition(
     hLeft,
@@ -755,44 +755,44 @@ applications::exahype2::exaskred::riemann::augmentedState(
   );
 
   for (int waveNumber = 0; waveNumber < 3; waveNumber++) {
-    if (waveSpeeds[waveNumber] < T{}) {
-      FL[Shortcuts::h] += fWaves[0][waveNumber];
-      FL[Shortcuts::hu + normal] += fWaves[1][waveNumber];
-      FL[Shortcuts::hu + 1 - normal] += fWaves[2][waveNumber];
-    } else if (waveSpeeds[waveNumber] > T{}) {
-      FR[Shortcuts::h] -= fWaves[0][waveNumber];
-      FR[Shortcuts::hu + normal] -= fWaves[1][waveNumber];
-      FR[Shortcuts::hu + 1 - normal] -= fWaves[2][waveNumber];
+    if (waveSpeeds[waveNumber] < Value{}) {
+      FL.h += fWaves[0][waveNumber];
+      FL.hu(normal) += fWaves[1][waveNumber];
+      FL.hu(1 - normal) += fWaves[2][waveNumber];
+    } else if (waveSpeeds[waveNumber] > Value{}) {
+      FR.h -= fWaves[0][waveNumber];
+      FR.hu(normal) -= fWaves[1][waveNumber];
+      FR.hu(1 - normal) -= fWaves[2][waveNumber];
     } else {
-      FL[Shortcuts::h] += static_cast<T>(0.5) * fWaves[0][waveNumber];
-      FL[Shortcuts::hu + normal] += static_cast<T>(0.5) * fWaves[1][waveNumber];
-      FL[Shortcuts::hu + 1 - normal] += static_cast<T>(0.5) * fWaves[2][waveNumber];
-      FR[Shortcuts::h] -= static_cast<T>(0.5) * fWaves[0][waveNumber];
-      FR[Shortcuts::hu + normal] -= static_cast<T>(0.5) * fWaves[1][waveNumber];
-      FR[Shortcuts::hu + 1 - normal] -= static_cast<T>(0.5) * fWaves[2][waveNumber];
+      FL.h += static_cast<Value>(0.5) * fWaves[0][waveNumber];
+      FL.hu(normal) += static_cast<Value>(0.5) * fWaves[1][waveNumber];
+      FL.hu(1 - normal) += static_cast<Value>(0.5) * fWaves[2][waveNumber];
+      FR.h -= static_cast<Value>(0.5) * fWaves[0][waveNumber];
+      FR.hu(normal) -= static_cast<Value>(0.5) * fWaves[1][waveNumber];
+      FR.hu(1 - normal) -= static_cast<Value>(0.5) * fWaves[2][waveNumber];
     }
   }
 
-  const auto cfl = dt > 0.0 and h(normal) > 0.0 ? static_cast<T>(dt / h(normal)) : T{};
-  if (std::isfinite(cfl) and cfl > T{}) {
-    constexpr auto PerFaceFraction = static_cast<T>(1.0 / (2.0 * DIMENSIONS));
+  const auto cfl = dt > 0.0 and h(normal) > 0.0 ? static_cast<Value>(dt / h(normal)) : Value{};
+  if (std::isfinite(cfl) and cfl > Value{}) {
+    constexpr auto PerFaceFraction = static_cast<Value>(1.0 / (2.0 * DIMENSIONS));
 
-    const auto leftDrain  = std::fmax(FL[Shortcuts::h], T{});
-    const auto leftBudget = PerFaceFraction * std::fmax(hLeft, T{});
-    if (leftDrain > T{} and cfl * leftDrain > leftBudget) {
+    const auto leftDrain  = std::fmax(FL.h, Value{});
+    const auto leftBudget = PerFaceFraction * std::fmax(hLeft, Value{});
+    if (leftDrain > Value{} and cfl * leftDrain > leftBudget) {
       const auto factor = leftBudget / (cfl * leftDrain);
-      FL[Shortcuts::h] *= factor;
-      FL[Shortcuts::hu + normal] *= factor;
-      FL[Shortcuts::hu + 1 - normal] *= factor;
+      FL.h *= factor;
+      FL.hu(normal) *= factor;
+      FL.hu(1 - normal) *= factor;
     }
 
-    const auto rightDrain  = std::fmax(-FR[Shortcuts::h], T{});
-    const auto rightBudget = PerFaceFraction * std::fmax(hRight, T{});
-    if (rightDrain > T{} and cfl * rightDrain > rightBudget) {
+    const auto rightDrain  = std::fmax(-FR.h, Value{});
+    const auto rightBudget = PerFaceFraction * std::fmax(hRight, Value{});
+    if (rightDrain > Value{} and cfl * rightDrain > rightBudget) {
       const auto factor = rightBudget / (cfl * rightDrain);
-      FR[Shortcuts::h] *= factor;
-      FR[Shortcuts::hu + normal] *= factor;
-      FR[Shortcuts::hu + 1 - normal] *= factor;
+      FR.h *= factor;
+      FR.hu(normal) *= factor;
+      FR.hu(1 - normal) *= factor;
     }
   }
 
@@ -801,35 +801,35 @@ applications::exahype2::exaskred::riemann::augmentedState(
   const auto rightVelocityScale =
     std::sqrt(uRight * uRight + vRight * vRight) + std::sqrt(nonNegativeGravity * std::fmax(hRight, hThreshold));
 
-  auto leftIncomingMomentumNormal     = -FL[Shortcuts::hu + normal];
-  auto leftIncomingMomentumTransverse = -FL[Shortcuts::hu + 1 - normal];
+  auto leftIncomingMomentumNormal     = -FL.hu(normal);
+  auto leftIncomingMomentumTransverse = -FL.hu(1 - normal);
   applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
     originalHLeft <= hThreshold,
     originalHLeft,
-    -FL[Shortcuts::h],
+    -FL.h,
     rightVelocityScale,
     cfl,
     hThreshold,
     leftIncomingMomentumNormal,
     leftIncomingMomentumTransverse
   );
-  FL[Shortcuts::hu + normal]     = -leftIncomingMomentumNormal;
-  FL[Shortcuts::hu + 1 - normal] = -leftIncomingMomentumTransverse;
+  FL.hu(normal)     = -leftIncomingMomentumNormal;
+  FL.hu(1 - normal) = -leftIncomingMomentumTransverse;
 
-  auto rightIncomingMomentumNormal     = FR[Shortcuts::hu + normal];
-  auto rightIncomingMomentumTransverse = FR[Shortcuts::hu + 1 - normal];
+  auto rightIncomingMomentumNormal     = FR.hu(normal);
+  auto rightIncomingMomentumTransverse = FR.hu(1 - normal);
   applications::exahype2::exaskred::riemann::capDryReceiverMomentum(
     originalHRight <= hThreshold,
     originalHRight,
-    FR[Shortcuts::h],
+    FR.h,
     leftVelocityScale,
     cfl,
     hThreshold,
     rightIncomingMomentumNormal,
     rightIncomingMomentumTransverse
   );
-  FR[Shortcuts::hu + normal]     = rightIncomingMomentumNormal;
-  FR[Shortcuts::hu + 1 - normal] = rightIncomingMomentumTransverse;
+  FR.hu(normal)     = rightIncomingMomentumNormal;
+  FR.hu(1 - normal) = rightIncomingMomentumTransverse;
 
   return std::max(std::abs(waveSpeeds[0]), std::max(std::abs(waveSpeeds[1]), std::abs(waveSpeeds[2])));
 }

@@ -108,20 +108,34 @@ ADERDG Limiting   | examples/aderdg-limiting    | euler_rayleigh_taylor.py      
 ADERDG GRMHD      | examples/aderdg-grmhd       | aderdg_grmhd.py -s AlfvenWave                      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG GRMHD      | examples/aderdg-grmhd       | aderdg_grmhd.py -s MichelSphericalAccretion        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 ADERDG Coupling   | examples/aderdg-coupling    | loh1.py                                            | ./coupled_LOH1 | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s AdvectionLinear                         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s AcousticPlanarWaves                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s ElasticPlanarWaves                      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s ElasticRickerPulse                      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s EulerGaussianBell                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | EulerGaussianBell.output/Error_EulerGaussianBell.csv 1.5e-3
-RKDG              | examples/rkdg               | rkdg.py -s EulerGaussianBell3D                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s EulerIsentropicVortex                   | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s SWERadialDamBreak                       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s SWERestingLake                          | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s SWESteadyVortex                         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s NavierStokesCosineBubble                | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTwoBubbles                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTaylorGreen                 | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
-RKDG              | examples/rkdg               | rkdg.py -s NavierStokesABCFlow                     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s AdvectionLinear -pr float               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s AdvectionLinear -pr double              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s AcousticPlanarWaves -pr float           | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s AcousticPlanarWaves -pr double          | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s ElasticPlanarWaves -pr float            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s ElasticPlanarWaves -pr double           | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s ElasticRickerPulse -pr float            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s ElasticRickerPulse -pr double           | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s EulerGaussianBell -pr float             | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s EulerGaussianBell -pr double            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 | EulerGaussianBell.output/Error_EulerGaussianBell.csv 1.5e-3
+RKDG              | examples/rkdg               | rkdg.py -s EulerGaussianBell3D -pr float           | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s EulerGaussianBell3D -pr double          | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s EulerIsentropicVortex -pr float         | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s EulerIsentropicVortex -pr double        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s SWERadialDamBreak -pr float             | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s SWERadialDamBreak -pr double            | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s SWERestingLake -pr float                | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s SWERestingLake -pr double               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s SWESteadyVortex -pr float               | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s SWESteadyVortex -pr double              | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesCosineBubble -pr float      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesCosineBubble -pr double     | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTwoBubbles -pr float        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTwoBubbles -pr double       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTaylorGreen -pr float       | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesTaylorGreen -pr double      | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesABCFlow -pr float           | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
+RKDG              | examples/rkdg               | rkdg.py -s NavierStokesABCFlow -pr double          | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 RKDG Static AMR   | examples/rkdg-static-amr    | shallow_water_radial_dam_break.py                  | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 RKDG Static AMR   | examples/rkdg-static-amr    | acoustic_point_explosion.py                        | ./ExaHyPE      | -nt 10 -ns 2 -lmin 2 -lmax 4 | -nt 10 -ns 2 -lmin 3 -lmax 5 |
 """

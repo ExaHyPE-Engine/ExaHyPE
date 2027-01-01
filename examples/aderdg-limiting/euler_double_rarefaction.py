@@ -33,21 +33,15 @@ initial_conditions = f"""
   const double velocity =
     x[0] < InterfacePosition ? -VelocityMagnitude : VelocityMagnitude;
 
-  Q[Shortcuts::rho] = Density;
-  Q[Shortcuts::j] = Density * velocity;
-  for (int axis = 1; axis < DIMENSIONS; ++axis) {{
-    Q[Shortcuts::j + axis] = 0.0;
-  }}
-  Q[Shortcuts::rhoE] =
+  Q.rho  = Density;
+  Q.j    = 0.0;
+  Q.j(0) = Density * velocity;
+  Q.rhoE =
     Pressure / (Gamma - 1.0) + 0.5 * Density * velocity * velocity;
 """
 
 boundary_conditions = """
-  Qoutside[Shortcuts::rho] = Qinside[Shortcuts::rho];
-  for (int axis = 0; axis < DIMENSIONS; ++axis) {
-    Qoutside[Shortcuts::j + axis] = Qinside[Shortcuts::j + axis];
-  }
-  Qoutside[Shortcuts::rhoE] = Qinside[Shortcuts::rhoE];
+  Qoutside = Qinside;
 """
 
 analytical_solution = f"""
@@ -94,12 +88,10 @@ analytical_solution = f"""
     pressure = 0.0;
   }}
 
-  solution[Shortcuts::rho] = density;
-  solution[Shortcuts::j] = side * density * velocity;
-  for (int axis = 1; axis < DIMENSIONS; ++axis) {{
-    solution[Shortcuts::j + axis] = 0.0;
-  }}
-  solution[Shortcuts::rhoE] =
+  solution.rho  = density;
+  solution.j    = 0.0;
+  solution.j(0) = side * density * velocity;
+  solution.rhoE =
     pressure / (Gamma - 1.0) + 0.5 * density * velocity * velocity;
 """
 

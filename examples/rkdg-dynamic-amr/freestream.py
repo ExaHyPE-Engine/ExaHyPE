@@ -33,17 +33,13 @@ project = exahype2.Project(
 )
 
 initial_conditions = """
-  Q[Shortcuts::p] = 1.0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Q[Shortcuts::u + axis] = 0.0;
-  }
+  Q.p = 1.0;
+  Q.u = 0.0;
 """
 
 boundary_conditions = """
-  for (int i = 0; i < NumberOfUnknowns + NumberOfAuxiliaryVariables; i++) {
-    Qoutside[i] = 0.0;
-  }
-  Qoutside[Shortcuts::p] = 1.0;
+  Qoutside   = {};
+  Qoutside.p = 1.0;
 """
 
 refinement_criterion = """
@@ -75,11 +71,9 @@ refinement_criterion = """
 """
 
 flux = """
-  F[Shortcuts::p] = Q[Shortcuts::u + normal];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    F[Shortcuts::u + axis] = 0.0;
-  }
-  F[Shortcuts::u + normal] = Q[Shortcuts::p];
+  F.p         = Q.u(normal);
+  F.u         = 0.0;
+  F.u(normal) = Q.p;
 """
 
 solver = exahype2.dg.rk.Solver(
@@ -99,10 +93,8 @@ solver.set_pde_terms(
     max_eigenvalue="return 1.0;",
     flux=flux,
     analytical_solution="""
-  solution[Shortcuts::p] = 1.0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    solution[Shortcuts::u + axis] = 0.0;
-  }
+  solution.p = 1.0;
+  solution.u = 0.0;
 """,
 )
 

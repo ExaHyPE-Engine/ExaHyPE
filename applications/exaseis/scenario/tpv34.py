@@ -126,43 +126,27 @@ class TPV34(DynamicRuptureScenario):
 
     def initial_conditions(self):
         return """
-        static const tarch::reader::NetCDFFieldSampler<3> materialSampler(
-          {
-            {"rho", "tpv34-material.nc", "rho", {"x", "y", "z"}},
-            {"cp",  "tpv34-material.nc", "cp",  {"x", "y", "z"}},
-            {"cs",  "tpv34-material.nc", "cs",  {"x", "y", "z"}}
-          },
-          {DomainSize[0], DomainSize[1], DomainSize[2]},
-          {DomainOffset[0], DomainOffset[1], DomainOffset[2]}
-        );
+      static const tarch::reader::NetCDFFieldSampler<3> materialSampler(
+        {
+          {"rho", "tpv34-material.nc", "rho", {"x", "y", "z"}},
+          {"cp", "tpv34-material.nc", "cp", {"x", "y", "z"}},
+          {"cs", "tpv34-material.nc", "cs", {"x", "y", "z"}}
+        },
+        {DomainSize[0], DomainSize[1], DomainSize[2]},
+        {DomainOffset[0], DomainOffset[1], DomainOffset[2]}
+      );
+      Q.rho = materialSampler.samplePiecewiseConstant("rho", {x[0], x[1], x[2]});
+      Q.cp  = materialSampler.samplePiecewiseConstant("cp", {x[0], x[1], x[2]});
+      Q.cs  = materialSampler.samplePiecewiseConstant("cs", {x[0], x[1], x[2]});
 
-        Q[Shortcuts::rho] = materialSampler.samplePiecewiseConstant(
-          "rho",
-          {x[0], x[1], x[2]}
-        );
-
-        Q[Shortcuts::cp]  = materialSampler.samplePiecewiseConstant(
-          "cp",
-          {x[0], x[1], x[2]}
-        );
-
-        Q[Shortcuts::cs]  = materialSampler.samplePiecewiseConstant(
-          "cs",
-          {x[0], x[1], x[2]}
-        );
-
-        static const tarch::reader::NetCDFFieldSampler<2> faultSampler(
-          {
-            {"stress", "tpv34-mu.nc", "stress"}
-          },
-          {DomainSize[2], DomainSize[1]},
-          {DomainOffset[2], DomainOffset[1]}
-        );
-
-        Q[Shortcuts::faultShearModulus] = faultSampler.samplePiecewiseConstant(
-          "stress",
-          {x[2], x[1]}
-        );
+      static const tarch::reader::NetCDFFieldSampler<2> faultSampler(
+        {
+          {"stress", "tpv34-mu.nc", "stress"}
+        },
+        {DomainSize[2], DomainSize[1]},
+        {DomainOffset[2], DomainOffset[1]}
+      );
+      Q.faultShearModulus = faultSampler.samplePiecewiseConstant("stress", {x[2], x[1]});
 """
 
     def generate_required_files(self):
@@ -181,20 +165,20 @@ class TPV34(DynamicRuptureScenario):
 
     dynamic_rupture_parameters = {
         "initialStresses": """
-  sxx = -60.0 * Q[Shortcuts::faultShearModulus];
+  sxx = -60.0 * Q.faultShearModulus;
   syy = 0;
   szz = 0;
   sxy = 0;
-  sxz = 30.0 * Q[Shortcuts::faultShearModulus];
+  sxz = 30.0 * Q.faultShearModulus;
   syz = 0;
     """,
         "n_yz": """
   const double radius = std::sqrt((x[1] - 7.5) * (x[1] - 7.5) + (x[2] - 20.0) * (x[2] - 20.0));
   if (radius <= 1.4) {
-    return 4.95 * Q[Shortcuts::faultShearModulus];
+    return 4.95 * Q.faultShearModulus;
   }
   if (radius <= 2.0) {
-    return 2.475 * (1.0 + std::cos(std::numbers::pi * (radius - 1.4) / 0.6)) * Q[Shortcuts::faultShearModulus];
+    return 2.475 * (1.0 + std::cos(std::numbers::pi * (radius - 1.4) / 0.6)) * Q.faultShearModulus;
   }
   return 0.0;""",
         "cohesion": """

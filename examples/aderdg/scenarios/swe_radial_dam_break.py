@@ -29,16 +29,14 @@ class SWERadialDamBreak(Scenario):
     0.0
   };
 
-  Q[Shortcuts::h]   = 2;
-  Q[Shortcuts::hv+0] = 0;
-  Q[Shortcuts::hv+1] = 0;
-  Q[Shortcuts::b]   = (tarch::la::norm2(x - damBreakCentre) < 0.2 ? 0.5 : 0);
+  Q.h  = 2;
+  Q.hv = 0.0;
+  Q.b  = (tarch::la::norm2(x - damBreakCentre) < 0.2 ? 0.5 : 0);
 """
 
     def boundary_conditions(self):
         return """
-  Qoutside[Shortcuts::h]    = 2;
-  Qoutside[Shortcuts::hv+0]  = 0;
-  Qoutside[Shortcuts::hv+1]  = 0;
-  Qoutside[Shortcuts::b]    = 0;
+  Qoutside.h  = 2;
+  Qoutside.hv = 0.0;
+  Qoutside.b  = 0;
 """

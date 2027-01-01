@@ -50,7 +50,7 @@ solver_interface_plane = "(DomainOffset(1) + DomainSize(1) - DomainSize(1) / std
 high_precision_solver = exahype2.dg.ader.Solver(
     name="hpElastic",
     order=order,
-    unknowns={"v": 3, "sigma": 6},
+    unknowns={"v": 3, "sigma": exahype2.SymmetricMatrix(3)},
     auxiliary_variables={"rho": 1, "cp": 1, "cs": 1},
     time_stepping=exahype2.TimeStepping.Adaptive(0.9),
     linear=True,
@@ -62,7 +62,7 @@ high_precision_solver.restrict_to_cells(f"x(1) < {solver_interface_plane}")
 low_precision_solver = exahype2.dg.ader.Solver(
     name="lpElastic",
     order=order,
-    unknowns={"v": 3, "sigma": 6},
+    unknowns={"v": 3, "sigma": exahype2.SymmetricMatrix(3)},
     auxiliary_variables={"rho": 1, "cp": 1, "cs": 1},
     time_stepping=exahype2.TimeStepping.Adaptive(0.9),
     linear=True,

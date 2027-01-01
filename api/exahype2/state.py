@@ -7,18 +7,118 @@ import os
 import exahype2.codegen
 
 
+class SymmetricMatrix:
+    """Declares a variable as a symmetric matrix, which the state stores as its diagonal followed by its upper triangle."""
+
+    def __init__(self, size):
+        if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+            raise ValueError(
+                f"Terminated because the size of a symmetric matrix is {size!r}. Pass a positive integer"
+            )
+        self.size = size
+
+    @property
+    def entries(self):
+        return self.size * (self.size + 1) // 2
+
+    def __repr__(self):
+        return f"SymmetricMatrix({self.size})"
+
+
+def _is_positive_int(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _matrix_of(shape):
+    """Returns the C++ type, the number of values and the header of a matrix shape, or None for a scalar or a vector."""
+    if isinstance(shape, SymmetricMatrix):
+        return (
+            f"tarch::la::SymmetricMatrix<{shape.size}, Value>",
+            shape.entries,
+            "tarch/la/SymmetricMatrix.h",
+        )
+    if (
+        isinstance(shape, tuple)
+        and len(shape) == 2
+        and all(_is_positive_int(extent) for extent in shape)
+    ):
+        return (
+            f"tarch::la::Matrix<{shape[0]}, {shape[1]}, Value>",
+            shape[0] * shape[1],
+            "tarch/la/Matrix.h",
+        )
+    return None
+
+
+def _member(name, shape):
+    """Returns the data member of a variable, which is a scalar or a vector for a size, a matrix for a matrix shape and a vector of matrices for a pair of both."""
+    matrix = _matrix_of(shape)
+    if matrix is not None:
+        return {
+            "name": name,
+            "declaration": f"{matrix[0]} {name}",
+            "entries": matrix[1],
+            "scalar": False,
+            "blocks": 0,
+            "includes": [matrix[2]],
+        }
+    if (
+        isinstance(shape, tuple)
+        and len(shape) == 2
+        and _is_positive_int(shape[0])
+        and _matrix_of(shape[1]) is not None
+    ):
+        block = _matrix_of(shape[1])
+        return {
+            "name": name,
+            "declaration": f"tarch::la::Vector<{shape[0]}, {block[0]}> {name}",
+            "entries": shape[0] * block[1],
+            "scalar": False,
+            "blocks": shape[0],
+            "block_entries": block[1],
+            "includes": [block[2], "tarch/la/Vector.h"],
+        }
+    if _is_positive_int(shape):
+        return {
+            "name": name,
+            "declaration": (
+                "Value " + name
+                if shape == 1
+                else f"tarch::la::Vector<{shape}, Value> {name}"
+            ),
+            "entries": shape,
+            "scalar": shape == 1,
+            "blocks": 0,
+            "includes": ["tarch/la/Vector.h"],
+        }
+    raise ValueError(
+        f"Terminated because the shape of the variable '{name}' is {shape!r}. Pass a positive integer, a pair of "
+        "positive integers, an 'exahype2.SymmetricMatrix' or a pair of a positive integer and one of these matrix shapes"
+    )
+
+
 class State:
     """Stores the unknowns and the auxiliary variables of a solver and the positions of the named variables."""
 
+    RESERVED_NAMES = ("unknowns", "auxiliaryVariables")
+
     def __init__(self, name, unknowns, auxiliary_variables):
         self._name = name
-        self._names = []
-        self._positions = [0]
+        self._variables = []
         self._plot_description = {}
-        self._number_of_unknowns = self._count(unknowns)
-        self._number_of_auxiliary_variables = self._count(auxiliary_variables)
+        self._unknown_members = []
+        self._auxiliary_members = []
+        self._number_of_unknowns = self._count(
+            unknowns, "unknowns", self._unknown_members, 0
+        )
+        self._number_of_auxiliary_variables = self._count(
+            auxiliary_variables,
+            "auxiliaryVariables",
+            self._auxiliary_members,
+            self._number_of_unknowns,
+        )
 
-    def _count(self, data):
+    def _count(self, data, group, members, position):
         if isinstance(data, bool):
             raise TypeError(
                 f"Terminated because the solver {self._name} receives {data!r} as number of unknowns or auxiliary variables. Pass an integer or a dictionary"
@@ -28,18 +128,33 @@ class State:
                 raise ValueError(
                     f"Terminated because the solver {self._name} receives {data} as number of unknowns or auxiliary variables. Pass a non-negative integer"
                 )
+            if data > 0:
+                members.append(
+                    {
+                        "name": group,
+                        "declaration": f"tarch::la::Vector<{data}, Value> {group}",
+                        "entries": data,
+                        "scalar": False,
+                        "blocks": 0,
+                        "includes": ["tarch/la/Vector.h"],
+                    }
+                )
             return data
         if isinstance(data, dict):
-            for name, number_of_components in data.items():
-                if number_of_components <= 0:
+            for name, shape in data.items():
+                if not name.isidentifier() or name in State.RESERVED_NAMES:
                     raise ValueError(
-                        f"Terminated because the variable '{name}' of the solver {self._name} has {number_of_components} components. Give every variable a positive number of components"
+                        f"Terminated because the variable name '{name}' of the solver {self._name} is not a C++ identifier or is "
+                        f"reserved. Choose a C++ identifier other than {' and '.join(State.RESERVED_NAMES)}"
                     )
-            self._names.extend(data.keys())
-            self._plot_description.update(data)
-            for number_of_components in data.values():
-                self._positions.append(self._positions[-1] + number_of_components)
-            return sum(data.values())
+                member = _member(name, shape)
+                members.append(member)
+                self._variables.append(
+                    {"name": name, "position": position, "count": member["entries"]}
+                )
+                self._plot_description[name] = member["entries"]
+                position += member["entries"]
+            return sum(member["entries"] for member in members)
         raise TypeError(
             f"Terminated because the solver {self._name} receives a value of type '{type(data).__name__}' as number of unknowns or auxiliary variables. Pass an integer or a dictionary"
         )
@@ -58,7 +173,7 @@ class State:
 
     @property
     def names(self):
-        return self._names
+        return [variable["name"] for variable in self._variables]
 
     @property
     def plot_description(self):
@@ -66,7 +181,7 @@ class State:
 
     @property
     def has_names(self):
-        return bool(self._names)
+        return bool(self._variables)
 
     def indices_of(self, selection):
         """Returns the indices of a selection of unknowns, given as indices or variable names."""
@@ -81,13 +196,18 @@ class State:
                     f"Terminated because a selected unknown of the solver {self._name} is {item!r}. Pass an index or a variable name"
                 )
             if isinstance(item, str):
-                if item not in self._names:
+                variables = [
+                    variable for variable in self._variables if variable["name"] == item
+                ]
+                if not variables:
                     raise ValueError(
-                        f"Terminated because the selected unknown '{item}' matches 0 variables of the solver {self._name}. Choose the unknowns from the variables {self._names}"
+                        f"Terminated because the selected unknown '{item}' matches none of the variables of the solver {self._name}. Choose the unknowns from the variables {self.names}"
                     )
-                position = self._names.index(item)
                 indices.extend(
-                    range(self._positions[position], self._positions[position + 1])
+                    range(
+                        variables[0]["position"],
+                        variables[0]["position"] + variables[0]["count"],
+                    )
                 )
             elif isinstance(item, int):
                 indices.append(item)
@@ -109,25 +229,38 @@ class State:
             )
         return result
 
-    def generate_shortcuts(self, dictionary, namespace, output):
-        """Adds the header with the variable shortcuts to the output when the variables have names."""
-        if not self.has_names:
-            return
-        dictionary["USE_VARIABLE_SHORTCUTS"] = True
-        dictionary["VARIABLE_NAMES"] = self._names
-        dictionary["VARIABLE_POSITIONS"] = self._positions
+    def generate_state(self, dictionary, namespace, output):
+        """Writes the headers with the state structs of the solver and their arithmetic."""
+        dictionary["STATE_UNKNOWN_MEMBERS"] = self._unknown_members
+        dictionary["STATE_AUXILIARY_MEMBERS"] = self._auxiliary_members
+        dictionary["STATE_INCLUDES"] = sorted(
+            {
+                include
+                for member in self._unknown_members + self._auxiliary_members
+                for include in member["includes"]
+            }
+            | {"tarch/la/Vector.h"}
+        )
+        template_directory = os.path.dirname(os.path.realpath(__file__))
         output.add(
             exahype2.codegen.TemplatedFile(
-                os.path.join(
-                    os.path.dirname(os.path.realpath(__file__)),
-                    "VariableShortcuts.h.jinja2",
-                ),
+                os.path.join(template_directory, "State.h.jinja2"),
                 None,
-                self._name + "VariableShortcuts",
+                self._name + "State",
                 namespace,
                 "",
                 dictionary,
-                True,
             )
         )
-        output.makefile.add_h_file(self._name + "VariableShortcuts.h", generated=True)
+        output.add(
+            exahype2.codegen.TemplatedFile(
+                os.path.join(template_directory, "State.cpph.jinja2"),
+                None,
+                self._name + "State",
+                namespace,
+                "",
+                dictionary,
+            )
+        )
+        output.makefile.add_h_file(self._name + "State.h", generated=True)
+        output.makefile.add_h_file(self._name + "State.cpph", generated=True)

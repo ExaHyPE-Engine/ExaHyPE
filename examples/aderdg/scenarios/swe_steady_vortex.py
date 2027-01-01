@@ -24,10 +24,10 @@ class SWESteadyVortex(Scenario):
     constexpr double Gravity = 9.81;
     const double r = (1-x[0]*x[0]-x[1]*x[1]);
 
-    {variable}[Shortcuts::b]    = std::exp(r/2)/5;
-    {variable}[Shortcuts::h]    = 1 - 1/(4*Gravity)*std::exp(2*r) - {variable}[Shortcuts::b];
-    {variable}[Shortcuts::hv+0] =  x[1]*std::exp(r)*{variable}[Shortcuts::h];
-    {variable}[Shortcuts::hv+1] = -x[0]*std::exp(r)*{variable}[Shortcuts::h];
+    {variable}.b     = std::exp(r/2)/5;
+    {variable}.h     = 1 - 1/(4*Gravity)*std::exp(2*r) - {variable}.b;
+    {variable}.hv(0) =  x[1]*std::exp(r)*{variable}.h;
+    {variable}.hv(1) = -x[0]*std::exp(r)*{variable}.h;
 """
 
     def initial_conditions(self):

@@ -1,11 +1,14 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-template <class Shortcuts>
+#include "Constants.h"
+
+#include "tarch/Assertions.h"
+
+template <typename State, typename Source>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, double* const NOALIAS S) {
-  ASSERTION(Q != nullptr and S != nullptr);
-  const double alpha = std::fmax(1e-4, Q[Shortcuts::alpha]);
+applications::exahype2::exagrype::sourceTerm(const State& Q, Source& S) {
+  const double alpha = std::fmax(1e-4, Q.alpha);
 
   double fa  = 1.0;
   double faa = 0.0;
@@ -14,53 +17,34 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     faa = -fa / alpha;
   }
 
+  const auto&  metric     = Q.gamma_tilde;
   const double gCov[3][3] = {
-    {Q[Shortcuts::gamma_tilde + 0], Q[Shortcuts::gamma_tilde + 1], Q[Shortcuts::gamma_tilde + 2]},
-    {Q[Shortcuts::gamma_tilde + 1], Q[Shortcuts::gamma_tilde + 3], Q[Shortcuts::gamma_tilde + 4]},
-    {Q[Shortcuts::gamma_tilde + 2], Q[Shortcuts::gamma_tilde + 4], Q[Shortcuts::gamma_tilde + 5]}
+    {metric(0, 0), metric(0, 1), metric(0, 2)},
+    {metric(1, 0), metric(1, 1), metric(1, 2)},
+    {metric(2, 0), metric(2, 1), metric(2, 2)}
   };
-  const double det = Q[Shortcuts::gamma_tilde + 0] * Q[Shortcuts::gamma_tilde + 3] * Q[Shortcuts::gamma_tilde + 5]
-    - Q[Shortcuts::gamma_tilde + 0] * Q[Shortcuts::gamma_tilde + 4] * Q[Shortcuts::gamma_tilde + 4]
-    - Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 5]
-    + 2 * Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 2] * Q[Shortcuts::gamma_tilde + 4]
-    - Q[Shortcuts::gamma_tilde + 2] * Q[Shortcuts::gamma_tilde + 2] * Q[Shortcuts::gamma_tilde + 3];
+  const double det = gCov[0][0] * gCov[1][1] * gCov[2][2] - gCov[0][0] * gCov[1][2] * gCov[1][2]
+    - gCov[0][1] * gCov[0][1] * gCov[2][2] + 2 * gCov[0][1] * gCov[0][2] * gCov[1][2]
+    - gCov[0][2] * gCov[0][2] * gCov[1][1];
   ASSERTION(std::isfinite(det) and det > 0.0, det);
   const double invdet = 1. / det;
 
   const double gContr[3][3] = {
-    {(Q[Shortcuts::gamma_tilde + 3] * Q[Shortcuts::gamma_tilde + 5]
-      - Q[Shortcuts::gamma_tilde + 4] * Q[Shortcuts::gamma_tilde + 4])
-       * invdet,
-     -(Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 5]
-       - Q[Shortcuts::gamma_tilde + 2] * Q[Shortcuts::gamma_tilde + 4])
-       * invdet,
-     -(-Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 4]
-       + Q[Shortcuts::gamma_tilde + 2] * Q[Shortcuts::gamma_tilde + 3])
-       * invdet},
-    {-(Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 5]
-       - Q[Shortcuts::gamma_tilde + 4] * Q[Shortcuts::gamma_tilde + 2])
-       * invdet,
-     (Q[Shortcuts::gamma_tilde + 0] * Q[Shortcuts::gamma_tilde + 5]
-      - Q[Shortcuts::gamma_tilde + 2] * Q[Shortcuts::gamma_tilde + 2])
-       * invdet,
-     -(Q[Shortcuts::gamma_tilde + 0] * Q[Shortcuts::gamma_tilde + 4]
-       - Q[Shortcuts::gamma_tilde + 2] * Q[Shortcuts::gamma_tilde + 1])
-       * invdet},
-    {-(-Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 4]
-       + Q[Shortcuts::gamma_tilde + 3] * Q[Shortcuts::gamma_tilde + 2])
-       * invdet,
-     -(Q[Shortcuts::gamma_tilde + 0] * Q[Shortcuts::gamma_tilde + 4]
-       - Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 2])
-       * invdet,
-     (Q[Shortcuts::gamma_tilde + 0] * Q[Shortcuts::gamma_tilde + 3]
-      - Q[Shortcuts::gamma_tilde + 1] * Q[Shortcuts::gamma_tilde + 1])
-       * invdet}
+    {(gCov[1][1] * gCov[2][2] - gCov[1][2] * gCov[1][2]) * invdet,
+     -(gCov[0][1] * gCov[2][2] - gCov[0][2] * gCov[1][2]) * invdet,
+     -(-gCov[0][1] * gCov[1][2] + gCov[0][2] * gCov[1][1]) * invdet},
+    {-(gCov[0][1] * gCov[2][2] - gCov[1][2] * gCov[0][2]) * invdet,
+     (gCov[0][0] * gCov[2][2] - gCov[0][2] * gCov[0][2]) * invdet,
+     -(gCov[0][0] * gCov[1][2] - gCov[0][2] * gCov[0][1]) * invdet},
+    {-(-gCov[0][1] * gCov[1][2] + gCov[1][1] * gCov[0][2]) * invdet,
+     -(gCov[0][0] * gCov[1][2] - gCov[0][1] * gCov[0][2]) * invdet,
+     (gCov[0][0] * gCov[1][1] - gCov[0][1] * gCov[0][1]) * invdet}
   };
 
   double aEx[3][3] = {
-    {Q[Shortcuts::A_tilde + 0], Q[Shortcuts::A_tilde + 1], Q[Shortcuts::A_tilde + 2]},
-    {Q[Shortcuts::A_tilde + 1], Q[Shortcuts::A_tilde + 3], Q[Shortcuts::A_tilde + 4]},
-    {Q[Shortcuts::A_tilde + 2], Q[Shortcuts::A_tilde + 4], Q[Shortcuts::A_tilde + 5]}
+    {Q.A_tilde(0, 0), Q.A_tilde(0, 1), Q.A_tilde(0, 2)},
+    {Q.A_tilde(1, 0), Q.A_tilde(1, 1), Q.A_tilde(1, 2)},
+    {Q.A_tilde(2, 0), Q.A_tilde(2, 1), Q.A_tilde(2, 2)}
   };
 
   double traceA = 0;
@@ -93,19 +77,16 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  const double theta = Q[Shortcuts::theta];
+  const double theta = Q.theta;
 
-  const double dd[3][3][3] = {
-    {{Q[Shortcuts::grad_gamma_tilde + 0], Q[Shortcuts::grad_gamma_tilde + 1], Q[Shortcuts::grad_gamma_tilde + 2]},
-     {Q[Shortcuts::grad_gamma_tilde + 1], Q[Shortcuts::grad_gamma_tilde + 3], Q[Shortcuts::grad_gamma_tilde + 4]},
-     {Q[Shortcuts::grad_gamma_tilde + 2], Q[Shortcuts::grad_gamma_tilde + 4], Q[Shortcuts::grad_gamma_tilde + 5]}},
-    {{Q[Shortcuts::grad_gamma_tilde + 6], Q[Shortcuts::grad_gamma_tilde + 7], Q[Shortcuts::grad_gamma_tilde + 8]},
-     {Q[Shortcuts::grad_gamma_tilde + 7], Q[Shortcuts::grad_gamma_tilde + 9], Q[Shortcuts::grad_gamma_tilde + 10]},
-     {Q[Shortcuts::grad_gamma_tilde + 8], Q[Shortcuts::grad_gamma_tilde + 10], Q[Shortcuts::grad_gamma_tilde + 11]}},
-    {{Q[Shortcuts::grad_gamma_tilde + 12], Q[Shortcuts::grad_gamma_tilde + 13], Q[Shortcuts::grad_gamma_tilde + 14]},
-     {Q[Shortcuts::grad_gamma_tilde + 13], Q[Shortcuts::grad_gamma_tilde + 15], Q[Shortcuts::grad_gamma_tilde + 16]},
-     {Q[Shortcuts::grad_gamma_tilde + 14], Q[Shortcuts::grad_gamma_tilde + 16], Q[Shortcuts::grad_gamma_tilde + 17]}}
-  };
+  double dd[3][3][3];
+  for (int k = 0; k < 3; k++) {
+    for (int i = 0; i < 3; i++) {
+      for (int j = 0; j < 3; j++) {
+        dd[k][i][j] = Q.grad_gamma_tilde(k)(i, j);
+      }
+    }
+  }
 
   // Multiplies by two, because the unknowns store only half the derivative of the metric.
   double dgup[3][3][3] = {};
@@ -121,10 +102,10 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  const double phi  = std::fmax(1e-2, Q[Shortcuts::phi]);
+  const double phi  = std::fmax(1e-2, Q.phi);
   const double phi2 = phi * phi;
 
-  const double pp[3] = {Q[Shortcuts::grad_phi + 0], Q[Shortcuts::grad_phi + 1], Q[Shortcuts::grad_phi + 2]};
+  const double pp[3] = {Q.grad_phi(0), Q.grad_phi(1), Q.grad_phi(2)};
 
   double christoffelTilde[3][3][3] = {};
   for (int j = 0; j < 3; j++) {
@@ -155,7 +136,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  const double gHat[3] = {Q[Shortcuts::gamma_hat + 0], Q[Shortcuts::gamma_hat + 1], Q[Shortcuts::gamma_hat + 2]};
+  const double gHat[3] = {Q.gamma_hat(0), Q.gamma_hat(1), Q.gamma_hat(2)};
 
   double z[3] = {};
   for (int i = 0; i < 3; i++) {
@@ -200,7 +181,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   }
   rPlusTwoNablaZSrc *= phi2;
 
-  const double aa[3] = {Q[Shortcuts::grad_alpha + 0], Q[Shortcuts::grad_alpha + 1], Q[Shortcuts::grad_alpha + 2]};
+  const double aa[3] = {Q.grad_alpha(0), Q.grad_alpha(1), Q.grad_alpha(2)};
 
   double nablaijalphaSrc[3][3] = {};
   for (int j = 0; j < 3; j++) {
@@ -251,13 +232,13 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
   }
 
   const double bb[3][3] = {
-    {Q[Shortcuts::grad_beta + 0], Q[Shortcuts::grad_beta + 1], Q[Shortcuts::grad_beta + 2]},
-    {Q[Shortcuts::grad_beta + 3], Q[Shortcuts::grad_beta + 4], Q[Shortcuts::grad_beta + 5]},
-    {Q[Shortcuts::grad_beta + 6], Q[Shortcuts::grad_beta + 7], Q[Shortcuts::grad_beta + 8]}
+    {Q.grad_beta(0, 0), Q.grad_beta(0, 1), Q.grad_beta(0, 2)},
+    {Q.grad_beta(1, 0), Q.grad_beta(1, 1), Q.grad_beta(1, 2)},
+    {Q.grad_beta(2, 0), Q.grad_beta(2, 1), Q.grad_beta(2, 2)}
   };
 
   const double traceB  = bb[0][0] + bb[1][1] + bb[2][2];
-  const double beta[3] = {Q[Shortcuts::beta + 0], Q[Shortcuts::beta + 1], Q[Shortcuts::beta + 2]};
+  const double beta[3] = {Q.beta(0), Q.beta(1), Q.beta(2)};
 
   for (int k = 0; k < 3; k++) {
     for (int j = 0; j < 3; j++) {
@@ -277,7 +258,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  const double traceK = Q[Shortcuts::K];
+  const double traceK = Q.K;
 
   double dtK[3][3];
   for (int i = 0; i < 3; i++) {
@@ -360,7 +341,7 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     }
   }
 
-  const double myb[3] = {Q[Shortcuts::b + 0], Q[Shortcuts::b + 1], Q[Shortcuts::b + 2]};
+  const double myb[3] = {Q.b(0), Q.b(1), Q.b(2)};
 
   double dtbb[3];
   for (int i = 0; i < 3; i++) {
@@ -437,62 +418,25 @@ applications::exahype2::exagrype::sourceTerm(const double* const NOALIAS Q, doub
     dtP[k] += 1. / 3. * alpha * CCZ4Sk * metricDerivativeTrace[k] * phi;
   }
 
-  S[Shortcuts::gamma_tilde + 0] = dtgamma[0][0];
-  S[Shortcuts::gamma_tilde + 1] = dtgamma[0][1];
-  S[Shortcuts::gamma_tilde + 2] = dtgamma[0][2];
-  S[Shortcuts::gamma_tilde + 3] = dtgamma[1][1];
-  S[Shortcuts::gamma_tilde + 4] = dtgamma[1][2];
-  S[Shortcuts::gamma_tilde + 5] = dtgamma[2][2];
-  S[Shortcuts::A_tilde + 0]     = dtK[0][0];
-  S[Shortcuts::A_tilde + 1]     = dtK[0][1];
-  S[Shortcuts::A_tilde + 2]     = dtK[0][2];
-  S[Shortcuts::A_tilde + 3]     = dtK[1][1];
-  S[Shortcuts::A_tilde + 4]     = dtK[1][2];
-  S[Shortcuts::A_tilde + 5]     = dtK[2][2];
-  S[Shortcuts::theta]           = dtTheta;
+  S.theta = dtTheta;
+  S.alpha = dtalpha;
+  S.K     = dtTraceK;
+  S.phi   = dtchi;
   for (int i = 0; i < 3; i++) {
-    S[Shortcuts::gamma_hat + i] = dtGhat[i];
-  }
-  S[Shortcuts::alpha] = dtalpha;
-  for (int i = 0; i < 3; i++) {
-    S[Shortcuts::beta + i] = dtbeta[i];
-  }
-  for (int i = 0; i < 3; i++) {
-    S[Shortcuts::b + i] = dtbb[i];
-  }
-  for (int i = 0; i < 3; i++) {
-    S[Shortcuts::grad_alpha + i] = dtA[i];
-  }
-  S[Shortcuts::grad_beta + 0]         = dtB[0][0];
-  S[Shortcuts::grad_beta + 1]         = dtB[0][1];
-  S[Shortcuts::grad_beta + 2]         = dtB[0][2];
-  S[Shortcuts::grad_beta + 3]         = dtB[1][0];
-  S[Shortcuts::grad_beta + 4]         = dtB[1][1];
-  S[Shortcuts::grad_beta + 5]         = dtB[1][2];
-  S[Shortcuts::grad_beta + 6]         = dtB[2][0];
-  S[Shortcuts::grad_beta + 7]         = dtB[2][1];
-  S[Shortcuts::grad_beta + 8]         = dtB[2][2];
-  S[Shortcuts::grad_gamma_tilde + 0]  = dtD[0][0][0];
-  S[Shortcuts::grad_gamma_tilde + 1]  = dtD[0][0][1];
-  S[Shortcuts::grad_gamma_tilde + 2]  = dtD[0][0][2];
-  S[Shortcuts::grad_gamma_tilde + 3]  = dtD[0][1][1];
-  S[Shortcuts::grad_gamma_tilde + 4]  = dtD[0][1][2];
-  S[Shortcuts::grad_gamma_tilde + 5]  = dtD[0][2][2];
-  S[Shortcuts::grad_gamma_tilde + 6]  = dtD[1][0][0];
-  S[Shortcuts::grad_gamma_tilde + 7]  = dtD[1][0][1];
-  S[Shortcuts::grad_gamma_tilde + 8]  = dtD[1][0][2];
-  S[Shortcuts::grad_gamma_tilde + 9]  = dtD[1][1][1];
-  S[Shortcuts::grad_gamma_tilde + 10] = dtD[1][1][2];
-  S[Shortcuts::grad_gamma_tilde + 11] = dtD[1][2][2];
-  S[Shortcuts::grad_gamma_tilde + 12] = dtD[2][0][0];
-  S[Shortcuts::grad_gamma_tilde + 13] = dtD[2][0][1];
-  S[Shortcuts::grad_gamma_tilde + 14] = dtD[2][0][2];
-  S[Shortcuts::grad_gamma_tilde + 15] = dtD[2][1][1];
-  S[Shortcuts::grad_gamma_tilde + 16] = dtD[2][1][2];
-  S[Shortcuts::grad_gamma_tilde + 17] = dtD[2][2][2];
-  S[Shortcuts::K]                     = dtTraceK;
-  S[Shortcuts::phi]                   = dtchi;
-  for (int i = 0; i < 3; i++) {
-    S[Shortcuts::grad_phi + i] = dtP[i];
+    S.gamma_hat(i)  = dtGhat[i];
+    S.beta(i)       = dtbeta[i];
+    S.b(i)          = dtbb[i];
+    S.grad_alpha(i) = dtA[i];
+    S.grad_phi(i)   = dtP[i];
+    for (int j = 0; j < 3; j++) {
+      S.grad_beta(i, j) = dtB[i][j];
+    }
+    for (int j = i; j < 3; j++) {
+      S.gamma_tilde(i, j) = dtgamma[i][j];
+      S.A_tilde(i, j)     = dtK[i][j];
+      for (int k = 0; k < 3; k++) {
+        S.grad_gamma_tilde(k)(i, j) = dtD[k][i][j];
+      }
+    }
   }
 }

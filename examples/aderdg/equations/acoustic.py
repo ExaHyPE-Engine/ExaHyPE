@@ -22,12 +22,7 @@ class Acoustic(Equation):
   constexpr auto BulkModulus    = {self.K0};
   constexpr auto InverseDensity = {1 / self.rho};
 
-  F[Shortcuts::p] = BulkModulus * Q[Shortcuts::v + normal];
-  F[Shortcuts::v + 0] = 0;
-  F[Shortcuts::v + 1] = 0;
-#if DIMENSIONS==3
-  F[Shortcuts::v + 2] = 0;
-#endif
-
-  F[Shortcuts::v + normal] = InverseDensity * Q[Shortcuts::p];
+  F.p         = BulkModulus * Q.v(normal);
+  F.v         = 0.0;
+  F.v(normal) = InverseDensity * Q.p;
 """

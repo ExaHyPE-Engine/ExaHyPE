@@ -6,22 +6,12 @@
 #include "tarch/la/Vector.h"
 
 namespace applications::exahype2::exaskred::landslide {
-  struct Physics final {
-    double gravity{0.0};
-    double minLayerHeight{0.0};
-    double coulombFriction{0.0};
-    double inverseTurbulentFrictionLength{0.0};
-    double slideDensity{0.0};
-    double waterDensity{0.0};
-    double waterLevel{0.0};
-    double waterFrictionDragCoefficient{0.0};
-    double waterPressureDragCoefficient{0.0};
-  };
+  struct Physics;
 
-  template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD void sanitiseDryState(
-    const T* NOALIAS                                            QIn,
-    T* NOALIAS                                                  QOut,
+    const State&                                                QIn,
+    State&                                                      QOut,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
@@ -29,41 +19,41 @@ namespace applications::exahype2::exaskred::landslide {
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD bool isSubmergedByBathymetry(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveGravity(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getInterfaceEffectiveGravity(
-    const T* NOALIAS                                            QL,
-    const T* NOALIAS                                            QR,
+    const State&                                                QL,
+    const State&                                                QR,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     bool                                                        submerged
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getWaterFrictionDragSourceSpeed(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, typename T>
+  template <typename State, typename Flux>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
@@ -71,24 +61,24 @@ namespace applications::exahype2::exaskred::landslide {
     int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     double                                                      gravity,
-    T* NOALIAS                                                  F
+    Flux&                                                       F
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, typename T>
+  template <typename State, typename Flux>
   INLINE_METHOD GPU_CALLABLE_METHOD void flux(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
     double                                                      dt,
     int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    T* NOALIAS                                                  F
+    Flux&                                                       F
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getFluxEigenvalue(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
@@ -98,9 +88,9 @@ namespace applications::exahype2::exaskred::landslide {
     double                                                      gravity
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getFluxEigenvalue(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
@@ -109,9 +99,9 @@ namespace applications::exahype2::exaskred::landslide {
     const applications::exahype2::exaskred::landslide::Physics& physics
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveMaxEigenvalue(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
@@ -123,9 +113,9 @@ namespace applications::exahype2::exaskred::landslide {
     double                                                      sourceEigenvalueScaling
   );
 
-  template <class Shortcuts, typename T>
+  template <typename State>
   INLINE_METHOD GPU_CALLABLE_METHOD double getEffectiveMaxEigenvalue(
-    const T* NOALIAS                                            Q,
+    const State&                                                Q,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
@@ -135,10 +125,10 @@ namespace applications::exahype2::exaskred::landslide {
     double                                                      sourceEigenvalueScaling
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, typename T>
+  template <typename State, typename Difference, typename NonconservativeProduct>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const T* NOALIAS                                            Q,
-    const T* NOALIAS                                            deltaQ,
+    const State&                                                Q,
+    const Difference&                                           deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
@@ -146,26 +136,26 @@ namespace applications::exahype2::exaskred::landslide {
     int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
     double                                                      gravity,
-    T* NOALIAS                                                  BTimesDeltaQ
+    NonconservativeProduct&                                     BTimesDeltaQ
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, typename T>
+  template <typename State, typename Difference, typename NonconservativeProduct>
   INLINE_METHOD GPU_CALLABLE_METHOD void nonconservativeProduct(
-    const T* NOALIAS                                            Q,
-    const T* NOALIAS                                            deltaQ,
+    const State&                                                Q,
+    const Difference&                                           deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
     double                                                      dt,
     int                                                         normal,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    T* NOALIAS                                                  BTimesDeltaQ
+    NonconservativeProduct&                                     BTimesDeltaQ
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+  template <typename State, typename Gradient, typename Source>
   INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const T* NOALIAS                                            Q,
-    const T* NOALIAS                                            deltaQ,
+    const State&                                                Q,
+    const Gradient&                                             deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
@@ -173,20 +163,32 @@ namespace applications::exahype2::exaskred::landslide {
     const applications::exahype2::exaskred::landslide::Physics& physics,
     double                                                      gravity,
     bool                                                        submerged,
-    T* NOALIAS                                                  S
+    Source&                                                     S
   );
 
-  template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+  template <typename State, typename Gradient, typename Source>
   INLINE_METHOD GPU_CALLABLE_METHOD void diffusiveSourceTerm(
-    const T* NOALIAS                                            Q,
-    const T* NOALIAS                                            deltaQ,
+    const State&                                                Q,
+    const Gradient&                                             deltaQ,
     const tarch::la::Vector<DIMENSIONS, double>&                x,
     const tarch::la::Vector<DIMENSIONS, double>&                h,
     double                                                      t,
     double                                                      dt,
     const applications::exahype2::exaskred::landslide::Physics& physics,
-    T* NOALIAS                                                  S
+    Source&                                                     S
   );
 } // namespace applications::exahype2::exaskred::landslide
+
+struct applications::exahype2::exaskred::landslide::Physics final {
+  double gravity{0.0};
+  double minLayerHeight{0.0};
+  double coulombFriction{0.0};
+  double inverseTurbulentFrictionLength{0.0};
+  double slideDensity{0.0};
+  double waterDensity{0.0};
+  double waterLevel{0.0};
+  double waterFrictionDragCoefficient{0.0};
+  double waterPressureDragCoefficient{0.0};
+};
 
 #include "Landslide.cpph"

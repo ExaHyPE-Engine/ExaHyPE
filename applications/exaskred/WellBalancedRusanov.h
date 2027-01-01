@@ -7,18 +7,15 @@
 
 namespace applications::exahype2::exaskred::riemann {
   template <
-    class Shortcuts,
-    int BathymetryIndex,
-    int NumberOfUnknowns,
-    int NumberOfAuxiliaryVariables,
-    int Order,
-    typename T,
+    auto Bathymetry,
+    typename FaceStates,
+    typename FaceFluxes,
     typename MaxEigenvalue,
     typename InterfaceGravity
   >
   INLINE_METHOD GPU_CALLABLE_METHOD double wellBalancedRusanov(
-    const T* NOALIAS                             QL,
-    const T* NOALIAS                             QR,
+    const FaceStates&                            QL,
+    const FaceStates&                            QR,
     const tarch::la::Vector<DIMENSIONS, double>& x,
     const tarch::la::Vector<DIMENSIONS, double>& h,
     double                                       t,
@@ -26,8 +23,8 @@ namespace applications::exahype2::exaskred::riemann {
     int                                          normal,
     MaxEigenvalue&&                              maxEigenvalue,
     InterfaceGravity&&                           interfaceGravity,
-    T* NOALIAS                                   FL,
-    T* NOALIAS                                   FR
+    FaceFluxes&                                  FL,
+    FaceFluxes&                                  FR
   );
 } // namespace applications::exahype2::exaskred::riemann
 

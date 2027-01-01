@@ -25,7 +25,7 @@ class EulerIsentropicVortex(Scenario):
     def initial_conditions(self):
         return """
   const double t = 0;
-  auto* const solution = Q;
+  auto& solution = Q;
 """ + self.analytical_solution()
 
     def analytical_solution(self):
@@ -55,8 +55,8 @@ class EulerIsentropicVortex(Scenario):
   const auto densityChange  = std::pow(1. + temperatureChange, 1. / (Gamma - 1.)) - 1.;
   const auto pressureChange = std::pow(1. + temperatureChange, Gamma / (Gamma - 1.)) - 1.;
 
-  solution[Shortcuts::rho] = BackgroundDensity + densityChange;
-  solution[Shortcuts::v+0] = solution[Shortcuts::rho] * u;
-  solution[Shortcuts::v+1] = solution[Shortcuts::rho] * v;
-  solution[Shortcuts::E]   = (BackgroundPressure + pressureChange) / (Gamma - 1) + 0.5 * solution[Shortcuts::rho] * (u*u + v*v);
+  solution.rho  = BackgroundDensity + densityChange;
+  solution.v(0) = solution.rho * u;
+  solution.v(1) = solution.rho * v;
+  solution.E    = (BackgroundPressure + pressureChange) / (Gamma - 1) + 0.5 * solution.rho * (u*u + v*v);
 """

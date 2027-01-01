@@ -12,8 +12,10 @@ class Tracers:
 
     def __init__(self, name, particle_attributes):
         self._name = name
+        self._attributes = {}
         if isinstance(particle_attributes, dict):
-            self._number_of_data = sum(particle_attributes["unknowns"].values())
+            self._attributes = dict(particle_attributes["unknowns"])
+            self._number_of_data = sum(self._attributes.values())
         elif isinstance(particle_attributes, int) and not isinstance(
             particle_attributes, bool
         ):
@@ -45,6 +47,11 @@ class Tracers:
     @property
     def number_of_data(self):
         return self._number_of_data
+
+    @property
+    def attributes(self):
+        """Returns the number of entries of every named particle attribute."""
+        return self._attributes
 
     @property
     def solver(self):

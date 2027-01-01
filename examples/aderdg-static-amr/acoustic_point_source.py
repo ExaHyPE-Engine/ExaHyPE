@@ -68,19 +68,15 @@ refinement_criterion = """
 """
 
 point_source = """
-  forceVector[Shortcuts::p] = std::exp(-(t - PEAK_TIME) * (t - PEAK_TIME) / (2.0 * PULSE_WIDTH * PULSE_WIDTH));
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    forceVector[Shortcuts::u + axis] = 0.0;
-  }
+  forceVector.p = std::exp(-(t - PEAK_TIME) * (t - PEAK_TIME) / (2.0 * PULSE_WIDTH * PULSE_WIDTH));
+  forceVector.u = 0.0;
 """
 
 # Takes the pressure from Pierce, https://doi.org/10.1007/978-3-030-11214-1 (p. 187, Eq. 4.3.8), with the mass source dm_S/dt = s / c^2, and the velocity from rho du/dt = -grad p (p. 16, Eq. 1.5.3b).
 analytical_solution = """
   constexpr double Spreading = 4.0 * std::numbers::pi * WAVE_SPEED * WAVE_SPEED;
 
-  for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-    solution[unknown] = 0.0;
-  }
+  solution = {};
   // Adds the nearest image of the source behind every boundary, because a wall reflects the waves and a periodic
   // boundary lets them in at the other end, which is exact until a wave has crossed the whole domain.
   peano4::dForEach(3, [&](const tarch::la::Vector<DIMENSIONS, int>& image) {
@@ -100,36 +96,26 @@ analytical_solution = """
     const double ds    = -(tau - PEAK_TIME) / (PULSE_WIDTH * PULSE_WIDTH) * s;
     const double scale = 1.0 / (Spreading * r);
 
-    solution[Shortcuts::p] += scale * ds;
-    for (int axis = 0; axis < DIMENSIONS; axis++) {
-      solution[Shortcuts::u + axis] += scale / RHO * (ds / WAVE_SPEED + s / r) * distance(axis) / r;
-    }
+    solution.p += scale * ds;
+    solution.u += scale / RHO * (ds / WAVE_SPEED + s / r) * distance / r;
   });
 """
 
 flux = """
   constexpr double K0 = RHO * WAVE_SPEED * WAVE_SPEED;
 
-  F[Shortcuts::p] = K0 * Q[Shortcuts::u + normal];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    F[Shortcuts::u + axis] = 0.0;
-  }
-  F[Shortcuts::u + normal] = (1.0 / RHO) * Q[Shortcuts::p];
+  F.p         = K0 * Q.u(normal);
+  F.u         = 0.0;
+  F.u(normal) = (1.0 / RHO) * Q.p;
 """
 
 solver.set_pde_terms(
     initial_condition="""
-  Q[Shortcuts::p] = 0.0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Q[Shortcuts::u + axis] = 0.0;
-  }
+  Q = {};
 """,
     boundary_conditions="""
-  Qoutside[Shortcuts::p] = Qinside[Shortcuts::p];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Qoutside[Shortcuts::u + axis] = Qinside[Shortcuts::u + axis];
-  }
-  Qoutside[Shortcuts::u + normal] = -Qinside[Shortcuts::u + normal];
+  Qoutside           = Qinside;
+  Qoutside.u(normal) = -Qinside.u(normal);
 """,
     refinement_criterion=refinement_criterion,
     max_eigenvalue="return WAVE_SPEED;",

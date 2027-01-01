@@ -27,7 +27,7 @@ class AcousticPlanarWaves(Scenario):
     def initial_conditions(self):
         return """
   const double t = 0;
-  auto* const solution = Q;
+  auto& solution = Q;
 """ + self.analytical_solution()
 
     def analytical_solution(self):
@@ -41,12 +41,8 @@ class AcousticPlanarWaves(Scenario):
   const double angularFrequency = 2*std::sqrt(DIMENSIONS)*std::numbers::pi;
   const double velocity = std::cos(angularFrequency*t - std::numbers::pi*sumOfCoordinates);
 
-  solution[Shortcuts::v+0] = velocity;
-  solution[Shortcuts::v+1] = velocity;
-#if DIMENSIONS==3
-  solution[Shortcuts::v+2] = velocity;
-#endif
+  solution.v = velocity;
 
   // Takes the ratio of pressure to velocity from the eigenvector of the plane wave operator.
-  solution[Shortcuts::p] = std::sqrt(DIMENSIONS*{self._K0 * self._rho})*velocity;
+  solution.p = std::sqrt(DIMENSIONS*{self._K0 * self._rho})*velocity;
 """

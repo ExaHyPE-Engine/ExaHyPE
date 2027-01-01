@@ -37,11 +37,11 @@ class TPV6(DynamicRuptureScenario):
 
     def initial_conditions(self):
         return """
-        constexpr double EdgeTolerance = 1e-8;
-        const bool isOnFarSideOfFault = x[0] >= 20.0 - EdgeTolerance;
-        Q[Shortcuts::rho] = isOnFarSideOfFault ? 2.225 : 2.67;
-        Q[Shortcuts::cp]  = isOnFarSideOfFault ? 3.75 : 6.0;
-        Q[Shortcuts::cs]  = isOnFarSideOfFault ? 2.165 : 3.464;
+      constexpr double EdgeTolerance      = 1e-8;
+      const bool       isOnFarSideOfFault = x[0] >= 20.0 - EdgeTolerance;
+      Q.rho = isOnFarSideOfFault ? 2.225 : 2.67;
+      Q.cp  = isOnFarSideOfFault ? 3.75 : 6.0;
+      Q.cs  = isOnFarSideOfFault ? 2.165 : 3.464;
 """
 
     dynamic_rupture_parameters = {
@@ -55,9 +55,11 @@ class TPV6(DynamicRuptureScenario):
     """,
         "n_yz": """
       constexpr double EdgeTolerance = 1e-8;
-      if ((6.0 - EdgeTolerance <= x[1]) and (x[1] <= 9.0 + EdgeTolerance) and (18.5 - EdgeTolerance <= x[2])
-          and (x[2] <= 21.5 + EdgeTolerance)) {
-         return 11.6;
+      if (
+        6.0 - EdgeTolerance <= x[1] and x[1] <= 9.0 + EdgeTolerance and 18.5 - EdgeTolerance <= x[2]
+        and x[2] <= 21.5 + EdgeTolerance
+      ) {
+        return 11.6;
       }
       return 0.0;""",
         "cohesion": "return 0;",

@@ -35,12 +35,12 @@ class LOH1(PointSourceScenario):
     def initial_conditions(self):
         return """
       if (x[1] <= (1.0 + 1.0e-6) and cellCentre[1] < 1.0) {
-        Q[Shortcuts::rho] = 2.6;
-        Q[Shortcuts::cp]  = 4.0;
-        Q[Shortcuts::cs]  = 2.0;
+        Q.rho = 2.6;
+        Q.cp  = 4.0;
+        Q.cs  = 2.0;
       } else if (x[1] >= (1.0 - 1.0e-6) and cellCentre[1] > 1.0) {
-        Q[Shortcuts::rho] = 2.7;
-        Q[Shortcuts::cp]  = 6.0;
-        Q[Shortcuts::cs]  = 3.464;
+        Q.rho = 2.7;
+        Q.cp  = 6.0;
+        Q.cs  = 3.464;
       }
 """

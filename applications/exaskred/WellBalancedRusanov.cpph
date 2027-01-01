@@ -1,20 +1,13 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-template <
-  class Shortcuts,
-  int BathymetryIndex,
-  int NumberOfUnknowns,
-  int NumberOfAuxiliaryVariables,
-  int Order,
-  typename T,
-  typename MaxEigenvalue,
-  typename InterfaceGravity
->
+#include "tarch/Assertions.h"
+
+template <auto Bathymetry, typename FaceStates, typename FaceFluxes, typename MaxEigenvalue, typename InterfaceGravity>
 INLINE_METHOD GPU_CALLABLE_METHOD double
 applications::exahype2::exaskred::riemann::wellBalancedRusanov(
-  const T* const NOALIAS                       QL,
-  const T* const NOALIAS                       QR,
+  const FaceStates&                            QL,
+  const FaceStates&                            QR,
   const tarch::la::Vector<DIMENSIONS, double>& x,
   const tarch::la::Vector<DIMENSIONS, double>& h,
   const double                                 t,
@@ -22,60 +15,54 @@ applications::exahype2::exaskred::riemann::wellBalancedRusanov(
   const int                                    normal,
   MaxEigenvalue&&                              maxEigenvalue,
   InterfaceGravity&&                           interfaceGravity,
-  T* const NOALIAS                             FL,
-  T* const NOALIAS                             FR
+  FaceFluxes&                                  FL,
+  FaceFluxes&                                  FR
 ) {
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  constexpr int NodesPerFace = []() constexpr {
-    int result = 1;
-    for (int axis = 1; axis < DIMENSIONS; axis++) {
-      result *= Order + 1;
-    }
-    return result;
-  }();
+  constexpr int NodesPerFace = std::extent_v<FaceStates>;
+  static_assert(
+    std::extent_v<FaceFluxes> == NodesPerFace,
+    "Expected one flux per state of the face for the well-balanced Rusanov solver"
+  );
+  using Value = decltype(QL[0].h);
+  ASSERTION(normal >= 0 and normal < DIMENSIONS, normal);
 
   double maxEigenvalueOfFace = 0.0;
   for (int node = 0; node < NodesPerFace; node++) {
     maxEigenvalueOfFace =
-      std::max(maxEigenvalueOfFace, static_cast<double>(maxEigenvalue(QL + node * NumberOfData, x, h, t, dt, normal)));
+      std::max(maxEigenvalueOfFace, static_cast<double>(maxEigenvalue(QL[node], x, h, t, dt, normal)));
     maxEigenvalueOfFace =
-      std::max(maxEigenvalueOfFace, static_cast<double>(maxEigenvalue(QR + node * NumberOfData, x, h, t, dt, normal)));
+      std::max(maxEigenvalueOfFace, static_cast<double>(maxEigenvalue(QR[node], x, h, t, dt, normal)));
   }
-  const auto dissipation = static_cast<T>(maxEigenvalueOfFace);
+  const auto dissipation = static_cast<Value>(maxEigenvalueOfFace);
 
   for (int node = 0; node < NodesPerFace; node++) {
-    const auto* const leftState  = QL + node * NumberOfData;
-    const auto* const rightState = QR + node * NumberOfData;
-    auto* const       leftFlux   = FL + node * NumberOfUnknowns;
-    auto* const       rightFlux  = FR + node * NumberOfUnknowns;
+    const auto& leftState  = QL[node];
+    const auto& rightState = QR[node];
+    auto&       leftFlux   = FL[node];
+    auto&       rightFlux  = FR[node];
 
     // Applies the dissipation to the jump of the free surface, because the jump of the water height would disturb a
     // lake at rest over uneven terrain.
-    leftFlux[Shortcuts::h] = static_cast<T>(0.5)
-      * (leftFlux[Shortcuts::h] + rightFlux[Shortcuts::h]
-         + dissipation
-           * (leftState[Shortcuts::h] + leftState[BathymetryIndex] - rightState[Shortcuts::h] - rightState[BathymetryIndex]));
+    leftFlux.h = static_cast<Value>(0.5)
+      * (leftFlux.h + rightFlux.h
+         + dissipation * (leftState.h + leftState.*Bathymetry - rightState.h - rightState.*Bathymetry));
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      leftFlux[Shortcuts::hu + axis] = static_cast<T>(0.5)
-        * (leftFlux[Shortcuts::hu + axis] + rightFlux[Shortcuts::hu + axis]
-           + dissipation * (leftState[Shortcuts::hu + axis] - rightState[Shortcuts::hu + axis]));
+      leftFlux.hu(axis) = static_cast<Value>(0.5)
+        * (leftFlux.hu(axis) + rightFlux.hu(axis) + dissipation * (leftState.hu(axis) - rightState.hu(axis)));
     }
 
-    rightFlux[Shortcuts::h] = leftFlux[Shortcuts::h];
-    for (int axis = 0; axis < DIMENSIONS; axis++) {
-      rightFlux[Shortcuts::hu + axis] = leftFlux[Shortcuts::hu + axis];
-    }
-    if constexpr (BathymetryIndex < NumberOfUnknowns) {
-      leftFlux[BathymetryIndex]  = T{};
-      rightFlux[BathymetryIndex] = T{};
+    rightFlux.h  = leftFlux.h;
+    rightFlux.hu = leftFlux.hu;
+    if constexpr (requires { leftFlux.*Bathymetry = Value{}; }) {
+      leftFlux.*Bathymetry  = Value{};
+      rightFlux.*Bathymetry = Value{};
     }
 
-    const auto gravity = static_cast<T>(interfaceGravity(leftState, rightState));
-    const auto hydrostaticJump =
-      rightState[BathymetryIndex] + rightState[Shortcuts::h] - leftState[BathymetryIndex] - leftState[Shortcuts::h];
-    const auto averageHeight = static_cast<T>(0.5) * (leftState[Shortcuts::h] + rightState[Shortcuts::h]);
-    leftFlux[Shortcuts::hu + normal] += static_cast<T>(0.5) * gravity * averageHeight * hydrostaticJump;
-    rightFlux[Shortcuts::hu + normal] -= static_cast<T>(0.5) * gravity * averageHeight * hydrostaticJump;
+    const auto gravity         = static_cast<Value>(interfaceGravity(leftState, rightState));
+    const auto hydrostaticJump = rightState.*Bathymetry + rightState.h - leftState.*Bathymetry - leftState.h;
+    const auto averageHeight   = static_cast<Value>(0.5) * (leftState.h + rightState.h);
+    leftFlux.hu(normal) += static_cast<Value>(0.5) * gravity * averageHeight * hydrostaticJump;
+    rightFlux.hu(normal) -= static_cast<Value>(0.5) * gravity * averageHeight * hydrostaticJump;
   }
   return maxEigenvalueOfFace;
 }

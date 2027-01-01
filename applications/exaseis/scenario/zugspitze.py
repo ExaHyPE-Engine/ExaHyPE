@@ -44,9 +44,9 @@ class Zugspitze(PointSourceScenario):
 
     def initial_conditions(self):
         return """
-        Q[Shortcuts::rho] = 2.67;
-        Q[Shortcuts::cp]  = 6.0;
-        Q[Shortcuts::cs]  = 3.464;
+        Q.rho = 2.67;
+        Q.cp  = 6.0;
+        Q.cs  = 3.464;
 """
 
     def generate_required_files(self):

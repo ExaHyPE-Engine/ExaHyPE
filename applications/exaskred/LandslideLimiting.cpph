@@ -1,25 +1,25 @@
 // This file is part of the ExaHyPE2 project. For conditions of distribution and
 // use, please see the copyright notice at www.peano-framework.org
 
-template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+#include "tarch/Assertions.h"
+
+template <auto Height, auto Momentum, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
-  const T* const NOALIAS                                      Q,
+  const State&                                                Q,
   const applications::exahype2::exaskred::landslide::Physics& physics
 ) {
-  for (int entry = 0; entry < NumberOfUnknowns + NumberOfAuxiliaryVariables; entry++) {
-    if (not std::isfinite(static_cast<double>(Q[entry]))) {
-      return false;
-    }
+  if (not allOf(Q, [](const auto value) { return std::isfinite(static_cast<double>(value)); })) {
+    return false;
   }
 
-  const double height = static_cast<double>(Q[Shortcuts::h]);
+  const double height = static_cast<double>(Q.*Height);
   if (height < 0.0) {
     return false;
   }
 
-  const double momentumSquared =
-    static_cast<double>(Q[Shortcuts::hu] * Q[Shortcuts::hu] + Q[Shortcuts::hu + 1] * Q[Shortcuts::hu + 1]);
+  const auto&  momentum        = Q.*Momentum;
+  const double momentumSquared = static_cast<double>(momentum(0) * momentum(0) + momentum(1) * momentum(1));
 
   const double minLayerHeight = std::max(physics.minLayerHeight, 0.0);
   if (height <= minLayerHeight) {
@@ -35,39 +35,33 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState(
   return true;
 }
 
-template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+template <auto Height, auto Momentum, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
-  const T* const NOALIAS                                      Q,
-  const int                                                   numberOfStates,
+  const std::span<const State>                                Q,
   const tarch::la::Vector<DIMENSIONS, double>&                cellSize,
   const applications::exahype2::exaskred::landslide::Physics& physics,
   const double                                                maxFrictionToWaveSpeedRatio
 ) {
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  for (int state = 0; state < numberOfStates; state++) {
-    const T* const stateQ = Q + state * NumberOfData;
-    if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState<
-          Shortcuts,
-          NumberOfUnknowns,
-          NumberOfAuxiliaryVariables
-        >(stateQ, physics)) {
+  for (const State& state : Q) {
+    if (not applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerState<Height, Momentum>(
+          state,
+          physics
+        )) {
       return false;
     }
 
     const double minLayerHeight = std::max(physics.minLayerHeight, 0.0);
-    const double height         = static_cast<double>(stateQ[Shortcuts::h]);
+    const double height         = static_cast<double>(state.*Height);
     if (
       height <= minLayerHeight or physics.inverseTurbulentFrictionLength <= 0.0 or maxFrictionToWaveSpeedRatio <= 0.0
     ) {
       continue;
     }
 
-    const double momentum = std::sqrt(
-      static_cast<double>(
-        stateQ[Shortcuts::hu] * stateQ[Shortcuts::hu] + stateQ[Shortcuts::hu + 1] * stateQ[Shortcuts::hu + 1]
-      )
-    );
+    const auto&  stateMomentum = state.*Momentum;
+    const double momentum =
+      std::sqrt(static_cast<double>(stateMomentum(0) * stateMomentum(0) + stateMomentum(1) * stateMomentum(1)));
     if (momentum <= 0.0) {
       continue;
     }
@@ -94,24 +88,23 @@ applications::exahype2::exaskred::landslide::isAdmissibleGranularLayerCell(
   return true;
 }
 
-template <class Shortcuts, int NumberOfUnknowns, int NumberOfAuxiliaryVariables, typename T>
+template <auto Height, typename State>
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCurvature2D(
-  const T* const NOALIAS                                      Q,
+  const std::span<const State>                                Q,
   const int                                                   nodesPerAxis,
   const applications::exahype2::exaskred::landslide::Physics& physics,
   const double                                                maxHeightCurvatureRatio
 ) {
+  ASSERTION(static_cast<int>(Q.size()) == nodesPerAxis * nodesPerAxis, static_cast<int>(Q.size()), nodesPerAxis);
   if (maxHeightCurvatureRatio <= 0.0 or nodesPerAxis < 3) {
     return true;
   }
 
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-
   double minHeight = std::numeric_limits<double>::max();
   double maxHeight = std::numeric_limits<double>::lowest();
-  for (int node = 0; node < nodesPerAxis * nodesPerAxis; node++) {
-    const double height = static_cast<double>(Q[node * NumberOfData + Shortcuts::h]);
+  for (const State& state : Q) {
+    const double height = static_cast<double>(state.*Height);
     if (not std::isfinite(height)) {
       return false;
     }
@@ -125,7 +118,7 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
   }
 
   const auto heightAt = [Q, nodesPerAxis](const int nodeX, const int nodeY) {
-    return static_cast<double>(Q[(nodeY * nodesPerAxis + nodeX) * NumberOfData + Shortcuts::h]);
+    return static_cast<double>(Q[nodeY * nodesPerAxis + nodeX].*Height);
   };
 
   double maxCurvature = 0.0;
@@ -150,15 +143,12 @@ applications::exahype2::exaskred::landslide::hasAdmissibleGranularLayerHeightCur
   return maxCurvature <= maxHeightCurvatureRatio * localHeightScale;
 }
 
-template <class Shortcuts, typename ObservableT, typename T>
+template <typename State, typename Observables>
 INLINE_METHOD GPU_CALLABLE_METHOD void
-applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(
-  ObservableT* const NOALIAS observables,
-  const T* const NOALIAS     Q
-) {
-  observables[0] = static_cast<ObservableT>(Q[Shortcuts::h]);
-  observables[1] = static_cast<ObservableT>(Q[Shortcuts::hu]);
-  observables[2] = static_cast<ObservableT>(Q[Shortcuts::hu + 1]);
+applications::exahype2::exaskred::landslide::mapGranularLayerDMPObservables(Observables& observables, const State& Q) {
+  observables(0) = Q.h;
+  observables(1) = Q.hu(0);
+  observables(2) = Q.hu(1);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double

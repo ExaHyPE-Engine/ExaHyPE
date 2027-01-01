@@ -8,98 +8,97 @@ namespace {
   // Floors the density, because a high-order candidate can reach vacuum at a shock before the limiter rejects it.
   constexpr double DensityFloor = 1.0e-12;
 
-  INLINE_METHOD GPU_CALLABLE_METHOD constexpr double momentumSquared(const double* const Q) {
-    using Shortcuts = tutorials::exahype2::limiting::ADERDGSolver::Shortcuts;
-    double result   = 0.0;
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr double momentumSquared(
+    const tutorials::exahype2::limiting::ADERDGSolver::Unknowns& Q
+  ) {
+    double result = 0.0;
     for (int axis = 0; axis < DIMENSIONS; axis++) {
-      result += Q[Shortcuts::j + axis] * Q[Shortcuts::j + axis];
+      result += Q.j(axis) * Q.j(axis);
     }
     return result;
   }
 
-  INLINE_METHOD GPU_CALLABLE_METHOD constexpr double flooredInverseDensity(const double* const Q) {
-    using Shortcuts = tutorials::exahype2::limiting::ADERDGSolver::Shortcuts;
+  INLINE_METHOD GPU_CALLABLE_METHOD constexpr double flooredInverseDensity(
+    const tutorials::exahype2::limiting::ADERDGSolver::Unknowns& Q
+  ) {
     // Copies the floor into a local, because the maximum function takes references and a device function reads a
     // namespace constant only by value.
     constexpr double Floor = DensityFloor;
-    return 1.0 / std::max(Q[Shortcuts::rho], Floor);
+    return 1.0 / std::max(Q.rho, Floor);
   }
 } // namespace
 
 INLINE_METHOD void
 tutorials::exahype2::limiting::ADERDGSolver::initialCondition(
-  double* const NOALIAS                        Q,
-  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const RuntimeParameters&                     parameters
+  State&                   Q,
+  const Coordinates&       cellCentre,
+  const Coordinates&       cellSize,
+  const RuntimeParameters& parameters
 ) {
   const bool   inLowPressureCorner = cellCentre[0] < -ShockPosition and cellCentre[1] < -ShockPosition;
   const double pressure            = inLowPressureCorner ? 0.1 : 1.0;
 
-  Q[Shortcuts::rho]   = inLowPressureCorner ? 0.125 : 1.0;
-  Q[Shortcuts::j + 0] = 0.0;
-  Q[Shortcuts::j + 1] = 0.0;
-  Q[Shortcuts::E]     = pressure / (Gamma - 1.0);
+  Q.rho = inLowPressureCorner ? 0.125 : 1.0;
+  Q.j   = 0.0;
+  Q.E   = pressure / (Gamma - 1.0);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tutorials::exahype2::limiting::ADERDGSolver::boundaryConditions(
-  const double* const NOALIAS                  Qinside,
-  double* const NOALIAS                        Qoutside,
-  const tarch::la::Vector<DIMENSIONS, double>& faceCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const double                                 timeStamp,
-  const int                                    normal,
-  const RuntimeParameters&                     parameters
+  const State&             Qinside,
+  State&                   Qoutside,
+  const Coordinates&       faceCentre,
+  const Coordinates&       cellSize,
+  const double             timeStamp,
+  const int                normal,
+  const RuntimeParameters& parameters
 ) {
   const bool   inLowPressureCorner = faceCentre[0] < -ShockPosition and faceCentre[1] < -ShockPosition;
   const double pressure            = inLowPressureCorner ? 0.1 : 1.0;
 
-  Qoutside[Shortcuts::rho]   = inLowPressureCorner ? 0.125 : 1.0;
-  Qoutside[Shortcuts::j + 0] = 0.0;
-  Qoutside[Shortcuts::j + 1] = 0.0;
-  Qoutside[Shortcuts::E]     = pressure / (Gamma - 1.0);
+  Qoutside.rho = inLowPressureCorner ? 0.125 : 1.0;
+  Qoutside.j   = 0.0;
+  Qoutside.E   = pressure / (Gamma - 1.0);
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tutorials::exahype2::limiting::ADERDGSolver::flux(
-  const double* const NOALIAS                  Q,
-  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const double                                 timeStamp,
-  const double                                 timeStepSize,
-  const int                                    normal,
-  double* const NOALIAS                        F,
-  const RuntimeParameters&                     parameters
+  const State&             Q,
+  const Coordinates&       cellCentre,
+  const Coordinates&       cellSize,
+  const double             timeStamp,
+  const double             timeStepSize,
+  const int                normal,
+  Flux&                    F,
+  const RuntimeParameters& parameters
 ) {
   const double inverseDensity = flooredInverseDensity(Q);
-  const double pressure       = (Gamma - 1.0) * (Q[Shortcuts::E] - 0.5 * inverseDensity * momentumSquared(Q));
-  const double normalMomentum = Q[Shortcuts::j + normal];
+  const double pressure       = (Gamma - 1.0) * (Q.E - 0.5 * inverseDensity * momentumSquared(Q));
+  const double normalMomentum = Q.j(normal);
 
-  F[Shortcuts::rho]   = normalMomentum;
-  F[Shortcuts::j + 0] = normalMomentum * Q[Shortcuts::j + 0] * inverseDensity;
-  F[Shortcuts::j + 1] = normalMomentum * Q[Shortcuts::j + 1] * inverseDensity;
-  F[Shortcuts::E]     = normalMomentum * inverseDensity * (Q[Shortcuts::E] + pressure);
+  F.rho = normalMomentum;
+  F.j   = normalMomentum * Q.j * inverseDensity;
+  F.E   = normalMomentum * inverseDensity * (Q.E + pressure);
 
-  F[Shortcuts::j + normal] += pressure;
+  F.j(normal) += pressure;
 }
 
 INLINE_METHOD GPU_CALLABLE_METHOD double
 tutorials::exahype2::limiting::ADERDGSolver::maxEigenvalue(
-  const double* const NOALIAS                  Q,
-  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const double                                 timeStamp,
-  const double                                 timeStepSize,
-  const int                                    normal,
-  const RuntimeParameters&                     parameters
+  const State&             Q,
+  const Coordinates&       cellCentre,
+  const Coordinates&       cellSize,
+  const double             timeStamp,
+  const double             timeStepSize,
+  const int                normal,
+  const RuntimeParameters& parameters
 ) {
   const double inverseDensity = flooredInverseDensity(Q);
-  const double pressure       = (Gamma - 1.0) * (Q[Shortcuts::E] - 0.5 * inverseDensity * momentumSquared(Q));
+  const double pressure       = (Gamma - 1.0) * (Q.E - 0.5 * inverseDensity * momentumSquared(Q));
   // Takes the absolute value under the root, because the solver computes the time step size before the limiter checks
   // the cell and a candidate with negative pressure needs a finite eigenvalue.
   const double soundSpeed     = std::sqrt(std::abs(Gamma * pressure * inverseDensity));
-  const double normalVelocity = Q[Shortcuts::j + normal] * inverseDensity;
+  const double normalVelocity = Q.j(normal) * inverseDensity;
 
   return std::abs(normalVelocity) + soundSpeed;
 }

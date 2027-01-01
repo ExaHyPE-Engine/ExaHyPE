@@ -55,48 +55,34 @@ refinement_criterion = """
 """
 
 point_source = """
-  forceVector[Shortcuts::p] = 0.0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    forceVector[Shortcuts::u + axis] = 0.0;
-  }
-
   constexpr double PeakTime   = 0.1;
   constexpr double PulseWidth = 0.03;
-  forceVector[Shortcuts::p] = std::exp(-(t - PeakTime) * (t - PeakTime) / (2.0 * PulseWidth * PulseWidth));
+  forceVector   = {};
+  forceVector.p = std::exp(-(t - PeakTime) * (t - PeakTime) / (2.0 * PulseWidth * PulseWidth));
 """
 
 flux = """
   constexpr double K0 = RHO * WAVE_SPEED * WAVE_SPEED;
 
-  F[Shortcuts::p] = K0 * Q[Shortcuts::u + normal];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    F[Shortcuts::u + axis] = 0.0;
-  }
-  F[Shortcuts::u + normal] = (1.0 / RHO) * Q[Shortcuts::p];
+  F.p         = K0 * Q.u(normal);
+  F.u         = 0.0;
+  F.u(normal) = (1.0 / RHO) * Q.p;
 """
 
 solver.set_pde_terms(
     initial_condition="""
-  Q[Shortcuts::p] = 0.0;
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Q[Shortcuts::u + axis] = 0.0;
-  }
+  Q = {};
 """,
     boundary_conditions="""
-  Qoutside[Shortcuts::p] = Qinside[Shortcuts::p];
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    Qoutside[Shortcuts::u + axis] = Qinside[Shortcuts::u + axis];
-  }
-  Qoutside[Shortcuts::u + normal] = -Qinside[Shortcuts::u + normal];
+  Qoutside           = Qinside;
+  Qoutside.u(normal) = -Qinside.u(normal);
 """,
     refinement_criterion=refinement_criterion,
     max_eigenvalue="return WAVE_SPEED;",
     flux=flux,
     point_source=point_source,
     point_source_locations="""
-  for (int axis = 0; axis < DIMENSIONS; axis++) {
-    location[0][axis] = -0.7;
-  }
+  location[0] = -0.7;
 """,
 )
 

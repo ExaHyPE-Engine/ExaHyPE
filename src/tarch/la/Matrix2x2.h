@@ -4,7 +4,7 @@
 
 TARGET_DECLARE
 template <typename Scalar>
-class alignas(8) tarch::la::Matrix<2, 2, Scalar> final {
+class tarch::la::Matrix<2, 2, Scalar> final {
 public:
   Matrix() = default;
   INLINE_METHOD GPU_CALLABLE_METHOD constexpr Matrix(const Scalar& initialValue);

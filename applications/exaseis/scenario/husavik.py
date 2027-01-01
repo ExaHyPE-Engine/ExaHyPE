@@ -146,7 +146,7 @@ class Husavik(DynamicRuptureScenario):
     faultNormal,
     14.7,
     [](const tarch::la::Vector<DIMENSIONS, double> x) {
-      static const tarch::reader::NetCDFFieldSampler<2> netcdfSampler(
+      static const tarch::reader::NetCDFFieldSampler<2> faultSampler(
         {
           {"perturbation", "husavik-fault.nc"}
         },
@@ -154,103 +154,80 @@ class Husavik(DynamicRuptureScenario):
         {-56.406, -1.106}
       );
       // Moves the plane x = 14.7 onto the fault surface of the file.
-      return netcdfSampler.samplePiecewiseConstant(
-        "perturbation",
-        {x[2], x[1]}
-      );
+      return faultSampler.samplePiecewiseConstant("perturbation", {x[2], x[1]});
     }
   );
 
   _curvi->applyPerturbation(
     1,
     [](const tarch::la::Vector<DIMENSIONS, double> x) {
-      static const tarch::reader::NetCDFFieldSampler<2> netcdfSampler(
+      static const tarch::reader::NetCDFFieldSampler<2> topographySampler(
         {
           {"perturbation", "husavik-topography.nc"}
         },
         {DomainSize[0], DomainSize[2]},
         {DomainOffset[0], DomainOffset[2]}
       );
-      return netcdfSampler.samplePiecewiseConstant(
-        "perturbation",
-        {x[0], x[2]}
-      );
+      return topographySampler.samplePiecewiseConstant("perturbation", {x[0], x[2]});
     }
   );
 """
 
     def initial_conditions(self):
         return """
-        // Reads the material from a NetCDF file down to a depth of about 14.875 km and interpolates it linearly between
-        // tabulated values below that depth.
-        static const tarch::reader::NetCDFFieldSampler<3> materialSampler(
-          {
-            {"rho", "husavik-material.nc", "rho", {"x", "y", "z"}},
-            {"cp",  "husavik-material.nc", "cp",  {"x", "y", "z"}},
-            {"cs",  "husavik-material.nc", "cs",  {"x", "y", "z"}}
-          },
-          {
-            (746984.1-563984.1),
-            (7472491-7234491),
-            (14875+1625.)
-          },
-          {
-            563984.1,
-            7234491,
-            -1625.
-          }
-        );
+      // Reads the material from a NetCDF file down to a depth of about 14.875 km and interpolates it linearly between
+      // tabulated values below that depth.
+      static const tarch::reader::NetCDFFieldSampler<3> materialSampler(
+        {
+          {"rho", "husavik-material.nc", "rho", {"x", "y", "z"}},
+          {"cp", "husavik-material.nc", "cp", {"x", "y", "z"}},
+          {"cs", "husavik-material.nc", "cs", {"x", "y", "z"}}
+        },
+        {(746984.1 - 563984.1), (7472491 - 7234491), (14875 + 1625.)},
+        {563984.1, 7234491, -1625.}
+      );
 
-        // Rotates the position into the map coordinates of the file.
-        const double xx = 634870.90025815+(500*x[0]-866.02540378*x[2]);
-        const double y  = 7327057.0394108+(866.02540378*x[0]+500*x[2]);
-        const double z  = 1000.*x[1];
+      // Rotates the position into the map coordinates of the file.
+      const double easting  = 634870.90025815 + (500 * x[0] - 866.02540378 * x[2]);
+      const double northing = 7327057.0394108 + (866.02540378 * x[0] + 500 * x[2]);
+      const double depth    = 1000. * x[1];
 
-        Q[Shortcuts::rho] = materialSampler.samplePiecewiseConstant(
-          "rho", {xx, y, z}
-        );
-        Q[Shortcuts::cp] = materialSampler.samplePiecewiseConstant(
-          "cp", {xx, y, z}
-        );
-        Q[Shortcuts::cs] = materialSampler.samplePiecewiseConstant(
-          "cs", {xx, y, z}
-        );
+      Q.rho = materialSampler.samplePiecewiseConstant("rho", {easting, northing, depth});
+      Q.cp  = materialSampler.samplePiecewiseConstant("cp", {easting, northing, depth});
+      Q.cs  = materialSampler.samplePiecewiseConstant("cs", {easting, northing, depth});
+      if (Q.rho > 0.0) {
+        // Skips the interpolation, because the file covers every point with a positive density.
+        return;
+      }
 
-        if (Q[Shortcuts::rho] > 0.0) {
-          // Skips the interpolation, because the file covers every point with a positive density.
-          return;
-        }
+      constexpr int           NumberOfLayers                     = 11;
+      static constexpr double LayerDepths[NumberOfLayers]        = {-3.0, 0.5, 2.5, 5.0, 7.0, 11., 20., 28., 32., 60., 200.};
+      static constexpr double Densities[NumberOfLayers]          = {2.5, 2.5, 2.7, 2.8, 2.85, 2.95, 2.95, 3.1, 3.15, 3.26, 3.33};
+      static constexpr double PressureWaveSpeeds[NumberOfLayers] = {3.8, 3.8, 5.2, 6.5, 6.8, 7.0, 7.09, 7.25, 7.4, 7.7, 8.0};
+      static constexpr double ShearWaveSpeeds[NumberOfLayers]    = {
+        2.159073875530895,
+        2.159073875530895,
+        2.95453198650129,
+        3.6931887112822785,
+        3.8636406792357922,
+        3.9772659035820834,
+        4.028416015411062,
+        4.119309368986427,
+        4.204532701513361,
+        4.374984662549803,
+        4.45
+      };
+      ASSERTION(x[1] <= LayerDepths[NumberOfLayers - 1], x[1]);
 
-        static constexpr double Depth[11] = {
-          -3.0, 0.5, 2.5, 5.0, 7.0, 11.,
-          20., 28., 32., 60., 200.
-        };
-        static constexpr double Density[11] = {
-          2.5, 2.5, 2.7, 2.8, 2.85, 2.95,
-          2.95, 3.1, 3.15, 3.26, 3.33
-        };
-        static constexpr double PressureWaveSpeed[11] = {
-          3.8, 3.8, 5.2, 6.5, 6.8, 7.0,
-          7.09, 7.25, 7.4, 7.7, 8.0
-        };
-        static constexpr double ShearWaveSpeed[11] = {
-          2.159073875530895,  2.159073875530895,
-          2.95453198650129,   3.6931887112822785,
-          3.8636406792357922, 3.9772659035820834,
-          4.028416015411062,  4.119309368986427,
-          4.204532701513361,  4.374984662549803,
-          4.45
-        };
+      int layer = 1;
+      while (x[1] > LayerDepths[layer]) {
+        layer++;
+      }
 
-        int i = 1;
-        while (x[1] > Depth[i]) {
-          i++;
-        }
-
-        const double weight = (x[1] - Depth[i - 1]) / (Depth[i] - Depth[i - 1]);
-        Q[Shortcuts::rho] = Density[i - 1] + weight * (Density[i] - Density[i - 1]);
-        Q[Shortcuts::cp]  = PressureWaveSpeed[i - 1] + weight * (PressureWaveSpeed[i] - PressureWaveSpeed[i - 1]);
-        Q[Shortcuts::cs]  = ShearWaveSpeed[i - 1] + weight * (ShearWaveSpeed[i] - ShearWaveSpeed[i - 1]);
+      const double weight = (x[1] - LayerDepths[layer - 1]) / (LayerDepths[layer] - LayerDepths[layer - 1]);
+      Q.rho = Densities[layer - 1] + weight * (Densities[layer] - Densities[layer - 1]);
+      Q.cp  = PressureWaveSpeeds[layer - 1] + weight * (PressureWaveSpeeds[layer] - PressureWaveSpeeds[layer - 1]);
+      Q.cs  = ShearWaveSpeeds[layer - 1] + weight * (ShearWaveSpeeds[layer] - ShearWaveSpeeds[layer - 1]);
 """
 
     def generate_required_files(self):
@@ -270,83 +247,91 @@ class Husavik(DynamicRuptureScenario):
     # TODO: Translate the data from the YAML files to here, and ascertain what directions any of it is in.
     dynamic_rupture_parameters = {
         "initialStresses": """
-    constexpr double StaticFriction  = 0.55;
-    constexpr double DynamicFriction = 0.1;
-    constexpr double Cohesion        = 0.0;
-    // Sets the direction of the maximum horizontal stress to the strike of the fault plus 30 degrees.
-    constexpr double MaxStressDirection = 140.0 * std::numbers::pi / 180.0;
-    // Induces transpression for a stress ratio below 0.5 and transtension otherwise.
-    constexpr double StressRatio = 0.5;
-    // Sets the relative prestress ratio R, which relates to the seismic ratio S by S = 1/R - 1.
-    constexpr double RelativePrestress = 0.55;
+  // Follows equation A4 of Aochi and Madariaga (2003) in the frame of SeisSol, with x pointing east, y north and z up,
+  // the vertical stress as the intermediate principal stress and negative compressive stresses.
+  constexpr double StaticFriction          = 0.55;
+  constexpr double DynamicFriction         = 0.1;
+  constexpr double Cohesion                = 0.;
+  constexpr double RelativePrestress       = 0.55;
+  // Induces transpression for an intermediate stress ratio below 0.5 and transtension otherwise.
+  constexpr double IntermediateStressRatio = 0.5;
+  // Sets the direction of the maximum horizontal stress to the strike of the fault plus 30 degrees.
+  constexpr double MaxHorizontalStressAzimuth = 140.;
 
-    const double z               = -1000.0 * x[1];
-    const double confiningStress = 2670.0 * 0.4 * 9.8 * std::fmin(-1500.0, z);
+  const double height                   = -1000. * x[1];
+  const double effectiveVerticalStress  = 2670.0 * 0.4 * 9.8 * std::min(-1500.0, height);
+  const double effectiveConfiningStress = std::fabs(effectiveVerticalStress);
 
-    // Follows equation A4 of Aochi and Madariaga (2003) for the most favourable direction.
-    constexpr double Alpha         = (2.0 * StressRatio - 1.0) / 3.0;
-    const double     faultAngle    = std::numbers::pi / 4.0 - 0.5 * std::atan(StaticFriction);
-    const double     sineOfAngle   = std::sin(2.0 * faultAngle);
-    const double     shiftedCosine = Alpha + std::cos(2.0 * faultAngle);
-    // Assumes that the vertical stress equals the effective confining stress, because the scaling below restores the
-    // vertical stress if this is wrong.
-    const double effectiveConfiningStress = std::fabs(confiningStress);
-    const double stressRadius =
-      (DynamicFriction * effectiveConfiningStress
-       + RelativePrestress * (Cohesion + (StaticFriction - DynamicFriction) * effectiveConfiningStress))
-      / (sineOfAngle + DynamicFriction * shiftedCosine
-         + RelativePrestress * (StaticFriction - DynamicFriction) * shiftedCosine);
-    const double meanStress          = effectiveConfiningStress - Alpha * stressRadius;
-    const double maxHorizontalStress = meanStress + stressRadius;
-    const double minHorizontalStress = meanStress - stressRadius;
-    const double verticalStress      = meanStress - stressRadius + 2.0 * stressRadius * StressRatio;
+  const double optimalFaultAngle  = std::numbers::pi / 4.0 - 0.5 * std::atan(StaticFriction);
+  const double sineOfTwiceAngle   = std::sin(2.0 * optimalFaultAngle);
+  const double cosineOfTwiceAngle = std::cos(2.0 * optimalFaultAngle);
+  const double shapeFactor        = (2.0 * IntermediateStressRatio - 1.0) / 3.0;
+  const double stressDifference =
+    (DynamicFriction * effectiveConfiningStress
+     + RelativePrestress * (Cohesion + (StaticFriction - DynamicFriction) * effectiveConfiningStress))
+    / (sineOfTwiceAngle + DynamicFriction * (shapeFactor + cosineOfTwiceAngle)
+       + RelativePrestress * (StaticFriction - DynamicFriction) * (shapeFactor + cosineOfTwiceAngle));
+  const double meanStress          = effectiveConfiningStress - shapeFactor * stressDifference;
+  const double maxHorizontalStress = meanStress + stressDifference;
+  const double minHorizontalStress = meanStress - stressDifference;
+  const double verticalStress = meanStress - stressDifference + 2.0 * stressDifference * IntermediateStressRatio;
 
-    double taper = 0.001;
-    if (z >= -9000.0) {
-      taper = 1.0;
-    } else if (z >= -11000.0) {
-      const double depthFraction = 1.0 - (z + 11000.0) / 2000.0;
-      taper = 1.0 - (3.0 * depthFraction * depthFraction - 2.0 * depthFraction * depthFraction * depthFraction);
-    }
+  const double azimuth       = MaxHorizontalStressAzimuth * std::numbers::pi / 180.0;
+  const double azimuthCosine = std::cos(azimuth);
+  const double azimuthSine   = std::sin(azimuth);
+  const double andersonianXX =
+    -(azimuthCosine * azimuthCosine * minHorizontalStress + azimuthSine * azimuthSine * maxHorizontalStress)
+    * effectiveConfiningStress / verticalStress;
+  const double andersonianXY = -azimuthCosine * azimuthSine * (maxHorizontalStress - minHorizontalStress)
+                             * effectiveConfiningStress / verticalStress;
+  const double andersonianYY =
+    -(azimuthSine * azimuthSine * minHorizontalStress + azimuthCosine * azimuthCosine * maxHorizontalStress)
+    * effectiveConfiningStress / verticalStress;
+  const double andersonianZZ = -effectiveConfiningStress;
 
-    // Negates the stresses, because a compressive stress is negative in the convention of SeisSol.
-    const double cosine   = std::cos(MaxStressDirection);
-    const double sine     = std::sin(MaxStressDirection);
-    const double stressXX = -(cosine * cosine * minHorizontalStress + sine * sine * maxHorizontalStress)
-                          * effectiveConfiningStress / verticalStress;
-    const double stressYY = -(sine * sine * minHorizontalStress + cosine * cosine * maxHorizontalStress)
-                          * effectiveConfiningStress / verticalStress;
-    const double stressXY = -cosine * sine * (maxHorizontalStress - minHorizontalStress)
-                          * effectiveConfiningStress / verticalStress;
+  // Tapers the Andersonian stress to the confining stress between the heights TaperStart and TaperStop.
+  constexpr double TaperStart = -9000.;
+  constexpr double TaperStop  = -11000.;
+  constexpr double TaperWidth = (TaperStart - TaperStop);
+  double           taper      = 0.001;
+  if (height >= TaperStart) {
+    taper = 1.0;
+  } else if (height >= TaperStop) {
+    const double position = 1.0 - (height - TaperStop) / TaperWidth;
+    taper                 = 1.0 - (3.0 * position * position - 2.0 * position * position * position);
+  }
 
-    const double taperedXX = taper * stressXX + (1.0 - taper) * confiningStress;
-    const double taperedYY = taper * stressYY + (1.0 - taper) * confiningStress;
-    const double taperedXY = taper * stressXY;
+  const double stressXX = taper * andersonianXX + (1.0 - taper) * effectiveVerticalStress;
+  const double stressYY = taper * andersonianYY + (1.0 - taper) * effectiveVerticalStress;
+  const double stressZZ = taper * andersonianZZ + (1.0 - taper) * effectiveVerticalStress;
+  const double stressXY = taper * andersonianXY;
 
-    sxx = 0.000001 * (0.25 * taperedXX + 0.8660254 * taperedXY + 0.75 * taperedYY);
-    syy = 0.000001 * (taper * -effectiveConfiningStress + (1.0 - taper) * confiningStress);
-    szz = 0.000001 * (0.75 * taperedXX - 0.8660254 * taperedXY + 0.25 * taperedYY);
-    sxy = 0;
-    sxz = 0.000001 * (-0.4330127 * taperedXX - 0.5 * taperedXY + 0.4330127 * taperedYY);
-    syz = 0;
+  // Rotates the stress into the grid frame and converts it from Pa to MPa.
+  sxx = 0.000001 * (0.25 * stressXX + 0.8660254 * stressXY + 0.75 * stressYY);
+  sxy = 0;
+  sxz = 0.000001 * (-0.4330127 * stressXX - 0.5 * stressXY + 0.4330127 * stressYY);
+  syy = 0.000001 * (stressZZ);
+  syz = 0;
+  szz = 0.000001 * (0.75 * stressXX - 0.8660254 * stressXY + 0.25 * stressYY);
     """,
         "n_yz": "return 0;",
         "cohesion": """
   constexpr double CohesionDepth = 10.0;
-  return 0.4 + 2.0 * std::fmax(CohesionDepth - x[1], 0.0) / CohesionDepth;
+  return 0.4 + 2.0 * std::max(CohesionDepth - x[1], 0.0) / CohesionDepth;
 """,
         "forced_rupture_time": """
-  constexpr double CriticalRadius = 3000.0;
-  constexpr double RuptureSpeed   = 0.7 * 3800.0;
-  const double     xx             = 634870.90025815 + (500 * x[0] - 866.02540378 * x[2]);
-  const double     y              = 7327057.0394108 + (866.02540378 * x[0] + 500 * x[2]);
-  const double     z              = -1000.0 * x[1];
-  const double     radius         = std::sqrt(
-    std::pow(xx - 639613.9, 2.0) + std::pow(y - 7340258.5, 2.0) + std::pow(z + 5000.0, 2.0)
+  const double     easting          = 634870.90025815 + (500 * x[0] - 866.02540378 * x[2]);
+  const double     northing         = 7327057.0394108 + (866.02540378 * x[0] + 500 * x[2]);
+  const double     height           = -1000. * x[1];
+  const double     distance         = std::sqrt(
+    std::pow(easting - 639613.9, 2.0) + std::pow(northing - 7340258.5, 2.0) + std::pow(height + 5000.0, 2.0)
   );
-  if (radius <= CriticalRadius) {
-    return radius / RuptureSpeed
-         + 0.081 * CriticalRadius / RuptureSpeed * (1.0 / (1.0 - std::pow(radius / CriticalRadius, 2.0)) - 1.0);
+  constexpr double CriticalDistance = 3000.0;
+  constexpr double ShearWaveSpeed   = 3800.0;
+  if (distance <= CriticalDistance) {
+    return distance / (0.7 * ShearWaveSpeed)
+         + (0.081 * CriticalDistance / (0.7 * ShearWaveSpeed))
+             * (1.0 / (1.0 - std::pow(distance / CriticalDistance, 2.0)) - 1.0);
   }
   return 1000000000.0;
 """,

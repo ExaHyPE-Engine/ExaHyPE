@@ -39,27 +39,26 @@ def flux(gamma):
     return f"""
   constexpr double Gamma = {gamma};
   constexpr double DensityFloor = 1.0e-12;
-  const double density = Q[Shortcuts::rho];
-  const double energy = Q[Shortcuts::rhoE];
+  const double density = Q.rho;
+  const double energy = Q.rhoE;
   // Bounds the density because the predictor can reach a vacuum at a shock before the limiter rejects the cell.
   const double inverseDensity = 1.0 / std::max(density, DensityFloor);
-  const double momentumSquared =
-    tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(Q + Shortcuts::j));
+  const double momentumSquared = tarch::la::norm2Squared(Q.j);
   const double pressure =
     (Gamma - 1.0) * (energy - 0.5 * inverseDensity * momentumSquared);
-  const double normalMomentum = Q[Shortcuts::j + normal];
+  const double normalMomentum = Q.j(normal);
 
   // Rounds each component on its own, because a fused multiply-add would break the symmetry of mirrored faces.
-  F[Shortcuts::rho] = normalMomentum;
+  F.rho = normalMomentum;
   for (int axis = 0; axis < DIMENSIONS; ++axis) {{
-    F[Shortcuts::j + axis] = tarch::la::productRoundedOnce(
-      normalMomentum * Q[Shortcuts::j + axis], inverseDensity
+    F.j(axis) = tarch::la::productRoundedOnce(
+      normalMomentum * Q.j(axis), inverseDensity
     );
   }}
-  F[Shortcuts::rhoE] = tarch::la::productRoundedOnce(
+  F.rhoE = tarch::la::productRoundedOnce(
     normalMomentum * (energy + pressure), inverseDensity
   );
-  F[Shortcuts::j + normal] += pressure;
+  F.j(normal) += pressure;
 """
 
 
@@ -67,18 +66,17 @@ def max_eigenvalue(gamma):
     return f"""
   constexpr double Gamma = {gamma};
   constexpr double DensityFloor = 1.0e-12;
-  const double density = Q[Shortcuts::rho];
-  const double energy = Q[Shortcuts::rhoE];
+  const double density = Q.rho;
+  const double energy = Q.rhoE;
   // Keeps the wave speed finite, because the predictor can reach a vacuum or a negative pressure before
   // the limiter rejects the cell.
   const double inverseDensity = 1.0 / std::max(density, DensityFloor);
-  const double momentumSquared =
-    tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(Q + Shortcuts::j));
+  const double momentumSquared = tarch::la::norm2Squared(Q.j);
   const double pressure =
     (Gamma - 1.0) * (energy - 0.5 * inverseDensity * momentumSquared);
   const double soundSpeed =
     std::sqrt(std::abs(Gamma * pressure * inverseDensity));
-  const double normalVelocity = Q[Shortcuts::j + normal] * inverseDensity;
+  const double normalVelocity = Q.j(normal) * inverseDensity;
   return std::abs(normalVelocity) + soundSpeed;
 """
 
@@ -91,23 +89,18 @@ def physical_admissibility(gamma, additional_state_condition=None):
       return false;
     }}"""
     return f"""
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   constexpr double Gamma = {gamma};
-  const auto* values = Q;
-  for (int state = 0; state < numberOfStates; ++state, values += NumberOfData) {{
-    for (int unknown = 0; unknown < NumberOfData; ++unknown) {{
-      if (not std::isfinite(values[unknown])) {{
-        return false;
-      }}
+  for (const auto& state : Q) {{
+    if (not allOf(state, [](const auto value) {{ return std::isfinite(value); }})) {{
+      return false;
     }}
-    const double density = values[Shortcuts::rho];
-    const double energy = values[Shortcuts::rhoE];
+    const double density = state.rho;
+    const double energy = state.rhoE;
     // Rejects a near vacuum because rounding could otherwise limit only one of two mirrored cells.
     if (density <= 1.0e-12 or energy <= 1.0e-12) {{
       return false;
     }}
-    const double momentumSquared =
-      tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(values + Shortcuts::j));
+    const double momentumSquared = tarch::la::norm2Squared(state.j);
     const double pressure =
       (Gamma - 1.0) * (energy - 0.5 * momentumSquared / density);
     if (not std::isfinite(pressure) or pressure <= 1.0e-12) {{
@@ -124,29 +117,24 @@ def physical_admissibility_with_contact_sensor(
     heavy_density,
 ):
     return f"""
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
   constexpr double Gamma = {gamma};
   constexpr double LightDensity = {light_density};
   constexpr double HeavyDensity = {heavy_density};
   constexpr double ContactDensity = 0.5 * (LightDensity + HeavyDensity);
   double minDensity = std::numeric_limits<double>::infinity();
   double maxDensity = -std::numeric_limits<double>::infinity();
-  const auto* values = Q;
-  for (int state = 0; state < numberOfStates; ++state, values += NumberOfData) {{
-    for (int unknown = 0; unknown < NumberOfData; ++unknown) {{
-      if (not std::isfinite(values[unknown])) {{
-        return false;
-      }}
+  for (const auto& state : Q) {{
+    if (not allOf(state, [](const auto value) {{ return std::isfinite(value); }})) {{
+      return false;
     }}
-    const double density = values[Shortcuts::rho];
-    const double energy = values[Shortcuts::rhoE];
+    const double density = state.rho;
+    const double energy = state.rhoE;
     if (density <= 1.0e-12 or energy <= 1.0e-12) {{
       return false;
     }}
     minDensity = std::min(minDensity, density);
     maxDensity = std::max(maxDensity, density);
-    const double momentumSquared =
-      tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, double>(values + Shortcuts::j));
+    const double momentumSquared = tarch::la::norm2Squared(state.j);
     const double pressure =
       (Gamma - 1.0) * (energy - 0.5 * momentumSquared / density);
     if (not std::isfinite(pressure) or pressure <= 1.0e-12) {{
@@ -166,19 +154,18 @@ def dmp_observables(gamma):
     return f"""
   constexpr double Gamma = {gamma};
   constexpr {{{{COMPUTE_PRECISION}}}} DensityFloor = 1.0e-12;
-  const {{{{COMPUTE_PRECISION}}}} density = Q[Shortcuts::rho];
+  const {{{{COMPUTE_PRECISION}}}} density = Q.rho;
   // Bounds the density because this code also runs for cells that the limiter rejects afterwards.
   const {{{{COMPUTE_PRECISION}}}} inverseDensity =
     1.0 / std::max(density, DensityFloor);
-  const {{{{COMPUTE_PRECISION}}}} momentumSquared =
-    tarch::la::norm2Squared(tarch::la::Vector<DIMENSIONS, {{{{COMPUTE_PRECISION}}}}>(Q + Shortcuts::j));
-  observables[0] = density;
+  const {{{{COMPUTE_PRECISION}}}} momentumSquared = tarch::la::norm2Squared(Q.j);
+  observables(0) = density;
   for (int axis = 0; axis < DIMENSIONS; ++axis) {{
-    observables[1 + axis] = Q[Shortcuts::j + axis] * inverseDensity;
+    observables(1 + axis) = Q.j(axis) * inverseDensity;
   }}
-  observables[1 + DIMENSIONS] =
+  observables(1 + DIMENSIONS) =
     (Gamma - 1.0)
-    * (Q[Shortcuts::rhoE] - 0.5 * inverseDensity * momentumSquared);
+    * (Q.rhoE - 0.5 * inverseDensity * momentumSquared);
 """
 
 

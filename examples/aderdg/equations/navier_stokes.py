@@ -116,24 +116,24 @@ class NavierStokes(Equation):
 """
             + """
   const auto maxAdvectiveEigenvalue = [&](
-    const auto* const NOALIAS Q,
+    const auto& Q,
     const int normal
   ){
-    const auto* const j = &Q[Shortcuts::j];
-    const auto E = Q[Shortcuts::E];
-    const auto rho = Q[Shortcuts::rho];"""
+    const auto& j = Q.j;
+    const auto E = Q.E;
+    const auto rho = Q.rho;"""
             + (
                 """
-    const auto height = Q[Shortcuts::height];"""
+    const auto height = Q.height;"""
                 if self._use_gravity
                 else ""
             )
             + """
     const auto Z = """
-            + ("Q[Shortcuts::Z];" if self._use_advection else "0;")
+            + ("Q.Z;" if self._use_advection else "0;")
             + self.evaluate_pressure()
             + """
-    const auto normalVelocity = Q[Shortcuts::j+normal]/rho;
+    const auto normalVelocity = Q.j(normal)/rho;
     const auto c = std::sqrt(AdiabaticIndex * (pressure/rho));
     const double lambda = std::fmax(
       std::abs(normalVelocity-c), std::abs(normalVelocity+c)
@@ -142,15 +142,15 @@ class NavierStokes(Equation):
   };
 
   const auto maxDiffusiveEigenvalue = [&](
-    const auto* const NOALIAS Q,
+    const auto& Q,
     [[maybe_unused]] const int normal
   ){
     double maxDiffusivity = MolecularDiffusionCoefficient;
     maxDiffusivity = std::fmax(
-      maxDiffusivity, (4./3.) * (ReferenceViscosity/Q[Shortcuts::rho])
+      maxDiffusivity, (4./3.) * (ReferenceViscosity/Q.rho)
     );
     return std::fmax(
-      maxDiffusivity, (AdiabaticIndex * ReferenceViscosity) / (PrandtlNumber * Q[Shortcuts::rho])
+      maxDiffusivity, (AdiabaticIndex * ReferenceViscosity) / (PrandtlNumber * Q.rho)
     );
   };
 """
@@ -170,21 +170,21 @@ class NavierStokes(Equation):
 
     def flux(self):
         flux_init = (
-            """  const auto rho = Q[Shortcuts::rho];
-  const auto* const j = &Q[Shortcuts::j];
-  const auto E = Q[Shortcuts::E];
+            """  const auto rho = Q.rho;
+  const auto& j = Q.j;
+  const auto E = Q.E;
   const auto Z = """
-            + ("Q[Shortcuts::Z]" if self._use_advection else "0")
+            + ("Q.Z" if self._use_advection else "0")
             + """;"""
             + (
                 """
-  const auto height = Q[Shortcuts::height];"""
+  const auto height = Q.height;"""
                 if self._use_gravity
                 else ""
             )
             + """
   const auto backgroundPressure = """
-            + ("Q[Shortcuts::backgroundstate+1]" if self._use_background_state else "0")
+            + ("Q.backgroundstate(1)" if self._use_background_state else "0")
             + """;
 """
             + (
@@ -209,15 +209,13 @@ class NavierStokes(Equation):
         )
 
         flux_euler = """
-  F[Shortcuts::rho] = j[normal];
-  F[Shortcuts::j+0] = inverseDensity * j[normal] * j[0];
-  F[Shortcuts::j+1] = inverseDensity * j[normal] * j[1];
-#if DIMENSIONS==3
-  F[Shortcuts::j+2] = inverseDensity * j[normal] * j[2];
-#endif
-  F[Shortcuts::E] = inverseDensity * j[normal] * (E+pressure);
+  F.rho = j[normal];
+  for (int axis = 0; axis < DIMENSIONS; axis++) {
+    F.j(axis) = inverseDensity * j[normal] * j[axis];
+  }
+  F.E = inverseDensity * j[normal] * (E+pressure);
 
-  F[Shortcuts::j+normal] += (pressure-backgroundPressure);
+  F.j(normal) += (pressure-backgroundPressure);
 """
         flux_viscous = (
             f"""
@@ -227,23 +225,23 @@ class NavierStokes(Equation):
             + """
   constexpr auto ThermalConductivity = 1./PrandtlNumber * Viscosity * AdiabaticIndex * IsochoricHeatCapacity;
 
-  const auto uu   = inverseDensity * Q[Shortcuts::j];
-  const auto uux  = inverseDensity * (deltaQ[0][Shortcuts::j+0] - uu * deltaQ[0][Shortcuts::rho]);
-  const auto uuy  = inverseDensity * (deltaQ[1][Shortcuts::j+0] - uu * deltaQ[1][Shortcuts::rho]);
+  const auto uu   = inverseDensity * Q.j(0);
+  const auto uux  = inverseDensity * (deltaQ[0].j(0) - uu * deltaQ[0].rho);
+  const auto uuy  = inverseDensity * (deltaQ[1].j(0) - uu * deltaQ[1].rho);
 
-  const auto vv   = inverseDensity * Q[Shortcuts::j+1];
-  const auto vvx  = inverseDensity * (deltaQ[0][Shortcuts::j+1] - vv * deltaQ[0][Shortcuts::rho]);
-  const auto vvy  = inverseDensity * (deltaQ[1][Shortcuts::j+1] - vv * deltaQ[1][Shortcuts::rho]);
+  const auto vv   = inverseDensity * Q.j(1);
+  const auto vvx  = inverseDensity * (deltaQ[0].j(1) - vv * deltaQ[0].rho);
+  const auto vvy  = inverseDensity * (deltaQ[1].j(1) - vv * deltaQ[1].rho);
 
 #if DIMENSIONS == 2
   const auto divV23 = 2./3. * (uux + vvy);
 #else
-  const auto ww   = inverseDensity * Q[Shortcuts::j+2];
-  const auto uuz  = inverseDensity * (deltaQ[2][Shortcuts::j+0] - uu * deltaQ[2][Shortcuts::rho]);
-  const auto vvz  = inverseDensity * (deltaQ[2][Shortcuts::j+1] - vv * deltaQ[2][Shortcuts::rho]);
-  const auto wwx  = inverseDensity * (deltaQ[0][Shortcuts::j+2] - ww * deltaQ[0][Shortcuts::rho]);
-  const auto wwy  = inverseDensity * (deltaQ[1][Shortcuts::j+2] - ww * deltaQ[1][Shortcuts::rho]);
-  const auto wwz  = inverseDensity * (deltaQ[2][Shortcuts::j+2] - ww * deltaQ[2][Shortcuts::rho]);
+  const auto ww   = inverseDensity * Q.j(2);
+  const auto uuz  = inverseDensity * (deltaQ[2].j(0) - uu * deltaQ[2].rho);
+  const auto vvz  = inverseDensity * (deltaQ[2].j(1) - vv * deltaQ[2].rho);
+  const auto wwx  = inverseDensity * (deltaQ[0].j(2) - ww * deltaQ[0].rho);
+  const auto wwy  = inverseDensity * (deltaQ[1].j(2) - ww * deltaQ[1].rho);
+  const auto wwz  = inverseDensity * (deltaQ[2].j(2) - ww * deltaQ[2].rho);
   const auto divV23 = 2./3. * (uux + vvy + wwz);
 #endif
 
@@ -272,12 +270,12 @@ class NavierStokes(Equation):
       ASSERTION(false, normal);
   }
 
-  F[Shortcuts::j+0] -= Fj[0];
-  F[Shortcuts::j+1] -= Fj[1];
-  F[Shortcuts::E] -= Fj[0]*uu + Fj[1]*vv;
+  F.j(0) -= Fj[0];
+  F.j(1) -= Fj[1];
+  F.E -= Fj[0]*uu + Fj[1]*vv;
 #if DIMENSIONS == 3
-  F[Shortcuts::j+2] -= Fj[2];
-  F[Shortcuts::E] -= Fj[2] *ww;
+  F.j(2) -= Fj[2];
+  F.E -= Fj[2] *ww;
 #endif
 """
         )
@@ -288,25 +286,25 @@ class NavierStokes(Equation):
   const auto inverseDensityCubed = inverseDensitySquared * inverseDensity;
 
 #if DIMENSIONS == 2
-  const auto dTdW1 = -1 * Q[Shortcuts::E] * inverseDensitySquared +
-          inverseDensityCubed * (Q[Shortcuts::j]*Q[Shortcuts::j] + Q[Shortcuts::j+1] * Q[Shortcuts::j+1]);
+  const auto dTdW1 = -1 * Q.E * inverseDensitySquared +
+          inverseDensityCubed * (Q.j(0)*Q.j(0) + Q.j(1) * Q.j(1));
 #else
-  const auto dTdW1 = -1 * Q[Shortcuts::E] * inverseDensitySquared +
-          inverseDensityCubed * (Q[Shortcuts::j]*Q[Shortcuts::j] + Q[Shortcuts::j+1] * Q[Shortcuts::j+1] + Q[Shortcuts::j+2] * Q[Shortcuts::j+2]);
+  const auto dTdW1 = -1 * Q.E * inverseDensitySquared +
+          inverseDensityCubed * (Q.j(0)*Q.j(0) + Q.j(1) * Q.j(1) + Q.j(2) * Q.j(2));
 #endif
-  const auto dTdW2 = -1 * Q[Shortcuts::j] * inverseDensitySquared;
-  const auto dTdW3 = -1 * Q[Shortcuts::j+1] * inverseDensitySquared;
+  const auto dTdW2 = -1 * Q.j(0) * inverseDensitySquared;
+  const auto dTdW3 = -1 * Q.j(1) * inverseDensitySquared;
 #if DIMENSIONS == 3
-  const auto dTdW4 = -1 * Q[Shortcuts::j+2] * inverseDensitySquared;
+  const auto dTdW4 = -1 * Q.j(2) * inverseDensitySquared;
 #endif
 
-  auto T = InverseHeatCapacity * (dTdW1 * deltaQ[normal][Shortcuts::rho] +
-            dTdW2 * deltaQ[normal][Shortcuts::j+0] +
-            dTdW3 * deltaQ[normal][Shortcuts::j+1] +
+  auto T = InverseHeatCapacity * (dTdW1 * deltaQ[normal].rho +
+            dTdW2 * deltaQ[normal].j(0) +
+            dTdW3 * deltaQ[normal].j(1) +
 #if DIMENSIONS == 3
-            dTdW4 * deltaQ[normal][Shortcuts::j+2] +
+            dTdW4 * deltaQ[normal].j(2) +
 #endif
-            inverseDensity * deltaQ[normal][Shortcuts::E]);
+            inverseDensity * deltaQ[normal].E);
             """
             + (
                 """
@@ -318,22 +316,22 @@ class NavierStokes(Equation):
                 else ""
             )
             + """
-  F[Shortcuts::E] -= ThermalConductivity * T;
+  F.E -= ThermalConductivity * T;
 """
         )
 
         flux_advection = f"""
-  F[Shortcuts::Z] = j[normal] * Z * inverseDensity;
+  F.Z = j[normal] * Z * inverseDensity;
 
   const auto factor = InverseHeatCapacity * HeatRelease * inverseDensitySquared;
   T = -factor *
-          (Q[Shortcuts::rho] * deltaQ[normal][Shortcuts::Z] -
-            Q[Shortcuts::Z] * deltaQ[normal][Shortcuts::rho]);
-  F[Shortcuts::E] -= ThermalConductivity * T;
+          (Q.rho * deltaQ[normal].Z -
+            Q.Z * deltaQ[normal].rho);
+  F.E -= ThermalConductivity * T;
 
   constexpr auto MolecularDiffusionCoefficient = {self._molecular_diffusion_coeff};
-  F[Shortcuts::rho] -= MolecularDiffusionCoefficient * deltaQ[normal][Shortcuts::rho];
-  F[Shortcuts::Z] -= MolecularDiffusionCoefficient * deltaQ[normal][Shortcuts::Z];
+  F.rho -= MolecularDiffusionCoefficient * deltaQ[normal].rho;
+  F.Z -= MolecularDiffusionCoefficient * deltaQ[normal].Z;
 """
 
         return (
@@ -349,13 +347,13 @@ class NavierStokes(Equation):
             return None
         return (
             """
-  std::fill_n(S, NumberOfUnknowns, 0);
+  S = {};
 
-  auto rhoPerturbation = Q[Shortcuts::rho];
+  auto rhoPerturbation = Q.rho;
 """
             + (
                 """
-  const auto backgroundRho = Q[Shortcuts::backgroundstate+0];
+  const auto backgroundRho = Q.backgroundstate(0);
   rhoPerturbation -= backgroundRho;
 """
                 if self._use_background_state
@@ -365,7 +363,7 @@ class NavierStokes(Equation):
                 """
   constexpr auto Gravity = 9.81;
   // Applies gravity in the y direction in 2D and in the z direction in 3D.
-  S[Shortcuts::j+DIMENSIONS-1] = -1 * rhoPerturbation * Gravity;
+  S.j(DIMENSIONS - 1) = -1 * rhoPerturbation * Gravity;
 """
                 if self._use_gravity
                 else ""
@@ -375,10 +373,11 @@ class NavierStokes(Equation):
     def riemann_solver(self):
         return (
             """
-  constexpr int ValuesPerNode = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-  using FaceValue = std::remove_cvref_t<decltype(QL[0])>;
-  FaceValue QavL[ValuesPerNode] __attribute__((aligned(16))) = {0};
-  FaceValue QavR[ValuesPerNode] __attribute__((aligned(16))) = {0};
+  using FaceState = std::remove_cvref_t<decltype(QL[0])>;
+  using FaceFlux  = std::remove_cvref_t<decltype(FL[0])>;
+  using FaceValue = std::remove_cvref_t<decltype(QL[0].rho)>;
+  FaceState QavL{};
+  FaceState QavR{};
 
 #if DIMENSIONS==3
   constexpr int NodesPerFace = (DGOrder+1)*(DGOrder+1);
@@ -389,19 +388,24 @@ class NavierStokes(Equation):
   // Adds the weighted node values in fixed point, because a mirrored face adds them in another order and has to return
   // the same bits.
   const auto faceWeights = Quadrature<FaceValue>::getQuadratureWeightsOnFace();
+  constexpr int          ValuesPerNode = sizeof(FaceState) / sizeof(FaceValue);
+  const FaceValue* const leftValues    = reinterpret_cast<const FaceValue*>(&QL[0]);
+  const FaceValue* const rightValues   = reinterpret_cast<const FaceValue*>(&QR[0]);
+  FaceValue* const       leftAverage   = reinterpret_cast<FaceValue*>(&QavL);
+  FaceValue* const       rightAverage  = reinterpret_cast<FaceValue*>(&QavR);
   for (int value = 0; value < ValuesPerNode; value++) {
     double weightedLeft[NodesPerFace];
     double weightedRight[NodesPerFace];
     for (int node = 0; node < NodesPerFace; node++) {
       weightedLeft[node]  = tarch::la::productRoundedOnce(
-        static_cast<double>(faceWeights[node]), static_cast<double>(QL[node * ValuesPerNode + value])
+        static_cast<double>(faceWeights[node]), static_cast<double>(leftValues[node * ValuesPerNode + value])
       );
       weightedRight[node] = tarch::la::productRoundedOnce(
-        static_cast<double>(faceWeights[node]), static_cast<double>(QR[node * ValuesPerNode + value])
+        static_cast<double>(faceWeights[node]), static_cast<double>(rightValues[node * ValuesPerNode + value])
       );
     }
-    QavL[value] = static_cast<FaceValue>(tarch::la::sumInFixedPoint(weightedLeft, NodesPerFace));
-    QavR[value] = static_cast<FaceValue>(tarch::la::sumInFixedPoint(weightedRight, NodesPerFace));
+    leftAverage[value]  = static_cast<FaceValue>(tarch::la::sumInFixedPoint(weightedLeft, NodesPerFace));
+    rightAverage[value] = static_cast<FaceValue>(tarch::la::sumInFixedPoint(weightedRight, NodesPerFace));
   }
 
   """
@@ -409,21 +413,22 @@ class NavierStokes(Equation):
             + """
 
   auto maxWaveSpeed = std::fmax(
-    maxAdvectiveEigenvalue(&QavL[0], normal),
-    maxAdvectiveEigenvalue(&QavR[0], normal)
+    maxAdvectiveEigenvalue(QavL, normal),
+    maxAdvectiveEigenvalue(QavR, normal)
   );
 
   const auto factor = 2 * (2 * DGOrder + 1) / (h[normal] * std::sqrt(0.5 * std::numbers::pi));
   maxWaveSpeed += factor*std::fmax(
-    maxDiffusiveEigenvalue(&QavL[0], normal), maxDiffusiveEigenvalue(&QavR[0], normal)
+    maxDiffusiveEigenvalue(QavL, normal), maxDiffusiveEigenvalue(QavR, normal)
   );
 
   for (int node = 0; node < NodesPerFace; node++) {
-    for (int unknown = 0; unknown < NumberOfUnknowns; unknown++) {
-      FL[node * NumberOfUnknowns + unknown] = 0.5 * (FL[node * NumberOfUnknowns + unknown] + FR[node * NumberOfUnknowns + unknown]
-        + maxWaveSpeed * (QL[node * ValuesPerNode + unknown] - QR[node * ValuesPerNode + unknown]) );
-      FR[node * NumberOfUnknowns + unknown] = FL[node * NumberOfUnknowns + unknown];
-    }
+    const FaceFlux sumOfFluxes = FL[node] + FR[node];
+    const FaceFlux jumpOfState = QL[node] - QR[node];
+    FL[node] = transform(sumOfFluxes, jumpOfState, [&](const auto sum, const auto jump) {
+      return 0.5 * (sum + maxWaveSpeed * jump);
+    });
+    FR[node] = FL[node];
   }
   return maxWaveSpeed;
 """

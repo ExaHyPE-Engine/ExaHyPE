@@ -13,28 +13,23 @@ namespace {
 
 INLINE_METHOD GPU_CALLABLE_METHOD bool
 tutorials::exahype2::limiting::ADERDGSolver::isPhysicallyAdmissible(
-  const double* const NOALIAS                  Q,
-  const int                                    numberOfStates,
-  const tarch::la::Vector<DIMENSIONS, double>& cellCentre,
-  const tarch::la::Vector<DIMENSIONS, double>& cellSize,
-  const RuntimeParameters&                     parameters
+  const States             Q,
+  const Coordinates&       cellCentre,
+  const Coordinates&       cellSize,
+  const RuntimeParameters& parameters
 ) {
-  constexpr int NumberOfData = NumberOfUnknowns + NumberOfAuxiliaryVariables;
-
-  const double* state = Q;
-  for (int stateNumber = 0; stateNumber < numberOfStates; ++stateNumber, state += NumberOfData) {
-    for (int unknown = 0; unknown < NumberOfData; ++unknown) {
-      if (not std::isfinite(state[unknown])) {
-        return false;
-      }
+  // Q contains the nodes or the subcells of a candidate, or one subcell.
+  for (const auto& state : Q) {
+    if (not allOf(state, [](const double value) { return std::isfinite(value); })) {
+      return false;
     }
 
-    const double density = state[Shortcuts::rho];
+    const double density = state.rho;
     if (density <= DensityFloor) {
       return false;
     }
 
-    const double pressure = (Gamma - 1.0) * (state[Shortcuts::E] - 0.5 * momentumSquared(state) / density);
+    const double pressure = (Gamma - 1.0) * (state.E - 0.5 * momentumSquared(state) / density);
     if (pressure <= PressureFloor) {
       return false;
     }
@@ -45,9 +40,9 @@ tutorials::exahype2::limiting::ADERDGSolver::isPhysicallyAdmissible(
 
 INLINE_METHOD GPU_CALLABLE_METHOD void
 tutorials::exahype2::limiting::ADERDGSolver::mapDMPObservables(
-  double* const NOALIAS       observables,
-  const double* const NOALIAS Q,
-  const RuntimeParameters&    parameters
+  Observables&             observables,
+  const State&             Q,
+  const RuntimeParameters& parameters
 ) {
   static_assert(
     NumberOfObservables == Pressure + 1,
@@ -56,10 +51,10 @@ tutorials::exahype2::limiting::ADERDGSolver::mapDMPObservables(
 
   const double inverseDensity = flooredInverseDensity(Q);
 
-  observables[Density] = Q[Shortcuts::rho];
+  observables(Density) = Q.rho;
   for (int axis = 0; axis < DIMENSIONS; axis++) {
-    observables[Velocity + axis] = Q[Shortcuts::j + axis] * inverseDensity;
+    observables(Velocity + axis) = Q.j(axis) * inverseDensity;
   }
-  observables[Pressure] = (Gamma - 1.0) * (Q[Shortcuts::E] - 0.5 * inverseDensity * momentumSquared(Q));
+  observables(Pressure) = (Gamma - 1.0) * (Q.E - 0.5 * inverseDensity * momentumSquared(Q));
 }
 TARGET_DECLARE_END

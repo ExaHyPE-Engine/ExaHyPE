@@ -86,30 +86,29 @@ if project.dimensions != 2:
     )
 
 initial_conditions = """
-  Q[Shortcuts::rho]  = 1.0;
-  Q[Shortcuts::rhoU] = 0.0;
-  Q[Shortcuts::rhoV] = 0.0;
-  Q[Shortcuts::rhoE] = ((std::sqrt(std::pow(0.5 - x(0), 2) + std::pow(0.5 - x(1), 2)) < 0.2) ? (1.1) : (1.0));
+  Q.rho  = 1.0;
+  Q.rhoU = 0.0;
+  Q.rhoE = ((std::sqrt(std::pow(0.5 - x(0), 2) + std::pow(0.5 - x(1), 2)) < 0.2) ? (1.1) : (1.0));
 """
 
 boundary_conditions = """
-  Qoutside[Shortcuts::rho]  = Qinside[Shortcuts::rho];
-  Qoutside[Shortcuts::rhoU] = -Qinside[Shortcuts::rhoU];
-  Qoutside[Shortcuts::rhoV] = -Qinside[Shortcuts::rhoV];
-  Qoutside[Shortcuts::rhoE] = Qinside[Shortcuts::rhoE];
+  Qoutside = Qinside;
+  for (int axis = 0; axis < 2; axis++) {
+    Qoutside.rhoU(axis) = -Qinside.rhoU(axis);
+  }
 """
 
 compute_primitive_variables = r"""
-  const auto inverseDensity = 1.0 / Q[Shortcuts::rho];
-  const auto u0 = Q[Shortcuts::rhoU] * inverseDensity;
-  const auto u1 = Q[Shortcuts::rhoV] * inverseDensity;
+  const auto inverseDensity = 1.0 / Q.rho;
+  const auto u0 = Q.rhoU(0) * inverseDensity;
+  const auto u1 = Q.rhoU(1) * inverseDensity;
 
   const auto squareOfU0      = tarch::la::productRoundedOnce(u0, u0);
   const auto squareOfU1      = tarch::la::productRoundedOnce(u1, u1);
   const auto velocitySquared = squareOfU0 + squareOfU1;
 
-  const auto normalVelocity = Q[Shortcuts::rhoU + normal] * inverseDensity;
-  const auto internalEnergy = Q[Shortcuts::rhoE] - 0.5 * Q[Shortcuts::rho] * velocitySquared;
+  const auto normalVelocity = Q.rhoU(normal) * inverseDensity;
+  const auto internalEnergy = Q.rhoE - 0.5 * Q.rho * velocitySquared;
   const auto p = (GAMMA - 1.0) * internalEnergy;
 """
 
@@ -124,20 +123,16 @@ max_eigenvalue = rf"""
 flux = rf"""
   {compute_primitive_variables}
 
-  F[Shortcuts::rho] = Q[Shortcuts::rhoU + normal];
-
-  F[Shortcuts::rhoU] = Q[Shortcuts::rhoU] * normalVelocity;
-  F[Shortcuts::rhoV] = Q[Shortcuts::rhoV] * normalVelocity;
-
-  F[Shortcuts::rhoU + normal] += p;
-
-  F[Shortcuts::rhoE] = (Q[Shortcuts::rhoE] + p) * normalVelocity;
+  F.rho  = Q.rhoU(normal);
+  F.rhoU = Q.rhoU * normalVelocity;
+  F.rhoU(normal) += p;
+  F.rhoE = (Q.rhoE + p) * normalVelocity;
 """
 
 fv_solver = exahype2.fv.Solver(
     name="FVSolver",
     volumes_per_axis=args.degrees_of_freedom,
-    unknowns={"rho": 1, "rhoU": 1, "rhoV": 1, "rhoE": 1},
+    unknowns={"rho": 1, "rhoU": 2, "rhoE": 1},
     auxiliary_variables=0,
     time_stepping=exahype2.TimeStepping.Adaptive(0.5),
     scheme=exahype2.fv.Godunov(),

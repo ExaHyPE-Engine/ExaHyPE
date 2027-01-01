@@ -71,14 +71,14 @@ dynamic_rupture_elastic.add_runtime_parameters(project)
 solver = exahype2.dg.ader.Solver(
     name="ElasticSolver",
     order=order,
-    unknowns={"v": 3, "sigma": 6, "u": 3, "pml": 27},
+    unknowns={"v": 3, "sigma": exahype2.SymmetricMatrix(3), "u": 3, "pml": (3, 9)},
     auxiliary_variables={
         "rho": 1,
         "cp": 1,
         "cs": 1,
         "pmlDamping": 3,
         "jacobian": 1,
-        "metricDerivative": 9,
+        "metricDerivative": (3, 3),
         "curveGrid": 3,
         **my_scenario.auxiliary_variables,
     },

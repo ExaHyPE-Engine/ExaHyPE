@@ -25,7 +25,7 @@ class HHS1(PointSourceScenario):
 
     def initial_conditions(self):
         return """
-        Q[Shortcuts::rho] = 2.7;
-        Q[Shortcuts::cp]  = 6.0;
-        Q[Shortcuts::cs]  = 3.464;
+        Q.rho = 2.7;
+        Q.cp  = 6.0;
+        Q.cs  = 3.464;
 """

@@ -74,7 +74,7 @@ class NavierStokesBubbles(Scenario):
 
   const auto potentialTemperature = BackgroundPotentialTemperature + perturbation;
 
-  std::fill_n(Q, NumberOfUnknowns+NumberOfAuxiliaryVariables, 0);
+  Q = {};
 
   // Computes the state from the perturbed potential temperature. """
             + (self.evaluate_hydrostatic_pressure())
@@ -85,24 +85,24 @@ class NavierStokesBubbles(Scenario):
 
   const auto rho = pressure / (GasConstant * temperature);
   const auto height = x[DIMENSIONS-1] - DomainOffset[DIMENSIONS-1];
-  Q[Shortcuts::rho] = rho;
-  Q[Shortcuts::height] = height;
+  Q.rho    = rho;
+  Q.height = height;
 
-  const auto* const j = &Q[Shortcuts::j];
+  const auto& j = Q.j;
   const auto Z = perturbation;
   """
             + self._equation.evaluate_energy()
             + """
 
-  Q[Shortcuts::E] = E;
+  Q.E = E;
 
   // Computes the background state from the unperturbed potential temperature.
   const auto backgroundTemperature = BackgroundPotentialTemperature *
     std::pow((pressure / ReferencePressure), GasConstant / IsobaricHeatCapacity
   );
   const auto backgroundRho = pressure / (GasConstant * backgroundTemperature);
-  Q[Shortcuts::backgroundstate+0] = backgroundRho;
-  Q[Shortcuts::backgroundstate+1] = pressure;
+  Q.backgroundstate(0) = backgroundRho;
+  Q.backgroundstate(1) = pressure;
 """
         )
 
@@ -110,12 +110,10 @@ class NavierStokesBubbles(Scenario):
         return (
             self._constants()
             + """
-  for (int value = 0; value < NumberOfUnknowns + NumberOfAuxiliaryVariables; value++) {
-    Qoutside[value] = Qinside[value];
-  }
+  Qoutside = Qinside;
 
   // Mirrors the normal momentum, because the normal velocity is zero at the wall.
-  Qoutside[Shortcuts::j+normal] = -Qinside[Shortcuts::j+normal];
+  Qoutside.j(normal) = -Qinside.j(normal);
 
   // Sets the outside density and pressure to the hydrostatic background state. """
             + (self.evaluate_hydrostatic_pressure())
@@ -124,18 +122,18 @@ class NavierStokesBubbles(Scenario):
     std::pow((pressure / ReferencePressure), GasConstant / IsobaricHeatCapacity);
 
   const auto rho = pressure / (GasConstant * temperature);
-  const auto height = Qoutside[Shortcuts::height];
-  const auto* const j = &Qoutside[Shortcuts::j];
+  const auto height = Qoutside.height;
+  const auto& j = Qoutside.j;
 
-  Qoutside[Shortcuts::rho] = rho;
-  Qoutside[Shortcuts::backgroundstate+0] = Qoutside[Shortcuts::rho];
-  Qoutside[Shortcuts::backgroundstate+1] = pressure;
+  Qoutside.rho                = rho;
+  Qoutside.backgroundstate(0) = Qoutside.rho;
+  Qoutside.backgroundstate(1) = pressure;
 
   constexpr auto Z = 0;
   """
             + self._equation.evaluate_energy()
             + """
-  Qoutside[Shortcuts::E] = E;
+  Qoutside.E = E;
 """
         )
 

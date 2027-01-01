@@ -121,16 +121,19 @@ exahype2::getRefinementCommandFromDetail(const double detail, const double eps, 
 }
 TARGET_DECLARE_END
 
-template <std::size_t NodesPerAxis, typename Value, typename... Indicators>
+template <std::size_t NodesPerAxis, typename State, std::size_t NumberOfStates, typename... Indicators>
 INLINE_METHOD GPU_CALLABLE_METHOD exahype2::RefinementCommand
 exahype2::refineOnDetail(
-  const Value* const                      Q,
+  const State (*const Q)[NumberOfStates],
   const std::array<double, NodesPerAxis>& nodesInUnitInterval,
-  const int                               numberOfData,
   const double                            eps,
   const double                            coarsenSafetyFactor,
   const Indicators&... indicators
 ) {
+  static_assert(
+    static_cast<int>(NumberOfStates) == peano4::power(static_cast<int>(NodesPerAxis), DIMENSIONS),
+    "Expected one state per node of the cell for the refinement criterion on the detail of the solution"
+  );
   static_assert(
     sizeof...(Indicators) > 0,
     "Expected at least one indicator for the refinement criterion on the detail of the solution"
@@ -140,8 +143,15 @@ exahype2::refineOnDetail(
     return exahype2::RefinementCommand::Keep;
   }
   double detail = 0.0;
-  ((detail =
-      std::max(detail, exahype2::computeMultiresolutionDetail(Q, nodesInUnitInterval, numberOfData, indicators))),
+  ((detail = std::max(
+      detail,
+      exahype2::computeMultiresolutionDetail(
+        *Q,
+        nodesInUnitInterval,
+        1,
+        [&](const State* const state) { return indicators(*state); }
+      )
+    )),
    ...);
   return exahype2::getRefinementCommandFromDetail(detail, eps, coarsenSafetyFactor);
 }
